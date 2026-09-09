@@ -111,6 +111,10 @@ dependencies {
 
     // GuideME: the in-game guide is data (markdown pages), so the mod never compiles against it.
     localRuntime "maven.modrinth:guideme:${guideme_version}"
+
+    // spark: the dev client profiles every play session through it (client/SparkAutoProfiler) so
+    // two playtests can be compared number for number. Never compiled against, never shipped.
+    localRuntime "maven.modrinth:spark:${spark_version}"
 }
 
 // Expands the properties below into everything under src/main/templates.
