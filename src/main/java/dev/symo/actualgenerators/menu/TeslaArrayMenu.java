@@ -1,0 +1,260 @@
+package dev.symo.actualgenerators.menu;
+
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+import java.util.List;
+
+/**
+ * The Tesla Array's window: nothing goes in it, so the middle is the array's own readout — how
+ * much coil stands and how much of it sees the sky, how high it reaches and what the weather over
+ * it is worth. The tank beside the gauge is the water the cloud seeding spends.
+ *
+ * <p>Two buttons sit in the bottom row once the array stands: the seeding itself, and whether it
+ * also fires on its own or on a redstone signal. Before it stands, the preview row every
+ * controller has stands there instead.
+ */
+public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEntity> {
+    public static final int DATA_COILS = MULTIBLOCK_DATA_SIZE;
+    public static final int DATA_COILS_SKY = MULTIBLOCK_DATA_SIZE + 1;
+    public static final int DATA_WEATHER_PERMILLE = MULTIBLOCK_DATA_SIZE + 2;
+    public static final int DATA_WATER_LO = MULTIBLOCK_DATA_SIZE + 3;
+    public static final int DATA_WATER_HI = MULTIBLOCK_DATA_SIZE + 4;
+    public static final int DATA_TANK_LO = MULTIBLOCK_DATA_SIZE + 5;
+    public static final int DATA_TANK_HI = MULTIBLOCK_DATA_SIZE + 6;
+    /** Ticks left on the seeding cooldown, in twentieths of a second so a long one still fits an int. */
+    public static final int DATA_SEED_COOLDOWN = MULTIBLOCK_DATA_SIZE + 7;
+    /** Bit 0: everything a seeding needs is there. Bits 1 and up: the mode. */
+    public static final int DATA_SEED_FLAGS = MULTIBLOCK_DATA_SIZE + 8;
+    /** Sky and weather together: what the gauge shows and a reporting hatch reports. */
+    public static final int DATA_EFFICIENCY_PERMILLE = MULTIBLOCK_DATA_SIZE + 9;
+    /** Ticks left on this field's own storm; zero when there is none. */
+    public static final int DATA_STORM_LEFT = MULTIBLOCK_DATA_SIZE + 10;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 11;
+
+    /** Seeds a storm now. */
+    public static final int BUTTON_SEED = SUBCLASS_BUTTON_START;
+    /** Walks the seeding mode on, and back on a right click. */
+    public static final int BUTTON_SEED_MODE = SUBCLASS_BUTTON_START + 1;
+    public static final int BUTTON_SEED_MODE_BACK = SUBCLASS_BUTTON_START + 2;
+
+    /** The two buttons, where the preview row stands before the field does. */
+    public static final MachineLayout.Box SEED_BUTTON = new MachineLayout.Box("seed button", 8, 77, 18, 18);
+    public static final MachineLayout.Box SEED_MODE_BUTTON = new MachineLayout.Box("seed mode button", 28, 77, 18, 18);
+    /** What the weather over the field is worth, between the buttons and the ramp bar. */
+    public static final MachineLayout.Box WEATHER_LABEL = new MachineLayout.Box("weather label", 48, 77, 34, 18);
+
+    /** Server side: reads live values straight off the machine. */
+    public TeslaArrayMenu(int containerId, Inventory playerInventory, TeslaArrayBlockEntity machine) {
+        this(containerId, playerInventory, machine, new MachineData(machine));
+    }
+
+    /** Client side: values arrive through the container data sync. */
+    public TeslaArrayMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
+        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+                new SimpleContainerData(DATA_SIZE));
+        withHatch(readHatch(playerInventory, extraData));
+    }
+
+    private TeslaArrayMenu(int containerId,
+                           Inventory playerInventory,
+                           TeslaArrayBlockEntity machine,
+                           ContainerData data) {
+        super(ModMenus.TESLA_ARRAY.get(), containerId, playerInventory, machine, data);
+    }
+
+    private static TeslaArrayBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
+        if (playerInventory.player.level().getBlockEntity(pos) instanceof TeslaArrayBlockEntity array) {
+            return array;
+        }
+        throw new IllegalStateException("no tesla array at " + pos);
+    }
+
+    @Override
+    protected void addMachineSlots() {
+        // Nothing goes in; the field is the input.
+    }
+
+    @Override
+    protected int machineSlotCount() {
+        return 0;
+    }
+
+    @Override
+    public boolean hasGauge() {
+        return true;
+    }
+
+    @Override
+    public boolean hasTank() {
+        return true;
+    }
+
+    /** Nothing warms up before there is a field; until then the preview row stands where the ramp goes. */
+    @Override
+    public boolean hasRamp() {
+        return machine.isFormed();
+    }
+
+    @Override
+    public List<MachineLayout.Box> extraChrome() {
+        return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL) : super.extraChrome();
+    }
+
+    @Override
+    protected Block machineBlock() {
+        return ModBlocks.TESLA_ARRAY.get();
+    }
+
+    public int coils() {
+        return data.get(DATA_COILS);
+    }
+
+    public int coilsWithSky() {
+        return data.get(DATA_COILS_SKY);
+    }
+
+
+    public int weatherPermille() {
+        return data.get(DATA_WEATHER_PERMILLE);
+    }
+
+    /** Millibuckets of water in the tank. */
+    public int water() {
+        return wide(DATA_WATER_LO);
+    }
+
+    @Override
+    public int tankCapacity() {
+        return wide(DATA_TANK_LO);
+    }
+
+    /** The water as a stack, for drawing, from the synced amount rather than the client's stale copy. */
+    @Override
+    public FluidStack tankFluid() {
+        int amount = water();
+        return amount <= 0 ? FluidStack.EMPTY : new FluidStack(Fluids.WATER, amount);
+    }
+
+    /** Ticks left on the storm over this field; zero when there is none. */
+    public int stormLeft() {
+        return data.get(DATA_STORM_LEFT);
+    }
+
+    /** Ticks left before the array may seed again. */
+    public int seedCooldown() {
+        return data.get(DATA_SEED_COOLDOWN);
+    }
+
+    public boolean canSeed() {
+        return (data.get(DATA_SEED_FLAGS) & 1) != 0;
+    }
+
+    public SeedMode seedMode() {
+        int ordinal = data.get(DATA_SEED_FLAGS) >> 1;
+        SeedMode[] modes = SeedMode.values();
+        return modes[Math.clamp(ordinal, 0, modes.length - 1)];
+    }
+
+    /** The size of the array that stands, or the slider's while none does. */
+    public int size() {
+        return machine.size();
+    }
+
+    /** What one seeding spends, for the button's tooltip. */
+    public int seedWater() {
+        return TeslaArrayBlockEntity.seedWater();
+    }
+
+    public long seedEnergy() {
+        return TeslaArrayBlockEntity.seedEnergy();
+    }
+
+    public int seedSize() {
+        return TeslaArrayBlockEntity.seedSize();
+    }
+
+    /** How well the field is placed: sky, height and weather together. */
+    public int efficiencyPermille() {
+        return data.get(DATA_EFFICIENCY_PERMILLE);
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_SEED) {
+            if (player.level() instanceof ServerLevel level) {
+                machine.seed(level);
+            }
+            return true;
+        }
+        if (id == BUTTON_SEED_MODE || id == BUTTON_SEED_MODE_BACK) {
+            machine.setSeedMode(id == BUTTON_SEED_MODE ? machine.seedMode().next() : machine.seedMode().previous());
+            return true;
+        }
+        return super.clickMenuButton(player, id);
+    }
+
+    /** Live view of the machine, read by the server and mirrored to the client each tick. */
+    private static class MachineData extends MachineMenu.MachineData<TeslaArrayBlockEntity> {
+        MachineData(TeslaArrayBlockEntity machine) {
+            super(machine, DATA_SIZE);
+        }
+
+        @Override
+        protected int extra(int index) {
+            int preview = previewData(machine, index);
+            if (preview >= 0) {
+                return preview;
+            }
+            return switch (index) {
+                case DATA_COILS -> machine.coils();
+                case DATA_COILS_SKY -> machine.coilsWithSky();
+                case DATA_WEATHER_PERMILLE -> (int) Math.round(machine.weatherFactor() * PERMILLE);
+                case DATA_WATER_LO -> low(machine.storedWater().getAmount());
+                case DATA_WATER_HI -> high(machine.storedWater().getAmount());
+                case DATA_TANK_LO -> low(machine.tankCapacity());
+                case DATA_TANK_HI -> high(machine.tankCapacity());
+                case DATA_SEED_COOLDOWN -> (int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft());
+                case DATA_SEED_FLAGS -> (machine.canSeed() ? 1 : 0) | (machine.seedMode().ordinal() << 1);
+                case DATA_EFFICIENCY_PERMILLE -> machine.efficiencyPermille();
+                case DATA_STORM_LEFT -> (int) Math.min(Integer.MAX_VALUE, machine.stormTicksLeft());
+                default -> 0;
+            };
+        }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        MultiblockControllerBlockEntity.Structure structure = structure();
+        if (structure == null) {
+            return unformedLines();
+        }
+        int roofed = coils() - coilsWithSky();
+        int rate = energyRate();
+        return List.of(
+                roofed > 0
+                        ? Component.translatable("gui.actualgenerators.tesla.coils.roofed", coils(), roofed)
+                                .withStyle(ChatFormatting.DARK_RED)
+                        : Component.translatable("gui.actualgenerators.tesla.coils", coils()),
+                rate > 0
+                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
+                        : Component.translatable("gui.actualgenerators.rate.idle"));
+    }
+}

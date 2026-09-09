@@ -40,6 +40,10 @@ public final class CraftingTests {
                 // The tap fills it; a recipe for corium would be a recipe for the furnace's fuel.
                 continue;
             }
+            if (item == ModItems.POLYMER_DECKING.get()) {
+                // Symo's call, 2026-09-08: uncraftable until there is a plastic to press it from.
+                continue;
+            }
             if (!isObtainable(helper, item)) {
                 missing.add(holder.getId().toString());
             }

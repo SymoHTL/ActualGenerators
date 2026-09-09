@@ -25,25 +25,6 @@ public class ResonanceCrusherScreen extends MachineScreen<ResonanceCrusherMenu> 
         super(menu, playerInventory, title);
     }
 
-    @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        int frequency = menu.frequency();
-        drawReadout(graphics, TEXT_X, FIRST_LINE_Y, frequency > 0
-                ? Component.translatable("gui.actualgenerators.frequency", frequency)
-                : Component.translatable("gui.actualgenerators.frequency.none"));
-
-        if (frequency <= 0) {
-            drawReadout(graphics, TEXT_X, SECOND_LINE_Y,
-                    Component.translatable("gui.actualgenerators.draw", formatNumber(menu.energyPerTick())));
-        } else if (menu.isTuned()) {
-            drawReadout(graphics, TEXT_X, SECOND_LINE_Y,
-                    Component.translatable("gui.actualgenerators.crusher.tuned"), TUNED_COLOUR);
-        } else {
-            drawReadout(graphics, TEXT_X, SECOND_LINE_Y,
-                    Component.translatable("gui.actualgenerators.crusher.calibrating"), CALIBRATING_COLOUR);
-        }
-    }
-
     /**
      * The arrow explains the calibration too: a first run that takes four times as long looks
      * broken otherwise, and "why is it so slow" should be answerable by hovering it.

@@ -53,7 +53,7 @@ public final class GeothermalTapTests {
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
 
     /** Matches the config defaults. */
-    private static final int FE_PER_PLATE = 20;
+    private static final int FE_PER_PLATE = 300;
     private static final int TANK_PER_PLATE = 8_000;
     private static final long CAPACITY_PER_PLATE = 40_000L;
     private static final long POCKET = 50_000_000L;
@@ -166,6 +166,7 @@ public final class GeothermalTapTests {
                     GeothermalTapBlockEntity entity = tap(helper, tap);
                     helper.assertTrue(entity.isFormed(), "plate, cap and tap: formed");
                     helper.assertValueEqual(entity.plates(), 25, "twenty-five plates");
+                    MachineFrameworkTests.assertWindowFits(helper, tap, "geothermal_tap formed");
                     helper.assertBlockProperty(CORNER, MultiblockCasingBlock.FORMED, formed -> formed, "the plate wears the formed look");
                     helper.assertBlockProperty(capCorner, MultiblockCasingBlock.FORMED, formed -> formed, "and so does the cap");
                 })

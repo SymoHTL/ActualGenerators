@@ -10,6 +10,61 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - `./gradlew runData` — datagen into `src/generated/resources`
 - `./gradlew runGameTestServer` — headless gametests
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
+- **Every dev-client session is a spark profile** (`client/SparkAutoProfiler`, dev only, spark
+  is `localRuntime`): the render and integrated-server threads are sampled from five seconds
+  after the player lands in a world until they leave it (the leaving is held until the file is
+  written: spark's chat lines go through a command source that needs the player, and the first
+  session lost its file to `disconnect` nulling him first), into `run/config/spark/profile-<date>.
+  sparkprofile`. `python tools/sparkreport.py` reads the newest against the one before: per
+  thread, self and inclusive share per mod and per method, the change in percentage points
+  beside each. That table is where "it hitches" and "is it better now" are answered, before
+  the pie (Symo, 2026-09-09: "compare all the values from 1 playtest to the next").
+
+## How a round goes
+
+Three days of transcript (2026-09-06 to 09-09, ~40 substantive messages) were read for what cost
+Symo a message. In the order it happened, most first:
+
+- **A call made alone gets sent back whole.** Nine messages reversed something decided without
+  asking: the tap as a box (he wanted a plate), "Molten Slag" (three messages to reach Corium), a
+  crouch-cycle hatch gesture, sixteen 1x1 posts. The design note goes FIRST and carries every
+  call -- shape, gesture, name (three options), the balance decade -- as short options in ONE
+  message, then one build. Questions come BEFORE the long build, as plain text at the top of a
+  short message: one asked through a tool at the end of a two-hour turn was never seen ("ask
+  again i couldnt answer"). Where the mod already has the pattern (the side panel, the chassis,
+  an existing window), the answer IS that pattern, not a question ("copy the exact fucking
+  configuration panel we already build"). A stated direction covers every sibling: "those
+  generators already need to be multiblocks" (09-05) and the tap still shipped as one block.
+- **A bug report is a bug CLASS.** Text overflow was reported three times (09-04, 09-05, 09-08)
+  before it had a guard: "i thought i told you to build tests for that so it never happens
+  again". An in-game bug is fixed with a test that walks EVERY window / menu / machine / block
+  for its class first (`assertLinesFit`, `everyMenuButtonHasItsOwnId`,
+  `noWindowDrawsTwoThingsInTheSamePlace`, `everythingTheModAddsCanBeCrafted`,
+  `everyMachineHasABalanceRow`), and the instance second.
+- **Balance lands in the right decade the first time**: the ladder under "Every machine has a
+  balance row". Four messages went into numbers he had to correct ("wtf even are those numbers",
+  "thats bad, it has to be way faster").
+- **Every "start mc" comes with the list of everything unverified in game since his last report**
+  -- what to click and what it should look like -- unprompted; the memory file `untested-in-game`
+  carries it across sessions. He had to ask ("tell me everythign that has changed since I last
+  tested") and should not have to.
+- **Every ask in a message gets an answer**, in his order, each done / answered / deferred with a
+  reason. A five-part message lost its fourth part once: "you also didnt answer me if the tesla
+  array is the last generator".
+- **A candidate sheet is checked before it is sent**: tiling asserted in the script (the cable's
+  seam, `generate_tesla_textures.check`), every orientation a piece is laid in, wall scale AND
+  1x. Two rounds went on a sheet I called mediocre myself and one with a seam he had to point
+  out; never send a sheet you would not pick from.
+- **Anything per frame or per tick over a structure-sized set carries a cost line in the report**
+  (positions x work per frame) and a cache when it is more than a few hundred. The max hologram
+  shipped at 57k lookups a frame; "i want it performant" was a round.
+- **A feature that acts on the world names its permission story in the note** (claims, spawn
+  protection, adventure mode): he asked how the autobuild meets FTB Chunks; it should have been
+  in the design note.
+- **When a button does nothing, read the constants and the dispatch chain before instrumenting
+  anything** (two hours and three client rounds on Build; "A button id belongs to ONE window").
+- **"Works" is a word for after the client.** Every build report ends with "untested in game" and
+  the click list; every in-game report is answered with the list of what he has not yet seen.
 
 ## Hard rules
 
@@ -29,6 +84,29 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - **Tags over items**: materials (nickel, lead, …) registered under `c:` common tags;
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
 - **GameTests required** for machine/energy/logistics logic (energy transfer, routing, machine ticks).
+- **Every machine has a balance row** (`EnergyBalanceTests`): its FE/t measured in world, bare and
+  with every upgrade it accepts plus the top tier if it takes one, logged behind `[balance]` --
+  `grep -o "\[balance\].*" gametest.log | sort` is the whole table, which is where a config
+  number gets retuned from. The meter is the same everywhere: pin the buffer at half full, count
+  what the machine put in or took out each tick (nothing fills, nothing starves, positive is made
+  and negative is spent), top the inputs up and empty the outputs every tick, and hold the ramp at
+  the top so a generator reads at its rating. It lands within a tick of the real figure (a 5k FE/t
+  charger reads 4,875 over 40 ticks). A new machine adds its own row; one paid in lumps -- the
+  dynamo's landings, the injector's per-item toll, a block that only holds power -- logs what it is
+  worth per lump instead of a per-tick lie, and the Tesla Array, which a test box cannot stand high
+  enough to pay, logs its measured zero and the per-tower figure beside it. The assertions are only
+  "still makes" or "still spends": asserting on the numbers would break the build on every
+  deliberate balance change, which is the opposite of the point.
+  **The ladder (Symo's, 2026-09-07/08) is where a new machine lands BEFORE it is built**, stated
+  bare and fitted in its design note: early generators tens to hundreds FE/t bare (hydrostatic
+  32, corrosion cell 33, photovore 180, a vanilla spawner 400); mid a few thousand fitted
+  (combustor 3,750, photovore 4,120, tap 7,500 at 5x5); late tens of thousands to a few hundred
+  thousand (tap 67k at 15x15, a maxed Apotheosis spawner 80k, the furnace 250k on obsidian at
+  3x7x3); endgame millions (the array 56k to 3.4M, x20 in a storm; the furnace 16M at 7x15x7 on
+  obsidian). Consumers: the crusher fully fitted about 1M FE/t at 27 items a tick, the charger
+  5M; Mekanism ultimate's ~43k FE an item is the reference for a processing machine. Buffers
+  hold seconds of the work; hatches and a full energy slot are uncapped. The first table
+  (corrosion cell 97 fitted, array 0) cost four messages of corrections.
 - **Test the gesture, not the method.** `ServerPlayerGameMode.useItemOn` asks the BLOCK first and
   the item second: a block whose `useWithoutItem` opens a window returns `CONSUME` and the item's
   `useOn` never runs, so the only click that reaches an item is a crouch — which is also the
@@ -58,7 +136,10 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   failed on the second run and never the first. Its server config (`run/gametest/config`) is
   wiped with it: NeoForge keeps a config value once written, so a changed default in
   `ServerConfig` was not what the tests saw until the file went (the tap rated 120 a plate
-  after its default became 20).
+  after its default became 20). **A test that moves a config value moves it for every test
+  running beside it**: the array's balance row once set the altitude heights for the length of
+  its reading and the seeding test, running at the same time, found its buffer refilled and
+  failed one run in three. Read the number, never set it.
 - **No diagnosis text.** The per-guard "why it is not moving" readout (`LinkProblem`) was removed
   at Symo's request ("completely remove the debug log shit"). The window states facts instead —
   network name and size, reach (red "out of reach" on the network line), what the channel carries,
@@ -79,6 +160,116 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   Symo drives the client. Never script keystrokes or mouse input into it (or anything else on
   this machine): synthetic input goes to whatever window has focus, and once it typed chat
   commands into the Claude Code prompt instead of Minecraft. Ask, then wait for the report.
+- **Text is drawn in a BOX, and the box is the menu's** (`MachineMenu.textLines()` ->
+  `TextLine(box, component)`, `readoutBox(line)`, `MachineLayout.readoutLine/belowSlots`): a
+  `drawString` at a hardcoded x is text no test can see, and every window's readout was running
+  onto the tank, the progress arrow and, on two machines, the item slots. The lines live in the
+  MENU, not the screen, so a dedicated server can measure them. `MachineScreen` draws a line that
+  does not fit at three quarters size and then cuts it short with an ellipsis, which is where a
+  translation half again as long lands. The boxes stop at whatever stands to the right --
+  tank, gauge, energy bar, the arrow in line 2's row, and any SLOT in that row -- and a window
+  with slots down its middle writes under them (`belowSlots`, two lines rather than three).
+  `assertLinesFit` measures every line of every window in EVERY language file the mod ships
+  (`MachineWindowText`, `TextWidth` -- a table of vanilla's advances, since a server has no font;
+  CJK counts as nine pixels), with numbers swapped for the widest a machine could ever show: nine
+  digits for a line with one number (FE reaches millions), five for a line with two (a pair is
+  always counts), three for one followed by a percent sign. A tank plus a gauge leaves about
+  fifteen characters, which is why the strings are as short as they are -- shorten the string,
+  never widen the box.
+- **A button id belongs to ONE window in the chain** (`MultiblockControllerMenu.
+  SUBCLASS_BUTTON_START` 600; the guard is `everyMenuButtonHasItsOwnId`, which reflects over every
+  `BUTTON_*` in every menu class the mod ships -- `MenuClasses` walks the package the way
+  `MachineWindowText` walks the language files): every button arrives at `clickMenuButton` as one
+  number and the most derived override runs first, so two constants with the same value means one
+  of them NEVER RUNS and says nothing. `TeslaArrayMenu.BUTTON_SEED` and the controller's
+  `BUTTON_BUILD` were both 600, so Build on an array seeded a storm the array could not seed and
+  looked broken ("i am pressing build and nothing is happening, no feedback no nothing", Symo
+  2026-09-08; the furnace's own gametest was green the whole time, because only the array had the
+  clash). A concrete window numbers its own buttons from `SUBCLASS_BUTTON_START`; the chassis
+  buttons in `MachineMenu` may be reused deliberately (the coupler's on/off IS the mode button)
+  and nothing else may be. Two hours went into the packet layer before the constants were read.
+- **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
+  `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LinkPortScreen`): JEI knows
+  only the rectangle it can read off `AbstractContainerScreen`, and lays its item list from
+  `guiLeft + xSize` rightwards -- exactly where `MachineLayout.BAY_WIDTH` puts the Build tab and
+  the pad's export and import tabs (at 1080p and auto GUI scale the window is 176 wide at x=152,
+  so the bay is 328..352 and JEI's first column lands on it). Anything drawn outside the window's
+  own rectangle declares itself.
+- **Every press answers.** A button whose only effect is somewhere else in the world is
+  indistinguishable from a broken one: `startBuild` says what it started, what is in the way or
+  that there is nothing to do, and a second press stops a running build. The gametest presses the
+  MENU BUTTON (`theWindowsBuildButtonLaysTheBox`), never `startBuild`, per "test the gesture".
+- **A controller builds itself** (`MultiblockControllerBlockEntity.startBuild/buildTick`, the
+  Build tab off the window's right edge, `MachineLayout.BUILD_TAB` in a `BAY_WIDTH` bay like the
+  port's export tabs; Symo 2026-09-08: "i dont necessarly want to add an autobuild feature but i
+  think its mandatory", 8,306 blocks being what the biggest array asks for). It walks the same
+  `requirementAt` the finder does, so it can only ever build something that would form; the
+  blocks come out of the PLAYER'S INVENTORY and nothing else is spent (Symo's picks: inventory
+  only, free, `blocksPlacedPerTick` 16). What is standing in the way is skipped and counted
+  (`buildBlocked`), never broken -- so a box on flat ground wants its footprint dug out first,
+  which is the price of not eating somebody's base. The list of positions is worked out ONCE per
+  press and never saved (fifty thousand positions is not a per-tick walk); the build holds the
+  `ServerPlayer` rather than a UUID, because a gametest's player is in no player list. The list is
+  sorted by height and worked from its end, so a box goes up **course by course from the ground**
+  the way anybody builds one (Symo's ask, 2026-09-08).
+  **Every block asks permission, or it is a griefing tool** (`placeFor`: `level.mayInteract`
+  for spawn and the border, `player.mayUseItemAt` for adventure mode, then a `BlockSnapshot`,
+  the `setBlock`, and `EventHooks.onBlockPlace` -- restoring the snapshot and counting
+  `buildRefused` when it comes back cancelled). A plain `setBlock` fires NO event, so a claim
+  mod would never hear it: FTB Chunks cancels `BlockEvent.EntityPlaceEvent` at `HIGHEST`
+  (`NeoEventListeners.blockPlace` -> `FTBChunks.blockPlace`, which checks
+  `entity instanceof ServerPlayer` against that chunk's team), which is why a build carries the
+  REAL player and never a fake one -- a fake player is something a claim's owner has to allow
+  separately and most never do. A refused chunk is remembered and skipped whole, so a structure
+  clipping a neighbour's claim does not try a thousand times.
+  `aBuildAsksPermissionForEveryBlock` cancels the event itself and is the rig.
+  **A standing structure is resized from the same tab** (`MultiblockControllerBlockEntity.
+  startRebuild`, `BUTTON_REBUILD` 501, `rebuildWanted()`/`standingSize(extent)` synced as
+  `DATA_REBUILD`; Symo 2026-09-09: "leave the slider in but add a little confirmation dialog
+  ... it then only breaks the blocks the multiblock had"): while something stands the bay tab
+  reads Resize and opens a POPOVER in the window (`MultiblockPreviewRow.renderOverlay`, boxes
+  `REBUILD_PANEL/LINE/HINT/BUTTON`, `CANCEL_BUTTON`, the eye and steppers on their usual spots
+  under it, drawn through the new `MachineScreen.renderOverlay` hook so it sits over the slots;
+  it owns the window while up, the label popover's way). Rebuild = the standing structure's OWN
+  blocks the new shape does not want where they are come down first, top course first, each
+  through `takeDownFor` (`mayInteract` + `CommonHooks.fireBlockBreak` with the real player, a
+  refused chunk skipped whole) and into the player's inventory, then the normal build from the
+  ground. Never a controller, never anything foreign: `partOf(structure, pos, state)` is what
+  the OLD structure was built of (shell, hatch, or what a special spot takes -- the array's
+  copper), re-checked as each block comes down. **The window asks for the plan before it asks
+  the player** (`BUTTON_REBUILD_PLAN` 502 → `planRebuild`, synced as `DATA_PLAN_DOWN/UP/
+  BLOCKED`, sent when the popover opens and after every step): the popover reads "25 down, 97
+  up", or in red "17 in the way, clear first", and `startRebuild` REFUSES while anything foreign
+  stands in the new footprint (a structure taken apart round a block it cannot form round is a
+  structure lost; Symo: "it also didnt inform me about the blocks in the way and just started
+  building"). The hologram draws over a standing box too (`Picture.done` keeps a picture that
+  started formed until the box has come apart and stood again): amber (`DOWN_*`) on the standing
+  structure's own blocks that come down (`Shell.own`, the shell and special spots cached per
+  structure, re-read every `CHECK_INTERVAL` like the shape -- the array's is eight thousand),
+  red only on what is foreign. The buffer keeps what it held through the unform (see "Hatches
+  come in grades"). `aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest` and
+  `theSlidersKeepTheirSizeWhenTheWindowIsReopened` are the rigs.
+- **The layers are fixed and `MachineScreen.render` is FINAL**: background and chrome
+  (`renderBg`), slots and labels (vanilla), the side panel, the overlay (`renderOverlay`, where a
+  popover goes), tooltips. The overlay is drawn at `OVERLAY_Z` 300: vanilla raises slot items to
+  150 and their counts to 200, and every shadowed `drawString` puts its text 0.03 ABOVE the fill
+  it sits on, so a popover drawn at z 0 had the efficiency percentage showing through it (Symo,
+  2026-09-09: "make sure the layer rendering wont do that ever again"). A window never overrides
+  `render`; it draws in `renderBg`/`renderMachineExtras`/`renderOverlay`. The port's label
+  popover is lifted the same way.
+- **The side panel is a box and the bay tab sits UNDER it** (`MachineLayout.SIDE_PANEL` at
+  `WIDTH + 4, 8, 62 x 96`, `BUILD_TAB` at y 108): a hatch's window opens with the panel out, and
+  the Resize tab sat behind it. The layout test builds every controller window a second time
+  `withHatch` so the panel is in the check, and the JEI handler reserves the panel while it is
+  open (`MachineScreen.isSidePanelOpen`).
+- **The FE capability reads the FRACTION past two billion** (`MachineEnergyStorage.
+  getEnergyStored` scales what is held by `Integer.MAX_VALUE / capacity` once the capacity is
+  bigger than an int): a plain clamp read "full" from two billion up whatever the buffer held,
+  and ten energy hatches "all say they are full" in Jade. Jade itself gets the LONGS
+  (`compat/jade/MachineEnergyView`, an `IServerExtensionProvider` + client provider at priority
+  0, before Jade's own at 9999, for `MachineBlockEntity` and energy hatches through their
+  controller), so its bar shows the real figures; other mods reading the capability see the
+  right fraction of an int.
 - **UI is not a place to be lazy.** Cycling buttons (`next()` per click) are the cheapest control
   to write and the worst to use:
   - `Chrome.TEXT`/`MUTED` carry no alpha: fine for `drawString`, invisible with `fill`. OR in
@@ -110,6 +301,11 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   - Logistics has NO ticking cable blocks: wireless port graph, transfers event-driven.
   - Client: baked models + animated textures preferred over BlockEntityRenderers; BER only when unavoidable; visual effects config-reducible.
   - No entity-based automation (fake players, drones) in core machines.
+  - The client too: nothing walks a structure per frame. A hologram, an overlay or a storm
+    draws from a cache rebuilt on change (`MultiblockPreviewRenderer.Picture`), and the report
+    for anything new drawn per frame states positions x work per frame. Whether a pass helped
+    is read off the session's spark profile (`tools/sparkreport.py`, the mod's share of the
+    render thread before and after), never off a feeling.
 - Mod metadata (id, version, deps) edited in `gradle.properties` — `neoforge.mods.toml` is a template, don't put values there.
 - License LGPL-3.0-or-later; new files carry no per-file header (repo-level LICENSE suffices).
 
@@ -136,6 +332,14 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
     machine moves nothing on its own initiative until told to; its faces still let anything else
     move things through them.
   - Whole config copy/paste between machines via tool.
+  - **A full slot of ENERGY upgrades takes the throughput cap off entirely** (`MachineTuning.
+    transferRate` returns `Integer.MAX_VALUE` at `maxEnergyUpgrades`, now SIXTEEN; capacity per
+    upgrade halved to 0.5 so sixteen reach the buffer eight used to). Symo's ask, 2026-09-07:
+    the last upgrade is what a player fits when the FACE is the bottleneck, and no number is ever
+    the right answer to that. **Multiblock hatches are never throttled at all**
+    (`hatchEnergyRate` = `Integer.MAX_VALUE`, `SidedEnergyWrapper.unthrottled` going through
+    `generate`/`consume` rather than the rate-checked pair): the box is the grade, and a rate on
+    top of it is a limit the player cannot see and cannot upgrade away.
   - 4 upgrade types: Energy (FE I/O + capacity), Speed (base speed up to ceiling),
     Overclock (scales past ceiling), Stack (batch size — more items per operation).
   - **Tiers are the block's own grade, not upgrades** (`MachineTier` NONE/IRON/GOLD/DIAMOND/
@@ -143,7 +347,15 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
     batch × at a FLAT FE per operation — the tier multiplies OUTSIDE the superlinear term
     (`currentEnergyPerTick`), so FE/t rises linearly with it like batch, never like speed.
     Mekanism's installer, Symo's ask. Netherite's "3 slots" is batch ×3: one op a tick, never a
-    second line. Processing machines only (`acceptsTier()`, Crusher true; generators, Surge Bank,
+    second line. **The ladder tops out exactly at one operation a tick**: netherite is x12
+    speed, so with every speed and overclock upgrade (x9) a machine stands at 108 against a
+    hundred-tick recipe and saturates -- Mekanism's ultimate factory does one item a tick per
+    slot and ours does one operation a tick at a batch of 27 (Symo's ask, 2026-09-07). Ticks
+    are whole, so a tier that does not divide a recipe evenly overpays by up to one tick's FE,
+    and the flat-price gametest allows that much and no more. The crusher's base went 120 to
+    40 FE/t when the ladder went up, so the top of it still costs about a million FE/t --
+    Symo's stated ceiling -- for three times the throughput: 38k FE an item against Mekanism
+    ultimate's ~43k. Processing machines only (`acceptsTier()`, Crusher true; generators, Surge Bank,
     Charger, Injector refuse). Crouch-use swaps a higher tier in and hands the old one back; lower
     or equal is refused. Ladder recipe: four of the material round the rung below, iron round a
     Machine Frame. Every number is a config list per tier (`ServerConfig.tierValue`).
@@ -172,7 +384,12 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
     over "3 slots": more slots move the ceiling, a bigger slot removes it. Vanilla's `ItemStack`
     codec refuses count > 99 and `save` throws, so the handler writes the count beside the item
     (the old shape still loads); `extractItem` is uncapped so an operation can take its whole
-    lot; counts ≥ 1000 draw short (`Chrome.compactCount`). Never add slots for throughput.
+    lot; counts ≥ 1000 draw short (`Chrome.compactCount`). Never add slots for throughput. **And nothing
+    oversized may leave through the world or a player's hand**: every spill goes through
+    `MachineBlockEntity.spill` (a stack at a time) and every machine slot is a
+    `MachineMenu.MachineSlot`, whose `remove` caps a click at one stack -- an item ENTITY is
+    saved through the same codec, so a broken crusher holding 564 iron dust made a world that
+    could not be written (found in game, `aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks`).
   - Auto-transfer runs in bulk on an interval, and the interval must never become the real
     throughput cap. Energy: a pass carries `rate * ticksSinceLastPass` (clamped to the interval),
     so the configured FE/t is what a player actually gets, offered in ONE CAPABILITY CALL PER TICK
@@ -663,7 +880,52 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   **A hatch never feeds its own box**: `signalAround` skips `HatchBlock` neighbours, or a
   reporting hatch beside the controller (or beside a CONTROL hatch) would latch it, the redstone
   lamp lesson again. `MultiblockControllerBlock.neighborChanged` reads `readPower()`, not the
-  chassis' own. **Never polled**: `revalidate` is a flag checked in `serverTick`; set by
+  chassis' own. **"Loaded enough to look" is the STRUCTURE's box, not a square of `reach()`**
+  (`areaLoaded(level, min, max)`, its four horizontal corners; checked on the box `locate` found
+  and, for a standing structure, on its own): the array's reach is thirty-seven, and asking
+  whether chunks two over were loaded before looking at a nine-block hexagon under its feet made
+  every array gametest flaky. A `locate` that walks far (`TeslaArrayBlockEntity.floorStands`)
+  guards its reads with `level.isLoaded` rather than dragging chunks in. **The hologram is worked out when it
+  changes, never per frame** (`MultiblockPreviewRenderer.Picture`; Symo, 2026-09-08: "i have 30
+  fps when the preview for max size is rendered ... yes you could jusst turn of the preview but i
+  want it performant so you will have to make it performant"). The biggest array is eight thousand
+  ghost blocks inside a box of fifty-seven thousand positions, and drawing that many block models
+  sixty times a second is what cost the frames. Three caches, in the order they matter: the SHAPE
+  (which positions the structure cares about and what it wants at each) is walked once per
+  controller and size, so the air around a hexagonal deck -- most of that box -- is never looked
+  at again; the world under it is re-read every `CHECK_INTERVAL` 10 ticks over those positions
+  alone (~8k lookups, under a millisecond); and the ghosts are baked ONCE into a `VertexBuffer`
+  (`bake`, the render type's own `format()` so the shader matches, positions relative to the box
+  corner, drawn with `type.setupRenderState()` + `RenderSystem.getShader()`) and drawn in ONE
+  call, rebuilt only when the set of missing blocks changes. Two things it shipped wrong and Symo
+  saw in game: the event's `PoseStack` is a FRESH IDENTITY one, the camera lives in
+  `event.getModelViewMatrix()`, and a `VertexBuffer` drawn against the pose rode the camera
+  (`drawWithShader` wants what vanilla's `renderSectionLayer` passes: the model-view matrix
+  translated by corner minus camera); and a clock started at `Long.MIN_VALUE` wraps when
+  subtracted from game time, so "due now" read as "checked a moment ago" and nothing was ever
+  read -- a sentinel is set to `now - CHECK_INTERVAL`, never to the edge of the type. A block placed shows up within half a
+  second, which is what a chunk rebuild costs anyway. The green hatch frames are the one thing
+  still drawn a box at a time: a standing structure's shell is cached per structure (`shellOf`,
+  `Shell`) and `DRAW_RANGE` is 16 -- a hatch goes where the player can reach, and four thousand
+  line boxes do not. Every buffer is closed when its preview goes (`forget`), or the GPU keeps
+  them. **The read keeps a verdict per block state** (`Picture.seen/verdict`, `ownSeen/ownDown`):
+  the geometry behind "is this right" and "does this come down" runs only where the block at a
+  spot is another state, never eight thousand times a read; the red and amber boxes are baked
+  like the ghosts (`bakeMarks`, `drawMarks`, rebuilt when the set changes); the hatch frames come
+  from a list worked out when the camera is in another block (`Near`) over `DRAW_RANGE` 8,
+  where a hatch is actually placed from (sixteen drew eight hundred boxes a frame on the deck).
+  The storm slab is baked the same way (`TeslaStormRenderer.Slab`, re-baked every
+  `SLAB_REBAKE` 5 ticks for the drift; per frame one draw call). Every renderer pushes a
+  profiler section (`actualgenerators_multiblock_preview`, `_storm`, `_link_overlay`), so
+  Shift+F3's pie under gameRenderer > level says what each costs; Symo's "fps hitches" report
+  (2026-09-09) is what these are for.
+  **A look walks the SHAPE, not the box** (`MultiblockControllerBlockEntity.Shape`, `shapeOf`:
+  the non-FREE positions of the located box and their requirement, packed, kept until the box
+  is another one; `find` and `markShell` iterate it): a standing array is looked at again for
+  every hatch swapped into it, and walking the fifty-seven-thousand-position box for its eight
+  thousand blocks was seven times the work on the server thread.
+  `aLookAtAStandingArrayWalksItsShapeNotItsBox` logs the look and the walk behind `[perf]`.
+  **Never polled**: `revalidate` is a flag checked in `serverTick`; set by
   `onLoad`, `shellChanged` (casing/hatch/controller placed or broken within reach, via the
   static per-level `LOADED` map, cleared on `LevelEvent.Unload`), `besideShellChanged`
   (unformed: a shell block's neighbour turned to air; formed: anything INSIDE the box changed,
@@ -711,6 +973,74 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   handler, an empty container takes the first source back; whole buckets only, `setBlock` with
   `UPDATE_ALL` so the casing's `besideShellChanged` re-reads the heat). Corium placed on the floor
   stays; it does not cool. Rigs: 3x7x3 is batch 5 over one floor block, 5x7x5 is 45 over nine.
+- **The Tesla Array is the third shape: one huge coil on a hexagonal deck** (`generator/
+  TeslaShape` + `TeslaArrayBlock*`, Symo 2026-09-08: "1 big tesla coil in the middle, gets wider
+  and higher ... it should only have 1 size slider and that is just size/scale ... and then there
+  will also be added like 6 around it in a hexagon", the sixteen 1x1 posts of the first shape
+  being "weird"). **`TeslaShape` is the whole geometry and everything else asks it**: the mockup
+  (`art/mockups/generate_tesla_shapes.py`), the finder, the hologram, the guide scene
+  (`ModGuideStructureProvider.array`) and the test rig (`MultiblockRigs.buildArray`) all draw from
+  one function, so a player who builds what the hologram shows builds what the tests build.
+  One slider, five stops (`sliders()` = WIDTH alone, `sliderMin`/`sliderMax` 1..5 -- a range of
+  its own, because `minSize`/`maxSize` stay in BLOCKS for `reach()`), each its own width so a
+  formed array reads its size back off its floor (`sizeAcross`). The floor is a flat-top hexagon
+  of `POLYMER_DECKING` (SHELL, hence `shellCasing()`; Symo: "the whole bottom layer should be that
+  ... electrically insulated ... currently uncraftable", so it is exempt in `CraftingTests` and
+  **the array cannot be built in survival until there is a plastic to press it from**). On it
+  stand RODS: square-cut towers with their corners cut off (`rodCells`, x^2+z^2 <= (side/2-0.2)^2;
+  Symo: "the coils themself need to have like their corners cut to more assemble a circular rod"),
+  `TESLA_COIL` round the outside and copper up the middle (`isShell` per cell; Symo: "only the
+  outside should be the coil blocks, inside it should be like copper blocks"), ringed with
+  `CAPACITANCE_CAGE` at the top. The core takes `ModTags.Blocks.TESLA_CORE`, all eight copper
+  blocks weathered and waxed, through the new `specialAccepts(min, max, pos, state)` hook -- an
+  array that went green with age and came apart would be a bug. The middle rod stands on a plinth
+  two blocks wider and a third as tall, laid first and overwritten, and **its winding counts as
+  the rod's** so the per-rod sky check covers it. Size 1 is that rod alone; from size 2 six
+  satellites at the hexagon's corners, two thirds the height.
+  Rating = coil with sky x `energyPerCoil` (1,000) x weather, so only the WINDING is
+  paid for and a wider rod earns its circumference: 56k / 512k / 960k / 2.56M / 3.4M FE/t at the
+  five sizes, x20 in a storm. **Height buys nothing** (`altitudeFactor` and its two config values
+  are gone, Symo 2026-09-08: "we should remove the height efficiency thingy"): a rating that was
+  mostly altitude meant the array was only worth building on a mountain or up a pillar of
+  scaffolding, and neither is a design. Weather is rain 2x / storm 20x -- a storm is what the array is for and seeding is
+  how it gets one -- and a rod with anything not replaceable over it counts for nothing, all of
+  it (`skyClear` walks from the rod's top to the MOTION_BLOCKING heightmap, one lookup per rod,
+  seven at the most, re-read on GAME TIME rather than ticks of work: an idle array backs off to
+  the idle interval and the sky still moves). No upgrades, no tier; `maxBatch()` = coils, so
+  buffer and hatch rate follow the size. Blocks: 120 / 1,024 / 2,004 / 5,720 / 8,306, of which
+  5..215 are cages -- **the End-tier bill is therefore on the CONTROLLER** (one nether star and
+  one bottle of dragon's breath, once), never per cage, and coils and cages are bulk recipes.
+  **Cloud seeding is the endgame lever** (Symo: "it's like cloudseeding ... needs a huge amount of
+  water ... big cooldown so the player doesnt damage the climate", plus "activate permanently when
+  its ready or with a redstone signal"): a water tank (fluid hatch IN only), `stormSeedWater` 64
+  buckets and `stormSeedEnergy` 10M FE out of the buffer -- which must stay under the buffer of the
+  smallest array allowed to seed (`stormSeedSize` 2, so 512 coils x `capacityPerCoil` 25k) or
+  nothing can ever fire -- then a `stormSeedCooldownTicks` 48k hold-off. `SeedMode` OFF / WHEN_READY /
+  WITH_SIGNAL (a rising edge of `isPowered()`) beside the bolt button.
+  **The seeded storm is the array's OWN CELL, never the world's weather** (Symo: "99% of players
+  dont want to have a storm that often ... make the storm local to the field + like 2 chunks"):
+  `stormUntil` on the controller, saved and on the update tag, `stormRadius()` = field +
+  `stormRadiusChunks` 2, `stormTicks` 24k against the 48k cooldown so a seeded field is at x20
+  half the time. `weatherFactor()` takes the cell OR a natural world storm. Everything seen of it
+  is `client/TeslaStormRenderer` (`AFTER_WEATHER`, after vanilla's own cloud layer and rain --
+  the slab writes no depth (`COLOR_WRITE`), so drawn any earlier the world's clouds paint straight
+  over a cell a hundred blocks below them, which Symo saw; `ModRenderTypes.CLOUD`, one batch):
+  a tiled cloud slab with a soft rim and a walled edge, rain streaks round the camera while it
+  stands inside, and bolts onto the cages. **Vanilla's `LightningBolt` is not usable for a local
+  storm**: its thunder plays at volume 10000 and the entity is tracked ~256 blocks, so the whole
+  server would hear and see it -- the bolts are drawn and sounded here instead, rolled from game
+  time and the array's position (`boltAge`/`boltSeed`/`hash`), so they cost no state and no
+  packet. A bolt is a bright core
+  (`BOLT_WIDTH` 0.55) under a halo three times as wide, ten segments wandering `BOLT_WANDER` 3.2
+  off the line, and `BOLT_FORKS` 3 branches out and down that fade -- Symo's "make the fake
+  lightning bigger"; the first take was a twelve-centimetre scratch. Three `ClientConfig` switches (`STORM_CLOUD/RAIN/BOLTS`).
+  **`Level.isThundering()` is the INTERPOLATED thunder level and climbs over ~100 ticks**, so the
+  guard, `weatherFactor()` and the tests all read `level.getLevelData().isThundering()`, the
+  world's own flag: a seeding pays on the tick the storm lands, not a hundred ticks later.
+  Gametests need `@GameTest(skyAccess = true)`, or the gametest box's barrier ceiling roofs every
+  tower; the two seeding paths live in ONE test because the weather is global and tests run at once.
+  The End-tier gate is per CAGE (a nether star and a bottle of dragon's breath each, Symo's call),
+  so the bill scales with the field; a coil is an echo shard for eight.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; Symo: "a new fluid that is like super hot which the player can get as a
   byproduct from the geothermal generator in small amounts"). Corium is a `BaseFlowingFluid` in
@@ -785,7 +1115,12 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   show every way a piece is laid (all four corners of a ring, both ends of a wall) and be READ,
   not glanced at: the fin corners lined up on one corner of four and Symo saw it, the render did
   not. What worked: a candidate sheet at wall scale (`casing_all.png`, ten looks) and a marker
-  sheet got picks in one message, and round six's fourth take was accepted in game.
+  sheet got picks in one message, and round six's fourth take was accepted in game. A
+  STRUCTURE's design is an isometric voxel render at EVERY size it can be built
+  (`art/mockups/generate_tesla_shapes.py`): the first array's plans and elevations read fine and
+  the built field of sixteen posts "looks weird" in game; the isometric sheet of four designs got
+  a pick in one message. Names of player-facing things are his: three options in the note
+  ("Molten Slag" cost three messages to become Corium).
 - **A hatch is a machine face and is set up in the machine's own side panel** (`HatchBlock.
   FACING` set on placement like a machine's, `HatchBlockEntity.sides` a `SideConfig`, every face
   BOTH when placed, auto flags OFF; Symo: "copy the exact fucking configuration panel we already
@@ -813,10 +1148,28 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   `machine/Movers` (items as the chassis always did them, energy one capped call per tick
   covered, fluids whole through `FluidUtil.tryFluidTransfer`); the energy budget is
   `hatchEnergyRate(push)`, the chassis rate. Jade shows the face you look at
-  (`HatchStatusProvider`). **A held hatch swaps into a wall** (`HatchBlockItem.onItemUseFirst`
-  on a casing or a hatch of another kind: the old block comes back to the player; Symo: "when i
+  (`HatchStatusProvider`). **A held hatch swaps into a wall on a CROUCH-click** (`HatchBlockItem.onItemUseFirst`
+  on a casing or a hatch of another kind, Symo 2026-09-08: a plain click places it against the
+  casing like any other block, and taking the clicked block's place is the other way round: the old block comes back to the player; Symo: "when i
   have a hatch in my hand there should be a green outline where i could place it, even if there
   is already another multiblock block there"). Gametests: `AutoIoTests`.
+  **Hatches come in grades** (`HatchBlock.tier()`, `ModBlocks.HATCHES` by kind and `MachineTier`,
+  the plain hatch under `NONE`, twelve graded blocks registered in a loop, textures cut by
+  `art/mockups/generate_hatch_tiers.py` from the plain ones; Symo 2026-09-09: "like mekanism /
+  modular machinery ... for item and fluid hatches too"). A grade LENDS, it never holds: the
+  controller adds up what its hatches lend on every validation (`sumHatchBonuses` in `attach`,
+  since a hatch swapped for a better one is the same structure and the walk finds nothing
+  changed) and the buffer, `inputSlotLimit()` and the tanks add it (`ServerConfig.
+  hatchEnergyCapacity/hatchItemCapacity/hatchFluidCapacity`, per-tier lists, the plain hatch 0).
+  **A buffer is never clamped when its capacity shrinks** (`MachineEnergyStorage.setLimits` and
+  `load` keep what is held; only receiving stops, and `room()` is what every intake reads, so
+  an overfull buffer has none rather than a negative one): a structure coming apart for a
+  rebuild, or losing the hatch that lent it most of its buffer, would otherwise lose billions on
+  the spot. Energy upgrades pulled out of a plain machine keep theirs too
+  (`shrinkingCapacityKeepsTheEnergyAndTakesNoMore`; it used to spill the excess).
+  There are no separate input and output hatches: a face's mode already says which way it
+  goes, and one hatch can be both on different faces, which Modular Machinery's pair cannot.
+  Gametests: `HatchTierTests`.
 - **Formed shell blocks are one connected surface** (`ConnectedCasingModel`, loader
   `actualgenerators:connected_casing`, datagen `ModBlockStateProvider.casing(block, name,
   panel)` for casings AND hatches, a hatch joining with `machine_casing_panel`; Symo: "the
@@ -826,6 +1179,15 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   plate where one stands (`getModelData` reads the six neighbours' `FORMED` when the chunk is
   built, `JOINED` model property, no block state and no BE). A block with nothing formed round
   it draws exactly its `_formed` texture. Two structures touching merge visually; accepted.
+  **A block that stands in more than one kind of wall names the surfaces it `joins`**
+  (`ConnectedCasingModel` `joins` + `panel_<name>` textures, four bits of `JOINED` per direction;
+  `MultiblockCasingBlock.surface()` is what a formed neighbour presents, `"polymer_decking"` for
+  the deck, null for the casing's plate): a hatch let into the array's deck is rimmed with
+  decking, one in a casing box with casing plate, and the array's controller wears the deck
+  (`controller(..., "polymer_decking", 4)`) rather than casing. Symo, 2026-09-09: "always make
+  sure every hatch and the multiblock controller have full connectable textures with their
+  machines". The cage is a `column` with a top of its own (a bolted plate; the side's rails on a
+  top "makes no sense").
   **The controller joins the wall** (`ModBlockStateProvider.controller`: one connected model
   per facing with `"front": <facing>` and a `front` texture; the model is laid in world
   directions and takes no blockstate rotation, so the loose model keeps `rotationY` and the
@@ -906,7 +1268,15 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   - Photovore food = `actualgenerators:photovore_food` block tag (whitelist, datapack-editable).
     Never "anything with light emission" — that eats beacons, portals, lava, and fire (which
     regrows off netherrack = free energy). Its area scan is a poll: gate it behind an empty cache
-    + buffer-not-full + `scanIntervalTicks`, cache results nearest-first, never scan per tick.
+    + buffer-not-full + `scanIntervalTicks`, cache results nearest-first, never scan per tick --
+    but a larder that ran out because the machine ATE it is rescanned AT ONCE (`foundLast`): only
+    a sweep that found nothing waits out the interval, or a fitted one idles half its life (it
+    read `busy 47%` in the balance table). **What a block is worth is its light times what the
+    pack says the BLOCK is worth** (`worthOf`, `richnessPermille`): light level alone puts a torch
+    and a block of glowstone one point apart and nothing like one recipe apart, so two more tags
+    carry the ladder -- `photovore_food/rich` (farmed light: glowstone, sea lantern, shroomlight,
+    end rod) and `photovore_food/precious` (hunted light: the froglights), permille multipliers in
+    config. Symo's ask, 2026-09-07.
   - Resonance Crusher: recipes are a datapack type (`actualgenerators:crushing`,
     ingredient + count + result + optional ticks). A material's frequency is *derived from the
     recipe id*, never stored, so a pack's new recipe has one for free. The first run on an

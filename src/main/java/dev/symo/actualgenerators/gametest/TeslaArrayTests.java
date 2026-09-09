@@ -1,0 +1,338 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * The Tesla Array: the field of towers, what the sky over it is worth, and the cloud seeding.
+ *
+ * <p>What matters: a decked hexagon with a rod standing on it is an array, and anything missing
+ * is not; a rod with something over it stops counting; the rating climbs with height, so an array
+ * on the world floor is worth nothing at all; the buffer and the hatch rate follow the coil count;
+ * and a seeding spends the tank and the buffer, puts a storm over the field and then holds the
+ * array off for the cooldown.
+ *
+ * <p>These tests ask for {@code skyAccess}: the gametest box is otherwise roofed with barriers,
+ * and a roofed array is one that makes nothing, which is the point of the roofed test below.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class TeslaArrayTests {
+    private static final String ARENA = "arena";
+    /** Room for a size 2 array, which is twenty-one blocks across and eighteen tall. */
+    private static final String FIELD = "field";
+    /** The middle of the field template's floor; an array is laid out round it. */
+    private static final BlockPos CENTRE = new BlockPos(12, 1, 12);
+
+    /** Matches the config defaults. */
+    private static final long CAPACITY_PER_COIL = 25_000L;
+    private static final int SEED_WATER = 64_000;
+    private static final long SEED_ENERGY = 10_000_000L;
+    private static final double RAIN_FACTOR = 2.0;
+    private static final double STORM_FACTOR = 20.0;
+    private static final int SEED_SIZE = 2;
+
+    private TeslaArrayTests() {
+    }
+
+    private static TeslaArrayBlockEntity array(GameTestHelper helper, BlockPos pos) {
+        if (helper.getBlockEntity(pos) instanceof TeslaArrayBlockEntity array) {
+            return array;
+        }
+        throw new IllegalStateException("no tesla array at " + pos);
+    }
+
+    /**
+     * The shape the one slider draws, with no world involved: every stop is its own width, so a
+     * formed array can be told which stop it is from its floor alone, and a rod is a winding round
+     * a core rather than a solid post.
+     */
+    @GameTest(template = ARENA)
+    public static void oneSliderDrawsFiveShapesAndEveryOneIsItsOwnWidth(GameTestHelper helper) {
+        int previous = 0;
+        for (int size = TeslaShape.MIN_SIZE; size <= TeslaShape.MAX_SIZE; size++) {
+            TeslaShape.Layout layout = TeslaShape.layout(size);
+            helper.assertTrue(layout.across() > previous,
+                    "every stop is wider than the last, got " + layout.across() + " after " + previous);
+            previous = layout.across();
+            helper.assertValueEqual(TeslaShape.sizeAcross(layout.across()), size,
+                    "and a width says which stop it is, so a formed array knows its own size");
+            helper.assertValueEqual(layout.height(), TeslaShape.centreCoils(size) + 2,
+                    "the floor, the coils and the cage over them");
+            helper.assertTrue(layout.isFloor(0, 0), "the middle of the floor is floor");
+            helper.assertTrue(!layout.isFloor(layout.radius(), layout.radius()),
+                    "and the corner of the box round it is not: this is a hexagon");
+        }
+
+        TeslaShape.Layout big = TeslaShape.layout(TeslaShape.MAX_SIZE);
+        helper.assertValueEqual(big.partAt(0, 1, 0), TeslaShape.Part.CORE, "copper up the middle of a rod");
+        helper.assertValueEqual(big.partAt(TeslaShape.centreSide(TeslaShape.MAX_SIZE) / 2, 1, 0),
+                TeslaShape.Part.COIL, "and coil round the outside of it");
+        helper.assertValueEqual(TeslaShape.layout(1).rods().size(), 1, "the smallest build is one rod");
+        helper.assertValueEqual(TeslaShape.layout(2).rods().size(), 7, "and the next adds the six round it");
+        helper.succeed();
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void aDeckedHexagonWithARodOnItIsAnArray(GameTestHelper helper) {
+        int size = TeslaShape.MIN_SIZE;
+        TeslaShape.Layout layout = TeslaShape.layout(size);
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        // One arm of the rod: straight up the middle is the copper core, not the winding.
+        BlockPos coil = CENTRE.east(1).above(2);
+        BlockPos deck = CENTRE.east(layout.radius() - 1);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, size, pos -> true))
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "decking, a rod and the cage over it is an array");
+                    helper.assertValueEqual(entity.size(), size, "and it knows which stop of the slider it is");
+                    helper.assertValueEqual(entity.rods(), 1, "the smallest build is the middle coil alone");
+                    helper.assertValueEqual(entity.coils(), layout.coils(), "the coil in it is what it is paid for");
+                    helper.assertValueEqual(entity.coilsWithSky(), layout.coils(), "all of it under an open sky");
+                    helper.assertValueEqual(entity.maxBatch(), layout.coils(), "the grade is the coil count");
+                    helper.assertTrue(entity.energyStorage().capacity() >= layout.coils() * CAPACITY_PER_COIL,
+                            "and the buffer follows it, got " + entity.energyStorage().capacity());
+                    helper.assertValueEqual(entity.sliders().length, 1, "one slider");
+                    helper.assertValueEqual(entity.sliderMin(Extent.WIDTH), TeslaShape.MIN_SIZE, "from one");
+                    helper.assertValueEqual(entity.sliderMax(Extent.WIDTH), TeslaShape.MAX_SIZE, "to five");
+                    MachineFrameworkTests.assertWindowFits(helper, controller, "tesla_array formed");
+                    // What the array is worth down here and up high is EnergyBalanceTests' job:
+                    // it is the one test that moves the two heights, so nothing else may assert on
+                    // a figure they set.
+                })
+                .thenExecute(() -> helper.setBlock(coil, Blocks.AIR))
+                .thenExecuteAfter(5, () -> helper.assertTrue(!array(helper, controller).isFormed(),
+                        "a rod with a turn missing is not a rod"))
+                .thenExecute(() -> helper.setBlock(coil, ModBlocks.TESLA_COIL.get()))
+                .thenExecuteAfter(5, () -> helper.assertTrue(array(helper, controller).isFormed(),
+                        "and putting it back is an array again"))
+                .thenExecute(() -> helper.setBlock(deck, Blocks.AIR))
+                .thenExecuteAfter(5, () -> helper.assertTrue(!array(helper, controller).isFormed(),
+                        "a hole in the floor is not an array either"))
+                .thenExecute(() -> helper.setBlock(deck, Blocks.OXIDIZED_COPPER))
+                .thenExecuteAfter(5, () -> helper.assertTrue(!array(helper, controller).isFormed(),
+                        "and the floor is decking, not whatever is to hand"))
+                .thenSucceed();
+    }
+
+    /**
+     * A standing array is looked at again whenever a shell block in it changes -- every hatch a
+     * player swaps -- and that look must not walk the bounding box: the biggest array is eight
+     * thousand blocks in a box of fifty-seven thousand positions. The finder and the shell
+     * marker walk the shape instead, worked out once per box. Logged behind {@code [perf]} with
+     * a walk of the whole box timed beside it, and guarded loosely (Symo, 2026-09-09: "optimize
+     * the multiblocks more").
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void aLookAtAStandingArrayWalksItsShapeNotItsBox(GameTestHelper helper) {
+        int size = 2;
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, size, pos -> true))
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "the array stands");
+                    MultiblockControllerBlockEntity.Structure box = entity.structure();
+                    ServerLevel level = helper.getLevel();
+                    int rounds = 10;
+                    long start = System.nanoTime();
+                    for (int i = 0; i < rounds; i++) {
+                        entity.requestRevalidation();
+                        entity.serverTick(level, entity.getBlockPos(), entity.getBlockState());
+                    }
+                    long look = (System.nanoTime() - start) / rounds;
+                    helper.assertTrue(entity.isFormed(), "and still stands after ten looks");
+                    // The old way, for the log: every position of the bounding box asked what goes there.
+                    int positions = 0;
+                    start = System.nanoTime();
+                    for (int i = 0; i < rounds; i++) {
+                        for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                            level.getBlockState(pos);
+                            entity.requirementAt(box.min(), box.max(), pos);
+                            positions++;
+                        }
+                    }
+                    long walk = (System.nanoTime() - start) / rounds;
+                    int shape = entity.shapeSize(box.min(), box.max());
+                    ActualGenerators.LOGGER.info("[perf] array size {}: one look {} us over a shape of {} positions; a walk of the {}-position box {} us",
+                            size, look / 1_000, shape, positions / rounds, walk / 1_000);
+                    helper.assertTrue(shape < positions / rounds, "the shape is smaller than the box");
+                    helper.assertTrue(look < 50_000_000L,
+                            "a look at a standing array is under fifty milliseconds, took " + look / 1_000_000 + " ms");
+                })
+                .thenSucceed();
+    }
+
+    /** The core takes copper however far it has weathered, so an ageing array does not come apart. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void aRodsCoreTakesCopperAtAnyAge(GameTestHelper helper) {
+        int size = TeslaShape.MIN_SIZE;
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        BlockPos core = CENTRE.above(1);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, size, pos -> true))
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(array(helper, controller).isFormed(), "copper in the middle of the rod");
+                    helper.setBlock(core, Blocks.WAXED_OXIDIZED_COPPER);
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(array(helper, controller).isFormed(), "green with age and still an array");
+                    helper.setBlock(core, Blocks.IRON_BLOCK);
+                })
+                .thenExecuteAfter(5, () -> helper.assertTrue(!array(helper, controller).isFormed(),
+                        "but iron is not copper"))
+                .thenSucceed();
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 300, skyAccess = true)
+    public static void somethingOverARodTakesItsCoilOutOfTheCount(GameTestHelper helper) {
+        int size = TeslaShape.MIN_SIZE;
+        TeslaShape.Layout layout = TeslaShape.layout(size);
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        BlockPos overTheRod = CENTRE.above(layout.height());
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, size, pos -> true))
+                .thenExecuteAfter(5, () -> helper.assertValueEqual(array(helper, controller).coilsWithSky(),
+                        layout.coils(), "it starts clear"))
+                .thenExecute(() -> helper.setBlock(overTheRod, Blocks.STONE))
+                // The sky is looked at on its own interval, not when a block outside the array changes.
+                .thenExecuteAfter(60, () -> helper.assertValueEqual(array(helper, controller).coilsWithSky(), 0,
+                        "a roofed rod stops counting, all of it"))
+                .thenExecute(() -> helper.setBlock(overTheRod, Blocks.SNOW))
+                .thenExecuteAfter(60, () -> helper.assertValueEqual(array(helper, controller).coilsWithSky(),
+                        layout.coils(), "snow is weather, not a roof"))
+                .thenSucceed();
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void theBufferLeavesThroughAnEnergyHatchInTheFloor(GameTestHelper helper) {
+        int size = TeslaShape.MIN_SIZE;
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(size).radius() - 1);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, size, pos -> !pos.equals(hatch)))
+                .thenExecute(() -> helper.setBlock(hatch, ModBlocks.ENERGY_HATCH.get()))
+                .thenExecuteAfter(5, () -> {
+                    ServerLevel level = helper.getLevel();
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "a hatch in the floor is part of the floor");
+                    entity.energyStorage().generate(100_000);
+                    helper.assertTrue(level.getCapability(Capabilities.EnergyStorage.BLOCK,
+                            helper.absolutePos(controller), Direction.NORTH) == null,
+                            "the controller's own faces move nothing");
+                    IEnergyStorage door = level.getCapability(Capabilities.EnergyStorage.BLOCK,
+                            helper.absolutePos(hatch), Direction.NORTH);
+                    helper.assertTrue(door != null, "the energy hatch is the door");
+                    long before = entity.energyStorage().stored();
+                    int drawn = door.extractEnergy(1_000, false);
+                    helper.assertTrue(drawn > 0, "and the buffer comes out of it");
+                    helper.assertValueEqual(entity.energyStorage().stored(), before - drawn,
+                            "out of the controller's own buffer");
+                    helper.assertValueEqual(door.receiveEnergy(1_000, false), 0, "nothing goes back in through it");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Both ways of seeding in one test, in sequence: the weather is the whole world's, and two
+     * tests running at once would be fighting over it.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true)
+    public static void aSeedingSpendsTheTankAndTheBufferAndThenWaits(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
+        helper.startSequence()
+                .thenExecute(() -> helper.getLevel().setWeatherParameters(6_000, 0, false, false))
+                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> true))
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "a size two array stands");
+                    helper.assertValueEqual(entity.size(), SEED_SIZE, "which is the size a seeding needs");
+                    helper.assertValueEqual(entity.seedMode(), SeedMode.OFF, "and it seeds nothing by itself");
+                    helper.assertValueEqual(entity.seedMode().next(), SeedMode.WHEN_READY, "the button walks on");
+                    helper.assertValueEqual(entity.seedMode().next().previous(), SeedMode.OFF, "and back");
+                    helper.assertTrue(!entity.canSeed(), "an empty tank seeds nothing");
+
+                    IFluidHandler tank = entity.hatchFluids();
+                    helper.assertTrue(tank != null, "the array holds water");
+                    tank.fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    helper.assertTrue(!entity.canSeed(), "and an empty buffer seeds nothing either");
+                    entity.energyStorage().generate(SEED_ENERGY);
+                    helper.assertTrue(entity.canSeed(), "water and FE: ready");
+
+                    // Left to itself, it fires on the next tick.
+                    entity.setSeedMode(SeedMode.WHEN_READY);
+                })
+                .thenExecuteAfter(5, () -> {
+                    ServerLevel level = helper.getLevel();
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.hasLocalStorm(), "left to itself, it seeds as soon as it can");
+                    helper.assertTrue(!level.getLevelData().isThundering(),
+                            "and the storm is this field's own: the world's weather is not touched");
+                    helper.assertValueEqual(entity.weatherFactor(), STORM_FACTOR, "the cell pays the storm rate");
+                    // Field plus the configured margin, which is what the client draws.
+                    helper.assertValueEqual(entity.stormRadius(),
+                            TeslaShape.layout(SEED_SIZE).radius() + 1.0
+                                    + 16.0 * ServerConfig.TESLA_STORM_RADIUS_CHUNKS.get(),
+                            "the cell is the array and two chunks");
+                    helper.assertValueEqual(entity.storedWater().getAmount(), 0, "the tank is spent");
+                    helper.assertTrue(entity.seedCooldownLeft() > 0, "the clouds are spent for a while");
+                    helper.assertTrue(!entity.canSeed(), "so nothing seeds again yet");
+
+                    // Clear skies and no cooldown, the way a saved array comes back much later.
+                    level.setWeatherParameters(6_000, 0, false, false);
+                    entity.setSeedMode(SeedMode.OFF);
+                    HolderLookup.Provider registries = level.registryAccess();
+                    CompoundTag saved = entity.saveWithoutMetadata(registries);
+                    saved.putLong("NextSeed", 0);
+                    saved.putLong("StormUntil", 0);
+                    entity.loadWithComponents(saved, registries);
+                    entity.hatchFluids().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    entity.energyStorage().generate(SEED_ENERGY);
+
+                    helper.assertTrue(entity.canSeed(), "a cleared cell may seed again");
+                    // The exact price, read across the one call: a field this size earns half a
+                    // million FE a tick, so anything measured across ticks is measuring that too.
+                    long paying = entity.energyStorage().stored();
+                    helper.assertTrue(entity.seed(level), "the button seeds it by hand");
+                    helper.assertValueEqual(entity.energyStorage().stored(), paying - SEED_ENERGY,
+                            "and the FE the seeding costs is gone with it");
+                    helper.assertTrue(entity.hasLocalStorm(), "and a storm comes over the field");
+                    helper.assertTrue(!entity.seed(level), "a second seeding is refused");
+
+                    // What the seeding is FOR, and what the sky is worth without one.
+                    helper.assertValueEqual(entity.weatherFactor(), STORM_FACTOR,
+                            "a storm is what the array is for");
+                    CompoundTag cleared = entity.saveWithoutMetadata(registries);
+                    cleared.putLong("StormUntil", 0);
+                    entity.loadWithComponents(cleared, registries);
+                    level.setWeatherParameters(0, 6_000, true, false);
+                    helper.assertValueEqual(entity.weatherFactor(), RAIN_FACTOR, "rain is worth less");
+                    level.setWeatherParameters(6_000, 0, false, false);
+                    helper.assertValueEqual(entity.weatherFactor(), 1.0, "and a clear sky is the rating itself");
+                })
+                .thenExecute(() -> helper.getLevel().setWeatherParameters(6_000, 0, false, false))
+                .thenSucceed();
+    }
+}

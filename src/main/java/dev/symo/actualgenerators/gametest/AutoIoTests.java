@@ -193,7 +193,7 @@ public final class AutoIoTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void aHeldHatchTakesACasingsPlaceAndHandsItBack(GameTestHelper helper) {
+    public static void aCrouchedHatchTakesACasingsPlaceAndHandsItBack(GameTestHelper helper) {
         ServerPlayer player = LinkPortTests.testPlayer(helper);
         BlockPos casing = CORNER.offset(2, 3, 1);
         helper.startSequence()
@@ -202,7 +202,11 @@ public final class AutoIoTests {
                     AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
                     helper.assertTrue(furnace.isFormed(), "the plain box formed");
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_HATCH.get()));
+                    // A plain click is a plain block placement against the casing, not a swap.
                     LinkPortTests.rightClick(helper, player, casing, false);
+                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), casing);
+
+                    LinkPortTests.rightClick(helper, player, casing, true);
                     helper.assertBlockPresent(ModBlocks.ENERGY_HATCH.get(), casing);
                     // The casing comes back into the first free slot, which is the emptied hand: a bucket's way.
                     helper.assertTrue(!player.getMainHandItem().is(ModItems.ENERGY_HATCH.get()), "the hatch left the hand");

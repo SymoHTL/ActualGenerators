@@ -1,5 +1,22 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+
+import net.minecraft.gametest.framework.GameTestAssertException;
+
+import net.minecraft.world.inventory.AbstractContainerMenu;
+
+import net.minecraft.world.MenuProvider;
+
+import java.util.function.Consumer;
+
+import net.neoforged.neoforge.event.level.BlockEvent;
+
+import net.neoforged.neoforge.common.NeoForge;
+
+import net.minecraft.world.phys.Vec3;
+
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -64,9 +81,9 @@ public final class AnnihilationFurnaceTests {
     private static final BlockPos FLOOR = CORNER.offset(1, 1, 1);
 
     /** Matches the config defaults. */
-    private static final long FE_PER_HARDNESS = 20_000;
+    private static final long FE_PER_HARDNESS = 12_500;
     private static final long COBBLE = FE_PER_HARDNESS * 2;
-    private static final int TICKS_PER_OPERATION = 40;
+    private static final int TICKS_PER_OPERATION = 10;
     private static final int LAVA_HEAT = 400;
     private static final int LOAD_FLOOR = 250;
 
@@ -208,9 +225,9 @@ public final class AnnihilationFurnaceTests {
         helper.assertValueEqual(AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(Items.DEEPSLATE)),
                 FE_PER_HARDNESS * 3, "deepslate is hardness three");
         helper.assertValueEqual(AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(Items.OBSIDIAN)),
-                1_000_000L, "obsidian at hardness fifty is capped at the ceiling");
+                500_000L, "obsidian at hardness fifty is capped at the ceiling");
         helper.assertValueEqual(AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(Items.TORCH)),
-                10_000L, "a torch at hardness zero is worth the floor");
+                6_250L, "a torch at hardness zero is worth the floor");
         helper.assertValueEqual(AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(Items.IRON_INGOT)), 0L,
                 "an ingot is not a block");
         helper.assertValueEqual(AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(Items.BEDROCK)), 0L,
@@ -592,5 +609,332 @@ public final class AnnihilationFurnaceTests {
             total += handler.getStackInSlot(slot).getCount();
         }
         return total;
+    }
+
+    /**
+     * The Build button: the controller lays the box the preview shows out of the player's own
+     * inventory, a few blocks a tick, and forms on the last one.
+     *
+     * <p>Eight thousand blocks is what the biggest Tesla Array asks for; nobody is placing those
+     * by hand, and a building gadget is not something a mod should require. Symo's ask,
+     * 2026-09-08.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aControllerBuildsTheBoxOutOfThePlayersInventory(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        // The shell of a 3x7x3 less the controller's own spot.
+        int shell = WIDTH * HEIGHT * DEPTH - 1 * (HEIGHT - 2) * 1 - 1;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clearBox(helper);
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(!machine.isFormed(), "nothing stands yet");
+                    machine.startBuild(player);
+                    helper.assertTrue(machine.isBuilding(), "and it has something to lay");
+                    helper.assertValueEqual(machine.buildLeft(), shell, "every block of the shell but its own");
+                })
+                .thenExecuteAfter(1, () -> assertLaidFromTheGround(helper, controller))
+                .thenExecuteAfter(20, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "and it built itself");
+                    MachineFrameworkTests.assertWindowFits(helper, controller, "annihilation_furnace formed");
+                    helper.assertTrue(!machine.isBuilding(), "and stopped when there was nothing left");
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()),
+                            64 - shell, "out of the player's own casings");
+                    helper.assertValueEqual(machine.buildBlocked(), 0, "with nothing in the way");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A build a tick or two in stands as a builder would have left it: whole courses from the
+     * ground up, never a block floating over a gap. Symo's ask, 2026-09-08.
+     */
+    private static void assertLaidFromTheGround(GameTestHelper helper, BlockPos controller) {
+        BlockPos far = CORNER.offset(WIDTH - 1, HEIGHT - 1, DEPTH - 1);
+        int top = Integer.MIN_VALUE;
+        for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
+            if (helper.getBlockState(pos).is(ModBlocks.MACHINE_CASING.get())) {
+                top = Math.max(top, pos.getY());
+            }
+        }
+        helper.assertTrue(top > CORNER.getY(), "something was laid above the first course");
+        helper.assertTrue(top < far.getY(), "and the box is not finished yet, or this proves nothing");
+        for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
+            boolean shell = pos.getX() == CORNER.getX() || pos.getX() == far.getX()
+                    || pos.getY() == CORNER.getY() || pos.getY() == far.getY()
+                    || pos.getZ() == CORNER.getZ() || pos.getZ() == far.getZ();
+            if (shell && pos.getY() < top && !pos.equals(controller)) {
+                helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), pos.immutable());
+            }
+        }
+    }
+
+    /**
+     * What is standing where the box wants a wall is skipped and counted, never broken: a
+     * controller put down in the wrong place must not eat somebody's base. And a build stops when
+     * the player runs out rather than half-forming something.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aBuildSkipsWhatIsInTheWayAndStopsWhenTheCasingsRunOut(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        BlockPos inTheWay = CORNER.above(3);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clearBox(helper);
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    helper.setBlock(inTheWay, Blocks.OBSIDIAN);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 8));
+                    furnace(helper, controller).startBuild(player);
+                })
+                .thenExecuteAfter(20, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertValueEqual(machine.buildBlocked(), 1, "the obsidian is counted, not broken");
+                    helper.assertBlockPresent(Blocks.OBSIDIAN, inTheWay);
+                    helper.assertTrue(!machine.isBuilding(), "and it gave up when the casings ran out");
+                    helper.assertTrue(!machine.isFormed(), "half a box is not a box");
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), 0,
+                            "every casing it had went into the wall");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The footprint dug out, which is what a player does before pressing Build: the arena's floor
+     * stands in the box's bottom layer, and a build skips what is in the way rather than breaking
+     * it.
+     */
+    private static void clearBox(GameTestHelper helper) {
+        for (int x = 0; x < WIDTH; x++) {
+            for (int y = 0; y < HEIGHT; y++) {
+                for (int z = 0; z < DEPTH; z++) {
+                    helper.setBlock(CORNER.offset(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+    }
+
+    /**
+     * A build asks permission for every block, so a claim mod can stop it.
+     *
+     * <p>FTB Chunks and every other protection mod cancel {@link BlockEvent.EntityPlaceEvent} for
+     * a player who may not build there; the listener here is standing in for one. What matters is
+     * that the block does not appear, the casing stays in the player's inventory, and the window
+     * says how many spots were refused — a build that placed blocks in somebody else's claim
+     * because it called {@code setBlock} straight would be a griefing tool.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aBuildAsksPermissionForEveryBlock(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        BlockPos refused = helper.absolutePos(CORNER.above(3));
+        Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
+            if (event.getPos().equals(refused)) {
+                event.setCanceled(true);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.addListener(claim);
+                    clearBox(helper);
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    furnace(helper, controller).startBuild(player);
+                })
+                .thenExecuteAfter(20, () -> {
+                    NeoForge.EVENT_BUS.unregister(claim);
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertBlock(CORNER.above(3), block -> block == Blocks.AIR,
+                            "the block somebody said no to was not placed");
+                    helper.assertTrue(machine.buildRefused() > 0, "and the window says it was refused");
+                    helper.assertTrue(!machine.isFormed(), "so the box is not formed");
+                    helper.assertValueEqual(machine.buildBlocked(), 0, "nothing was in the way; it was not allowed");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The Build button as it is pressed: through the window's own menu.
+     *
+     * <p>The rule is to test the gesture and not the method — a test that calls {@code startBuild}
+     * proves the arithmetic and nothing about a button. Pressed again while it works, it stops;
+     * every press answers on the action bar, because a button that does nothing and says nothing
+     * is indistinguishable from a broken one.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void theWindowsBuildButtonLaysTheBox(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clearBox(helper);
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    press(helper, player, controller);
+                    helper.assertTrue(furnace(helper, controller).isBuilding(), "the button started it");
+                    press(helper, player, controller);
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "and pressing it again stopped it");
+                    press(helper, player, controller);
+                })
+                .thenExecuteAfter(20, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "and the box it laid stands");
+                    press(helper, player, controller);
+                    helper.assertTrue(!machine.isBuilding(), "a formed box has nothing left to build");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Symo's ask (2026-09-09): a standing structure grows or shrinks from the slider, the window
+     * says what that would do before anything happens, and the rebuild takes down only what is
+     * its own. A 3x7x3 box becomes 5x7x5 round the same controller. With a stone left where the
+     * new interior goes the plan counts it and Rebuild is refused, and nothing has moved; with
+     * it gone the old side and back walls come back to the player, the new walls go up out of
+     * the inventory, and the bigger box stands. Every press is the window's own button.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        // Outside the old box (its back wall is z = 3) and inside the new one's interior.
+        BlockPos stone = CORNER.offset(1, 2, 3);
+        BlockPos oldWall = CORNER.offset(0, 3, 1);
+        BlockPos newWall = CORNER.offset(-1, 3, 1);
+        BlockPos newBack = CORNER.offset(1, 3, 4);
+        // The old shell is 57 casings; 25 of them (the side walls' middles and the back wall)
+        // are inside the new box or off its shell, and the new shell wants 129 minus the 32 that stay.
+        int down = 25;
+        int laid = 97;
+        int given = 128;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    // The arena's floor is where the bigger box's bottom course goes: dug out
+                    // first, as a player has to (a build never breaks what is not its own).
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), WIDTH, HEIGHT, DEPTH, pos -> true);
+                    helper.setBlock(stone, Blocks.STONE);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), given));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the small box stands");
+                    helper.assertTrue(!machine.rebuildWanted(), "and its sliders read its own size");
+                    machine.setPreviewSize(Extent.WIDTH, 5);
+                    machine.setPreviewSize(Extent.DEPTH, 5);
+                    helper.assertTrue(machine.rebuildWanted(), "a bigger size on the sliders is a rebuild waiting");
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    helper.assertValueEqual(machine.planBlocked(), 1, "the plan counts the stone inside the new box");
+                    helper.assertValueEqual(machine.planDown(), down, "and what would come down");
+                    helper.assertValueEqual(machine.planUp(), laid, "and what would go up");
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
+                    helper.assertTrue(!machine.isBuilding(), "Rebuild is refused while something is in the way");
+                    helper.assertTrue(machine.isFormed(), "and nothing has come down");
+                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), oldWall);
+                    helper.setBlock(stone, Blocks.AIR);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    helper.assertValueEqual(machine.planBlocked(), 0, "cleared, nothing is in the way");
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
+                    helper.assertTrue(machine.isBuilding(), "and Rebuild starts it");
+                    helper.assertValueEqual(machine.buildLeft(), down + laid, "so many to take down and lay");
+                })
+                .thenExecuteAfter(40, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(!machine.isBuilding(), "the rebuild is through");
+                    helper.assertBlockPresent(Blocks.AIR, oldWall);
+                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), newWall);
+                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), newBack);
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), given - laid + down,
+                            "the old walls came back and the new ones went out");
+                    helper.assertTrue(machine.isFormed(), "the big box stands");
+                    helper.assertValueEqual(machine.structure().sizeX(), 5, "five wide");
+                    helper.assertValueEqual(machine.structure().sizeZ(), 5, "five deep");
+                    helper.assertTrue(!machine.rebuildWanted(), "and the sliders read it");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A size set on the sliders is the controller's and survives the window closing (Symo,
+     * 2026-09-09: "the resize to size resets when closing the GUI"): stepped through the
+     * window's own buttons, the window closed, the controller made to look at its box again,
+     * and a fresh window reads the size back and offers the rebuild.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void theSlidersKeepTheirSizeWhenTheWindowIsReopened(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        // A loose casing within reach: placed and taken away, it makes the controller look again
+        // without unforming anything.
+        BlockPos loose = CORNER.offset(-2, 0, 0);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
+                        WIDTH, HEIGHT, DEPTH, pos -> true))
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the box stands");
+                    AbstractContainerMenu window = open(helper, player, controller);
+                    press(window, player, MultiblockControllerMenu.previewButton(Extent.WIDTH, 1));
+                    press(window, player, MultiblockControllerMenu.previewButton(Extent.WIDTH, 1));
+                    press(window, player, MultiblockControllerMenu.previewButton(Extent.DEPTH, 2));
+                    helper.assertValueEqual(machine.previewSize(Extent.WIDTH), 5, "two steps up from three");
+                    window.removed(player);
+                    helper.setBlock(loose, ModBlocks.MACHINE_CASING.get());
+                })
+                .thenExecuteAfter(5, () -> helper.setBlock(loose, Blocks.AIR))
+                .thenExecuteAfter(10, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the box still stands");
+                    if (!(open(helper, player, controller) instanceof MultiblockControllerMenu<?> window)) {
+                        throw new GameTestAssertException("the controller's window is not a controller's");
+                    }
+                    helper.assertValueEqual(window.previewSize(Extent.WIDTH), 5, "a fresh window reads the width back");
+                    helper.assertValueEqual(window.previewSize(Extent.DEPTH), 5, "and the depth");
+                    helper.assertTrue(window.rebuildWanted(), "and offers the rebuild");
+                    window.removed(player);
+                })
+                .thenSucceed();
+    }
+
+    /** The window's Build button, pressed the way the client presses it. */
+    private static void press(GameTestHelper helper, ServerPlayer player, BlockPos controller) {
+        press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
+    }
+
+    private static void press(GameTestHelper helper, ServerPlayer player, BlockPos controller, int id) {
+        press(open(helper, player, controller), player, id);
+    }
+
+    private static void press(AbstractContainerMenu window, ServerPlayer player, int id) {
+        if (!window.clickMenuButton(player, id)) {
+            throw new GameTestAssertException("the window does not answer button " + id);
+        }
+    }
+
+    /** The controller's window, opened the way a click opens it. */
+    private static AbstractContainerMenu open(GameTestHelper helper, ServerPlayer player, BlockPos controller) {
+        if (!(helper.getBlockEntity(controller) instanceof MenuProvider provider)) {
+            throw new GameTestAssertException("no window on the controller");
+        }
+        AbstractContainerMenu window = provider.createMenu(1, player.getInventory(), player);
+        if (window == null) {
+            throw new GameTestAssertException("the controller opens no window");
+        }
+        return window;
     }
 }

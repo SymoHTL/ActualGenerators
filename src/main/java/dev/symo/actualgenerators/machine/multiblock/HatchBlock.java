@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.machine.MachineTier;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
@@ -47,13 +48,24 @@ public class HatchBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private final HatchKind kind;
+    /** The grade of the hatch: what it lends the controller behind it, by {@code ServerConfig}'s per-tier lists. */
+    private final MachineTier tier;
     private final MapCodec<HatchBlock> codec;
 
     public HatchBlock(HatchKind kind, Properties properties) {
+        this(kind, MachineTier.NONE, properties);
+    }
+
+    /**
+     * A hatch of a grade: the same door, and a bigger buffer, slot or tank lent to the controller
+     * behind it -- Modular Machinery's ladder, on Symo's ask (2026-09-09).
+     */
+    public HatchBlock(HatchKind kind, MachineTier tier, Properties properties) {
         super(properties);
         this.kind = kind;
+        this.tier = tier;
         this.codec = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(propertiesCodec()).apply(instance, props -> new HatchBlock(kind, props)));
+                instance.group(propertiesCodec()).apply(instance, props -> new HatchBlock(kind, tier, props)));
         registerDefaultState(getStateDefinition().any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(MultiblockCasingBlock.FORMED, false));
@@ -66,6 +78,10 @@ public class HatchBlock extends BaseEntityBlock {
 
     public HatchKind kind() {
         return kind;
+    }
+
+    public MachineTier tier() {
+        return tier;
     }
 
     @Override

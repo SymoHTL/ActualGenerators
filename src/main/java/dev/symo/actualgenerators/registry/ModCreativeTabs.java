@@ -30,12 +30,19 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SPAWNER_SIPHON.get());
                         output.accept(ModItems.ENCHANTMENT_COMBUSTOR.get());
                         output.accept(ModItems.ANNIHILATION_FURNACE.get());
+                        output.accept(ModItems.TESLA_ARRAY.get());
                         output.accept(ModItems.MACHINE_CASING.get());
+                        output.accept(ModItems.POLYMER_DECKING.get());
+                        output.accept(ModItems.TESLA_COIL.get());
+                        output.accept(ModItems.CAPACITANCE_CAGE.get());
                         output.accept(ModItems.GEOTHERMAL_CASING.get());
                         output.accept(ModItems.ITEM_HATCH.get());
                         output.accept(ModItems.ENERGY_HATCH.get());
                         output.accept(ModItems.REDSTONE_HATCH.get());
                         output.accept(ModItems.FLUID_HATCH.get());
+                        for (var hatch : ModBlocks.gradedHatches()) {
+                            output.accept(hatch.get());
+                        }
                         output.accept(ModItems.RESONANCE_CRUSHER.get());
                         output.accept(ModItems.ENERGY_INJECTOR.get());
                         output.accept(ModItems.SURGE_BANK.get());

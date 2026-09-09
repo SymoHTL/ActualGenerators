@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.IOException;
@@ -34,6 +36,7 @@ import java.util.concurrent.CompletableFuture;
 public class ModGuideStructureProvider implements DataProvider {
     public static final String ANNIHILATION_FURNACE = "annihilation_furnace";
     public static final String GEOTHERMAL_TAP = "geothermal_tap";
+    public static final String TESLA_ARRAY = "tesla_array";
 
     private final PackOutput.PathProvider structures;
 
@@ -47,6 +50,7 @@ public class ModGuideStructureProvider implements DataProvider {
         return CompletableFuture.runAsync(() -> {
             write(output, ANNIHILATION_FURNACE, furnace());
             write(output, GEOTHERMAL_TAP, tap());
+            write(output, TESLA_ARRAY, array());
         });
     }
 
@@ -87,6 +91,39 @@ public class ModGuideStructureProvider implements DataProvider {
         plate.put(1, 1, 2, formed(ModBlocks.FLUID_HATCH.get()));
         plate.put(3, 1, 2, formed(ModBlocks.ENERGY_HATCH.get()));
         return plate;
+    }
+
+    /**
+     * The smallest array, laid out by {@link TeslaShape} itself rather than by hand: a hexagon of
+     * decking nine across, one rod standing in the middle of it, the controller in the near flat
+     * wall and an energy hatch and a fluid hatch beside it.
+     */
+    private static Structure array() {
+        TeslaShape.Layout layout = TeslaShape.layout(TeslaShape.MIN_SIZE);
+        int radius = layout.radius();
+        Structure field = new Structure(layout.across(), layout.height(), layout.across());
+        for (long cell : layout.floorCells()) {
+            int x = TeslaShape.keyX(cell);
+            int z = TeslaShape.keyZ(cell);
+            for (int y = 0; y < layout.height(); y++) {
+                BlockState state = switch (layout.partAt(x, y, z)) {
+                    case DECK -> formed(ModBlocks.POLYMER_DECKING.get());
+                    case COIL -> formed(ModBlocks.TESLA_COIL.get());
+                    case CORE -> Blocks.COPPER_BLOCK.defaultBlockState();
+                    case CAGE -> formed(ModBlocks.CAPACITANCE_CAGE.get());
+                    case NONE -> null;
+                };
+                if (state != null) {
+                    field.put(radius + x, y, radius + z, state);
+                }
+            }
+        }
+        // The controller stands in the flat wall nearest the reader, facing out of it.
+        int front = radius - layout.apothem();
+        field.put(radius, 0, front, controller(ModBlocks.TESLA_ARRAY.get()));
+        field.put(radius - 1, 0, front, formed(ModBlocks.ENERGY_HATCH.get()));
+        field.put(radius + 1, 0, front, formed(ModBlocks.FLUID_HATCH.get()));
+        return field;
     }
 
     private static BlockState formed(Block shell) {

@@ -72,15 +72,26 @@ import java.util.function.Function;
  * below alike. And on a hatch, every face wears a marker for what it lets through, read off the
  * hatch's faces: input, output, or the two split along the diagonal.
  *
+ * <p>A block that stands in more than one kind of wall -- a hatch, which goes into a casing box
+ * and into the array's deck alike -- names the other surfaces it {@code joins}: for each, a
+ * {@code panel_<name>} texture, drawn along an edge past which a formed block of THAT surface
+ * stands ({@link MultiblockCasingBlock#surface()}), so a hatch let into the deck is rimmed with
+ * decking and one in a casing wall with casing plate. Symo, 2026-09-09: "always make sure every
+ * hatch and the multiblock controller have full connectable textures with their machines".
+ *
  * <p>Model JSON: {@code {"loader": "actualgenerators:connected_casing", "textures": {"panel":
- * ..., "frame": ..., "particle": ..., "top": ..., "front": ..., "variant_1": ...}, "top_map":
- * "nw", "front": "north", "variants": 4}}, written by datagen.
+ * ..., "frame": ..., "particle": ..., "top": ..., "front": ..., "variant_1": ...,
+ * "panel_polymer_decking": ...}, "top_map": "nw", "front": "north", "variants": 4, "joins":
+ * ["polymer_decking"]}}, written by datagen.
  */
 public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCasingModel> {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "connected_casing");
     public static final IGeometryLoader<ConnectedCasingModel> LOADER = ConnectedCasingModel::read;
 
-    /** One bit per direction: a formed shell block stands there. */
+    /**
+     * Four bits per direction: nothing formed there (0), a formed block rimmed with the plain
+     * panel (1), or one of the {@code joins} surfaces (2 and up).
+     */
     private static final ModelProperty<Integer> JOINED = new ModelProperty<>();
     /** Two bits per direction: the {@link IoMode} of a hatch's face, for its marker. */
     private static final ModelProperty<Integer> MARKERS = new ModelProperty<>();
@@ -133,17 +144,26 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
     private final @Nullable TopMap topMap;
     private final @Nullable Direction front;
     private final int variants;
+    /** The other surfaces this block is rimmed with when it stands in them, by name. */
+    private final List<String> joins;
 
-    private ConnectedCasingModel(@Nullable TopMap topMap, @Nullable Direction front, int variants) {
+    private ConnectedCasingModel(@Nullable TopMap topMap, @Nullable Direction front, int variants, List<String> joins) {
         this.topMap = topMap;
         this.front = front;
         this.variants = variants;
+        this.joins = joins;
     }
 
     private static ConnectedCasingModel read(JsonObject json, JsonDeserializationContext context) {
         TopMap topMap = json.has("top_map") ? TopMap.valueOf(GsonHelper.getAsString(json, "top_map").toUpperCase(Locale.ROOT)) : null;
         Direction front = json.has("front") ? Direction.byName(GsonHelper.getAsString(json, "front")) : null;
-        return new ConnectedCasingModel(topMap, front, GsonHelper.getAsInt(json, "variants", 0));
+        List<String> joins = new ArrayList<>();
+        if (json.has("joins")) {
+            for (var name : GsonHelper.getAsJsonArray(json, "joins")) {
+                joins.add(name.getAsString());
+            }
+        }
+        return new ConnectedCasingModel(topMap, front, GsonHelper.getAsInt(json, "variants", 0), List.copyOf(joins));
     }
 
     @Override
@@ -153,7 +173,12 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                            ModelState state,
                            ItemOverrides overrides) {
         TextureAtlasSprite frame = sprites.apply(context.getMaterial("frame"));
-        TextureAtlasSprite panel = sprites.apply(context.getMaterial("panel"));
+        // The plain panel first, then the plate of each surface this block may stand in.
+        TextureAtlasSprite[] panels = new TextureAtlasSprite[joins.size() + 1];
+        panels[0] = sprites.apply(context.getMaterial("panel"));
+        for (int i = 0; i < joins.size(); i++) {
+            panels[i + 1] = sprites.apply(context.getMaterial("panel_" + joins.get(i)));
+        }
         TextureAtlasSprite top = context.hasMaterial("top") ? sprites.apply(context.getMaterial("top")) : null;
         TextureAtlasSprite frontSprite = front != null && context.hasMaterial("front") ? sprites.apply(context.getMaterial("front")) : null;
         TextureAtlasSprite[] markers = new TextureAtlasSprite[MARKER_MATERIALS.length];
@@ -163,12 +188,12 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         // The middle tiles: the plain panel first, then the detail tiles.
         TextureAtlasSprite[] middles = new TextureAtlasSprite[variants > 0 ? variants + 1 : 0];
         if (variants > 0) {
-            middles[0] = panel;
+            middles[0] = panels[0];
             for (int i = 1; i <= variants; i++) {
                 middles[i] = sprites.apply(context.getMaterial("variant_" + i));
             }
         }
-        return new Baked(frame, panel, middles, top, topMap == null ? TopMap.NW : topMap, frontSprite == null ? null : front, frontSprite,
+        return new Baked(frame, panels, joins, middles, top, topMap == null ? TopMap.NW : topMap, frontSprite == null ? null : front, frontSprite,
                 markers, context.useAmbientOcclusion());
     }
 
@@ -180,26 +205,37 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final boolean ambientOcclusion;
         /** How many middle tiles there are to pick from; zero when the middle is the block's own. */
         private final int middles;
-        /** Per middle tile, per face and per set of joined edges (four bits), the quads: baked once. */
-        private final List<List<BakedQuad>> quads = new ArrayList<>(Direction.values().length * 16);
+        private final List<String> joins;
+        /** What an edge can be: the block's own rim, the plain panel, then each joined surface. */
+        private final int base;
+        /** How many ways a face's four edges can be, {@code base} to the fourth. */
+        private final int combos;
+        /** Per middle tile, per face and per way its edges can be, the quads: baked once. */
+        private final List<List<BakedQuad>> quads;
         /** Per face and per mode, the marker quad; empty where there is nothing to mark. */
         private final List<List<BakedQuad>> markerQuads = new ArrayList<>(Direction.values().length * 4);
 
-        Baked(TextureAtlasSprite frame, TextureAtlasSprite panel, TextureAtlasSprite[] middleTiles,
+        Baked(TextureAtlasSprite frame, TextureAtlasSprite[] panels, List<String> joins, TextureAtlasSprite[] middleTiles,
               @Nullable TextureAtlasSprite top, TopMap topMap,
               @Nullable Direction front, @Nullable TextureAtlasSprite frontSprite,
               TextureAtlasSprite[] markers, boolean ambientOcclusion) {
             this.frame = frame;
             this.ambientOcclusion = ambientOcclusion;
             this.middles = middleTiles.length;
+            this.joins = joins;
+            this.base = panels.length + 1;
+            this.combos = base * base * base * base;
+            this.quads = new ArrayList<>(Math.max(middles, 1) * Direction.values().length * combos);
             FaceBakery bakery = new FaceBakery();
             for (int middle = 0; middle < Math.max(middles, 1); middle++) {
                 for (Direction face : Direction.values()) {
                     TextureAtlasSprite own = face == front && frontSprite != null ? frontSprite : frame;
-                    TextureAtlasSprite centre = middles == 0 ? own : middleTiles[middle];
+                    // A controller's front stays its front whatever tiles its other faces draw from.
+                    TextureAtlasSprite centre = face == front && frontSprite != null ? frontSprite
+                            : middles == 0 ? own : middleTiles[middle];
                     List<BakedQuad> laid = top != null && face.getAxis() == Direction.Axis.Y ? laid(bakery, face, top, topMap) : null;
-                    for (int joined = 0; joined < 16; joined++) {
-                        quads.add(laid != null ? laid : bake(bakery, face, joined, panel, own, centre));
+                    for (int combo = 0; combo < combos; combo++) {
+                        quads.add(laid != null ? laid : bake(bakery, face, combo, base, panels, own, centre));
                     }
                 }
             }
@@ -210,14 +246,26 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             }
         }
 
-        private static List<BakedQuad> bake(FaceBakery bakery, Direction face, int joined,
-                                            TextureAtlasSprite panel, TextureAtlasSprite own, TextureAtlasSprite centre) {
+        /**
+         * The nine quads of a face whose edges are as {@code combo} says (u-min, u-max, v-min,
+         * v-max, each a digit in {@code base}): the block's own rim along an edge with nothing
+         * formed past it, the plate of what stands past it otherwise, a corner taking its u edge's.
+         */
+        private static List<BakedQuad> bake(FaceBakery bakery, Direction face, int combo, int base,
+                                            TextureAtlasSprite[] panels, TextureAtlasSprite own, TextureAtlasSprite centre) {
+            int[] edge = new int[4];
+            for (int i = 0; i < 4; i++) {
+                edge[i] = combo % base;
+                combo /= base;
+            }
             List<BakedQuad> list = new ArrayList<>(9);
             for (int bu = 0; bu < 3; bu++) {
                 for (int bv = 0; bv < 3; bv++) {
-                    boolean rimU = bu == 0 ? (joined & 1) == 0 : bu == 2 && (joined & 2) == 0;
-                    boolean rimV = bv == 0 ? (joined & 4) == 0 : bv == 2 && (joined & 8) == 0;
-                    TextureAtlasSprite sprite = rimU || rimV ? own : bu == 1 && bv == 1 ? centre : panel;
+                    int alongU = bu == 0 ? edge[0] : bu == 2 ? edge[1] : -1;
+                    int alongV = bv == 0 ? edge[2] : bv == 2 ? edge[3] : -1;
+                    TextureAtlasSprite sprite = alongU == 0 || alongV == 0 ? own
+                            : alongU < 0 && alongV < 0 ? centre
+                            : panels[(alongU > 0 ? alongU : alongV) - 1];
                     float u0 = BANDS[bu];
                     float u1 = BANDS[bu + 1];
                     float v0 = BANDS[bv];
@@ -298,7 +346,9 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             for (Direction direction : Direction.values()) {
                 BlockState beside = level.getBlockState(pos.relative(direction));
                 if (beside.hasProperty(MultiblockCasingBlock.FORMED) && beside.getValue(MultiblockCasingBlock.FORMED)) {
-                    joined |= 1 << direction.ordinal();
+                    String surface = beside.getBlock() instanceof MultiblockCasingBlock casing ? casing.surface() : null;
+                    int value = 1 + (surface == null ? 0 : joins.indexOf(surface) + 1);
+                    joined |= value << (direction.ordinal() * 4);
                 }
             }
             int markers = 0;
@@ -330,19 +380,17 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             Integer joined = data.get(JOINED);
             Integer middle = data.get(MIDDLE);
             int tile = middle == null || middles == 0 ? 0 : Math.min(middle, middles - 1);
-            return quads.get((tile * Direction.values().length + side.ordinal()) * 16 + edges(side, joined == null ? 0 : joined));
+            return quads.get((tile * Direction.values().length + side.ordinal()) * combos + combo(side, joined == null ? 0 : joined));
         }
 
-        /** The four edge bits of a face out of the six direction bits. */
-        private static int edges(Direction face, int joined) {
+        /** Which way a face's four edges are, out of the six directions' values. */
+        private int combo(Direction face, int joined) {
             Direction[] edges = EDGES[face.ordinal()];
-            int bits = 0;
-            for (int edge = 0; edge < edges.length; edge++) {
-                if ((joined & (1 << edges[edge].ordinal())) != 0) {
-                    bits |= 1 << edge;
-                }
+            int index = 0;
+            for (int edge = edges.length - 1; edge >= 0; edge--) {
+                index = index * base + Math.min(base - 1, (joined >> (edges[edge].ordinal() * 4)) & 15);
             }
-            return bits;
+            return index;
         }
 
         @Override

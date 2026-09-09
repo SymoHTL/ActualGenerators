@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -60,7 +63,7 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new SlotItemHandler(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
+        addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
         addSlot(new ResultSlot(machine.outputHandler(), 0, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
     }
 
@@ -102,7 +105,7 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
     }
 
     /** Results may be taken out but never put back. */
-    private static class ResultSlot extends SlotItemHandler {
+    private static class ResultSlot extends MachineMenu.MachineSlot {
         ResultSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
@@ -129,5 +132,42 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
                 default -> 0;
             };
         }
+    }
+
+    /** Amber while it is learning a material, green once it knows it. */
+    private static final int CALIBRATING_COLOUR = 0x9A5B0F;
+    private static final int TUNED_COLOUR = 0x2E6B4A;
+
+    /**
+     * The crusher's lines sit under the slots rather than beside them: its middle is full of
+     * items, so the standard readout column would be drawn over the input.
+     */
+    @Override
+    public MachineLayout.Box readoutBox(int line) {
+        return MachineLayout.belowSlots(line);
+    }
+
+    @Override
+    public int readoutLineCount() {
+        return 2;
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        int frequency = frequency();
+        Component first = frequency > 0
+                ? Component.translatable("gui.actualgenerators.frequency", frequency)
+                : Component.translatable("gui.actualgenerators.frequency.none");
+        Component second;
+        if (frequency <= 0) {
+            second = Component.translatable("gui.actualgenerators.draw", TextWidth.number(energyPerTick()));
+        } else if (isTuned()) {
+            second = Component.translatable("gui.actualgenerators.crusher.tuned")
+                    .withStyle(style -> style.withColor(TUNED_COLOUR));
+        } else {
+            second = Component.translatable("gui.actualgenerators.crusher.calibrating")
+                    .withStyle(style -> style.withColor(CALIBRATING_COLOUR));
+        }
+        return List.of(first, second);
     }
 }

@@ -37,6 +37,18 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                 Blocks.END_ROD,
                 Blocks.OCHRE_FROGLIGHT, Blocks.VERDANT_FROGLIGHT, Blocks.PEARLESCENT_FROGLIGHT);
 
+        tag(ModTags.Blocks.TESLA_CORE).add(
+                Blocks.COPPER_BLOCK, Blocks.EXPOSED_COPPER, Blocks.WEATHERED_COPPER, Blocks.OXIDIZED_COPPER,
+                Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_EXPOSED_COPPER, Blocks.WAXED_WEATHERED_COPPER,
+                Blocks.WAXED_OXIDIZED_COPPER);
+
+        // What each of those is worth. A torch is a stick and a lump of coal; a froglight is a frog,
+        // a magma cube and a lot of patience, and the Photovore pays the difference.
+        tag(ModTags.Blocks.PHOTOVORE_FOOD_RICH).add(
+                Blocks.GLOWSTONE, Blocks.SEA_LANTERN, Blocks.SHROOMLIGHT, Blocks.END_ROD);
+        tag(ModTags.Blocks.PHOTOVORE_FOOD_PRECIOUS).add(
+                Blocks.OCHRE_FROGLIGHT, Blocks.VERDANT_FROGLIGHT, Blocks.PEARLESCENT_FROGLIGHT);
+
         // What the Annihilation Furnace will not eat whatever it weighs: a shulker box goes in
         // with everything in it. Packs add their own.
         tag(ModTags.Blocks.ANNIHILATION_REFUSED).addTag(BlockTags.SHULKER_BOXES);

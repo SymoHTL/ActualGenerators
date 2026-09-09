@@ -91,7 +91,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** The tank as the hatches and the world see it: out, never in. */
     private final IFluidHandler tankOut = new SidedFluidHandler(tank, IoMode.OUTPUT);
     /** Energy hatches hand this out: the buffer, one way. */
-    private final IEnergyStorage hatchEnergy = new SidedEnergyWrapper(energy, IoMode.OUTPUT);
+    private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
     /** FE made since the last millibucket of corium. */
     private long fee;
@@ -411,10 +411,10 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return pocketCapacity;
     }
 
-    /** The tank grows with the plate: the configured capacity per plate block. */
+    /** The tank grows with the plate, the configured capacity per plate block, plus what the fluid hatches lend. */
     public int tankCapacity() {
         long perBlock = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_TANK, 8_000);
-        return (int) Math.min(Integer.MAX_VALUE, perBlock * Math.max(1, plates()));
+        return (int) Math.min(Integer.MAX_VALUE, perBlock * Math.max(1, plates()) + hatchFluidBonus());
     }
 
     public FluidStack corium() {

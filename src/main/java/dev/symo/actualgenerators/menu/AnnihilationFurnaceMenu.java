@@ -1,5 +1,10 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -35,6 +40,15 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
      */
     public static final MachineLayout.Box EFFICIENCY_BAR = MachineLayout.OVERCLOCK_FILL;
 
+    /** The two lines left of the efficiency bar, which is why they stop where they do. */
+    public static final MachineLayout.Box HEAT_LINE =
+            new MachineLayout.Box("heat line", 10, 78, EFFICIENCY_BAR.x() - 12, MachineLayout.LINE_HEIGHT);
+    public static final MachineLayout.Box LOAD_LINE =
+            new MachineLayout.Box("load line", 10, 87, EFFICIENCY_BAR.x() - 12, MachineLayout.LINE_HEIGHT);
+
+    /** What a line reads when the thing it reports is the reason nothing is happening. */
+    private static final int BAD_COLOUR = 0xA02020;
+
     /** Server side: reads live values straight off the machine. */
     public AnnihilationFurnaceMenu(int containerId, Inventory playerInventory, AnnihilationFurnaceBlockEntity machine) {
         this(containerId, playerInventory, machine, new MachineData(machine));
@@ -64,7 +78,7 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     @Override
     protected void addMachineSlots() {
         for (int slot = 0; slot < AnnihilationFurnaceBlockEntity.INPUT_SLOTS; slot++) {
-            addSlot(new SlotItemHandler(machine.inputHandler(), slot,
+            addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), slot,
                     SLOT_X + (slot % 2) * 18, SLOT_Y + (slot / 2) * 18));
         }
     }
@@ -80,7 +94,8 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     }
 
     @Override
-    public boolean hasProgressArrow() {
+    protected boolean showsProgress() {
+        // Formed only: the arrow's row is the middle readout line's while nothing stands.
         return true;
     }
 
@@ -140,5 +155,49 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
                 default -> 0;
             };
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        MultiblockControllerBlockEntity.Structure structure = structure();
+        if (structure == null) {
+            return unformedLines();
+        }
+        int rate = energyRate();
+        // The size in the middle: the progress arrow stands in that row and leaves it the least
+        // room, and a size is the shortest of the three.
+        return List.of(
+                Component.translatable("gui.actualgenerators.multiblock.batch", batch()),
+                Component.literal(structure.describe()),
+                rate > 0
+                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
+                        : Component.translatable("gui.actualgenerators.rate.idle"));
+    }
+
+    /**
+     * Formed, the row under the window is the efficiency readout: heat, load and the bar. The
+     * preview row stands there while nothing does, which is why the two never collide.
+     */
+    @Override
+    public List<MachineLayout.Box> extraChrome() {
+        return formed() ? List.of(EFFICIENCY_BAR, HEAT_LINE, LOAD_LINE) : super.extraChrome();
+    }
+
+    @Override
+    public List<TextLine> textLines() {
+        List<TextLine> lines = new java.util.ArrayList<>(super.textLines());
+        if (!formed()) {
+            return lines;
+        }
+        int heat = heatPermille();
+        lines.add(new TextLine(HEAT_LINE, heat > 0
+                ? Component.translatable("gui.actualgenerators.furnace.heat", (heat + 5) / 10)
+                : Component.translatable("gui.actualgenerators.furnace.heat.none")
+                        .withStyle(style -> style.withColor(BAD_COLOUR))));
+        Component load = Component.translatable("gui.actualgenerators.furnace.load", held(), batch());
+        lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000
+                ? load.copy().withStyle(style -> style.withColor(BAD_COLOUR))
+                : load));
+        return lines;
     }
 }

@@ -38,6 +38,9 @@ public class ModGameTestStructureProvider implements DataProvider {
     /** A 10x10x10 floored box, for the test that fills it with three hundred pads. */
     public static final String ARENA = "arena";
 
+    /** A 24x22x24 floored box: a Tesla Array at its second size is twenty-one blocks across. */
+    public static final String FIELD = "field";
+
     private static final String FLOOR_BLOCK = "minecraft:polished_andesite";
 
     private final PackOutput.PathProvider structures;
@@ -53,6 +56,7 @@ public class ModGameTestStructureProvider implements DataProvider {
             write(output, PLATFORM, platformStructure(5, 4, 5));
             write(output, TOWER, platformStructure(5, 24, 5));
             write(output, ARENA, platformStructure(10, 10, 10));
+            write(output, FIELD, platformStructure(24, 22, 24));
         });
     }
 

@@ -20,9 +20,6 @@ public class HydrostaticGeneratorScreen extends GeneratorScreen<HydrostaticGener
     protected void renderMachineExtras(GuiGraphics graphics) {
         int max = menu.maxColumn();
         renderGauge(graphics, max <= 0 ? 0.0 : menu.column() / (double) max, WATER_SPRITE_U, WATER_SPRITE_V);
-        renderReadout(graphics,
-                Component.translatable("gui.actualgenerators.depth", menu.column(), max),
-                Component.translatable("gui.actualgenerators.output", formatNumber(menu.energyPerTick())));
     }
 
     @Override

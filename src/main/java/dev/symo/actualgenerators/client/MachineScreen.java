@@ -85,10 +85,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected static final int GAUGE_FRAME_HEIGHT = 55;
 
     // The plain-text lines down the left of a window with no item slots to fill it.
-    private static final int TEXT_X = 12;
-    private static final int FIRST_LINE_Y = 26;
-    private static final int SECOND_LINE_Y = 40;
-    private static final int THIRD_LINE_Y = 54;
+    protected static final int TEXT_X = MachineLayout.TEXT_X;
+    protected static final int FIRST_LINE_Y = MachineLayout.LINE_Y[0];
+    protected static final int SECOND_LINE_Y = MachineLayout.LINE_Y[1];
+    protected static final int THIRD_LINE_Y = MachineLayout.LINE_Y[2];
+
+    /** How small a line that will not fit may be drawn before it is shortened instead. */
+    private static final float SQUEEZE = 0.75F;
+
+    /** Lines shortened this frame, and what they say in full: the tooltip is where the rest went. */
+    private final List<ShortenedLine> shortened = new ArrayList<>();
+
+    private record ShortenedLine(MachineLayout.Box box, Component full) {
+    }
 
     protected static final int ARROW_X = MachineLayout.PROGRESS_ARROW.x();
     protected static final int ARROW_Y = MachineLayout.PROGRESS_ARROW.y();
@@ -98,12 +107,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ARROW_TRACK_U = 200;
     private static final int ARROW_SPRITE_V = 0;
 
-    // Side configuration panel, drawn beside the window.
-    private static final int PANEL_GAP = 4;
-    private static final int PANEL_WIDTH = 62;
+    // Side configuration panel, drawn beside the window where MachineLayout.SIDE_PANEL says.
+    private static final int PANEL_GAP = MachineLayout.SIDE_PANEL.x() - MachineLayout.WIDTH;
+    private static final int PANEL_WIDTH = MachineLayout.SIDE_PANEL.width();
     // Tabs, three rows of faces, then the two auto-transfer toggles: 20 down to the cross,
     // 3 * FACE_SIZE for it, 2 to breathe, 16 for the toggles, 2 to spare.
-    private static final int PANEL_HEIGHT = 96;
+    private static final int PANEL_HEIGHT = MachineLayout.SIDE_PANEL.height();
+    /**
+     * Where the overlay is drawn: above the items in the slots (vanilla raises them to 150 and
+     * their counts to 200) and above every shadowed string (a shadow puts its text 0.03 above
+     * the fill it sits on, which is how the ramp's percentage showed through the resize popover),
+     * below the tooltips at 400.
+     */
+    private static final float OVERLAY_Z = 300.0F;
     private static final int FACE_SIZE = 18;
     private static final int AUTO_Y = 76;
     private static final int AUTO_WIDTH = 26;
@@ -147,18 +163,36 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         return false;
     }
 
+    /**
+     * The layers, fixed: the background and chrome ({@link #renderBg}), the slots and labels
+     * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link #OVERLAY_Z}
+     * so nothing drawn before it can poke through), and the tooltips last. Final so that no
+     * window can draw after the overlay: the fix for a thing showing through a popover is this
+     * order, never a special case in the window that had it.
+     */
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);
         }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, OVERLAY_Z);
+        renderOverlay(graphics, mouseX, mouseY);
+        graphics.pose().popPose();
         // Ours first: an upgrade slot's tooltip replaces the plain item one rather than
         // stacking a second box on top of it.
         if (!renderCustomTooltips(graphics, mouseX, mouseY)) {
             renderTooltip(graphics, mouseX, mouseY);
         }
+    }
+
+    /**
+     * Drawn over everything in the window, slots and their items included, before the tooltips:
+     * a popover's place. Already raised above them; draw at the window's own coordinates.
+     */
+    protected void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
     }
 
     @Override
@@ -176,6 +210,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         if (menu.hasProgressArrow()) {
             renderProgressArrow(graphics, menu.progress());
         }
+        renderReadoutLines(graphics);
         renderMachineExtras(graphics);
 
         drawButton(graphics, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y,
@@ -475,14 +510,45 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
     }
 
-    protected void renderReadout(GuiGraphics graphics, Component first, Component second) {
-        drawReadout(graphics, TEXT_X, FIRST_LINE_Y, first);
-        drawReadout(graphics, TEXT_X, SECOND_LINE_Y, second);
+    /**
+     * The machine's own lines, each one drawn inside the box the menu gave it.
+     *
+     * <p>A line that does not fit is drawn three quarters the size; one that still does not is
+     * cut short with an ellipsis and says the rest in a tooltip. English is checked by the layout
+     * test at full size, so this is what a translation half again as long lands in rather than
+     * running onto the tank.
+     */
+    protected void renderReadoutLines(GuiGraphics graphics) {
+        shortened.clear();
+        for (MachineMenu.TextLine line : menu.textLines()) {
+            drawInBox(graphics, line.box(), line.text());
+        }
     }
 
-    protected void renderReadout(GuiGraphics graphics, Component first, Component second, Component third) {
-        renderReadout(graphics, first, second);
-        drawReadout(graphics, TEXT_X, THIRD_LINE_Y, third);
+    private void drawInBox(GuiGraphics graphics, MachineLayout.Box box, Component line) {
+        if (line.getString().isEmpty()) {
+            return;
+        }
+        int x = leftPos + box.x();
+        int y = topPos + box.y();
+        int width = font.width(line);
+        if (width <= box.width()) {
+            graphics.drawString(font, line, x, y, READOUT_COLOUR, false);
+            return;
+        }
+        // Too wide: three quarters the size first, and only then cut short.
+        if (width * SQUEEZE <= box.width()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
+            graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
+            graphics.drawString(font, line, 0, 0, READOUT_COLOUR, false);
+            graphics.pose().popPose();
+            return;
+        }
+        int room = Math.max(0, box.width() - font.width("..."));
+        graphics.drawString(font, font.plainSubstrByWidth(line.getString(), room) + "...",
+                x, y, READOUT_COLOUR, false);
+        shortened.add(new ShortenedLine(box, line));
     }
 
     /** One line of dark readout text, positioned relative to the window. */
@@ -609,7 +675,12 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     private int panelTop() {
-        return topPos + 8;
+        return topPos + MachineLayout.SIDE_PANEL.y();
+    }
+
+    /** Whether the side panel is out beside the window, for JEI to keep its list off it. */
+    public boolean isSidePanelOpen() {
+        return sideConfigOpen && menu.hasSideConfig();
     }
 
     private void renderSideConfigPanel(GuiGraphics graphics, int mouseX, int mouseY) {

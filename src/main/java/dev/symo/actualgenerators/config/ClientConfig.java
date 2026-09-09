@@ -18,6 +18,13 @@ public final class ClientConfig {
     /** Pads, centres and lines drawn through walls. */
     public static final ModConfigSpec.BooleanValue OVERLAY_THROUGH_WALLS;
 
+    /** The cloud slab over a Tesla Array's seeded field. */
+    public static final ModConfigSpec.BooleanValue STORM_CLOUD;
+    /** Rain and its sound inside a seeded field's cell. */
+    public static final ModConfigSpec.BooleanValue STORM_RAIN;
+    /** Bolts onto the cages, and the thunder with them. */
+    public static final ModConfigSpec.BooleanValue STORM_BOLTS;
+
     public static final ModConfigSpec SPEC;
 
     static {
@@ -31,6 +38,16 @@ public final class ClientConfig {
         OVERLAY_THROUGH_WALLS = BUILDER.comment("Draw pads, centres and lines through walls.")
                 .define("throughWalls", true);
         BUILDER.pop();
+
+        BUILDER.push("storm");
+        STORM_CLOUD = BUILDER.comment("Draw the cloud over a Tesla Array that has seeded a storm.")
+                .define("cloud", true);
+        STORM_RAIN = BUILDER.comment("Draw rain, and play it, while you stand inside a seeded field's cell.")
+                .define("rain", true);
+        STORM_BOLTS = BUILDER.comment("Draw bolts onto the cages, and the thunder with them.")
+                .define("bolts", true);
+        BUILDER.pop();
+
         SPEC = BUILDER.build();
     }
 

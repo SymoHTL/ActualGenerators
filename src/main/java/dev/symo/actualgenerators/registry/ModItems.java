@@ -1,5 +1,10 @@
 package dev.symo.actualgenerators.registry;
 
+import net.neoforged.neoforge.registries.DeferredBlock;
+import java.util.Map;
+import java.util.EnumMap;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.item.ThermalProbeItem;
 import net.minecraft.world.item.Items;
@@ -128,6 +133,18 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> GEOTHERMAL_CASING =
             ITEMS.registerSimpleBlockItem(ModBlocks.GEOTHERMAL_CASING);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> POLYMER_DECKING =
+            ITEMS.registerSimpleBlockItem(ModBlocks.POLYMER_DECKING);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TESLA_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.TESLA_COIL);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CAPACITANCE_CAGE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CAPACITANCE_CAGE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TESLA_ARRAY =
+            ITEMS.registerSimpleBlockItem(ModBlocks.TESLA_ARRAY);
+
     public static final DeferredItem<net.minecraft.world.item.BlockItem> ITEM_HATCH =
             ITEMS.registerItem("item_hatch", properties -> new HatchBlockItem(ModBlocks.ITEM_HATCH.get(), properties));
 
@@ -139,6 +156,33 @@ public final class ModItems {
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUID_HATCH =
             ITEMS.registerItem("fluid_hatch", properties -> new HatchBlockItem(ModBlocks.FLUID_HATCH.get(), properties));
+
+    /** The graded hatches' items, by kind and tier, the plain ones under {@code NONE}. */
+    public static final Map<HatchKind, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>> HATCH_ITEMS = hatchItems();
+
+    private static Map<HatchKind, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>> hatchItems() {
+        Map<HatchKind, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>> all = new EnumMap<>(HatchKind.class);
+        for (Map.Entry<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> kind : ModBlocks.HATCHES.entrySet()) {
+            Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>> byTier = new EnumMap<>(MachineTier.class);
+            for (Map.Entry<MachineTier, DeferredBlock<HatchBlock>> tier : kind.getValue().entrySet()) {
+                DeferredBlock<HatchBlock> block = tier.getValue();
+                byTier.put(tier.getKey(), tier.getKey() == MachineTier.NONE
+                        ? switch (kind.getKey()) {
+                            case ITEM -> ITEM_HATCH;
+                            case ENERGY -> ENERGY_HATCH;
+                            default -> FLUID_HATCH;
+                        }
+                        : ITEMS.registerItem(block.getId().getPath(), properties -> new HatchBlockItem(block.get(), properties)));
+            }
+            all.put(kind.getKey(), byTier);
+        }
+        return all;
+    }
+
+    /** The item of the hatch of a kind and grade. */
+    public static DeferredItem<net.minecraft.world.item.BlockItem> hatchItem(HatchKind kind, MachineTier tier) {
+        return HATCH_ITEMS.get(kind).get(tier);
+    }
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> ANNIHILATION_FURNACE =
             ITEMS.registerSimpleBlockItem(ModBlocks.ANNIHILATION_FURNACE);

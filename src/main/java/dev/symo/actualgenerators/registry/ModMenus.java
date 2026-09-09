@@ -25,6 +25,7 @@ import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 
 public final class ModMenus {
     public static final DeferredRegister<MenuType<?>> MENUS =
@@ -53,6 +54,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<EnchantmentCombustorMenu>> ENCHANTMENT_COMBUSTOR =
             MENUS.register("enchantment_combustor", () -> IMenuTypeExtension.create(EnchantmentCombustorMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<TeslaArrayMenu>> TESLA_ARRAY =
+            MENUS.register("tesla_array", () -> IMenuTypeExtension.create(TeslaArrayMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<AnnihilationFurnaceMenu>> ANNIHILATION_FURNACE =
             MENUS.register("annihilation_furnace", () -> IMenuTypeExtension.create(AnnihilationFurnaceMenu::new));

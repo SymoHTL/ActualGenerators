@@ -1,8 +1,15 @@
 package dev.symo.actualgenerators.registry;
 
+import java.util.Map;
+import java.util.Locale;
+import java.util.List;
+import java.util.EnumMap;
+import java.util.ArrayList;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.GeothermalCasingBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlock;
+import dev.symo.actualgenerators.generator.TeslaArrayBlock;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.CorrosionCellBlock;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlock;
@@ -205,6 +212,61 @@ public final class ModBlocks {
             properties -> new HatchBlock(HatchKind.FLUID, properties),
             shell());
 
+    /**
+     * The hatches of every grade by kind and tier, the plain three under {@code NONE}: a graded
+     * hatch is the same door with a bigger buffer, slot or tank lent to the controller behind it,
+     * Modular Machinery's ladder. The redstone hatch has no grades. Symo, 2026-09-09: "different
+     * tiers of hatches ... for item and fluid hatches too".
+     */
+    public static final Map<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> HATCHES = hatches();
+
+    private static Map<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> hatches() {
+        Map<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> all = new EnumMap<>(HatchKind.class);
+        for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+            Map<MachineTier, DeferredBlock<HatchBlock>> byTier = new EnumMap<>(MachineTier.class);
+            byTier.put(MachineTier.NONE, switch (kind) {
+                case ITEM -> ITEM_HATCH;
+                case ENERGY -> ENERGY_HATCH;
+                default -> FLUID_HATCH;
+            });
+            for (MachineTier tier : MachineTier.values()) {
+                if (tier == MachineTier.NONE) {
+                    continue;
+                }
+                String id = tier.name().toLowerCase(Locale.ROOT) + "_" + kind.name().toLowerCase(Locale.ROOT) + "_hatch";
+                byTier.put(tier, BLOCKS.registerBlock(id, properties -> new HatchBlock(kind, tier, properties), shell()));
+            }
+            all.put(kind, byTier);
+        }
+        return all;
+    }
+
+    /** The hatch of a kind and grade. */
+    public static DeferredBlock<HatchBlock> hatch(HatchKind kind, MachineTier tier) {
+        return HATCHES.get(kind).get(tier);
+    }
+
+    /** The twelve graded hatches, iron to netherite, item then energy then fluid. */
+    public static List<DeferredBlock<HatchBlock>> gradedHatches() {
+        List<DeferredBlock<HatchBlock>> graded = new ArrayList<>();
+        for (MachineTier tier : MachineTier.values()) {
+            if (tier == MachineTier.NONE) {
+                continue;
+            }
+            for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+                graded.add(hatch(kind, tier));
+            }
+        }
+        return graded;
+    }
+
+    /** Every hatch block there is: the plain four and the twelve graded ones. */
+    public static List<DeferredBlock<HatchBlock>> allHatches() {
+        List<DeferredBlock<HatchBlock>> all = new ArrayList<>(List.of(ITEM_HATCH, ENERGY_HATCH, REDSTONE_HATCH, FLUID_HATCH));
+        all.addAll(gradedHatches());
+        return all;
+    }
+
     /** Mass into energy: the controller of a box of casing that eats blocks by their hardness. */
     public static final DeferredBlock<AnnihilationFurnaceBlock> ANNIHILATION_FURNACE = BLOCKS.registerBlock(
             "annihilation_furnace",
@@ -214,6 +276,39 @@ public final class ModBlocks {
                     .strength(5.0F, 6.0F)
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.NETHERITE_BLOCK)
+                    .pushReaction(PushReaction.BLOCK));
+
+    /**
+     * The floor a Tesla Array stands on: an insulating polymer plate, wall to wall under the
+     * whole hexagon. Uncraftable on purpose for now — the plastic it is pressed from does not
+     * exist yet, and {@code everythingTheModAddsCanBeMade} lets it through by name until it does.
+     */
+    public static final DeferredBlock<MultiblockCasingBlock> POLYMER_DECKING = BLOCKS.registerBlock(
+            "polymer_decking",
+            properties -> new MultiblockCasingBlock(properties, "polymer_decking"),
+            shell());
+
+    /** A tower segment of a Tesla Array: the winding the charge runs down. */
+    public static final DeferredBlock<MultiblockCasingBlock> TESLA_COIL = BLOCKS.registerBlock(
+            "tesla_coil",
+            MultiblockCasingBlock::new,
+            shell());
+
+    /** What a tower ends in: the top load that faces the sky. */
+    public static final DeferredBlock<MultiblockCasingBlock> CAPACITANCE_CAGE = BLOCKS.registerBlock(
+            "capacitance_cage",
+            MultiblockCasingBlock::new,
+            shell());
+
+    /** The ground-to-ionosphere gradient: the controller of a field of coil towers. */
+    public static final DeferredBlock<TeslaArrayBlock> TESLA_ARRAY = BLOCKS.registerBlock(
+            "tesla_array",
+            TeslaArrayBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(5.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.COPPER)
                     .pushReaction(PushReaction.BLOCK));
 
     /**

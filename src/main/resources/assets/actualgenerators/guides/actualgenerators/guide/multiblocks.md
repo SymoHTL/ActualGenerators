@@ -10,7 +10,22 @@ item_ids:
   - actualgenerators:energy_hatch
   - actualgenerators:redstone_hatch
   - actualgenerators:fluid_hatch
+  - actualgenerators:iron_item_hatch
+  - actualgenerators:iron_energy_hatch
+  - actualgenerators:iron_fluid_hatch
+  - actualgenerators:gold_item_hatch
+  - actualgenerators:gold_energy_hatch
+  - actualgenerators:gold_fluid_hatch
+  - actualgenerators:diamond_item_hatch
+  - actualgenerators:diamond_energy_hatch
+  - actualgenerators:diamond_fluid_hatch
+  - actualgenerators:netherite_item_hatch
+  - actualgenerators:netherite_energy_hatch
+  - actualgenerators:netherite_fluid_hatch
   - actualgenerators:annihilation_furnace
+  - actualgenerators:polymer_decking
+  - actualgenerators:tesla_coil
+  - actualgenerators:capacitance_cage
 ---
 
 # Multiblocks
@@ -20,8 +35,8 @@ The late-game generators are structures you build, not blocks you place. Every o
 its own: the Annihilation Furnace is a hollow box, three to seven blocks wide and deep and
 seven to fifteen tall, so 3×7×3 is the smallest furnace and 5×7×5 or 3×15×3 are as good as
 7×15×7; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
-Casing on top. Each size has its own limits, and the controller's window shows the shape before
-you place a single casing.
+Casing on top; the Tesla Array is a hexagonal deck with one huge coil standing on it. Each size
+has its own limits, and the controller's window shows the shape before you place a single block.
 
 <GameScene zoom="3" interactive="true">
   <ImportStructure src="structures/annihilation_furnace.snbt" />
@@ -50,14 +65,37 @@ Place the controller first, open it, and press the eye. A hologram of the struct
 the world round the controller: a ghost of every block still to be placed, Machine Casing and
 the machine's own casing drawn as themselves; orange where a floor wants a fluid; red, through
 walls, where something is in the way. Hold a hatch and every place one may go wears a green
-frame, built or not: a hatch used on a casing takes its place and hands the casing back. The three
-steppers beside the eye set the width, height and depth within the controller's limits (a size
-that cannot change, like the tap's height, stays put), and the sizes stick with the controller
+frame, built or not: a hatch used on a casing takes its place and hands the casing back. The
+steppers beside the eye set the sizes the controller lets you set — width, height and depth for
+a box; one Size stepper for the Tesla Array, whose whole shape follows from it — and they stick
 until you change them. The label over the hologram says the size and what it buys. Build what
 the hologram shows and the structure forms on the last block; what is already right is not
 drawn, so the picture empties as you build.
 
 The preview is yours alone. Nothing about it reaches the server or other players.
+
+## Building it
+
+The tab on the right edge of a controller's window builds the structure for you. It lays the
+blocks the preview shows, sixteen a tick and course by course from the ground up, **out of your
+own inventory** — nothing else is spent — and once it stands the same tab reads **Resize**: set
+the sliders to the new size and the window says what that would do — so many down, so many up —
+or, in red, how many foreign blocks stand in the new footprint, and Rebuild stays grey until you
+have cleared them. With the eye on, the hologram shows the new shape over the standing one: amber
+on what comes down, red on what is in the way. Press Rebuild and the controller takes down every
+block of its own that the new shape does not want, hands them back to you, and lays the rest.
+Nothing that is not the structure's own is ever broken. What the buffer held stays through it —
+and stops when you run out, saying what it ran out of. Anything already in the right place is
+left alone, so you can build half of it by hand and press the tab for the rest.
+
+Two things it will not do: it never breaks a block to make room, so dig the footprint out before
+you press it (the tooltip counts what is in the way), and it never places what you are not
+carrying. Stay near the controller while it works.
+
+It also asks permission for every block, exactly as if you had placed it by hand: spawn
+protection, the world border and claim mods (FTB Chunks and the rest) all get their say, and
+anything they refuse is left alone and counted in the tooltip. Nothing is placed by a fake
+player, so a claim you are a member of works and one you are not does not.
 
 ## Forming
 
@@ -92,6 +130,16 @@ pipe or a Logic Port pad works it from outside. An item hatch pulling from a che
 energy hatch pushing into a bank is a furnace running with no pipes at all. A hatch used on a
 casing, or on a hatch of another kind, takes its place and hands the old block back; hold one
 and every spot it may go is framed green.
+
+Hatches come in grades. An **Iron**, **Gold**, **Diamond** or **Netherite** hatch is the same
+door with more behind it: an energy hatch lends the structure's buffer FE (a netherite one eight
+billion), an item hatch lends every input slot room, a fluid hatch lends the tank millibuckets,
+and every hatch in the wall adds its share. A structure that makes more in a tick than it can
+hold wants graded energy hatches, and the biggest Tesla Array in a storm makes tens of millions.
+Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
+tiers climb. What the buffer holds is the controller's and stays: take a graded hatch out, or take
+the whole structure down to rebuild it, and nothing is lost, the buffer only refuses more until
+it has been spent down.
 
 <BlockImage id="actualgenerators:item_hatch" scale="2" />
 <BlockImage id="actualgenerators:energy_hatch" scale="2" />
@@ -133,8 +181,8 @@ as an empty handler while it does not, so a pad or a pipe on a hatch never has t
 
 Mass into energy. Feed it blocks, any blocks, and it pays by how much block they were: a block's
 **hardness** is its mass, times a configured FE per point, between a configured floor and
-ceiling. Cobblestone (hardness 2) is worth 40,000 FE by default, deepslate 60,000, obsidian the
-1,000,000 ceiling; a torch or a sapling gets the 10,000 floor. A pack's own blocks are worth
+ceiling. Cobblestone (hardness 2) is worth 25,000 FE by default, deepslate 37,500, obsidian the
+500,000 ceiling; a torch or a sapling gets the 6,250 floor. A pack's own blocks are worth
 whatever their hardness says, with no recipe written anywhere.
 
 Only blocks burn. Ingots, tools and food are refused at the slot, so are blocks that cannot be
@@ -165,11 +213,11 @@ controller.
 
 ### Rate
 
-An operation takes forty ticks whatever its size and eats one item per block of interior, mixed
+An operation takes ten ticks whatever its size and eats one item per block of interior, mixed
 freely across the four slots. The items are gone the moment it starts and the FE for the whole
-lot is paid out evenly over the forty ticks, so nothing can be pulled back out half-burned and
+lot is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
 nothing is paid twice. A full buffer pauses the payment rather than losing it. At full
-efficiency a 3×7×3 fed cobblestone makes 5,000 FE/t; a 5×7×5, 45,000; a 7×15×7, 325,000.
+efficiency a 3×7×3 fed cobblestone makes 12,500 FE/t; a 5×7×5, 112,500; a 7×15×7, 812,500.
 
 <RecipeFor id="actualgenerators:annihilation_furnace" />
 
@@ -191,3 +239,41 @@ the rating and the plate is what has to lie deep, so dig to bedrock and lay it t
 [Generators](generators.md) for what it makes and the heat it draws on.
 
 <RecipeFor id="actualgenerators:geothermal_casing" />
+
+## Tesla Array
+
+<GameScene zoom="3" interactive="true">
+  <ImportStructure src="structures/tesla_array.snbt" />
+  <IsometricCamera yaw="225" pitch="30" />
+</GameScene>
+
+Neither a box nor a plate, and the only structure with **one size slider**: everything about it
+follows from a single number, 1 to 5. The floor is a hexagon of **Polymer Decking**, wall to
+wall, with the controller set into its near flat side facing out. Standing on it is one **rod**:
+a square-cut tower whose corners are cut off, **Tesla Coil** round the outside, any **copper
+block** up the middle, and a ring of **Capacitance Cage** at the top. Size 1 is that rod alone,
+three blocks across and eight coils tall on a two-block plinth; from size 2 six more rods stand
+round it on a hexagon, two thirds the height of the middle one.
+
+<BlockImage id="actualgenerators:polymer_decking" scale="2" />
+<BlockImage id="actualgenerators:tesla_coil" scale="2" />
+<BlockImage id="actualgenerators:capacitance_cage" scale="2" />
+
+| Size | Across | Tall | Coil | Copper | Cage | Decking |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 9 | 10 | 56 | 16 | 5 | 43 |
+| 2 | 21 | 18 | 512 | 204 | 51 | 257 |
+| 3 | 25 | 26 | 960 | 600 | 67 | 377 |
+| 4 | 33 | 34 | 2,560 | 2,318 | 187 | 655 |
+| 5 | 37 | 42 | 3,408 | 3,844 | 215 | 839 |
+
+The space between the rods has to be open: air, snow and grass are fine, anything solid is not,
+and a rod with anything over it stops counting altogether. The copper core takes copper at any
+stage of its weathering, waxed or not, so an array left out in the rain never comes apart.
+Energy hatches take the FE out and a fluid hatch fills the water tank; item hatches have nothing
+to do here. See [Generators](generators.md) for what it makes, how height and weather pay, and
+what cloud seeding costs.
+
+<RecipeFor id="actualgenerators:tesla_coil" />
+<RecipeFor id="actualgenerators:capacitance_cage" />
+<RecipeFor id="actualgenerators:tesla_array" />

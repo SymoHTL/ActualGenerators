@@ -1,5 +1,10 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -145,5 +150,28 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
                 default -> 0;
             };
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        MultiblockControllerBlockEntity.Structure structure = structure();
+        if (structure == null) {
+            return unformedLines();
+        }
+        int pocket = pocketPermille();
+        int depth = depthPermille();
+        int rate = energyRate();
+        return List.of(
+                pocket > 0
+                        ? Component.translatable("gui.actualgenerators.pocket", (pocket + 5) / 10)
+                        : Component.translatable("gui.actualgenerators.pocket.none")
+                                .withStyle(ChatFormatting.DARK_RED),
+                depth > 0
+                        ? Component.translatable("gui.actualgenerators.tap.box", structure.describe(), (depth + 5) / 10)
+                        : Component.translatable("gui.actualgenerators.depth_factor.none")
+                                .withStyle(ChatFormatting.DARK_RED),
+                rate > 0
+                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
+                        : Component.translatable("gui.actualgenerators.rate.idle"));
     }
 }

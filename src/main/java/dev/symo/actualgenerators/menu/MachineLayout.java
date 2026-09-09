@@ -52,6 +52,52 @@ public final class MachineLayout {
     /** The left-to-right progress arrow, where a machine that has one draws it. */
     public static final Box PROGRESS_ARROW = new Box("progress arrow", 69, 36, 24, 13);
 
+    /**
+     * The bay hanging off a controller window's right edge, and how wide it is.
+     *
+     * <p>Mekanism's side tabs: the row along the bottom is full of the preview's own controls, and
+     * a window is 176 pixels wide because the vanilla texture is. The port's export and import
+     * tabs hang off its window the same way.
+     */
+    public static final int BAY_WIDTH = 24;
+    /**
+     * The side configuration panel, off the right edge: the kind tabs, the cross of faces, the two
+     * auto toggles. Drawn beside the window, so it is a box here for the same reason the bay tabs
+     * are: the layout test sees it, and JEI is told about it.
+     */
+    public static final Box SIDE_PANEL = new Box("side panel", WIDTH + 4, 8, 62, 96);
+    /** The Build or Resize tab: under the side panel, which a hatch's window opens with. */
+    public static final Box BUILD_TAB = new Box("build tab", WIDTH, SIDE_PANEL.y() + SIDE_PANEL.height() + 4, BAY_WIDTH, 24);
+
+    /** Where the readout's lines start, and the baseline of each of the three. */
+    public static final int TEXT_X = 12;
+    public static final int[] LINE_Y = {26, 40, 54};
+    /** A line of text is the font's height; the rest of the gap is air. */
+    public static final int LINE_HEIGHT = 9;
+
+    /**
+     * One line of the readout, as wide as what stands to the right of it allows.
+     *
+     * <p>A line is a Box like everything else, so the layout test sees it: text drawn free with
+     * no box is text that overlaps a gauge the day somebody adds one, and that is exactly how
+     * every window's readout came to run onto the tank.
+     */
+    /**
+     * Where a window with item slots down its middle writes instead: under them.
+     *
+     * <p>The standard column starts at the top left, which is where the crusher and the combustor
+     * keep their input. Drawing a line across a slot is what {@code assertNothingOverlaps} is for,
+     * and both of them did it.
+     */
+    public static Box belowSlots(int index) {
+        return new Box("readout line " + (index + 1), 8, 56 + index * 10, 140, LINE_HEIGHT);
+    }
+
+    public static Box readoutLine(int index, int rightEdge) {
+        return new Box("readout line " + (index + 1), TEXT_X, LINE_Y[index],
+                Math.max(0, rightEdge - TEXT_X), LINE_HEIGHT);
+    }
+
     /** Buttons draw their own border, so these are already the full extent. */
     public static final Box REDSTONE_BUTTON = new Box("redstone button", 151, 77, 18, 18);
     public static final Box CONFIG_BUTTON = new Box("side config button", 133, 77, 18, 18);
