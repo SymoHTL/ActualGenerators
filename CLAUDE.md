@@ -10,6 +10,7 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - `./gradlew runData` — datagen into `src/generated/resources`
 - `./gradlew runGameTestServer` — headless gametests
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
+- Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - **Every dev-client session is a spark profile** (`client/SparkAutoProfiler`, dev only, spark
   is `localRuntime`): the render and integrated-server threads are sampled from five seconds
   after the player lands in a world until they leave it (the leaving is held until the file is
