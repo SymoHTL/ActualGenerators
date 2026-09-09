@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -102,6 +104,26 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
             case FLUID -> TransferKind.FLUID;
             case REDSTONE -> null;
         };
+    }
+
+    /** The grade of the hatch block itself. */
+    public MachineTier tier() {
+        return getBlockState().getBlock() instanceof HatchBlock hatch ? hatch.tier() : MachineTier.NONE;
+    }
+
+    /** FE this hatch lends the controller's buffer; nothing on a hatch of another kind. */
+    public long energyBonus() {
+        return kind() == HatchKind.ENERGY ? ServerConfig.hatchEnergyCapacity(tier()) : 0;
+    }
+
+    /** Items this hatch lends every input slot's limit. */
+    public int itemBonus() {
+        return kind() == HatchKind.ITEM ? ServerConfig.hatchItemCapacity(tier()) : 0;
+    }
+
+    /** Millibuckets this hatch lends the tank. */
+    public int fluidBonus() {
+        return kind() == HatchKind.FLUID ? ServerConfig.hatchFluidCapacity(tier()) : 0;
     }
 
     /** The side the player who placed the hatch was facing; the side panel is relative to it. */

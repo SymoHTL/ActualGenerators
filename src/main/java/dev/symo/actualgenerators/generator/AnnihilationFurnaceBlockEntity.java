@@ -14,7 +14,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -73,7 +72,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     };
 
     /** Energy hatches hand this out: the buffer, one way. */
-    private final IEnergyStorage hatchEnergy = new SidedEnergyWrapper(energy, IoMode.OUTPUT);
+    private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
     /** FE still owed for the lot that has already been annihilated. */
     private long pending;
@@ -369,7 +368,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         for (int slot = 0; slot < inputs.getSlots(); slot++) {
             ItemStack stack = inputs.getStackInSlot(slot);
             if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+                spill(level, pos, stack);
             }
         }
     }

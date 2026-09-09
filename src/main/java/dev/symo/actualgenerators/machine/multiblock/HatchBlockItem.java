@@ -18,6 +18,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * place and hands the old block back, so a wall is built plain and given its doors afterwards
  * without breaking anything. Anywhere else it is a block like any other.
  *
+ * <p>The swap is a CROUCH-click. A plain click puts the hatch against the casing the way any
+ * block goes against any other; taking the clicked block's place instead is the other way round,
+ * and that is what a crouch means everywhere else here.
+ *
  * <p>Before the block, not after it: a hatch opens the controller's window on a plain click, so
  * a click on one would never reach an item's {@code useOn}.
  */
@@ -36,21 +40,25 @@ public class HatchBlockItem extends BlockItem {
             return InteractionResult.PASS;
         }
         Player player = context.getPlayer();
-        if (player != null && !level.mayInteract(player, pos)) {
+        // Crouch, not a plain click: a plain click with a hatch in hand places it against the
+        // casing like any other block, which is what a player building a wall means by it.
+        // Swapping the block they clicked is the other way round, so it wears the other gesture.
+        if (player == null || !player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        if (!level.mayInteract(player, pos)) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
         BlockState placed = getBlock().defaultBlockState()
-                .setValue(HatchBlock.FACING, player == null ? Direction.NORTH : player.getDirection().getOpposite());
+                .setValue(HatchBlock.FACING, player.getDirection().getOpposite());
         level.setBlock(pos, placed, Block.UPDATE_ALL);
         SoundType sound = placed.getSoundType(level, pos, player);
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         ItemStack old = new ItemStack(there.getBlock());
-        if (player == null) {
-            Block.popResource(level, pos, old);
-        } else if (!player.getAbilities().instabuild) {
+        if (!player.getAbilities().instabuild) {
             stack.shrink(1);
             if (!player.getInventory().add(old)) {
                 player.drop(old, false);

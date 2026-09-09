@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.registry;
 
+import net.neoforged.neoforge.registries.DeferredBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
@@ -86,11 +88,13 @@ public final class ModBlockEntities {
                     "annihilation_furnace", AnnihilationFurnaceBlockEntity::new, ModBlocks.ANNIHILATION_FURNACE);
 
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>
+            TESLA_ARRAY = registerMachine("tesla_array", TeslaArrayBlockEntity::new, ModBlocks.TESLA_ARRAY);
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HatchBlockEntity>> HATCH =
             BLOCK_ENTITIES.register("hatch",
                     () -> BlockEntityType.Builder.of(HatchBlockEntity::new,
-                            ModBlocks.ITEM_HATCH.get(), ModBlocks.ENERGY_HATCH.get(), ModBlocks.REDSTONE_HATCH.get(),
-                            ModBlocks.FLUID_HATCH.get())
+                            ModBlocks.allHatches().stream().map(DeferredBlock::get).toArray(Block[]::new))
                             .build(null));
 
     /**

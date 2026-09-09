@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -88,5 +91,18 @@ public class SpawnerSiphonMenu extends MachineMenu<SpawnerSiphonBlockEntity> {
                 default -> 0;
             };
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        if (!hasSpawner()) {
+            return List.of(
+                    Component.translatable("gui.actualgenerators.no_spawner"),
+                    Component.translatable("gui.actualgenerators.no_spawner.hint"));
+        }
+        return List.of(
+                Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())),
+                Component.translatable("gui.actualgenerators.spawn_count", spawnCount()),
+                Component.translatable("gui.actualgenerators.spawn_delay", averageDelay()));
     }
 }

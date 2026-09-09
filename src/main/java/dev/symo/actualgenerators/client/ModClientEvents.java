@@ -29,6 +29,7 @@ public final class ModClientEvents {
         event.register(ModMenus.SPAWNER_SIPHON.get(), SpawnerSiphonScreen::new);
         event.register(ModMenus.ENCHANTMENT_COMBUSTOR.get(), EnchantmentCombustorScreen::new);
         event.register(ModMenus.ANNIHILATION_FURNACE.get(), AnnihilationFurnaceScreen::new);
+        event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
         event.register(ModMenus.SURGE_BANK.get(), SurgeBankScreen::new);
         event.register(ModMenus.CRYSTAL_CHARGER.get(), CrystalChargerScreen::new);

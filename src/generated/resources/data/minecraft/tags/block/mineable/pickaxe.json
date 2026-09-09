@@ -18,6 +18,22 @@
     "actualgenerators:energy_hatch",
     "actualgenerators:redstone_hatch",
     "actualgenerators:fluid_hatch",
-    "actualgenerators:annihilation_furnace"
+    "actualgenerators:iron_item_hatch",
+    "actualgenerators:gold_item_hatch",
+    "actualgenerators:diamond_item_hatch",
+    "actualgenerators:netherite_item_hatch",
+    "actualgenerators:iron_energy_hatch",
+    "actualgenerators:gold_energy_hatch",
+    "actualgenerators:diamond_energy_hatch",
+    "actualgenerators:netherite_energy_hatch",
+    "actualgenerators:iron_fluid_hatch",
+    "actualgenerators:gold_fluid_hatch",
+    "actualgenerators:diamond_fluid_hatch",
+    "actualgenerators:netherite_fluid_hatch",
+    "actualgenerators:annihilation_furnace",
+    "actualgenerators:polymer_decking",
+    "actualgenerators:tesla_coil",
+    "actualgenerators:capacitance_cage",
+    "actualgenerators:tesla_array"
   ]
 }

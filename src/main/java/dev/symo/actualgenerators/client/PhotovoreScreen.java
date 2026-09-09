@@ -20,9 +20,6 @@ public class PhotovoreScreen extends GeneratorScreen<PhotovoreMenu> {
     @Override
     protected void renderMachineExtras(GuiGraphics graphics) {
         renderGauge(graphics, menu.progress(), LIGHT_SPRITE_U, LIGHT_SPRITE_V);
-        renderReadout(graphics,
-                Component.translatable("gui.actualgenerators.food", menu.foodInRange()),
-                Component.translatable("gui.actualgenerators.meal", formatNumber(menu.mealEnergy())));
     }
 
     @Override

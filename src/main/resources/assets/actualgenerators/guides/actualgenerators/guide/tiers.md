@@ -22,9 +22,13 @@ fitted one back to you; a lower or equal one is refused. One tier per block.
 
 Upgrades are traded against energy: speed costs power superlinearly, so a fast machine is an
 expensive machine. A tier raises the base stats **at the same FE per operation**. A netherite
-crusher works four times as fast and crushes three times as much per operation, and each operation
-still costs what it did on an untiered block. FE per tick rises with the tier, but linearly, the
-way batching does, never the way speed upgrades do.
+crusher works twelve times as fast and crushes three times as much per operation, and each
+operation still costs what it did on an untiered block. FE per tick rises with the tier, but
+linearly, the way batching does, never the way speed upgrades do.
+
+The top of the ladder is where it is for a reason: a netherite machine with every speed and
+overclock upgrade in it finishes an operation **every tick**, which is the fastest a machine in
+this mod ever goes. Past that only batch raises throughput.
 
 That is the ladder every pack already teaches, and it is why the ladder is worth climbing.
 
@@ -33,10 +37,10 @@ That is the ladder every pack already teaches, and it is why the ladder is worth
 | Tier | Speed | Batch |
 |------|-------|-------|
 | none | x1 | x1 |
-| iron | x1.5 | x1 |
-| gold | x2 | x2 |
-| diamond | x3 | x2 |
-| netherite | x4 | x3 |
+| iron | x2 | x1 |
+| gold | x4 | x2 |
+| diamond | x8 | x2 |
+| netherite | x12 | x3 |
 
 Batch, never a second processing line. A machine does one operation a tick at most, whatever its
 tier; a tier makes the operation bigger and shorter, so a netherite machine costs the server

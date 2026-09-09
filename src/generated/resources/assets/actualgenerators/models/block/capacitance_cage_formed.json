@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/capacitance_cage_top_formed",
+    "side": "actualgenerators:block/capacitance_cage_formed"
+  }
+}

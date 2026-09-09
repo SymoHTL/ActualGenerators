@@ -18,12 +18,4 @@ public class EnchantmentCombustorScreen extends MachineScreen<EnchantmentCombust
     protected boolean isGenerator() {
         return true;
     }
-
-    @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        drawReadout(graphics, TEXT_X, FIRST_LINE_Y,
-                Component.translatable("gui.actualgenerators.levels", menu.loadedLevels()));
-        drawReadout(graphics, TEXT_X, SECOND_LINE_Y,
-                Component.translatable("gui.actualgenerators.output", formatNumber(menu.energyPerTick())));
-    }
 }

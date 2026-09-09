@@ -26,7 +26,10 @@ public final class PhotovoreTests {
     private static final BlockPos PHOTOVORE = new BlockPos(2, 1, 2);
 
     /** Matches the config default. */
-    private static final int FE_PER_LIGHT = 300;
+    private static final int FE_PER_LIGHT = 600;
+
+    /** What the two value tags multiply a block's light by, matching the config defaults. */
+    private static final int RICH = 4;
 
     private PhotovoreTests() {
     }
@@ -54,8 +57,13 @@ public final class PhotovoreTests {
                 .thenSucceed();
     }
 
+    /**
+     * Light level alone would put a torch and a block of glowstone within a hair of each other, so
+     * what a block is worth to eat is its light times what the pack says the block is worth: plain,
+     * rich (glowstone and the rest of the farmed light), or precious (the froglights).
+     */
     @GameTest(template = TOWER, timeoutTicks = 600)
-    public static void brighterFoodIsWorthMore(GameTestHelper helper) {
+    public static void richerFoodIsWorthMore(GameTestHelper helper) {
         BlockPos glowstone = new BlockPos(2, 2, 2);
         helper.startSequence()
                 .thenExecute(() -> {
@@ -65,10 +73,16 @@ public final class PhotovoreTests {
                 .thenIdle(230)
                 .thenExecute(() -> {
                     int glow = Blocks.GLOWSTONE.defaultBlockState().getLightEmission();
-                    int torch = Blocks.TORCH.defaultBlockState().getLightEmission();
-                    helper.assertTrue(glow > torch, "glowstone is the brighter block");
                     helper.assertValueEqual(photovore(helper).energyStorage().getEnergyStored(),
-                            glow * FE_PER_LIGHT, "and should pay more than a torch would");
+                            glow * FE_PER_LIGHT * RICH, "a block a player farms pays its own multiple");
+
+                    // The ladder itself: hunted light over farmed light over a stick and some coal.
+                    int precious = PhotovoreBlockEntity.richnessPermille(
+                            Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState());
+                    int rich = PhotovoreBlockEntity.richnessPermille(Blocks.GLOWSTONE.defaultBlockState());
+                    int plain = PhotovoreBlockEntity.richnessPermille(Blocks.TORCH.defaultBlockState());
+                    helper.assertTrue(precious > rich && rich > plain,
+                            "froglight beats glowstone beats a torch, got " + precious + "/" + rich + "/" + plain);
                 })
                 .thenSucceed();
     }

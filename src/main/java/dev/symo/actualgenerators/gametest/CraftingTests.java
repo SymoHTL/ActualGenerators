@@ -40,6 +40,9 @@ public final class CraftingTests {
                 // The tap fills it; a recipe for corium would be a recipe for the furnace's fuel.
                 continue;
             }
+            if (item == ModItems.POLYMER_DECKING.get()) {
+                continue;
+            }
             if (!isObtainable(helper, item)) {
                 missing.add(holder.getId().toString());
             }

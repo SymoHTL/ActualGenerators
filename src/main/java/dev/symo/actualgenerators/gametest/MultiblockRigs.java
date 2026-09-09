@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -68,6 +69,47 @@ final class MultiblockRigs {
     /** The tap's place: the middle of the cap's north side. */
     static BlockPos tapPos(BlockPos corner, int width, int depth) {
         return capCentre(corner, width, depth).north();
+    }
+
+    /**
+     * The Tesla Array's place: the middle of the hexagon's near flat wall, with the controller
+     * looking north out of it, so a rig stands the way a player's array does.
+     */
+    static BlockPos arrayPos(BlockPos centre, int size) {
+        return centre.north(TeslaShape.layout(size).apothem());
+    }
+
+    /**
+     * A Tesla Array of the given size, its floor centred on {@code centre}: a hexagon of Polymer
+     * Decking, the rods standing on it, and the controller in the near wall facing north. Every
+     * position the predicate allows is filled, so a test can leave one out and watch it not form.
+     */
+    static void buildArray(GameTestHelper helper, BlockPos centre, int size, Predicate<BlockPos> place) {
+        TeslaShape.Layout layout = TeslaShape.layout(size);
+        BlockPos controller = arrayPos(centre, size);
+        for (long cell : layout.floorCells()) {
+            int x = TeslaShape.keyX(cell);
+            int z = TeslaShape.keyZ(cell);
+            for (int y = 0; y < layout.height(); y++) {
+                BlockPos pos = centre.offset(TeslaShape.rotate(x, z, Direction.NORTH)).above(y);
+                if (!place.test(pos)) {
+                    continue;
+                }
+                Block block = switch (layout.partAt(x, y, z)) {
+                    case DECK -> pos.equals(controller) ? ModBlocks.TESLA_ARRAY.get() : ModBlocks.POLYMER_DECKING.get();
+                    case COIL -> ModBlocks.TESLA_COIL.get();
+                    case CORE -> Blocks.COPPER_BLOCK;
+                    case CAGE -> ModBlocks.CAPACITANCE_CAGE.get();
+                    case NONE -> Blocks.AIR;
+                };
+                if (block == ModBlocks.TESLA_ARRAY.get()) {
+                    helper.setBlock(pos, block.defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                } else {
+                    helper.setBlock(pos, block);
+                }
+            }
+        }
     }
 
     /**

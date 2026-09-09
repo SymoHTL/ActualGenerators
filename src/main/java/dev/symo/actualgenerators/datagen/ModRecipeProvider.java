@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.datagen;
 
+import java.util.List;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
@@ -180,6 +183,34 @@ public class ModRecipeProvider extends RecipeProvider {
                 .requires(Items.BUCKET)
                 .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
                 .save(output);
+        // The graded hatches climb the machine tiers' own ladder: four of the metal round the rung below.
+        for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+            tier(output, ModItems.hatchItem(kind, MachineTier.IRON).get(), Tags.Items.INGOTS_IRON, ModItems.hatchItem(kind, MachineTier.NONE).get());
+            tier(output, ModItems.hatchItem(kind, MachineTier.GOLD).get(), Tags.Items.INGOTS_GOLD, ModItems.hatchItem(kind, MachineTier.IRON).get());
+            tier(output, ModItems.hatchItem(kind, MachineTier.DIAMOND).get(), Tags.Items.GEMS_DIAMOND, ModItems.hatchItem(kind, MachineTier.GOLD).get());
+            tier(output, ModItems.hatchItem(kind, MachineTier.NETHERITE).get(), Tags.Items.INGOTS_NETHERITE, ModItems.hatchItem(kind, MachineTier.DIAMOND).get());
+        }
+        // A rod's winding: copper round an echo shard, eight at a time, because a rod is
+        // hundreds of them. The End-tier gate sits on the controller instead.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.TESLA_COIL.get(), 8)
+                .pattern("CCC")
+                .pattern("CEC")
+                .pattern("CCC")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('E', Items.ECHO_SHARD)
+                .unlockedBy("has_echo_shard", has(Items.ECHO_SHARD))
+                .save(output);
+        // The top load: bars round an amethyst, eight at a time. A big array wears two hundred
+        // of these, so the End-tier bill cannot live here — it is on the controller, of which
+        // there is only ever one.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.CAPACITANCE_CAGE.get(), 8)
+                .pattern("BBB")
+                .pattern("BAB")
+                .pattern("BBB")
+                .define('B', Items.IRON_BARS)
+                .define('A', Tags.Items.GEMS_AMETHYST)
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
+                .save(output);
         // A rod with a hot bulb: the probe is what a player makes before the first casing.
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.THERMAL_PROBE.get())
                 .pattern("R")
@@ -195,6 +226,16 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('M', Items.MAGMA_BLOCK)
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .unlockedBy("has_frame", hasFrame())
+                .save(output);
+        // A lightning rod over a frame, a nether star and a bottle of dragon's breath either
+        // side of it: the array's one End-tier ingredient, on the one block there is only ever
+        // one of. Every other block of it is bulk, and priced as bulk.
+        machine(output, ModItems.TESLA_ARRAY.get(), " R ", "NFD", "CCC")
+                .define('R', Items.LIGHTNING_ROD)
+                .define('N', Items.NETHER_STAR)
+                .define('D', Items.DRAGON_BREATH)
+                .define('C', ModItems.TESLA_COIL.get())
+                .unlockedBy("has_nether_star", has(Items.NETHER_STAR))
                 .save(output);
         machine(output, ModItems.ANNIHILATION_FURNACE.get(), " O ", "NFN", " O ")
                 .define('O', Tags.Items.OBSIDIANS)

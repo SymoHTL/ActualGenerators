@@ -58,12 +58,12 @@ Concrete designs are still in flux. Current candidates (ideas, not commitments):
 | Early | Corrosion Cell | **Built.** A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
 | Mid | Geothermal Fissure Tap | **Built.** IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — every plate block is another share of the rating, depth measured at the plate, so lay it on bedrock. Leaves Corium behind, a millibucket per hundred thousand FE, which is the heat the Annihilation Furnace runs on; it leaves through Fluid Hatches. |
 | Mid | Portal Flux Generator | Siphons the dimensional gradient of an active nether portal. Destabilizes it: flickering, uninvited zombified piglins. |
-| Mid | Spawner Siphon | **Built.** Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved. Reversible: break the siphon and the spawner goes back to work. |
+| Mid | Spawner Siphon | **Built.** Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | **Built.** Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Storm Capacitor | Trickle-charges in thunderstorms; a baited lightning-rod strike delivers an enormous burst (an IRL bolt is 1–10 GJ) that only a Surge Bank can fully catch. |
 | Late | Crystal Resonator | Masquerades as a dragon: player-placed end crystals lock their healing beams onto it, and it drinks the stream. No dragon required — you build your own arena. Overdraw and crystals detonate in a chain. |
 | Late | Annihilation Furnace | **Built.** Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Machine Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
-| Endgame | Tesla Array | A multiblock field of coil towers harvesting the ground-to-ionosphere charge gradient — Tesla's actual Wardenclyffe dream, working here. Needs open sky, scales with altitude and array size, storms multiply output, and the top tier summons its own storms. |
+| Endgame | Tesla Array | **Built.** Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: fill its tank with water and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and then sits spent for twice that. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
 
 ### The machine framework
 
@@ -119,13 +119,23 @@ The late-game generators are structures, not blocks, built the way Modern Indust
 Extreme Reactors build theirs: **Machine Casing** with one controller set into it facing out,
 in a shape of the machine's own. The furnace is a hollow box, three to seven wide and deep and
 seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
-cap of Machine Casing on top and the controller in the cap's side. Place the last casing
-and it forms on the next tick, every casing and hatch lighting its seams; break one and it all
-goes dark the same tick.
+cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
+Polymer Decking with one huge coil rod standing on it. Place the last block and it forms on the
+next tick, every casing and hatch lighting its seams; break one and it all goes dark the same
+tick.
 
+- **It builds itself.** The tab on the controller's window lays the whole structure out of
+  your inventory, sixteen blocks a tick from the ground up, skipping anything already right and
+  anything in the way. Every press answers, and a second press stops it. Once it stands the
+  tab reads **Resize**: set the sliders, the window says what would come down and go up (or, in
+  red, what foreign blocks are in the way, and refuses until they are cleared), press Rebuild, and
+  it takes down only its own blocks, hands them back, and lays the new shape. The buffer keeps
+  what it held. Eight thousand blocks is what the biggest Tesla Array asks for; placing those by hand is
+  not a design.
 - **The size is the grade.** No upgrade slots, no tier: every block of air inside the furnace
   is one more item per operation, every block in the tap's plate one more share of the rating,
-  and the buffer, hatch rate and tank grow with it. Want more, build bigger.
+  every tower of the array another share again, and the buffer, hatch rate and tank grow with
+  it. Want more, build bigger.
 - **The shape is the controller's.** The framework walks a hollow box by default; a controller
   that is another shape says where it stands and what goes where, and the finder, the
   hologram, the guide's scenes and the test rigs all draw from that one answer.
@@ -144,6 +154,11 @@ goes dark the same tick.
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
   hatch used on a casing takes its place. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
+- **Hatches come in grades.** Iron, gold, diamond and netherite item, energy and fluid hatches,
+  four of the metal round the rung below: an energy hatch lends the buffer FE (a netherite one
+  8.192B), an item hatch lends every input slot room, a fluid hatch lends the tank millibuckets,
+  and every hatch in the wall adds its share. The buffer is the controller's and is never clamped
+  away: a rebuild or a lost hatch loses nothing.
 - **A hatch is a machine face and is set up like one.** Click it and the controller's window opens
   with the same side panel every machine has: the hatch's six faces relative to how you placed it,
   the ones looking into the structure greyed out, and IN and OUT toggles for whether the structure
@@ -467,6 +482,11 @@ toolchain resolver configured in `settings.gradle`.
 ./gradlew runGameTestServer  # run registered gametests headlessly
 ```
 
+The dev client carries [spark](https://spark.lucko.me/) and profiles every play session on its
+own, from a few seconds after you enter a world until you leave it (the leaving waits for the
+file, a moment at most). The profile lands in `run/config/spark/`; `python tools/sparkreport.py` prints the newest one against
+the one before it, so a performance change is read as numbers rather than felt.
+
 ### Layout
 
 ```
@@ -486,6 +506,7 @@ src/main/java/dev/symo/actualgenerators/
 src/main/resources/assets/actualgenerators/     textures (hand-authored)
 src/generated/resources/                        everything datagen owns -- never hand-edit
 src/main/templates/META-INF/neoforge.mods.toml  mod metadata template
+tools/sparkreport.py                            reads and diffs the dev client's spark profiles
 ```
 
 Mod metadata (id, name, version, dependency ranges) is edited in

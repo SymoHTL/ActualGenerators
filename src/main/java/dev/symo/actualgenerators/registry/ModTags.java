@@ -52,6 +52,21 @@ public final class ModTags {
         public static final TagKey<Block> PHOTOVORE_FOOD = tag("photovore_food");
 
         /**
+         * What a light source is worth over a plain one. Light level cannot price food — a torch
+         * and a block of glowstone are one light level apart and nothing like one recipe apart —
+         * so the value ladder is these two tags, and a pack owns both.
+         */
+        /**
+         * What may stand in the middle of a Tesla Array's rods: any copper block, at any stage of
+         * its weathering and waxed or not. All eight, deliberately — an array whose core went
+         * green with age and came apart because of it would be a bug, not a feature.
+         */
+        public static final TagKey<Block> TESLA_CORE = tag("tesla_core");
+
+        public static final TagKey<Block> PHOTOVORE_FOOD_RICH = tag("photovore_food/rich");
+        public static final TagKey<Block> PHOTOVORE_FOOD_PRECIOUS = tag("photovore_food/precious");
+
+        /**
          * Blocks the Annihilation Furnace turns away whatever their hardness says: shulker boxes
          * by default, since a full one would take its contents with it. Packs add what they like.
          */
