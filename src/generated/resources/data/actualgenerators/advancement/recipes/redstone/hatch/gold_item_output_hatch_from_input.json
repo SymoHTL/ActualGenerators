@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_hatch": {
+      "conditions": {
+        "items": [
+          {
+            "items": "actualgenerators:gold_item_input_hatch"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "actualgenerators:hatch/gold_item_output_hatch_from_input"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_hatch"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "actualgenerators:hatch/gold_item_output_hatch_from_input"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "actualgenerators:refractory_bricks"
+    },
+    "F": {
+      "item": "minecraft:blast_furnace"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    }
+  },
+  "pattern": [
+    "BBB",
+    "IFI",
+    "BBB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:crude_blast_furnace"
+  }
+}

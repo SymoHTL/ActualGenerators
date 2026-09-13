@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.registry;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlock;
 import java.util.Map;
 import java.util.Locale;
 import java.util.List;
@@ -188,65 +190,71 @@ public final class ModBlocks {
             GeothermalCasingBlock::new,
             shell());
 
-    /** Items in and out of the controller, through the shell. */
-    public static final DeferredBlock<HatchBlock> ITEM_HATCH = BLOCKS.registerBlock(
-            "item_hatch",
-            properties -> new HatchBlock(HatchKind.ITEM, properties),
-            shell());
-
-    /** The controller's FE buffer, through the shell. */
-    public static final DeferredBlock<HatchBlock> ENERGY_HATCH = BLOCKS.registerBlock(
-            "energy_hatch",
-            properties -> new HatchBlock(HatchKind.ENERGY, properties),
-            shell());
-
     /** A redstone signal for the controller, read where the hatch is. */
     public static final DeferredBlock<HatchBlock> REDSTONE_HATCH = BLOCKS.registerBlock(
             "redstone_hatch",
             properties -> new HatchBlock(HatchKind.REDSTONE, properties),
             shell());
 
-    /** The controller's tank, through the shell, for the machines that have one. */
-    public static final DeferredBlock<HatchBlock> FLUID_HATCH = BLOCKS.registerBlock(
-            "fluid_hatch",
-            properties -> new HatchBlock(HatchKind.FLUID, properties),
-            shell());
-
     /**
-     * The hatches of every grade by kind and tier, the plain three under {@code NONE}: a graded
-     * hatch is the same door with a bigger buffer, slot or tank lent to the controller behind it,
-     * Modular Machinery's ladder. The redstone hatch has no grades. Symo, 2026-09-09: "different
-     * tiers of hatches ... for item and fluid hatches too".
+     * Every item, energy and fluid hatch, by kind, direction and grade. A hatch goes one way --
+     * an input hatch's faces let things in, an output hatch's out -- so a wall of hatches reads
+     * from across the room (Symo, 2026-09-09: "we dont know where input or output is"), and the
+     * two are crafted into each other. A graded one is the same door with a bigger buffer, slot
+     * or tank lent to the controller behind it, Modular Machinery's ladder. The redstone hatch
+     * has neither direction nor grade.
      */
-    public static final Map<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> HATCHES = hatches();
+    public static final Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredBlock<HatchBlock>>>> HATCHES = hatches();
 
-    private static Map<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> hatches() {
-        Map<HatchKind, Map<MachineTier, DeferredBlock<HatchBlock>>> all = new EnumMap<>(HatchKind.class);
+    public static final DeferredBlock<HatchBlock> ITEM_INPUT_HATCH = hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE);
+    public static final DeferredBlock<HatchBlock> ITEM_OUTPUT_HATCH = hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NONE);
+    public static final DeferredBlock<HatchBlock> ENERGY_INPUT_HATCH = hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE);
+    public static final DeferredBlock<HatchBlock> ENERGY_OUTPUT_HATCH = hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NONE);
+    public static final DeferredBlock<HatchBlock> FLUID_INPUT_HATCH = hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NONE);
+    public static final DeferredBlock<HatchBlock> FLUID_OUTPUT_HATCH = hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NONE);
+
+    private static Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredBlock<HatchBlock>>>> hatches() {
+        Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredBlock<HatchBlock>>>> all = new EnumMap<>(HatchKind.class);
         for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
-            Map<MachineTier, DeferredBlock<HatchBlock>> byTier = new EnumMap<>(MachineTier.class);
-            byTier.put(MachineTier.NONE, switch (kind) {
-                case ITEM -> ITEM_HATCH;
-                case ENERGY -> ENERGY_HATCH;
-                default -> FLUID_HATCH;
-            });
-            for (MachineTier tier : MachineTier.values()) {
-                if (tier == MachineTier.NONE) {
-                    continue;
+            Map<HatchDirection, Map<MachineTier, DeferredBlock<HatchBlock>>> byDirection = new EnumMap<>(HatchDirection.class);
+            for (HatchDirection direction : HatchDirection.values()) {
+                Map<MachineTier, DeferredBlock<HatchBlock>> byTier = new EnumMap<>(MachineTier.class);
+                for (MachineTier tier : MachineTier.values()) {
+                    byTier.put(tier, BLOCKS.registerBlock(hatchId(kind, direction, tier),
+                            properties -> new HatchBlock(kind, direction, tier, properties), shell()));
                 }
-                String id = tier.name().toLowerCase(Locale.ROOT) + "_" + kind.name().toLowerCase(Locale.ROOT) + "_hatch";
-                byTier.put(tier, BLOCKS.registerBlock(id, properties -> new HatchBlock(kind, tier, properties), shell()));
+                byDirection.put(direction, byTier);
             }
-            all.put(kind, byTier);
+            all.put(kind, byDirection);
         }
         return all;
     }
 
-    /** The hatch of a kind and grade. */
-    public static DeferredBlock<HatchBlock> hatch(HatchKind kind, MachineTier tier) {
-        return HATCHES.get(kind).get(tier);
+    /** {@code [grade_]kind_direction_hatch}: {@code item_input_hatch}, {@code netherite_fluid_output_hatch}. */
+    public static String hatchId(HatchKind kind, HatchDirection direction, MachineTier tier) {
+        String grade = tier == MachineTier.NONE ? "" : tier.name().toLowerCase(Locale.ROOT) + "_";
+        return grade + kind.name().toLowerCase(Locale.ROOT) + "_" + direction.id() + "_hatch";
     }
 
-    /** The twelve graded hatches, iron to netherite, item then energy then fluid. */
+    /** The hatch of a kind, direction and grade. */
+    public static DeferredBlock<HatchBlock> hatch(HatchKind kind, HatchDirection direction, MachineTier tier) {
+        return HATCHES.get(kind).get(direction).get(tier);
+    }
+
+    /** All thirty item, energy and fluid hatches: plain first, then grade by grade; item, energy, fluid; input before output. */
+    public static List<DeferredBlock<HatchBlock>> allHatches() {
+        List<DeferredBlock<HatchBlock>> hatches = new ArrayList<>();
+        for (MachineTier tier : MachineTier.values()) {
+            for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+                for (HatchDirection direction : HatchDirection.values()) {
+                    hatches.add(hatch(kind, direction, tier));
+                }
+            }
+        }
+        return hatches;
+    }
+
+    /** The twenty-four graded hatches, iron and up, in {@link #allHatches()}'s order. */
     public static List<DeferredBlock<HatchBlock>> gradedHatches() {
         List<DeferredBlock<HatchBlock>> graded = new ArrayList<>();
         for (MachineTier tier : MachineTier.values()) {
@@ -254,18 +262,35 @@ public final class ModBlocks {
                 continue;
             }
             for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
-                graded.add(hatch(kind, tier));
+                for (HatchDirection direction : HatchDirection.values()) {
+                    graded.add(hatch(kind, direction, tier));
+                }
             }
         }
         return graded;
     }
 
-    /** Every hatch block there is: the plain four and the twelve graded ones. */
-    public static List<DeferredBlock<HatchBlock>> allHatches() {
-        List<DeferredBlock<HatchBlock>> all = new ArrayList<>(List.of(ITEM_HATCH, ENERGY_HATCH, REDSTONE_HATCH, FLUID_HATCH));
-        all.addAll(gradedHatches());
-        return all;
-    }
+    /** The Crude Blast Furnace's wall: fire brick, crafted, so the first furnace needs nothing a furnace makes. */
+    public static final DeferredBlock<MultiblockCasingBlock> REFRACTORY_BRICKS = BLOCKS.registerBlock(
+            "refractory_bricks",
+            properties -> new MultiblockCasingBlock(properties, "refractory_bricks"),
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_ORANGE)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHER_BRICKS)
+                    .pushReaction(PushReaction.BLOCK));
+
+    /** Coal-fired steel, magnets and machine parts: the controller of a 3x3 box of refractory bricks. */
+    public static final DeferredBlock<CrudeBlastFurnaceBlock> CRUDE_BLAST_FURNACE = BLOCKS.registerBlock(
+            "crude_blast_furnace",
+            CrudeBlastFurnaceBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_ORANGE)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHER_BRICKS)
+                    .pushReaction(PushReaction.BLOCK));
 
     /** Mass into energy: the controller of a box of casing that eats blocks by their hardness. */
     public static final DeferredBlock<AnnihilationFurnaceBlock> ANNIHILATION_FURNACE = BLOCKS.registerBlock(

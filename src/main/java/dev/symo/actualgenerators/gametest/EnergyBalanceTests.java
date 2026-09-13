@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -298,6 +300,7 @@ public final class EnergyBalanceTests {
                         .thenExecute(() -> {
                             MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
                                     3, 7, 3, pos -> true);
+                            helper.setBlock(CORNER.offset(0, 4, 1), ModBlocks.ITEM_INPUT_HATCH.get());
                             helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
                         })
                         .thenIdle(30),
@@ -310,7 +313,7 @@ public final class EnergyBalanceTests {
                     AnnihilationFurnaceBlockEntity box = furnace.get();
                     int room = box.maxBatch() - box.held();
                     if (room > 0) {
-                        box.inputHandler().insertItem(0, new ItemStack(Items.STONE, room), false);
+                        box.inputItems().insertItem(0, new ItemStack(Items.STONE, room), false);
                     }
                 },
                 rate -> {
@@ -340,6 +343,7 @@ public final class EnergyBalanceTests {
                         .thenExecute(() -> {
                             MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
                                     3, 7, 3, pos -> true);
+                            helper.setBlock(CORNER.offset(0, 4, 1), ModBlocks.ITEM_INPUT_HATCH.get());
                             helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
                         })
                         .thenIdle(30),
@@ -350,7 +354,7 @@ public final class EnergyBalanceTests {
                     AnnihilationFurnaceBlockEntity box = furnace.get();
                     int room = box.maxBatch() - box.held();
                     if (room > 0) {
-                        box.inputHandler().insertItem(0, new ItemStack(Items.OBSIDIAN, room), false);
+                        box.inputItems().insertItem(0, new ItemStack(Items.OBSIDIAN, room), false);
                     }
                 },
                 rate -> {
@@ -745,6 +749,65 @@ public final class EnergyBalanceTests {
                 entity.maxBatch(),
                 dutyPercent,
                 note));
+    }
+
+    /**
+     * Steel a second rather than FE/t, since there is no FE in it: the smallest box and the
+     * tallest, fed coal, dust and blend every tick and emptied every tick, over one operation
+     * each. The row is what the furnace makes, so that a change to the recipe's ticks or the
+     * draft shows up in the table like a balance change on any other machine.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 1200)
+    public static void crudeBlastFurnaceRate(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
+        // An item input hatch in the west wall and an output hatch in the east: the slots are theirs.
+        BlockPos inlet = CORNER.offset(0, 1, 1);
+        BlockPos outlet = CORNER.offset(2, 1, 1);
+        int[] made = new int[1];
+        Runnable upkeep = () -> {
+            IItemHandler items = at(helper, inlet, HatchBlockEntity.class).items();
+            items.insertItem(0, new ItemStack(Items.COAL, 64), false);
+            items.insertItem(1, new ItemStack(ModItems.IRON_DUST.get(), 64), false);
+            items.insertItem(2, new ItemStack(ModItems.CALCITE_BLEND.get(), 64), false);
+            IItemHandler products = at(helper, outlet, HatchBlockEntity.class).items();
+            for (int slot = 0; slot < products.getSlots(); slot++) {
+                made[0] += products.extractItem(slot, 64, false).getCount();
+            }
+        };
+        int shortRun = 420;
+        int tallRun = 320;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(),
+                            ModBlocks.REFRACTORY_BRICKS.get(), 3, 3, 3, pos -> true);
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(outlet, ModBlocks.ITEM_OUTPUT_HATCH.get());
+                })
+                .thenIdle(5)
+                .thenExecuteFor(shortRun, upkeep)
+                .thenExecute(() -> {
+                    note("crude_blast_furnace", "3x3x3", String.format(Locale.ROOT,
+                            "%.3f steel/s (%d in %d ticks, batch 1, 400 ticks an operation, a coal per 8)",
+                            made[0] * 20.0 / shortRun, made[0], shortRun));
+                    helper.assertTrue(made[0] > 0, "the smallest furnace still makes steel");
+                    made[0] = 0;
+                    // A fresh furnace, not a resized one: a controller that stays through a rebuild
+                    // keeps the lot it took (consume first), and this row is the tall box's own.
+                    helper.setBlock(controller, Blocks.AIR);
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(),
+                            ModBlocks.REFRACTORY_BRICKS.get(), 3, 4, 3, pos -> true);
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(outlet, ModBlocks.ITEM_OUTPUT_HATCH.get());
+                })
+                .thenIdle(5)
+                .thenExecuteFor(tallRun, upkeep)
+                .thenExecute(() -> {
+                    note("crude_blast_furnace", "3x4x3", String.format(Locale.ROOT,
+                            "%.3f steel/s (%d in %d ticks, batch 2, 300 ticks an operation with the draft)",
+                            made[0] * 20.0 / tallRun, made[0], tallRun));
+                    helper.assertTrue(made[0] > 0, "the tallest furnace still makes steel");
+                })
+                .thenSucceed();
     }
 
     /** A face with a full slot of energy upgrades behind it has no rate to print. */

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import net.minecraft.world.level.block.Blocks;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -737,6 +738,7 @@ public final class MachineFrameworkTests {
                 ModBlocks.SPAWNER_SIPHON,
                 ModBlocks.ENCHANTMENT_COMBUSTOR,
                 ModBlocks.ANNIHILATION_FURNACE,
+                ModBlocks.CRUDE_BLAST_FURNACE,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
@@ -748,17 +750,23 @@ public final class MachineFrameworkTests {
                 throw new IllegalStateException(block.getId() + " does not open a machine menu");
             }
             assertWindow(helper, block.getId().getPath(), menu);
-            if (menu instanceof MultiblockControllerMenu<?> controller) {
-                // Opened from a hatch, the window carries the hatch's side panel, open, beside it:
-                // that is where the Resize tab once sat (Symo, 2026-09-09).
-                helper.setBlock(MACHINE.east(), ModBlocks.hatch(HatchKind.ENERGY, MachineTier.NONE).get());
-                if (!(helper.getBlockEntity(MACHINE.east()) instanceof HatchBlockEntity hatch)) {
-                    throw new IllegalStateException("no hatch beside " + block.getId());
-                }
-                controller.withHatch(hatch);
-                assertWindow(helper, block.getId().getPath() + " from a hatch", menu);
-                helper.setBlock(MACHINE.east(), Blocks.AIR);
+        }
+
+        // The hatches' own windows: the slots of every item grade (a netherite one has the most),
+        // the fluid one's tank, the energy one's bar, each with the side panel out at once.
+        for (var hatch : List.of(ModBlocks.ITEM_INPUT_HATCH,
+                ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE),
+                ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.GOLD),
+                ModBlocks.FLUID_INPUT_HATCH,
+                ModBlocks.ENERGY_OUTPUT_HATCH)) {
+            helper.setBlock(MACHINE, hatch.get());
+            if (!(helper.getBlockEntity(MACHINE) instanceof HatchBlockEntity entity)) {
+                throw new IllegalStateException("no hatch at " + MACHINE + " for " + hatch.getId());
             }
+            if (!(entity.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
+                throw new IllegalStateException(hatch.getId() + " does not open a machine menu");
+            }
+            assertWindow(helper, hatch.getId().getPath(), menu);
         }
 
         // The coupler is an item, not a machine, but it borrows the same window and the rule is
@@ -813,6 +821,9 @@ public final class MachineFrameworkTests {
      */
     private static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
         List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome());
+        if (!menu.hasRedstoneButton()) {
+            chrome.remove(MachineLayout.REDSTONE_BUTTON);
+        }
         if (menu.hasRamp()) {
             chrome.add(MachineLayout.ramp());
         }

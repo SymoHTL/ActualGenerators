@@ -1,0 +1,19 @@
+{
+  "type": "actualgenerators:blast_smelting",
+  "ingredients": [
+    {
+      "count": 2,
+      "tag": "c:dusts/iron"
+    },
+    {
+      "count": 1,
+      "item": "actualgenerators:calcite_blend"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:steel_ingot"
+    }
+  ]
+}

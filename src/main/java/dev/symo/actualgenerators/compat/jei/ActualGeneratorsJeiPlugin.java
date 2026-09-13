@@ -43,6 +43,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new CrushingCategory(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(new BlastSmeltingCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     /**
@@ -89,6 +90,8 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         }
         registration.addRecipes(CrushingCategory.TYPE,
                 level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()));
+        registration.addRecipes(BlastSmeltingCategory.TYPE,
+                level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()));
 
         // The items whose point is not obvious from a recipe.
         registration.addItemStackInfo(ModItems.FLUX_CRYSTAL.get().getDefaultInstance(),
@@ -102,5 +105,6 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(ModBlocks.RESONANCE_CRUSHER.get(), CrushingCategory.TYPE);
+        registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
     }
 }

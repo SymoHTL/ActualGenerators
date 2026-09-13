@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -230,10 +233,16 @@ public final class TeslaArrayTests {
     public static void theBufferLeavesThroughAnEnergyHatchInTheFloor(GameTestHelper helper) {
         int size = TeslaShape.MIN_SIZE;
         BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
-        BlockPos hatch = CENTRE.east(TeslaShape.layout(size).radius() - 1);
+        // The deck's easternmost cell: its east face points off the deck, its north face along it.
+        TeslaShape.Layout layout = TeslaShape.layout(size);
+        int edge = layout.radius();
+        while (edge > 0 && !layout.isFloor(edge, 0)) {
+            edge--;
+        }
+        BlockPos hatch = CENTRE.east(edge);
         helper.startSequence()
                 .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, size, pos -> !pos.equals(hatch)))
-                .thenExecute(() -> helper.setBlock(hatch, ModBlocks.ENERGY_HATCH.get()))
+                .thenExecute(() -> helper.setBlock(hatch, ModBlocks.ENERGY_OUTPUT_HATCH.get()))
                 .thenExecuteAfter(5, () -> {
                     ServerLevel level = helper.getLevel();
                     TeslaArrayBlockEntity entity = array(helper, controller);
@@ -242,8 +251,13 @@ public final class TeslaArrayTests {
                     helper.assertTrue(level.getCapability(Capabilities.EnergyStorage.BLOCK,
                             helper.absolutePos(controller), Direction.NORTH) == null,
                             "the controller's own faces move nothing");
+                    // The face pointing off the deck's edge; the one facing back along the deck
+                    // looks into the structure and hands out nothing, like any face into a box.
+                    helper.assertTrue(level.getCapability(Capabilities.EnergyStorage.BLOCK,
+                            helper.absolutePos(hatch), Direction.WEST) == null,
+                            "a hatch face into the deck is blocked");
                     IEnergyStorage door = level.getCapability(Capabilities.EnergyStorage.BLOCK,
-                            helper.absolutePos(hatch), Direction.NORTH);
+                            helper.absolutePos(hatch), Direction.EAST);
                     helper.assertTrue(door != null, "the energy hatch is the door");
                     long before = entity.energyStorage().stored();
                     int drawn = door.extractEnergy(1_000, false);
@@ -262,9 +276,14 @@ public final class TeslaArrayTests {
     @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true)
     public static void aSeedingSpendsTheTankAndTheBufferAndThenWaits(GameTestHelper helper) {
         BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
+        // A netherite fluid input hatch in the deck: the plain one's eight buckets are not a seeding's worth.
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(SEED_SIZE).radius() - 1);
         helper.startSequence()
                 .thenExecute(() -> helper.getLevel().setWeatherParameters(6_000, 0, false, false))
-                .thenExecute(() -> MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> true))
+                .thenExecute(() -> {
+                    MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> !pos.equals(hatch));
+                    helper.setBlock(hatch, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
                 .thenExecuteAfter(5, () -> {
                     TeslaArrayBlockEntity entity = array(helper, controller);
                     helper.assertTrue(entity.isFormed(), "a size two array stands");
@@ -274,9 +293,10 @@ public final class TeslaArrayTests {
                     helper.assertValueEqual(entity.seedMode().next().previous(), SeedMode.OFF, "and back");
                     helper.assertTrue(!entity.canSeed(), "an empty tank seeds nothing");
 
-                    IFluidHandler tank = entity.hatchFluids();
-                    helper.assertTrue(tank != null, "the array holds water");
-                    tank.fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    IFluidHandler tank = entity.inputTanks();
+                    helper.assertValueEqual(tank.getTanks(), 1, "the array's water is the fluid input hatch's tank");
+                    helper.assertValueEqual(tank.fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE),
+                            SEED_WATER, "which takes a seeding's worth");
                     helper.assertTrue(!entity.canSeed(), "and an empty buffer seeds nothing either");
                     entity.energyStorage().generate(SEED_ENERGY);
                     helper.assertTrue(entity.canSeed(), "water and FE: ready");
@@ -296,7 +316,7 @@ public final class TeslaArrayTests {
                             TeslaShape.layout(SEED_SIZE).radius() + 1.0
                                     + 16.0 * ServerConfig.TESLA_STORM_RADIUS_CHUNKS.get(),
                             "the cell is the array and two chunks");
-                    helper.assertValueEqual(entity.storedWater().getAmount(), 0, "the tank is spent");
+                    helper.assertValueEqual(entity.waterHeld(), 0, "the hatch's water is spent");
                     helper.assertTrue(entity.seedCooldownLeft() > 0, "the clouds are spent for a while");
                     helper.assertTrue(!entity.canSeed(), "so nothing seeds again yet");
 
@@ -308,7 +328,7 @@ public final class TeslaArrayTests {
                     saved.putLong("NextSeed", 0);
                     saved.putLong("StormUntil", 0);
                     entity.loadWithComponents(saved, registries);
-                    entity.hatchFluids().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
                     entity.energyStorage().generate(SEED_ENERGY);
 
                     helper.assertTrue(entity.canSeed(), "a cleared cell may seed again");

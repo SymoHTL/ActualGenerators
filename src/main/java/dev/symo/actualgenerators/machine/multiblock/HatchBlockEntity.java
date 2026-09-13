@@ -1,12 +1,17 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -16,8 +21,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -27,7 +30,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -35,47 +37,51 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The block entity behind a hatch: the position of the controller it belongs to; a machine's
- * {@link SideConfig}, so every face of the hatch says what may pass through it and the hatch
- * says whether it pulls and pushes of its own accord, exactly as a machine does; and for a
- * redstone hatch what it reports and the level it is giving off.
+ * The block entity behind a hatch: a machine chassis with the structure's door in it.
  *
- * <p>The item, energy and fluid views it hands out are proxies, one per face, that look the
- * controller up on every call. That is one map lookup per transfer, and it buys a lot: a hatch
- * never holds a stale handler, a controller whose chunk has gone answers as empty rather than
- * swallowing items into a block entity that is about to be reloaded from disk, and forming or
- * breaking the structure needs no capability invalidation at all, because the proxy a
- * neighbour cached is still right. A face set to nothing hands out no capability, the way a
- * machine face does, and that one change does invalidate.
+ * <p>An item hatch holds its own slots and a fluid hatch its own tank, GregTech's way (Symo,
+ * 2026-09-09: "the hatches item and fluid NEED to have their own UI because i cant even input
+ * coal without automations and i dont want to be able to do it over the main UI since the player
+ * could add basically 50 hatches to every multiblock"): the controller gathers its charge out of
+ * every input hatch's slots and drops its products into any output hatch's, and the controller's
+ * window has no slots and no tank of its own. An energy hatch holds nothing; it hands out the
+ * controller's buffer, looked up on every call, and lends the buffer what its grade says. The
+ * grade of an item or fluid hatch is how many slots it has and how much they hold, or how big
+ * its tank is ({@code ServerConfig}'s per-tier lists).
  *
- * <p>A hatch never ticks. A hatch that pulls or pushes is worked by its controller's transfer
- * pass ({@link #autoTransfer}), on the same schedule as every machine face, through every face
- * that is open that way and does not look into the structure.
+ * <p>Being a machine, a hatch has the machine's faces: a {@link SideConfig} relative to the way
+ * it was placed, every face open the hatch's own way or off, set up in the same side panel every
+ * machine has, and one auto toggle, IN on an input hatch or OUT on an output one, for whether
+ * it pulls or pushes through its open faces itself. Faces that look into the structure are
+ * blocked. The hatch's redstone mode gates that, the way a machine's gates its work. It never
+ * ticks: the controller's transfer pass works every hatch ({@link #autoTransfer}).
  *
- * <p>The faces travel to the client (the update tag), where the hatch's model reads them for
- * the markers on its sides. The level a reporting hatch gives off is set by its controller
+ * <p>The faces travel to the client (the update tag), where the hatch's model reads them for the
+ * markers on its sides. The level a reporting redstone hatch gives off is set by its controller
  * ({@link MultiblockControllerBlockEntity#refreshSignals}), never computed here.
  */
-public class HatchBlockEntity extends BlockEntity implements MenuProvider {
+public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider {
     private static final String KEY_CONTROLLER = "Controller";
     private static final String KEY_MODE = "Mode";
     private static final String KEY_EMITTED = "Emitted";
-    private static final String KEY_SIDES = "Sides";
+    private static final String KEY_ITEMS = "Items";
+    private static final String KEY_TANK = "Tank";
     /** The proxy for a query with no side. */
     private static final int NO_SIDE = Direction.values().length;
 
     private @Nullable BlockPos controllerPos;
     private HatchSignal mode = HatchSignal.CONTROL;
-    /** Every face open both ways when placed, nothing moving on its own: a machine's defaults. */
-    private final SideConfig sides = SideConfig.of(IoMode.BOTH, IoMode.BOTH, IoMode.BOTH);
     private int emitted;
-    private final IItemHandler[] itemProxies = new IItemHandler[NO_SIDE + 1];
+    /** The slots of an item hatch, as many as its grade says; none on any other kind. */
+    private final MachineItemHandler items;
+    /** The tank of a fluid hatch, as big as its grade says; nothing fits in any other kind's. */
+    private final FluidTank tank;
     private final IEnergyStorage[] energyProxies = new IEnergyStorage[NO_SIDE + 1];
-    private final IFluidHandler[] fluidProxies = new IFluidHandler[NO_SIDE + 1];
 
     /** The neighbour past each side, for a hatch that pulls or pushes; made when first needed. */
     @SuppressWarnings("unchecked")
@@ -89,7 +95,44 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
             new BlockCapabilityCache[Direction.values().length];
 
     public HatchBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.HATCH.get(), pos, state);
+        // No buffer and no face rate of its own: an energy hatch hands out its controller's.
+        super(ModBlockEntities.HATCH.get(), pos, state, () -> 0L, () -> 0, defaultSides(state));
+        HatchBlock block = state.getBlock() instanceof HatchBlock hatch ? hatch : null;
+        int slots = block != null && block.kind() == HatchKind.ITEM ? ServerConfig.hatchItemSlots(block.tier()) : 0;
+        items = new MachineItemHandler(slots, () -> ServerConfig.hatchItemsPerSlot(tier()), this::contentsChanged);
+        // The capacity is read fresh on every fill: FluidTank.fill reads the field, never getCapacity().
+        tank = new FluidTank(1) {
+            @Override
+            public int getCapacity() {
+                return tankCapacity();
+            }
+
+            @Override
+            public int fill(FluidStack resource, FluidAction action) {
+                setCapacity(tankCapacity());
+                return super.fill(resource, action);
+            }
+
+            @Override
+            protected void onContentsChanged() {
+                contentsChanged();
+            }
+        };
+    }
+
+    /** Every face open the hatch's own way when placed, nothing moving on its own: a door and no more. */
+    private static SideConfig defaultSides(BlockState state) {
+        IoMode open = state.getBlock() instanceof HatchBlock hatch ? hatch.direction().mode() : IoMode.INPUT;
+        return SideConfig.of(open, open, open);
+    }
+
+    private int tankCapacity() {
+        return kind() == HatchKind.FLUID ? ServerConfig.hatchFluidCapacity(tier()) : 0;
+    }
+
+    /** Which way this hatch goes. */
+    public HatchDirection direction() {
+        return getBlockState().getBlock() instanceof HatchBlock hatch ? hatch.direction() : HatchDirection.INPUT;
     }
 
     public HatchKind kind() {
@@ -107,6 +150,7 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     /** The grade of the hatch block itself. */
+    @Override
     public MachineTier tier() {
         return getBlockState().getBlock() instanceof HatchBlock hatch ? hatch.tier() : MachineTier.NONE;
     }
@@ -116,20 +160,19 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         return kind() == HatchKind.ENERGY ? ServerConfig.hatchEnergyCapacity(tier()) : 0;
     }
 
-    /** Items this hatch lends every input slot's limit. */
-    public int itemBonus() {
-        return kind() == HatchKind.ITEM ? ServerConfig.hatchItemCapacity(tier()) : 0;
+    /** The slots of an item hatch; a handler with none on any other. */
+    public MachineItemHandler items() {
+        return items;
     }
 
-    /** Millibuckets this hatch lends the tank. */
-    public int fluidBonus() {
-        return kind() == HatchKind.FLUID ? ServerConfig.hatchFluidCapacity(tier()) : 0;
+    /** The tank of a fluid hatch; one that holds nothing on any other. */
+    public FluidTank tank() {
+        return tank;
     }
 
     /** The side the player who placed the hatch was facing; the side panel is relative to it. */
     public Direction facing() {
-        BlockState state = getBlockState();
-        return state.hasProperty(HatchBlock.FACING) ? state.getValue(HatchBlock.FACING) : Direction.NORTH;
+        return facing(getBlockState());
     }
 
     void attach(BlockPos controller) {
@@ -137,6 +180,8 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
             controllerPos = controller.immutable();
             setChanged();
         }
+        // The faces looking into the box are blocked now, and open again when it comes apart.
+        invalidateCapabilities();
     }
 
     void detach(BlockPos controller) {
@@ -145,6 +190,7 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
             setChanged();
             emit(0);
         }
+        invalidateCapabilities();
     }
 
     /** The formed controller this hatch is part of, or null while there is none to be found. */
@@ -156,52 +202,127 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
                 && controller.isFormed() ? controller : null;
     }
 
-    // ------------------------------------------------------------------ the faces
+    // ------------------------------------------------------------------ the chassis
 
-    /** The faces as a machine keeps them: what may pass per face, and the two auto flags. */
-    public SideConfig sides() {
-        return sides;
+    @Override
+    protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
+        return false;
     }
+
+    @Override
+    protected int baseEnergyPerTick() {
+        return 0;
+    }
+
+    /** The grade is the block; there is nothing to fit. */
+    @Override
+    public boolean acceptsUpgrade(UpgradeType type) {
+        return false;
+    }
+
+    @Override
+    protected @Nullable IItemHandler autoInputHandler() {
+        return kind() == HatchKind.ITEM && direction() == HatchDirection.INPUT ? items : null;
+    }
+
+    @Override
+    protected @Nullable IItemHandler autoOutputHandler() {
+        return kind() == HatchKind.ITEM && direction() == HatchDirection.OUTPUT ? items : null;
+    }
+
+    @Override
+    protected @Nullable IFluidHandler fluidTank() {
+        return kind() == HatchKind.FLUID ? tank : null;
+    }
+
+    /** An energy hatch's buffer is its controller's, for the window's bar and Jade alike. */
+    @Override
+    public MachineEnergyStorage energyStorage() {
+        MultiblockControllerBlockEntity controller = kind() == HatchKind.ENERGY ? controller() : null;
+        return controller == null ? super.energyStorage() : controller.energyStorage();
+    }
+
+    @Override
+    public int displayedEnergyRate() {
+        MultiblockControllerBlockEntity controller = kind() == HatchKind.ENERGY ? controller() : null;
+        return controller == null ? 0 : controller.displayedEnergyRate();
+    }
+
+    /** The slots through a face, gated by that face's mode; nothing through a face into the structure. */
+    @Override
+    public @Nullable IItemHandler itemsForSide(@Nullable Direction side) {
+        return side != null && blocked(side) ? null : super.itemsForSide(side);
+    }
+
+    @Override
+    public @Nullable IFluidHandler fluidsForSide(@Nullable Direction side) {
+        return side != null && blocked(side) ? null : super.fluidsForSide(side);
+    }
+
+    /**
+     * The controller's buffer through a face of an energy hatch, gated by that face's mode. A
+     * proxy that looks the controller up on every call: a cable that cached it before the box
+     * stood is still right, and one that cached it before the box came apart reads empty.
+     */
+    @Override
+    public @Nullable IEnergyStorage energyForSide(@Nullable Direction side) {
+        if (kind() != HatchKind.ENERGY || (side != null && (blocked(side) || !mode(side).isActive()))) {
+            return null;
+        }
+        int index = side == null ? NO_SIDE : side.ordinal();
+        if (energyProxies[index] == null) {
+            energyProxies[index] = new EnergyProxy(side);
+        }
+        return energyProxies[index];
+    }
+
+    // ------------------------------------------------------------------ the faces
 
     /** What may pass through this face of the block. */
     public IoMode mode(Direction side) {
         TransferKind kind = transferKind();
-        return kind == null ? IoMode.DISABLED : sides.get(kind, facing(), side);
+        return kind == null ? IoMode.DISABLED : sideConfig.get(kind, facing(), side);
     }
 
     public IoMode mode(RelativeSide side) {
         TransferKind kind = transferKind();
-        return kind == null ? IoMode.DISABLED : sides.get(kind, side);
+        return kind == null ? IoMode.DISABLED : sideConfig.get(kind, side);
     }
 
-    public boolean autoPull() {
+    private boolean goesOut() {
+        return direction() == HatchDirection.OUTPUT;
+    }
+
+    /** Whether the hatch moves things itself through its open faces: pulls in, an input hatch; pushes out, an output one. */
+    public boolean auto() {
         TransferKind kind = transferKind();
-        return kind != null && sides.autoPull(kind);
+        return kind != null && sideConfig.auto(kind, goesOut());
     }
 
-    public boolean autoPush() {
-        TransferKind kind = transferKind();
-        return kind != null && sides.autoPush(kind);
-    }
-
-    /** The side panel's face button: disabled, input, output, both, round again. Nothing on a face that looks into the structure. */
+    /** The side panel's face button: off, open, off again. Nothing on a face that looks into the structure. */
     public void cycleSide(RelativeSide side) {
         TransferKind kind = transferKind();
         if (kind == null || blocked(side)) {
             return;
         }
-        sides.cycle(kind, side);
+        sideConfig.set(kind, side, sideConfig.get(kind, side).isActive() ? IoMode.DISABLED : direction().mode());
         changed(true);
     }
 
-    /** The side panel's IN and OUT toggles. */
-    public void toggleAuto(boolean push) {
+    /** The panel's IN toggle on an input hatch, OUT on an output one; the wrench flips the same flag. */
+    public void setAuto(boolean on) {
         TransferKind kind = transferKind();
-        if (kind == null) {
+        if (kind == null || auto() == on) {
             return;
         }
-        sides.toggleAuto(kind, push);
+        sideConfig.setAuto(kind, goesOut(), on);
         changed(false);
+    }
+
+    /** Flips auto; true when it is on afterwards. */
+    public boolean toggleAuto() {
+        setAuto(!auto());
+        return auto();
     }
 
     /**
@@ -229,6 +350,13 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         return (blockedMask() & (1 << side.ordinal())) != 0;
     }
 
+    /** Whether a world direction looks into the structure. */
+    public boolean blocked(Direction side) {
+        MultiblockControllerBlockEntity controller = controller();
+        MultiblockControllerBlockEntity.Structure box = controller == null ? null : controller.structure();
+        return box != null && inStructure(controller, box, worldPosition.relative(side));
+    }
+
     private static boolean inStructure(MultiblockControllerBlockEntity controller,
                                        MultiblockControllerBlockEntity.Structure box,
                                        BlockPos pos) {
@@ -252,20 +380,26 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
+    /** The slots or the tank changed: the controller behind us may have work now. */
+    private void contentsChanged() {
+        setChanged();
+        MultiblockControllerBlockEntity controller = controller();
+        if (controller != null) {
+            controller.wake();
+        }
+    }
+
     /**
-     * Moves things through this hatch of its own accord, for the controller's transfer pass: what
-     * the controller hands out for this kind, against whatever stands past every face that is
-     * open that way and does not look into the structure. Never into the structure itself: a
-     * hatch pushing into the next hatch along the wall would be a loop.
+     * Moves things through this hatch of its own accord, for the controller's transfer pass: the
+     * hatch's own slots or tank, or for an energy hatch the controller's buffer, against whatever
+     * stands past every face that is open that way and does not look into the structure. Never
+     * into the structure itself: a hatch pushing into the next hatch along the wall would be a
+     * loop. No redstone mode: the auto toggle is the whole switch (Symo, 2026-09-11: "no no
+     * redstone mode, they have the same autoinput/autooutput config like the machines").
      */
     void autoTransfer(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks) {
         TransferKind kind = transferKind();
-        if (kind == null) {
-            return;
-        }
-        boolean pull = sides.autoPull(kind);
-        boolean push = sides.autoPush(kind);
-        if (!pull && !push) {
+        if (kind == null || !auto()) {
             return;
         }
         MultiblockControllerBlockEntity.Structure box = controller.structure();
@@ -273,32 +407,32 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
             return;
         }
         Direction facing = facing();
+        boolean inward = direction() == HatchDirection.INPUT;
         for (Direction side : Direction.values()) {
             if (inStructure(controller, box, worldPosition.relative(side))) {
                 continue;
             }
-            IoMode mode = sides.get(kind, facing, side);
-            boolean pullHere = pull && mode.canInput();
-            boolean pushHere = push && mode.canOutput();
+            IoMode mode = sideConfig.get(kind, facing, side);
+            boolean pullHere = inward && mode.canInput();
+            boolean pushHere = !inward && mode.canOutput();
             if (!pullHere && !pushHere) {
                 continue;
             }
             switch (kind) {
                 case ITEM -> {
-                    IItemHandler mine = controllerItems();
                     IItemHandler theirs = beside(Capabilities.ItemHandler.BLOCK, itemsBeside, level, side);
-                    if (mine == null || theirs == null) {
+                    if (theirs == null) {
                         continue;
                     }
-                    if (pullHere && Movers.pullItems(mine, theirs)) {
+                    if (pullHere && Movers.pullItems(items, theirs)) {
                         controller.wake();
                     }
                     if (pushHere) {
-                        Movers.pushItems(mine, theirs);
+                        Movers.pushItems(items, theirs);
                     }
                 }
                 case ENERGY -> {
-                    IEnergyStorage mine = controllerEnergy();
+                    IEnergyStorage mine = controller.hatchEnergy();
                     IEnergyStorage theirs = beside(Capabilities.EnergyStorage.BLOCK, energyBeside, level, side);
                     if (mine == null || theirs == null) {
                         continue;
@@ -312,16 +446,15 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
                     }
                 }
                 case FLUID -> {
-                    IFluidHandler mine = controllerFluids();
                     IFluidHandler theirs = beside(Capabilities.FluidHandler.BLOCK, fluidsBeside, level, side);
-                    if (mine == null || theirs == null) {
+                    if (theirs == null) {
                         continue;
                     }
-                    if (pullHere && Movers.moveFluid(theirs, mine)) {
+                    if (pullHere && Movers.moveFluid(theirs, tank)) {
                         controller.wake();
                     }
                     if (pushHere) {
-                        Movers.moveFluid(mine, theirs);
+                        Movers.moveFluid(tank, theirs);
                     }
                 }
                 case REDSTONE -> {
@@ -382,82 +515,28 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    // ------------------------------------------------------------------ capabilities
-
-    /** The item view through a face, on an item hatch; null on the others and on a face set to nothing. */
-    public @Nullable IItemHandler items(@Nullable Direction side) {
-        if (kind() != HatchKind.ITEM || !open(side)) {
-            return null;
-        }
-        int index = index(side);
-        if (itemProxies[index] == null) {
-            itemProxies[index] = new ItemProxy(side);
-        }
-        return itemProxies[index];
-    }
-
-    /** The energy view through a face, on an energy hatch. */
-    public @Nullable IEnergyStorage energy(@Nullable Direction side) {
-        if (kind() != HatchKind.ENERGY || !open(side)) {
-            return null;
-        }
-        int index = index(side);
-        if (energyProxies[index] == null) {
-            energyProxies[index] = new EnergyProxy(side);
-        }
-        return energyProxies[index];
-    }
-
-    /** The tank view through a face, on a fluid hatch. */
-    public @Nullable IFluidHandler fluids(@Nullable Direction side) {
-        if (kind() != HatchKind.FLUID || !open(side)) {
-            return null;
-        }
-        int index = index(side);
-        if (fluidProxies[index] == null) {
-            fluidProxies[index] = new FluidProxy(side);
-        }
-        return fluidProxies[index];
-    }
-
-    private static int index(@Nullable Direction side) {
-        return side == null ? NO_SIDE : side.ordinal();
-    }
-
-    /** What a face lets through right now; a query with no side is answered as if both ways were open. */
-    private IoMode allowed(@Nullable Direction side) {
-        return side == null ? IoMode.BOTH : mode(side);
-    }
-
-    private boolean open(@Nullable Direction side) {
-        return allowed(side).isActive();
-    }
-
-    private @Nullable IItemHandler controllerItems() {
-        MultiblockControllerBlockEntity controller = controller();
-        return controller == null ? null : controller.hatchItems();
-    }
-
-    private @Nullable IEnergyStorage controllerEnergy() {
-        MultiblockControllerBlockEntity controller = controller();
-        return controller == null ? null : controller.hatchEnergy();
-    }
-
-    private @Nullable IFluidHandler controllerFluids() {
-        MultiblockControllerBlockEntity controller = controller();
-        return controller == null ? null : controller.hatchFluids();
-    }
-
-    // ------------------------------------------------------------------ menu (redstone hatch)
+    // ------------------------------------------------------------------ menu
 
     @Override
     public Component getDisplayName() {
         return getBlockState().getBlock().getName();
     }
 
+    /** A redstone hatch's own window; every other kind the machine window with its slots, tank or bar. */
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new RedstoneHatchMenu(containerId, playerInventory, this);
+        return kind() == HatchKind.REDSTONE
+                ? new RedstoneHatchMenu(containerId, playerInventory, this)
+                : new HatchMenu(containerId, playerInventory, this);
+    }
+
+    /** What is in the slots, on the floor; the tank's contents go with the block. */
+    @Override
+    public void dropContents(Level level, BlockPos pos) {
+        super.dropContents(level, pos);
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            spill(level, pos, items.getStackInSlot(slot));
+        }
     }
 
     // ------------------------------------------------------------------ persistence and sync
@@ -469,8 +548,9 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
             tag.putLong(KEY_CONTROLLER, controllerPos.asLong());
         }
         tag.putInt(KEY_MODE, mode.ordinal());
-        tag.put(KEY_SIDES, sides.save());
         tag.putInt(KEY_EMITTED, emitted);
+        tag.put(KEY_ITEMS, items.serializeNBT(registries));
+        tag.put(KEY_TANK, tank.writeToNBT(registries, new CompoundTag()));
     }
 
     @Override
@@ -478,22 +558,28 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         super.loadAdditional(tag, registries);
         controllerPos = tag.contains(KEY_CONTROLLER, Tag.TAG_LONG) ? BlockPos.of(tag.getLong(KEY_CONTROLLER)) : null;
         mode = HatchSignal.byOrdinal(tag.getInt(KEY_MODE));
-        if (tag.contains(KEY_SIDES, Tag.TAG_COMPOUND)) {
-            sides.load(tag.getCompound(KEY_SIDES));
-        }
         emitted = tag.getInt(KEY_EMITTED);
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        saveAdditional(tag, registries);
-        return tag;
-    }
-
-    @Override
-    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
+        // A face is the hatch's own way or off, whatever a save says, and the one auto flag is
+        // the one its kind and direction can use: a hatch is one block per direction.
+        IoMode open = direction().mode();
+        for (TransferKind kind : TransferKind.material()) {
+            for (RelativeSide side : RelativeSide.all()) {
+                sideConfig.set(kind, side, sideConfig.get(kind, side).isActive() ? open : IoMode.DISABLED);
+            }
+        }
+        boolean auto = auto();
+        sideConfig.setAutoMask(0);
+        TransferKind kind = transferKind();
+        if (kind != null && auto) {
+            sideConfig.setAuto(kind, goesOut(), true);
+        }
+        if (tag.contains(KEY_ITEMS, Tag.TAG_COMPOUND)) {
+            // ponytail: the saved slot count wins over a changed config until the hatch is re-placed.
+            items.deserializeNBT(registries, tag.getCompound(KEY_ITEMS));
+        }
+        if (tag.contains(KEY_TANK, Tag.TAG_COMPOUND)) {
+            tank.readFromNBT(registries, tag.getCompound(KEY_TANK));
+        }
     }
 
     @Override
@@ -516,49 +602,14 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    /** Empty with no slots until a formed controller stands behind it; closed the ways the face is closed. */
-    private final class ItemProxy implements IItemHandler {
-        private final @Nullable Direction side;
+    /** What a face lets through right now; a query with no side is answered as if both ways were open. */
+    private IoMode allowed(@Nullable Direction side) {
+        return side == null ? IoMode.BOTH : mode(side);
+    }
 
-        ItemProxy(@Nullable Direction side) {
-            this.side = side;
-        }
-
-        @Override
-        public int getSlots() {
-            IItemHandler target = controllerItems();
-            return target == null ? 0 : target.getSlots();
-        }
-
-        @Override
-        public ItemStack getStackInSlot(int slot) {
-            IItemHandler target = controllerItems();
-            return target == null ? ItemStack.EMPTY : target.getStackInSlot(slot);
-        }
-
-        @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            IItemHandler target = controllerItems();
-            return target == null || !allowed(side).canInput() ? stack : target.insertItem(slot, stack, simulate);
-        }
-
-        @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            IItemHandler target = controllerItems();
-            return target == null || !allowed(side).canOutput() ? ItemStack.EMPTY : target.extractItem(slot, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            IItemHandler target = controllerItems();
-            return target == null ? 0 : target.getSlotLimit(slot);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            IItemHandler target = controllerItems();
-            return target != null && allowed(side).canInput() && target.isItemValid(slot, stack);
-        }
+    private @Nullable IEnergyStorage controllerEnergy() {
+        MultiblockControllerBlockEntity controller = controller();
+        return controller == null ? null : controller.hatchEnergy();
     }
 
     /** Holds nothing and moves nothing until a formed controller stands behind it. */
@@ -603,57 +654,6 @@ public class HatchBlockEntity extends BlockEntity implements MenuProvider {
         public boolean canReceive() {
             IEnergyStorage target = controllerEnergy();
             return target != null && allowed(side).canInput() && target.canReceive();
-        }
-    }
-
-    /** No tanks at all until a formed controller with a tank stands behind it. */
-    private final class FluidProxy implements IFluidHandler {
-        private final @Nullable Direction side;
-
-        FluidProxy(@Nullable Direction side) {
-            this.side = side;
-        }
-
-        @Override
-        public int getTanks() {
-            IFluidHandler target = controllerFluids();
-            return target == null ? 0 : target.getTanks();
-        }
-
-        @Override
-        public FluidStack getFluidInTank(int tank) {
-            IFluidHandler target = controllerFluids();
-            return target == null ? FluidStack.EMPTY : target.getFluidInTank(tank);
-        }
-
-        @Override
-        public int getTankCapacity(int tank) {
-            IFluidHandler target = controllerFluids();
-            return target == null ? 0 : target.getTankCapacity(tank);
-        }
-
-        @Override
-        public boolean isFluidValid(int tank, FluidStack stack) {
-            IFluidHandler target = controllerFluids();
-            return target != null && allowed(side).canInput() && target.isFluidValid(tank, stack);
-        }
-
-        @Override
-        public int fill(FluidStack resource, FluidAction action) {
-            IFluidHandler target = controllerFluids();
-            return target == null || !allowed(side).canInput() ? 0 : target.fill(resource, action);
-        }
-
-        @Override
-        public FluidStack drain(FluidStack resource, FluidAction action) {
-            IFluidHandler target = controllerFluids();
-            return target == null || !allowed(side).canOutput() ? FluidStack.EMPTY : target.drain(resource, action);
-        }
-
-        @Override
-        public FluidStack drain(int maxDrain, FluidAction action) {
-            IFluidHandler target = controllerFluids();
-            return target == null || !allowed(side).canOutput() ? FluidStack.EMPTY : target.drain(maxDrain, action);
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.datagen;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import java.util.Locale;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -13,6 +14,11 @@ public class ModLanguageProvider extends LanguageProvider {
 
     public ModLanguageProvider(PackOutput output) {
         super(output, ActualGenerators.MODID, "en_us");
+    }
+
+    /** {@code INPUT} to {@code Input}. */
+    private static String title(String word) {
+        return word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -36,20 +42,15 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.LOGIC_PORT.get(), "Logic Port");
         add(ModBlocks.MACHINE_CASING.get(), "Machine Casing");
         add(ModBlocks.GEOTHERMAL_CASING.get(), "Geothermal Casing");
-        add(ModBlocks.ITEM_HATCH.get(), "Item Hatch");
-        add(ModBlocks.ENERGY_HATCH.get(), "Energy Hatch");
         add(ModBlocks.REDSTONE_HATCH.get(), "Redstone Hatch");
-        add(ModBlocks.FLUID_HATCH.get(), "Fluid Hatch");
-        for (MachineTier tier : MachineTier.values()) {
-            if (tier == MachineTier.NONE) {
-                continue;
-            }
-            String grade = tier.name().charAt(0) + tier.name().substring(1).toLowerCase(Locale.ROOT);
-            add(ModBlocks.hatch(HatchKind.ITEM, tier).get(), grade + " Item Hatch");
-            add(ModBlocks.hatch(HatchKind.ENERGY, tier).get(), grade + " Energy Hatch");
-            add(ModBlocks.hatch(HatchKind.FLUID, tier).get(), grade + " Fluid Hatch");
+        for (var holder : ModBlocks.allHatches()) {
+            HatchBlock hatch = holder.get();
+            String grade = hatch.tier() == MachineTier.NONE ? "" : title(hatch.tier().name()) + " ";
+            add(hatch, grade + title(hatch.kind().name()) + " " + title(hatch.direction().id()) + " Hatch");
         }
         add(ModBlocks.ANNIHILATION_FURNACE.get(), "Annihilation Furnace");
+        add(ModBlocks.CRUDE_BLAST_FURNACE.get(), "Crude Blast Furnace");
+        add(ModBlocks.REFRACTORY_BRICKS.get(), "Refractory Bricks");
         add(ModBlocks.TESLA_ARRAY.get(), "Tesla Array");
         add(ModBlocks.POLYMER_DECKING.get(), "Polymer Decking");
         add(ModBlocks.TESLA_COIL.get(), "Tesla Coil");
@@ -78,6 +79,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.tier_upgrade.refused", "Nothing here takes a tier");
         add(ModItems.MACHINE_FRAME.get(), "Machine Frame");
         add(ModItems.IRON_DUST.get(), "Iron Dust");
+        add(ModItems.COAL_DUST.get(), "Coal Dust");
+        add(ModItems.CALCITE_DUST.get(), "Calcite Dust");
+        add(ModItems.CALCITE_BLEND.get(), "Calcite Blend");
+        add(ModItems.STEEL_INGOT.get(), "Steel Ingot");
+        add(ModItems.MAGNET.get(), "Magnet");
+        add(ModItems.HAMMER.get(), "Hammer");
+        add(ModItems.WRENCH.get(), "Wrench");
         add(ModItems.COPPER_DUST.get(), "Copper Dust");
         add(ModItems.GOLD_DUST.get(), "Gold Dust");
         add(ModItems.LINKING_TOOL.get(), "Linking Tool");
@@ -173,6 +181,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.rebuild.cancel", "Cancel");
         add("gui.actualgenerators.tesla.size", "size %s");
         add("gui.actualgenerators.multiblock.batch", "Batch %s");
+        add("gui.actualgenerators.blast.fire.lit", "Fire lit");
+        add("gui.actualgenerators.blast.fire.out", "No fire");
+        add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
+        add("gui.actualgenerators.blast.draft", "Draft %s%%");
+        add("gui.actualgenerators.blast.fuel.hint", "Any coal through an item hatch. Burns only while working; taller draws faster");
+        add("jei.actualgenerators.blast_smelting", "Blast Smelting");
+        add("jei.actualgenerators.blast.needs", "Heat %s \u00b7 %s s");
         add("gui.actualgenerators.multiblock.preview", "Preview the box");
         add("gui.actualgenerators.multiblock.preview.hint", "Ghosts: what to build \u00b7 Red: in the way \u00b7 Orange: corium \u00b7 Hatch in hand: green where it may go");
         add("gui.actualgenerators.multiblock.preview.label", "%s \u00b7 %s inside");
@@ -190,10 +205,16 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.furnace.efficiency.hint", "The share of its worth every item pays");
         add("block.actualgenerators.annihilation_furnace.floor_full", "The floor is full");
         add("block.actualgenerators.annihilation_furnace.floor_empty", "Nothing on the floor to take");
-        add("block.actualgenerators.hatch.unformed", "Not formed: nothing behind this hatch yet");
         add("jade.actualgenerators.hatch.unformed", "Not formed");
-        add("jade.actualgenerators.hatch.pulls", "pulls in");
-        add("jade.actualgenerators.hatch.pushes", "pushes out");
+        add("gui.actualgenerators.hatch.no_structure", "No structure");
+        add("gui.actualgenerators.hatch.controller.hint", "Click: open its window");
+        add("gui.actualgenerators.hatch.tank", "%s / %s mB");
+        add("gui.actualgenerators.hatch.lends", "Lends %s FE");
+        add("jade.actualgenerators.hatch.auto", "auto");
+        add("gui.actualgenerators.hatch.input", "input");
+        add("gui.actualgenerators.hatch.output", "output");
+        add("message.actualgenerators.wrench.on", "Auto %s on");
+        add("message.actualgenerators.wrench.off", "Auto %s off");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");

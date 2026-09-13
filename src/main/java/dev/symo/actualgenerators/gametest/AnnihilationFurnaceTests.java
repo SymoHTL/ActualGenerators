@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 
@@ -25,7 +27,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -62,7 +64,8 @@ import java.util.function.Predicate;
  * told to.
  *
  * <p>Rigs are built the way the preview shows them: the controller in the bottom row of the
- * front wall, the wall centred on it, corium sources on the floor.
+ * front wall, the wall centred on it, corium sources on the floor, and an item input hatch in
+ * the west wall, since the slots are the hatches' own and a furnace with none eats nothing.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -79,6 +82,8 @@ public final class AnnihilationFurnaceTests {
     private static final int TALL_BATCH = 5;
     /** The one floor block of a 3x7x3. */
     private static final BlockPos FLOOR = CORNER.offset(1, 1, 1);
+    /** The rig's item input hatch: west wall, four up, the middle of a 3-deep box. */
+    private static final BlockPos INPUT_HATCH = CORNER.offset(0, 4, 1);
 
     /** Matches the config defaults. */
     private static final long FE_PER_HARDNESS = 12_500;
@@ -197,16 +202,15 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(furnace.isFormed(), "a 5x7x5 box forms like a 3x7x3");
                     helper.assertValueEqual(furnace.interiorVolume(), batch, "forty-five blocks inside");
                     helper.assertValueEqual(furnace.maxBatch(), batch, "so forty-five items an operation");
-                    helper.assertValueEqual(furnace.inputSlotLimit(), 8 * batch, "and a slot holds eight operations' worth");
                     helper.assertValueEqual(furnace.energyStorage().capacity(), batch * 1_000_000L, "the buffer follows the interior");
                     helper.assertValueEqual(furnace.energyStorage().getMaxExtract(), batch * 10_000, "as does the hatch rate");
                     helper.assertValueEqual(furnace.heatPermille(), 1000, "nine buckets on nine floor blocks is full heat");
 
-                    ItemHandlerHelper.insertItem(furnace.inputHandler(), new ItemStack(Items.COBBLESTONE, batch), false);
+                    ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, batch), false);
                 })
                 .thenExecuteAfter(3, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
-                    helper.assertValueEqual(count(furnace.inputHandler()), 0, "the whole batch left the slots when the operation began");
+                    helper.assertValueEqual(count(furnace.inputItems()), 0, "the whole batch left the slots when the operation began");
                     helper.assertTrue(furnace.pending() > 0, "and is owed");
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION + 2, () -> {
@@ -237,13 +241,23 @@ public final class AnnihilationFurnaceTests {
         helper.assertValueEqual(AnnihilationFurnaceBlockEntity.energyFor(ItemStack.EMPTY), 0L, "nothing is worth nothing");
 
         BlockPos controller = controllerPos(WIDTH);
-        buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true);
-        IItemHandler inputs = furnace(helper, controller).inputHandler();
-        helper.assertTrue(!inputs.insertItem(0, new ItemStack(Items.IRON_INGOT), true).isEmpty(),
-                "the slots refuse an ingot");
-        helper.assertTrue(inputs.insertItem(0, new ItemStack(Items.COBBLESTONE), true).isEmpty(),
-                "and take cobblestone");
-        helper.succeed();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true);
+                    heatFloor(helper, WIDTH, DEPTH, ModBlocks.CORIUM.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    // A hatch's slots take anything, a chest's way; the furnace leaves what it cannot burn.
+                    IItemHandler inputs = furnace(helper, controller).inputItems();
+                    helper.assertTrue(inputs.insertItem(0, new ItemStack(Items.IRON_INGOT), false).isEmpty(), "an ingot goes in a hatch");
+                    helper.assertTrue(inputs.insertItem(1, new ItemStack(Items.COBBLESTONE), false).isEmpty(), "and so does cobblestone");
+                })
+                .thenExecuteAfter(TICKS_PER_OPERATION + 5, () -> {
+                    IItemHandler inputs = furnace(helper, controller).inputItems();
+                    helper.assertTrue(inputs.getStackInSlot(0).is(Items.IRON_INGOT), "the ingot is left where it was");
+                    helper.assertTrue(inputs.getStackInSlot(1).isEmpty(), "and the cobblestone was eaten");
+                })
+                .thenSucceed();
     }
 
     // ------------------------------------------------------------------ heat and load
@@ -260,11 +274,11 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(furnace.isFormed(), "an empty floor is still a box");
                     helper.assertValueEqual(furnace.heatPermille(), 0, "but a cold one");
                     helper.assertValueEqual(furnace.efficiencyPermille(), 0, "with no efficiency at all");
-                    ItemHandlerHelper.insertItem(furnace.inputHandler(), new ItemStack(Items.COBBLESTONE, TALL_BATCH), false);
+                    ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, TALL_BATCH), false);
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION + 5, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
-                    helper.assertValueEqual(count(furnace.inputHandler()), TALL_BATCH, "cold, it eats nothing");
+                    helper.assertValueEqual(count(furnace.inputItems()), TALL_BATCH, "cold, it eats nothing");
                     helper.assertValueEqual(furnace.energyStorage().stored(), 0L, "and makes nothing");
 
                     // A bucket of lava on the controller goes on to the floor without opening the box.
@@ -277,7 +291,7 @@ public final class AnnihilationFurnaceTests {
                         "lava is poor heat"))
                 .thenExecuteAfter(TICKS_PER_OPERATION + 5, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
-                    helper.assertValueEqual(count(furnace.inputHandler()), 0, "warm, it eats");
+                    helper.assertValueEqual(count(furnace.inputItems()), 0, "warm, it eats");
                     long paid = furnace.energyStorage().stored() + furnace.pending();
                     helper.assertValueEqual(paid, TALL_BATCH * COBBLE * LAVA_HEAT / 1000,
                             "and every item pays lava's share of its worth");
@@ -329,7 +343,7 @@ public final class AnnihilationFurnaceTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void stuffingTheSlotsPastTheBatchIsPaidLess(GameTestHelper helper) {
         BlockPos controller = controllerPos(WIDTH);
-        int capacity = AnnihilationFurnaceBlockEntity.INPUT_SLOTS * 64;
+        int capacity = ServerConfig.hatchItemSlots(MachineTier.NONE) * ServerConfig.hatchItemsPerSlot(MachineTier.NONE);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -338,7 +352,7 @@ public final class AnnihilationFurnaceTests {
                 })
                 .thenExecuteAfter(2, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
-                    helper.assertValueEqual(furnace.inputSlotLimit(), 64, "a small box's slots are a stack each");
+                    helper.assertValueEqual(furnace.inputItems().capacity(), (long) capacity, "a plain hatch's slots are a stack each");
                     helper.assertValueEqual(furnace.loadPermille(0), 1000, "empty slots are no load");
                     helper.assertValueEqual(furnace.loadPermille(TALL_BATCH), 1000, "a batch held is no load either");
                     helper.assertValueEqual(furnace.loadPermille(capacity), LOAD_FLOOR, "stuffed full is the floor");
@@ -346,7 +360,7 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(half > LOAD_FLOOR && half < 1000, "and half stuffed is between, " + half);
                     helper.assertValueEqual(furnace.efficiencyPermille(), 1000, "full heat and no load is full efficiency");
 
-                    ItemHandlerHelper.insertItem(furnace.inputHandler(), new ItemStack(Items.COBBLESTONE, capacity), false);
+                    ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, capacity), false);
                     helper.assertValueEqual(furnace.held(), capacity, "the slots took a stack each");
                     helper.assertValueEqual(furnace.efficiencyPermille(), LOAD_FLOOR, "and the furnace is at its worst");
                 })
@@ -373,8 +387,8 @@ public final class AnnihilationFurnaceTests {
                 .thenExecute(() -> {
                     buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> !pos.equals(itemHatch) && !pos.equals(energyHatch));
                     heatFloor(helper, WIDTH, DEPTH, ModBlocks.CORIUM.get());
-                    helper.setBlock(itemHatch, ModBlocks.ITEM_HATCH.get());
-                    helper.setBlock(energyHatch, ModBlocks.ENERGY_HATCH.get());
+                    helper.setBlock(itemHatch, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(energyHatch, ModBlocks.ENERGY_OUTPUT_HATCH.get());
                 })
                 .thenExecuteAfter(2, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
@@ -394,14 +408,15 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(energy(helper, controller, Direction.NORTH) == null, "nor does the controller");
 
                     helper.assertTrue(items.insertItem(0, new ItemStack(Items.COBBLESTONE), false).isEmpty(),
-                            "through the hatch and into the controller");
-                    helper.assertValueEqual(count(furnace.inputHandler()), 1, "where it now sits");
+                            "through the hatch and into its slots");
+                    helper.assertValueEqual(count(furnace.inputItems()), 1, "where the controller reads it");
+                    helper.assertValueEqual(hatch(helper, itemHatch).items().getStackInSlot(0).getCount(), 1, "in the hatch itself");
 
-                    // A click on the item hatch is the controller's window, from wherever the hatch is.
+                    // A click on the item hatch is the hatch's own window, which names the controller.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                     LinkPortTests.rightClick(helper, player, itemHatch, false);
-                    helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu,
-                            "the item hatch opens the furnace, but " + player.containerMenu.getClass().getSimpleName());
+                    helper.assertTrue(player.containerMenu instanceof HatchMenu window && window.formed(),
+                            "the item hatch opens its own window on a standing box, but " + player.containerMenu.getClass().getSimpleName());
                     player.closeContainer();
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION + 5, () -> {
@@ -421,12 +436,13 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(energy != null, "the capability stays, so a cached cable is not stale");
                     helper.assertValueEqual(energy.getEnergyStored(), 0, "but it holds nothing without a box");
                     IItemHandler items = items(helper, itemHatch, Direction.EAST);
-                    helper.assertTrue(items != null && items.getSlots() == 0, "and the item hatch has no slots");
+                    helper.assertTrue(items != null && items.getSlots() > 0, "and the item hatch keeps its own slots");
                     helper.assertBlockProperty(itemHatch, MultiblockCasingBlock.FORMED, false);
 
                     LinkPortTests.rightClick(helper, player, itemHatch, false);
-                    helper.assertTrue(!(player.containerMenu instanceof AnnihilationFurnaceMenu),
-                            "and a click on it opens nothing");
+                    helper.assertTrue(player.containerMenu instanceof HatchMenu window && !window.formed(),
+                            "and a click on it opens its window, which says there is no structure");
+                    player.closeContainer();
                 })
                 .thenSucceed();
     }
@@ -451,17 +467,17 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(furnace.isFormed(), "a redstone hatch is shell too");
                     helper.assertValueEqual(hatch(helper, redstoneHatch).mode(), HatchSignal.CONTROL, "and starts as a control");
                     furnace.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
-                    ItemHandlerHelper.insertItem(furnace.inputHandler(), new ItemStack(Items.COBBLESTONE, 4), false);
+                    ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, 4), false);
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
-                    helper.assertValueEqual(count(furnace.inputHandler()), 4, "without a signal nothing is eaten");
+                    helper.assertValueEqual(count(furnace.inputItems()), 4, "without a signal nothing is eaten");
                     helper.assertValueEqual(furnace.energyStorage().stored(), 0L, "and nothing is made");
                     helper.pullLever(lever);
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION + 25, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
-                    helper.assertTrue(count(furnace.inputHandler()) < 4, "a lever on the hatch, away from the controller, starts it");
+                    helper.assertTrue(count(furnace.inputItems()) < 4, "a lever on the hatch, away from the controller, starts it");
                     helper.assertTrue(furnace.energyStorage().stored() > 0, "and it pays");
                 })
                 .thenSucceed();
@@ -501,7 +517,7 @@ public final class AnnihilationFurnaceTests {
                 })
                 .thenExecuteAfter(8, () -> {
                     helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, lit -> !lit, "so the lamp goes out");
-                    ItemHandlerHelper.insertItem(furnace(helper, controller).inputHandler(), new ItemStack(Items.COBBLESTONE), false);
+                    ItemHandlerHelper.insertItem(furnace(helper, controller).inputItems(), new ItemStack(Items.COBBLESTONE), false);
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION + 5, () -> {
                     helper.assertTrue(hatch(helper, redstoneHatch).emitted() > 0, "a buffer with something in it is a signal");
@@ -533,12 +549,12 @@ public final class AnnihilationFurnaceTests {
                     hatch(helper, redstoneHatch).setMode(HatchSignal.FORMED);
                     helper.assertValueEqual(hatch(helper, redstoneHatch).emitted(), 15, "the hatch beside the controller is a full signal");
                     furnace.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
-                    ItemHandlerHelper.insertItem(furnace.inputHandler(), new ItemStack(Items.COBBLESTONE, 4), false);
+                    ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, 4), false);
                 })
                 .thenExecuteAfter(TICKS_PER_OPERATION + 5, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertTrue(!furnace.readPower(), "which the controller does not read: a hatch never feeds its own box");
-                    helper.assertValueEqual(count(furnace.inputHandler()), 4, "so nothing is eaten");
+                    helper.assertValueEqual(count(furnace.inputItems()), 4, "so nothing is eaten");
                     helper.setBlock(lever, Blocks.LEVER.defaultBlockState()
                             .setValue(LeverBlock.FACE, AttachFace.WALL)
                             .setValue(LeverBlock.FACING, Direction.NORTH));
@@ -547,7 +563,7 @@ public final class AnnihilationFurnaceTests {
                 .thenExecuteAfter(TICKS_PER_OPERATION + 25, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertTrue(furnace.readPower(), "a lever on the controller is read");
-                    helper.assertTrue(count(furnace.inputHandler()) < 4, "and starts it");
+                    helper.assertTrue(count(furnace.inputItems()) < 4, "and starts it");
                 })
                 .thenSucceed();
     }
@@ -559,9 +575,12 @@ public final class AnnihilationFurnaceTests {
         return MultiblockRigs.controllerPos(CORNER, width);
     }
 
-    /** A hollow box of casing from {@link #CORNER} with the furnace in its front wall. */
+    /** A hollow box of casing from {@link #CORNER} with the furnace in its front wall and an item input hatch in the west one. */
     private static void buildBox(GameTestHelper helper, int width, int height, int depth, Predicate<BlockPos> place) {
         MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), width, height, depth, place);
+        if (INPUT_HATCH.getY() < CORNER.getY() + height - 1 && place.test(INPUT_HATCH)) {
+            helper.setBlock(INPUT_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
+        }
     }
 
     /** A source of the fluid on every floor block of a box from {@link #CORNER}. */

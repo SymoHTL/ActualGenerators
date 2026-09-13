@@ -1,9 +1,10 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
-import dev.symo.actualgenerators.machine.SidedFluidHandler;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -31,7 +32,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,7 +69,6 @@ import java.util.List;
  * on this block entity — no weather packet, no entity, nothing sent.
  */
 public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
-    private static final String KEY_TANK = "Water";
     private static final String KEY_NEXT_SEED = "NextSeed";
     private static final String KEY_SEED_MODE = "SeedMode";
     private static final String KEY_STORM = "StormUntil";
@@ -92,29 +91,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         }
     }
 
-    /**
-     * The water the seeding spends. Its capacity follows the field, so it is set fresh on every
-     * fill: {@code FluidTank.fill} reads the field rather than {@code getCapacity()}.
-     */
-    private final FluidTank water = new FluidTank(1, stack -> stack.getFluid() == Fluids.WATER) {
-        @Override
-        public int getCapacity() {
-            return tankCapacity();
-        }
-
-        @Override
-        public int fill(FluidStack resource, FluidAction action) {
-            setCapacity(tankCapacity());
-            return super.fill(resource, action);
-        }
-
-        @Override
-        protected void onContentsChanged() {
-            setChanged();
-        }
-    };
-    /** The tank as the hatches and the world see it: water in, nothing out. */
-    private final IFluidHandler waterIn = new SidedFluidHandler(water, IoMode.INPUT);
     /** Energy hatches hand this out: the buffer, one way. */
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
@@ -364,23 +340,19 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     // ------------------------------------------------------------------ doors
 
     @Override
-    public @Nullable IItemHandler hatchItems() {
-        return null;
-    }
-
-    @Override
     public @Nullable IEnergyStorage hatchEnergy() {
         return hatchEnergy;
     }
 
+    /** FE out, water in. */
     @Override
-    public @Nullable IFluidHandler hatchFluids() {
-        return waterIn;
-    }
-
-    @Override
-    protected @Nullable IFluidHandler fluidTank() {
-        return waterIn;
+    public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
+        return switch (kind) {
+            case ENERGY -> direction == HatchDirection.OUTPUT;
+            case FLUID -> direction == HatchDirection.INPUT;
+            case REDSTONE -> true;
+            case ITEM -> false;
+        };
     }
 
     /** Every coil block is a share of the rating, and the buffer and hatch rate follow them. */
@@ -581,7 +553,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
                 && !level.getLevelData().isThundering()
                 && !hasLocalStorm()
                 && seedCooldownLeft() <= 0
-                && water.getFluidAmount() >= seedWater()
+                && waterHeld() >= seedWater()
                 && energy.hasEnergy(seedEnergy());
     }
 
@@ -597,7 +569,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         if (!canSeed()) {
             return false;
         }
-        water.drain(seedWater(), IFluidHandler.FluidAction.EXECUTE);
+        inputTanks().drain(new FluidStack(Fluids.WATER, seedWater()), IFluidHandler.FluidAction.EXECUTE);
         energy.consume(seedEnergy());
         nextSeedAt = level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000);
         stormUntil = level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000);
@@ -631,14 +603,9 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         return half + 16.0 * ServerConfig.valueOr(ServerConfig.TESLA_STORM_RADIUS_CHUNKS, 2);
     }
 
-    /** The tank grows with the array, the configured capacity per rod plus what the fluid hatches lend, never under one seeding. */
-    public int tankCapacity() {
-        long perRod = ServerConfig.valueOr(ServerConfig.TESLA_WATER_PER_ROD, 16_000);
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(seedWater(), perRod * Math.max(1, rods()) + hatchFluidBonus()));
-    }
-
-    public FluidStack storedWater() {
-        return water.getFluid();
+    /** Millibuckets of water in the fluid input hatches, which is where a seeding draws from. */
+    public int waterHeld() {
+        return inputTanks().amountOf(Fluids.WATER);
     }
 
     // ------------------------------------------------------------------ menu
@@ -658,7 +625,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.put(KEY_TANK, water.writeToNBT(registries, new CompoundTag()));
         tag.putLong(KEY_NEXT_SEED, nextSeedAt);
         tag.putLong(KEY_STORM, stormUntil);
         tag.putString(KEY_SEED_MODE, seedMode.name());
@@ -667,9 +633,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_TANK)) {
-            water.readFromNBT(registries, tag.getCompound(KEY_TANK));
-        }
         nextSeedAt = tag.getLong(KEY_NEXT_SEED);
         stormUntil = tag.getLong(KEY_STORM);
         if (tag.contains(KEY_SEED_MODE)) {

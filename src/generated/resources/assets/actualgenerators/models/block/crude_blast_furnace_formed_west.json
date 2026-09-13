@@ -1,0 +1,10 @@
+{
+  "front": "west",
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "frame": "actualgenerators:block/refractory_bricks_formed",
+    "front": "actualgenerators:block/crude_blast_furnace_front_formed",
+    "panel": "actualgenerators:block/refractory_bricks_panel",
+    "particle": "actualgenerators:block/refractory_bricks_formed"
+  }
+}

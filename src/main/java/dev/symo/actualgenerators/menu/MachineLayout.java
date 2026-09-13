@@ -116,7 +116,10 @@ public final class MachineLayout {
     }
     public static final Box MODE_BUTTON = new Box("mode button", 115, 77, 18, 18);
 
-    /** Everything every machine window draws, whatever machine it belongs to. */
+    /**
+     * Everything every machine window draws, whatever machine it belongs to; a window with no
+     * redstone mode ({@code MachineMenu.hasRedstoneButton()} false) draws no {@link #REDSTONE_BUTTON}.
+     */
     public static List<Box> chrome() {
         return List.of(ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
     }

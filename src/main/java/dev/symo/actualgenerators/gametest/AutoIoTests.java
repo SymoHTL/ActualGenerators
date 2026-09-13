@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.phys.BlockHitResult;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
@@ -10,6 +13,7 @@ import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -38,9 +42,9 @@ import java.util.List;
 /**
  * Things that move on their own: a hatch told to pull or push, and a bank that never has to be told.
  *
- * <p>What matters: a hatch is set up in the controller's window, opened by clicking the hatch,
- * and what is set there survives a save; a hatch nobody set up moves nothing by itself; a
- * pulling item hatch empties the chest beside it into the structure; a pushing energy hatch
+ * <p>What matters: a hatch is set up in its own window, opened by clicking the hatch, and what
+ * is set there survives a save; a hatch nobody set up moves nothing by itself; a pulling item
+ * hatch empties the chest beside it into its own slots; a pushing energy hatch
  * charges the machine beside it; a held hatch takes a casing's place; a side panel offers only
  * what the machine moves; and a placed bank charges its neighbour with nobody touching it. A
  * pulling fluid hatch has no target of ours to pull from that a test could fill without the
@@ -54,6 +58,8 @@ public final class AutoIoTests {
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     /** In the west wall of a 3x7x3 furnace, half way up. */
     private static final BlockPos ITEM_HATCH = CORNER.offset(0, 3, 1);
+    /** In the south-west edge of that box, half way up: a face free to the west and one to the south. */
+    private static final BlockPos EDGE_HATCH = CORNER.offset(0, 3, 2);
     private static final long POCKET = 50_000_000L;
 
     private AutoIoTests() {
@@ -66,7 +72,7 @@ public final class AutoIoTests {
         helper.startSequence()
                 .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
                         pos -> !pos.equals(ITEM_HATCH)))
-                .thenExecute(() -> helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_HATCH.get()))
+                .thenExecute(() -> helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_INPUT_HATCH.get()))
                 .thenExecuteAfter(5, () -> {
                     HatchBlockEntity hatch = hatch(helper, ITEM_HATCH);
                     helper.assertTrue(hatch.controller() != null, "the box formed round the hatch");
@@ -75,58 +81,105 @@ public final class AutoIoTests {
                     helper.assertValueEqual(Integer.bitCount(hatch.blockedMask()), 5, "five faces look into the structure");
                     helper.assertTrue(!hatch.blocked(outward), "the west face does not");
                     for (RelativeSide side : RelativeSide.all()) {
-                        helper.assertValueEqual(hatch.mode(side), IoMode.BOTH, "a fresh hatch is open both ways on " + side);
+                        helper.assertValueEqual(hatch.mode(side), IoMode.INPUT, "a fresh input hatch is open inward on " + side);
                     }
-                    helper.assertTrue(!hatch.autoPull() && !hatch.autoPush(), "and moves nothing itself");
+                    helper.assertTrue(!hatch.auto(), "and moves nothing itself");
 
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                     LinkPortTests.rightClick(helper, player, ITEM_HATCH, false);
-                    helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu,
-                            "a click on the hatch opens the controller's window, but " + player.containerMenu.getClass().getSimpleName());
-                    AnnihilationFurnaceMenu window = (AnnihilationFurnaceMenu) player.containerMenu;
-                    helper.assertTrue(window.hatch() == hatch, "told which hatch it came from");
+                    helper.assertTrue(player.containerMenu instanceof HatchMenu,
+                            "a click on the hatch opens the hatch's own window, but " + player.containerMenu.getClass().getSimpleName());
+                    HatchMenu window = (HatchMenu) player.containerMenu;
+                    helper.assertTrue(window.formed(), "which knows a box stands behind it");
+                    helper.assertValueEqual(window.machine().items().getSlots(), window.slots.size() - 36, "and shows the hatch's own slots");
                     helper.assertTrue(window.hasSideConfig() && window.sidePanelOpenAtStart(), "and shows the side panel at once");
+                    helper.assertTrue(window.showsAutoToggle(false) && !window.showsAutoToggle(true),
+                            "with the IN toggle and not the OUT one: an input hatch can only pull");
                     helper.assertValueEqual(window.sideKinds(), List.of(TransferKind.ITEM), "with the hatch's kind and no other");
-                    helper.assertValueEqual(window.sideMode(TransferKind.ITEM, outward), IoMode.BOTH, "reading the hatch's faces");
+                    helper.assertValueEqual(window.sideMode(TransferKind.ITEM, outward), IoMode.INPUT, "reading the hatch's faces");
                     helper.assertTrue(!window.sideBlocked(outward), "the outward face is free");
                     RelativeSide inward = RelativeSide.fromDirection(hatch.facing(), Direction.EAST);
                     helper.assertTrue(window.sideBlocked(inward), "the face into the box is not");
 
                     int westButton = MachineMenu.BUTTON_SIDES_START + TransferKind.ITEM.ordinal() * 6 + outward.ordinal();
                     helper.assertTrue(window.clickMenuButton(player, westButton), "the west face is a button");
-                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.DISABLED, "both, then nothing: the cycle starts over");
+                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.DISABLED, "open, then off");
                     helper.assertTrue(helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
                             helper.absolutePos(ITEM_HATCH), Direction.WEST) == null, "a face set to nothing hands out nothing");
                     helper.assertTrue(window.clickMenuButton(player, westButton), "again");
-                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.INPUT, "then input");
-                    helper.assertValueEqual(hatch.mode(Direction.UP), IoMode.BOTH, "the other faces are untouched");
+                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.INPUT, "open again: an input hatch's face is open or off");
+                    helper.assertValueEqual(hatch.mode(Direction.UP), IoMode.INPUT, "the other faces are untouched");
+
+                    int inToggle = MachineMenu.BUTTON_AUTO_START + TransferKind.ITEM.ordinal() * 2;
+                    helper.assertTrue(window.clickMenuButton(player, inToggle), "the IN toggle is a button");
+                    helper.assertTrue(hatch.auto() && window.autoEnabled(TransferKind.ITEM, false), "and the hatch now pulls in itself");
+                    helper.assertTrue(!window.clickMenuButton(player, inToggle + 1), "the OUT toggle is not there on an input hatch");
+                    helper.assertTrue(hatch.auto(), "and changed nothing");
+                    helper.assertTrue(window.clickMenuButton(player, inToggle), "IN again");
+                    helper.assertTrue(!hatch.auto(), "and it stops");
 
                     int inwardButton = MachineMenu.BUTTON_SIDES_START + TransferKind.ITEM.ordinal() * 6 + inward.ordinal();
                     helper.assertTrue(!window.clickMenuButton(player, inwardButton), "a face into the box is refused");
-                    helper.assertValueEqual(hatch.mode(Direction.EAST), IoMode.BOTH, "and left alone");
+                    helper.assertValueEqual(hatch.mode(Direction.EAST), IoMode.INPUT, "and left alone");
                     helper.assertTrue(!window.clickMenuButton(player, MachineMenu.BUTTON_SIDES_START + TransferKind.FLUID.ordinal() * 6),
                             "an item hatch has no fluid faces");
 
-                    helper.assertTrue(window.clickMenuButton(player, MachineMenu.BUTTON_AUTO_START + TransferKind.ITEM.ordinal() * 2), "IN is a button");
-                    helper.assertTrue(hatch.autoPull() && !hatch.autoPush(), "IN: the hatch pulls");
-                    helper.assertTrue(window.autoEnabled(TransferKind.ITEM, false) && !window.autoEnabled(TransferKind.ITEM, true),
-                            "and the window says so");
-
+                    hatch.setAuto(true);
                     HolderLookup.Provider registries = helper.getLevel().registryAccess();
                     CompoundTag saved = hatch.saveWithoutMetadata(registries);
                     HatchBlockEntity copy = new HatchBlockEntity(hatch.getBlockPos(), hatch.getBlockState());
                     copy.loadWithComponents(saved, registries);
                     helper.assertValueEqual(copy.mode(Direction.WEST), IoMode.INPUT, "a save keeps the faces");
-                    helper.assertTrue(copy.autoPull() && !copy.autoPush(), "and the switches");
+                    helper.assertTrue(copy.auto(), "and whether it moves things itself");
                     player.closeContainer();
 
                     LinkPortTests.rightClick(helper, player, controller, false);
                     helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu controllerWindow
-                            && controllerWindow.hatch() == null && !controllerWindow.hasSideConfig(),
-                            "the controller's own click carries no hatch and no panel");
+                            && !controllerWindow.hasSideConfig() && controllerWindow.slots.size() == 36,
+                            "the controller's own window has no panel and no slots");
                     player.closeContainer();
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Symo's ask (2026-09-09): crouch-click a hatch with the wrench and it moves things itself,
+     * or stops -- the panel's IN or OUT toggle, from the world. A plain click is a click.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void theWrenchTogglesAHatchsAutoWithACrouchClick(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
+                            pos -> !pos.equals(ITEM_HATCH));
+                    helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    HatchBlockEntity hatch = hatch(helper, ITEM_HATCH);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+
+                    clickFace(helper, player, ITEM_HATCH, Direction.WEST, false);
+                    helper.assertTrue(!hatch.auto(), "a plain click with the wrench changes nothing");
+                    helper.assertTrue(player.containerMenu instanceof HatchMenu, "it is a click: the window opened");
+                    player.closeContainer();
+
+                    clickFace(helper, player, ITEM_HATCH, Direction.WEST, true);
+                    helper.assertTrue(hatch.auto(), "a crouch-click: the hatch pulls in itself");
+                    helper.assertTrue(!(player.containerMenu instanceof HatchMenu), "and no window opened");
+                    clickFace(helper, player, ITEM_HATCH, Direction.WEST, true);
+                    helper.assertTrue(!hatch.auto(), "again: it stops");
+                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.INPUT, "the faces are the panel's business, not the wrench's");
+                })
+                .thenSucceed();
+    }
+
+    /** Clicks one face of a block with what is in the main hand, crouching or not, as the game would. */
+    private static void clickFace(GameTestHelper helper, ServerPlayer player, BlockPos pos, Direction face, boolean crouching) {
+        player.setShiftKeyDown(crouching);
+        BlockPos worldPos = helper.absolutePos(pos);
+        BlockHitResult hit = new BlockHitResult(worldPos.getCenter().relative(face, 0.5), face, worldPos, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
@@ -136,7 +189,7 @@ public final class AutoIoTests {
                 .thenExecute(() -> {
                     MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
                             pos -> !pos.equals(ITEM_HATCH));
-                    helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_HATCH.get());
+                    helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
                     helper.setBlock(barrel, Blocks.BARREL);
                     BarrelBlockEntity chest = helper.getBlockEntity(barrel);
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
@@ -144,17 +197,18 @@ public final class AutoIoTests {
                 .thenExecuteAfter(30, () -> {
                     helper.assertTrue(hatch(helper, ITEM_HATCH).controller() != null, "the box formed");
                     helper.assertValueEqual(count(helper, barrel), 8, "a hatch nobody set up takes nothing on its own");
-                    hatch(helper, ITEM_HATCH).sides().setAuto(TransferKind.ITEM, false, true);
+                    hatch(helper, ITEM_HATCH).setAuto(true);
                 })
                 .thenExecuteAfter(30, () -> {
                     helper.assertValueEqual(count(helper, barrel), 0, "a pulling hatch emptied the barrel");
                     AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
-                    IItemHandler inside = furnace.hatchItems();
+                    IItemHandler inside = hatch(helper, ITEM_HATCH).items();
                     int held = 0;
                     for (int slot = 0; slot < inside.getSlots(); slot++) {
                         held += inside.getStackInSlot(slot).getCount();
                     }
-                    helper.assertValueEqual(held, 8, "into the furnace");
+                    helper.assertValueEqual(held, 8, "into its own slots");
+                    helper.assertValueEqual(furnace.inputItems().count(), 8, "which the furnace reads as its charge");
                 })
                 .thenSucceed();
     }
@@ -168,7 +222,7 @@ public final class AutoIoTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     MultiblockRigs.buildTap(helper, CORNER, 5, 5, pos -> !pos.equals(hatch));
-                    helper.setBlock(hatch, ModBlocks.ENERGY_HATCH.get());
+                    helper.setBlock(hatch, ModBlocks.ENERGY_OUTPUT_HATCH.get());
                     helper.setBlock(crusher, ModBlocks.RESONANCE_CRUSHER.get());
                 })
                 .thenExecuteAfter(5, () -> {
@@ -183,13 +237,105 @@ public final class AutoIoTests {
                     helper.assertTrue(entity.energyStorage().stored() > 0, "the tap made something");
                     ResonanceCrusherBlockEntity target = helper.getBlockEntity(crusher);
                     helper.assertValueEqual(target.energyStorage().stored(), 0L, "a hatch nobody set up gave none of it away");
-                    hatch(helper, hatch).sides().setAuto(TransferKind.ENERGY, true, true);
+                    hatch(helper, hatch).setAuto(true);
                 })
                 .thenExecuteAfter(30, () -> {
                     ResonanceCrusherBlockEntity target = helper.getBlockEntity(crusher);
                     helper.assertTrue(target.energyStorage().stored() > 0, "a pushing hatch charged the crusher");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A hatch has no redstone mode (Symo, 2026-09-11: "no no redstone mode, they have the same
+     * autoinput/autooutput config like the machines"): a redstone block against a hatch on IN
+     * changes nothing, and its window has no redstone button to press.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aPoweredHatchStillMovesAndItsWindowHasNoRedstoneButton(GameTestHelper helper) {
+        BlockPos barrel = EDGE_HATCH.west();
+        BlockPos power = EDGE_HATCH.south();
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
+                            pos -> !pos.equals(EDGE_HATCH));
+                    helper.setBlock(EDGE_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(barrel, Blocks.BARREL);
+                    BarrelBlockEntity chest = helper.getBlockEntity(barrel);
+                    chest.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
+                    helper.setBlock(power, Blocks.REDSTONE_BLOCK);
+                })
+                .thenExecuteAfter(5, () -> {
+                    HatchBlockEntity hatch = hatch(helper, EDGE_HATCH);
+                    helper.assertTrue(hatch.controller() != null, "the box formed round a hatch in its edge");
+                    helper.assertTrue(hatch.isPowered(), "the redstone block against it powers the hatch");
+                    hatch.setAuto(true);
+                })
+                .thenExecuteAfter(30, () -> {
+                    helper.assertValueEqual(count(helper, barrel), 0,
+                            "a powered hatch on IN pulls all the same: a hatch has no redstone mode");
+                    LinkPortTests.rightClick(helper, player, EDGE_HATCH, false);
+                    helper.assertTrue(player.containerMenu instanceof HatchMenu, "the hatch's window opened");
+                    HatchMenu window = (HatchMenu) player.containerMenu;
+                    helper.assertTrue(!window.hasRedstoneButton(), "and it draws no redstone button");
+                    helper.assertTrue(!window.clickMenuButton(player, MachineMenu.BUTTON_CYCLE_REDSTONE),
+                            "and refuses the redstone click");
+                    player.closeContainer();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * An output hatch's slots give and never take by hand (Symo, 2026-09-11: "the user does it
+     * over the GUI? wtf"): a stack on the cursor stays there, a shift-click stays in the
+     * inventory, what the structure put there comes out. An input hatch's take both ways.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void anOutputHatchOnlyGivesByHandAndAnInputHatchTakes(GameTestHelper helper) {
+        BlockPos out = new BlockPos(1, 1, 1);
+        BlockPos in = new BlockPos(3, 1, 1);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        helper.setBlock(out, ModBlocks.ITEM_OUTPUT_HATCH.get());
+        helper.setBlock(in, ModBlocks.ITEM_INPUT_HATCH.get());
+        helper.runAfterDelay(2, () -> {
+            LinkPortTests.rightClick(helper, player, out, false);
+            helper.assertTrue(player.containerMenu instanceof HatchMenu, "the output hatch's window opened");
+            HatchMenu window = (HatchMenu) player.containerMenu;
+            int firstPlayerSlot = window.slots.size() - Inventory.INVENTORY_SIZE;
+            window.setCarried(new ItemStack(Items.COBBLESTONE, 8));
+            window.clicked(0, 0, ClickType.PICKUP, player);
+            helper.assertValueEqual(window.getCarried().getCount(), 8, "an output hatch takes nothing from the cursor");
+            helper.assertTrue(hatch(helper, out).items().getStackInSlot(0).isEmpty(), "and its slot stays empty");
+            window.getSlot(firstPlayerSlot).set(new ItemStack(Items.COBBLESTONE, 8));
+            helper.assertTrue(window.quickMoveStack(player, firstPlayerSlot).isEmpty(), "a shift-click puts nothing in either");
+            helper.assertValueEqual(window.getSlot(firstPlayerSlot).getItem().getCount(), 8, "the stack stays in the inventory");
+            hatch(helper, out).items().insertItem(0, new ItemStack(ModItems.STEEL_INGOT.get(), 4), false);
+            window.setCarried(ItemStack.EMPTY);
+            window.clicked(0, 0, ClickType.PICKUP, player);
+            helper.assertValueEqual(window.getCarried().getCount(), 4, "what the structure put there comes out on the cursor");
+            helper.assertTrue(hatch(helper, out).items().getStackInSlot(0).isEmpty(), "and leaves the slot");
+            window.clicked(0, 0, ClickType.PICKUP, player);
+            helper.assertValueEqual(window.getCarried().getCount(), 4, "and cannot be put back");
+            window.setCarried(ItemStack.EMPTY);
+            window.getSlot(firstPlayerSlot).set(ItemStack.EMPTY);
+            player.closeContainer();
+
+            LinkPortTests.rightClick(helper, player, in, false);
+            helper.assertTrue(player.containerMenu instanceof HatchMenu, "the input hatch's window opened");
+            HatchMenu inWindow = (HatchMenu) player.containerMenu;
+            int firstIn = inWindow.slots.size() - Inventory.INVENTORY_SIZE;
+            inWindow.setCarried(new ItemStack(Items.COBBLESTONE, 8));
+            inWindow.clicked(0, 0, ClickType.PICKUP, player);
+            helper.assertTrue(inWindow.getCarried().isEmpty(), "an input hatch takes from the cursor");
+            helper.assertValueEqual(hatch(helper, in).items().getStackInSlot(0).getCount(), 8, "into its slot");
+            inWindow.getSlot(firstIn).set(new ItemStack(Items.COBBLESTONE, 8));
+            inWindow.quickMoveStack(player, firstIn);
+            helper.assertValueEqual(hatch(helper, in).items().getStackInSlot(0).getCount(), 16, "and a shift-click too");
+            inWindow.setCarried(ItemStack.EMPTY);
+            player.closeContainer();
+            helper.succeed();
+        });
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
@@ -201,15 +347,15 @@ public final class AutoIoTests {
                 .thenExecuteAfter(5, () -> {
                     AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
                     helper.assertTrue(furnace.isFormed(), "the plain box formed");
-                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_HATCH.get()));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
                     // A plain click is a plain block placement against the casing, not a swap.
                     LinkPortTests.rightClick(helper, player, casing, false);
                     helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), casing);
 
                     LinkPortTests.rightClick(helper, player, casing, true);
-                    helper.assertBlockPresent(ModBlocks.ENERGY_HATCH.get(), casing);
+                    helper.assertBlockPresent(ModBlocks.ENERGY_OUTPUT_HATCH.get(), casing);
                     // The casing comes back into the first free slot, which is the emptied hand: a bucket's way.
-                    helper.assertTrue(!player.getMainHandItem().is(ModItems.ENERGY_HATCH.get()), "the hatch left the hand");
+                    helper.assertTrue(!player.getMainHandItem().is(ModItems.ENERGY_OUTPUT_HATCH.get()), "the hatch left the hand");
                     helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), 1, "and the casing came back");
                 })
                 .thenExecuteAfter(5, () -> {
@@ -217,10 +363,10 @@ public final class AutoIoTests {
                     helper.assertTrue(furnace.isFormed(), "the box stands with its new door");
                     helper.assertTrue(hatch(helper, casing).controller() == furnace, "which is on it");
                     // A hatch of the same kind is not swapped for itself: the click reaches the block and opens the window.
-                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_HATCH.get()));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
                     LinkPortTests.rightClick(helper, player, casing, false);
                     helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the same hatch stays in the hand");
-                    helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu, "and the window opened");
+                    helper.assertTrue(player.containerMenu instanceof HatchMenu, "and the hatch's window opened");
                     player.closeContainer();
                 })
                 .thenSucceed();

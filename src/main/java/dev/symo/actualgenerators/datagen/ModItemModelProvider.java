@@ -27,6 +27,13 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.NETHERITE_TIER_UPGRADE.get());
         basicItem(ModItems.MACHINE_FRAME.get());
         basicItem(ModItems.THERMAL_PROBE.get());
+        basicItem(ModItems.COAL_DUST.get());
+        basicItem(ModItems.CALCITE_DUST.get());
+        basicItem(ModItems.CALCITE_BLEND.get());
+        basicItem(ModItems.STEEL_INGOT.get());
+        basicItem(ModItems.MAGNET.get());
+        basicItem(ModItems.HAMMER.get());
+        basicItem(ModItems.WRENCH.get());
         basicItem(ModItems.IRON_DUST.get());
         basicItem(ModItems.COPPER_DUST.get());
         basicItem(ModItems.GOLD_DUST.get());

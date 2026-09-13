@@ -143,7 +143,8 @@ public final class MultiblockPreviewRenderer {
             forget(null);
             return;
         }
-        boolean hatchInHand = isHatch(player.getMainHandItem()) || isHatch(player.getOffhandItem());
+        HatchBlock held = heldHatch(player);
+        boolean hatchInHand = held != null;
         Map<BlockPos, MultiblockPreview.Size> shown = MultiblockPreview.all();
         forget(shown);
         if (shown.isEmpty() && !hatchInHand) {
@@ -176,7 +177,7 @@ public final class MultiblockPreviewRenderer {
             }
             picture.refresh(level, controller, entry.getValue(), now);
             pictures.add(picture);
-            if (hatchInHand) {
+            if (held != null && controller.acceptsHatch(held.kind(), held.direction())) {
                 picture.collectHatchSpots(cam, hatchSpots);
             }
         }
@@ -190,6 +191,10 @@ public final class MultiblockPreviewRenderer {
             for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers()) {
                 MultiblockControllerBlockEntity.Structure box = controller.structure();
                 if (box == null || controller.getLevel() != level || controller.isRemoved()) {
+                    continue;
+                }
+                if (!controller.acceptsHatch(held.kind(), held.direction())) {
+                    // A frame where this hatch would be a foreign block is a lie.
                     continue;
                 }
                 shellOf(controller, box).collect(cam, hatchSpots);
@@ -306,8 +311,14 @@ public final class MultiblockPreviewRenderer {
         return dx * dx + dy * dy + dz * dz <= DRAW_RANGE * DRAW_RANGE;
     }
 
-    private static boolean isHatch(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof HatchBlock;
+    /** The hatch in the player's hands, main hand first, or null. */
+    private static @Nullable HatchBlock heldHatch(LocalPlayer player) {
+        for (ItemStack stack : List.of(player.getMainHandItem(), player.getOffhandItem())) {
+            if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof HatchBlock hatch) {
+                return hatch;
+            }
+        }
+        return null;
     }
 
     /**

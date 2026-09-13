@@ -14,12 +14,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /**
- * The furnace's window: four input slots to the right of the arrow, the structure on the left,
- * and one row along the bottom that is the preview and its three sizes while the box is not
- * standing, and the efficiency — heat, load and the bar they make — while it is.
+ * The furnace's window: no slots (the item input hatches hold them, each with a window of its
+ * own), the structure on the left, and one row along the bottom that is the preview and its
+ * three sizes while the box is not standing, and the efficiency — heat, load and the bar they
+ * make — while it is.
  */
 public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<AnnihilationFurnaceBlockEntity> {
     /** How far through the running operation, in thousandths. */
@@ -30,9 +30,6 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     public static final int DATA_HELD_LO = MULTIBLOCK_DATA_SIZE + 4;
     public static final int DATA_HELD_HI = MULTIBLOCK_DATA_SIZE + 5;
     public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 6;
-
-    public static final int SLOT_X = 98;
-    public static final int SLOT_Y = 26;
 
     /**
      * The efficiency bar sits where the ramp bar sits on every other machine; the heat and load
@@ -58,7 +55,6 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     public AnnihilationFurnaceMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
                 new SimpleContainerData(DATA_SIZE));
-        withHatch(readHatch(playerInventory, extraData));
     }
 
     private AnnihilationFurnaceMenu(int containerId,
@@ -77,15 +73,12 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
 
     @Override
     protected void addMachineSlots() {
-        for (int slot = 0; slot < AnnihilationFurnaceBlockEntity.INPUT_SLOTS; slot++) {
-            addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), slot,
-                    SLOT_X + (slot % 2) * 18, SLOT_Y + (slot / 2) * 18));
-        }
+        // None: the item input hatches hold the slots (Symo, 2026-09-09).
     }
 
     @Override
     protected int machineSlotCount() {
-        return AnnihilationFurnaceBlockEntity.INPUT_SLOTS;
+        return 0;
     }
 
     @Override

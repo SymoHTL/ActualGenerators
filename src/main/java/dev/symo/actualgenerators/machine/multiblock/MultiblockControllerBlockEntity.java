@@ -131,13 +131,23 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * being switched off and the structure coming and going.
      */
     private final int[] preview = new int[Extent.values().length];
-    /**
-     * What the graded hatches in the shell lend: FE to the buffer, items to every input slot's
-     * limit, millibuckets to the tank. Added up on every validation, never saved.
-     */
+    /** FE the graded energy hatches in the shell lend the buffer. Added up on every validation, never saved. */
     private long hatchEnergyBonus;
-    private int hatchItemBonus;
-    private int hatchFluidBonus;
+    /**
+     * The item and fluid hatches of a standing structure by what they do, and the views over
+     * them the machine works through: every item comes out of an input hatch's own slots and
+     * every product goes into an output hatch's, and the same for tanks. Rebuilt on every
+     * validation, empty while nothing stands. The views are made once, so a reference kept to
+     * one stays right through a rebuild.
+     */
+    private final List<HatchBlockEntity> itemInputHatches = new ArrayList<>();
+    private final List<HatchBlockEntity> itemOutputHatches = new ArrayList<>();
+    private final List<HatchBlockEntity> fluidInputHatches = new ArrayList<>();
+    private final List<HatchBlockEntity> fluidOutputHatches = new ArrayList<>();
+    private final HatchItemView inputItems = new HatchItemView(itemInputHatches);
+    private final HatchItemView outputItems = new HatchItemView(itemOutputHatches);
+    private final HatchFluidView inputTanks = new HatchFluidView(fluidInputHatches);
+    private final HatchFluidView outputTanks = new HatchFluidView(fluidOutputHatches);
 
     protected MultiblockControllerBlockEntity(BlockEntityType<?> type,
                                               BlockPos pos,
@@ -220,15 +230,42 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return state.isAir();
     }
 
-    /** What an item hatch in the shell exposes, or null for a machine that takes no items. */
-    public abstract @Nullable IItemHandler hatchItems();
-
     /** What an energy hatch in the shell exposes, or null for a machine with no energy to offer. */
     public abstract @Nullable IEnergyStorage hatchEnergy();
 
-    /** What a fluid hatch in the shell hands out, or null for a machine with no tank. */
-    public @Nullable IFluidHandler hatchFluids() {
-        return null;
+    /** Every slot of every item input hatch in the shell, as one inventory; empty while nothing stands. */
+    public HatchItemView inputItems() {
+        return inputItems;
+    }
+
+    /** Every slot of every item output hatch, where the products go. */
+    public HatchItemView outputItems() {
+        return outputItems;
+    }
+
+    /** The tanks of every fluid input hatch. */
+    public HatchFluidView inputTanks() {
+        return inputTanks;
+    }
+
+    /** The tanks of every fluid output hatch, where a by-product goes. */
+    public HatchFluidView outputTanks() {
+        return outputTanks;
+    }
+
+    /**
+     * Whether a hatch of this kind, going this way, belongs in the shell at all. A machine with
+     * nothing to offer refuses it here, and the finder and the hologram treat one as a foreign
+     * block: a hatch that attached and did nothing would look like a hatch that was broken.
+     * Every controller says which item and fluid doors it works through; by default only an
+     * energy output hatch, where there is energy to offer, and a redstone hatch.
+     */
+    public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
+        return switch (kind) {
+            case ENERGY -> hatchEnergy() != null && direction == HatchDirection.OUTPUT;
+            case REDSTONE -> true;
+            case ITEM, FLUID -> false;
+        };
     }
 
     /** Whether the preview shows the floor wanting a fluid poured on it. */
@@ -416,19 +453,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             case FORMED -> isFormed() ? 15 : 0;
             case WORKING -> isFormed() && isWorking() ? 15 : 0;
             case ENERGY -> level(energy.stored(), energy.capacity());
-            case ITEMS -> {
-                IItemHandler items = hatchItems();
-                if (items == null) {
-                    yield 0;
-                }
-                long held = 0;
-                long room = 0;
-                for (int slot = 0; slot < items.getSlots(); slot++) {
-                    held += items.getStackInSlot(slot).getCount();
-                    room += items.getSlotLimit(slot);
-                }
-                yield level(held, room);
-            }
+            case ITEMS -> level(inputItems.count(), inputItems.capacity());
             case EFFICIENCY -> isFormed() ? level(efficiencyPermille(), 1000) : 0;
         };
     }
@@ -1141,6 +1166,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                         continue;
                     }
                     if (state.getBlock() instanceof HatchBlock hatch) {
+                        if (!acceptsHatch(hatch.kind(), hatch.direction())) {
+                            return null;
+                        }
                         hatches.add(pos.immutable());
                         if (hatch.kind() == HatchKind.REDSTONE) {
                             redstone.add(pos.immutable());
@@ -1265,14 +1293,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** Casing, a hatch or a controller: what a wall is made of. */
     public boolean isShell(BlockState state) {
         return state.is(shellCasing())
-                || state.getBlock() instanceof HatchBlock
+                || (state.getBlock() instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction()))
                 || state.getBlock() instanceof MultiblockControllerBlock;
     }
 
     private void attach(Level level, Structure found) {
+        clearHatches();
         for (BlockPos pos : found.hatches()) {
             if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                 hatch.attach(worldPosition);
+                sortHatch(hatch);
             }
         }
         markShell(level, found, true);
@@ -1290,29 +1320,42 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             }
         }
         markShell(level, old, false);
+        clearHatches();
         sumHatchBonuses(level, null);
     }
 
-    /** Adds up what the hatches of a structure lend; true when the sums changed. */
+    /** Puts an item or fluid hatch on the list its kind and direction belong to; the views read those lists. */
+    private void sortHatch(HatchBlockEntity hatch) {
+        boolean in = hatch.direction() == HatchDirection.INPUT;
+        List<HatchBlockEntity> group = switch (hatch.kind()) {
+            case ITEM -> in ? itemInputHatches : itemOutputHatches;
+            case FLUID -> in ? fluidInputHatches : fluidOutputHatches;
+            case ENERGY, REDSTONE -> null;
+        };
+        if (group != null) {
+            group.add(hatch);
+        }
+    }
+
+    private void clearHatches() {
+        itemInputHatches.clear();
+        itemOutputHatches.clear();
+        fluidInputHatches.clear();
+        fluidOutputHatches.clear();
+    }
+
+    /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */
     private boolean sumHatchBonuses(Level level, @Nullable Structure box) {
         long energyLent = 0;
-        long itemsLent = 0;
-        long fluidLent = 0;
         if (box != null) {
             for (BlockPos pos : box.hatches()) {
                 if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                     energyLent += hatch.energyBonus();
-                    itemsLent += hatch.itemBonus();
-                    fluidLent += hatch.fluidBonus();
                 }
             }
         }
-        int items = (int) Math.min(Integer.MAX_VALUE, itemsLent);
-        int fluid = (int) Math.min(Integer.MAX_VALUE, fluidLent);
-        boolean changed = energyLent != hatchEnergyBonus || items != hatchItemBonus || fluid != hatchFluidBonus;
+        boolean changed = energyLent != hatchEnergyBonus;
         hatchEnergyBonus = energyLent;
-        hatchItemBonus = items;
-        hatchFluidBonus = fluid;
         return changed;
     }
 
@@ -1326,25 +1369,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
     }
 
-    /** A slot holds its operations' worth, plus what the item hatches in the shell lend. */
-    @Override
-    public int inputSlotLimit() {
-        return (int) Math.min(Integer.MAX_VALUE, (long) super.inputSlotLimit() + hatchItemBonus);
-    }
-
     /** FE the energy hatches in the shell lend the buffer. */
     public long hatchEnergyBonus() {
         return hatchEnergyBonus;
-    }
-
-    /** Items the item hatches in the shell lend every input slot. */
-    public int hatchItemBonus() {
-        return hatchItemBonus;
-    }
-
-    /** Millibuckets the fluid hatches in the shell lend the tank. */
-    public int hatchFluidBonus() {
-        return hatchFluidBonus;
     }
 
     /**

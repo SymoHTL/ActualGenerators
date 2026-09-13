@@ -21,6 +21,12 @@ public final class ModTags {
         public static final TagKey<Item> DUSTS_IRON = common("dusts/iron");
         public static final TagKey<Item> DUSTS_COPPER = common("dusts/copper");
         public static final TagKey<Item> DUSTS_GOLD = common("dusts/gold");
+        public static final TagKey<Item> DUSTS_COAL = common("dusts/coal");
+        public static final TagKey<Item> DUSTS_CALCITE = common("dusts/calcite");
+        public static final TagKey<Item> INGOTS_STEEL = common("ingots/steel");
+        /** What a blast furnace burns: any coal, and a block of it for nine. Datapack-editable. */
+        public static final TagKey<Item> BLAST_FUEL = ItemTags.create(
+                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_fuel"));
 
         private Items() {
         }

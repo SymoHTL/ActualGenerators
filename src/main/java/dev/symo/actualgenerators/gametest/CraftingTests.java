@@ -60,7 +60,7 @@ public final class CraftingTests {
     private static boolean isObtainable(GameTestHelper helper, Item item) {
         for (RecipeHolder<?> recipe : helper.getLevel().getRecipeManager().getRecipes()) {
             RecipeType<?> type = recipe.value().getType();
-            if ((type == RecipeType.CRAFTING || type == ModRecipes.CRUSHING.get())
+            if ((type == RecipeType.CRAFTING || type == ModRecipes.CRUSHING.get() || type == ModRecipes.BLAST_SMELTING.get())
                     && recipe.value().getResultItem(helper.getLevel().registryAccess()).is(item)) {
                 return true;
             }

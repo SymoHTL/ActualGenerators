@@ -86,15 +86,21 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_STRONG_PERMILLE;
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_WEAK_PERMILLE;
     public static final ModConfigSpec.IntValue ANNIHILATION_LOAD_FLOOR_PERMILLE;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_MIN_HEIGHT;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_MAX_HEIGHT;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_FUEL_TICKS_PER_ITEM;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_HEAT;
 
     public static final ModConfigSpec.IntValue MULTIBLOCK_BUILD_PER_TICK;
     /** What a hatch of each grade lends the controller behind it, by tier ordinal. */
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ENERGY_CAPACITY;
-    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ITEM_CAPACITY;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ITEM_SLOTS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ITEMS_PER_SLOT;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_FLUID_CAPACITY;
     private static final long[] HATCH_ENERGY = {0L, 16_000_000L, 128_000_000L, 1_024_000_000L, 8_192_000_000L};
-    private static final int[] HATCH_ITEMS = {0, 64, 256, 1024, 4096};
-    private static final int[] HATCH_FLUID = {0, 16_000, 64_000, 256_000, 1_024_000};
+    private static final int[] HATCH_SLOTS = {4, 6, 9, 12, 12};
+    private static final int[] HATCH_PER_SLOT = {64, 128, 256, 512, 1024};
+    private static final int[] HATCH_FLUID = {8_000, 16_000, 64_000, 256_000, 1_024_000};
 
     public static final ModConfigSpec.IntValue TESLA_FE_PER_COIL;
     public static final ModConfigSpec.IntValue TESLA_RAIN_PERMILLE;
@@ -106,7 +112,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue TESLA_SEED_COOLDOWN;
     public static final ModConfigSpec.IntValue TESLA_STORM_RADIUS_CHUNKS;
     public static final ModConfigSpec.IntValue TESLA_STORM_TICKS;
-    public static final ModConfigSpec.IntValue TESLA_WATER_PER_ROD;
     public static final ModConfigSpec.LongValue TESLA_CAPACITY;
     public static final ModConfigSpec.IntValue TESLA_TRANSFER;
 
@@ -119,7 +124,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue GEOTHERMAL_POCKET_MAX;
     public static final ModConfigSpec.IntValue GEOTHERMAL_POCKET_REGEN;
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_CORIUM_MB;
-    public static final ModConfigSpec.IntValue GEOTHERMAL_TANK;
     public static final ModConfigSpec.LongValue GEOTHERMAL_CAPACITY;
     public static final ModConfigSpec.IntValue GEOTHERMAL_TRANSFER;
 
@@ -440,17 +444,40 @@ public final class ServerConfig {
         MULTIBLOCK_BUILD_PER_TICK = BUILDER.defineInRange("blocksPlacedPerTick", 16, 1, 256);
 
         BUILDER.comment(
-                "What a hatch of each grade lends the controller behind it, one entry per tier: plain,",
-                "iron, gold, diamond, netherite. An energy hatch adds FE to the buffer, an item hatch adds",
-                "items to every input slot's limit, a fluid hatch adds millibuckets to the tank. The plain",
-                "hatch adds nothing: the box is the grade and a hatch is a door. What is in the buffer",
+                "What a hatch of each grade is, one entry per tier: plain, iron, gold, diamond, netherite.",
+                "An item hatch has this many slots holding this many items each; a fluid hatch's tank holds",
+                "this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
+                "plain one nothing: the box is the grade and a hatch is a door). What is in the buffer",
                 "stays when a hatch goes, so a rebuild or a broken hatch loses nothing.");
         HATCH_ENERGY_CAPACITY = BUILDER.<Number>defineList("hatchEnergyCapacity",
                 List.of(0L, 16_000_000L, 128_000_000L, 1_024_000_000L, 8_192_000_000L), entry -> entry instanceof Number);
-        HATCH_ITEM_CAPACITY = BUILDER.<Number>defineList("hatchItemCapacity",
-                List.of(0, 64, 256, 1024, 4096), entry -> entry instanceof Number);
+        HATCH_ITEM_SLOTS = BUILDER.<Number>defineList("hatchItemSlots",
+                List.of(4, 6, 9, 12, 12), entry -> entry instanceof Number);
+        HATCH_ITEMS_PER_SLOT = BUILDER.<Number>defineList("hatchItemsPerSlot",
+                List.of(64, 128, 256, 512, 1024), entry -> entry instanceof Number);
         HATCH_FLUID_CAPACITY = BUILDER.<Number>defineList("hatchFluidCapacity",
-                List.of(0, 16_000, 64_000, 256_000, 1_024_000), entry -> entry instanceof Number);
+                List.of(8_000, 16_000, 64_000, 256_000, 1_024_000), entry -> entry instanceof Number);
+
+        BUILDER.pop();
+
+        BUILDER.push("crude_blast_furnace");
+
+        BUILDER.comment(
+                "The shortest and tallest the 3x3 box may be. The blocks inside are the operations at a",
+                "time, and the height is the draft: an operation takes the recipe's ticks times minHeight",
+                "over the box's height, so a 4-tall runs a third faster than a 3-tall.");
+        CRUDE_FURNACE_MIN_HEIGHT = BUILDER.defineInRange("minHeight", 3, 3, 15);
+        CRUDE_FURNACE_MAX_HEIGHT = BUILDER.defineInRange("maxHeight", 4, 3, 15);
+
+        BUILDER.comment(
+                "Burn ticks an operation costs per item made, drawn from the fuel pool when it starts.",
+                "A piece of coal is 1600 ticks, so 200 covers eight items. Nothing burns while it waits.");
+        CRUDE_FURNACE_FUEL_TICKS_PER_ITEM = BUILDER.defineInRange("fuelTicksPerItem", 200, 1, 72000);
+
+        BUILDER.comment(
+                "The heat rank this furnace fires: blast smelting recipes with a heat up to this run here.",
+                "Hotter ones wait for the Electric Blast Furnace.");
+        CRUDE_FURNACE_HEAT = BUILDER.defineInRange("heat", 1, 1, 10);
 
         BUILDER.pop();
 
@@ -550,9 +577,6 @@ public final class ServerConfig {
                 "outside it sees rain, hears thunder or is affected in any way.");
         TESLA_STORM_RADIUS_CHUNKS = BUILDER.defineInRange("stormRadiusChunks", 2, 0, 16);
 
-        BUILDER.comment("The seeding tank's size per rod, never smaller than one seeding.");
-        TESLA_WATER_PER_ROD = BUILDER.defineInRange("waterCapacityPerRod", 16_000, 1_000, Integer.MAX_VALUE);
-
         BUILDER.comment(
                 "Internal FE buffer per coil block, and FE/t each energy hatch may move per coil.",
                 "Both follow the structure, so a bigger array holds the same seconds of its own",
@@ -590,10 +614,9 @@ public final class ServerConfig {
         GEOTHERMAL_POCKET_REGEN = BUILDER.defineInRange("pocketRegenPerTick", 250, 0, 1_000_000);
 
         BUILDER.comment(
-                "FE made per millibucket of Corium left in the tank, and the tank's size per block of",
-                "plate. A full tank collects no more.");
+                "FE made per millibucket of Corium left in the fluid output hatches. Full hatches",
+                "collect no more.");
         GEOTHERMAL_FE_PER_CORIUM_MB = BUILDER.defineInRange("energyPerCoriumMillibucket", 100_000, 1, Integer.MAX_VALUE);
-        GEOTHERMAL_TANK = BUILDER.defineInRange("tankCapacity", 8_000, 1_000, Integer.MAX_VALUE);
 
         BUILDER.comment("Internal FE buffer per block of plate.");
         GEOTHERMAL_CAPACITY = BUILDER.defineInRange("capacity", 40_000L, 0L, Long.MAX_VALUE);
@@ -859,14 +882,19 @@ public final class ServerConfig {
         return Math.max(0, tierValue(HATCH_ENERGY_CAPACITY, tier.ordinal(), HATCH_ENERGY));
     }
 
-    /** Items an item hatch of this grade lends every input slot's limit. */
-    public static int hatchItemCapacity(MachineTier tier) {
-        return Math.max(0, tierValue(HATCH_ITEM_CAPACITY, tier.ordinal(), HATCH_ITEMS));
+    /** Slots an item hatch of this grade has. */
+    public static int hatchItemSlots(MachineTier tier) {
+        return Math.max(1, tierValue(HATCH_ITEM_SLOTS, tier.ordinal(), HATCH_SLOTS));
     }
 
-    /** Millibuckets a fluid hatch of this grade lends the tank. */
+    /** Items every slot of an item hatch of this grade holds. */
+    public static int hatchItemsPerSlot(MachineTier tier) {
+        return Math.max(1, tierValue(HATCH_ITEMS_PER_SLOT, tier.ordinal(), HATCH_PER_SLOT));
+    }
+
+    /** Millibuckets a fluid hatch of this grade holds. */
     public static int hatchFluidCapacity(MachineTier tier) {
-        return Math.max(0, tierValue(HATCH_FLUID_CAPACITY, tier.ordinal(), HATCH_FLUID));
+        return Math.max(1, tierValue(HATCH_FLUID_CAPACITY, tier.ordinal(), HATCH_FLUID));
     }
 
     private static @Nullable Number tierEntry(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier) {

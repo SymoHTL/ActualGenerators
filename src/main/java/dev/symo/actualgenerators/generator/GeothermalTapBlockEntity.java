@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import net.minecraft.core.SectionPos;
 import java.util.List;
@@ -7,7 +9,6 @@ import java.util.ArrayList;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
-import dev.symo.actualgenerators.machine.SidedFluidHandler;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
@@ -30,7 +31,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,11 +55,11 @@ import org.jetbrains.annotations.Nullable;
  * energy hatches, corium through fluid hatches, and a bucket on the controller takes a bucket's
  * worth.
  *
- * <p>As it works it leaves <b>Corium</b> behind, a millibucket for every configured FE, in a
- * tank of its own. Nothing puts anything in, and a full tank simply stops collecting.
+ * <p>As it works it leaves <b>Corium</b> behind, a millibucket for every configured FE, in the
+ * tanks of its fluid output hatches. Nothing puts anything in, and full hatches simply stop
+ * collecting.
  */
 public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
-    private static final String KEY_TANK = "Tank";
     private static final String KEY_FEE = "Fee";
 
     /** The plate is one block thick and the cap one more. */
@@ -67,29 +67,6 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** The smallest plate: one ring round the cap. */
     private static final int MIN_PLATE = 5;
 
-    /**
-     * The corium tank. Its capacity follows the plate and the config, so it is set fresh on every
-     * fill: {@code FluidTank.fill} reads the field, never {@code getCapacity()}.
-     */
-    private final FluidTank tank = new FluidTank(1) {
-        @Override
-        public int getCapacity() {
-            return tankCapacity();
-        }
-
-        @Override
-        public int fill(FluidStack resource, FluidAction action) {
-            setCapacity(tankCapacity());
-            return super.fill(resource, action);
-        }
-
-        @Override
-        protected void onContentsChanged() {
-            setChanged();
-        }
-    };
-    /** The tank as the hatches and the world see it: out, never in. */
-    private final IFluidHandler tankOut = new SidedFluidHandler(tank, IoMode.OUTPUT);
     /** Energy hatches hand this out: the buffer, one way. */
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
@@ -224,18 +201,18 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     }
 
     @Override
-    public @Nullable IItemHandler hatchItems() {
-        return null;
-    }
-
-    @Override
     public @Nullable IEnergyStorage hatchEnergy() {
         return hatchEnergy;
     }
 
+    /** FE and corium out, nothing in. */
     @Override
-    public @Nullable IFluidHandler hatchFluids() {
-        return tankOut;
+    public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
+        return switch (kind) {
+            case ENERGY, FLUID -> direction == HatchDirection.OUTPUT;
+            case REDSTONE -> true;
+            case ITEM -> false;
+        };
     }
 
     /** Every plate block is one more share, and the buffer and hatch rate follow it. */
@@ -366,7 +343,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return List.copyOf(found);
     }
 
-    /** A millibucket of corium for every configured FE made; what the tank cannot hold is lost. */
+    /** A millibucket of corium for every configured FE made, into the fluid output hatches; what they cannot hold is lost. */
     private void collectCorium(long made) {
         fee += made;
         long perMillibucket = Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_CORIUM_MB, 100_000));
@@ -375,7 +352,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         }
         int millibuckets = (int) Math.min(Integer.MAX_VALUE, fee / perMillibucket);
         fee %= perMillibucket;
-        tank.fill(new FluidStack(ModFluids.CORIUM.get(), millibuckets), IFluidHandler.FluidAction.EXECUTE);
+        outputTanks().fill(new FluidStack(ModFluids.CORIUM.get(), millibuckets), IFluidHandler.FluidAction.EXECUTE);
     }
 
     // ------------------------------------------------------------------ depth and pocket
@@ -411,21 +388,6 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return pocketCapacity;
     }
 
-    /** The tank grows with the plate, the configured capacity per plate block, plus what the fluid hatches lend. */
-    public int tankCapacity() {
-        long perBlock = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_TANK, 8_000);
-        return (int) Math.min(Integer.MAX_VALUE, perBlock * Math.max(1, plates()) + hatchFluidBonus());
-    }
-
-    public FluidStack corium() {
-        return tank.getFluid();
-    }
-
-    @Override
-    protected @Nullable IFluidHandler fluidTank() {
-        return tankOut;
-    }
-
     // ------------------------------------------------------------------ menu
 
     @Override
@@ -443,16 +405,12 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.put(KEY_TANK, tank.writeToNBT(registries, new CompoundTag()));
         tag.putLong(KEY_FEE, fee);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_TANK)) {
-            tank.readFromNBT(registries, tag.getCompound(KEY_TANK));
-        }
         fee = tag.getLong(KEY_FEE);
     }
 }

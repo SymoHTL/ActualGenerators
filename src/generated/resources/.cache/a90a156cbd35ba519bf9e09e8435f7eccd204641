@@ -1,5 +1,10 @@
-// 1.21.1	2026-09-01T20:37:43.4316466	Tags for minecraft:item mod id actualgenerators
-cf66d1c3a943fe129a5d724c7802230756debc33 data/c/tags/item/dusts.json
+// 1.21.1	2026-09-09T18:42:20.6285051	Tags for minecraft:item mod id actualgenerators
+0db42dad97fb93c4b7cb2aec7a24b15e385f5ac1 data/actualgenerators/tags/item/blast_fuel.json
+a862cc30ef8a4bcec7cba05ada8a4b834b9f8ea9 data/c/tags/item/dusts.json
+f8f899dc70b574029b7616196f4d7bbd312d44b1 data/c/tags/item/dusts/calcite.json
+1a2f9b488667444f7f1fb8ae3e470dc169bba82b data/c/tags/item/dusts/coal.json
 0ab7645c56a1e00322fd261cb26b0ab7bba4b558 data/c/tags/item/dusts/copper.json
 004fc341832590cdb5a42a5afe6e8b87ac6e1370 data/c/tags/item/dusts/gold.json
 b0d2c2a13ba7c500d937b8902c38f4f298127307 data/c/tags/item/dusts/iron.json
+01bb771f7c7ff38f724efccbe5e00c87a48b27b7 data/c/tags/item/ingots.json
+f0d60ea9d52cdcdb3892ae0838b2c0074eecf436 data/c/tags/item/ingots/steel.json

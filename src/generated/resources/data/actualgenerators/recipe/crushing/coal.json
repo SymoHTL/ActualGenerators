@@ -1,0 +1,10 @@
+{
+  "type": "actualgenerators:crushing",
+  "ingredient": {
+    "tag": "minecraft:coals"
+  },
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:coal_dust"
+  }
+}
