@@ -1,0 +1,93 @@
+---
+name: windows-and-ui
+description: "Machine windows: no diagnosis text, the click rules, text in menu-owned boxes measured by assertLinesFit, one button id per window, the JEI bay, the fixed render layers, the side panel, and the UI-is-not-lazy list"
+metadata:
+  type: project
+---
+
+# Windows and UI
+
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+
+- **No diagnosis text.** The per-guard "why it is not moving" readout (`LinkProblem`) was removed
+  at Symo's request ("completely remove the debug log shit"). The window states facts instead —
+  network name and size, reach (red "out of reach" on the network line), what the channel carries,
+  what the pad does on it — and the held tool shows the network in the world. Do not bring the
+  problem list back; make the facts visible where the player is looking.
+- **A left click does the thing; a right click is only ever the bigger step, the previous mode
+  or leaving**: arrows step 1 / 8 (shift or right) / 64 (ctrl), the redstone button walks back,
+  the network line leaves. Nothing else changes meaning with the button, and every number is
+  typeable (`AmountExpression`: 400k, 1.5M, 2B, 64*3, (2k+500)/2, 2s; Enter sets, Esc leaves).
+  The old "left toggles, right goes exclusive / cycles the role" scheme was "kinda confusing" and
+  went with the tab redesign. `LinkPortScreen.mouseClicked` maps clicks; a tooltip's last line
+  says what a click does.
+- **Text is drawn in a BOX, and the box is the menu's** (`MachineMenu.textLines()` ->
+  `TextLine(box, component)`, `readoutBox(line)`, `MachineLayout.readoutLine/belowSlots`): a
+  `drawString` at a hardcoded x is text no test can see, and every window's readout was running
+  onto the tank, the progress arrow and, on two machines, the item slots. The lines live in the
+  MENU, not the screen, so a dedicated server can measure them. `MachineScreen` draws a line that
+  does not fit at three quarters size and then cuts it short with an ellipsis, which is where a
+  translation half again as long lands. The boxes stop at whatever stands to the right --
+  tank, gauge, energy bar, the arrow in line 2's row, and any SLOT in that row -- and a window
+  with slots down its middle writes under them (`belowSlots`, two lines rather than three).
+  `assertLinesFit` measures every line of every window in EVERY language file the mod ships
+  (`MachineWindowText`, `TextWidth` -- a table of vanilla's advances, since a server has no font;
+  CJK counts as nine pixels), with numbers swapped for the widest a machine could ever show: nine
+  digits for a line with one number (FE reaches millions), five for a line with two (a pair is
+  always counts), three for one followed by a percent sign. A tank plus a gauge leaves about
+  fifteen characters, which is why the strings are as short as they are -- shorten the string,
+  never widen the box.
+- **A button id belongs to ONE window in the chain** (`MultiblockControllerMenu.
+  SUBCLASS_BUTTON_START` 600; the guard is `everyMenuButtonHasItsOwnId`, which reflects over every
+  `BUTTON_*` in every menu class the mod ships -- `MenuClasses` walks the package the way
+  `MachineWindowText` walks the language files): every button arrives at `clickMenuButton` as one
+  number and the most derived override runs first, so two constants with the same value means one
+  of them NEVER RUNS and says nothing. `TeslaArrayMenu.BUTTON_SEED` and the controller's
+  `BUTTON_BUILD` were both 600, so Build on an array seeded a storm the array could not seed and
+  looked broken ("i am pressing build and nothing is happening, no feedback no nothing", Symo
+  2026-09-08; the furnace's own gametest was green the whole time, because only the array had the
+  clash). A concrete window numbers its own buttons from `SUBCLASS_BUTTON_START`; the chassis
+  buttons in `MachineMenu` may be reused deliberately (the coupler's on/off IS the mode button)
+  and nothing else may be. Two hours went into the packet layer before the constants were read.
+- **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
+  `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LinkPortScreen`): JEI knows
+  only the rectangle it can read off `AbstractContainerScreen`, and lays its item list from
+  `guiLeft + xSize` rightwards -- exactly where `MachineLayout.BAY_WIDTH` puts the Build tab and
+  the pad's export and import tabs (at 1080p and auto GUI scale the window is 176 wide at x=152,
+  so the bay is 328..352 and JEI's first column lands on it). Anything drawn outside the window's
+  own rectangle declares itself.
+- **The layers are fixed and `MachineScreen.render` is FINAL**: background and chrome
+  (`renderBg`), slots and labels (vanilla), the side panel, the overlay (`renderOverlay`, where a
+  popover goes), tooltips. The overlay is drawn at `OVERLAY_Z` 300: vanilla raises slot items to
+  150 and their counts to 200, and every shadowed `drawString` puts its text 0.03 ABOVE the fill
+  it sits on, so a popover drawn at z 0 had the efficiency percentage showing through it (Symo,
+  2026-09-09: "make sure the layer rendering wont do that ever again"). A window never overrides
+  `render`; it draws in `renderBg`/`renderMachineExtras`/`renderOverlay`. The port's label
+  popover is lifted the same way.
+- **The side panel is a box and the bay tab sits UNDER it** (`MachineLayout.SIDE_PANEL` at
+  `WIDTH + 4, 8, 62 x 96`, `BUILD_TAB` at y 108): a hatch's window opens with the panel out, and
+  the Resize tab sat behind it while a hatch still opened the controller's window. The layout
+  test builds five hatch windows (`HatchMenu`: plain and netherite item input, gold item
+  output, fluid input, energy output) so the panel is in the check, and the JEI handler
+  reserves the panel while it is open (`MachineScreen.isSidePanelOpen`).
+- **UI is not a place to be lazy.** Cycling buttons (`next()` per click) are the cheapest control
+  to write and the worst to use:
+  - `Chrome.TEXT`/`MUTED` carry no alpha: fine for `drawString`, invisible with `fill`. OR in
+    `0xFF000000` before filling (the field arrows shipped invisible).
+  - Nothing with a sign cycles — priority has +/- and goes NEGATIVE.
+  - Nothing with more than ~4 states cycles — channels are a palette of sixteen tabs along the top
+    of the window (colour, kind glyph, this pad's role marker), never a cycling button.
+  - Steppers take modifiers: click ±1, shift or right-click ±8, ctrl ±64 (`Screen.hasShiftDown`,
+    `hasControlDown` — key mappings do not update while a screen is open).
+  - A window draws its OWN background from the job it does. The machine sheet has an energy meter
+    baked in; blitting it under a block with no energy shipped an energy meter on a pad.
+  - Everything drawn is a `MachineLayout.Box` in the menu's `chrome(page)` — text lines and
+    captions included, not just buttons. The priority readout that overlapped the tab button was
+    a `drawString` the test could not see.
+  - A window must fit 1080p at auto GUI scale, which is scale 4 = 270 logical pixels tall: keep
+    HEIGHT ≤ ~240. The pad window is 236: palette, one channel band, three kind tabs, one row of
+    switches and a 2×2 of numbers, and that is all that fits.
+  - Every slot says what it is: upgrade and filter slots draw a faded hint sprite, never a bare
+    square the player has to guess at.
+  - A window is designed from the job it does. Copying the machine window because it is there is
+    how a port ended up with machine chrome and no way to say "these but not those".

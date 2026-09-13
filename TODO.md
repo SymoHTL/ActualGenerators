@@ -17,13 +17,54 @@ number gets a design note and a go before it is built (CLAUDE.md, "Design before
   refiner turns into Corium, rather than Corium landing straight in the tap's tank.
 - **The Tesla Array needs a byproduct of another machine** that is not built yet, so the endgame
   sits behind the chain rather than behind a farm.
-- **Polymer**, the new item Polymer Decking is pressed from (Symo's go, 2026-09-09; candidate icons
-  in `art/mockups/candidates/polymer.png`). Which machine makes it is decided by the chain above; a
-  vanilla smelt is at most a stopgap so the array can be playtested in survival.
+- **Polymer**, the new item Polymer Decking is pressed from (Symo, 2026-09-09: the item is called
+  Polymer, icon C of `art/mockups/candidates/polymer.png`, a ring of eight Polymer round an empty
+  centre makes four decking). Which machine makes it is decided by the chain above, so it is built
+  with the chain, not before it.
+- **Order and length**: research first (`design/materials-research.md`, done), then the machines
+  and the progression (`design/progression.md`, calls answered), then builds, one design note
+  per machine, the basic Blast Furnace first (`design/blast-furnace.md`). Playthrough target:
+  near Mekanism's length, tens of hours.
+- **Crude Blast Furnace**: built 2026-09-09 to the go (3x3x3 to 3x4x3, strapped brick, no slots
+  in the controller, any coal, plain hatches cheap, no slag); untested in game. Next in the chain:
+  the EBF note (drawn at its three sizes), the Refinery, the Chemical Reactor, the ores.
+- **Every new multiblock takes several inputs** (two fluids, an item and a fluid); **the EBF is
+  one slider with three stops, two up and one to each side per stop**, drawn before built.
+- **Decided 2026-09-09**: sugar cane route with more steps; steel from 2 iron dust + 1 calcite
+  blend in a basic Blast Furnace, later an EBF with upgrades, both multiblocks, frames, casings
+  and hatches made from its steel in the crafting grid, never smelted (his in-game correction
+  the same night: "should not get crafted in the fucking blast furnace"); a magnet item; salt and saltwater; tungsten and aluminium, probably
+  nickel, lead and silver; the Annihilation Furnace takes water and steam turbine blocks; Corium
+  from a brine-only intermediate or renamed; tiers take two of the tier below plus a gate item.
 
 ## In game, not yet seen
 
+- Hatch windows (built 2026-09-11, 245 tests green, no client run): every item and fluid
+  hatch holds its own goods and opens its own window (Symo, 2026-09-09 night: "the hatches
+  item and fluid NEED to have their own UI"); the controller windows have no slots and no
+  tank any more; an energy hatch's window shows the structure's buffer and what the hatch
+  lends; the controller's name at the top of a hatch window opens the controller's window;
+  the tap's corium and the array's water now live in fluid hatches (a bucket on the hatch or
+  on the window's tank); new steel ingot and hammer textures (picks C and C off
+  `art/mockups/candidates/steel_hammer.png`); no redstone button on a hatch window (a hatch
+  has no redstone mode); an output hatch's slots give only, by hand or shift-click.
+- The Crude Blast Furnace: the brick wall and the strap when formed, the controller's glowing
+  tap hole, the window (no energy bar, flame beside the arrow), coal and dust through an input
+  hatch, steel out of an output hatch, the hologram refusing an energy hatch, the JEI page, the
+  guide page, the hammer.
+- Input and output hatches (built 2026-09-09 evening): the tinted openings and arrows on the
+  door at wall scale, the panel with one toggle (IN or OUT), the wrench crouch-click and its
+  action-bar line, the shapeless conversion, green frames only where the held hatch fits, auto
+  pull/push through a chest beside a furnace. Frame, casing, magnet and graded hatches back in
+  the crafting grid (from steel).
 - Slider reset on window close: unreproduced, the exact clicks are wanted.
+- The spark auto-profile: start and stop both reach the client log and the file appears; the one
+  open question is whether the logout hold (about 1.4 s while spark writes) feels long.
+- The performance pass (hatch-in-hand frames from an 8-block cache, a verdict per block state in
+  the hologram's read, baked red and amber marks, a baked storm slab): if hitches remain, read
+  the `actualgenerators_multiblock_preview` / `_storm` / `_link_overlay` slices on the Shift+F3
+  pie (gameRenderer > level) and `python tools/sparkreport.py` after the session.
+- Netherite trim muted on `art/mockups/candidates/hatch_tiers.png`.
 - Hatch grades in a wall (the tier ring on the door), the storm slab, the amber take-down marks in
   the resize hologram.
 

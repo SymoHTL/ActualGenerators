@@ -1,0 +1,89 @@
+---
+name: machine-framework
+description: "The chassis every machine shares: sides and auto flags, upgrades and tiers, one operation a tick, slot sizing and spills, bulk auto-transfer, and what shipped wrong on the way"
+metadata:
+  type: project
+---
+
+# The machine framework
+
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+
+- **Machine framework — every machine gets the same chassis**:
+  - Per-side auto input/output (push+pull, per-face config), redstone modes.
+  - **Face mode and auto flag are separate questions**: a face says what is *allowed* through it,
+    the per-kind auto push/pull flags (`SideConfig.autoPush/autoPull`, two toggles under the face
+    cross) say whether the machine goes looking. Auto-output off must leave the face open for a
+    pipe to pull from. Both travel in the config-card snapshot. **Both default OFF** — a placed
+    machine moves nothing on its own initiative until told to; its faces still let anything else
+    move things through them.
+  - Whole config copy/paste between machines via tool.
+  - **A full slot of ENERGY upgrades takes the throughput cap off entirely** (`MachineTuning.
+    transferRate` returns `Integer.MAX_VALUE` at `maxEnergyUpgrades`, now SIXTEEN; capacity per
+    upgrade halved to 0.5 so sixteen reach the buffer eight used to). Symo's ask, 2026-09-07:
+    the last upgrade is what a player fits when the FACE is the bottleneck, and no number is ever
+    the right answer to that. **Multiblock hatches are never throttled at all**
+    (`hatchEnergyRate` = `Integer.MAX_VALUE`, `SidedEnergyWrapper.unthrottled` going through
+    `generate`/`consume` rather than the rate-checked pair): the box is the grade, and a rate on
+    top of it is a limit the player cannot see and cannot upgrade away.
+  - 4 upgrade types: Energy (FE I/O + capacity), Speed (base speed up to ceiling),
+    Overclock (scales past ceiling), Stack (batch size — more items per operation).
+  - **Tiers are the block's own grade, not upgrades** (`MachineTier` NONE/IRON/GOLD/DIAMOND/
+    NETHERITE, `TierUpgradeItem`, one per block in `MachineBlockEntity.tierSlot`): speed × and
+    batch × at a FLAT FE per operation — the tier multiplies OUTSIDE the superlinear term
+    (`currentEnergyPerTick`), so FE/t rises linearly with it like batch, never like speed.
+    Mekanism's installer, Symo's ask. Netherite's "3 slots" is batch ×3: one op a tick, never a
+    second line. **The ladder tops out exactly at one operation a tick**: netherite is x12
+    speed, so with every speed and overclock upgrade (x9) a machine stands at 108 against a
+    hundred-tick recipe and saturates -- Mekanism's ultimate factory does one item a tick per
+    slot and ours does one operation a tick at a batch of 27 (Symo's ask, 2026-09-07). Ticks
+    are whole, so a tier that does not divide a recipe evenly overpays by up to one tick's FE,
+    and the flat-price gametest allows that much and no more. The crusher's base went 120 to
+    40 FE/t when the ladder went up, so the top of it still costs about a million FE/t --
+    Symo's stated ceiling -- for three times the throughput: 38k FE an item against Mekanism
+    ultimate's ~43k. Processing machines only (`acceptsTier()`, Crusher true; generators, Surge Bank,
+    Charger, Injector refuse). Crouch-use swaps a higher tier in and hands the old one back; lower
+    or equal is refused. Ladder recipe: four of the material round the rung below, iron round a
+    Machine Frame. Every number is a config list per tier (`ServerConfig.tierValue`).
+    **The buffer and the face rate follow the work** (`applyUpgrades`, `workFactor()` = maxBatch ×
+    tier speed, on top of the energy-upgrade factor): a machine drawing a hundred times the FE
+    holds the same seconds of it and can still be fed. Symo's ask; generators and storage blocks
+    batch one at no tier, so it costs them nothing.
+  - Overclock ramps while working, **persists across recipes**; decays ONLY when out of work or power.
+  - FE/t scales **superlinearly with speed/overclock** (Mekanism/MI-style) but **linearly with batch**.
+    ∴ batching = efficient path, overclock = expensive path; overclock still needed because batching
+    requires bulk input. Don't "fix" this asymmetry — it's the intended trade-off.
+- **Throughput scales by batch, never by more work per tick** (perf-critical):
+  - A machine resolves **at most ONE operation per tick**, always. `ticksForOperation` floors at 1.
+  - Past 1 op/tick, extra speed is wasted; only Stack upgrades raise throughput. Surface saturation
+    in GUIs (`isSpeedSaturated`) so players don't pay quadratic energy for nothing.
+  - NEVER loop N operations in a tick, and NEVER add parallel processing lines (Mekanism-factory
+    style): both multiply recipe lookups, capability lookups, slot scans and sync payload.
+    One batched op is O(1) regardless of batch size.
+  - Batch cap bounds worst-case per-tick cost per machine — keep it capped.
+  - **Slots hold `slotOperations` operations' worth (config, default 8), never less than a
+    stack** (`MachineItemHandler`, limit = `max(64, slotOperations × maxBatch × per-batch-item
+    count)`; the crusher sizes from its loaded recipes, result + 1 for the bonus). Two would cover
+    the rate; eight is so a fitted machine visibly holds more than a bare one (Symo: "netherite +
+    4 stack upgrades should also make input bigger"). An AE2 pattern provider pushes until insert refuses, so the slot
+    limit IS the feed rate, and a 64-slot capped a netherite machine at 64 a tick. Symo's call
+    over "3 slots": more slots move the ceiling, a bigger slot removes it. Vanilla's `ItemStack`
+    codec refuses count > 99 and `save` throws, so the handler writes the count beside the item
+    (the old shape still loads); `extractItem` is uncapped so an operation can take its whole
+    lot; counts ≥ 1000 draw short (`Chrome.compactCount`). Never add slots for throughput. **And nothing
+    oversized may leave through the world or a player's hand**: every spill goes through
+    `MachineBlockEntity.spill` (a stack at a time) and every machine slot is a
+    `MachineMenu.MachineSlot`, whose `remove` caps a click at one stack -- an item ENTITY is
+    saved through the same codec, so a broken crusher holding 564 iron dust made a world that
+    could not be written (found in game, `aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks`).
+  - Auto-transfer runs in bulk on an interval, and the interval must never become the real
+    throughput cap. Energy: a pass carries `rate * ticksSinceLastPass` (clamped to the interval),
+    so the configured FE/t is what a player actually gets, offered in ONE CAPABILITY CALL PER TICK
+    COVERED: every `receiveEnergy`/`extractEnergy` call is capped at its owner's per-tick rate,
+    so one call for ten ticks' worth moved a tenth of it (a 1k FE/t cell fed a 1k FE/t crusher
+    at 100 FE/t, "it only transfers every second"; the Surge Bank's 20k face hid it from the
+    test). Link energy sends make one call per tick of Delay for the same reason. Items: bring the pass forward when a
+    slot can no longer cover one more batch — output room `< maxBatch()`, or input count
+    `< maxBatch()`. A machine batching a stack a tick therefore gets a pass a tick (it has to);
+    an unupgraded one keeps to the interval. Item and energy neighbour lookups both go through
+    `BlockCapabilityCache`, so a per-tick pass stays cheap.

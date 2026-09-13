@@ -1,0 +1,29 @@
+---
+name: integrations
+description: "compat/<mod> integrations: soft dependencies only, GuideME as data, JEI, Jade providers and bars"
+metadata:
+  type: project
+---
+
+# Integrations
+
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+
+- Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime` in `build.gradle`, versions in
+  `gradle.properties`. Never a hard dependency: those classes are loaded by the other mod's own
+  plugin scan, so an absent mod means an unloaded class. JEI and Jade are in; EMI planned.
+  - GuideME is `localRuntime` only, never compiled against: the guide is data
+    (`assets/actualgenerators/guideme_guides/guide.json`, pages under
+    `guides/actualgenerators/guide/*.md`), and the guide book's recipe is datagen'd by id lookup
+    (`ModRecipeProvider.guide`) behind `ModLoadedCondition("guideme")`. Every feature gets a page;
+    a number in a window with no page explaining it is a gap (Symo: "make a detailed guide on
+    everything").
+  - Jade: expose the capability and let Jade's universal providers do the work — the FE bar is free
+    because machines expose `Capabilities.EnergyStorage`. Only write a provider for what Jade cannot
+    know (progress, the Crusher's calibration state).
+  - A readout Jade and a menu both want lives on the block entity, not in the menu
+    (`MachineBlockEntity.progressFraction()`); a tooltip must not re-derive what an arrow already knows.
+  - Jade shows the same bars the window does: the ramp on EVERY machine (generators included —
+    overclock or warm-up, same bar, different label) and the work bar where there is work. Draw them
+    with `IElementHelper.progress(...)`, not as text lines, and never re-derive a number client-side
+    that the server already computed.
