@@ -2,20 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": {
-      "tag": "c:ingots/copper"
-    },
-    "I": {
-      "tag": "c:ingots/iron"
-    },
-    "R": {
-      "tag": "c:dusts/redstone"
+    "S": {
+      "tag": "c:ingots/steel"
     }
   },
   "pattern": [
-    "ICI",
-    "CRC",
-    "ICI"
+    "SSS",
+    "S S",
+    "SSS"
   ],
   "result": {
     "count": 1,

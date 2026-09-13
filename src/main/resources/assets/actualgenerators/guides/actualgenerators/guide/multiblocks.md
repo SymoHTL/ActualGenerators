@@ -6,22 +6,37 @@ navigation:
 item_ids:
   - actualgenerators:machine_casing
   - actualgenerators:geothermal_casing
-  - actualgenerators:item_hatch
-  - actualgenerators:energy_hatch
   - actualgenerators:redstone_hatch
-  - actualgenerators:fluid_hatch
-  - actualgenerators:iron_item_hatch
-  - actualgenerators:iron_energy_hatch
-  - actualgenerators:iron_fluid_hatch
-  - actualgenerators:gold_item_hatch
-  - actualgenerators:gold_energy_hatch
-  - actualgenerators:gold_fluid_hatch
-  - actualgenerators:diamond_item_hatch
-  - actualgenerators:diamond_energy_hatch
-  - actualgenerators:diamond_fluid_hatch
-  - actualgenerators:netherite_item_hatch
-  - actualgenerators:netherite_energy_hatch
-  - actualgenerators:netherite_fluid_hatch
+  - actualgenerators:item_input_hatch
+  - actualgenerators:item_output_hatch
+  - actualgenerators:energy_input_hatch
+  - actualgenerators:energy_output_hatch
+  - actualgenerators:fluid_input_hatch
+  - actualgenerators:fluid_output_hatch
+  - actualgenerators:iron_item_input_hatch
+  - actualgenerators:iron_item_output_hatch
+  - actualgenerators:iron_energy_input_hatch
+  - actualgenerators:iron_energy_output_hatch
+  - actualgenerators:iron_fluid_input_hatch
+  - actualgenerators:iron_fluid_output_hatch
+  - actualgenerators:gold_item_input_hatch
+  - actualgenerators:gold_item_output_hatch
+  - actualgenerators:gold_energy_input_hatch
+  - actualgenerators:gold_energy_output_hatch
+  - actualgenerators:gold_fluid_input_hatch
+  - actualgenerators:gold_fluid_output_hatch
+  - actualgenerators:diamond_item_input_hatch
+  - actualgenerators:diamond_item_output_hatch
+  - actualgenerators:diamond_energy_input_hatch
+  - actualgenerators:diamond_energy_output_hatch
+  - actualgenerators:diamond_fluid_input_hatch
+  - actualgenerators:diamond_fluid_output_hatch
+  - actualgenerators:netherite_item_input_hatch
+  - actualgenerators:netherite_item_output_hatch
+  - actualgenerators:netherite_energy_input_hatch
+  - actualgenerators:netherite_energy_output_hatch
+  - actualgenerators:netherite_fluid_input_hatch
+  - actualgenerators:netherite_fluid_output_hatch
   - actualgenerators:annihilation_furnace
   - actualgenerators:polymer_decking
   - actualgenerators:tesla_coil
@@ -115,45 +130,59 @@ stays sealed.
 ## Hatches
 
 The controller's own faces move nothing. Everything in or out goes through a **hatch**: a casing
-with a door in it, set anywhere Machine Casing goes (the walls of a box, the cap of a tap).
-There are four, one per kind of thing, and a structure takes as many of each as you like.
+with a door in it, set anywhere the structure's shell goes (the walls of a box, the cap of a tap,
+the deck of an array). Item, energy and fluid hatches each come as an **input hatch** and an
+**output hatch**: the opening behind the glyph is blue with an arrow in for input, rust with an
+arrow out for output, so a wall of hatches reads from across the room, and one is crafted into
+the other in a crafting grid, grade and all. A structure takes as many of each as you like, but
+only the ones it has something for: an energy input hatch in a generator's wall, or a fluid hatch
+in a furnace's, is a foreign block, the hologram marks it red and the box will not form round it.
 
-A hatch is a machine face and is set up exactly like one. Click it and the controller's window
-opens with the side panel every machine has, showing the hatch's six faces relative to the way
-you placed it: click a face to set what may pass through it (input, output, both, nothing);
-faces that look into the structure are greyed out. The IN and OUT toggles under the cross say
-whether the structure pulls in through the input faces and pushes out through the output faces
-of its own accord. Every face wears a marker for what it lets through, blue for input, orange
-for output, both split along the diagonal, so you can read a wall of hatches from across the
-room. Placed, a hatch is open both ways on every face and moves nothing itself, so a hopper, a
-pipe or a Logic Port pad works it from outside. An item hatch pulling from a chest and an
-energy hatch pushing into a bank is a furnace running with no pipes at all. A hatch used on a
-casing, or on a hatch of another kind, takes its place and hands the old block back; hold one
-and every spot it may go is framed green.
+A hatch is a machine and is set up like one. Click it and its own window opens: an item hatch
+shows its slots, a fluid hatch its tank, an energy hatch the structure's buffer and what the
+hatch lends it, and every one the side panel every machine has, showing the hatch's six faces
+relative to the way you placed it; faces that look into the structure are greyed out. The
+controller's name at the top is a click away from the controller's window, and a hatch that is
+in no structure says so. A face is **open** or **off**,
+and its button flips it: open, a hopper, a pipe or a Logic Port pad works it from outside. Under
+the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
+on, the hatch moves things through its open faces itself, pulling in or pushing out on the
+structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
+open face wears a marker in the hatch's colour. Crouch-click
+the hatch with the **Wrench** and that toggle flips without opening anything. Placed, a hatch is
+open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
+energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
+old block back; hold one and every spot it may go is framed green.
 
 Hatches come in grades. An **Iron**, **Gold**, **Diamond** or **Netherite** hatch is the same
 door with more behind it: an energy hatch lends the structure's buffer FE (a netherite one eight
-billion), an item hatch lends every input slot room, a fluid hatch lends the tank millibuckets,
-and every hatch in the wall adds its share. A structure that makes more in a tick than it can
-hold wants graded energy hatches, and the biggest Tesla Array in a storm makes tens of millions.
+billion, and every energy hatch in the wall adds its share), an item hatch has more slots that
+hold more each (four of a stack on a plain one, twelve of 1,024 on netherite), a fluid hatch a
+bigger tank (eight buckets on a plain one, 1,024 on netherite). A structure that makes more in
+a tick than it can hold wants graded energy hatches, and the biggest Tesla Array in a storm
+makes tens of millions.
 Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
 tiers climb. What the buffer holds is the controller's and stays: take a graded hatch out, or take
 the whole structure down to rebuild it, and nothing is lost, the buffer only refuses more until
 it has been spent down.
 
-<BlockImage id="actualgenerators:item_hatch" scale="2" />
-<BlockImage id="actualgenerators:energy_hatch" scale="2" />
+<BlockImage id="actualgenerators:item_input_hatch" scale="2" />
+<BlockImage id="actualgenerators:item_output_hatch" scale="2" />
+<BlockImage id="actualgenerators:energy_output_hatch" scale="2" />
+<BlockImage id="actualgenerators:fluid_input_hatch" scale="2" />
 <BlockImage id="actualgenerators:redstone_hatch" scale="2" />
-<BlockImage id="actualgenerators:fluid_hatch" scale="2" />
 
-- **Item Hatch**: the controller's item slots, for a hopper, a pipe or a Logic Port pad.
-  Click it and the controller's window opens, wherever on the box you are.
-- **Energy Hatch**: the controller's FE buffer. On a generator it gives energy out and takes none.
-  Each hatch hands out up to the controller's rate, so more hatches drain a big box faster.
-  Click it and the controller's window opens too.
-- **Fluid Hatch**: the controller's tank, on the controllers that have one: the tap's corium
-  comes out through it, and nothing goes in. On a controller with no tank it is a hatch with
-  nothing behind it. Click it and the controller's window opens.
+- **Item Input Hatch** and **Item Output Hatch**: slots of their own, for a hand, a hopper, a
+  pipe or a Logic Port pad; the structure takes its charge out of every input hatch and puts
+  what it makes into any output hatch with room. A Crude Blast Furnace wants one of each.
+  Click either for its slots; an output hatch's only give, an input hatch's take and give.
+- **Energy Input Hatch** and **Energy Output Hatch**: the controller's FE buffer. A generator
+  takes only output hatches; each hands out up to the controller's rate, so more hatches drain a
+  big box faster. Input hatches are for the electric machines to come. Click one and its window
+  shows the buffer.
+- **Fluid Input Hatch** and **Fluid Output Hatch**: a tank of their own: the tap's corium lands
+  in its output hatches, the array's water is poured into its input hatches, with a bucket on
+  the hatch or on the tank in its window.
 - **Redstone Hatch**: a signal in, or a reading out. Click it for its own window, six rows:
   - **Control**: a signal reaching the hatch counts as a signal at the controller, for its
     redstone mode. Put the lever where you stand, not where the controller is.
@@ -167,10 +196,15 @@ it has been spent down.
   redstone hatch beside the controller is not read as a signal, so a lamp on the hatch cannot
   start the furnace that lit it.
 
-<RecipeFor id="actualgenerators:item_hatch" />
-<RecipeFor id="actualgenerators:energy_hatch" />
+<RecipeFor id="actualgenerators:item_input_hatch" />
+<RecipeFor id="actualgenerators:item_output_hatch" />
+<RecipeFor id="actualgenerators:energy_output_hatch" />
+<RecipeFor id="actualgenerators:fluid_input_hatch" />
 <RecipeFor id="actualgenerators:redstone_hatch" />
-<RecipeFor id="actualgenerators:fluid_hatch" />
+<RecipeFor id="actualgenerators:wrench" />
+
+The same items make both: the hopper above the door feeds in, the hopper below it draws out,
+the way a hopper does on a chest. Either becomes the other in a crafting grid on its own.
 
 A hatch holds nothing and ticks never. It answers for its controller while the box stands, and
 as an empty handler while it does not, so a pad or a pipe on a hatch never has to be reconnected.
@@ -203,18 +237,19 @@ bucket used on it takes one back. Corium placed on the floor stays; it does not 
 ### Efficiency
 
 Heat times load is the furnace's **efficiency**, and every item pays that share of its worth.
-Load is how the slots are managed: the furnace eats one batch at a time, one item per block of
-interior, and up to a batch held in the slots is no load at all. Stuff the slots past the batch
-and every item is paid less, in a straight line down to a quarter with all four slots full, so
+Load is how the input hatches are managed: the furnace eats one batch at a time, one item per
+block of interior, and up to a batch held in them is no load at all. Stuff them past the batch
+and every item is paid less, in a straight line down to a quarter with every slot of every
+input hatch full, so
 a furnace buried under a chest of cobblestone makes a quarter of what a furnace fed a batch at
-a time makes from the same cobblestone. Keep the slots at the batch and the rating is what you
+a time makes from the same cobblestone. Keep the hatches at the batch and the rating is what you
 get. The window shows heat, load and the efficiency bar, and Jade shows the efficiency on the
 controller.
 
 ### Rate
 
 An operation takes ten ticks whatever its size and eats one item per block of interior, mixed
-freely across the four slots. The items are gone the moment it starts and the FE for the whole
+freely across every input hatch. The items are gone the moment it starts and the FE for the whole
 lot is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
 nothing is paid twice. A full buffer pauses the payment rather than losing it. At full
 efficiency a 3×7×3 fed cobblestone makes 12,500 FE/t; a 5×7×5, 112,500; a 7×15×7, 812,500.

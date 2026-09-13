@@ -44,6 +44,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ENERGY_Y = MachineLayout.ENERGY_FILL.y();
     private static final int ENERGY_WIDTH = MachineLayout.ENERGY_FILL.width();
     private static final int ENERGY_HEIGHT = MachineLayout.ENERGY_FILL.height();
+    /** The window sheet's ground colour, for painting over a baked-in piece a window does not use. */
+    private static final int GUI_BACKGROUND = 0xFFC6C6C6;
     private static final int ENERGY_SPRITE_U = 176;
     private static final int ENERGY_SPRITE_V = 16;
 
@@ -198,6 +200,11 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(texture(), leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        if (!menu.hasEnergyBar()) {
+            // The meter's frame is baked into the sheet; a machine with no energy paints over it.
+            graphics.fill(leftPos + ENERGY_X - 1, topPos + ENERGY_Y - 1,
+                    leftPos + ENERGY_X + ENERGY_WIDTH + 1, topPos + ENERGY_Y + ENERGY_HEIGHT + 1, GUI_BACKGROUND);
+        }
 
         renderSlotFrames(graphics);
         renderEnergyBar(graphics);
@@ -213,8 +220,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         renderReadoutLines(graphics);
         renderMachineExtras(graphics);
 
-        drawButton(graphics, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y,
-                redstoneColour(), mouseX, mouseY);
+        if (menu.hasRedstoneButton()) {
+            drawButton(graphics, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y,
+                    redstoneColour(), mouseX, mouseY);
+        }
         if (menu.hasSideConfig()) {
             drawButton(graphics, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y,
                     sideConfigOpen ? 0xFF6FA8DC : 0xFF8B8B8B, mouseX, mouseY);
@@ -275,14 +284,16 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             graphics.renderTooltip(font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
             graphics.renderTooltip(font, tierTooltip(), mouseX, mouseY);
-        } else if (isOver(mouseX, mouseY, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
+        } else if (menu.hasEnergyBar()
+                && isOver(mouseX, mouseY, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
             graphics.renderTooltip(font, energyTooltip(), mouseX, mouseY);
         } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
             graphics.renderTooltip(font, tankTooltip(), mouseX, mouseY);
         } else if (menu.hasRamp()
                 && isOver(mouseX, mouseY, leftPos + OVERCLOCK_X, topPos + OVERCLOCK_Y, OVERCLOCK_WIDTH, OVERCLOCK_HEIGHT)) {
             graphics.renderTooltip(font, rampTooltip(), mouseX, mouseY);
-        } else if (isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
+        } else if (menu.hasRedstoneButton()
+                && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             graphics.renderTooltip(font, List.of(
                             Component.translatable("gui.actualgenerators.redstone",
                                     Component.translatable(redstoneKey())).getVisualOrderText()),
@@ -613,7 +624,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     private void renderEnergyBar(GuiGraphics graphics) {
         long capacity = menu.energyCapacity();
-        if (capacity <= 0) {
+        if (!menu.hasEnergyBar() || capacity <= 0) {
             return;
         }
         int filled = (int) (ENERGY_HEIGHT * Math.clamp(menu.energyStored() / (double) capacity, 0.0, 1.0));
@@ -742,6 +753,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     private void renderAutoToggles(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
         for (boolean push : new boolean[]{false, true}) {
+            if (!menu.showsAutoToggle(push)) {
+                continue;
+            }
             int buttonX = autoLeft(x, push);
             int buttonY = y + AUTO_Y;
             boolean on = menu.autoEnabled(selectedKind(), push);
@@ -849,7 +863,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
+        if (menu.hasRedstoneButton()
+                && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             pressButton(MachineMenu.BUTTON_CYCLE_REDSTONE);
             return true;
         }
@@ -904,7 +919,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
 
         for (boolean push : new boolean[]{false, true}) {
-            if (isOver(mouseX, mouseY, autoLeft(x, push), y + AUTO_Y, AUTO_WIDTH, AUTO_HEIGHT)) {
+            if (menu.showsAutoToggle(push) && isOver(mouseX, mouseY, autoLeft(x, push), y + AUTO_Y, AUTO_WIDTH, AUTO_HEIGHT)) {
                 pressButton(MachineMenu.BUTTON_AUTO_START + selectedKind().ordinal() * 2 + (push ? 1 : 0));
                 return true;
             }

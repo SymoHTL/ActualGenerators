@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "bottom": "actualgenerators:block/refractory_bricks",
+    "front": "actualgenerators:block/crude_blast_furnace_front",
+    "side": "actualgenerators:block/refractory_bricks",
+    "top": "actualgenerators:block/refractory_bricks"
+  }
+}

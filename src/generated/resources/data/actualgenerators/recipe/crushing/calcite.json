@@ -1,0 +1,10 @@
+{
+  "type": "actualgenerators:crushing",
+  "ingredient": {
+    "item": "minecraft:calcite"
+  },
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:calcite_dust"
+  }
+}

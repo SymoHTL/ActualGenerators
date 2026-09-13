@@ -14,7 +14,7 @@
         {pos: [2, 0, 6], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [2, 0, 7], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [3, 0, 1], state: "actualgenerators:polymer_decking{formed:true}"},
-        {pos: [3, 0, 1], state: "actualgenerators:energy_hatch{facing:north,formed:true}"},
+        {pos: [3, 0, 1], state: "actualgenerators:energy_output_hatch{facing:north,formed:true}"},
         {pos: [3, 0, 2], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [3, 0, 3], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [3, 0, 4], state: "actualgenerators:polymer_decking{formed:true}"},
@@ -30,7 +30,7 @@
         {pos: [4, 0, 6], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [4, 0, 7], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [5, 0, 1], state: "actualgenerators:polymer_decking{formed:true}"},
-        {pos: [5, 0, 1], state: "actualgenerators:fluid_hatch{facing:north,formed:true}"},
+        {pos: [5, 0, 1], state: "actualgenerators:fluid_input_hatch{facing:north,formed:true}"},
         {pos: [5, 0, 2], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [5, 0, 3], state: "actualgenerators:polymer_decking{formed:true}"},
         {pos: [5, 0, 4], state: "actualgenerators:polymer_decking{formed:true}"},
@@ -132,7 +132,7 @@
         "minecraft:copper_block",
         "actualgenerators:capacitance_cage{formed:true}",
         "actualgenerators:tesla_array{facing:north,formed:true}",
-        "actualgenerators:energy_hatch{facing:north,formed:true}",
-        "actualgenerators:fluid_hatch{facing:north,formed:true}"
+        "actualgenerators:energy_output_hatch{facing:north,formed:true}",
+        "actualgenerators:fluid_input_hatch{facing:north,formed:true}"
     ]
 }

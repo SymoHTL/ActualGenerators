@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.compat.jade;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -72,7 +75,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-        if (!(accessor.getBlockEntity() instanceof MachineBlockEntity machine)) {
+        // A hatch is a machine too, with a provider of its own; nothing here is about it.
+        if (!(accessor.getBlockEntity() instanceof MachineBlockEntity machine) || machine instanceof HatchBlockEntity) {
             return;
         }
 
@@ -105,7 +109,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             data.putBoolean(KEY_FORMED, controller.isFormed());
             if (controller.structure() != null) {
                 data.putString(KEY_STRUCTURE, controller.structure().describe());
-                if (controller.hatchItems() != null) {
+                if (controller.acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT)) {
                     data.putInt(KEY_BATCH, controller.maxBatch());
                 }
                 if (controller instanceof AnnihilationFurnaceBlockEntity furnace) {

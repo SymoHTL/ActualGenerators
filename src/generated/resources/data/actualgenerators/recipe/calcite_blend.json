@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:dusts/coal"
+    },
+    {
+      "tag": "c:dusts/calcite"
+    }
+  ],
+  "result": {
+    "count": 8,
+    "id": "actualgenerators:calcite_blend"
+  }
+}

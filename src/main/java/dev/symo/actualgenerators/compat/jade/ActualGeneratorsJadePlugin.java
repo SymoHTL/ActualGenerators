@@ -29,8 +29,8 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(MachineStatusProvider.INSTANCE, MachineBlockEntity.class);
         registration.registerBlockDataProvider(HatchStatusProvider.INSTANCE, HatchBlockEntity.class);
         registration.registerBlockDataProvider(LinkPortStatusProvider.INSTANCE, LinkPortBlockEntity.class);
+        // Hatches are machines now, so the one registration covers them; a second would draw the bar twice.
         registration.registerEnergyStorage(MachineEnergyView.INSTANCE, MachineBlockEntity.class);
-        registration.registerEnergyStorage(MachineEnergyView.INSTANCE, HatchBlockEntity.class);
     }
 
     @Override

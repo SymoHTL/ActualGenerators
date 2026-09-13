@@ -76,3 +76,9 @@ Columns: 5
 196 152  36	Gold 3
 232 196  76	Gold 4
 250 232 150	Gold 5
+# --- Refractory: fire brick, the furnaces' shells ---
+ 88  58  34	Refractory 1
+140  98  58	Refractory 2
+188 146  96	Refractory 3
+216 182 134	Refractory 4
+238 214 176	Refractory 5

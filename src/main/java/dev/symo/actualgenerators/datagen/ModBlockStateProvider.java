@@ -92,13 +92,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
         // Four detail tiles, the casing's own trick: a deck is thousands of blocks and one
         // motif repeated that many times reads as a grid.
         casing(ModBlocks.POLYMER_DECKING.get(), "polymer_decking", "polymer_decking", 4);
+        // Fire brick: the loose block a plain bond, the formed wall strapped with iron.
+        casing(ModBlocks.REFRACTORY_BRICKS.get(), "refractory_bricks", "refractory_bricks", 0);
         // A hatch stands in a casing wall or in the array's deck, and is rimmed with whichever.
-        casing(ModBlocks.ITEM_HATCH.get(), "item_hatch", "machine_casing", 0, "polymer_decking");
-        casing(ModBlocks.ENERGY_HATCH.get(), "energy_hatch", "machine_casing", 0, "polymer_decking");
-        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", 0, "polymer_decking");
-        casing(ModBlocks.FLUID_HATCH.get(), "fluid_hatch", "machine_casing", 0, "polymer_decking");
-        for (var hatch : ModBlocks.gradedHatches()) {
-            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", 0, "polymer_decking");
+        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", 0, "polymer_decking", "refractory_bricks");
+        for (var hatch : ModBlocks.allHatches()) {
+            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", 0, "polymer_decking", "refractory_bricks");
         }
 
         ModelFile tapIdle = models().orientableWithBottom(
@@ -116,6 +115,14 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/machine_casing"),
                 modLoc("block/machine_casing"));
         controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed", "machine_casing", 0);
+
+        ModelFile crudeIdle = models().orientableWithBottom(
+                "crude_blast_furnace",
+                modLoc("block/refractory_bricks"),
+                modLoc("block/crude_blast_furnace_front"),
+                modLoc("block/refractory_bricks"),
+                modLoc("block/refractory_bricks"));
+        controller(ModBlocks.CRUDE_BLAST_FURNACE.get(), "crude_blast_furnace", crudeIdle, "crude_blast_furnace_front_formed", "refractory_bricks", 0);
 
         column(ModBlocks.TESLA_COIL.get(), "tesla_coil");
         // A ring seen from above or below is its mesh, not its rails.

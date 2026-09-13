@@ -249,6 +249,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
+     * True when this machine's window draws the energy bar on the right.
+     *
+     * <p>False for the one machine with no energy in it at all, the Crude Blast Furnace: the
+     * meter is baked into the window sheet, so the screen covers it, and the tooltip goes with it.
+     */
+    public boolean hasEnergyBar() {
+        return true;
+    }
+
+    /**
      * True when this machine's window draws the tall gauge on the right.
      *
      * <p>It lives on the menu rather than the screen so that the layout test, which cannot load a
@@ -266,6 +276,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      */
     public boolean hasModeButton() {
         return false;
+    }
+
+    /**
+     */
+    public boolean hasRedstoneButton() {
+        return true;
     }
 
     /**
@@ -437,6 +453,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return (data.get(DATA_AUTO) & (1 << (kind.ordinal() * 2 + (push ? 1 : 0)))) != 0;
     }
 
+    /** Whether the panel shows this toggle under the cross: a machine both, a hatch only the one its direction can use. */
+    public boolean showsAutoToggle(boolean push) {
+        return true;
+    }
+
     // ------------------------------------------------------------------ upgrade readouts
 
     /**
@@ -475,6 +496,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CYCLE_REDSTONE) {
+            if (!hasRedstoneButton()) {
+                return false;
+            }
             machine.setRedstoneMode(machine.redstoneMode().next());
             return true;
         }

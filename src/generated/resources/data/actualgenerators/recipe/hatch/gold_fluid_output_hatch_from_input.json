@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "actualgenerators:gold_fluid_input_hatch"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:gold_fluid_output_hatch"
+  }
+}

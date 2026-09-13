@@ -40,6 +40,18 @@ final class MultiblockRigs {
                          int height,
                          int depth,
                          Predicate<BlockPos> place) {
+        buildBox(helper, corner, controllerBlock, ModBlocks.MACHINE_CASING.get(), width, height, depth, place);
+    }
+
+    /** The same box of another shell block: the blast furnace's is refractory brick. */
+    static void buildBox(GameTestHelper helper,
+                         BlockPos corner,
+                         Block controllerBlock,
+                         Block shellBlock,
+                         int width,
+                         int height,
+                         int depth,
+                         Predicate<BlockPos> place) {
         BlockPos controller = controllerPos(corner, width);
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -54,7 +66,7 @@ final class MultiblockRigs {
                         helper.setBlock(pos, controllerBlock.defaultBlockState()
                                 .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     } else {
-                        helper.setBlock(pos, ModBlocks.MACHINE_CASING.get());
+                        helper.setBlock(pos, shellBlock);
                     }
                 }
             }

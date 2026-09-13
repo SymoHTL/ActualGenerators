@@ -17,15 +17,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.List;
 
 /**
  * The Tesla Array's window: nothing goes in it, so the middle is the array's own readout — how
  * much coil stands and how much of it sees the sky, how high it reaches and what the weather over
- * it is worth. The tank beside the gauge is the water the cloud seeding spends.
+ * it is worth. The water the cloud seeding spends waits in the fluid input hatches.
  *
  * <p>Two buttons sit in the bottom row once the array stands: the seeding itself, and whether it
  * also fires on its own or on a redstone signal. Before it stands, the preview row every
@@ -37,17 +35,15 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     public static final int DATA_WEATHER_PERMILLE = MULTIBLOCK_DATA_SIZE + 2;
     public static final int DATA_WATER_LO = MULTIBLOCK_DATA_SIZE + 3;
     public static final int DATA_WATER_HI = MULTIBLOCK_DATA_SIZE + 4;
-    public static final int DATA_TANK_LO = MULTIBLOCK_DATA_SIZE + 5;
-    public static final int DATA_TANK_HI = MULTIBLOCK_DATA_SIZE + 6;
     /** Ticks left on the seeding cooldown, in twentieths of a second so a long one still fits an int. */
-    public static final int DATA_SEED_COOLDOWN = MULTIBLOCK_DATA_SIZE + 7;
+    public static final int DATA_SEED_COOLDOWN = MULTIBLOCK_DATA_SIZE + 5;
     /** Bit 0: everything a seeding needs is there. Bits 1 and up: the mode. */
-    public static final int DATA_SEED_FLAGS = MULTIBLOCK_DATA_SIZE + 8;
+    public static final int DATA_SEED_FLAGS = MULTIBLOCK_DATA_SIZE + 6;
     /** Sky and weather together: what the gauge shows and a reporting hatch reports. */
-    public static final int DATA_EFFICIENCY_PERMILLE = MULTIBLOCK_DATA_SIZE + 9;
+    public static final int DATA_EFFICIENCY_PERMILLE = MULTIBLOCK_DATA_SIZE + 7;
     /** Ticks left on this field's own storm; zero when there is none. */
-    public static final int DATA_STORM_LEFT = MULTIBLOCK_DATA_SIZE + 10;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 11;
+    public static final int DATA_STORM_LEFT = MULTIBLOCK_DATA_SIZE + 8;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 9;
 
     /** Seeds a storm now. */
     public static final int BUTTON_SEED = SUBCLASS_BUTTON_START;
@@ -70,7 +66,6 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     public TeslaArrayMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
                 new SimpleContainerData(DATA_SIZE));
-        withHatch(readHatch(playerInventory, extraData));
     }
 
     private TeslaArrayMenu(int containerId,
@@ -99,11 +94,6 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     @Override
     public boolean hasGauge() {
-        return true;
-    }
-
-    @Override
-    public boolean hasTank() {
         return true;
     }
 
@@ -136,21 +126,9 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         return data.get(DATA_WEATHER_PERMILLE);
     }
 
-    /** Millibuckets of water in the tank. */
+    /** Millibuckets of water in the fluid input hatches. */
     public int water() {
         return wide(DATA_WATER_LO);
-    }
-
-    @Override
-    public int tankCapacity() {
-        return wide(DATA_TANK_LO);
-    }
-
-    /** The water as a stack, for drawing, from the synced amount rather than the client's stale copy. */
-    @Override
-    public FluidStack tankFluid() {
-        int amount = water();
-        return amount <= 0 ? FluidStack.EMPTY : new FluidStack(Fluids.WATER, amount);
     }
 
     /** Ticks left on the storm over this field; zero when there is none. */
@@ -227,10 +205,8 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
                 case DATA_COILS -> machine.coils();
                 case DATA_COILS_SKY -> machine.coilsWithSky();
                 case DATA_WEATHER_PERMILLE -> (int) Math.round(machine.weatherFactor() * PERMILLE);
-                case DATA_WATER_LO -> low(machine.storedWater().getAmount());
-                case DATA_WATER_HI -> high(machine.storedWater().getAmount());
-                case DATA_TANK_LO -> low(machine.tankCapacity());
-                case DATA_TANK_HI -> high(machine.tankCapacity());
+                case DATA_WATER_LO -> low(machine.waterHeld());
+                case DATA_WATER_HI -> high(machine.waterHeld());
                 case DATA_SEED_COOLDOWN -> (int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft());
                 case DATA_SEED_FLAGS -> (machine.canSeed() ? 1 : 0) | (machine.seedMode().ordinal() << 1);
                 case DATA_EFFICIENCY_PERMILLE -> machine.efficiencyPermille();

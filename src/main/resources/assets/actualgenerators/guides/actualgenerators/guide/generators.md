@@ -127,7 +127,7 @@ top of it, and the tap in the middle of one of the cap's sides, facing out.
 
 The plate is the bore. Every plate block is one more share of the rating, 300 FE/t each by
 default, so the smallest tap, 5×5, makes 7,500 FE/t at full depth and a 15×15 makes 67,500; the
-buffer, the hatch rate and the corium tank grow with it, and so does the draw on the pocket.
+buffer and the hatch rate grow with it, and so does the draw on the pocket.
 Depth is measured at the plate, so dig: a plate laid on bedrock earns the whole rating. Nothing
 is made before the plate and the cap stand. No upgrades and no tier; a warm-up ramp, like every
 generator paid by the world. Energy leaves through **Energy Hatches** and corium through
@@ -136,11 +136,12 @@ generator paid by the world. Energy leaves through **Energy Hatches** and corium
 The window's eye and steppers preview the plate before the first casing; once it stands, the
 gauge shows the pocket, the lines the pocket, the plate with its depth, and the output.
 
-As it works it leaves **Corium** behind, a millibucket for every hundred thousand FE, in a tank of
-its own beside the gauge, 8,000 mB per plate block. A bucket used on the controller takes
-a bucket's worth out, and so does a bucket, or any fluid container, clicked on the tank in the
-window; a Fluid Hatch is the door for a pad or a pipe. Nothing puts anything in, and a full
-tank stops collecting. Corium is the heat the [Annihilation Furnace](multiblocks.md) runs on.
+As it works it leaves **Corium** behind, a millibucket for every hundred thousand FE, in the
+tanks of its **Fluid Output Hatches**: a plain hatch holds eight buckets, a netherite one over
+a thousand, and more hatches hold more. A bucket used on the hatch takes a bucket's worth out,
+and so does a bucket, or any fluid container, clicked on the tank in the hatch's window; the
+hatch's faces are the door for a pad or a pipe. Nothing puts anything in, and full tanks stop
+collecting. Corium is the heat the [Annihilation Furnace](multiblocks.md) runs on.
 It behaves like lava in the world, burns like it, and never makes new source blocks, so what
 you pour is what you have.
 
@@ -192,11 +193,13 @@ and the array warms up to its rating like every generator paid by the world.
 
 ### Cloud seeding
 
-The array can make its own weather. Fill its tank with water — through a fluid hatch, a bucket
-on the controller, or a container on the window's tank — and press the bolt in its window: 64
-buckets and ten million FE out of the buffer put a storm over the array for twenty minutes. It
-is held off for forty afterwards, so a seeded array runs at twenty times its rating half the
-time — which is the whole reason to build the tank. Seeding needs a size 2 array or bigger:
+The array can make its own weather. Set **Fluid Input Hatches** into its deck and fill them
+with water — a bucket on the hatch, a container on the tank in its window, or a pad or a pipe
+on its face; a plain hatch holds eight buckets, so a seeding wants a graded one or several —
+and press the bolt in the controller's window: 64 buckets and ten million FE out of the buffer
+put a storm over the array for twenty minutes. It is held off for forty afterwards, so a seeded
+array runs at twenty times its rating half the time — which is the whole reason to fill the
+hatches. Seeding needs a size 2 array or bigger:
 anything smaller cannot hold the FE one costs.
 
 **The storm is local.** It stands over the field and two chunks past its edge, and the world's

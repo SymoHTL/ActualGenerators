@@ -35,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public class ModGuideStructureProvider implements DataProvider {
     public static final String ANNIHILATION_FURNACE = "annihilation_furnace";
+    public static final String CRUDE_BLAST_FURNACE = "crude_blast_furnace";
     public static final String GEOTHERMAL_TAP = "geothermal_tap";
     public static final String TESLA_ARRAY = "tesla_array";
 
@@ -49,9 +50,29 @@ public class ModGuideStructureProvider implements DataProvider {
     public CompletableFuture<?> run(CachedOutput output) {
         return CompletableFuture.runAsync(() -> {
             write(output, ANNIHILATION_FURNACE, furnace());
+            write(output, CRUDE_BLAST_FURNACE, crude());
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
         });
+    }
+
+    /** A 3×4×3 of refractory bricks, an item hatch in each side wall and a redstone hatch behind. */
+    private static Structure crude() {
+        Structure box = new Structure(3, 4, 3);
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 3; z++) {
+                    if (x == 0 || y == 0 || z == 0 || x == 2 || y == 3 || z == 2) {
+                        box.put(x, y, z, formed(ModBlocks.REFRACTORY_BRICKS.get()));
+                    }
+                }
+            }
+        }
+        box.put(1, 0, 0, controller(ModBlocks.CRUDE_BLAST_FURNACE.get()));
+        box.put(0, 1, 1, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
+        box.put(2, 1, 1, formed(ModBlocks.ITEM_OUTPUT_HATCH.get()));
+        box.put(1, 1, 2, formed(ModBlocks.REDSTONE_HATCH.get()));
+        return box;
     }
 
     /** A 3×7×3 furnace on a bucket of corium, an item hatch left, an energy hatch right, a redstone hatch behind. */
@@ -68,8 +89,8 @@ public class ModGuideStructureProvider implements DataProvider {
         }
         box.put(1, 0, 0, controller(ModBlocks.ANNIHILATION_FURNACE.get()));
         box.put(1, 1, 1, ModBlocks.CORIUM.get().defaultBlockState());
-        box.put(0, 3, 1, formed(ModBlocks.ITEM_HATCH.get()));
-        box.put(2, 3, 1, formed(ModBlocks.ENERGY_HATCH.get()));
+        box.put(0, 3, 1, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
+        box.put(2, 3, 1, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
         box.put(1, 3, 2, formed(ModBlocks.REDSTONE_HATCH.get()));
         return box;
     }
@@ -88,8 +109,8 @@ public class ModGuideStructureProvider implements DataProvider {
             }
         }
         plate.put(2, 1, 1, controller(ModBlocks.GEOTHERMAL_TAP.get()));
-        plate.put(1, 1, 2, formed(ModBlocks.FLUID_HATCH.get()));
-        plate.put(3, 1, 2, formed(ModBlocks.ENERGY_HATCH.get()));
+        plate.put(1, 1, 2, formed(ModBlocks.FLUID_OUTPUT_HATCH.get()));
+        plate.put(3, 1, 2, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
         return plate;
     }
 
@@ -121,8 +142,8 @@ public class ModGuideStructureProvider implements DataProvider {
         // The controller stands in the flat wall nearest the reader, facing out of it.
         int front = radius - layout.apothem();
         field.put(radius, 0, front, controller(ModBlocks.TESLA_ARRAY.get()));
-        field.put(radius - 1, 0, front, formed(ModBlocks.ENERGY_HATCH.get()));
-        field.put(radius + 1, 0, front, formed(ModBlocks.FLUID_HATCH.get()));
+        field.put(radius - 1, 0, front, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
+        field.put(radius + 1, 0, front, formed(ModBlocks.FLUID_INPUT_HATCH.get()));
         return field;
     }
 

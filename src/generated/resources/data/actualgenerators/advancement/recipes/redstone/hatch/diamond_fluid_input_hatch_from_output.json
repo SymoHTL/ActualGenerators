@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_hatch": {
+      "conditions": {
+        "items": [
+          {
+            "items": "actualgenerators:diamond_fluid_output_hatch"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "actualgenerators:hatch/diamond_fluid_input_hatch_from_output"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_hatch"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "actualgenerators:hatch/diamond_fluid_input_hatch_from_output"
+    ]
+  }
+}
