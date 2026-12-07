@@ -8,13 +8,13 @@
     "G": {
       "tag": "c:glass_blocks"
     },
-    "I": {
-      "tag": "c:ingots/iron"
+    "M": {
+      "item": "actualgenerators:magnet"
     }
   },
   "pattern": [
     " G ",
-    "IFI",
+    "MFM",
     " G "
   ],
   "result": {

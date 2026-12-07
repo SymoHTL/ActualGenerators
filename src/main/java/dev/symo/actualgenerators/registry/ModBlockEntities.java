@@ -1,6 +1,10 @@
 package dev.symo.actualgenerators.registry;
 
+import java.util.stream.Stream;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
@@ -85,12 +89,19 @@ public final class ModBlockEntities {
             ANNIHILATION_FURNACE = registerMachine(
                     "annihilation_furnace", AnnihilationFurnaceBlockEntity::new, ModBlocks.ANNIHILATION_FURNACE);
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrudeBlastFurnaceBlockEntity>>
+            CRUDE_BLAST_FURNACE = registerMachine(
+                    "crude_blast_furnace", CrudeBlastFurnaceBlockEntity::new, ModBlocks.CRUDE_BLAST_FURNACE);
+
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>
+            TESLA_ARRAY = registerMachine("tesla_array", TeslaArrayBlockEntity::new, ModBlocks.TESLA_ARRAY);
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HatchBlockEntity>> HATCH =
             BLOCK_ENTITIES.register("hatch",
                     () -> BlockEntityType.Builder.of(HatchBlockEntity::new,
-                            ModBlocks.ITEM_HATCH.get(), ModBlocks.ENERGY_HATCH.get(), ModBlocks.REDSTONE_HATCH.get(),
-                            ModBlocks.FLUID_HATCH.get())
+                            Stream.concat(Stream.of(ModBlocks.REDSTONE_HATCH), ModBlocks.allHatches().stream())
+                                    .map(DeferredBlock::get).toArray(Block[]::new))
                             .build(null));
 
     /**
@@ -128,11 +139,9 @@ public final class ModBlockEntities {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, LOGIC_PORT.get(), LinkPortBlockEntity::passthrough);
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LOGIC_PORT.get(), LinkPortBlockEntity::passthrough);
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, LOGIC_PORT.get(), LinkPortBlockEntity::passthrough);
-        // A hatch is a proxy for its controller: present whatever the structure is doing, empty
-        // until it is formed, so nothing ever has to be invalidated.
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, HATCH.get(), HatchBlockEntity::items);
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, HATCH.get(), HatchBlockEntity::energy);
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, HATCH.get(), HatchBlockEntity::fluids);
+        // A hatch is a machine: its own slots or tank through its faces, or for an energy hatch a
+        // proxy for its controller's buffer that is right whether the box stands or not.
+        registerMachineCapabilities(event, HATCH.get());
     }
 
     private static <T extends MachineBlockEntity> void registerMachineCapabilities(RegisterCapabilitiesEvent event,

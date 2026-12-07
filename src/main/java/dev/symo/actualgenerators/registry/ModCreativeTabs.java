@@ -30,12 +30,18 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SPAWNER_SIPHON.get());
                         output.accept(ModItems.ENCHANTMENT_COMBUSTOR.get());
                         output.accept(ModItems.ANNIHILATION_FURNACE.get());
+                        output.accept(ModItems.CRUDE_BLAST_FURNACE.get());
+                        output.accept(ModItems.REFRACTORY_BRICKS.get());
+                        output.accept(ModItems.TESLA_ARRAY.get());
                         output.accept(ModItems.MACHINE_CASING.get());
+                        output.accept(ModItems.POLYMER_DECKING.get());
+                        output.accept(ModItems.TESLA_COIL.get());
+                        output.accept(ModItems.CAPACITANCE_CAGE.get());
                         output.accept(ModItems.GEOTHERMAL_CASING.get());
-                        output.accept(ModItems.ITEM_HATCH.get());
-                        output.accept(ModItems.ENERGY_HATCH.get());
                         output.accept(ModItems.REDSTONE_HATCH.get());
-                        output.accept(ModItems.FLUID_HATCH.get());
+                        for (var hatch : ModItems.allHatchItems()) {
+                            output.accept(hatch.get());
+                        }
                         output.accept(ModItems.RESONANCE_CRUSHER.get());
                         output.accept(ModItems.ENERGY_INJECTOR.get());
                         output.accept(ModItems.SURGE_BANK.get());
@@ -44,6 +50,13 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FLUX_COUPLER.get());
                         output.accept(ModItems.MACHINE_FRAME.get());
                         output.accept(ModItems.IRON_DUST.get());
+                        output.accept(ModItems.COAL_DUST.get());
+                        output.accept(ModItems.CALCITE_DUST.get());
+                        output.accept(ModItems.CALCITE_BLEND.get());
+                        output.accept(ModItems.STEEL_INGOT.get());
+                        output.accept(ModItems.MAGNET.get());
+                        output.accept(ModItems.HAMMER.get());
+                        output.accept(ModItems.WRENCH.get());
                         output.accept(ModItems.COPPER_DUST.get());
                         output.accept(ModItems.GOLD_DUST.get());
                         output.accept(ModItems.LOGIC_PORT.get());

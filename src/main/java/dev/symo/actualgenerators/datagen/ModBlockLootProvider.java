@@ -34,11 +34,17 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.LOGIC_PORT.get());
         dropSelf(ModBlocks.MACHINE_CASING.get());
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
-        dropSelf(ModBlocks.ITEM_HATCH.get());
-        dropSelf(ModBlocks.ENERGY_HATCH.get());
         dropSelf(ModBlocks.REDSTONE_HATCH.get());
-        dropSelf(ModBlocks.FLUID_HATCH.get());
+        for (var hatch : ModBlocks.allHatches()) {
+            dropSelf(hatch.get());
+        }
         dropSelf(ModBlocks.ANNIHILATION_FURNACE.get());
+        dropSelf(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        dropSelf(ModBlocks.REFRACTORY_BRICKS.get());
+        dropSelf(ModBlocks.TESLA_ARRAY.get());
+        dropSelf(ModBlocks.POLYMER_DECKING.get());
+        dropSelf(ModBlocks.TESLA_COIL.get());
+        dropSelf(ModBlocks.CAPACITANCE_CAGE.get());
     }
 
     @Override

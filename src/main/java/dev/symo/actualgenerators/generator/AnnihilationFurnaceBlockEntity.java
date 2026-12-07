@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
-import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -14,19 +16,16 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -46,34 +45,24 @@ import org.jetbrains.annotations.Nullable;
  * <p>It runs on heat, and the heat is what stands on its floor: Corium, a bucket per floor
  * block, is full heat; lava is a poor second; nothing is no heat, and a cold furnace eats nothing.
  * The heat and the load make its <b>efficiency</b>, which scales what every item pays. Load is how
- * full the slots are past the batch — a furnace can only eat a batch at a time, and the more it
- * is choked with beyond that the less each item is worth, so feeding it is something to manage
- * rather than something to bury it under. Keep the slots at the batch and the rating is what you
- * get.
+ * full the input hatches are past the batch — a furnace can only eat a batch at a time, and the
+ * more it is choked with beyond that the less each item is worth, so feeding it is something to
+ * manage rather than something to bury it under. Keep the hatches at the batch and the rating is
+ * what you get. The slots are the item input hatches' own; the controller has none.
  *
  * <p>The items are gone the moment an operation starts and the energy for the whole lot is paid
  * out evenly over its duration, so nothing can be pulled back out half-burned and nothing is
  * minted twice.
  */
 public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
-    public static final int INPUT_SLOTS = 4;
-
-    private static final String KEY_INPUTS = "Inputs";
     private static final String KEY_PENDING = "Pending";
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_DURATION = "Duration";
     private static final String KEY_RATE = "Rate";
     private static final String KEY_HEAT = "Heat";
 
-    private final MachineItemHandler inputs = new MachineItemHandler(INPUT_SLOTS, this::inputSlotLimit, this::onInputsChanged) {
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.isEmpty() || energyFor(stack) > 0;
-        }
-    };
-
     /** Energy hatches hand this out: the buffer, one way. */
-    private final IEnergyStorage hatchEnergy = new SidedEnergyWrapper(energy, IoMode.OUTPUT);
+    private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
     /** FE still owed for the lot that has already been annihilated. */
     private long pending;
@@ -162,13 +151,19 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     }
 
     @Override
-    public @Nullable IItemHandler hatchItems() {
-        return inputs;
-    }
-
-    @Override
     public @Nullable IEnergyStorage hatchEnergy() {
         return hatchEnergy;
+    }
+
+    /** Blocks in, FE out: an item output hatch or an energy input hatch would be a door to nothing. */
+    @Override
+    public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
+        return switch (kind) {
+            case ITEM -> direction == HatchDirection.INPUT;
+            case ENERGY -> direction == HatchDirection.OUTPUT;
+            case FLUID -> false;
+            case REDSTONE -> true;
+        };
     }
 
     @Override
@@ -218,13 +213,9 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         return heatPermille;
     }
 
-    /** Items in the slots right now. */
+    /** Items in the input hatches right now. */
     public int held() {
-        int total = 0;
-        for (int slot = 0; slot < inputs.getSlots(); slot++) {
-            total += inputs.getStackInSlot(slot).getCount();
-        }
-        return total;
+        return inputItems().count();
     }
 
     /**
@@ -240,7 +231,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         if (held <= batch) {
             return 1000;
         }
-        long capacity = (long) INPUT_SLOTS * inputSlotLimit();
+        long capacity = inputItems().capacity();
         int floor = ServerConfig.valueOr(ServerConfig.ANNIHILATION_LOAD_FLOOR_PERMILLE, 250);
         if (capacity <= batch) {
             return floor;
@@ -289,10 +280,10 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
      * Takes one operation's worth out of the slots and works out what it is owed.
      *
      * <p>Consume first, like every other machine: once the lot is gone it belongs to the furnace,
-     * so nothing can be paid for and then pulled back out. The lot is a batch across all four
-     * slots, mixed freely — the price is per item, not per operation — and the efficiency the
-     * furnace had at the moment it took the lot is the efficiency the lot is paid at. A cold
-     * furnace takes nothing.
+     * so nothing can be paid for and then pulled back out. The lot is a batch across every slot
+     * of every input hatch, mixed freely — the price is per item, not per operation — and the
+     * efficiency the furnace had at the moment it took the lot is the efficiency the lot is paid
+     * at. A cold furnace takes nothing, and something that is not a block is left where it is.
      */
     private boolean commit() {
         int efficiency = efficiencyPermille();
@@ -301,6 +292,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         }
         int room = maxBatch();
         long total = 0;
+        HatchItemView inputs = inputItems();
         for (int slot = 0; slot < inputs.getSlots() && room > 0; slot++) {
             ItemStack stack = inputs.getStackInSlot(slot);
             if (stack.isEmpty()) {
@@ -349,29 +341,9 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         return true;
     }
 
-    private void onInputsChanged() {
-        wake();
-        setChanged();
-    }
-
-    public IItemHandler inputHandler() {
-        return inputs;
-    }
-
     /** FE the running operation still has to pay; zero between operations. */
     public long pending() {
         return pending;
-    }
-
-    @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        for (int slot = 0; slot < inputs.getSlots(); slot++) {
-            ItemStack stack = inputs.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
-            }
-        }
     }
 
     // ------------------------------------------------------------------ menu
@@ -391,7 +363,6 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.put(KEY_INPUTS, inputs.serializeNBT(registries));
         tag.putLong(KEY_PENDING, pending);
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_DURATION, duration);
@@ -402,9 +373,6 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_INPUTS)) {
-            inputs.deserializeNBT(registries, tag.getCompound(KEY_INPUTS));
-        }
         pending = tag.getLong(KEY_PENDING);
         progress = tag.getInt(KEY_PROGRESS);
         duration = tag.getInt(KEY_DURATION);

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.registry;
 
+import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
@@ -23,6 +24,13 @@ public final class ModRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, CrushingRecipe.Serializer> CRUSHING_SERIALIZER =
             RECIPE_SERIALIZERS.register("crushing", CrushingRecipe.Serializer::new);
+
+    /** What the blast furnaces make: several ingredients with counts, a heat rank, items and fluids either side. */
+    public static final DeferredHolder<RecipeType<?>, RecipeType<BlastSmeltingRecipe>> BLAST_SMELTING =
+            RECIPE_TYPES.register("blast_smelting", RecipeType::simple);
+
+    public static final DeferredHolder<RecipeSerializer<?>, BlastSmeltingRecipe.Serializer> BLAST_SMELTING_SERIALIZER =
+            RECIPE_SERIALIZERS.register("blast_smelting", BlastSmeltingRecipe.Serializer::new);
 
     /** Filters copied onto blanks and blanked again, in an ordinary crafting grid. */
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FilterCopyRecipe>> FILTER_COPY =

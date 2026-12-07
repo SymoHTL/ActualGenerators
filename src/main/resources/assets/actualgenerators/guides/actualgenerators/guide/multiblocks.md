@@ -6,11 +6,41 @@ navigation:
 item_ids:
   - actualgenerators:machine_casing
   - actualgenerators:geothermal_casing
-  - actualgenerators:item_hatch
-  - actualgenerators:energy_hatch
   - actualgenerators:redstone_hatch
-  - actualgenerators:fluid_hatch
+  - actualgenerators:item_input_hatch
+  - actualgenerators:item_output_hatch
+  - actualgenerators:energy_input_hatch
+  - actualgenerators:energy_output_hatch
+  - actualgenerators:fluid_input_hatch
+  - actualgenerators:fluid_output_hatch
+  - actualgenerators:iron_item_input_hatch
+  - actualgenerators:iron_item_output_hatch
+  - actualgenerators:iron_energy_input_hatch
+  - actualgenerators:iron_energy_output_hatch
+  - actualgenerators:iron_fluid_input_hatch
+  - actualgenerators:iron_fluid_output_hatch
+  - actualgenerators:gold_item_input_hatch
+  - actualgenerators:gold_item_output_hatch
+  - actualgenerators:gold_energy_input_hatch
+  - actualgenerators:gold_energy_output_hatch
+  - actualgenerators:gold_fluid_input_hatch
+  - actualgenerators:gold_fluid_output_hatch
+  - actualgenerators:diamond_item_input_hatch
+  - actualgenerators:diamond_item_output_hatch
+  - actualgenerators:diamond_energy_input_hatch
+  - actualgenerators:diamond_energy_output_hatch
+  - actualgenerators:diamond_fluid_input_hatch
+  - actualgenerators:diamond_fluid_output_hatch
+  - actualgenerators:netherite_item_input_hatch
+  - actualgenerators:netherite_item_output_hatch
+  - actualgenerators:netherite_energy_input_hatch
+  - actualgenerators:netherite_energy_output_hatch
+  - actualgenerators:netherite_fluid_input_hatch
+  - actualgenerators:netherite_fluid_output_hatch
   - actualgenerators:annihilation_furnace
+  - actualgenerators:polymer_decking
+  - actualgenerators:tesla_coil
+  - actualgenerators:capacitance_cage
 ---
 
 # Multiblocks
@@ -20,8 +50,8 @@ The late-game generators are structures you build, not blocks you place. Every o
 its own: the Annihilation Furnace is a hollow box, three to seven blocks wide and deep and
 seven to fifteen tall, so 3×7×3 is the smallest furnace and 5×7×5 or 3×15×3 are as good as
 7×15×7; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
-Casing on top. Each size has its own limits, and the controller's window shows the shape before
-you place a single casing.
+Casing on top; the Tesla Array is a hexagonal deck with one huge coil standing on it. Each size
+has its own limits, and the controller's window shows the shape before you place a single block.
 
 <GameScene zoom="3" interactive="true">
   <ImportStructure src="structures/annihilation_furnace.snbt" />
@@ -50,14 +80,37 @@ Place the controller first, open it, and press the eye. A hologram of the struct
 the world round the controller: a ghost of every block still to be placed, Machine Casing and
 the machine's own casing drawn as themselves; orange where a floor wants a fluid; red, through
 walls, where something is in the way. Hold a hatch and every place one may go wears a green
-frame, built or not: a hatch used on a casing takes its place and hands the casing back. The three
-steppers beside the eye set the width, height and depth within the controller's limits (a size
-that cannot change, like the tap's height, stays put), and the sizes stick with the controller
+frame, built or not: a hatch used on a casing takes its place and hands the casing back. The
+steppers beside the eye set the sizes the controller lets you set — width, height and depth for
+a box; one Size stepper for the Tesla Array, whose whole shape follows from it — and they stick
 until you change them. The label over the hologram says the size and what it buys. Build what
 the hologram shows and the structure forms on the last block; what is already right is not
 drawn, so the picture empties as you build.
 
 The preview is yours alone. Nothing about it reaches the server or other players.
+
+## Building it
+
+The tab on the right edge of a controller's window builds the structure for you. It lays the
+blocks the preview shows, sixteen a tick and course by course from the ground up, **out of your
+own inventory** — nothing else is spent — and once it stands the same tab reads **Resize**: set
+the sliders to the new size and the window says what that would do — so many down, so many up —
+or, in red, how many foreign blocks stand in the new footprint, and Rebuild stays grey until you
+have cleared them. With the eye on, the hologram shows the new shape over the standing one: amber
+on what comes down, red on what is in the way. Press Rebuild and the controller takes down every
+block of its own that the new shape does not want, hands them back to you, and lays the rest.
+Nothing that is not the structure's own is ever broken. What the buffer held stays through it —
+and stops when you run out, saying what it ran out of. Anything already in the right place is
+left alone, so you can build half of it by hand and press the tab for the rest.
+
+Two things it will not do: it never breaks a block to make room, so dig the footprint out before
+you press it (the tooltip counts what is in the way), and it never places what you are not
+carrying. Stay near the controller while it works.
+
+It also asks permission for every block, exactly as if you had placed it by hand: spawn
+protection, the world border and claim mods (FTB Chunks and the rest) all get their say, and
+anything they refuse is left alone and counted in the tooltip. Nothing is placed by a fake
+player, so a claim you are a member of works and one you are not does not.
 
 ## Forming
 
@@ -77,35 +130,59 @@ stays sealed.
 ## Hatches
 
 The controller's own faces move nothing. Everything in or out goes through a **hatch**: a casing
-with a door in it, set anywhere Machine Casing goes (the walls of a box, the cap of a tap).
-There are four, one per kind of thing, and a structure takes as many of each as you like.
+with a door in it, set anywhere the structure's shell goes (the walls of a box, the cap of a tap,
+the deck of an array). Item, energy and fluid hatches each come as an **input hatch** and an
+**output hatch**: the opening behind the glyph is blue with an arrow in for input, rust with an
+arrow out for output, so a wall of hatches reads from across the room, and one is crafted into
+the other in a crafting grid, grade and all. A structure takes as many of each as you like, but
+only the ones it has something for: an energy input hatch in a generator's wall, or a fluid hatch
+in a furnace's, is a foreign block, the hologram marks it red and the box will not form round it.
 
-A hatch is a machine face and is set up exactly like one. Click it and the controller's window
-opens with the side panel every machine has, showing the hatch's six faces relative to the way
-you placed it: click a face to set what may pass through it (input, output, both, nothing);
-faces that look into the structure are greyed out. The IN and OUT toggles under the cross say
-whether the structure pulls in through the input faces and pushes out through the output faces
-of its own accord. Every face wears a marker for what it lets through, blue for input, orange
-for output, both split along the diagonal, so you can read a wall of hatches from across the
-room. Placed, a hatch is open both ways on every face and moves nothing itself, so a hopper, a
-pipe or a Logic Port pad works it from outside. An item hatch pulling from a chest and an
-energy hatch pushing into a bank is a furnace running with no pipes at all. A hatch used on a
-casing, or on a hatch of another kind, takes its place and hands the old block back; hold one
-and every spot it may go is framed green.
+A hatch is a machine and is set up like one. Click it and its own window opens: an item hatch
+shows its slots, a fluid hatch its tank, an energy hatch the structure's buffer and what the
+hatch lends it, and every one the side panel every machine has, showing the hatch's six faces
+relative to the way you placed it; faces that look into the structure are greyed out. The
+controller's name at the top is a click away from the controller's window, and a hatch that is
+in no structure says so. A face is **open** or **off**,
+and its button flips it: open, a hopper, a pipe or a Logic Port pad works it from outside. Under
+the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
+on, the hatch moves things through its open faces itself, pulling in or pushing out on the
+structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
+open face wears a marker in the hatch's colour. Crouch-click
+the hatch with the **Wrench** and that toggle flips without opening anything. Placed, a hatch is
+open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
+energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
+old block back; hold one and every spot it may go is framed green.
 
-<BlockImage id="actualgenerators:item_hatch" scale="2" />
-<BlockImage id="actualgenerators:energy_hatch" scale="2" />
+Hatches come in grades. An **Iron**, **Gold**, **Diamond** or **Netherite** hatch is the same
+door with more behind it: an energy hatch lends the structure's buffer FE (a netherite one eight
+billion, and every energy hatch in the wall adds its share), an item hatch has more slots that
+hold more each (four of a stack on a plain one, twelve of 1,024 on netherite), a fluid hatch a
+bigger tank (eight buckets on a plain one, 1,024 on netherite). A structure that makes more in
+a tick than it can hold wants graded energy hatches, and the biggest Tesla Array in a storm
+makes tens of millions.
+Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
+tiers climb. What the buffer holds is the controller's and stays: take a graded hatch out, or take
+the whole structure down to rebuild it, and nothing is lost, the buffer only refuses more until
+it has been spent down.
+
+<BlockImage id="actualgenerators:item_input_hatch" scale="2" />
+<BlockImage id="actualgenerators:item_output_hatch" scale="2" />
+<BlockImage id="actualgenerators:energy_output_hatch" scale="2" />
+<BlockImage id="actualgenerators:fluid_input_hatch" scale="2" />
 <BlockImage id="actualgenerators:redstone_hatch" scale="2" />
-<BlockImage id="actualgenerators:fluid_hatch" scale="2" />
 
-- **Item Hatch**: the controller's item slots, for a hopper, a pipe or a Logic Port pad.
-  Click it and the controller's window opens, wherever on the box you are.
-- **Energy Hatch**: the controller's FE buffer. On a generator it gives energy out and takes none.
-  Each hatch hands out up to the controller's rate, so more hatches drain a big box faster.
-  Click it and the controller's window opens too.
-- **Fluid Hatch**: the controller's tank, on the controllers that have one: the tap's corium
-  comes out through it, and nothing goes in. On a controller with no tank it is a hatch with
-  nothing behind it. Click it and the controller's window opens.
+- **Item Input Hatch** and **Item Output Hatch**: slots of their own, for a hand, a hopper, a
+  pipe or a Logic Port pad; the structure takes its charge out of every input hatch and puts
+  what it makes into any output hatch with room. A Crude Blast Furnace wants one of each.
+  Click either for its slots; an output hatch's only give, an input hatch's take and give.
+- **Energy Input Hatch** and **Energy Output Hatch**: the controller's FE buffer. A generator
+  takes only output hatches; each hands out up to the controller's rate, so more hatches drain a
+  big box faster. Input hatches are for the electric machines to come. Click one and its window
+  shows the buffer.
+- **Fluid Input Hatch** and **Fluid Output Hatch**: a tank of their own: the tap's corium lands
+  in its output hatches, the array's water is poured into its input hatches, with a bucket on
+  the hatch or on the tank in its window.
 - **Redstone Hatch**: a signal in, or a reading out. Click it for its own window, six rows:
   - **Control**: a signal reaching the hatch counts as a signal at the controller, for its
     redstone mode. Put the lever where you stand, not where the controller is.
@@ -119,10 +196,15 @@ and every spot it may go is framed green.
   redstone hatch beside the controller is not read as a signal, so a lamp on the hatch cannot
   start the furnace that lit it.
 
-<RecipeFor id="actualgenerators:item_hatch" />
-<RecipeFor id="actualgenerators:energy_hatch" />
+<RecipeFor id="actualgenerators:item_input_hatch" />
+<RecipeFor id="actualgenerators:item_output_hatch" />
+<RecipeFor id="actualgenerators:energy_output_hatch" />
+<RecipeFor id="actualgenerators:fluid_input_hatch" />
 <RecipeFor id="actualgenerators:redstone_hatch" />
-<RecipeFor id="actualgenerators:fluid_hatch" />
+<RecipeFor id="actualgenerators:wrench" />
+
+The same items make both: the hopper above the door feeds in, the hopper below it draws out,
+the way a hopper does on a chest. Either becomes the other in a crafting grid on its own.
 
 A hatch holds nothing and ticks never. It answers for its controller while the box stands, and
 as an empty handler while it does not, so a pad or a pipe on a hatch never has to be reconnected.
@@ -133,8 +215,8 @@ as an empty handler while it does not, so a pad or a pipe on a hatch never has t
 
 Mass into energy. Feed it blocks, any blocks, and it pays by how much block they were: a block's
 **hardness** is its mass, times a configured FE per point, between a configured floor and
-ceiling. Cobblestone (hardness 2) is worth 40,000 FE by default, deepslate 60,000, obsidian the
-1,000,000 ceiling; a torch or a sapling gets the 10,000 floor. A pack's own blocks are worth
+ceiling. Cobblestone (hardness 2) is worth 25,000 FE by default, deepslate 37,500, obsidian the
+500,000 ceiling; a torch or a sapling gets the 6,250 floor. A pack's own blocks are worth
 whatever their hardness says, with no recipe written anywhere.
 
 Only blocks burn. Ingots, tools and food are refused at the slot, so are blocks that cannot be
@@ -155,21 +237,22 @@ bucket used on it takes one back. Corium placed on the floor stays; it does not 
 ### Efficiency
 
 Heat times load is the furnace's **efficiency**, and every item pays that share of its worth.
-Load is how the slots are managed: the furnace eats one batch at a time, one item per block of
-interior, and up to a batch held in the slots is no load at all. Stuff the slots past the batch
-and every item is paid less, in a straight line down to a quarter with all four slots full, so
+Load is how the input hatches are managed: the furnace eats one batch at a time, one item per
+block of interior, and up to a batch held in them is no load at all. Stuff them past the batch
+and every item is paid less, in a straight line down to a quarter with every slot of every
+input hatch full, so
 a furnace buried under a chest of cobblestone makes a quarter of what a furnace fed a batch at
-a time makes from the same cobblestone. Keep the slots at the batch and the rating is what you
+a time makes from the same cobblestone. Keep the hatches at the batch and the rating is what you
 get. The window shows heat, load and the efficiency bar, and Jade shows the efficiency on the
 controller.
 
 ### Rate
 
-An operation takes forty ticks whatever its size and eats one item per block of interior, mixed
-freely across the four slots. The items are gone the moment it starts and the FE for the whole
-lot is paid out evenly over the forty ticks, so nothing can be pulled back out half-burned and
+An operation takes ten ticks whatever its size and eats one item per block of interior, mixed
+freely across every input hatch. The items are gone the moment it starts and the FE for the whole
+lot is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
 nothing is paid twice. A full buffer pauses the payment rather than losing it. At full
-efficiency a 3×7×3 fed cobblestone makes 5,000 FE/t; a 5×7×5, 45,000; a 7×15×7, 325,000.
+efficiency a 3×7×3 fed cobblestone makes 12,500 FE/t; a 5×7×5, 112,500; a 7×15×7, 812,500.
 
 <RecipeFor id="actualgenerators:annihilation_furnace" />
 
@@ -191,3 +274,41 @@ the rating and the plate is what has to lie deep, so dig to bedrock and lay it t
 [Generators](generators.md) for what it makes and the heat it draws on.
 
 <RecipeFor id="actualgenerators:geothermal_casing" />
+
+## Tesla Array
+
+<GameScene zoom="3" interactive="true">
+  <ImportStructure src="structures/tesla_array.snbt" />
+  <IsometricCamera yaw="225" pitch="30" />
+</GameScene>
+
+Neither a box nor a plate, and the only structure with **one size slider**: everything about it
+follows from a single number, 1 to 5. The floor is a hexagon of **Polymer Decking**, wall to
+wall, with the controller set into its near flat side facing out. Standing on it is one **rod**:
+a square-cut tower whose corners are cut off, **Tesla Coil** round the outside, any **copper
+block** up the middle, and a ring of **Capacitance Cage** at the top. Size 1 is that rod alone,
+three blocks across and eight coils tall on a two-block plinth; from size 2 six more rods stand
+round it on a hexagon, two thirds the height of the middle one.
+
+<BlockImage id="actualgenerators:polymer_decking" scale="2" />
+<BlockImage id="actualgenerators:tesla_coil" scale="2" />
+<BlockImage id="actualgenerators:capacitance_cage" scale="2" />
+
+| Size | Across | Tall | Coil | Copper | Cage | Decking |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 9 | 10 | 56 | 16 | 5 | 43 |
+| 2 | 21 | 18 | 512 | 204 | 51 | 257 |
+| 3 | 25 | 26 | 960 | 600 | 67 | 377 |
+| 4 | 33 | 34 | 2,560 | 2,318 | 187 | 655 |
+| 5 | 37 | 42 | 3,408 | 3,844 | 215 | 839 |
+
+The space between the rods has to be open: air, snow and grass are fine, anything solid is not,
+and a rod with anything over it stops counting altogether. The copper core takes copper at any
+stage of its weathering, waxed or not, so an array left out in the rain never comes apart.
+Energy hatches take the FE out and a fluid hatch fills the water tank; item hatches have nothing
+to do here. See [Generators](generators.md) for what it makes, how height and weather pay, and
+what cloud seeding costs.
+
+<RecipeFor id="actualgenerators:tesla_coil" />
+<RecipeFor id="actualgenerators:capacitance_cage" />
+<RecipeFor id="actualgenerators:tesla_array" />

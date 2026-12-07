@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.datagen;
 
+import net.minecraft.world.item.Items;
+import net.minecraft.tags.ItemTags;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModTags;
@@ -36,6 +38,11 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         dust(ModTags.Items.DUSTS_IRON, ModItems.IRON_DUST.get());
         dust(ModTags.Items.DUSTS_COPPER, ModItems.COPPER_DUST.get());
         dust(ModTags.Items.DUSTS_GOLD, ModItems.GOLD_DUST.get());
+        dust(ModTags.Items.DUSTS_COAL, ModItems.COAL_DUST.get());
+        dust(ModTags.Items.DUSTS_CALCITE, ModItems.CALCITE_DUST.get());
+        tag(ModTags.Items.INGOTS_STEEL).add(ModItems.STEEL_INGOT.get());
+        tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_STEEL);
+        tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
     }
 
     /** A dust belongs to its own metal's tag and to the general one. */

@@ -14,7 +14,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -206,7 +205,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         for (int slot = 0; slot < outputs.getSlots(); slot++) {
             ItemStack stack = outputs.getStackInSlot(slot);
             if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+                spill(level, pos, stack);
             }
         }
     }

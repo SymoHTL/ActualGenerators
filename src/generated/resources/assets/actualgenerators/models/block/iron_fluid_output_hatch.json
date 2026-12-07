@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "actualgenerators:block/iron_fluid_output_hatch"
+  }
+}

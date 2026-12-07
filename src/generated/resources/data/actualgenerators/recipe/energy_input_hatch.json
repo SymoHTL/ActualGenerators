@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "minecraft:bricks"
+    },
+    "D": {
+      "tag": "c:storage_blocks/redstone"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    }
+  },
+  "pattern": [
+    "BHB",
+    "IDI",
+    "BIB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:energy_input_hatch"
+  }
+}

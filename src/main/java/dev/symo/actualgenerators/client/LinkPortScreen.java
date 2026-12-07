@@ -200,7 +200,11 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
+        // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 300.0F);
         drawLabelList(graphics, mouseX, mouseY);
+        graphics.pose().popPose();
         if (editing == EDIT_LABEL) {
             return; // The popover has the window: nothing under it explains itself while it is up.
         }

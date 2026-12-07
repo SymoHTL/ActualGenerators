@@ -14,20 +14,6 @@ public class SpawnerSiphonScreen extends GeneratorScreen<SpawnerSiphonMenu> {
     }
 
     @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        if (!menu.hasSpawner()) {
-            renderReadout(graphics,
-                    Component.translatable("gui.actualgenerators.no_spawner"),
-                    Component.translatable("gui.actualgenerators.no_spawner.hint"));
-            return;
-        }
-        renderReadout(graphics,
-                Component.translatable("gui.actualgenerators.output", formatNumber(menu.energyPerTick())),
-                Component.translatable("gui.actualgenerators.spawn_count", menu.spawnCount()),
-                Component.translatable("gui.actualgenerators.spawn_delay", menu.averageDelay()));
-    }
-
-    @Override
     protected List<FormattedCharSequence> gaugeTooltip() {
         return List.of();
     }

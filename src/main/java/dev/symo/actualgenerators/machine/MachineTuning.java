@@ -32,7 +32,7 @@ public record MachineTuning(
             0.5, 4,
             0.5, 4,
             2.0,
-            1.0, 1.0, 4,
+            0.5, 2.0, 16,
             2, 4,
             0.5, 0.5,
             1200, 600);
@@ -189,10 +189,19 @@ public record MachineTuning(
         return (long) Math.min(Long.MAX_VALUE, Math.round(scaled));
     }
 
-    /** Throughput after upgrades. Stays an int: FE/t past two billion is not a real balance. */
+    /**
+     * Throughput after upgrades. Stays an int: FE/t past two billion is not a real balance.
+     *
+     * <p>A full slot of energy upgrades removes the throttle rather than raising it. Every number
+     * a player could be given here is one they will eventually have to work around, and the point
+     * at which they have filled the slot is the point at which the face was the thing in their way.
+     */
     public int transferRate(int baseTransferRate, int energyUpgrades) {
         if (baseTransferRate <= 0) {
             return 0;
+        }
+        if (maxEnergyUpgrades > 0 && energyUpgrades >= maxEnergyUpgrades) {
+            return Integer.MAX_VALUE;
         }
         double scaled = baseTransferRate * energyFactor(energyUpgrades, transferPerEnergyUpgrade);
         return (int) Math.min(Integer.MAX_VALUE, Math.round(scaled));

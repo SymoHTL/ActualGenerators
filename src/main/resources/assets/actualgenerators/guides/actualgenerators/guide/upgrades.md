@@ -20,7 +20,15 @@ Drop an upgrade into its slot, or crouch and use it on the machine.
 
 ## Energy
 
-More buffer and more FE per tick through the faces. Every machine takes these.
+More buffer and more FE per tick through the faces. Every machine takes these, sixteen of them.
+
+**A full slot takes the cap off entirely.** Fifteen upgrades make the faces faster; the sixteenth
+makes them unlimited, and after that the only limits are the machine's buffer and whatever is on
+the other side. It is the upgrade you fit when the face is the thing in your way, and no number
+would ever have been the right answer to that. The buffer keeps climbing in steps the whole way.
+
+Multiblock hatches are never throttled at all: the box you built is the grade, and a rate on top
+of it would be a limit you cannot see and cannot upgrade away.
 
 <RecipeFor id="actualgenerators:energy_upgrade" />
 

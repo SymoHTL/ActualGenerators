@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.datagen;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
+import java.util.Locale;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -10,6 +14,11 @@ public class ModLanguageProvider extends LanguageProvider {
 
     public ModLanguageProvider(PackOutput output) {
         super(output, ActualGenerators.MODID, "en_us");
+    }
+
+    /** {@code INPUT} to {@code Input}. */
+    private static String title(String word) {
+        return word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -33,11 +42,19 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.LOGIC_PORT.get(), "Logic Port");
         add(ModBlocks.MACHINE_CASING.get(), "Machine Casing");
         add(ModBlocks.GEOTHERMAL_CASING.get(), "Geothermal Casing");
-        add(ModBlocks.ITEM_HATCH.get(), "Item Hatch");
-        add(ModBlocks.ENERGY_HATCH.get(), "Energy Hatch");
         add(ModBlocks.REDSTONE_HATCH.get(), "Redstone Hatch");
-        add(ModBlocks.FLUID_HATCH.get(), "Fluid Hatch");
+        for (var holder : ModBlocks.allHatches()) {
+            HatchBlock hatch = holder.get();
+            String grade = hatch.tier() == MachineTier.NONE ? "" : title(hatch.tier().name()) + " ";
+            add(hatch, grade + title(hatch.kind().name()) + " " + title(hatch.direction().id()) + " Hatch");
+        }
         add(ModBlocks.ANNIHILATION_FURNACE.get(), "Annihilation Furnace");
+        add(ModBlocks.CRUDE_BLAST_FURNACE.get(), "Crude Blast Furnace");
+        add(ModBlocks.REFRACTORY_BRICKS.get(), "Refractory Bricks");
+        add(ModBlocks.TESLA_ARRAY.get(), "Tesla Array");
+        add(ModBlocks.POLYMER_DECKING.get(), "Polymer Decking");
+        add(ModBlocks.TESLA_COIL.get(), "Tesla Coil");
+        add(ModBlocks.CAPACITANCE_CAGE.get(), "Capacitance Cage");
 
         add(ModItems.ENERGY_UPGRADE.get(), "Energy Upgrade");
         add(ModItems.SPEED_UPGRADE.get(), "Speed Upgrade");
@@ -62,6 +79,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.tier_upgrade.refused", "Nothing here takes a tier");
         add(ModItems.MACHINE_FRAME.get(), "Machine Frame");
         add(ModItems.IRON_DUST.get(), "Iron Dust");
+        add(ModItems.COAL_DUST.get(), "Coal Dust");
+        add(ModItems.CALCITE_DUST.get(), "Calcite Dust");
+        add(ModItems.CALCITE_BLEND.get(), "Calcite Blend");
+        add(ModItems.STEEL_INGOT.get(), "Steel Ingot");
+        add(ModItems.MAGNET.get(), "Magnet");
+        add(ModItems.HAMMER.get(), "Hammer");
+        add(ModItems.WRENCH.get(), "Wrench");
         add(ModItems.COPPER_DUST.get(), "Copper Dust");
         add(ModItems.GOLD_DUST.get(), "Gold Dust");
         add(ModItems.LINKING_TOOL.get(), "Linking Tool");
@@ -111,10 +135,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depth", "Depth: %s / %s");
         add("gui.actualgenerators.depth.hint", "Still water standing above the generator");
         add("gui.actualgenerators.output", "%s FE/t");
-        add("gui.actualgenerators.food", "Light sources: %s");
+        add("gui.actualgenerators.food", "Lights: %s");
         add("gui.actualgenerators.food.hint", "It eats the nearest one first");
         add("gui.actualgenerators.meal", "%s FE per meal");
-        add("gui.actualgenerators.impact", "%s FE last impact");
+        add("gui.actualgenerators.impact", "%s FE impact");
         add("gui.actualgenerators.fell", "Fell %s / %s");
         add("gui.actualgenerators.fell.hint", "Longer drops pay more, up to the cap");
         add("gui.actualgenerators.no_spawner", "No spawner");
@@ -130,30 +154,67 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.crusher.calibrating.hint", "First run on a material takes longer and pays no bonus");
         add("gui.actualgenerators.crusher.batch", "Crushing %s at a time");
         add("gui.actualgenerators.multiblock.unformed", "Not formed");
-        add("gui.actualgenerators.multiblock.size_hint", "W %s \u00b7 H %s \u00b7 D %s");
-        add("gui.actualgenerators.multiblock.shell_hint", "Press the eye to see the shape");
+        add("gui.actualgenerators.multiblock.size_hint", "%s");
+        add("gui.actualgenerators.multiblock.size_hint.one", "Size %s");
+        add("gui.actualgenerators.multiblock.shell_hint", "Press the eye");
+        add("gui.actualgenerators.multiblock.build", "Build");
+        add("gui.actualgenerators.multiblock.build.hint", "Lays it from your inventory");
+        add("gui.actualgenerators.multiblock.build.left", "%s to go");
+        add("gui.actualgenerators.multiblock.build.blocked", "%s in the way");
+        add("gui.actualgenerators.multiblock.build.refused", "%s not yours to build in");
+        add("message.actualgenerators.build.refused", "You may not build there");
+        add("message.actualgenerators.build.missing", "Out of %s");
+        add("message.actualgenerators.build.nothing", "Nothing left to build");
+        add("message.actualgenerators.build.started", "Building %s blocks");
+        add("message.actualgenerators.build.stopped", "Build stopped");
+        add("message.actualgenerators.build.inTheWay", "%s blocks in the way; dig it out first");
+        add("message.actualgenerators.build.rebuild", "Rebuilding: %s down, %s up");
+        add("message.actualgenerators.build.standing", "It stands; the Resize tab takes it to the new size");
+        add("gui.actualgenerators.multiblock.resize", "Resize");
+        add("gui.actualgenerators.multiblock.resize.hint", "Set a size below, then Rebuild");
+        add("gui.actualgenerators.multiblock.rebuild.ask", "Rebuild %s as %s?");
+        add("gui.actualgenerators.multiblock.rebuild.hint", "Its blocks come back to you");
+        add("gui.actualgenerators.multiblock.rebuild.plan", "%s down, %s up");
+        add("gui.actualgenerators.multiblock.rebuild.blocked", "%s in the way, clear first");
+        add("gui.actualgenerators.multiblock.rebuild.same", "That is the size it has");
+        add("gui.actualgenerators.multiblock.rebuild", "Rebuild");
+        add("gui.actualgenerators.multiblock.rebuild.cancel", "Cancel");
+        add("gui.actualgenerators.tesla.size", "size %s");
         add("gui.actualgenerators.multiblock.batch", "Batch %s");
+        add("gui.actualgenerators.blast.fire.lit", "Fire lit");
+        add("gui.actualgenerators.blast.fire.out", "No fire");
+        add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
+        add("gui.actualgenerators.blast.draft", "Draft %s%%");
+        add("gui.actualgenerators.blast.fuel.hint", "Any coal through an item hatch. Burns only while working; taller draws faster");
+        add("jei.actualgenerators.blast_smelting", "Blast Smelting");
+        add("jei.actualgenerators.blast.needs", "Heat %s \u00b7 %s s");
         add("gui.actualgenerators.multiblock.preview", "Preview the box");
         add("gui.actualgenerators.multiblock.preview.hint", "Ghosts: what to build \u00b7 Red: in the way \u00b7 Orange: corium \u00b7 Hatch in hand: green where it may go");
         add("gui.actualgenerators.multiblock.preview.label", "%s \u00b7 %s inside");
-        add("gui.actualgenerators.multiblock.width", "Width: %s (%s to %s)");
+        add("gui.actualgenerators.multiblock.width", "Size: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.height", "Height: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.depth", "Depth: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.stepper.hint", "Arrows step %s \u00b7 shift or right-click %s");
         add("gui.actualgenerators.furnace.heat", "Heat %s%%");
         add("gui.actualgenerators.furnace.heat.none", "No heat");
         add("gui.actualgenerators.furnace.heat.hint", "Corium on the floor: full heat. Lava: poor. A bucket per floor block");
-        add("gui.actualgenerators.furnace.load", "Load %s / %s");
+        add("gui.actualgenerators.furnace.load", "%s/%s");
         add("gui.actualgenerators.furnace.load.hint", "Items held over the batch. Past it, every item pays less");
         add("gui.actualgenerators.furnace.efficiency", "Efficiency: %s%%");
         add("gui.actualgenerators.furnace.efficiency.parts", "Heat %s%% \u00d7 load %s%%");
         add("gui.actualgenerators.furnace.efficiency.hint", "The share of its worth every item pays");
         add("block.actualgenerators.annihilation_furnace.floor_full", "The floor is full");
         add("block.actualgenerators.annihilation_furnace.floor_empty", "Nothing on the floor to take");
-        add("block.actualgenerators.hatch.unformed", "Not formed: nothing behind this hatch yet");
         add("jade.actualgenerators.hatch.unformed", "Not formed");
-        add("jade.actualgenerators.hatch.pulls", "pulls in");
-        add("jade.actualgenerators.hatch.pushes", "pushes out");
+        add("gui.actualgenerators.hatch.no_structure", "No structure");
+        add("gui.actualgenerators.hatch.controller.hint", "Click: open its window");
+        add("gui.actualgenerators.hatch.tank", "%s / %s mB");
+        add("gui.actualgenerators.hatch.lends", "Lends %s FE");
+        add("jade.actualgenerators.hatch.auto", "auto");
+        add("gui.actualgenerators.hatch.input", "input");
+        add("gui.actualgenerators.hatch.output", "output");
+        add("message.actualgenerators.wrench.on", "Auto %s on");
+        add("message.actualgenerators.wrench.off", "Auto %s off");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");
@@ -169,15 +230,34 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.mode.efficiency", "Efficiency");
         add("gui.actualgenerators.hatch.mode.efficiency.hint", "The controller's efficiency, 0 to 15");
         add("gui.actualgenerators.pocket", "Pocket %s%%");
-        add("gui.actualgenerators.pocket.none", "No heat pocket here");
+        add("gui.actualgenerators.pocket.none", "No heat pocket");
         add("gui.actualgenerators.pocket.hint", "Heat left under this chunk. It regrows at a trickle");
         add("gui.actualgenerators.depth_factor", "Depth %s%%");
         add("gui.actualgenerators.depth_factor.none", "Too high up");
         add("gui.actualgenerators.tank", "%s: %s / %s mB");
         add("gui.actualgenerators.tank.empty", "Empty tank, %s mB");
         add("gui.actualgenerators.tank.hint", "Click it with a bucket or tank to fill that");
-        add("gui.actualgenerators.tap.box", "%s \u00b7 depth %s%%");
+        add("gui.actualgenerators.tap.box", "%s \u00b7 %s%%");
         add("gui.actualgenerators.tap.preview.label", "%s \u00b7 %s plates");
+        add("gui.actualgenerators.tesla.preview.label", "Size %s \u00b7 %s across \u00b7 %s high");
+        add("gui.actualgenerators.tesla.coils", "%s coil");
+        add("gui.actualgenerators.tesla.coils.roofed", "%s coil dark");
+        add("gui.actualgenerators.tesla.field", "Field %s%%");
+        add("gui.actualgenerators.tesla.field.hint", "Coil with sky, how high it stands, and the weather over it");
+        add("gui.actualgenerators.tesla.weather", "Weather \u00d7%s");
+        add("gui.actualgenerators.tesla.weather.hint", "Rain and thunder multiply the rating");
+        add("gui.actualgenerators.tesla.seed.storm", "Storm over the field, %s left");
+        add("gui.actualgenerators.tesla.seed.ready", "Seed a storm");
+        add("gui.actualgenerators.tesla.seed.small", "Needs a size %s array");
+        add("gui.actualgenerators.tesla.seed.cooldown", "Clouds spent, %s left");
+        add("gui.actualgenerators.tesla.seed.water", "Water %s / %s mB");
+        add("gui.actualgenerators.tesla.seed.energy", "Needs %s FE in the buffer");
+        add("gui.actualgenerators.tesla.seed.hint", "Left click seeds a thunderstorm");
+        add("gui.actualgenerators.tesla.seed.mode", "Seeds: %s");
+        add("gui.actualgenerators.tesla.seed.mode.off", "by hand");
+        add("gui.actualgenerators.tesla.seed.mode.when_ready", "whenever it can");
+        add("gui.actualgenerators.tesla.seed.mode.with_signal", "on a redstone signal");
+        add("gui.actualgenerators.tesla.seed.mode.hint", "Left click steps, right goes back");
         add("jade.actualgenerators.efficiency", "Efficiency %s%% (heat %s%%)");
         add("gui.actualgenerators.upgrade.installed", "Installed: %s / %s");
         add("gui.actualgenerators.upgrade.next", "→ %s");

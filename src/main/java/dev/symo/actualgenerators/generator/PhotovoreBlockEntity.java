@@ -51,6 +51,8 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     private final List<BlockPos> food = new ArrayList<>();
     private int progress;
     private long nextScanTick;
+    /** Whether the last sweep found anything, which is what decides if the next one may be immediate. */
+    private boolean foundLast;
 
     public PhotovoreBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PHOTOVORE.get(),
@@ -74,6 +76,30 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     protected int baseEnergyPerTick() {
         // Meals pay in a lump when they finish, so there is no meaningful per-tick rate.
         return 0;
+    }
+
+    /**
+     * What one block is worth before the ramp and the speed penalty: its light level, times the FE
+     * a light level pays, times what the pack says that block is worth.
+     *
+     * <p>Light alone cannot price food. A torch and a block of glowstone are one light level apart
+     * and nothing like one crafting recipe apart, so the value ladder is two more block tags a
+     * datapack owns: {@code photovore_food/rich} for the light a player farms and
+     * {@code photovore_food/precious} for the light they hunt.
+     */
+    public long worthOf(BlockState state) {
+        return (long) state.getLightEmission() * energyPerLightLevel() * richnessPermille(state) / 1000;
+    }
+
+    /** What a block is worth over a plain light source, in thousandths. */
+    public static int richnessPermille(BlockState state) {
+        if (state.is(ModTags.Blocks.PHOTOVORE_FOOD_PRECIOUS)) {
+            return ServerConfig.valueOr(ServerConfig.PHOTOVORE_PRECIOUS_PERMILLE, 12_000);
+        }
+        if (state.is(ModTags.Blocks.PHOTOVORE_FOOD_RICH)) {
+            return ServerConfig.valueOr(ServerConfig.PHOTOVORE_RICH_PERMILLE, 4_000);
+        }
+        return 1_000;
     }
 
     public int energyPerLightLevel() {
@@ -130,7 +156,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
      */
     private int eat(ServerLevel level) {
         int batch = maxBatch();
-        int light = 0;
+        long worth = 0;
         int eaten = 0;
 
         while (eaten < batch && !food.isEmpty()) {
@@ -139,15 +165,15 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             if (!isFood(state)) {
                 continue;
             }
-            light += state.getLightEmission();
+            worth += worthOf(state);
             level.destroyBlock(target, false);
             eaten++;
         }
 
-        if (light <= 0) {
+        if (worth <= 0) {
             return 0;
         }
-        double scaled = (double) light * energyPerLightLevel() * tuning().generatorEfficiency(totalSpeedMultiplier());
+        double scaled = worth * tuning().generatorEfficiency(totalSpeedMultiplier());
         return (int) Math.min(Integer.MAX_VALUE, Math.ceil(scaled));
     }
 
@@ -157,14 +183,14 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             return 0;
         }
         int batch = maxBatch();
-        int light = 0;
+        long worth = 0;
         for (int i = 0; i < Math.min(batch, food.size()); i++) {
             BlockState state = level.getBlockState(food.get(i));
             if (isFood(state)) {
-                light += state.getLightEmission();
+                worth += worthOf(state);
             }
         }
-        double scaled = (double) light * energyPerLightLevel() * tuning().generatorEfficiency(totalSpeedMultiplier());
+        double scaled = worth * tuning().generatorEfficiency(totalSpeedMultiplier());
         return (int) Math.min(Integer.MAX_VALUE, Math.ceil(scaled));
     }
 
@@ -179,13 +205,22 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         return progress;
     }
 
+    /**
+     * Looks for light when there is none remembered.
+     *
+     * <p>The interval is what stops a machine in a dark room sweeping its cube every tick, and it
+     * only applies after a sweep that found nothing. A larder that ran out because the machine ATE
+     * it is looked at again at once: a fitted Photovore clears nine blocks every couple of seconds,
+     * and making it wait out the poll each time left it idle half its life.
+     */
     private void findFoodIfDue(ServerLevel level, BlockPos pos) {
         long now = level.getGameTime();
-        if (!food.isEmpty() || now < nextScanTick) {
+        if (!food.isEmpty() || (!foundLast && now < nextScanTick)) {
             return;
         }
         nextScanTick = now + scanIntervalTicks();
         scan(level, pos);
+        foundLast = !food.isEmpty();
     }
 
     /** Sweeps the cube around the machine and remembers the nearest light, closest first. */

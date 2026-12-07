@@ -50,7 +50,7 @@ public class CorrosionCellMenu extends MachineMenu<CorrosionCellBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new SlotItemHandler(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
+        addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
         addSlot(new ResultSlot(machine.outputHandler(), 0, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
     }
 
@@ -76,7 +76,7 @@ public class CorrosionCellMenu extends MachineMenu<CorrosionCellBlockEntity> {
     }
 
     /** Results may be taken out but never put back. */
-    private static class ResultSlot extends SlotItemHandler {
+    private static class ResultSlot extends MachineMenu.MachineSlot {
         ResultSlot(net.neoforged.neoforge.items.IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }

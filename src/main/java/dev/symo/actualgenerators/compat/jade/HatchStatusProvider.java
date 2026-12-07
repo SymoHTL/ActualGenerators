@@ -29,8 +29,7 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
 
     private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "hatch");
     private static final String KEY_MODE = "Mode";
-    private static final String KEY_PULL = "Pull";
-    private static final String KEY_PUSH = "Push";
+    private static final String KEY_AUTO = "Auto";
     private static final String KEY_BLOCKED = "Blocked";
     private static final String KEY_FORMED = "Formed";
 
@@ -52,8 +51,7 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
         RelativeSide relative = RelativeSide.fromDirection(hatch.facing(), side);
         data.putBoolean(KEY_BLOCKED, hatch.blocked(relative));
         data.putInt(KEY_MODE, hatch.mode(side).ordinal());
-        data.putBoolean(KEY_PULL, hatch.autoPull());
-        data.putBoolean(KEY_PUSH, hatch.autoPush());
+        data.putBoolean(KEY_AUTO, hatch.auto());
     }
 
     @Override
@@ -66,11 +64,8 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
                 IoMode mode = IoMode.byOrdinal(data.getInt(KEY_MODE));
                 MutableComponent line = Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(Locale.ROOT))
                         .withStyle(mode.isActive() ? ChatFormatting.GRAY : ChatFormatting.RED);
-                if (data.getBoolean(KEY_PULL) && mode.canInput()) {
-                    line.append(" \u00b7 ").append(Component.translatable("jade.actualgenerators.hatch.pulls").withStyle(ChatFormatting.GREEN));
-                }
-                if (data.getBoolean(KEY_PUSH) && mode.canOutput()) {
-                    line.append(" \u00b7 ").append(Component.translatable("jade.actualgenerators.hatch.pushes").withStyle(ChatFormatting.GREEN));
+                if (data.getBoolean(KEY_AUTO) && mode.isActive()) {
+                    line.append(" \u00b7 ").append(Component.translatable("jade.actualgenerators.hatch.auto").withStyle(ChatFormatting.GREEN));
                 }
                 tooltip.add(line);
             }

@@ -1,13 +1,21 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "minecraft:crafting_shaped",
   "category": "redstone",
-  "ingredients": [
-    {
-      "item": "actualgenerators:machine_casing"
+  "key": {
+    "B": {
+      "item": "minecraft:bricks"
     },
-    {
+    "D": {
       "item": "minecraft:redstone_torch"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
     }
+  },
+  "pattern": [
+    "BIB",
+    "IDI",
+    "BBB"
   ],
   "result": {
     "count": 1,
