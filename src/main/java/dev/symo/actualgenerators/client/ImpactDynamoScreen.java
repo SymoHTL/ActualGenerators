@@ -22,9 +22,6 @@ public class ImpactDynamoScreen extends GeneratorScreen<ImpactDynamoMenu> {
         int max = menu.maxFallDistance();
         renderGauge(graphics, max <= 0 ? 0.0 : menu.lastFallDistance() / (double) max,
                 IMPACT_SPRITE_U, IMPACT_SPRITE_V);
-        renderReadout(graphics,
-                Component.translatable("gui.actualgenerators.impact", formatNumber(menu.lastImpactEnergy())),
-                Component.translatable("gui.actualgenerators.fell", menu.lastFallDistance(), max));
     }
 
     @Override

@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -130,5 +133,15 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 default -> 0;
             };
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        return List.of(
+                Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
+                Component.empty(),
+                isLinked()
+                        ? Component.translatable("gui.actualgenerators.injector.serving", servedPorts())
+                        : Component.empty());
     }
 }

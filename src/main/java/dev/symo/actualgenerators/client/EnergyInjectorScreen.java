@@ -30,16 +30,6 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
                 leftPos + box.x() + 3, topPos + box.y() + 2, Chrome.LABEL, true);
     }
 
-    @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        renderReadout(graphics,
-                Component.translatable("gui.actualgenerators.stored", formatNumber(menu.energyStored())),
-                Component.empty(),
-                menu.isLinked()
-                        ? Component.translatable("gui.actualgenerators.injector.serving", menu.servedPorts())
-                        : Component.empty());
-    }
-
     private Component networkText() {
         if (!menu.isLinked()) {
             return Component.translatable("gui.actualgenerators.link.unlinked");

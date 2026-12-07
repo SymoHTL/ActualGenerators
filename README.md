@@ -58,12 +58,12 @@ Concrete designs are still in flux. Current candidates (ideas, not commitments):
 | Early | Corrosion Cell | **Built.** A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
 | Mid | Geothermal Fissure Tap | **Built.** IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — every plate block is another share of the rating, depth measured at the plate, so lay it on bedrock. Leaves Corium behind, a millibucket per hundred thousand FE, which is the heat the Annihilation Furnace runs on; it leaves through Fluid Hatches. |
 | Mid | Portal Flux Generator | Siphons the dimensional gradient of an active nether portal. Destabilizes it: flickering, uninvited zombified piglins. |
-| Mid | Spawner Siphon | **Built.** Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved. Reversible: break the siphon and the spawner goes back to work. |
+| Mid | Spawner Siphon | **Built.** Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | **Built.** Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Storm Capacitor | Trickle-charges in thunderstorms; a baited lightning-rod strike delivers an enormous burst (an IRL bolt is 1–10 GJ) that only a Surge Bank can fully catch. |
 | Late | Crystal Resonator | Masquerades as a dragon: player-placed end crystals lock their healing beams onto it, and it drinks the stream. No dragon required — you build your own arena. Overdraw and crystals detonate in a chain. |
 | Late | Annihilation Furnace | **Built.** Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Machine Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
-| Endgame | Tesla Array | A multiblock field of coil towers harvesting the ground-to-ionosphere charge gradient — Tesla's actual Wardenclyffe dream, working here. Needs open sky, scales with altitude and array size, storms multiply output, and the top tier summons its own storms. |
+| Endgame | Tesla Array | **Built.** Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: fill its tank with water and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and then sits spent for twice that. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
 
 ### The machine framework
 
@@ -119,21 +119,35 @@ The late-game generators are structures, not blocks, built the way Modern Indust
 Extreme Reactors build theirs: **Machine Casing** with one controller set into it facing out,
 in a shape of the machine's own. The furnace is a hollow box, three to seven wide and deep and
 seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
-cap of Machine Casing on top and the controller in the cap's side. Place the last casing
-and it forms on the next tick, every casing and hatch lighting its seams; break one and it all
-goes dark the same tick.
+cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
+Polymer Decking with one huge coil rod standing on it. Place the last block and it forms on the
+next tick, every casing and hatch lighting its seams; break one and it all goes dark the same
+tick.
 
+- **It builds itself.** The tab on the controller's window lays the whole structure out of
+  your inventory, sixteen blocks a tick from the ground up, skipping anything already right and
+  anything in the way. Every press answers, and a second press stops it. Once it stands the
+  tab reads **Resize**: set the sliders, the window says what would come down and go up (or, in
+  red, what foreign blocks are in the way, and refuses until they are cleared), press Rebuild, and
+  it takes down only its own blocks, hands them back, and lays the new shape. The buffer keeps
+  what it held. Eight thousand blocks is what the biggest Tesla Array asks for; placing those by hand is
+  not a design.
 - **The size is the grade.** No upgrade slots, no tier: every block of air inside the furnace
   is one more item per operation, every block in the tap's plate one more share of the rating,
-  and the buffer, hatch rate and tank grow with it. Want more, build bigger.
+  every tower of the array another share again, and the buffer and the hatch rate grow with
+  it. Want more, build bigger.
 - **The shape is the controller's.** The framework walks a hollow box by default; a controller
   that is another shape says where it stands and what goes where, and the finder, the
   hologram, the guide's scenes and the test rigs all draw from that one answer.
-- **Hatches are the only doors.** The controller's own faces move nothing. An **Item Hatch**,
-  an **Energy Hatch**, a **Fluid Hatch** or a **Redstone Hatch** goes anywhere Machine Casing goes, as many as you like,
-  and each answers for the controller: a hatch holds nothing, ticks never, and hands out a
-  proxy that is right whether the box stands or not, so a pad or a pipe on it never has to be
-  reconnected.
+- **Hatches are the only doors, and every hatch goes one way.** The controller's own faces
+  move nothing. Item, energy and fluid hatches each come as an **input hatch** (navy opening,
+  arrow in) and an **output hatch** (rust opening, arrow out), plus the **Redstone Hatch**; one
+  is crafted into the other on its own, grade kept. They go anywhere the shell goes, as many as
+  you like, but only where the controller has something for them: a generator takes no energy
+  input hatch, and the hologram frames green only where the hatch in your hand fits. A hatch
+  holds what goes through it, slots or a tank of its own, and never ticks: the controller
+  gathers from every input hatch and drops into any output hatch, and a pad or a pipe on a
+  hatch works whether the box stands or not.
 - **Nothing is scanned.** A casing has no block entity. The controller looks at its box only
   when a casing, hatch or controller is placed or broken within reach, when something inside
   the box changes, or when a chunk its box reaches into loads. Casings cannot be pushed by
@@ -144,19 +158,32 @@ goes dark the same tick.
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
   hatch used on a casing takes its place. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
-- **A hatch is a machine face and is set up like one.** Click it and the controller's window opens
-  with the same side panel every machine has: the hatch's six faces relative to how you placed it,
-  the ones looking into the structure greyed out, and IN and OUT toggles for whether the structure
-  pulls and pushes through it on its own transfer pass. Every face wears a marker for what it lets
-  through. No pipes needed, no second window.
+- **Hatches come in grades.** Iron, gold, diamond and netherite item, energy and fluid hatches,
+  four of the metal round the rung below: an energy hatch lends the buffer FE (a netherite one
+  8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
+  hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
+  a bigger tank (eight buckets to 1,024). The buffer is the controller's and is never clamped
+  away: a rebuild or a lost hatch loses nothing.
+- **A hatch is a machine and is set up like one.** Click it and its own window opens: its slots
+  or its tank, the structure's buffer on an energy hatch, and the same side panel every
+  machine has: the hatch's six faces relative to how you placed it, the ones looking into the
+  structure greyed out, and the IN toggle (on an input hatch) or the OUT toggle (on an output
+  one) for whether the hatch moves things itself on the structure's transfer pass; no
+  redstone mode, the toggle is the switch. A crouch-click with the **Wrench** flips that toggle
+  without opening anything. Every open face wears a marker. No pipes needed; the controller's
+  name at the top of the window is a click away from its window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
   surface, rimmed only where the structure ends; the tap's plate becomes rings of fins round its
   centre, every second block from the outside in.
-- **Tanks take a click.** A machine with a tank draws it in its window; a bucket or any fluid
+- **Tanks take a click.** A block with a tank draws it in its window; a bucket or any fluid
   container on the cursor, clicked on the tank, fills from it or empties into it, and a bucket
-  on the block does the same before the window opens.
-- **Hatches have windows.** An item or energy hatch opens the controller's window from
-  wherever on the box it is; a redstone hatch opens its own, six modes: Control (a signal here
+  on the block does the same before the window opens. The tap's corium and the array's water
+  live in fluid hatches, so that is where the bucket goes.
+- **Every hatch has a window.** An item hatch opens on its slots, an output hatch's take-only,
+  a fluid hatch on its tank,
+  an energy hatch on the structure's buffer and what the hatch lends it; the controller's name
+  at the top opens the controller's window, and a hatch out of any structure says so. A
+  redstone hatch opens its own, six modes: Control (a signal here
   is a signal at the controller), Formed, Working, Energy, Items and Efficiency, reported as
   nought to fifteen like a comparator. A hatch never powers its own box.
 - **Heat and efficiency.** The furnace's floor takes a fluid: Corium, a bucket per floor
@@ -167,6 +194,18 @@ goes dark the same tick.
 
 ### Machines
 
+- **Crude Blast Furnace** — **Built.** The first machine, and the one every other
+  machine is built from: a coal-fired 3×3 box of Refractory Bricks, three or four
+  tall, that makes steel from iron dust and calcite blend. Everything structural
+  is crafted from that steel: the Machine Frame, Machine Casing, the graded
+  hatches. No FE anywhere in it. The controller has no slots: coal, dust and flux
+  sit in the item input hatches, the steel lands in the item output hatches, and
+  an energy or fluid hatch in its wall is a foreign block. The block inside is
+  the batch and the height is the draft — the 4-tall does two at a time a third
+  faster. Fuel burns only while something is being made. Recipes are a datapack
+  type (`actualgenerators:blast_smelting`) with several ingredients, counts and a
+  heat rank, so the Electric Blast Furnace will read the same list. The Hammer
+  makes the first dust by hand until there is a crusher.
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
   resonant frequency, and a crusher does not know it until it has taken that
   material apart the slow way. The first run on anything unfamiliar is a
@@ -371,8 +410,9 @@ card**: crouch to copy, use to paste, use at nothing to blank it.
 
 ### Crafting
 
-Everything routes through one **Machine Frame** (iron, copper, a little
-redstone). A machine is that frame plus the two things that say what it does —
+Everything routes through one **Machine Frame**: eight steel in a ring, and steel
+comes out of the Crude Blast Furnace and nowhere else, which is the first gate of
+the progression. A machine is that frame plus the two things that say what it does —
 glass and copper for the Corrosion Cell, pistons and iron for the Impact
 Dynamo, and so on — so rebalancing a whole tier means editing one recipe rather
 than nine. Upgrades are single-row recipes because they are made by the
@@ -428,7 +468,8 @@ None of these is required, and none of them is a compile-time dependency of the
 mod's own logic — install what you like.
 
 - **JEI** — a Resonance Crusher page for every crushing recipe, showing the
-  frequency the material rings at, plus notes on the Flux Crystal, the Linking
+  frequency the material rings at, a Blast Smelting page for every furnace recipe
+  with its heat and time, plus notes on the Flux Crystal, the Linking
   Tool and the Filter. Ingredients drag out of JEI straight into a Filter.
 - **Jade** — machine progress and, for the Crusher, whether it has calibrated
   what it is holding. The energy bar comes from Jade's own reading of the Forge
@@ -467,6 +508,11 @@ toolchain resolver configured in `settings.gradle`.
 ./gradlew runGameTestServer  # run registered gametests headlessly
 ```
 
+The dev client carries [spark](https://spark.lucko.me/) and profiles every play session on its
+own, from a few seconds after you enter a world until you leave it (the leaving waits for the
+file, a moment at most). The profile lands in `run/config/spark/`; `python tools/sparkreport.py` prints the newest one against
+the one before it, so a performance change is read as numbers rather than felt.
+
 ### Layout
 
 ```
@@ -486,6 +532,7 @@ src/main/java/dev/symo/actualgenerators/
 src/main/resources/assets/actualgenerators/     textures (hand-authored)
 src/generated/resources/                        everything datagen owns -- never hand-edit
 src/main/templates/META-INF/neoforge.mods.toml  mod metadata template
+tools/sparkreport.py                            reads and diffs the dev client's spark profiles
 ```
 
 Mod metadata (id, name, version, dependency ranges) is edited in

@@ -4,6 +4,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 import java.util.EnumMap;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
@@ -88,10 +89,16 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private void multiblock() {
         casing(ModBlocks.MACHINE_CASING.get(), "machine_casing", "machine_casing", CASING_DETAIL_TILES);
         coil(ModBlocks.GEOTHERMAL_CASING.get(), "geothermal_casing");
-        casing(ModBlocks.ITEM_HATCH.get(), "item_hatch", "machine_casing", 0);
-        casing(ModBlocks.ENERGY_HATCH.get(), "energy_hatch", "machine_casing", 0);
-        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", 0);
-        casing(ModBlocks.FLUID_HATCH.get(), "fluid_hatch", "machine_casing", 0);
+        // Four detail tiles, the casing's own trick: a deck is thousands of blocks and one
+        // motif repeated that many times reads as a grid.
+        casing(ModBlocks.POLYMER_DECKING.get(), "polymer_decking", "polymer_decking", 4);
+        // Fire brick: the loose block a plain bond, the formed wall strapped with iron.
+        casing(ModBlocks.REFRACTORY_BRICKS.get(), "refractory_bricks", "refractory_bricks", 0);
+        // A hatch stands in a casing wall or in the array's deck, and is rimmed with whichever.
+        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", 0, "polymer_decking", "refractory_bricks");
+        for (var hatch : ModBlocks.allHatches()) {
+            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", 0, "polymer_decking", "refractory_bricks");
+        }
 
         ModelFile tapIdle = models().orientableWithBottom(
                 "geothermal_tap",
@@ -99,7 +106,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/geothermal_tap_front"),
                 modLoc("block/geothermal_tap_bottom"),
                 modLoc("block/geothermal_tap_top"));
-        controller(ModBlocks.GEOTHERMAL_TAP.get(), "geothermal_tap", tapIdle, "geothermal_tap_front_formed");
+        controller(ModBlocks.GEOTHERMAL_TAP.get(), "geothermal_tap", tapIdle, "geothermal_tap_front_formed", "machine_casing", 0);
 
         ModelFile furnaceIdle = models().orientableWithBottom(
                 "annihilation_furnace",
@@ -107,19 +114,54 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/annihilation_furnace_front"),
                 modLoc("block/machine_casing"),
                 modLoc("block/machine_casing"));
-        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed");
+        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed", "machine_casing", 0);
+
+        ModelFile crudeIdle = models().orientableWithBottom(
+                "crude_blast_furnace",
+                modLoc("block/refractory_bricks"),
+                modLoc("block/crude_blast_furnace_front"),
+                modLoc("block/refractory_bricks"),
+                modLoc("block/refractory_bricks"));
+        controller(ModBlocks.CRUDE_BLAST_FURNACE.get(), "crude_blast_furnace", crudeIdle, "crude_blast_furnace_front_formed", "refractory_bricks", 0);
+
+        column(ModBlocks.TESLA_COIL.get(), "tesla_coil");
+        // A ring seen from above or below is its mesh, not its rails.
+        column(ModBlocks.CAPACITANCE_CAGE.get(), "capacitance_cage");
+        ModelFile arrayIdle = models().orientableWithBottom(
+                "tesla_array",
+                modLoc("block/machine_casing"),
+                modLoc("block/tesla_array_front"),
+                modLoc("block/machine_casing"),
+                modLoc("block/machine_casing"));
+        // The array's controller stands in the deck, so it wears the deck: plate, detail tiles and all.
+        controller(ModBlocks.TESLA_ARRAY.get(), "tesla_array", arrayIdle, "tesla_array_front_formed", "polymer_decking", 4);
+    }
+
+    /**
+     * A shell block that is a column rather than part of a surface: the array's towers are read
+     * up and down, not across, so they wear a side and an end rather than a connected plate.
+     */
+    private void column(Block block, String name) {
+        ModelFile loose = models().cubeColumn(name, modLoc("block/" + name), modLoc("block/" + name + "_top"));
+        ModelFile formed = models().cubeColumn(name + "_formed",
+                modLoc("block/" + name + "_formed"), modLoc("block/" + name + "_top_formed"));
+        getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
+                .build());
+        simpleBlockItem(block, loose);
     }
 
     /**
      * A controller: its own oriented model while loose; formed, a connected casing with its front
      * on the face it faces, one model per facing since the connected model is laid in world
-     * directions and takes no rotation.
+     * directions and takes no rotation. Its other five faces are {@code shell}'s -- the casing's
+     * for a box, the deck's for the array -- with that shell's {@code detailTiles} in the middle.
      */
-    private void controller(Block block, String name, ModelFile idle, String frontFormed) {
+    private void controller(Block block, String name, ModelFile idle, String frontFormed, String shell, int detailTiles) {
         Map<Direction, ModelFile> formed = new EnumMap<>(Direction.class);
         for (Direction facing : Direction.Plane.HORIZONTAL) {
-            formed.put(facing, connected(name + "_formed_" + facing.getSerializedName(), "machine_casing_formed",
-                    "machine_casing_panel", null, null, facing, frontFormed, 0));
+            formed.put(facing, connected(name + "_formed_" + facing.getSerializedName(), shell + "_formed",
+                    shell + "_panel", null, null, facing, frontFormed, detailTiles));
         }
         getVariantBuilder(block).forAllStates(state -> {
             Direction facing = state.getValue(MultiblockControllerBlock.FACING);
@@ -137,10 +179,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * ({@code actualgenerators:connected_casing}). A hatch joins with the machine casing's plate
      * and keeps its door in the middle; a casing's middle is one of {@code detailTiles} tiles
      * ({@code <panel>_panel_1} and up) picked by position, so a wall is not a grid of one motif.
+     * {@code joins} names the other surfaces the block may stand in and be rimmed with.
      */
-    private void casing(Block block, String name, String panel, int detailTiles) {
+    private void casing(Block block, String name, String panel, int detailTiles, String... joins) {
         ModelFile loose = models().cubeAll(name, modLoc("block/" + name));
-        ModelFile formed = connected(name + "_formed", name + "_formed", panel + "_panel", null, null, null, null, detailTiles);
+        ModelFile formed = connected(name + "_formed", name + "_formed", panel + "_panel", null, null, null, null, detailTiles, joins);
         getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
                 .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
                 .build());
@@ -179,7 +222,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private BlockModelBuilder connected(String model, String frame, String panel,
                                         @Nullable String top, @Nullable String topMap,
                                         @Nullable Direction front, @Nullable String frontTexture,
-                                        int variants) {
+                                        int variants, String... joins) {
         BlockModelBuilder builder = models().getBuilder(model)
                 .customLoader((parent, helper) -> new CustomLoaderBuilder<BlockModelBuilder>(CONNECTED_CASING, parent, helper, false) {
                     @Override
@@ -193,6 +236,13 @@ public class ModBlockStateProvider extends BlockStateProvider {
                         }
                         if (variants > 0) {
                             json.addProperty("variants", variants);
+                        }
+                        if (joins.length > 0) {
+                            JsonArray names = new JsonArray();
+                            for (String join : joins) {
+                                names.add(join);
+                            }
+                            json.add("joins", names);
                         }
                         return json;
                     }
@@ -209,6 +259,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
         }
         for (int tile = 1; tile <= variants; tile++) {
             builder.texture("variant_" + tile, modLoc("block/" + panel + "_" + tile));
+        }
+        for (String join : joins) {
+            builder.texture("panel_" + join, modLoc("block/" + join + "_panel"));
         }
         return builder;
     }

@@ -24,11 +24,14 @@ public final class ModClientEvents {
         event.register(ModMenus.HYDROSTATIC_GENERATOR.get(), HydrostaticGeneratorScreen::new);
         event.register(ModMenus.GEOTHERMAL_TAP.get(), GeothermalTapScreen::new);
         event.register(ModMenus.REDSTONE_HATCH.get(), RedstoneHatchScreen::new);
+        event.register(ModMenus.HATCH.get(), HatchScreen::new);
         event.register(ModMenus.PHOTOVORE.get(), PhotovoreScreen::new);
         event.register(ModMenus.IMPACT_DYNAMO.get(), ImpactDynamoScreen::new);
         event.register(ModMenus.SPAWNER_SIPHON.get(), SpawnerSiphonScreen::new);
         event.register(ModMenus.ENCHANTMENT_COMBUSTOR.get(), EnchantmentCombustorScreen::new);
         event.register(ModMenus.ANNIHILATION_FURNACE.get(), AnnihilationFurnaceScreen::new);
+        event.register(ModMenus.CRUDE_BLAST_FURNACE.get(), CrudeBlastFurnaceScreen::new);
+        event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
         event.register(ModMenus.SURGE_BANK.get(), SurgeBankScreen::new);
         event.register(ModMenus.CRYSTAL_CHARGER.get(), CrystalChargerScreen::new);

@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -97,5 +100,12 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
                 default -> 0;
             };
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        return List.of(
+                Component.translatable("gui.actualgenerators.food", foodInRange()),
+                Component.translatable("gui.actualgenerators.meal", TextWidth.number(mealEnergy())));
     }
 }

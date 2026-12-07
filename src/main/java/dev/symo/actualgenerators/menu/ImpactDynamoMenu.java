@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -92,7 +95,7 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
     }
 
     /** Salvage may be taken out but never put back. */
-    private static class SalvageSlot extends SlotItemHandler {
+    private static class SalvageSlot extends MachineMenu.MachineSlot {
         SalvageSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
@@ -119,5 +122,12 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
                 default -> 0;
             };
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        return List.of(
+                Component.translatable("gui.actualgenerators.impact", TextWidth.number(lastImpactEnergy())),
+                Component.translatable("gui.actualgenerators.fell", lastFallDistance(), maxFallDistance()));
     }
 }

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/polymer_decking"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/polymer_decking_formed"
+    }
+  }
+}

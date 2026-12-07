@@ -1,0 +1,14 @@
+{
+  "joins": [
+    "polymer_decking",
+    "refractory_bricks"
+  ],
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "frame": "actualgenerators:block/netherite_energy_input_hatch_formed",
+    "panel": "actualgenerators:block/machine_casing_panel",
+    "panel_polymer_decking": "actualgenerators:block/polymer_decking_panel",
+    "panel_refractory_bricks": "actualgenerators:block/refractory_bricks_panel",
+    "particle": "actualgenerators:block/netherite_energy_input_hatch_formed"
+  }
+}

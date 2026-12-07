@@ -5,17 +5,23 @@
     "F": {
       "item": "actualgenerators:machine_frame"
     },
-    "G": {
-      "tag": "c:ingots/gold"
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "P": {
+      "tag": "c:ender_pearls"
     },
     "S": {
-      "item": "minecraft:soul_sand"
+      "tag": "c:ingots/steel"
     }
   },
   "pattern": [
-    " S ",
-    "GFG",
-    " S "
+    " H ",
+    "SFS",
+    "PMP"
   ],
   "result": {
     "count": 1,

@@ -40,6 +40,10 @@ public final class CraftingTests {
                 // The tap fills it; a recipe for corium would be a recipe for the furnace's fuel.
                 continue;
             }
+            if (item == ModItems.POLYMER_DECKING.get()) {
+                // Symo's call, 2026-09-08: uncraftable until there is a plastic to press it from.
+                continue;
+            }
             if (!isObtainable(helper, item)) {
                 missing.add(holder.getId().toString());
             }
@@ -56,7 +60,7 @@ public final class CraftingTests {
     private static boolean isObtainable(GameTestHelper helper, Item item) {
         for (RecipeHolder<?> recipe : helper.getLevel().getRecipeManager().getRecipes()) {
             RecipeType<?> type = recipe.value().getType();
-            if ((type == RecipeType.CRAFTING || type == ModRecipes.CRUSHING.get())
+            if ((type == RecipeType.CRAFTING || type == ModRecipes.CRUSHING.get() || type == ModRecipes.BLAST_SMELTING.get())
                     && recipe.value().getResultItem(helper.getLevel().registryAccess()).is(item)) {
                 return true;
             }

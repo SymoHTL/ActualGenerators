@@ -1,5 +1,15 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import net.minecraft.world.level.block.Blocks;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import net.minecraft.gametest.framework.GameTestAssertException;
+
+import java.util.HashMap;
+
+import net.minecraft.world.inventory.AbstractContainerMenu;
+
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
@@ -7,6 +17,9 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
@@ -19,6 +32,8 @@ import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -31,7 +46,6 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.MenuProvider;
@@ -55,6 +69,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Covers the machine framework's promises: the speed ceiling, overclocks scaling past it,
@@ -358,24 +373,66 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /**
+     * A buffer whose capacity shrinks -- upgrades pulled, a hatch gone, a box come apart --
+     * keeps what it held: nothing more goes in until it is spent down, and the capability view
+     * reports it full, but not an FE is thrown away (the rule since the hatch grades, 2026-09-09;
+     * it used to spill the excess).
+     */
     @GameTest(template = EMPTY)
-    public static void shrinkingCapacityDoesNotDuplicateEnergy(GameTestHelper helper) {
+    public static void shrinkingCapacityKeepsTheEnergyAndTakesNoMore(GameTestHelper helper) {
         MachineTuning tuning = MachineTuning.DEFAULT;
         long baseCapacity = 10_000;
 
-        long upgraded = tuning.capacity(baseCapacity, 4);
-        helper.assertValueEqual(upgraded, 50_000L, "four energy upgrades give five times the buffer");
+        long upgraded = tuning.capacity(baseCapacity, tuning.maxUpgrades(UpgradeType.ENERGY));
+        helper.assertValueEqual(upgraded,
+                baseCapacity + Math.round(baseCapacity * tuning.capacityPerEnergyUpgrade()
+                        * tuning.maxUpgrades(UpgradeType.ENERGY)),
+                "a full slot of energy upgrades gives what the tuning says it gives");
+        helper.assertTrue(upgraded > baseCapacity, "and it is more than the bare buffer");
 
         MachineEnergyStorage storage = new MachineEnergyStorage(upgraded, 1_000, 1_000, () -> {
         });
         storage.generate(upgraded);
         helper.assertValueEqual(storage.stored(), upgraded, "the upgraded buffer fills");
 
-        // Pulling the upgrades back out must spill the excess, not keep it around.
+        // Pulling the upgrades back out keeps the charge; it just cannot take any more.
         storage.setLimits(baseCapacity, 1_000, 1_000);
-        helper.assertValueEqual(storage.stored(), baseCapacity, "energy is clamped to the smaller buffer");
         helper.assertValueEqual(storage.capacity(), baseCapacity, "capacity actually shrank");
+        helper.assertValueEqual(storage.stored(), upgraded, "and the buffer keeps what it held");
+        helper.assertTrue(storage.isFull(), "which reads as full");
+        helper.assertValueEqual(storage.room(), 0L, "with no room");
+        helper.assertValueEqual(storage.generate(1), 0L, "so nothing more is made into it");
+        helper.assertValueEqual(storage.receiveEnergy(1, false), 0, "or pushed into it");
+        helper.assertValueEqual((long) storage.getEnergyStored(), baseCapacity, "and the capability sees a full buffer");
+        helper.assertValueEqual(storage.consume(upgraded), upgraded, "while every FE of it can still be spent");
 
+        helper.succeed();
+    }
+
+    /**
+     * The FE capability is ints and a controller's buffer is not: ten netherite hatches lend
+     * eighty billion. The capability's pair has to keep the FRACTION, or every bar another mod
+     * draws (Jade's) reads full from two billion up (Symo, 2026-09-09). Below an int the
+     * figures are exact.
+     */
+    @GameTest(template = EMPTY)
+    public static void aBufferBiggerThanAnIntReportsItsFractionThroughTheCapability(GameTestHelper helper) {
+        MachineEnergyStorage huge = new MachineEnergyStorage(8_000_000_000L, 1, 1, () -> {
+        });
+        huge.generate(2_000_000_000L);
+        helper.assertValueEqual(huge.getMaxEnergyStored(), Integer.MAX_VALUE, "the capacity is as big as an int gets");
+        int quarter = huge.getEnergyStored();
+        helper.assertTrue(Math.abs(quarter - Integer.MAX_VALUE / 4) <= 1,
+                "a quarter full reads a quarter of that, not full: " + quarter);
+        huge.generate(6_000_000_000L);
+        helper.assertValueEqual(huge.getEnergyStored(), Integer.MAX_VALUE, "and full reads full");
+
+        MachineEnergyStorage small = new MachineEnergyStorage(10_000, 1, 1, () -> {
+        });
+        small.generate(2_500);
+        helper.assertValueEqual(small.getEnergyStored(), 2_500, "a buffer an int can hold reports exactly");
+        helper.assertValueEqual(small.getMaxEnergyStored(), 10_000, "capacity too");
         helper.succeed();
     }
 
@@ -590,8 +647,13 @@ public final class MachineFrameworkTests {
                 "an operation takes the tier's share of the time");
         helper.assertValueEqual(crusher.maxBatch(), batchBefore * MachineTier.NETHERITE.batchMultiplier(),
                 "and carries the tier's multiple of items");
-        helper.assertValueEqual((long) crusher.currentEnergyPerTick(1) * crusher.ticksForOperation(baseTicks), pricePerOperation,
-                "at the same FE per operation: faster, not hungrier");
+        // Ticks are whole, so a tier that does not divide the recipe's length evenly rounds the
+        // last one up: a hundred ticks at twelve times the speed is nine, not eight and a third.
+        // The price is flat to within that one tick, and never below what it was.
+        long priced = (long) crusher.currentEnergyPerTick(1) * crusher.ticksForOperation(baseTicks);
+        helper.assertTrue(priced >= pricePerOperation && priced <= pricePerOperation + crusher.currentEnergyPerTick(1),
+                "at the same FE per operation, give or take the rounded tick: was " + pricePerOperation
+                        + ", now " + priced);
         helper.succeed();
     }
 
@@ -623,6 +685,38 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * Every line of every window, measured against the box it has to fit.
+     *
+     * <p>Numbers are swapped for the widest one a machine could ever show, because a readout
+     * overflows on the day the number gets long rather than on the day it is written; and every
+     * language file the mod ships is checked, not only English, since a translation is where the
+     * width usually goes wrong. A line that does not fit is drawn smaller by the client and then
+     * cut short, so this failing is not a broken window — it is our own string being too long to
+     * read at full size.
+     */
+    /** The same, for a machine standing in the world: opens its window and measures what it says. */
+    static void assertWindowFits(GameTestHelper helper, BlockPos pos, String what) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        if (helper.getBlockEntity(pos) instanceof MenuProvider provider
+                && provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu) {
+            assertLinesFit(helper, what, menu);
+        }
+    }
+
+    static void assertLinesFit(GameTestHelper helper, String what, MachineMenu<?> menu) {
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            for (MachineMenu.TextLine line : menu.textLines()) {
+                String text = TextWidth.worstCase(line.text(), language.getValue());
+                int width = TextWidth.width(text);
+                if (width > line.box().width()) {
+                    helper.fail(what + " " + language.getKey() + ": \"" + text + "\" is " + width
+                            + " pixels wide and its " + line.box().name() + " is " + line.box().width());
+                }
+            }
+        }
+    }
+
+    /**
      * The guardrail for window layout: nothing a machine window draws may sit on top of anything
      * else it draws, or hang off the edge.
      *
@@ -644,6 +738,8 @@ public final class MachineFrameworkTests {
                 ModBlocks.SPAWNER_SIPHON,
                 ModBlocks.ENCHANTMENT_COMBUSTOR,
                 ModBlocks.ANNIHILATION_FURNACE,
+                ModBlocks.CRUDE_BLAST_FURNACE,
+                ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
             helper.setBlock(MACHINE, block.get());
@@ -653,27 +749,24 @@ public final class MachineFrameworkTests {
             if (!(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
                 throw new IllegalStateException(block.getId() + " does not open a machine menu");
             }
-            List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome());
-            if (menu.hasRamp()) {
-                chrome.add(MachineLayout.ramp());
+            assertWindow(helper, block.getId().getPath(), menu);
+        }
+
+        // The hatches' own windows: the slots of every item grade (a netherite one has the most),
+        // the fluid one's tank, the energy one's bar, each with the side panel out at once.
+        for (var hatch : List.of(ModBlocks.ITEM_INPUT_HATCH,
+                ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE),
+                ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.GOLD),
+                ModBlocks.FLUID_INPUT_HATCH,
+                ModBlocks.ENERGY_OUTPUT_HATCH)) {
+            helper.setBlock(MACHINE, hatch.get());
+            if (!(helper.getBlockEntity(MACHINE) instanceof HatchBlockEntity entity)) {
+                throw new IllegalStateException("no hatch at " + MACHINE + " for " + hatch.getId());
             }
-            if (menu.hasGauge()) {
-                chrome.add(MachineLayout.gauge());
+            if (!(entity.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
+                throw new IllegalStateException(hatch.getId() + " does not open a machine menu");
             }
-            if (menu.hasModeButton()) {
-                chrome.add(MachineLayout.mode());
-            }
-            if (menu.hasProgressArrow()) {
-                chrome.add(MachineLayout.arrow());
-            }
-            if (menu.hasTank()) {
-                chrome.add(MachineLayout.tank());
-            }
-            chrome.addAll(menu.extraChrome());
-            if (menu instanceof EnergyInjectorMenu) {
-                chrome.add(EnergyInjectorMenu.NETWORK_BUTTON);
-            }
-            assertNothingOverlaps(helper, block.getId().getPath(), chrome, menu.slots);
+            assertWindow(helper, hatch.getId().getPath(), menu);
         }
 
         // The coupler is an item, not a machine, but it borrows the same window and the rule is
@@ -719,6 +812,53 @@ public final class MachineFrameworkTests {
                 RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
 
         helper.succeed();
+    }
+
+    /**
+     * Everything a machine window draws, checked against itself: the shared chrome, what the
+     * menu adds, its slots and its text, and beside it the side panel when it has one and the
+     * bay when it is a controller's.
+     */
+    private static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
+        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome());
+        if (!menu.hasRedstoneButton()) {
+            chrome.remove(MachineLayout.REDSTONE_BUTTON);
+        }
+        if (menu.hasRamp()) {
+            chrome.add(MachineLayout.ramp());
+        }
+        if (menu.hasGauge()) {
+            chrome.add(MachineLayout.gauge());
+        }
+        if (menu.hasModeButton()) {
+            chrome.add(MachineLayout.mode());
+        }
+        if (menu.hasProgressArrow()) {
+            chrome.add(MachineLayout.arrow());
+        }
+        if (menu.hasTank()) {
+            chrome.add(MachineLayout.tank());
+        }
+        chrome.addAll(menu.extraChrome());
+        for (MachineMenu.TextLine line : menu.textLines()) {
+            if (!line.text().getString().isEmpty()) {
+                chrome.add(line.box());
+            }
+        }
+        if (menu instanceof EnergyInjectorMenu) {
+            chrome.add(EnergyInjectorMenu.NETWORK_BUTTON);
+        }
+        int width = MachineLayout.WIDTH;
+        if (menu instanceof MultiblockControllerMenu) {
+            // A controller's Build tab hangs off the right edge, so its window is that much wider.
+            width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
+        }
+        if (menu.hasSideConfig()) {
+            chrome.add(MachineLayout.SIDE_PANEL);
+            width = Math.max(width, MachineLayout.SIDE_PANEL.x() + MachineLayout.SIDE_PANEL.width());
+        }
+        assertNothingOverlaps(helper, name, chrome, menu.slots, width, MachineLayout.HEIGHT);
+        assertLinesFit(helper, name, menu);
     }
 
     private static void assertNothingOverlaps(GameTestHelper helper, String machine,
@@ -991,6 +1131,41 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /**
+     * A slot holding more than a stack spills as several item entities, never as one pile.
+     *
+     * <p>Vanilla's {@code ItemStack} codec refuses a count over 99 and an item entity is saved
+     * through it, so a machine broken with 564 cobblestone in its input dropped one entity the
+     * world could not write and every save from then on threw. Found in game.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks(GameTestHelper helper) {
+        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+        ResonanceCrusherBlockEntity crusher = (ResonanceCrusherBlockEntity) machine(helper, MACHINE);
+        // Fitted, because that is when a slot grows past a stack in the first place.
+        crusher.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
+        crusher.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(),
+                new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
+        crusher.inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 512), false);
+        int held = crusher.inputHandler().getStackInSlot(0).getCount();
+        helper.assertTrue(held > 64, "a fitted machine holds more than a stack, got " + held);
+        helper.destroyBlock(MACHINE);
+
+        int total = 0;
+        for (ItemEntity dropped : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(MACHINE)).inflate(4.0))) {
+            ItemStack stack = dropped.getItem();
+            if (!stack.is(Items.COBBLESTONE)) {
+                continue;
+            }
+            helper.assertTrue(stack.getCount() <= stack.getMaxStackSize(),
+                    "nothing may drop as more than a stack, got " + stack.getCount());
+            total += stack.getCount();
+        }
+        helper.assertValueEqual(total, held, "and every item is still there");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static MachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {
@@ -1003,5 +1178,87 @@ public final class MachineFrameworkTests {
     private static void assertNear(GameTestHelper helper, double expected, double actual, String message) {
         helper.assertTrue(Math.abs(expected - actual) < EPSILON,
                 message + " (expected " + expected + ", got " + actual + ")");
+    }
+
+    /**
+     * No two buttons in one window share an id.
+     *
+     * <p>A window's buttons all arrive at {@code clickMenuButton} as one number, and the most
+     * derived handler runs first: two constants with the same value means one of them never runs,
+     * silently. The Tesla Array's Seed and the controller's Build were both 600, so Build on an
+     * array seeded a storm it could not seed, said nothing, and looked broken. A concrete window
+     * numbers its own buttons from {@link MultiblockControllerMenu#SUBCLASS_BUTTON_START}; the
+     * chassis buttons in {@link MachineMenu} may be reused on purpose (the coupler's on/off IS the
+     * machine's mode button), and nothing else may be.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMenuButtonHasItsOwnId(GameTestHelper helper) {
+        for (Class<?> menu : MenuClasses.all()) {
+            Map<Integer, String> seen = new HashMap<>();
+            for (Class<?> in = menu; AbstractContainerMenu.class.isAssignableFrom(in); in = in.getSuperclass()) {
+                for (java.lang.reflect.Field field : in.getDeclaredFields()) {
+                    if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                            || field.getType() != int.class || !field.getName().startsWith("BUTTON_")) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    int id;
+                    try {
+                        id = field.getInt(null);
+                    } catch (IllegalAccessException unreachable) {
+                        throw new GameTestAssertException("cannot read " + field);
+                    }
+                    String owner = in.getSimpleName() + "." + field.getName();
+                    String other = seen.putIfAbsent(id, owner);
+                    if (other != null && in != MachineMenu.class && !other.startsWith("MachineMenu.")) {
+                        throw new GameTestAssertException(
+                                "button " + id + " is both " + other + " and " + owner + ": one of them never runs");
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Symo's ask (2026-09-07): FE/t measured in world for EVERY machine, so balancing is a grep.
+     * A rule with no guard was worth three reports (the text overflow), so this one fails the
+     * build the moment a machine block exists without a row named for it in
+     * {@link EnergyBalanceTests}: the method's name starts with the block's id in camel case
+     * ({@code resonance_crusher} has {@code resonanceCrusherRate}).
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMachineHasABalanceRow(GameTestHelper helper) {
+        java.util.List<String> rows = new java.util.ArrayList<>();
+        for (java.lang.reflect.Method method : EnergyBalanceTests.class.getDeclaredMethods()) {
+            if (method.isAnnotationPresent(GameTest.class)) {
+                rows.add(method.getName());
+            }
+        }
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof MachineBlock)) {
+                continue;
+            }
+            String prefix = camel(entry.getId().getPath());
+            if (rows.stream().noneMatch(name -> name.startsWith(prefix))) {
+                throw new GameTestAssertException(entry.getId() + " has no balance row: add "
+                        + prefix + "Rate to EnergyBalanceTests");
+            }
+        }
+        helper.succeed();
+    }
+
+    private static String camel(String path) {
+        StringBuilder out = new StringBuilder();
+        boolean up = false;
+        for (char c : path.toCharArray()) {
+            if (c == '_') {
+                up = true;
+                continue;
+            }
+            out.append(up ? Character.toUpperCase(c) : c);
+            up = false;
+        }
+        return out.toString();
     }
 }

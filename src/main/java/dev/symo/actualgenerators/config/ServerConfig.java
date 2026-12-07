@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.config;
 
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
@@ -48,6 +49,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue HYDROSTATIC_TRANSFER;
 
     public static final ModConfigSpec.IntValue PHOTOVORE_FE_PER_LIGHT_LEVEL;
+    public static final ModConfigSpec.IntValue PHOTOVORE_RICH_PERMILLE;
+    public static final ModConfigSpec.IntValue PHOTOVORE_PRECIOUS_PERMILLE;
     public static final ModConfigSpec.IntValue PHOTOVORE_RADIUS;
     public static final ModConfigSpec.IntValue PHOTOVORE_GRAZE_TICKS;
     public static final ModConfigSpec.IntValue PHOTOVORE_SCAN_INTERVAL_TICKS;
@@ -83,6 +86,34 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_STRONG_PERMILLE;
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_WEAK_PERMILLE;
     public static final ModConfigSpec.IntValue ANNIHILATION_LOAD_FLOOR_PERMILLE;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_MIN_HEIGHT;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_MAX_HEIGHT;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_FUEL_TICKS_PER_ITEM;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_HEAT;
+
+    public static final ModConfigSpec.IntValue MULTIBLOCK_BUILD_PER_TICK;
+    /** What a hatch of each grade lends the controller behind it, by tier ordinal. */
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ENERGY_CAPACITY;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ITEM_SLOTS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ITEMS_PER_SLOT;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_FLUID_CAPACITY;
+    private static final long[] HATCH_ENERGY = {0L, 16_000_000L, 128_000_000L, 1_024_000_000L, 8_192_000_000L};
+    private static final int[] HATCH_SLOTS = {4, 6, 9, 12, 12};
+    private static final int[] HATCH_PER_SLOT = {64, 128, 256, 512, 1024};
+    private static final int[] HATCH_FLUID = {8_000, 16_000, 64_000, 256_000, 1_024_000};
+
+    public static final ModConfigSpec.IntValue TESLA_FE_PER_COIL;
+    public static final ModConfigSpec.IntValue TESLA_RAIN_PERMILLE;
+    public static final ModConfigSpec.IntValue TESLA_STORM_PERMILLE;
+    public static final ModConfigSpec.IntValue TESLA_SKY_INTERVAL;
+    public static final ModConfigSpec.IntValue TESLA_SEED_WATER;
+    public static final ModConfigSpec.LongValue TESLA_SEED_ENERGY;
+    public static final ModConfigSpec.IntValue TESLA_SEED_SIZE;
+    public static final ModConfigSpec.IntValue TESLA_SEED_COOLDOWN;
+    public static final ModConfigSpec.IntValue TESLA_STORM_RADIUS_CHUNKS;
+    public static final ModConfigSpec.IntValue TESLA_STORM_TICKS;
+    public static final ModConfigSpec.LongValue TESLA_CAPACITY;
+    public static final ModConfigSpec.IntValue TESLA_TRANSFER;
 
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_TICK;
     public static final ModConfigSpec.IntValue GEOTHERMAL_MAX_SIZE;
@@ -93,7 +124,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue GEOTHERMAL_POCKET_MAX;
     public static final ModConfigSpec.IntValue GEOTHERMAL_POCKET_REGEN;
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_CORIUM_MB;
-    public static final ModConfigSpec.IntValue GEOTHERMAL_TANK;
     public static final ModConfigSpec.LongValue GEOTHERMAL_CAPACITY;
     public static final ModConfigSpec.IntValue GEOTHERMAL_TRANSFER;
 
@@ -156,14 +186,26 @@ public final class ServerConfig {
                 "2.0 means running at 3x speed costs 9x the power. Values below 1 make speed free; don't.");
         ENERGY_EXPONENT = BUILDER.defineInRange("energyExponent", 2.0, 0.1, 8.0);
 
-        BUILDER.comment("Extra buffer capacity per energy upgrade, as a fraction of base capacity.");
-        CAPACITY_PER_ENERGY_UPGRADE = BUILDER.defineInRange("capacityPerEnergyUpgrade", 1.0, 0.0, 64.0);
+        BUILDER.comment(
+                "Extra buffer capacity per energy upgrade, as a fraction of base capacity.",
+                "Half what it was when four upgrades were the cap: sixteen of them now reach the",
+                "buffer eight used to, so the ladder is longer rather than taller.");
+        CAPACITY_PER_ENERGY_UPGRADE = BUILDER.defineInRange("capacityPerEnergyUpgrade", 0.5, 0.0, 64.0);
 
-        BUILDER.comment("Extra FE/t throughput per energy upgrade, as a fraction of the base rate.");
-        TRANSFER_PER_ENERGY_UPGRADE = BUILDER.defineInRange("transferPerEnergyUpgrade", 1.0, 0.0, 64.0);
+        BUILDER.comment(
+                "Extra FE/t throughput per energy upgrade, as a fraction of the base rate.",
+                "Higher than the capacity gain on purpose: a fitted machine's problem is getting the",
+                "power in and out of it, not holding it, so four energy upgrades are nine times the",
+                "throughput and five times the buffer.");
+        TRANSFER_PER_ENERGY_UPGRADE = BUILDER.defineInRange("transferPerEnergyUpgrade", 2.0, 0.0, 64.0);
 
-        BUILDER.comment("Energy upgrades counted.");
-        MAX_ENERGY_UPGRADES = BUILDER.defineInRange("maxEnergyUpgrades", 4, 0, 64);
+        BUILDER.comment(
+                "Energy upgrades counted. A FULL SLOT takes the throughput cap off the machine",
+                "entirely -- faces, hatches and item chargers all move whatever they are asked for,",
+                "and only the buffer and the thing on the other end are left as limits. That is what",
+                "the last upgrade is for: a player fits it when the face is the bottleneck, and no",
+                "number would ever be the right answer to that.");
+        MAX_ENERGY_UPGRADES = BUILDER.defineInRange("maxEnergyUpgrades", 16, 0, 64);
 
         BUILDER.comment(
                 "Extra items processed per operation per stack upgrade.",
@@ -184,9 +226,13 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Speed multiplier per tier of the machine block itself: none, iron, gold, diamond,",
                 "netherite. Unlike a speed upgrade this is free: FE per operation does not change,",
-                "which is the whole reason to build the better machine.");
+                "which is the whole reason to build the better machine.",
+                "The top of the ladder is set so that a netherite block with every speed and",
+                "overclock upgrade in it finishes an operation every tick on a hundred-tick recipe.",
+                "Past that only batch raises throughput, which is the ceiling the whole design is",
+                "built around -- a fully fitted machine should stand exactly on it.");
         MACHINE_TIER_SPEED_MULTIPLIER = BUILDER.<Number>defineList("tierSpeedMultiplier",
-                List.of(1.0, 1.5, 2.0, 3.0, 4.0), entry -> entry instanceof Number);
+                List.of(1.0, 2.0, 4.0, 8.0, 12.0), entry -> entry instanceof Number);
 
         BUILDER.comment(
                 "Batch multiplier per tier of the machine block itself. A tier makes one operation",
@@ -279,9 +325,19 @@ public final class ServerConfig {
         BUILDER.push("photovore");
 
         BUILDER.comment(
-                "FE earned per point of light in a block it eats.",
-                "At the defaults a torch (light 14) is worth 4,200 FE and glowstone (15) 4,500.");
-        PHOTOVORE_FE_PER_LIGHT_LEVEL = BUILDER.defineInRange("energyPerLightLevel", 300, 0, 1_000_000);
+                "FE earned per point of light in a block it eats, before what the block is worth.",
+                "At the defaults a torch (light 14) is worth 8,400 FE.");
+        PHOTOVORE_FE_PER_LIGHT_LEVEL = BUILDER.defineInRange("energyPerLightLevel", 600, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What a block in actualgenerators:photovore_food/rich and .../precious is worth, in",
+                "thousandths, over a plain light source. Light level alone cannot price food -- a torch",
+                "and a block of glowstone are one light level apart and nothing like one recipe apart --",
+                "so the ladder is two more block tags a datapack owns. Rich is what a player farms",
+                "(glowstone, sea lanterns, shroomlight, end rods); precious is what they hunt (froglights).",
+                "At the defaults a glowstone block is worth 36,000 FE and a froglight 108,000.");
+        PHOTOVORE_RICH_PERMILLE = BUILDER.defineInRange("richPermille", 4_000, 1_000, 1_000_000);
+        PHOTOVORE_PRECIOUS_PERMILLE = BUILDER.defineInRange("preciousPermille", 12_000, 1_000, 1_000_000);
 
         BUILDER.comment(
                 "How far it reaches for light, in blocks. Raising this widens the periodic scan",
@@ -297,11 +353,11 @@ public final class ServerConfig {
                 "has run out of food and has room for power.");
         PHOTOVORE_SCAN_INTERVAL_TICKS = BUILDER.defineInRange("scanIntervalTicks", 200, 20, 72000);
 
-        BUILDER.comment("Internal FE buffer, before energy upgrades.");
-        PHOTOVORE_CAPACITY = BUILDER.defineInRange("capacity", 50_000L, 0L, Long.MAX_VALUE);
+        BUILDER.comment("Internal FE buffer, before energy upgrades. A meal lands in one lump, so it holds several.");
+        PHOTOVORE_CAPACITY = BUILDER.defineInRange("capacity", 2_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("FE/t each face may move, before energy upgrades.");
-        PHOTOVORE_TRANSFER = BUILDER.defineInRange("transferRate", 500, 0, Integer.MAX_VALUE);
+        PHOTOVORE_TRANSFER = BUILDER.defineInRange("transferRate", 20_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
@@ -335,9 +391,12 @@ public final class ServerConfig {
         BUILDER.comment(
                 "FE earned for each spawn the siphon holds back.",
                 "The rate is read from the spawner itself -- spawn count divided by its average",
-                "delay -- so a vanilla spawner (4 mobs every 200-800 ticks) is worth 40 FE/t and a",
-                "spawner another mod has upgraded pays more without any code here knowing about it.");
-        SPAWNER_SIPHON_FE_PER_SPAWN = BUILDER.defineInRange("energyPerSpawn", 5_000, 0, 1_000_000);
+                "delay -- so a vanilla spawner (4 mobs every 200-800 ticks) is worth 400 FE/t and a",
+                "spawner another mod has upgraded pays more without any code here knowing about it:",
+                "a fully modified Apotheosis spawner (16 mobs every 10 ticks) makes 80,000 FE/t.",
+                "A spawner is a place a player found and cleared, and an upgraded one is a long bill",
+                "of a modpack's own materials, so both ends of that are meant to be worth the trip.");
+        SPAWNER_SIPHON_FE_PER_SPAWN = BUILDER.defineInRange("energyPerSpawn", 50_000, 0, 10_000_000);
 
         BUILDER.comment(
                 "Ticks between readings of the attached spawner.",
@@ -346,10 +405,12 @@ public final class ServerConfig {
         SPAWNER_SIPHON_SAMPLE_INTERVAL_TICKS = BUILDER.defineInRange("sampleIntervalTicks", 40, 1, 6000);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");
-        SPAWNER_SIPHON_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
+        SPAWNER_SIPHON_CAPACITY = BUILDER.defineInRange("capacity", 2_000_000L, 0L, Long.MAX_VALUE);
 
-        BUILDER.comment("FE/t each face may move, before energy upgrades.");
-        SPAWNER_SIPHON_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+        BUILDER.comment(
+                "FE/t each face may move, before energy upgrades. It has to cover a spawner a mod",
+                "has cranked up, or the siphon's own face is what caps it.");
+        SPAWNER_SIPHON_TRANSFER = BUILDER.defineInRange("transferRate", 20_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
@@ -357,19 +418,66 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "FE earned per level of enchantment burned off an item.",
-                "At the defaults a Sharpness V book is worth 10,000 FE and the book comes back out",
+                "At the defaults a Sharpness V book is worth 1,250,000 FE and the book comes back out",
                 "blank. Levels are summed across every enchantment on the item, so a fully kitted",
-                "tool pays far more than the sum of its parts suggests.");
-        COMBUSTOR_FE_PER_ENCHANTMENT_LEVEL = BUILDER.defineInRange("energyPerEnchantmentLevel", 2_000, 0, 1_000_000);
+                "tool pays far more than the sum of its parts suggests -- a maxed netherite pickaxe",
+                "is north of half a million.");
+        COMBUSTOR_FE_PER_ENCHANTMENT_LEVEL = BUILDER.defineInRange("energyPerEnchantmentLevel", 250_000, 0, 100_000_000);
 
         BUILDER.comment("Ticks to strip one item, at base speed.");
-        COMBUSTOR_TICKS_PER_ITEM = BUILDER.defineInRange("ticksPerItem", 100, 1, 72000);
+        COMBUSTOR_TICKS_PER_ITEM = BUILDER.defineInRange("ticksPerItem", 1_000, 1, 72000);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");
-        COMBUSTOR_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
+        COMBUSTOR_CAPACITY = BUILDER.defineInRange("capacity", 8_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("FE/t each face may move, before energy upgrades.");
-        COMBUSTOR_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+        COMBUSTOR_TRANSFER = BUILDER.defineInRange("transferRate", 20_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("multiblocks");
+        BUILDER.comment(
+                "How many blocks a controller lays a tick when a player presses Build. The blocks",
+                "come out of that player's own inventory and nothing else is spent, so this is only",
+                "how long they stand and watch: the biggest Tesla Array is eight thousand blocks,",
+                "which is about half a minute at the default.");
+        MULTIBLOCK_BUILD_PER_TICK = BUILDER.defineInRange("blocksPlacedPerTick", 16, 1, 256);
+
+        BUILDER.comment(
+                "What a hatch of each grade is, one entry per tier: plain, iron, gold, diamond, netherite.",
+                "An item hatch has this many slots holding this many items each; a fluid hatch's tank holds",
+                "this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
+                "plain one nothing: the box is the grade and a hatch is a door). What is in the buffer",
+                "stays when a hatch goes, so a rebuild or a broken hatch loses nothing.");
+        HATCH_ENERGY_CAPACITY = BUILDER.<Number>defineList("hatchEnergyCapacity",
+                List.of(0L, 16_000_000L, 128_000_000L, 1_024_000_000L, 8_192_000_000L), entry -> entry instanceof Number);
+        HATCH_ITEM_SLOTS = BUILDER.<Number>defineList("hatchItemSlots",
+                List.of(4, 6, 9, 12, 12), entry -> entry instanceof Number);
+        HATCH_ITEMS_PER_SLOT = BUILDER.<Number>defineList("hatchItemsPerSlot",
+                List.of(64, 128, 256, 512, 1024), entry -> entry instanceof Number);
+        HATCH_FLUID_CAPACITY = BUILDER.<Number>defineList("hatchFluidCapacity",
+                List.of(8_000, 16_000, 64_000, 256_000, 1_024_000), entry -> entry instanceof Number);
+
+        BUILDER.pop();
+
+        BUILDER.push("crude_blast_furnace");
+
+        BUILDER.comment(
+                "The shortest and tallest the 3x3 box may be. The blocks inside are the operations at a",
+                "time, and the height is the draft: an operation takes the recipe's ticks times minHeight",
+                "over the box's height, so a 4-tall runs a third faster than a 3-tall.");
+        CRUDE_FURNACE_MIN_HEIGHT = BUILDER.defineInRange("minHeight", 3, 3, 15);
+        CRUDE_FURNACE_MAX_HEIGHT = BUILDER.defineInRange("maxHeight", 4, 3, 15);
+
+        BUILDER.comment(
+                "Burn ticks an operation costs per item made, drawn from the fuel pool when it starts.",
+                "A piece of coal is 1600 ticks, so 200 covers eight items. Nothing burns while it waits.");
+        CRUDE_FURNACE_FUEL_TICKS_PER_ITEM = BUILDER.defineInRange("fuelTicksPerItem", 200, 1, 72000);
+
+        BUILDER.comment(
+                "The heat rank this furnace fires: blast smelting recipes with a heat up to this run here.",
+                "Hotter ones wait for the Electric Blast Furnace.");
+        CRUDE_FURNACE_HEAT = BUILDER.defineInRange("heat", 1, 1, 10);
 
         BUILDER.pop();
 
@@ -401,20 +509,26 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "FE per point of block hardness. Cobblestone is 2.0, deepslate 3.0, obsidian 50.0;",
-                "the block's own hardness is its mass, so a pack's blocks need no recipe.");
-        ANNIHILATION_FE_PER_HARDNESS = BUILDER.defineInRange("energyPerHardness", 20_000, 0, 100_000_000);
+                "the block's own hardness is its mass, so a pack's blocks need no recipe.",
+                "This and ticksPerOperation move together: quartering both leaves the FE/t exactly",
+                "where it was and makes the furnace eat four times as fast, which is the point of it.");
+        ANNIHILATION_FE_PER_HARDNESS = BUILDER.defineInRange("energyPerHardness", 12_500, 0, 100_000_000);
 
         BUILDER.comment("The least a block is worth, whatever its hardness. Torches and saplings land here.");
-        ANNIHILATION_MIN_FE_PER_BLOCK = BUILDER.defineInRange("minEnergyPerBlock", 10_000L, 0L, Long.MAX_VALUE);
+        ANNIHILATION_MIN_FE_PER_BLOCK = BUILDER.defineInRange("minEnergyPerBlock", 6_250L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("The most a block is worth. Obsidian, netherite and ancient debris land here.");
-        ANNIHILATION_MAX_FE_PER_BLOCK = BUILDER.defineInRange("maxEnergyPerBlock", 1_000_000L, 0L, Long.MAX_VALUE);
+        ANNIHILATION_MAX_FE_PER_BLOCK = BUILDER.defineInRange("maxEnergyPerBlock", 500_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("Items one operation eats per block of air inside the shell.");
         ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK = BUILDER.defineInRange("itemsPerInteriorBlock", 1, 1, 64);
 
-        BUILDER.comment("Ticks one operation takes, whatever its size. The FE for the lot is paid out evenly over them.");
-        ANNIHILATION_TICKS_PER_OPERATION = BUILDER.defineInRange("ticksPerOperation", 40, 1, 72000);
+        BUILDER.comment(
+                "Ticks one operation takes, whatever its size. The FE for the lot is paid out evenly",
+                "over them. Short on purpose: blocks are cheap and the furnace is a trash can, so it",
+                "should be visibly eating. Raising this without raising energyPerHardness with it",
+                "lowers the rate.");
+        ANNIHILATION_TICKS_PER_OPERATION = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72000);
 
         BUILDER.comment("Internal FE buffer per block of interior.");
         ANNIHILATION_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 1_000_000L, 0L, Long.MAX_VALUE);
@@ -424,12 +538,61 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
+        BUILDER.push("tesla_array");
+
+        BUILDER.comment(
+                "FE/t for every block of Tesla Coil in a rod whose top can see the sky, at full",
+                "height in clear weather, before the warm-up ramp. The coil in a rod is its winding:",
+                "the outside of it, not the copper core, so a wider rod is worth its circumference",
+                "rather than its area. At the defaults the five sizes make 56k, 512k, 960k, 2.56M",
+                "and 3.4M FE/t, and twenty times that under a seeded storm.");
+        TESLA_FE_PER_COIL = BUILDER.defineInRange("energyPerCoil", 1_000, 0, 10_000_000);
+
+        BUILDER.comment(
+                "What the weather over the field multiplies the rating by, in thousandths.",
+                "A thunderstorm is the whole point of the array, so it is worth twenty times a clear",
+                "sky: with cloud seeding a field can hold one over itself for half its cooldown, which",
+                "is what makes the water and the FE a seeding costs worth spending. A natural storm",
+                "over the world pays the same.");
+        TESLA_RAIN_PERMILLE = BUILDER.defineInRange("rainPermille", 2_000, 0, 1_000_000);
+        TESLA_STORM_PERMILLE = BUILDER.defineInRange("stormPermille", 20_000, 0, 1_000_000);
+
+        BUILDER.comment("How often the array looks at what stands over its cages. A handful of lookups.");
+        TESLA_SKY_INTERVAL = BUILDER.defineInRange("skyCheckIntervalTicks", 40, 1, 12_000);
+
+        BUILDER.comment(
+                "Cloud seeding: the water and the FE one storm costs, the size an array must be before",
+                "it can seed at all, how long the array is held off afterwards, and how long the storm",
+                "it makes lasts. The storm stands over the field and nowhere else, so it may last a",
+                "good while: half the cooldown, which puts a seeded field at the storm rate half the",
+                "time and leaves the other half to earn the FE for the next one.");
+        TESLA_SEED_WATER = BUILDER.defineInRange("stormSeedWater", 64_000, 0, Integer.MAX_VALUE);
+        TESLA_SEED_ENERGY = BUILDER.defineInRange("stormSeedEnergy", 10_000_000L, 0L, Long.MAX_VALUE);
+        TESLA_SEED_SIZE = BUILDER.defineInRange("stormSeedSize", 2, 1, 5);
+        TESLA_SEED_COOLDOWN = BUILDER.defineInRange("stormSeedCooldownTicks", 48_000, 0, 1_000_000);
+        TESLA_STORM_TICKS = BUILDER.defineInRange("stormTicks", 24_000, 1, 1_000_000);
+
+        BUILDER.comment(
+                "How far the seeded storm reaches past the edge of the field, in chunks. Nothing",
+                "outside it sees rain, hears thunder or is affected in any way.");
+        TESLA_STORM_RADIUS_CHUNKS = BUILDER.defineInRange("stormRadiusChunks", 2, 0, 16);
+
+        BUILDER.comment(
+                "Internal FE buffer per coil block, and FE/t each energy hatch may move per coil.",
+                "Both follow the structure, so a bigger array holds the same seconds of its own",
+                "output. The buffer of the smallest array allowed to seed must cover stormSeedEnergy",
+                "or nothing can ever fire.");
+        TESLA_CAPACITY = BUILDER.defineInRange("capacityPerCoil", 25_000L, 0L, Long.MAX_VALUE);
+        TESLA_TRANSFER = BUILDER.defineInRange("transferRatePerCoil", 2_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
         BUILDER.push("geothermal_tap");
 
         BUILDER.comment(
                 "FE/t per block of Geothermal Casing in the plate, at full depth with heat in the pocket,",
                 "before the warm-up ramp. The smallest plate is 5x5.");
-        GEOTHERMAL_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 20, 0, 1_000_000);
+        GEOTHERMAL_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 300, 0, 1_000_000);
 
         BUILDER.comment("The widest the plate may be on a side. Odd, so the cap sits centred; an even value rounds down.");
         GEOTHERMAL_MAX_SIZE = BUILDER.defineInRange("maxSize", 15, 5, 31);
@@ -444,17 +607,16 @@ public final class ServerConfig {
                 "The heat pocket under a chunk, rolled once per chunk from the world seed: the chance",
                 "there is one at all, in percent, and the FE it holds when there is.");
         GEOTHERMAL_POCKET_CHANCE = BUILDER.defineInRange("pocketChancePercent", 60, 0, 100);
-        GEOTHERMAL_POCKET_MIN = BUILDER.defineInRange("pocketMinEnergy", 500_000_000L, 0L, Long.MAX_VALUE);
-        GEOTHERMAL_POCKET_MAX = BUILDER.defineInRange("pocketMaxEnergy", 2_000_000_000L, 0L, Long.MAX_VALUE);
+        GEOTHERMAL_POCKET_MIN = BUILDER.defineInRange("pocketMinEnergy", 2_000_000_000L, 0L, Long.MAX_VALUE);
+        GEOTHERMAL_POCKET_MAX = BUILDER.defineInRange("pocketMaxEnergy", 8_000_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("FE a pocket regrows per tick, worked out when something draws on it. Nothing ticks.");
-        GEOTHERMAL_POCKET_REGEN = BUILDER.defineInRange("pocketRegenPerTick", 50, 0, 1_000_000);
+        GEOTHERMAL_POCKET_REGEN = BUILDER.defineInRange("pocketRegenPerTick", 250, 0, 1_000_000);
 
         BUILDER.comment(
-                "FE made per millibucket of Corium left in the tank, and the tank's size per block of",
-                "plate. A full tank collects no more.");
+                "FE made per millibucket of Corium left in the fluid output hatches. Full hatches",
+                "collect no more.");
         GEOTHERMAL_FE_PER_CORIUM_MB = BUILDER.defineInRange("energyPerCoriumMillibucket", 100_000, 1, Integer.MAX_VALUE);
-        GEOTHERMAL_TANK = BUILDER.defineInRange("tankCapacity", 8_000, 1_000, Integer.MAX_VALUE);
 
         BUILDER.comment("Internal FE buffer per block of plate.");
         GEOTHERMAL_CAPACITY = BUILDER.defineInRange("capacity", 40_000L, 0L, Long.MAX_VALUE);
@@ -470,7 +632,7 @@ public final class ServerConfig {
                 "FE/t drawn while crushing, before speed and batch scaling.",
                 "Speed costs power superlinearly and batching costs it linearly, so a crusher run",
                 "wide is far cheaper per item than one run fast -- which is the whole trade.");
-        CRUSHER_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 120, 0, 1_000_000);
+        CRUSHER_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 40, 0, 1_000_000);
 
         BUILDER.comment("Ticks one operation takes at base speed, for recipes that do not set their own.");
         CRUSHER_TICKS = BUILDER.defineInRange("ticksPerOperation", 100, 1, 72000);
@@ -527,27 +689,27 @@ public final class ServerConfig {
                 "FE a single flux crystal holds when full.",
                 "This is the size of one 'unit' of craftable energy, so it sets what a recipe that",
                 "asks for a charged crystal is really asking a player to produce.");
-        FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 200_000L, 1L, Long.MAX_VALUE);
+        FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 5_000_000L, 1L, Long.MAX_VALUE);
 
         BUILDER.comment(
                 "FE/t a crystal takes or gives through the standard item energy capability --",
                 "that is, in another mod's charger or battery slot. The Crystal Charger ignores",
                 "this and uses its own throughput, which is what makes it the fast way.");
-        FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 2_000, 0, Integer.MAX_VALUE);
+        FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 50_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
         BUILDER.push("crystal_charger");
 
         BUILDER.comment("FE buffer, before energy upgrades. Only has to cover a tick's transfer.");
-        CRYSTAL_CHARGER_CAPACITY = BUILDER.defineInRange("capacity", 400_000L, 0L, Long.MAX_VALUE);
+        CRYSTAL_CHARGER_CAPACITY = BUILDER.defineInRange("capacity", 8_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment(
                 "FE/t it moves in or out of crystals, before energy upgrades.",
                 "This is the machine's whole speed: it neither converts nor loses anything, so the",
                 "only thing upgrades buy here is throughput. At 5,000 a default crystal fills in",
                 "40 ticks, and a stack of 64 in about 43 minutes.");
-        CRYSTAL_CHARGER_TRANSFER = BUILDER.defineInRange("transferRate", 5_000, 0, Integer.MAX_VALUE);
+        CRYSTAL_CHARGER_TRANSFER = BUILDER.defineInRange("transferRate", 100_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
@@ -708,6 +870,31 @@ public final class ServerConfig {
     public static double tierValue(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier, double[] fallback) {
         Number found = tierEntry(value, tier);
         return found != null ? found.doubleValue() : fallback[Math.clamp(tier, 0, fallback.length - 1)];
+    }
+
+    public static long tierValue(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier, long[] fallback) {
+        Number found = tierEntry(value, tier);
+        return found != null ? found.longValue() : fallback[Math.clamp(tier, 0, fallback.length - 1)];
+    }
+
+    /** FE an energy hatch of this grade lends the controller's buffer. */
+    public static long hatchEnergyCapacity(MachineTier tier) {
+        return Math.max(0, tierValue(HATCH_ENERGY_CAPACITY, tier.ordinal(), HATCH_ENERGY));
+    }
+
+    /** Slots an item hatch of this grade has. */
+    public static int hatchItemSlots(MachineTier tier) {
+        return Math.max(1, tierValue(HATCH_ITEM_SLOTS, tier.ordinal(), HATCH_SLOTS));
+    }
+
+    /** Items every slot of an item hatch of this grade holds. */
+    public static int hatchItemsPerSlot(MachineTier tier) {
+        return Math.max(1, tierValue(HATCH_ITEMS_PER_SLOT, tier.ordinal(), HATCH_PER_SLOT));
+    }
+
+    /** Millibuckets a fluid hatch of this grade holds. */
+    public static int hatchFluidCapacity(MachineTier tier) {
+        return Math.max(1, tierValue(HATCH_FLUID_CAPACITY, tier.ordinal(), HATCH_FLUID));
     }
 
     private static @Nullable Number tierEntry(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier) {

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/tesla_coil_top",
+    "side": "actualgenerators:block/tesla_coil"
+  }
+}

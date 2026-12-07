@@ -46,7 +46,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
         if (!canReceive() || toReceive <= 0) {
             return 0;
         }
-        int accepted = (int) Math.min(capacity - energy, Math.min(maxReceive, toReceive));
+        int accepted = (int) Math.min(room(), Math.min(maxReceive, toReceive));
         if (accepted > 0 && !simulate) {
             energy += accepted;
             onChanged.run();
@@ -67,10 +67,21 @@ public class MachineEnergyStorage implements IEnergyStorage {
         return extracted;
     }
 
-    /** Clamped for the capability. Use {@link #stored()} for the figure this machine works with. */
+    /**
+     * The capability's view, an int. A buffer bigger than an int can hold reports its FRACTION:
+     * what is stored scaled down by the same factor as the capacity, so a bar another mod draws
+     * from the pair (Jade's, a meter's) reads right. A plain clamp read "full" from two billion
+     * up, whatever the buffer held (Symo, 2026-09-09: ten energy hatches "all say they are
+     * full"). Use {@link #stored()} for the figure this machine works with: a buffer whose
+     * capacity shrank still holds what it held.
+     */
     @Override
     public int getEnergyStored() {
-        return (int) Math.min(energy, Integer.MAX_VALUE);
+        long held = Math.min(energy, capacity);
+        if (capacity <= Integer.MAX_VALUE) {
+            return (int) held;
+        }
+        return (int) (held * (double) Integer.MAX_VALUE / capacity);
     }
 
     /** Clamped for the capability. Use {@link #capacity()} for the real buffer size. */
@@ -117,7 +128,8 @@ public class MachineEnergyStorage implements IEnergyStorage {
         if (amount <= 0) {
             return 0;
         }
-        long accepted = Math.min(capacity - energy, amount);
+        // Through room(): a buffer holding more than its shrunk capacity has none, not a negative amount.
+        long accepted = Math.min(room(), amount);
         if (accepted > 0) {
             energy += accepted;
             onChanged.run();
@@ -147,17 +159,16 @@ public class MachineEnergyStorage implements IEnergyStorage {
     }
 
     /**
-     * Applies new limits after an upgrade change. Energy above the new capacity is kept only up
-     * to that capacity — removing energy upgrades spills the excess rather than duplicating it.
+     * Applies new limits after an upgrade change, a structure forming or coming apart, or a hatch
+     * going. Energy above the new capacity STAYS: nothing more comes in until it is spent down,
+     * but what was made is never thrown away. A multiblock that comes apart for a rebuild, or
+     * loses the tiered hatch that lent it most of its buffer, would otherwise lose billions of FE
+     * on the spot (Symo, 2026-09-09).
      */
     public void setLimits(long capacity, int maxReceive, int maxExtract) {
         this.capacity = Math.max(0, capacity);
         this.maxReceive = Math.max(0, maxReceive);
         this.maxExtract = Math.max(0, maxExtract);
-        if (energy > this.capacity) {
-            energy = this.capacity;
-            onChanged.run();
-        }
     }
 
     public void setEnergy(long value) {
@@ -176,6 +187,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
         // getLong reads zero from a tag written as an int, so a world saved before the buffer
         // counted in longs has to be read back as one.
         long saved = tag.contains(KEY_ENERGY, Tag.TAG_LONG) ? tag.getLong(KEY_ENERGY) : tag.getInt(KEY_ENERGY);
-        energy = Math.clamp(saved, 0, capacity);
+        // Never clamped to the capacity: a controller loads before its hatches lend it theirs.
+        energy = Math.max(0, saved);
     }
 }

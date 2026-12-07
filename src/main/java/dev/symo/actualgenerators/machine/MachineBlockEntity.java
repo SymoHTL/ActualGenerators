@@ -748,6 +748,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
         this.powered = powered;
     }
 
+    /** The redstone the machine last heard about, whatever its redstone mode makes of it. */
+    public boolean isPowered() {
+        return powered;
+    }
+
     protected void syncToClients() {
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
@@ -818,15 +823,28 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     /** Drops the upgrade slots and the tier when the machine is broken. */
     public void dropContents(Level level, BlockPos pos) {
-        ItemStack tier = tierSlot.getStackInSlot(0);
-        if (!tier.isEmpty()) {
-            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), tier);
-        }
+        spill(level, pos, tierSlot.getStackInSlot(0));
         for (int slot = 0; slot < upgrades.getSlots(); slot++) {
-            ItemStack stack = upgrades.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
-            }
+            spill(level, pos, upgrades.getStackInSlot(slot));
+        }
+    }
+
+    /**
+     * Drops a stack on the floor, a stack's worth at a time.
+     *
+     * <p>{@link MachineItemHandler} lets one slot hold several operations' worth, which is the
+     * point of it, but vanilla's {@code ItemStack} codec refuses a count over 99 and an item
+     * entity is saved through it: a broken machine holding 564 cobblestone dropped one entity of
+     * 564 and the world would not save at all. Every spill goes through here.
+     */
+    public static void spill(Level level, BlockPos pos, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        ItemStack left = stack.copy();
+        while (!left.isEmpty()) {
+            ItemStack piece = left.split(Math.max(1, Math.min(left.getCount(), left.getMaxStackSize())));
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), piece);
         }
     }
 }

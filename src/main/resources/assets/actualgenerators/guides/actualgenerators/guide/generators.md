@@ -13,6 +13,7 @@ item_ids:
   - actualgenerators:geothermal_tap
   - actualgenerators:corium_bucket
   - actualgenerators:thermal_probe
+  - actualgenerators:tesla_array
 ---
 
 # Generators
@@ -50,9 +51,17 @@ whenever a neighbour changes, never every tick. Energy upgrades only.
 <BlockImage id="actualgenerators:photovore" scale="4" />
 
 Grazes on light-source blocks in its radius: it eats a torch, a glowstone block, a lantern, and
-banks FE for the light level. What it may eat is the block tag `actualgenerators:photovore_food`,
-which a datapack can edit. It never eats beacons, portals, lava or fire, and it never touches the
-light engine. Energy upgrades only.
+banks FE for what the block was worth. What it may eat is the block tag
+`actualgenerators:photovore_food`, which a datapack can edit. It never eats beacons, portals, lava
+or fire, and it never touches the light engine.
+
+A block is worth its light level times what the pack says the block is worth, because light level
+alone would put a torch and a block of glowstone within a hair of each other. Two more tags set
+that: `photovore_food/rich` is the light you farm — glowstone, sea lanterns, shroomlight, end rods
+— and pays four times over, and `photovore_food/precious` is the light you hunt — the three
+froglights — and pays twelve. At the defaults a torch is 8,400 FE, a glowstone block 36,000 and a
+froglight 108,000. It takes every upgrade: speed and overclock shorten the meal and cost yield per
+block, stack upgrades eat the whole larder at once.
 
 <RecipeFor id="actualgenerators:photovore" />
 
@@ -71,8 +80,14 @@ what shatters comes out of the side slots.
 <BlockImage id="actualgenerators:spawner_siphon" scale="4" />
 
 Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies.
-The rate is read off the spawner itself, so a spawner another mod has upgraded pays more with no
-integration involved. Break the siphon and the spawner goes back to work.
+Every spawn is worth 50,000 FE, and the rate is the spawner's own: its spawn count divided by its
+average delay. A vanilla spawner spawns four mobs every 200 to 800 ticks, so it makes 400 FE/t; a
+spawner another mod has upgraded pays more with no integration involved, and one modified as far
+as Apotheosis will take it — sixteen mobs every ten ticks — makes 80,000 FE/t, which is a
+generator worth building a room around. Break the siphon and the spawner goes back to work.
+
+Energy upgrades only: there is no fuel here to burn faster for less, and the spawner sets the
+rate. What they buy is the buffer and the face throughput, which a cranked-up spawner needs.
 
 <RecipeFor id="actualgenerators:spawner_siphon" />
 
@@ -81,8 +96,10 @@ integration involved. Break the siphon and the spawner goes back to work.
 <BlockImage id="actualgenerators:enchantment_combustor" scale="4" />
 
 Burns enchanted items for their enchantment levels. Anything you would otherwise grind down is
-fuel, and the more levels on it the longer it burns. A fuel-burning generator, so speed upgrades
-apply, at the usual yield penalty.
+fuel, and the more levels on it the longer it burns: a level is worth 250,000 FE by default, so a
+Sharpness V book is a million and a quarter and a fully kitted tool is several million. It burns
+slowly — a thousand ticks an item at base speed — so the rate stays modest and the value is in
+what you feed it. A fuel-burning generator, so speed upgrades apply, at the usual yield penalty.
 
 <RecipeFor id="actualgenerators:enchantment_combustor" />
 
@@ -108,9 +125,9 @@ top of it, and the tap in the middle of one of the cap's sides, facing out.
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-The plate is the bore. Every plate block is one more share of the rating, 20 FE/t each by
-default, so the smallest tap, 5×5, makes 500 FE/t at full depth and a 15×15 makes 4,500; the
-buffer, the hatch rate and the corium tank grow with it, and so does the draw on the pocket.
+The plate is the bore. Every plate block is one more share of the rating, 300 FE/t each by
+default, so the smallest tap, 5×5, makes 7,500 FE/t at full depth and a 15×15 makes 67,500; the
+buffer and the hatch rate grow with it, and so does the draw on the pocket.
 Depth is measured at the plate, so dig: a plate laid on bedrock earns the whole rating. Nothing
 is made before the plate and the cap stand. No upgrades and no tier; a warm-up ramp, like every
 generator paid by the world. Energy leaves through **Energy Hatches** and corium through
@@ -119,11 +136,12 @@ generator paid by the world. Energy leaves through **Energy Hatches** and corium
 The window's eye and steppers preview the plate before the first casing; once it stands, the
 gauge shows the pocket, the lines the pocket, the plate with its depth, and the output.
 
-As it works it leaves **Corium** behind, a millibucket for every hundred thousand FE, in a tank of
-its own beside the gauge, 8,000 mB per plate block. A bucket used on the controller takes
-a bucket's worth out, and so does a bucket, or any fluid container, clicked on the tank in the
-window; a Fluid Hatch is the door for a pad or a pipe. Nothing puts anything in, and a full
-tank stops collecting. Corium is the heat the [Annihilation Furnace](multiblocks.md) runs on.
+As it works it leaves **Corium** behind, a millibucket for every hundred thousand FE, in the
+tanks of its **Fluid Output Hatches**: a plain hatch holds eight buckets, a netherite one over
+a thousand, and more hatches hold more. A bucket used on the hatch takes a bucket's worth out,
+and so does a bucket, or any fluid container, clicked on the tank in the hatch's window; the
+hatch's faces are the door for a pad or a pipe. Nothing puts anything in, and full tanks stop
+collecting. Corium is the heat the [Annihilation Furnace](multiblocks.md) runs on.
 It behaves like lava in the world, burns like it, and never makes new source blocks, so what
 you pour is what you have.
 
@@ -148,3 +166,49 @@ Mass into energy: feed it blocks and it pays by their hardness, at an efficiency
 heat on its floor and how its slots are managed. It is a multiblock, a tall box of Machine
 Casing whose size is its grade, fed and drained through hatches, heated by Corium. See
 [Multiblocks](multiblocks.md) for the box, the heat, the hatches and the numbers.
+
+## Tesla Array
+
+<BlockImage id="actualgenerators:tesla_array" scale="4" />
+
+The charge gradient between the ground and the ionosphere is always there — day, night, clear or
+not — and a tall enough conductor with an open sky over it can drink from it. That is Tesla's
+Wardenclyffe, and it is the endgame generator: one enormous coil on a deck of Polymer Decking,
+with six more round it once it is worth ringing. See [Multiblocks](multiblocks.md) for the shape.
+
+Three things set the rating, and all three are things you built or chose:
+
+- **Coil.** Every Tesla Coil block in a rod under an open sky is worth 1,000 FE/t.
+  Only the winding is paid for, not the copper core, so a wider rod earns its circumference
+  rather than its area. Anything solid over a rod takes that whole rod out of the count, and the
+  window says how much coil is roofed.
+- **Weather.** Rain doubles the rating; a thunderstorm multiplies it by twenty. A storm is what
+  the array is for, and it can make its own — see the seeding below. A natural storm over the
+  whole world pays exactly the same.
+
+A size 1 array makes 56,000 FE/t in clear weather, size 2 makes 512,000, and size 5 makes 3.4
+million — sixty-eight million in a storm. Height buys nothing: build it where you like, and build
+it bigger. There are no upgrades and no tier. The buffer and the hatch rate follow the coil count,
+and the array warms up to its rating like every generator paid by the world.
+
+### Cloud seeding
+
+The array can make its own weather. Set **Fluid Input Hatches** into its deck and fill them
+with water — a bucket on the hatch, a container on the tank in its window, or a pad or a pipe
+on its face; a plain hatch holds eight buckets, so a seeding wants a graded one or several —
+and press the bolt in the controller's window: 64 buckets and ten million FE out of the buffer
+put a storm over the array for twenty minutes. It is held off for forty afterwards, so a seeded
+array runs at twenty times its rating half the time — which is the whole reason to fill the
+hatches. Seeding needs a size 2 array or bigger:
+anything smaller cannot hold the FE one costs.
+
+**The storm is local.** It stands over the field and two chunks past its edge, and the world's
+weather is never touched: your farm keeps its sun, nobody else's base is rained on, and a server
+full of arrays is not a server full of thunder. Inside the cell there is cloud, rain and lightning
+onto the cages; a step outside it and there is nothing. All three can be switched off in the
+client config if you would rather not look at them.
+It needs nine towers before it will do it at all, and afterwards the array is spent for forty
+minutes, which is the point: the weather is everybody's. The button beside the bolt says
+whether it also fires by itself whenever it can, or on a redstone signal, or never.
+
+<RecipeFor id="actualgenerators:tesla_array" />

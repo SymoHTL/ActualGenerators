@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": {
+      "item": "actualgenerators:tesla_coil"
+    },
+    "D": {
+      "item": "minecraft:dragon_breath"
+    },
+    "F": {
+      "item": "actualgenerators:machine_frame"
+    },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
+    "R": {
+      "item": "minecraft:lightning_rod"
+    }
+  },
+  "pattern": [
+    " R ",
+    "NFD",
+    "CCC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:tesla_array"
+  }
+}

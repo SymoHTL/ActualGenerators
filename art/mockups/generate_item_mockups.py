@@ -635,6 +635,74 @@ def geothermal_casing_ring_corner():
     c.save("geothermal_casing_ring_corner", BLOCK_DIR)
 
 
+def tesla_coil_block(formed=False):
+    """The Tesla Array's tower segment: a solenoid, copper turns round a steel core, four to a
+    block and edge to edge, so a tower reads as one unbroken winding. Formed, the turns are live."""
+    c = Canvas()
+    c.rect(0, 0, 15, 15, CASING[2])
+    c.vline(0, 0, 15, CASING[1])
+    c.vline(1, 0, 15, CASING[3])
+    c.vline(14, 0, 15, CASING[1])
+    c.vline(15, 0, 15, CASING[0])
+    for y in range(0, 16, 4):
+        c.hline(1, 14, y, COPPER[4] if formed else COPPER[3])
+        c.hline(1, 14, y + 1, COPPER[2] if formed else COPPER[1])
+        c.dot(2, y, FLUX[4] if formed else COPPER[4])
+    c.save("tesla_coil_formed" if formed else "tesla_coil", BLOCK_DIR)
+
+
+def tesla_coil_top(formed=False):
+    """A tower segment from above: the turns as rings round the core."""
+    c = Canvas()
+    c.rect(0, 0, 15, 15, CASING[1])
+    c.rect(2, 2, 13, 13, COPPER[1])
+    c.rect(3, 3, 12, 12, CASING[2])
+    c.rect(5, 5, 10, 10, COPPER[2])
+    c.rect(6, 6, 9, 9, CASING[3])
+    c.rect(7, 7, 8, 8, FLUX[4] if formed else COPPER[4])
+    c.save("tesla_coil_top_formed" if formed else "tesla_coil_top", BLOCK_DIR)
+
+
+def capacitance_cage(formed=False):
+    """The top load a tower ends in: a cage of bars round a spark gap. Formed, the arc stands in it."""
+    c = machine_casing()
+    c.rect(2, 2, 13, 13, CASING[0])
+    c.hline(2, 13, 2, SILVER[3])
+    c.hline(2, 13, 13, SILVER[1])
+    for x in (3, 6, 9, 12):
+        c.vline(x, 2, 13, SILVER[2])
+    c.rect(7, 3, 8, 5, SILVER[4])
+    c.rect(7, 10, 8, 12, SILVER[4])
+    arc = FLUX[4] if formed else FLUX[1]
+    trail = FLUX[2] if formed else FLUX[0]
+    for y, x in ((6, 7), (7, 8), (8, 7), (9, 8)):
+        c.dot(x, y, arc)
+        c.dot(x + 1 if x == 7 else x - 1, y, trail)
+    if formed:
+        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            c.dot(x, y, HEAT[3])
+    c.save("capacitance_cage_formed" if formed else "capacitance_cage", BLOCK_DIR)
+
+
+def tesla_array_front(formed=False):
+    """The controller's face: the field gauge over a spark gap, and the seeding valve under it."""
+    c = machine_casing()
+    c.rect(3, 3, 12, 9, CASING[0])
+    c.rect(4, 4, 11, 8, FLUX[0])
+    # The gradient the array reads, drawn as a line climbing to the right.
+    for x in range(4, 12):
+        c.dot(x, 8 - (x - 4) // 2, FLUX[4] if formed else FLUX[3])
+    c.dot(11, 4, FLUX[4] if formed else FLUX[2])
+    c.rect(4, 11, 11, 12, CASING[1])
+    for x in (5, 7, 9):
+        c.dot(x, 11, COPPER[3])
+        c.dot(x, 12, COPPER[1])
+    if formed:
+        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            c.dot(x, y, HEAT[3])
+    c.save("tesla_array_front_formed" if formed else "tesla_array_front", BLOCK_DIR)
+
+
 # Thermal's way: the colour of the panel's face buttons on the face itself.
 MARKER_INPUT = (62, 155, 216)
 MARKER_OUTPUT = (216, 129, 62)
@@ -1651,6 +1719,14 @@ def main():
     geothermal_casing_ring_corner()
     for mode in ('input', 'output', 'both'):
         hatch_marker(mode)
+    tesla_coil_block()
+    tesla_coil_block(True)
+    tesla_coil_top()
+    tesla_coil_top(True)
+    capacitance_cage()
+    capacitance_cage(True)
+    tesla_array_front()
+    tesla_array_front(True)
     annihilation_furnace_front(False)
     annihilation_furnace_front(True)
     corium_still()

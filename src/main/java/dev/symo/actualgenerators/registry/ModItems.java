@@ -1,5 +1,15 @@
 package dev.symo.actualgenerators.registry;
 
+import java.util.ArrayList;
+import java.util.List;
+import dev.symo.actualgenerators.item.WrenchItem;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.item.HammerItem;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import java.util.Map;
+import java.util.EnumMap;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.item.ThermalProbeItem;
 import net.minecraft.world.item.Items;
@@ -70,6 +80,22 @@ public final class ModItems {
     public static final DeferredItem<Item> IRON_DUST = ITEMS.registerSimpleItem("iron_dust");
     public static final DeferredItem<Item> COPPER_DUST = ITEMS.registerSimpleItem("copper_dust");
     public static final DeferredItem<Item> GOLD_DUST = ITEMS.registerSimpleItem("gold_dust");
+    /** Ground coal and ground calcite, and the flux they make together: what turns iron dust into steel. */
+    public static final DeferredItem<Item> COAL_DUST = ITEMS.registerSimpleItem("coal_dust");
+    public static final DeferredItem<Item> CALCITE_DUST = ITEMS.registerSimpleItem("calcite_dust");
+    public static final DeferredItem<Item> CALCITE_BLEND = ITEMS.registerSimpleItem("calcite_blend");
+
+    /** What the blast furnace is for. Under {@code c:ingots/steel}, so another mod's steel is steel. */
+    public static final DeferredItem<Item> STEEL_INGOT = ITEMS.registerSimpleItem("steel_ingot");
+
+    /** Sintered in the blast furnace from iron dust and redstone: the part a generator's coil turns past. */
+    public static final DeferredItem<Item> MAGNET = ITEMS.registerSimpleItem("magnet");
+
+    /** Ingots, ore and coal into dust by hand, one at a time, until there is a crusher. */
+    public static final DeferredItem<HammerItem> HAMMER = ITEMS.registerItem("hammer", HammerItem::new);
+
+    /** Crouch-click a hatch face: that face moves things itself, or stops. */
+    public static final DeferredItem<WrenchItem> WRENCH = ITEMS.registerItem("wrench", WrenchItem::new);
 
     /** The casing every machine is built around: one recipe to rebalance, not nine. */
     public static final DeferredItem<Item> MACHINE_FRAME = ITEMS.registerSimpleItem("machine_frame");
@@ -128,20 +154,75 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> GEOTHERMAL_CASING =
             ITEMS.registerSimpleBlockItem(ModBlocks.GEOTHERMAL_CASING);
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> ITEM_HATCH =
-            ITEMS.registerItem("item_hatch", properties -> new HatchBlockItem(ModBlocks.ITEM_HATCH.get(), properties));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> POLYMER_DECKING =
+            ITEMS.registerSimpleBlockItem(ModBlocks.POLYMER_DECKING);
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> ENERGY_HATCH =
-            ITEMS.registerItem("energy_hatch", properties -> new HatchBlockItem(ModBlocks.ENERGY_HATCH.get(), properties));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TESLA_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.TESLA_COIL);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CAPACITANCE_CAGE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CAPACITANCE_CAGE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TESLA_ARRAY =
+            ITEMS.registerSimpleBlockItem(ModBlocks.TESLA_ARRAY);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> REDSTONE_HATCH =
             ITEMS.registerItem("redstone_hatch", properties -> new HatchBlockItem(ModBlocks.REDSTONE_HATCH.get(), properties));
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUID_HATCH =
-            ITEMS.registerItem("fluid_hatch", properties -> new HatchBlockItem(ModBlocks.FLUID_HATCH.get(), properties));
+    /** Every directional hatch's item, by kind, direction and grade, mirroring {@link ModBlocks#HATCHES}. */
+    public static final Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>>> HATCH_ITEMS = hatchItems();
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ITEM_INPUT_HATCH = hatchItem(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ITEM_OUTPUT_HATCH = hatchItem(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ENERGY_INPUT_HATCH = hatchItem(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ENERGY_OUTPUT_HATCH = hatchItem(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUID_INPUT_HATCH = hatchItem(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUID_OUTPUT_HATCH = hatchItem(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NONE);
+
+    private static Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>>> hatchItems() {
+        Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>>> all = new EnumMap<>(HatchKind.class);
+        for (var kind : ModBlocks.HATCHES.entrySet()) {
+            Map<HatchDirection, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>> byDirection = new EnumMap<>(HatchDirection.class);
+            for (var direction : kind.getValue().entrySet()) {
+                Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>> byTier = new EnumMap<>(MachineTier.class);
+                for (var tier : direction.getValue().entrySet()) {
+                    DeferredBlock<HatchBlock> block = tier.getValue();
+                    byTier.put(tier.getKey(), ITEMS.registerItem(block.getId().getPath(),
+                            properties -> new HatchBlockItem(block.get(), properties)));
+                }
+                byDirection.put(direction.getKey(), byTier);
+            }
+            all.put(kind.getKey(), byDirection);
+        }
+        return all;
+    }
+
+    /** The item of the hatch of a kind, direction and grade. */
+    public static DeferredItem<net.minecraft.world.item.BlockItem> hatchItem(HatchKind kind, HatchDirection direction, MachineTier tier) {
+        return HATCH_ITEMS.get(kind).get(direction).get(tier);
+    }
+
+    /** All thirty, in {@link ModBlocks#allHatches()}'s order. */
+    public static List<DeferredItem<net.minecraft.world.item.BlockItem>> allHatchItems() {
+        List<DeferredItem<net.minecraft.world.item.BlockItem>> items = new ArrayList<>();
+        for (MachineTier tier : MachineTier.values()) {
+            for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+                for (HatchDirection direction : HatchDirection.values()) {
+                    items.add(hatchItem(kind, direction, tier));
+                }
+            }
+        }
+        return items;
+    }
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> ANNIHILATION_FURNACE =
             ITEMS.registerSimpleBlockItem(ModBlocks.ANNIHILATION_FURNACE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> REFRACTORY_BRICKS =
+            ITEMS.registerSimpleBlockItem(ModBlocks.REFRACTORY_BRICKS);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CRUDE_BLAST_FURNACE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CRUDE_BLAST_FURNACE);
 
     /** Reach, one tier at a time. The last one a port will hold also reaches into other dimensions. */
     public static final DeferredItem<LinkUpgradeItem> LINK_RANGE_UPGRADE =

@@ -8,16 +8,53 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
  * <p>The buffer itself stays fully capable; this wrapper is what enforces the face's
  * {@link IoMode}, so a face set to output cannot be used to push energy in.
  */
-public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode) implements IEnergyStorage {
+public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode, boolean unthrottled)
+        implements IEnergyStorage {
+
+    public SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode) {
+        this(delegate, mode, false);
+    }
+
+    /**
+     * A view with no rate at all: what a multiblock's hatches hand out.
+     *
+     * <p>A hatch is a door in a wall the player built, not a machine face with a dial on it. The
+     * box's size already decides what it makes and what it holds, and a second limit on the way
+     * out is a number nobody asked for -- so the buffer, and whatever is on the other side, are
+     * the only limits.
+     */
+    public static SidedEnergyWrapper unthrottled(MachineEnergyStorage delegate, IoMode mode) {
+        return new SidedEnergyWrapper(delegate, mode, true);
+    }
 
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        return mode.canInput() ? delegate.receiveEnergy(toReceive, simulate) : 0;
+        if (!mode.canInput() || toReceive <= 0) {
+            return 0;
+        }
+        if (!unthrottled) {
+            return delegate.receiveEnergy(toReceive, simulate);
+        }
+        int accepted = (int) Math.min(toReceive, delegate.room());
+        if (accepted > 0 && !simulate) {
+            delegate.generate(accepted);
+        }
+        return accepted;
     }
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
-        return mode.canOutput() ? delegate.extractEnergy(toExtract, simulate) : 0;
+        if (!mode.canOutput() || toExtract <= 0) {
+            return 0;
+        }
+        if (!unthrottled) {
+            return delegate.extractEnergy(toExtract, simulate);
+        }
+        int taken = (int) Math.min(toExtract, delegate.stored());
+        if (taken > 0 && !simulate) {
+            delegate.consume(taken);
+        }
+        return taken;
     }
 
     @Override
@@ -32,11 +69,11 @@ public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode) imp
 
     @Override
     public boolean canExtract() {
-        return mode.canOutput() && delegate.canExtract();
+        return mode.canOutput() && (unthrottled || delegate.canExtract());
     }
 
     @Override
     public boolean canReceive() {
-        return mode.canInput() && delegate.canReceive();
+        return mode.canInput() && (unthrottled || delegate.canReceive());
     }
 }

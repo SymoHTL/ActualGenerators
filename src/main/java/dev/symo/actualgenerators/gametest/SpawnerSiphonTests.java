@@ -33,7 +33,7 @@ public final class SpawnerSiphonTests {
     private static final BlockPos SPAWNER = new BlockPos(3, 1, 2);
 
     /** Matches the config default. */
-    private static final int FE_PER_SPAWN = 5_000;
+    private static final int FE_PER_SPAWN = 50_000;
 
     /** Vanilla's own defaults, which are what a freshly placed spawner reports. */
     private static final int VANILLA_SPAWN_COUNT = 4;
@@ -60,7 +60,7 @@ public final class SpawnerSiphonTests {
                             "and so does the delay between attempts");
                     helper.assertValueEqual(siphon.ratedEnergyPerTick(),
                             FE_PER_SPAWN * VANILLA_SPAWN_COUNT / VANILLA_AVERAGE_DELAY,
-                            "a vanilla spawner should be rated at 40 FE/t");
+                            "a vanilla spawner should be rated at 400 FE/t");
                     helper.assertTrue(siphon.energyStorage().getEnergyStored() > 0,
                             "and it should already be filling its buffer");
                 })
@@ -111,7 +111,9 @@ public final class SpawnerSiphonTests {
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(siphon(helper).ratedEnergyPerTick(), 40, "vanilla is the baseline");
+                    helper.assertValueEqual(siphon(helper).ratedEnergyPerTick(),
+                            FE_PER_SPAWN * VANILLA_SPAWN_COUNT / VANILLA_AVERAGE_DELAY,
+                            "vanilla is the baseline");
                     // Exactly what an upgrade from another mod does: raise the spawner's own numbers.
                     SpawnerBlockEntity spawner = spawner(helper);
                     BaseSpawner base = spawner.getSpawner();
@@ -120,7 +122,8 @@ public final class SpawnerSiphonTests {
                     base.load(null, spawner.getBlockPos(), tag);
                 })
                 .thenIdle(50)
-                .thenExecute(() -> helper.assertValueEqual(siphon(helper).ratedEnergyPerTick(), 80,
+                .thenExecute(() -> helper.assertValueEqual(siphon(helper).ratedEnergyPerTick(),
+                        FE_PER_SPAWN * VANILLA_SPAWN_COUNT * 2 / VANILLA_AVERAGE_DELAY,
                         "twice the mobs must be worth twice the power, with no code that knows why"))
                 .thenSucceed();
     }

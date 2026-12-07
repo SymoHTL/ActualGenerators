@@ -1,5 +1,13 @@
 package dev.symo.actualgenerators.datagen;
 
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.minecraft.tags.ItemTags;
+import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import java.util.List;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
@@ -64,6 +72,8 @@ public class ModRecipeProvider extends RecipeProvider {
         crushTag(output, "diamond_ore", Tags.Items.ORES_DIAMOND, Items.DIAMOND, 2);
         crushTag(output, "emerald_ore", Tags.Items.ORES_EMERALD, Items.EMERALD, 2);
         crushTag(output, "quartz_ore", Tags.Items.ORES_QUARTZ, Items.QUARTZ, 2);
+        crush(output, "coal", Ingredient.of(ItemTags.COALS), 1, new ItemStack(ModItems.COAL_DUST.get()), 0);
+        crush(output, "calcite", Ingredient.of(Items.CALCITE), 1, new ItemStack(ModItems.CALCITE_DUST.get()), 0);
 
         // And the gravel cycle, which is cheap, fast, and the thing a new crusher gets pointed at
         // first because a player always has cobble to spare.
@@ -76,6 +86,91 @@ public class ModRecipeProvider extends RecipeProvider {
         smelt(output, ModTags.Items.DUSTS_GOLD, Items.GOLD_INGOT, "gold");
 
         crafting(output);
+        blastSmelting(output);
+    }
+
+    /**
+     * What the blast furnaces make: steel, two iron dust and a calcite blend (Symo's recipe).
+     * Nothing else -- the frame, the casing, the magnet and the graded hatches are CRAFTED, from
+     * that steel, in the grid (Symo, 2026-09-09, in game: "the hatches, machine frame and
+     * machine casing and magnet should not get crafted in the fucking blast furnace"); the
+     * furnace is the progression's first machine because steel comes from it and nowhere else.
+     */
+    private void blastSmelting(RecipeOutput output) {
+        blast(output, "steel_ingot", List.of(SizedIngredient.of(ModTags.Items.DUSTS_IRON, 2),
+                SizedIngredient.of(ModItems.CALCITE_BLEND.get(), 1)), new ItemStack(ModItems.STEEL_INGOT.get()), 400);
+    }
+
+    private static void blast(RecipeOutput output, String name, List<SizedIngredient> ingredients, ItemStack result, int ticks) {
+        output.accept(
+                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_smelting/" + name),
+                new BlastSmeltingRecipe(ingredients, List.of(), List.of(result), List.of(), ticks, 1),
+                null);
+    }
+
+    /** The hammer and one of a thing make one dust; the hammer comes back a use older. */
+    private static void hammer(RecipeOutput output, String name, ItemLike input, ItemLike dust) {
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, dust)
+                .requires(ModItems.HAMMER.get())
+                .requires(input)
+                .unlockedBy("has_hammer", has(ModItems.HAMMER.get()))
+                .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "hammer/" + name));
+    }
+
+    private static void hammer(RecipeOutput output, String name, TagKey<Item> input, ItemLike dust) {
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, dust)
+                .requires(ModItems.HAMMER.get())
+                .requires(input)
+                .unlockedBy("has_hammer", has(ModItems.HAMMER.get()))
+                .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "hammer/" + name));
+    }
+
+    /** One rung of the hatch ladder: four of the metal round the hatch below, the machine tiers' own shape. */
+    private static void ladder(RecipeOutput output, HatchKind kind, HatchDirection direction,
+                               MachineTier below, MachineTier tier, TagKey<Item> metal) {
+        tier(output, ModItems.hatchItem(kind, direction, tier).get(), metal, ModItems.hatchItem(kind, direction, below).get());
+    }
+
+    /**
+     * The plain hatches of a kind: bricks and iron round the thing they let through and one
+     * hopper, the same items either way -- the two are interchangeable, so neither may cost
+     * more (Symo: "they should require the exact same items but in a different position").
+     * The hopper goes where a hopper does what the hatch does: above the door to feed in, below
+     * it to draw out. Cheap on purpose; the plain grade lends nothing.
+     */
+    private static void hatches(RecipeOutput output, HatchKind kind, TagKey<Item> door) {
+        hatchShape(output, ModItems.hatchItem(kind, HatchDirection.INPUT, MachineTier.NONE).get(), HatchDirection.INPUT).define('D', door).save(output);
+        hatchShape(output, ModItems.hatchItem(kind, HatchDirection.OUTPUT, MachineTier.NONE).get(), HatchDirection.OUTPUT).define('D', door).save(output);
+    }
+
+    private static void hatches(RecipeOutput output, HatchKind kind, ItemLike door) {
+        hatchShape(output, ModItems.hatchItem(kind, HatchDirection.INPUT, MachineTier.NONE).get(), HatchDirection.INPUT).define('D', door).save(output);
+        hatchShape(output, ModItems.hatchItem(kind, HatchDirection.OUTPUT, MachineTier.NONE).get(), HatchDirection.OUTPUT).define('D', door).save(output);
+    }
+
+    /** The redstone hatch: no direction, no hopper, brick where it would go. */
+    private static void hatch(RecipeOutput output, ItemLike result, ItemLike door) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, result)
+                .pattern("BIB")
+                .pattern("IDI")
+                .pattern("BBB")
+                .define('B', Items.BRICKS)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('D', door)
+                .unlockedBy("has_bricks", has(Items.BRICKS))
+                .save(output);
+    }
+
+    private static ShapedRecipeBuilder hatchShape(RecipeOutput output, ItemLike result, HatchDirection direction) {
+        boolean in = direction == HatchDirection.INPUT;
+        return ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, result)
+                .pattern(in ? "BHB" : "BIB")
+                .pattern("IDI")
+                .pattern(in ? "BIB" : "BHB")
+                .define('B', Items.BRICKS)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('H', Items.HOPPER)
+                .unlockedBy("has_bricks", has(Items.BRICKS));
     }
 
     /** Dust to ingot, in a furnace and in a blast furnace, since a player will try both. */
@@ -98,15 +193,77 @@ public class ModRecipeProvider extends RecipeProvider {
      * than nine. Ingredients are common tags wherever a tag exists, so another mod's copper works.
      */
     private void crafting(RecipeOutput output) {
-        // The casing. Eight ingots and a pinch of redstone: the reason a machine is an investment.
+        // The frame is cast in the Crude Blast Furnace or nowhere: that is the gate (blastSmelting).
+        // What comes before it is crafted: the hammer, the dusts it makes, the flux, the bricks.
+        // The frame: eight steel, and steel is the furnace's, which is the gate. The casing by the
+        // four because a box needs dozens; the magnet is iron dust sintered round redstone.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.MACHINE_FRAME.get())
-                .pattern("ICI")
-                .pattern("CRC")
-                .pattern("ICI")
-                .define('I', Tags.Items.INGOTS_IRON)
-                .define('C', Tags.Items.INGOTS_COPPER)
+                .pattern("SSS")
+                .pattern("S S")
+                .pattern("SSS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.MACHINE_CASING.get(), 4)
+                .pattern(" S ")
+                .pattern("SBS")
+                .pattern(" S ")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('B', ModItems.REFRACTORY_BRICKS.get())
+                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.MAGNET.get())
+                .pattern(" D ")
+                .pattern("DRD")
+                .pattern(" D ")
+                .define('D', ModTags.Items.DUSTS_IRON)
                 .define('R', Tags.Items.DUSTS_REDSTONE)
-                .unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
+                .unlockedBy("has_iron_dust", has(ModTags.Items.DUSTS_IRON))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.WRENCH.get())
+                .pattern("I I")
+                .pattern(" I ")
+                .pattern(" I ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron", has(Tags.Items.INGOTS_IRON))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.HAMMER.get())
+                .pattern("II ")
+                .pattern("IS ")
+                .pattern(" S ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('S', Tags.Items.RODS_WOODEN)
+                .unlockedBy("has_iron", has(Tags.Items.INGOTS_IRON))
+                .save(output);
+        hammer(output, "iron_dust_from_ingot", Tags.Items.INGOTS_IRON, ModItems.IRON_DUST.get());
+        hammer(output, "iron_dust_from_raw", Tags.Items.RAW_MATERIALS_IRON, ModItems.IRON_DUST.get());
+        hammer(output, "copper_dust_from_ingot", Tags.Items.INGOTS_COPPER, ModItems.COPPER_DUST.get());
+        hammer(output, "gold_dust_from_ingot", Tags.Items.INGOTS_GOLD, ModItems.GOLD_DUST.get());
+        hammer(output, "coal_dust", ItemTags.COALS, ModItems.COAL_DUST.get());
+        hammer(output, "calcite_dust", Items.CALCITE, ModItems.CALCITE_DUST.get());
+        // One coal dust and one calcite dust make eight of the flux: a stack of steel is a few of each.
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.CALCITE_BLEND.get(), 8)
+                .requires(ModTags.Items.DUSTS_COAL)
+                .requires(ModTags.Items.DUSTS_CALCITE)
+                .unlockedBy("has_calcite_dust", has(ModTags.Items.DUSTS_CALCITE))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.REFRACTORY_BRICKS.get(), 8)
+                .pattern("BBB")
+                .pattern("BCB")
+                .pattern("BBB")
+                .define('B', Items.BRICKS)
+                .define('C', ModTags.Items.DUSTS_CALCITE)
+                .unlockedBy("has_calcite_dust", has(ModTags.Items.DUSTS_CALCITE))
+                .save(output);
+        // The big furnace is built round the small one.
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.CRUDE_BLAST_FURNACE.get())
+                .pattern("BBB")
+                .pattern("IFI")
+                .pattern("BBB")
+                .define('B', ModItems.REFRACTORY_BRICKS.get())
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('F', Items.BLAST_FURNACE)
+                .unlockedBy("has_bricks", has(ModItems.REFRACTORY_BRICKS.get()))
                 .save(output);
 
         // Generators: the frame in the middle, and around it what each one actually works on.
@@ -115,9 +272,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('G', Tags.Items.GLASS_BLOCKS)
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
-        machine(output, ModItems.HYDROSTATIC_GENERATOR.get(), " G ", "IFI", " G ")
+        machine(output, ModItems.HYDROSTATIC_GENERATOR.get(), " G ", "MFM", " G ")
                 .define('G', Tags.Items.GLASS_BLOCKS)
-                .define('I', Tags.Items.INGOTS_IRON)
+                .define('M', ModItems.MAGNET.get())
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
         machine(output, ModItems.PHOTOVORE.get(), " D ", "GFG", " D ")
@@ -130,9 +287,11 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON)
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
-        machine(output, ModItems.SPAWNER_SIPHON.get(), " S ", "GFG", " S ")
-                .define('S', Blocks.SOUL_SAND)
-                .define('G', Tags.Items.INGOTS_GOLD)
+        machine(output, ModItems.SPAWNER_SIPHON.get(), " H ", "SFS", "PMP")
+                .define('H', Items.HOPPER)
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('P', Tags.Items.ENDER_PEARLS)
+                .define('M', ModItems.MAGNET.get())
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
         machine(output, ModItems.ENCHANTMENT_COMBUSTOR.get(), " B ", "LFL", " B ")
@@ -141,15 +300,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
 
-        // Multiblocks. The casing is made by the four because a box needs dozens; a hatch is a
-        // casing with the thing it lets through; the controller is the late-game frame recipe.
-        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.MACHINE_CASING.get(), 4)
-                .pattern("III")
-                .pattern("I I")
-                .pattern("III")
-                .define('I', Tags.Items.INGOTS_IRON)
-                .unlockedBy("has_frame", hasFrame())
-                .save(output);
+        // Multiblocks. The casing is cast in the blast furnace (blastSmelting); the plain hatch is
+        // iron and brick round the thing it lets through, cheap so the first furnace can be
+        // automated, and the graded ones are cast; the controller is the late-game frame recipe.
         // The tap's plate: casing with copper through it round a block of magma, four at a time.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.GEOTHERMAL_CASING.get(), 4)
                 .pattern("PCP")
@@ -160,25 +313,53 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('M', Items.MAGMA_BLOCK)
                 .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
                 .save(output);
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModItems.ITEM_HATCH.get())
-                .requires(ModItems.MACHINE_CASING.get())
-                .requires(Tags.Items.CHESTS_WOODEN)
-                .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
+        hatches(output, HatchKind.ITEM, Tags.Items.CHESTS_WOODEN);
+        hatches(output, HatchKind.ENERGY, Tags.Items.STORAGE_BLOCKS_REDSTONE);
+        hatches(output, HatchKind.FLUID, Items.BUCKET);
+        hatch(output, ModItems.REDSTONE_HATCH.get(), Items.REDSTONE_TORCH);
+        // One hatch is the other with a shapeless craft, the grade kept (Symo: "craftable to the other variant shapelessly").
+        for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+            for (MachineTier tier : MachineTier.values()) {
+                for (HatchDirection direction : HatchDirection.values()) {
+                    Item from = ModItems.hatchItem(kind, direction, tier).get();
+                    Item to = ModItems.hatchItem(kind, direction.other(), tier).get();
+                    ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, to)
+                            .requires(from)
+                            .unlockedBy("has_hatch", has(from))
+                            .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
+                                    "hatch/" + ModBlocks.hatchId(kind, direction.other(), tier) + "_from_" + direction.id()));
+                }
+            }
+        }
+        // The graded hatches climb the machine tiers' own ladder: four of the metal round the rung below, both directions.
+        for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
+            for (HatchDirection direction : HatchDirection.values()) {
+                ladder(output, kind, direction, MachineTier.NONE, MachineTier.IRON, Tags.Items.INGOTS_IRON);
+                ladder(output, kind, direction, MachineTier.IRON, MachineTier.GOLD, Tags.Items.INGOTS_GOLD);
+                ladder(output, kind, direction, MachineTier.GOLD, MachineTier.DIAMOND, Tags.Items.GEMS_DIAMOND);
+                ladder(output, kind, direction, MachineTier.DIAMOND, MachineTier.NETHERITE, Tags.Items.INGOTS_NETHERITE);
+            }
+        }
+        // A rod's winding: copper round an echo shard, eight at a time, because a rod is
+        // hundreds of them. The End-tier gate sits on the controller instead.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.TESLA_COIL.get(), 8)
+                .pattern("CCC")
+                .pattern("CEC")
+                .pattern("CCC")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('E', Items.ECHO_SHARD)
+                .unlockedBy("has_echo_shard", has(Items.ECHO_SHARD))
                 .save(output);
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModItems.ENERGY_HATCH.get())
-                .requires(ModItems.MACHINE_CASING.get())
-                .requires(Tags.Items.STORAGE_BLOCKS_REDSTONE)
-                .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
-                .save(output);
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModItems.REDSTONE_HATCH.get())
-                .requires(ModItems.MACHINE_CASING.get())
-                .requires(Items.REDSTONE_TORCH)
-                .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
-                .save(output);
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModItems.FLUID_HATCH.get())
-                .requires(ModItems.MACHINE_CASING.get())
-                .requires(Items.BUCKET)
-                .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
+        // The top load: bars round an amethyst, eight at a time. A big array wears two hundred
+        // of these, so the End-tier bill cannot live here — it is on the controller, of which
+        // there is only ever one.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.CAPACITANCE_CAGE.get(), 8)
+                .pattern("BBB")
+                .pattern("BAB")
+                .pattern("BBB")
+                .define('B', Items.IRON_BARS)
+                .define('A', Tags.Items.GEMS_AMETHYST)
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
         // A rod with a hot bulb: the probe is what a player makes before the first casing.
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.THERMAL_PROBE.get())
@@ -195,6 +376,16 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('M', Items.MAGMA_BLOCK)
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .unlockedBy("has_frame", hasFrame())
+                .save(output);
+        // A lightning rod over a frame, a nether star and a bottle of dragon's breath either
+        // side of it: the array's one End-tier ingredient, on the one block there is only ever
+        // one of. Every other block of it is bulk, and priced as bulk.
+        machine(output, ModItems.TESLA_ARRAY.get(), " R ", "NFD", "CCC")
+                .define('R', Items.LIGHTNING_ROD)
+                .define('N', Items.NETHER_STAR)
+                .define('D', Items.DRAGON_BREATH)
+                .define('C', ModItems.TESLA_COIL.get())
+                .unlockedBy("has_nether_star", has(Items.NETHER_STAR))
                 .save(output);
         machine(output, ModItems.ANNIHILATION_FURNACE.get(), " O ", "NFN", " O ")
                 .define('O', Tags.Items.OBSIDIANS)

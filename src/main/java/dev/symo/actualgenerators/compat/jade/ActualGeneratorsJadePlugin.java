@@ -15,8 +15,9 @@ import snownee.jade.api.WailaPlugin;
  * Puts what a machine is doing into the Jade tooltip, so a base can be read without opening nine
  * windows.
  *
- * <p>Energy is deliberately not here: machines expose the ordinary Forge Energy capability, and
- * Jade's own universal energy provider already draws a bar for anything that does.
+ * <p>The energy bar is Jade's own; only the numbers behind it are ours ({@link
+ * MachineEnergyView}), because the capability Jade would read them from is an int and a
+ * controller's buffer is not.
  *
  * <p>Loaded by Jade itself, so nothing here runs when Jade is absent.
  */
@@ -28,6 +29,8 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(MachineStatusProvider.INSTANCE, MachineBlockEntity.class);
         registration.registerBlockDataProvider(HatchStatusProvider.INSTANCE, HatchBlockEntity.class);
         registration.registerBlockDataProvider(LinkPortStatusProvider.INSTANCE, LinkPortBlockEntity.class);
+        // Hatches are machines now, so the one registration covers them; a second would draw the bar twice.
+        registration.registerEnergyStorage(MachineEnergyView.INSTANCE, MachineBlockEntity.class);
     }
 
     @Override
@@ -35,5 +38,6 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(MachineStatusProvider.INSTANCE, MachineBlock.class);
         registration.registerBlockComponent(HatchStatusProvider.INSTANCE, HatchBlock.class);
         registration.registerBlockComponent(LinkPortStatusProvider.INSTANCE, LinkPortBlock.class);
+        registration.registerEnergyStorageClient(MachineEnergyView.INSTANCE);
     }
 }

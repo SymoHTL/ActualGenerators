@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
@@ -92,5 +96,16 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
             }
             return index == DATA_LEAKING && machine.isLeaking() ? 1 : 0;
         }
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        return List.of(
+                Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
+                Component.translatable("gui.actualgenerators.charge", (int) Math.round(chargeFraction() * 100)),
+                isLeaking()
+                        ? Component.translatable("gui.actualgenerators.leaking", TextWidth.number(leakPerSecond()))
+                                .withStyle(ChatFormatting.DARK_RED)
+                        : Component.translatable("gui.actualgenerators.holding"));
     }
 }

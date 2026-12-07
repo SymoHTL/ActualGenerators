@@ -16,7 +16,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -301,7 +300,7 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         dropAll(level, pos, inputs);
         dropAll(level, pos, outputs);
         if (!processing.isEmpty()) {
-            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), processing);
+            spill(level, pos, processing);
         }
     }
 
@@ -309,7 +308,7 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);
             if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+                spill(level, pos, stack);
             }
         }
     }

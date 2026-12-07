@@ -37,19 +37,6 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
 
     @Override
     protected void renderMachineExtras(GuiGraphics graphics) {
-        MultiblockControllerBlockEntity.Structure structure = menu.structure();
-        if (structure == null) {
-            Component[] lines = MultiblockPreviewRow.unformedLines(menu);
-            renderReadout(graphics, lines[0], lines[1], lines[2]);
-            return;
-        }
-        int rate = menu.energyRate();
-        renderReadout(graphics,
-                Component.literal(structure.describe()),
-                Component.translatable("gui.actualgenerators.multiblock.batch", menu.batch()),
-                rate > 0
-                        ? Component.translatable("gui.actualgenerators.rate.generating", formatNumber(rate))
-                        : Component.translatable("gui.actualgenerators.rate.idle"));
     }
 
     @Override
@@ -62,18 +49,8 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
         }
     }
 
+    /** The bar only: the two lines beside it are the menu's, drawn with every other line. */
     private void renderEfficiencyRow(GuiGraphics graphics) {
-        MachineLayout.Box row = MachineLayout.MULTIBLOCK_ROW;
-        int heat = menu.heatPermille();
-        drawReadout(graphics, row.x(), row.y() + 1,
-                heat > 0
-                        ? Component.translatable("gui.actualgenerators.furnace.heat", percentOf(heat))
-                        : Component.translatable("gui.actualgenerators.furnace.heat.none"),
-                heat > 0 ? READOUT_COLOUR : Chrome.BAD);
-        drawReadout(graphics, row.x(), row.y() + 10,
-                Component.translatable("gui.actualgenerators.furnace.load", menu.held(), menu.batch()),
-                menu.loadPermille() < 1000 ? Chrome.BAD : READOUT_COLOUR);
-
         MachineLayout.Box bar = AnnihilationFurnaceMenu.EFFICIENCY_BAR;
         graphics.blit(texture(), leftPos + bar.x() - 1, topPos + bar.y() - 1,
                 EFFICIENCY_FRAME_U, EFFICIENCY_FRAME_V, bar.width() + 2, bar.height() + 2);
@@ -92,11 +69,17 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
     }
 
     @Override
+    protected void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+        preview.renderOverlay(graphics, mouseX, mouseY);
+    }
+
+    @Override
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (preview.renderTooltip(graphics, mouseX, mouseY)) {
+            return true;
+        }
         if (menu.structure() == null) {
-            if (preview.renderTooltip(graphics, mouseX, mouseY)) {
-                return true;
-            }
+            return super.renderCustomTooltips(graphics, mouseX, mouseY);
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AnnihilationFurnaceMenu.EFFICIENCY_BAR)) {
             graphics.renderTooltip(font, lines(
                     Component.translatable("gui.actualgenerators.furnace.efficiency", percentOf(menu.efficiencyPermille())),
@@ -123,7 +106,7 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (menu.structure() == null && preview.mouseClicked(mouseX, mouseY, button)) {
+        if (preview.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

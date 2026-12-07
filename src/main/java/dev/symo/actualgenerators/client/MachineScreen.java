@@ -44,6 +44,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ENERGY_Y = MachineLayout.ENERGY_FILL.y();
     private static final int ENERGY_WIDTH = MachineLayout.ENERGY_FILL.width();
     private static final int ENERGY_HEIGHT = MachineLayout.ENERGY_FILL.height();
+    /** The window sheet's ground colour, for painting over a baked-in piece a window does not use. */
+    private static final int GUI_BACKGROUND = 0xFFC6C6C6;
     private static final int ENERGY_SPRITE_U = 176;
     private static final int ENERGY_SPRITE_V = 16;
 
@@ -85,10 +87,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected static final int GAUGE_FRAME_HEIGHT = 55;
 
     // The plain-text lines down the left of a window with no item slots to fill it.
-    private static final int TEXT_X = 12;
-    private static final int FIRST_LINE_Y = 26;
-    private static final int SECOND_LINE_Y = 40;
-    private static final int THIRD_LINE_Y = 54;
+    protected static final int TEXT_X = MachineLayout.TEXT_X;
+    protected static final int FIRST_LINE_Y = MachineLayout.LINE_Y[0];
+    protected static final int SECOND_LINE_Y = MachineLayout.LINE_Y[1];
+    protected static final int THIRD_LINE_Y = MachineLayout.LINE_Y[2];
+
+    /** How small a line that will not fit may be drawn before it is shortened instead. */
+    private static final float SQUEEZE = 0.75F;
+
+    /** Lines shortened this frame, and what they say in full: the tooltip is where the rest went. */
+    private final List<ShortenedLine> shortened = new ArrayList<>();
+
+    private record ShortenedLine(MachineLayout.Box box, Component full) {
+    }
 
     protected static final int ARROW_X = MachineLayout.PROGRESS_ARROW.x();
     protected static final int ARROW_Y = MachineLayout.PROGRESS_ARROW.y();
@@ -98,12 +109,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ARROW_TRACK_U = 200;
     private static final int ARROW_SPRITE_V = 0;
 
-    // Side configuration panel, drawn beside the window.
-    private static final int PANEL_GAP = 4;
-    private static final int PANEL_WIDTH = 62;
+    // Side configuration panel, drawn beside the window where MachineLayout.SIDE_PANEL says.
+    private static final int PANEL_GAP = MachineLayout.SIDE_PANEL.x() - MachineLayout.WIDTH;
+    private static final int PANEL_WIDTH = MachineLayout.SIDE_PANEL.width();
     // Tabs, three rows of faces, then the two auto-transfer toggles: 20 down to the cross,
     // 3 * FACE_SIZE for it, 2 to breathe, 16 for the toggles, 2 to spare.
-    private static final int PANEL_HEIGHT = 96;
+    private static final int PANEL_HEIGHT = MachineLayout.SIDE_PANEL.height();
+    /**
+     * Where the overlay is drawn: above the items in the slots (vanilla raises them to 150 and
+     * their counts to 200) and above every shadowed string (a shadow puts its text 0.03 above
+     * the fill it sits on, which is how the ramp's percentage showed through the resize popover),
+     * below the tooltips at 400.
+     */
+    private static final float OVERLAY_Z = 300.0F;
     private static final int FACE_SIZE = 18;
     private static final int AUTO_Y = 76;
     private static final int AUTO_WIDTH = 26;
@@ -147,13 +165,24 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         return false;
     }
 
+    /**
+     * The layers, fixed: the background and chrome ({@link #renderBg}), the slots and labels
+     * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link #OVERLAY_Z}
+     * so nothing drawn before it can poke through), and the tooltips last. Final so that no
+     * window can draw after the overlay: the fix for a thing showing through a popover is this
+     * order, never a special case in the window that had it.
+     */
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);
         }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, OVERLAY_Z);
+        renderOverlay(graphics, mouseX, mouseY);
+        graphics.pose().popPose();
         // Ours first: an upgrade slot's tooltip replaces the plain item one rather than
         // stacking a second box on top of it.
         if (!renderCustomTooltips(graphics, mouseX, mouseY)) {
@@ -161,9 +190,21 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
     }
 
+    /**
+     * Drawn over everything in the window, slots and their items included, before the tooltips:
+     * a popover's place. Already raised above them; draw at the window's own coordinates.
+     */
+    protected void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+    }
+
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(texture(), leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        if (!menu.hasEnergyBar()) {
+            // The meter's frame is baked into the sheet; a machine with no energy paints over it.
+            graphics.fill(leftPos + ENERGY_X - 1, topPos + ENERGY_Y - 1,
+                    leftPos + ENERGY_X + ENERGY_WIDTH + 1, topPos + ENERGY_Y + ENERGY_HEIGHT + 1, GUI_BACKGROUND);
+        }
 
         renderSlotFrames(graphics);
         renderEnergyBar(graphics);
@@ -176,10 +217,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         if (menu.hasProgressArrow()) {
             renderProgressArrow(graphics, menu.progress());
         }
+        renderReadoutLines(graphics);
         renderMachineExtras(graphics);
 
-        drawButton(graphics, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y,
-                redstoneColour(), mouseX, mouseY);
+        if (menu.hasRedstoneButton()) {
+            drawButton(graphics, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y,
+                    redstoneColour(), mouseX, mouseY);
+        }
         if (menu.hasSideConfig()) {
             drawButton(graphics, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y,
                     sideConfigOpen ? 0xFF6FA8DC : 0xFF8B8B8B, mouseX, mouseY);
@@ -240,14 +284,16 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             graphics.renderTooltip(font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
             graphics.renderTooltip(font, tierTooltip(), mouseX, mouseY);
-        } else if (isOver(mouseX, mouseY, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
+        } else if (menu.hasEnergyBar()
+                && isOver(mouseX, mouseY, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
             graphics.renderTooltip(font, energyTooltip(), mouseX, mouseY);
         } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
             graphics.renderTooltip(font, tankTooltip(), mouseX, mouseY);
         } else if (menu.hasRamp()
                 && isOver(mouseX, mouseY, leftPos + OVERCLOCK_X, topPos + OVERCLOCK_Y, OVERCLOCK_WIDTH, OVERCLOCK_HEIGHT)) {
             graphics.renderTooltip(font, rampTooltip(), mouseX, mouseY);
-        } else if (isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
+        } else if (menu.hasRedstoneButton()
+                && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             graphics.renderTooltip(font, List.of(
                             Component.translatable("gui.actualgenerators.redstone",
                                     Component.translatable(redstoneKey())).getVisualOrderText()),
@@ -475,14 +521,45 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
     }
 
-    protected void renderReadout(GuiGraphics graphics, Component first, Component second) {
-        drawReadout(graphics, TEXT_X, FIRST_LINE_Y, first);
-        drawReadout(graphics, TEXT_X, SECOND_LINE_Y, second);
+    /**
+     * The machine's own lines, each one drawn inside the box the menu gave it.
+     *
+     * <p>A line that does not fit is drawn three quarters the size; one that still does not is
+     * cut short with an ellipsis and says the rest in a tooltip. English is checked by the layout
+     * test at full size, so this is what a translation half again as long lands in rather than
+     * running onto the tank.
+     */
+    protected void renderReadoutLines(GuiGraphics graphics) {
+        shortened.clear();
+        for (MachineMenu.TextLine line : menu.textLines()) {
+            drawInBox(graphics, line.box(), line.text());
+        }
     }
 
-    protected void renderReadout(GuiGraphics graphics, Component first, Component second, Component third) {
-        renderReadout(graphics, first, second);
-        drawReadout(graphics, TEXT_X, THIRD_LINE_Y, third);
+    private void drawInBox(GuiGraphics graphics, MachineLayout.Box box, Component line) {
+        if (line.getString().isEmpty()) {
+            return;
+        }
+        int x = leftPos + box.x();
+        int y = topPos + box.y();
+        int width = font.width(line);
+        if (width <= box.width()) {
+            graphics.drawString(font, line, x, y, READOUT_COLOUR, false);
+            return;
+        }
+        // Too wide: three quarters the size first, and only then cut short.
+        if (width * SQUEEZE <= box.width()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
+            graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
+            graphics.drawString(font, line, 0, 0, READOUT_COLOUR, false);
+            graphics.pose().popPose();
+            return;
+        }
+        int room = Math.max(0, box.width() - font.width("..."));
+        graphics.drawString(font, font.plainSubstrByWidth(line.getString(), room) + "...",
+                x, y, READOUT_COLOUR, false);
+        shortened.add(new ShortenedLine(box, line));
     }
 
     /** One line of dark readout text, positioned relative to the window. */
@@ -547,7 +624,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     private void renderEnergyBar(GuiGraphics graphics) {
         long capacity = menu.energyCapacity();
-        if (capacity <= 0) {
+        if (!menu.hasEnergyBar() || capacity <= 0) {
             return;
         }
         int filled = (int) (ENERGY_HEIGHT * Math.clamp(menu.energyStored() / (double) capacity, 0.0, 1.0));
@@ -609,7 +686,12 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     private int panelTop() {
-        return topPos + 8;
+        return topPos + MachineLayout.SIDE_PANEL.y();
+    }
+
+    /** Whether the side panel is out beside the window, for JEI to keep its list off it. */
+    public boolean isSidePanelOpen() {
+        return sideConfigOpen && menu.hasSideConfig();
     }
 
     private void renderSideConfigPanel(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -671,6 +753,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     private void renderAutoToggles(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
         for (boolean push : new boolean[]{false, true}) {
+            if (!menu.showsAutoToggle(push)) {
+                continue;
+            }
             int buttonX = autoLeft(x, push);
             int buttonY = y + AUTO_Y;
             boolean on = menu.autoEnabled(selectedKind(), push);
@@ -778,7 +863,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
+        if (menu.hasRedstoneButton()
+                && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             pressButton(MachineMenu.BUTTON_CYCLE_REDSTONE);
             return true;
         }
@@ -833,7 +919,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
 
         for (boolean push : new boolean[]{false, true}) {
-            if (isOver(mouseX, mouseY, autoLeft(x, push), y + AUTO_Y, AUTO_WIDTH, AUTO_HEIGHT)) {
+            if (menu.showsAutoToggle(push) && isOver(mouseX, mouseY, autoLeft(x, push), y + AUTO_Y, AUTO_WIDTH, AUTO_HEIGHT)) {
                 pressButton(MachineMenu.BUTTON_AUTO_START + selectedKind().ordinal() * 2 + (push ? 1 : 0));
                 return true;
             }

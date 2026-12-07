@@ -12,24 +12,8 @@ public class SurgeBankScreen extends MachineScreen<SurgeBankMenu> {
         super(menu, playerInventory, title);
     }
 
-    @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        renderReadout(graphics,
-                Component.translatable("gui.actualgenerators.stored", formatNumber(menu.energyStored())),
-                Component.translatable("gui.actualgenerators.charge",
-                        (int) Math.round(menu.chargeFraction() * 100)),
-                leakLine());
-    }
-
     /**
      * The leak, spelled out. It is the whole trade the bank asks a player to make, so it belongs
      * on the window rather than in a tooltip nobody hovers.
      */
-    private Component leakLine() {
-        if (menu.isLeaking()) {
-            return Component.translatable("gui.actualgenerators.leaking", formatNumber(menu.leakPerSecond()))
-                    .withStyle(ChatFormatting.DARK_RED);
-        }
-        return Component.translatable("gui.actualgenerators.holding");
-    }
 }

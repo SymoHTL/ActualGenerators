@@ -1,0 +1,71 @@
+---
+name: corium-and-geothermal-tap
+description: "Corium the fluid, the tap as a plate controller over per-chunk heat pockets, corium collection into fluid output hatches, and tanks as framework"
+metadata:
+  type: project
+---
+
+# Corium and the Geothermal Fissure Tap
+
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+
+- **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
+  `HeatPockets`; Symo: "a new fluid that is like super hot which the player can get as a
+  byproduct from the geothermal generator in small amounts"). Corium is a `BaseFlowingFluid` in
+  `minecraft:lava` (burns, glows, lava's rules everywhere) that never makes new sources
+  (`canConvertToSource(false)`), with a `LiquidBlock` (`CORIUM`, skipped by the pickaxe tag
+  loop, particle-only model) and a plain `BucketItem` (NeoForge gives every exact `BucketItem`
+  the fluid item capability itself; the bucket model is `neoforge:item/bucket` through
+  `DynamicFluidContainerModelBuilder`). The bucket is exempt in `everythingTheModAddsCanBeMade`:
+  the tap makes it, and a recipe would be a recipe for the furnace's fuel. Registration order is
+  FLUID before BLOCK, so `new LiquidBlock(ModFluids.CORIUM.get(), props)` inside the block
+  supplier is safe; `ModFluids.register` runs first in the mod ctor. **The tap is a multiblock
+  controller** (Symo: "the geothermal thingy should be a multiblock", then "like a flat
+  multiblock, like 5x5 then 3x3 ontop"; `GeothermalTapBlock extends MultiblockControllerBlock`,
+  plate 5..`GEOTHERMAL_MAX_SIZE` on a side, odd, height 2): a passive generator (warm-up ramp,
+  no upgrades, no tier) rated `energyPerTick` x `plates()` (plate area) x `depthFactor(y,
+  minBuildHeight)` (full within `fullDepth` of the floor, nothing at `reach`, y = the PLATE
+  `structure().min().getY()`, so a plate on bedrock earns the rating), nothing at all unformed;
+  `maxBatch()` = plates so the buffer, hatch rate and tank follow the plate through
+  `workFactor()`. Hatches go in the cap. Paid out of the pockets of EVERY chunk the plate lies
+  in (`tappedChunks`, up to four, cached per structure; `drawShared` takes an even share from
+  each and then the shortfall from whichever has it, so a dry chunk costs only its share; the
+  gauge sums them; Symo: "when the fissure is placed in like 4 chunks (cross intersection) it
+  should be able to tap all 4 chunks"): `HeatPockets` is one `SavedData` per level, a
+  pocket rolled once per chunk from the seed (`pocketChancePercent`, `pocketMinEnergy..
+  pocketMaxEnergy`), drawn by `draw`, regrown lazily from the elapsed ticks at
+  `pocketRegenPerTick` -- nothing ticks, a chunk nobody taps costs nothing, and a chunk with no
+  pocket makes NOTHING (relocate). The **Thermal Probe** (`ThermalProbeItem`, `use()`, action
+  bar) reads a chunk's pocket before anything is built; Symo: "an item where the player can
+  read the geothermal heat of a junk before". Every FE made adds to a fee and every
+  `energyPerCoriumMillibucket` of it is a millibucket of corium in the fluid OUTPUT hatches'
+  tanks (`collectCorium` fills `outputTanks()`; the tap has had no tank of its own since the
+  hatch windows of 2026-09-11, and its window shows none). A hatch's tank overrides `fill` to
+  `setCapacity` first, because `FluidTank.fill` reads the FIELD and an overridden
+  `getCapacity()` alone shipped a tank that took one millibucket and never another (Symo's "it
+  make 1mb and then never more"); a window's tank draws from the SYNCED amount
+  (`HatchMenu.tankFluid`), never the client BE's copy, which is refreshed on chunk load and
+  hardly ever after and "reports wrong values". Corium is dear, `energyPerCoriumMillibucket`
+  100k (Symo: "make it like 100 000 FE per mb", a big plate makes it too easy); full hatch
+  tanks stop collecting; energy hatches hand the buffer out OUTPUT-only. **Tanks are
+  framework**: `MachineBlockEntity.fluidTank()`
+  (null for the many without one) is gated per face by `fluidsForSide(side)` through
+  `SidedFluidHandler` and exposed as `Capabilities.FluidHandler.BLOCK` for every machine type;
+  `MachineBlock.useItemOn` lets a bucket fill or empty the tank BEFORE the window opens and
+  falls through to the window when nothing moved; a menu says `hasTank()`, `tankCapacity()`
+  and `tankFluid()` (the hatch builds the stack from the synced amount, never from the client's
+  stale BE copy) and `MachineScreen.renderTank` draws it at `MachineLayout.TANK_FILL` beside
+  the gauge with the fluid's own sprite (`Chrome.drawFluidColumn`), tooltip and all. **A
+  container on the cursor clicked on the tank fills or empties it** (Symo: "the UI need to be
+  able to fill any container, also just clicking the UI bar with a bucket or container should
+  fill it"): `MachineMenu.BUTTON_TANK` -> `moveFluidThroughCursor`, `FluidUtil.
+  tryFillContainerAndStow` then `tryEmptyContainerAndStow` with a `PlayerMainInvWrapper` so a
+  stack of buckets fills one into the inventory; the carried stack is replaced by the server's
+  answer. A gametest that closes a window with something on the cursor must `setCarried(EMPTY)`
+  first: `removed()` hands the cursor back through the connection the mock player lacks.
+  `MachineMenu.extraChrome()` is where a window lists the boxes it draws beyond the shared
+  chrome; the layout test adds it and `tank()`. Gametests: `GeothermalTapTests` set the chunk's
+  pocket outright (`HeatPockets.set`), build boxes through `MultiblockRigs` and use a far-off
+  `ChunkPos` for the pocket arithmetic, since every test shares the one server; the bucket test
+  loads two and a half buckets into the tank through `saveWithoutMetadata`/`loadWithComponents`
+  rather than waiting an hour of warm-up.

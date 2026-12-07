@@ -36,13 +36,13 @@ public final class EnchantmentCombustorTests {
     private static final BlockPos COMBUSTOR = new BlockPos(2, 1, 2);
 
     /** Matches the config defaults. */
-    private static final int FE_PER_LEVEL = 2_000;
-    private static final int TICKS_PER_ITEM = 100;
+    private static final int FE_PER_LEVEL = 250_000;
+    private static final int TICKS_PER_ITEM = 1_000;
 
     private EnchantmentCombustorTests() {
     }
 
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void burnsASwordAndHandsItBack(GameTestHelper helper) {
         int levels = 5;
         helper.startSequence()
@@ -68,7 +68,7 @@ public final class EnchantmentCombustorTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void moreLevelsAreWorthMore(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
@@ -83,7 +83,7 @@ public final class EnchantmentCombustorTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void anEnchantedBookComesBackAsAPlainOne(GameTestHelper helper) {
         int levels = 3;
         helper.startSequence()
@@ -124,7 +124,7 @@ public final class EnchantmentCombustorTests {
         helper.succeed();
     }
 
-    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void stopsWhenTheOutputIsBlocked(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
@@ -185,7 +185,7 @@ public final class EnchantmentCombustorTests {
      * The item is spent the moment the burn starts, so it cannot be pulled back out still
      * enchanted after the machine has already paid for most of it.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void theItemIsSpentBeforeAnyEnergyIsPaidForIt(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import net.minecraft.util.profiling.ProfilerFiller;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -135,6 +136,16 @@ public final class LinkOverlayRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
+        ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
+        profiler.push("actualgenerators_link_overlay");
+        try {
+            render(event);
+        } finally {
+            profiler.pop();
+        }
+    }
+
+    private static void render(RenderLevelStageEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         Level level = minecraft.level;

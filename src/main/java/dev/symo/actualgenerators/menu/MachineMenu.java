@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -145,6 +146,28 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         }
     }
 
+    /**
+     * A slot over a machine's own inventory, which holds far more than one stack.
+     *
+     * <p>An input slot is sized to hold several operations' worth, so it can be sitting on
+     * hundreds of items. Vanilla's {@code ItemStack} codec refuses a count over 99, so a pile
+     * that big must never reach a player's cursor, from where it would be dropped as one
+     * unsaveable item entity or put in a chest that then cannot be written. One click takes one
+     * stack and the rest stays in the slot, which is how every other mod's oversized slot
+     * behaves. Shift-clicking is unaffected: it fills the player's slots a stack at a time
+     * anyway.
+     */
+    public static class MachineSlot extends SlotItemHandler {
+        public MachineSlot(IItemHandler handler, int index, int x, int y) {
+            super(handler, index, x, y);
+        }
+
+        @Override
+        public ItemStack remove(int amount) {
+            return super.remove(Math.min(amount, getItem().getMaxStackSize()));
+        }
+    }
+
     /** The one slot that holds the block's own tier; the screen hints and explains it. */
     public static class TierSlot extends SlotItemHandler {
         TierSlot(IItemHandler handler, int x, int y) {
@@ -226,6 +249,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
+     * True when this machine's window draws the energy bar on the right.
+     *
+     * <p>False for the one machine with no energy in it at all, the Crude Blast Furnace: the
+     * meter is baked into the window sheet, so the screen covers it, and the tooltip goes with it.
+     */
+    public boolean hasEnergyBar() {
+        return true;
+    }
+
+    /**
      * True when this machine's window draws the tall gauge on the right.
      *
      * <p>It lives on the menu rather than the screen so that the layout test, which cannot load a
@@ -243,6 +276,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      */
     public boolean hasModeButton() {
         return false;
+    }
+
+    /**
+     * True when this machine's window draws the redstone button. A hatch has no redstone mode
+     * (Symo, 2026-09-11: "no no redstone mode, they have the same autoinput/autooutput config
+     * like the machines"): its auto toggle is the whole switch, so its window draws no button
+     * and refuses the click.
+     */
+    public boolean hasRedstoneButton() {
+        return true;
     }
 
     /**
@@ -318,6 +361,74 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * Boxes this window draws beyond the shared chrome, so the layout test can see them. A
      * screen with coordinates the test cannot see is a screen that will overlap sooner or later.
      */
+    /**
+     * The lines down the left of the window, at most three.
+     *
+     * <p>They live here rather than in the screen because a line is a fact about the machine, and
+     * because a test cannot measure a string a client class builds: {@code MachineFrameworkTests}
+     * asks every machine for these and checks each one fits {@link #readoutBox}. A window with
+     * item slots down the middle has none.
+     */
+    public List<Component> readoutLines() {
+        return List.of();
+    }
+
+    /**
+     * How many readout lines this window has room for: three down the left of a window whose
+     * middle is empty, two under the slots of one whose middle is not, because the third would
+     * land on the row along the bottom.
+     */
+    public int readoutLineCount() {
+        return MachineLayout.LINE_Y.length;
+    }
+
+    /** A line of text and the box it has to stay inside. */
+    public record TextLine(MachineLayout.Box box, Component text) {
+    }
+
+    /**
+     * Every piece of text this window draws, with the box each one has to fit.
+     *
+     * <p>The readout lines by default; a window that writes anything else of its own adds it here
+     * rather than drawing it free, because free text is text no test can see. That is how three
+     * windows came to run their readout onto the tank.
+     */
+    public List<TextLine> textLines() {
+        List<Component> lines = readoutLines();
+        List<TextLine> boxed = new ArrayList<>(lines.size());
+        for (int index = 0; index < lines.size() && index < readoutLineCount(); index++) {
+            boxed.add(new TextLine(readoutBox(index), lines.get(index)));
+        }
+        return boxed;
+    }
+
+    /**
+     * Where a readout line may draw: from the text margin to whatever stands to its right.
+     *
+     * <p>The tank, then the gauge, then the energy bar, whichever comes first; and the second
+     * line stops at the progress arrow, which sits in that row. The screen shrinks a line that
+     * does not fit and shortens one that still does not, so a long translation degrades rather
+     * than spilling.
+     */
+    public MachineLayout.Box readoutBox(int line) {
+        int right = hasTank() ? MachineLayout.TANK_FILL.x() - 1
+                : hasGauge() ? MachineLayout.GAUGE_FILL.x() - 1
+                : MachineLayout.ENERGY_FILL.x() - 1;
+        if (line == 1 && hasProgressArrow()) {
+            right = Math.min(right, MachineLayout.PROGRESS_ARROW.x());
+        }
+        // And at the first slot standing in this line's row: a window with slots down the middle
+        // should be writing somewhere else entirely (MachineLayout.belowSlots), and this makes
+        // the test say so rather than letting the text run through the slot.
+        int top = MachineLayout.LINE_Y[line];
+        for (Slot slot : slots) {
+            if (slot.y - 1 < top + MachineLayout.LINE_HEIGHT && top < slot.y + 17) {
+                right = Math.min(right, slot.x - 1);
+            }
+        }
+        return MachineLayout.readoutLine(line, right);
+    }
+
     public List<MachineLayout.Box> extraChrome() {
         return List.of();
     }
@@ -344,6 +455,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** Whether the machine moves this kind itself, as opposed to merely allowing it through a face. */
     public boolean autoEnabled(TransferKind kind, boolean push) {
         return (data.get(DATA_AUTO) & (1 << (kind.ordinal() * 2 + (push ? 1 : 0)))) != 0;
+    }
+
+    /** Whether the panel shows this toggle under the cross: a machine both, a hatch only the one its direction can use. */
+    public boolean showsAutoToggle(boolean push) {
+        return true;
     }
 
     // ------------------------------------------------------------------ upgrade readouts
@@ -384,6 +500,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CYCLE_REDSTONE) {
+            if (!hasRedstoneButton()) {
+                return false;
+            }
             machine.setRedstoneMode(machine.redstoneMode().next());
             return true;
         }

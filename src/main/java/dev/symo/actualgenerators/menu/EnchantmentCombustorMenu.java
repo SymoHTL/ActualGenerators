@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -57,7 +60,7 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new SlotItemHandler(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
+        addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
         addSlot(new ResultSlot(machine.outputHandler(), 0, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
     }
 
@@ -91,7 +94,7 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
     }
 
     /** Stripped gear may be taken out but never put back. */
-    private static class ResultSlot extends SlotItemHandler {
+    private static class ResultSlot extends MachineMenu.MachineSlot {
         ResultSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
@@ -117,5 +120,23 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
                 default -> 0;
             };
         }
+    }
+
+    /** Its input and output sit where the readout column would be, so the lines go under them. */
+    @Override
+    public MachineLayout.Box readoutBox(int line) {
+        return MachineLayout.belowSlots(line);
+    }
+
+    @Override
+    public int readoutLineCount() {
+        return 2;
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        return List.of(
+                Component.translatable("gui.actualgenerators.levels", loadedLevels()),
+                Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())));
     }
 }
