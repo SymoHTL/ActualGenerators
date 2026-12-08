@@ -23,6 +23,10 @@ jobs:
       - name: GameTests
         run: ./gradlew runGameTestServer
 
+      # The same tests on a server with our jar alone: no JEI, no Jade, no GuideME, no spark.
+      - name: GameTests without the optional mods
+        run: ./gradlew runGameTestServer -Pbare
+
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
