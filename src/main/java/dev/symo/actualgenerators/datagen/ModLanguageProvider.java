@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 
@@ -88,6 +89,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.WRENCH.get(), "Wrench");
         add(ModItems.COPPER_DUST.get(), "Copper Dust");
         add(ModItems.GOLD_DUST.get(), "Gold Dust");
+        for (ModOres.Metal metal : ModOres.METALS) {
+            String name = metal.display();
+            add(metal.ore().get(), name + " Ore");
+            add(metal.deepslateOre().get(), "Deepslate " + name + " Ore");
+            add(metal.raw().get(), "Raw " + name);
+            add(metal.rawBlock().get(), "Block of Raw " + name);
+            if (metal.smelts()) {
+                add(metal.dust().get(), name + " Dust");
+                add(metal.ingot().get(), name + " Ingot");
+                add(metal.block().get(), "Block of " + name);
+            }
+        }
+        add(ModOres.ROCK_SALT.get(), "Rock Salt");
+        add(ModOres.SALT.get(), "Salt");
+        add(ModOres.SALT_BLOCK.get(), "Block of Salt");
         add(ModItems.LINKING_TOOL.get(), "Linking Tool");
         add("item.actualgenerators.linking_tool.hint", "Use on a pad or injector to pick its network");
         add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket under this chunk");

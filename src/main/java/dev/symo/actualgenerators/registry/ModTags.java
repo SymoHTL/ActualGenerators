@@ -31,7 +31,8 @@ public final class ModTags {
         private Items() {
         }
 
-        private static TagKey<Item> common(String name) {
+        /** {@code c:<name>}: the tag another mod's equivalent is under too. */
+        public static TagKey<Item> common(String name) {
             return ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
         }
     }
@@ -83,6 +84,11 @@ public final class ModTags {
 
         private static TagKey<Block> tag(String name) {
             return BlockTags.create(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name));
+        }
+
+        /** {@code c:<name>}: the tag another mod's equivalent is under too. */
+        public static TagKey<Block> common(String name) {
+            return BlockTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
         }
     }
 }

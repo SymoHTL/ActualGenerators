@@ -1,5 +1,8 @@
 {
   "values": [
-    "#c:ingots/steel"
+    "#c:ingots/steel",
+    "#c:ingots/lead",
+    "#c:ingots/nickel",
+    "#c:ingots/silver"
   ]
 }

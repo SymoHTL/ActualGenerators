@@ -4,6 +4,10 @@
     "#c:dusts/copper",
     "#c:dusts/gold",
     "#c:dusts/coal",
-    "#c:dusts/calcite"
+    "#c:dusts/calcite",
+    "#c:dusts/lead",
+    "#c:dusts/nickel",
+    "#c:dusts/silver",
+    "#c:dusts/salt"
   ]
 }

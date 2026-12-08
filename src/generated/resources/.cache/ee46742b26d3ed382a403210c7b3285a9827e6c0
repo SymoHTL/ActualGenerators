@@ -1,7 +1,29 @@
-// 1.21.1	2026-09-09T19:21:07.2849641	Tags for minecraft:block mod id actualgenerators
+// 1.21.1	2026-12-08T19:04:50.507074	Tags for minecraft:block mod id actualgenerators
 24718b7356b8b3aebaaabe486f053cf6e306031b data/actualgenerators/tags/block/annihilation_refused.json
 56b419b790a30e7cd66a7df5d9e62cd2b85488f2 data/actualgenerators/tags/block/photovore_food.json
 ee2387014a0e77b1a5e2cbf21393c351832f3345 data/actualgenerators/tags/block/photovore_food/precious.json
 6890ae56775ac9a1732a902e3976d48e8943cd95 data/actualgenerators/tags/block/photovore_food/rich.json
 085238f24aca214ce9eb3f57ab02370467990f33 data/actualgenerators/tags/block/tesla_core.json
-3378051abf2e79f76ff905c7fb7263750af18c94 data/minecraft/tags/block/mineable/pickaxe.json
+8d2e3db9f4aabe5b2bef27621b70108bed643ade data/c/tags/block/ores.json
+9899db524b4ca27a78c77fbf31fea5aa6fdef3fc data/c/tags/block/ores/aluminum.json
+6f5e56934de195da7be02777938ed08b1f4ad771 data/c/tags/block/ores/lead.json
+0634927db7537c4a20ae1aa769215a0f10746fcb data/c/tags/block/ores/nickel.json
+32aede562fb404b9121dee9647c7f7c6f4493bbb data/c/tags/block/ores/salt.json
+873b0d1a725a9b20a14d1121de68c0401ccdb6e4 data/c/tags/block/ores/silver.json
+9e14353d69724473ebbf5a673898b2ef6a19c1b5 data/c/tags/block/ores/tungsten.json
+10463a75eec7e64d8cd5749ed98e587c698a6186 data/c/tags/block/ores_in_ground/deepslate.json
+9b6420af924e5dc5fec605a6b6c9437810614ad9 data/c/tags/block/ores_in_ground/stone.json
+0c3055050d60b387c71390815a5d359a46716f15 data/c/tags/block/ore_rates/singular.json
+5899366aaf198e1998b91f08d96e6942670c827e data/c/tags/block/storage_blocks.json
+e9a9c8d9b0399d119133838888b13bb4ef2ffd5d data/c/tags/block/storage_blocks/lead.json
+9f0d4183acfb3d3b6b56a7a2a36cc3bbf28872d3 data/c/tags/block/storage_blocks/nickel.json
+268270712d6e3466b7c32b69e8b756f96b4e0d74 data/c/tags/block/storage_blocks/raw_aluminum.json
+12b6ab5107547e790a6efeb2ae0b63acf8a48097 data/c/tags/block/storage_blocks/raw_lead.json
+4f46110fff0789abdf5db0efaa7c9ae0cacd88a2 data/c/tags/block/storage_blocks/raw_nickel.json
+df41180a6bf2404aa11082e73346ca267cd85f07 data/c/tags/block/storage_blocks/raw_silver.json
+4782ac15741c819ea701deb7452872c3023dd300 data/c/tags/block/storage_blocks/raw_tungsten.json
+f62c3f9f23883bfe65258d24d89cc505266b46c2 data/c/tags/block/storage_blocks/salt.json
+f2b39ab041c7db11d67fdf20a35c41abedf479ee data/c/tags/block/storage_blocks/silver.json
+dab0f94fd5705cf1de5a18a598a1bed3a4223fb6 data/minecraft/tags/block/mineable/pickaxe.json
+211a16e0811ba95e4d01e2b17551109b15fd5a45 data/minecraft/tags/block/needs_iron_tool.json
+303d31b1f0d3df4ebb349166453ebe79a1e5efed data/minecraft/tags/block/needs_stone_tool.json
