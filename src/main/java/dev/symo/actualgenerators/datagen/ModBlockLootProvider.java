@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.advancements.critereon.StatePropertiesPredicate;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -54,6 +55,24 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.POLYMER_DECKING.get());
         dropSelf(ModBlocks.TESLA_COIL.get());
         dropSelf(ModBlocks.CAPACITANCE_CAGE.get());
+        ores();
+    }
+
+    /**
+     * An ore drops its raw lump the way iron ore does (more with Fortune, itself with Silk
+     * Touch); Rock Salt drops Salt the same way. A block of nine is a block and drops itself.
+     */
+    private void ores() {
+        for (ModOres.Metal metal : ModOres.METALS) {
+            add(metal.ore().get(), block -> createOreDrop(block, metal.raw().get()));
+            add(metal.deepslateOre().get(), block -> createOreDrop(block, metal.raw().get()));
+            dropSelf(metal.rawBlock().get());
+            if (metal.smelts()) {
+                dropSelf(metal.block().get());
+            }
+        }
+        add(ModOres.ROCK_SALT.get(), block -> createOreDrop(block, ModOres.SALT.get()));
+        dropSelf(ModOres.SALT_BLOCK.get());
     }
 
     /**

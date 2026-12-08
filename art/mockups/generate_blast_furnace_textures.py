@@ -1,6 +1,6 @@
 """Mockup textures for the Crude Blast Furnace and what it makes: the refractory brick wall
 (Symo's pick, C "strapped brick" from candidates/blast_furnace.png), the controller's front, and
-the items -- steel, the two new dusts, the blend, the magnet, the hammer, the wrench. Run from the repo root:
+the items -- the two new dusts, the blend, the magnet, the wrench. Run from the repo root:
 
     python art/mockups/generate_blast_furnace_textures.py
 
@@ -8,6 +8,11 @@ The loose brick block is a plain running bond; the formed texture and the connec
 strapped bond, so a wall that has come together reads as one strapped surface and a loose block
 does not. The strap rows sit on a course line and the bond repeats every four rows, so the tile
 meets itself and its neighbours whichever way it is laid.
+
+The steel ingot and the hammer were first drawn here and are not any more: a file has ONE
+script that writes it, or the last one run wins and a pick is gone. The steel ingot is
+generate_ore_textures.py's bar, the hammer generate_steel_and_hammer.py's pick. The STEEL and
+WOOD ramps stay here, where the other two scripts import them from.
 """
 
 from generate_blast_furnace_candidates import MORTAR, REFRACTORY, running_bond
@@ -63,32 +68,6 @@ def crude_blast_furnace_front(formed):
     c.save("crude_blast_furnace_front_formed" if formed else "crude_blast_furnace_front", BLOCK_DIR)
 
 
-INGOT = (
-    "................",
-    "................",
-    "................",
-    "................",
-    "........4444....",
-    "......443333....",
-    "....4433333322..",
-    "..44333333222...",
-    ".4333333222.1...",
-    ".433332222.1....",
-    ".43322221.1.....",
-    ".322221.11......",
-    ".12111.1........",
-    "..1111..........",
-    "................",
-    "................",
-)
-
-
-def steel_ingot():
-    c = Canvas()
-    c.paint(INGOT, STEEL)
-    c.save("steel_ingot")
-
-
 def calcite_blend():
     """The chalk heap with coal ground through it: eight parts chalk to one of coal, and it shows."""
     c = Canvas()
@@ -135,37 +114,6 @@ def magnet():
     c.save("magnet")
 
 
-HAMMER = (
-    "................",
-    "....44444.......",
-    "....43333.......",
-    "....433332......",
-    "....433332......",
-    "....322222......",
-    "....322221......",
-    "....311111......",
-    "........3.......",
-    "........3.......",
-    "........2.......",
-    "........2.......",
-    "........2.......",
-    "........1.......",
-    "........1.......",
-    "................",
-)
-
-
-def hammer():
-    """An iron head on a stick, the shape every mod's hammer has had since IC2's."""
-    c = Canvas()
-    for y, row in enumerate(HAMMER):
-        for x, ch in enumerate(row):
-            if ch == ".":
-                continue
-            c.dot(x, y, (STEEL if y < 8 else WOOD)[int(ch)])
-    c.save("hammer")
-
-
 WRENCH = (
     "................",
     "...........4..4.",
@@ -200,12 +148,10 @@ def main():
     refractory_bricks()
     crude_blast_furnace_front(False)
     crude_blast_furnace_front(True)
-    steel_ingot()
     metal_dust("coal_dust", COAL)
     metal_dust("calcite_dust", CHALK)
     calcite_blend()
     magnet()
-    hammer()
     wrench()
     print("wrote the blast furnace textures")
 

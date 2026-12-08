@@ -5,7 +5,7 @@ Columns: 5
 # Load in Aseprite: Palette menu > Load Palette. Also readable by Pixelorama,
 # LibreSprite, GIMP and Blockbench.
 #
-# Ten ramps of five shades, dark to light. Light comes from the upper left:
+# Sixteen ramps of five shades, dark to light. Light comes from the upper left:
 # lightest shade top-left, darkest bottom-right, outline in the ramp's darkest.
 # Stay inside these ramps so machines read as one family; add a ramp rather
 # than a stray colour.
@@ -82,3 +82,27 @@ Columns: 5
 188 146  96	Refractory 3
 216 182 134	Refractory 4
 238 214 176	Refractory 5
+# --- Wolframite: the tungsten ore: dark blades, a pale edge ---
+ 22  18  20	Wolframite 1
+ 44  34  36	Wolframite 2
+ 74  58  56	Wolframite 3
+116  94  86	Wolframite 4
+168 146 134	Wolframite 5
+# --- Bauxite: the aluminium ore: red nodules ---
+ 88  30  30	Bauxite 1
+130  48  40	Bauxite 2
+168  74  54	Bauxite 3
+200 116  84	Bauxite 4
+228 176 140	Bauxite 5
+# --- Salt: rock salt and what it drops: pale pink ---
+150 112 108	Salt 1
+192 152 146	Salt 2
+222 190 184	Salt 3
+240 220 214	Salt 4
+252 244 240	Salt 5
+# --- Steel: what the Crude Blast Furnace makes; cooler and darker than Silver ---
+ 44  48  56	Steel 1
+ 78  84  94	Steel 2
+118 126 138	Steel 3
+160 168 180	Steel 4
+206 212 222	Steel 5

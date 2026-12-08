@@ -29,6 +29,7 @@ Subsystem maps (moved verbatim out of CLAUDE.md on 2026-09-13; LIVING, kept curr
 - [The Crude Blast Furnace and what it gates](crude-blast-furnace.md) — Everything registered must be craftable and the steel chain that gates the frame, then the Crude Blast Furnace itself: refractory box, no FE, no controller slots, blast_smelting recipes, steel and the Hammer
 - [Corium and the Geothermal Fissure Tap](corium-and-geothermal-tap.md) — Corium the fluid, the tap as a plate controller over per-chunk heat pockets, corium collection into fluid output hatches, and tanks as framework
 - [Hatches](hatches.md) — Input and output hatches, faces and the side panel, markers, grades that lend or hold, and each hatch's own window
+- [Ores](ores.md) — ModOres and worldgen as data, the two-layer ore model, OreTests and the eight mutations, the craftable gate as a reachability walk, the heightmap trap of placing a vein in a gametest, the `src/generated` cache-timestamp trap, and the 2026-12-08 texture round (a piece the game has is the game's piece in our colours)
 - [Connected textures](connected-textures.md) — ConnectedCasingModel: the nine-quad face, joins across wall kinds, the controller in the wall, the tap's fin rings, random casing detail tiles
 
 Design notes (`design/`):
@@ -40,5 +41,6 @@ Design notes (`design/`):
 - [multiblock-rounds.md](../design/multiblock-rounds.md) — rounds two to six of 2026-09-06 verbatim, the calls made without asking, his verdict on round six
 - [hatch-grades-and-resize.md](../design/hatch-grades-and-resize.md) — graded hatches and resizing a standing structure (2026-09-09), the evening report and what it changed
 - [hatch-directions-and-windows.md](../design/hatch-directions-and-windows.md) — input/output hatches and the wrench, then model B: hatches hold their own slots and tanks and open their own windows, no redstone mode (built 2026-09-11)
+- [ores.md](../design/ores.md) — the ores and Rock Salt: what Symo was shown and said ("2 go however we should have block form of the Ores, rock salt"), where each is found, drops, tags, the look and his five texture messages, the twelve calls made for him
 - [release-0.1.md](../design/release-0.1.md) — the 2026-12-08 lock-in: Symo's order for the first release, his five answers, the 26.1.2 finding and his call to finish on 1.21.1 first
 - [pad-config.md](../design/pad-config.md) — Logic Port labels, config card flood and clipboard export/import (2026-09-05), his answers to the open questions

@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModTags;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.HolderLookup;
@@ -85,6 +86,7 @@ public class ModRecipeProvider extends RecipeProvider {
         smelt(output, ModTags.Items.DUSTS_COPPER, Items.COPPER_INGOT, "copper");
         smelt(output, ModTags.Items.DUSTS_GOLD, Items.GOLD_INGOT, "gold");
 
+        ores(output);
         crafting(output);
         blastSmelting(output);
     }
@@ -175,14 +177,66 @@ public class ModRecipeProvider extends RecipeProvider {
 
     /** Dust to ingot, in a furnace and in a blast furnace, since a player will try both. */
     private void smelt(RecipeOutput output, TagKey<Item> dust, ItemLike ingot, String metal) {
-        SimpleCookingRecipeBuilder.smelting(Ingredient.of(dust), RecipeCategory.MISC, ingot, 0.7F, 200)
-                .unlockedBy("has_dust", has(dust))
+        cook(output, dust, ingot, metal, "dust");
+    }
+
+    /** One of {@code input} into one ingot, in either furnace; {@code from} names what went in ("dust", "raw", "ore"). */
+    private static void cook(RecipeOutput output, TagKey<Item> input, ItemLike ingot, String metal, String from) {
+        SimpleCookingRecipeBuilder.smelting(Ingredient.of(input), RecipeCategory.MISC, ingot, 0.7F, 200)
+                .unlockedBy("has_" + from, has(input))
                 .save(output, ResourceLocation.fromNamespaceAndPath(
-                        ActualGenerators.MODID, "smelting/" + metal + "_ingot_from_dust"));
-        SimpleCookingRecipeBuilder.blasting(Ingredient.of(dust), RecipeCategory.MISC, ingot, 0.7F, 100)
-                .unlockedBy("has_dust", has(dust))
+                        ActualGenerators.MODID, "smelting/" + metal + "_ingot_from_" + from));
+        SimpleCookingRecipeBuilder.blasting(Ingredient.of(input), RecipeCategory.MISC, ingot, 0.7F, 100)
+                .unlockedBy("has_" + from, has(input))
                 .save(output, ResourceLocation.fromNamespaceAndPath(
-                        ActualGenerators.MODID, "blasting/" + metal + "_ingot_from_dust"));
+                        ActualGenerators.MODID, "blasting/" + metal + "_ingot_from_" + from));
+    }
+
+    /**
+     * The ores of ours, in the shape iron, copper and gold already have: ore or lump into two
+     * dust in the crusher, lump or ingot into one with the hammer, lump, ore or dust into an
+     * ingot in either furnace, nine to a block and back. Wolframite and bauxite get the block of
+     * lumps and nothing else: nothing of ours smelts them before the Electric Blast Furnace
+     * ({@code OreTests.nothingOfOursSmeltsWhatTheElectricBlastFurnaceIsFor}).
+     */
+    private void ores(RecipeOutput output) {
+        for (ModOres.Metal metal : ModOres.METALS) {
+            String name = metal.name();
+            packed(output, metal.raws(), metal.rawBlock().get(), metal.raw().get(), "raw_" + name);
+            if (!metal.smelts()) {
+                continue;
+            }
+            Item dust = metal.dust().get();
+            Item ingot = metal.ingot().get();
+            crushTag(output, name + "_ore", metal.ores(), dust, 2);
+            crushTag(output, "raw_" + name, metal.raws(), dust, 2);
+            hammer(output, name + "_dust_from_raw", metal.raws(), dust);
+            hammer(output, name + "_dust_from_ingot", metal.ingots(), dust);
+            cook(output, metal.dusts(), ingot, name, "dust");
+            cook(output, metal.raws(), ingot, name, "raw");
+            cook(output, metal.ores(), ingot, name, "ore");
+            packed(output, metal.ingots(), metal.block().get(), ingot, name + "_ingot");
+        }
+        crushTag(output, "rock_salt", ModOres.SALT_ORES, ModOres.SALT.get(), 2);
+        packed(output, ModOres.SALT_DUSTS, ModOres.SALT_BLOCK.get(), ModOres.SALT.get(), "salt");
+    }
+
+    /**
+     * Nine of a thing make its block, by tag, so another mod's nine do too; our block gives nine
+     * of ours back. Which block nine come out as where two mods have this recipe is the pack's.
+     */
+    private static void packed(RecipeOutput output, TagKey<Item> nine, ItemLike block, ItemLike one, String name) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, block)
+                .pattern("###")
+                .pattern("###")
+                .pattern("###")
+                .define('#', nine)
+                .unlockedBy("has_nine", has(nine))
+                .save(output);
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, one, 9)
+                .requires(block)
+                .unlockedBy("has_block", has(block))
+                .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name + "_from_block"));
     }
 
     /**

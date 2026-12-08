@@ -1,0 +1,10 @@
+{
+  "values": [
+    "actualgenerators:lead_ore",
+    "actualgenerators:nickel_ore",
+    "actualgenerators:silver_ore",
+    "actualgenerators:wolframite_ore",
+    "actualgenerators:bauxite_ore",
+    "actualgenerators:rock_salt"
+  ]
+}

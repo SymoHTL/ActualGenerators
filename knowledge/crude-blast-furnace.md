@@ -49,5 +49,6 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (`HammerItem`, 64 uses, `getCraftingRemainingItem` hands it back worn) makes the first dust
   from ingots, raw ore, coal and calcite so the chain bootstraps without a crusher. Balance rows
   in steel a second (`crudeBlastFurnaceRate`: 0.05 at 3x3x3, 0.125 at 3x4x3); JEI
-  `BlastSmeltingCategory`; textures from `art/mockups/generate_blast_furnace_textures.py`
+  `BlastSmeltingCategory`; textures from `art/mockups/generate_blast_furnace_textures.py`, except the steel ingot
+  (`generate_ore_textures.py`) and the hammer (`generate_steel_and_hammer.py --ship C`)
   (loose bricks plain bond, formed and panel the strapped bond).

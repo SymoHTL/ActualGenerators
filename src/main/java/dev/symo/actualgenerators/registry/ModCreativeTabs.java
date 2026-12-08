@@ -59,6 +59,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.WRENCH.get());
                         output.accept(ModItems.COPPER_DUST.get());
                         output.accept(ModItems.GOLD_DUST.get());
+                        for (var ore : ModOres.everything()) {
+                            output.accept(ore);
+                        }
                         output.accept(ModItems.LOGIC_PORT.get());
                         output.accept(ModItems.LINK_RANGE_UPGRADE.get());
                         output.accept(ModItems.UNBOUND_LINK_CARD.get());

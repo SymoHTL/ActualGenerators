@@ -9,7 +9,7 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 2026-12-18, then public on GitHub, Modrinth and CurseForge.
 
 1. **The pads against other mods.**
-   - Built and green locally 2026-12-08, not yet seen by CI or in a client:
+   - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
      - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 33 tests
@@ -40,8 +40,19 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
    (ore, raw, dust and ingot per metal; rock salt found like coal and dropping salt;
    wolframite and bauxite through the Electric Blast Furnace only): "2 go however we should
    have block form of the Ores, rock salt". Read as: a storage block per raw ore and per
-   metal, a block of salt, and the salt is named Rock Salt; the note is `design/ores.md`,
-   not written yet.
+   metal, a block of salt, and the salt is named Rock Salt (`design/ores.md`, with the
+   twelve calls made for him).
+   - Built 2026-12-08 and green locally on all three runs (284 plain, 284 bare, 317
+     among the pack's mods), the second commit of pull request 2 (its CI run is the gate),
+     not yet seen in a client: the ores and their worldgen, drops, recipes, tags, blocks,
+     the guide page, `OreTests`.
+   - Open: no machine recipe asks for lead, nickel, silver or salt yet (that is item 3);
+     wolframite and bauxite have no use until the Electric Blast Furnace, and the guide
+     page's section on them is rewritten when it exists; a world made before the ores has
+     none in its old chunks (no retrogen).
+   - Not checked: that Mekanism's salt is under the same `c:` tags; that ATM10 has another
+     mod's aluminium for our bauxite tag to meet; the guide page in a client (GuideME does
+     not load on the gametest server).
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
@@ -89,6 +100,26 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
+- The ores (built 2026-12-08, 284 tests green, no client run and no chunk generated in
+  a test). In a NEW world, creative first:
+  - Spectator under the ground: lead around y 16, nickel and silver around y -16,
+    wolframite at the bottom of the world, bauxite around y 48, pink Rock Salt in stone
+    around y 96 (mountains). Each in stone and, below y 0, in deepslate with the deepslate
+    showing through; Rock Salt in stone only. None in the Nether or the End.
+  - The look: an ore block is the game's stone or deepslate with our nuggets on it; a
+    resource pack's stone shows through. The raw lumps, ingots (steel too), blocks and raw
+    blocks are the game's iron ones in each metal's colours.
+  - Survival: lead and bauxite give nothing to a wooden pickaxe and a raw lump to a stone
+    one; nickel, silver and wolframite need iron; Rock Salt gives Salt to any pickaxe.
+    Fortune gives more, Silk Touch the block.
+  - Raw lead, lead ore and lead dust each smelt and blast into a lead ingot; the Resonance
+    Crusher makes two dust of a lump or an ore, and two Salt of a silk-touched Rock Salt;
+    the Hammer makes one dust of a lump or an ingot.
+  - Nine lumps, nine ingots, nine Salt make their block, and each block gives nine back.
+  - Raw wolframite and raw bauxite: no furnace takes them, JEI shows only the block recipe.
+  - JEI: every new item has its recipes; the guide (G on an ore) opens the Ores page, its
+    table and block pictures draw.
+  - The creative tab has all 32 new items.
 - The pads after the 2026-12-08 hardening (311 tests green among the pack's mods, no client
   run; `./gradlew runClient -Pcompat` is the dev client with those mods):
   - A pad on a chest: replace the chest with stone in one step (a swapping tool, or a piston
@@ -122,8 +153,8 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   tank any more; an energy hatch's window shows the structure's buffer and what the hatch
   lends; the controller's name at the top of a hatch window opens the controller's window;
   the tap's corium and the array's water now live in fluid hatches (a bucket on the hatch or
-  on the window's tank); new steel ingot and hammer textures (picks C and C off
-  `art/mockups/candidates/steel_hammer.png`); no redstone button on a hatch window (a hatch
+  on the window's tank); the hammer texture (pick C off
+  `art/mockups/candidates/steel_hammer.png`; the steel ingot is with the ores above); no redstone button on a hatch window (a hatch
   has no redstone mode); an output hatch's slots give only, by hand or shift-click.
 - The Crude Blast Furnace: the brick wall and the strap when formed, the controller's glowing
   tap hole, the window (no energy bar, flame beside the arrow), coal and dust through an input

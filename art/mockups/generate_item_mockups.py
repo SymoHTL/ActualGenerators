@@ -1435,6 +1435,27 @@ def machine_frame():
     c.save("machine_frame")
 
 
+# The heap every dust is poured as; the ramp tells the metals apart.
+METAL_DUST_ART = (
+    "................",
+    "................",
+    "................",
+    "................",
+    "......43........",
+    ".....3432.......",
+    "....334221......",
+    "....3322211.....",
+    "...334222211....",
+    "...3224222111...",
+    "..33222212110...",
+    "..324222211110..",
+    ".1211211110100..",
+    ".1.00000000.0.1.",
+    "................",
+    "................",
+)
+
+
 def metal_dust(name, ramp):
     """A heap of crushed metal, lit from the upper left.
 
@@ -1443,27 +1464,12 @@ def metal_dust(name, ramp):
     placed by hand instead of scattered by rule: an even sprinkle turns into a visible lattice at
     this size, which is exactly what a powder must not look like.
     """
-    metal_dust.ART = (
-        "................",
-        "................",
-        "................",
-        "................",
-        "......43........",
-        ".....3432.......",
-        "....334221......",
-        "....3322211.....",
-        "...334222211....",
-        "...3224222111...",
-        "..33222212110...",
-        "..324222211110..",
-        ".1211211110100..",
-        ".1.00000000.0.1.",
-        "................",
-        "................",
-    )
     c = Canvas()
-    c.paint(metal_dust.ART, ramp)
+    c.paint(METAL_DUST_ART, ramp)
     c.save(name)
+
+
+metal_dust.ART = METAL_DUST_ART
 
 
 def machine_gui():

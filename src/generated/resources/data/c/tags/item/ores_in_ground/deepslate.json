@@ -1,0 +1,9 @@
+{
+  "values": [
+    "actualgenerators:deepslate_lead_ore",
+    "actualgenerators:deepslate_nickel_ore",
+    "actualgenerators:deepslate_silver_ore",
+    "actualgenerators:deepslate_wolframite_ore",
+    "actualgenerators:deepslate_bauxite_ore"
+  ]
+}

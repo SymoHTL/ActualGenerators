@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.core.Direction;
 import net.neoforged.neoforge.client.model.generators.MultiPartBlockStateBuilder;
 import net.minecraft.data.PackOutput;
@@ -76,9 +77,50 @@ public class ModBlockStateProvider extends BlockStateProvider {
         machine(ModBlocks.RESONANCE_CRUSHER.get(), "resonance_crusher");
         linkPort();
         multiblock();
+        ores();
         // The fluid block is drawn by the fluid renderer; the model only names its particle.
         getVariantBuilder(ModBlocks.CORIUM.get()).partialState().setModels(new ConfiguredModel(
                 models().getBuilder("corium").texture("particle", modLoc("block/corium_still"))));
+    }
+
+    /**
+     * An ore is two layers: the game's own stone or deepslate, by reference, and our grains on
+     * top, one grain texture for both rocks. So no pixel of the game's stone is in our files and
+     * a resource pack that changes stone changes our ores with it. Twelve quads a block where a
+     * plain cube has six, in the cutout layer; nothing about an ore ticks or has a renderer.
+     */
+    private void ores() {
+        BlockModelBuilder layered = models().getBuilder("ore")
+                .parent(models().getExistingFile(mcLoc("block/block")))
+                .renderType("cutout_mipped")
+                .texture("particle", "#base");
+        layered.element().from(0, 0, 0).to(16, 16, 16)
+                .allFaces((direction, face) -> face.texture("#base").cullface(direction)).end();
+        layered.element().from(0, 0, 0).to(16, 16, 16)
+                .allFaces((direction, face) -> face.texture("#overlay").cullface(direction)).end();
+
+        for (ModOres.Metal metal : ModOres.METALS) {
+            ResourceLocation grains = modLoc("block/" + metal.name() + "_ore");
+            cube(metal.ore().get(), models().getBuilder(metal.name() + "_ore").parent(layered)
+                    .texture("base", mcLoc("block/stone")).texture("overlay", grains));
+            cube(metal.deepslateOre().get(), models().getBuilder("deepslate_" + metal.name() + "_ore").parent(layered)
+                    .texture("base", mcLoc("block/deepslate")).texture("overlay", grains));
+            plainCube(metal.rawBlock().get(), "raw_" + metal.name() + "_block");
+            if (metal.smelts()) {
+                plainCube(metal.block().get(), metal.name() + "_block");
+            }
+        }
+        plainCube(ModOres.ROCK_SALT.get(), "rock_salt");
+        plainCube(ModOres.SALT_BLOCK.get(), "salt_block");
+    }
+
+    private void plainCube(Block block, String name) {
+        cube(block, models().cubeAll(name, modLoc("block/" + name)));
+    }
+
+    private void cube(Block block, ModelFile model) {
+        simpleBlock(block, model);
+        simpleBlockItem(block, model);
     }
 
     /**

@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
@@ -44,6 +45,14 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.FLUX_COUPLER.get());
         basicItem(ModItems.LINK_RANGE_UPGRADE.get());
         basicItem(ModItems.UNBOUND_LINK_CARD.get());
+        for (ModOres.Metal metal : ModOres.METALS) {
+            basicItem(metal.raw().get());
+            if (metal.smelts()) {
+                basicItem(metal.dust().get());
+                basicItem(metal.ingot().get());
+            }
+        }
+        basicItem(ModOres.SALT.get());
         // The bucket draws its fluid through NeoForge's model: the vanilla bucket shape, the corium's sprite inside.
         withExistingParent("corium_bucket", ResourceLocation.fromNamespaceAndPath("neoforge", "item/bucket"))
                 .customLoader(DynamicFluidContainerModelBuilder::begin)

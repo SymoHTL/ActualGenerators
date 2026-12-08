@@ -1,0 +1,9 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "actualgenerators:wolframite_ore",
+    "actualgenerators:wolframite_ore_buried"
+  ],
+  "step": "underground_ores"
+}

@@ -106,8 +106,13 @@ The laws this repo runs on, sized for one mod and one dev:
   local file deleted. HAZARD: no gate (the audit tool lived on the PC, not in this repo).
 
 **Standing gates** (all run by `runGameTestServer`, and by CI on every push):
-`CraftingTests.everythingTheModAddsCanBeMade` (every registered item has a recipe; exemptions
-by name, the Corium bucket and Polymer Decking), `MachineFrameworkTests.assertLinesFit` (every
+`CraftingTests.everythingTheModAddsCanBeMade` (every registered item is REACHED by a walk from
+what a survival player can get: the ores the overworld lays, their drops, every recipe whose
+ingredients are had; the Corium bucket is handed out, Polymer Decking exempt), `OreTests` (every
+ore in every overworld biome and no other, a vein lays its own ore in stone and deepslate, the
+right pickaxe gets the lump and a lesser one nothing, lump, ore and dust smelt, nine make a
+block and back, nothing of ours smelts wolframite or bauxite),
+`MachineFrameworkTests.assertLinesFit` (every
 window's text in every shipped language at worst-case numbers), `everyMenuButtonHasItsOwnId`,
 `noWindowDrawsTwoThingsInTheSamePlace` and `everyMachineHasABalanceRow` (all in
 `MachineFrameworkTests`, the last over the `[balance]` rows `EnergyBalanceTests` logs),
@@ -123,8 +128,9 @@ it drops the pad, one that still holds things keeps it),
 `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`; the run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 outside the game,
-`art/mockups/generate_tesla_textures.py` `check()` (tiling) and `tools/sparkreport.py
---selftest`. A new class of bug adds its walker to this list.
+`art/mockups/generate_tesla_textures.py` `check()` (tiling), `art/mockups/
+generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED) and
+`tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
 
 **HAZARD** (rules below with no gate today, and the cheapest one each):
 
@@ -165,11 +171,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   getEnergyStored`); Jade gets the longs (`compat/jade/MachineEnergyView`); a long travels the
   menu as four 16-bit slices. `knowledge/energy-and-balance.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
-  (a crafting, crushing or blast-smelting recipe; exemptions by name). Machines are one
+  (a walk, not "has a recipe": an item counts once a survival player can reach it from the
+  ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the
+  furnace, its bricks and both item hatches are; exemptions by name; it does not follow fluids
+  yet, `knowledge/ores.md`). Machines are one
   `MACHINE_FRAME` plus two flavour ingredients; the frame is eight steel in a ring, steel comes
   out of the Crude Blast Furnace and nowhere else, and the frame, casing, magnet and graded
   hatches are CRAFTED from that steel, never smelted (`design/progression.md`). Ingredients use
   `c:` tags wherever one exists. `knowledge/crude-blast-furnace.md`.
+- **An ore is data, and everything about a metal follows from `ModOres.METALS`** — gates
+  `OreTests` (above). Veins are `ModOreGeneration` records written by `runData`, one biome
+  modifier an ore over `#minecraft:is_overworld`, so a pack turns one off with
+  `{"type": "neoforge:none"}`; never a feature added in code. An ore drops its raw lump to
+  the pickaxe its tag names; nine of a TAG make our block and our block gives nine of ours;
+  wolframite (`c:.../tungsten`) and bauxite (`c:.../aluminum`) stop at the raw lump until the
+  Electric Blast Furnace. Block ids freeze the day the pack world is made. `design/ores.md`,
+  `knowledge/ores.md`.
 - **Tags over items**: materials (nickel, lead, …) registered under `c:` common tags;
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
 - **GameTests required** for machine/energy/logistics logic (energy transfer, routing, machine
@@ -289,7 +306,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Subsystem maps, one file each in `knowledge/` (what is built, how, and what shipped wrong on
   the way; kept current with the code; index `knowledge/INDEX.md`): `machine-framework`,
   `logic-ports`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
-  `crude-blast-furnace`, `corium-and-geothermal-tap`, `generators-and-machines`,
+  `crude-blast-furnace`, `corium-and-geothermal-tap`, `generators-and-machines`, `ores`,
   `windows-and-ui`, `energy-and-balance`, `gametest-traps`, `integrations`.
 
 ## Design constraints (product)
@@ -361,7 +378,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression
   being built on top of that is `design/progression.md`.
 - Materials: lean + need-driven — nickel, lead, silver + machine-made alloys; register a material
-  only when a concrete recipe needs it. Never add speculative ores.
+  only when a concrete recipe needs it. Never add speculative ores. In the ground since
+  2026-12-08 on Symo's go: lead, nickel, silver, wolframite, bauxite and Rock Salt
+  (`design/ores.md`).
 - Player tools: the **Linking Tool** (linking only — the wrench and pickup modes were removed as
   "useless as fuck", and a mode switch went with them) + separate cheap early-game config card for
   machine AND pad config copy/paste (one component at a time, `MACHINE_CONFIG` or `PAD_CONFIG`;
@@ -375,6 +394,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   - **Never copy another mod's textures.** Credit is not a licence: art is separately copyrighted
     and most packs' favourite mods reserve it even when the code is MIT/LGPL. Even where a licence
     does allow it, two items that look identical in one pack is a player-facing bug.
+  - **A piece the game already has is the game's piece in our colours**: a metal's ingot, raw
+    lump, block and raw block are the game's iron ones with every shade put on the metal's
+    ramp (`generate_ore_textures.py`, `METAL_PICK`), never a shape drawn here — gate: that
+    script's `check()` (every colour on its ramp; an `*_ingot.png` it does not write is
+    refused) and `--selftest`. Symo, after three hand-drawn ingots: "basically every mod just
+    picks iron and changes its color, why dont we do that?" The rule above is about other
+    MODS. A texture has ONE script that writes it. `knowledge/ores.md`.
   - Shapes small enough to see at once are written as a pixel map (`Canvas.paint`, digits index the
     ramp) rather than derived from rules — a heap of powder has no formula, and procedural grain
     scatter turns into a visible lattice at 16x.

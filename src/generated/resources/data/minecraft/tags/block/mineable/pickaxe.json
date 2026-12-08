@@ -51,6 +51,26 @@
     "actualgenerators:polymer_decking",
     "actualgenerators:tesla_coil",
     "actualgenerators:capacitance_cage",
-    "actualgenerators:tesla_array"
+    "actualgenerators:tesla_array",
+    "actualgenerators:lead_ore",
+    "actualgenerators:deepslate_lead_ore",
+    "actualgenerators:raw_lead_block",
+    "actualgenerators:lead_block",
+    "actualgenerators:nickel_ore",
+    "actualgenerators:deepslate_nickel_ore",
+    "actualgenerators:raw_nickel_block",
+    "actualgenerators:nickel_block",
+    "actualgenerators:silver_ore",
+    "actualgenerators:deepslate_silver_ore",
+    "actualgenerators:raw_silver_block",
+    "actualgenerators:silver_block",
+    "actualgenerators:wolframite_ore",
+    "actualgenerators:deepslate_wolframite_ore",
+    "actualgenerators:raw_wolframite_block",
+    "actualgenerators:bauxite_ore",
+    "actualgenerators:deepslate_bauxite_ore",
+    "actualgenerators:raw_bauxite_block",
+    "actualgenerators:rock_salt",
+    "actualgenerators:salt_block"
   ]
 }
