@@ -12,9 +12,13 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
    - Built and green locally 2026-12-08, not yet seen by CI or in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 31 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 33 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
-       Powah, Ender IO and Pipez; `knowledge/pack-compat-run.md`);
+       Powah, Ender IO and Pipez; `knowledge/pack-compat-run.md`), an AE2 pattern provider
+       pushing into a pad among them (his question: "did you test with ae2 pattern provider
+       pushing into it?");
+     - a pad on a host swapped for another block (his "3 make it drop"; the rule and the two
+       calls made for him in `knowledge/pad-breaking-and-drops.md`);
      - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
        load, a chunk away and back and water had none (`PadLifecycleTests`; breaking destroyed
        a pad's filter and upgrades, `knowledge/pad-breaking-and-drops.md`), five thin ones
@@ -23,13 +27,21 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
    - NOT RUN against the pads: Flux Networks, FTB Chunks, Storage Drawers, LaserIO, Just Dire
      Things (not on Modrinth, so a jar by hand), Industrial Foregoing, Modern Industrialization,
      Oritech, Apothic Spawners; taking goods OUT of an AE2 or Refined Storage network through a
-     configured interface; other mods' pipes and cables on our machines' faces; Functional
-     Storage 1.5.8 (the run has 1.5.7).
-   - Open, a call for Symo: a pad comes off when its host becomes air; a host swapped for
-     another block in one step leaves the pad standing on the new block.
+     configured interface; a whole AE2 crafting job (CPU and request) through a provider on a
+     pad; other mods' pipes and cables on our machines' faces; Functional Storage 1.5.8 (the
+     run has 1.5.7).
    - Open: FTB Chunks claims against the pads and the autobuild, in a client with the pack.
+   - For the pack world, not ours to fix: with Ender IO 8.2.14-beta a capacitor bank on a
+     chunk border can take the server down when its chunks unload (upstream
+     Team-EnderIO/EnderIO#1512, open; `knowledge/pack-compat-run.md`). Banks off chunk
+     borders or in loaded chunks until Ender IO ships a fix.
 2. **Ores and materials** (lead, nickel, silver, rock salt, wolframite, bauxite;
-   datapack-disableable), in before the pack world exists.
+   datapack-disableable), in before the pack world exists. Symo, 2026-12-08, on the proposal
+   (ore, raw, dust and ingot per metal; rock salt found like coal and dropping salt;
+   wolframite and bauxite through the Electric Blast Furnace only): "2 go however we should
+   have block form of the Ores, rock salt". Read as: a storage block per raw ore and per
+   metal, a block of salt, and the salt is named Rock Salt; the note is `design/ores.md`,
+   not written yet.
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
@@ -77,8 +89,18 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
-- The pads after the 2026-12-08 hardening (301 tests green among the pack's mods, no client
+- The pads after the 2026-12-08 hardening (311 tests green among the pack's mods, no client
   run; `./gradlew runClient -Pcompat` is the dev client with those mods):
+  - A pad on a chest: replace the chest with stone in one step (a swapping tool, or a piston
+    pushing stone into its place). About a quarter of a second later the pad and what it held
+    lie on the floor. Replace a chest with a barrel the same way: the pad stays.
+  - A pad on a cauldron: fill it with lava and empty it again. The pad stays both times.
+  - A pad on a waterlogged block (a chest under water): break the chest. The pad drops; it
+    does not stay hanging on the water.
+  - Try to place a pad against water, tall grass or a snow layer: it does not place.
+  - An AE2 pattern provider facing a pad whose channel has PU on, a processing pattern in it,
+    and a craft requested: the ingredients arrive in the machine at the other end of the
+    network; when that machine is full the rest waits in the provider and follows.
   - Break a machine that has a pad with a filter and a range upgrade on it: the pad, the
     filter and the upgrade lie on the floor.
   - A port block between two machines with a pad on each: break one machine, that pad and

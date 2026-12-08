@@ -118,7 +118,8 @@ the pad's Amount out of one deep slot too, a receiver's Amount is per send, a fi
 fluid behind another tank, a pusher is promised only what the block then takes),
 `PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
 pad and a network come back from a save as they were; a pad whose chunk went and came back
-sends again; running water never takes a pad),
+sends again; running water never takes a pad; a host swapped for a block with nothing behind
+it drops the pad, one that still holds things keeps it),
 `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`; the run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 outside the game,
@@ -143,6 +144,10 @@ outside the game,
 - *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
   hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
   `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
+- *A compat rig breaks a block whose mod ticks it after its chunk is gone* (Ender IO's
+  capacitor bank; `CompatTests.OUTLIVES_ITS_CHUNK`, `nothingOutlivesItsBatch`): none; the
+  crash it avoids is a race in the other mod and showed in one run of four
+  (`knowledge/pack-compat-run.md`).
 
 ## Hard rules
 
@@ -247,6 +252,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `breakingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
   `breakingAPortBlockDropsAPadForEveryFace`. `LinkPortBlock.updateShape` decides the state
   only; what follows from it is `onRemove`'s (`knowledge/pad-breaking-and-drops.md`).
+  **A host swapped for another block takes the pad off when the pad had something to move
+  there and the new block offers nothing behind that face** (`PortFace.lostItsHost`, looked
+  at `SETTLE_TICKS` after the swap); air and anything replaceable is nothing to stand on —
+  gates `aBlockSwappedForOneWithNothingBehindItDropsThePadAndAllItHeld`,
+  `swappingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
+  `aPadDoesNotStayOnTheWaterItsBlockLeftBehind`,
+  `aPadThatWasSavedAndLoadedStillComesOffASwappedBlock`, and for what must NOT come off
+  `aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad`,
+  `aCauldronThatEmptiesAndOneThatFillsKeepTheirPads`, `aHatchSwappedForAnotherHatchKeepsItsPad`,
+  `aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother` (all `PadLifecycleTests`).
 - **Multiplayer-safe always**: logic server-side, sync via payloads/`ContainerData`; no client-only state in game logic.
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
   - Event-driven over polling: no per-tick area/world scans; cache lookups, invalidate on neighbor-change events.

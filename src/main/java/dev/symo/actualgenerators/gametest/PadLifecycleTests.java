@@ -23,12 +23,15 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,9 +57,10 @@ import static dev.symo.actualgenerators.gametest.LinkPortTests.pad;
 
 /**
  * What happens to a pad over the life of a world, which no test of a send ever sees: the block
- * it is on is broken, the port block is broken, the world is saved and loaded, its chunk goes
- * away and comes back, it stands in water. The rule for all of them is one: a pad, what it
- * holds and what it was told come through, or lie on the floor, and are never simply gone.
+ * it is on is broken or becomes another block, the port block is broken, the world is saved and
+ * loaded, its chunk goes away and comes back, it stands in water. The rule for all of them is
+ * one: a pad, what it holds and what it was told come through, or lie on the floor, and are
+ * never simply gone.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -70,6 +74,8 @@ public final class PadLifecycleTests {
     /** A second rig that does not touch the first. */
     private static final BlockPos OTHER = new BlockPos(3, 1, 1);
     private static final BlockPos OTHER_PORT = OTHER.south();
+    /** Longer than a pad waits before it looks at a block that became another one. */
+    private static final int SWAP_SETTLED = 10;
 
     private PadLifecycleTests() {
     }
@@ -327,6 +333,193 @@ public final class PadLifecycleTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, OTHER, Items.COBBLESTONE), 5,
                         "and it sends from under water"))
                 .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ its block became another
+
+    /**
+     * A block is not only broken: an exchanger, a tier put into a machine, a hatch swapped into
+     * a wall make it ANOTHER block in one step, and the place is never air in between. A pad that
+     * had something to move comes off when the new block has nothing behind that face, the same
+     * way it comes off a broken one.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aBlockSwappedForOneWithNothingBehindItDropsThePadAndAllItHeld(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        fit(helper, face(helper, SOURCE_PORT));
+        helper.setBlock(SOURCE, Blocks.STONE);
+        helper.runAfterDelay(SWAP_SETTLED, () -> {
+            helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(),
+                    "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PORT));
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.succeed();
+        });
+    }
+
+    /** And of two blocks one port block serves, the swapped one loses its pad and the other keeps its own. */
+    @GameTest(template = PLATFORM)
+    public static void swappingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther(GameTestHelper helper) {
+        inAGap(helper);
+        helper.setBlock(NORTH_OF_GAP, Blocks.STONE);
+        helper.runAfterDelay(SWAP_SETTLED, () -> {
+            LinkPortBlockEntity port = portBlock(helper, GAP);
+            helper.assertTrue(port.face(Direction.NORTH) == null && !LinkPortBlock.hasFace(helper.getBlockState(GAP), Direction.NORTH),
+                    "the pad on the swapped block is off");
+            PortFace kept = port.face(Direction.SOUTH);
+            helper.assertTrue(kept != null && LinkPortBlock.hasFace(helper.getBlockState(GAP), Direction.SOUTH),
+                    "the pad on the other block stays");
+            helper.assertTrue(!kept.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
+                    "with its filter still in it");
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A waterlogged chest that is broken leaves its water where it stood, and water is not air.
+     * The pad goes with the chest all the same: nobody stands a pad on water.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadDoesNotStayOnTheWaterItsBlockLeftBehind(GameTestHelper helper) {
+        // Closed underneath, and the water is taken out again before it has run anywhere.
+        helper.setBlock(SOURCE.below(), Blocks.GLASS);
+        helper.setBlock(SOURCE_PORT.below(), Blocks.GLASS);
+        helper.setBlock(SOURCE, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.WATERLOGGED, true));
+        pad(helper, SOURCE_PORT, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PORT));
+        helper.getLevel().destroyBlock(helper.absolutePos(SOURCE), false);
+        helper.assertTrue(helper.getBlockState(SOURCE).is(Blocks.WATER), "the rig: the chest left its water, but there is "
+                + helper.getBlockState(SOURCE));
+        helper.runAfterDelay(2, () -> {
+            BlockState pad = helper.getBlockState(SOURCE_PORT);
+            String floor = onTheFloor(helper);
+            helper.setBlock(SOURCE, Blocks.AIR);
+            helper.assertTrue(pad.isAir(), "the pad goes with its block, but on the water there is " + pad);
+            helper.assertValueEqual(floor, "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * What the pad knows of its block is in its save: every pad in a world that was ever closed
+     * has been through one, and one that forgot would stay on the stone for good.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadThatWasSavedAndLoadedStillComesOffASwappedBlock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(SOURCE_PORT);
+        barrel(helper, SOURCE);
+        fit(helper, face(helper, SOURCE_PORT));
+        CompoundTag saved = portBlock(helper, SOURCE_PORT).saveWithFullMetadata(level.registryAccess());
+        level.removeBlockEntity(at);
+        BlockEntity back = BlockEntity.loadStatic(at, level.getBlockState(at), saved, level.registryAccess());
+        helper.assertTrue(back != null, "the rig: the pad loads from its save");
+        level.setBlockEntity(back);
+        helper.setBlock(SOURCE, Blocks.STONE);
+        helper.runAfterDelay(SWAP_SETTLED, () -> {
+            helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(),
+                    "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PORT));
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A barrel that became a chest is still a block a pad moves things out of: the pad stays, set
+     * up as it was, and sends out of the chest (so it looks at the new block, not at a barrel
+     * that is no longer there).
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, OTHER);
+        fit(helper, face(helper, SOURCE_PORT));
+        helper.setBlock(SOURCE, Blocks.CHEST);
+        helper.startSequence()
+                .thenIdle(SWAP_SETTLED)
+                .thenExecute(() -> {
+                    standsAsItWas(helper, "its barrel became a chest");
+                    if (!(helper.getBlockEntity(SOURCE) instanceof Container chest)) {
+                        throw new IllegalStateException("no chest at " + SOURCE);
+                    }
+                    chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+                    linkAll(helper, SOURCE_PORT, OTHER_PORT);
+                    carry(helper, ITEMS, TransferKind.ITEM);
+                    items(helper, SOURCE_PORT).setRole(false, true);
+                    items(helper, OTHER_PORT).setRole(true, false);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, OTHER, Items.COBBLESTONE), 5,
+                        "and it sends out of the chest"))
+                .thenSucceed();
+    }
+
+    /**
+     * A cauldron is three blocks: empty, of water, of lava. A pad that drains one makes it another
+     * block with every bucket, and so does a pad that fills one. Both stay where they are.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aCauldronThatEmptiesAndOneThatFillsKeepTheirPads(GameTestHelper helper) {
+        helper.setBlock(SOURCE, Blocks.LAVA_CAULDRON);
+        pad(helper, SOURCE_PORT, Direction.NORTH);
+        helper.setBlock(OTHER, Blocks.CAULDRON);
+        pad(helper, OTHER_PORT, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PORT));
+        linkAll(helper, SOURCE_PORT, OTHER_PORT);
+        carry(helper, ITEMS, TransferKind.FLUID);
+        face(helper, SOURCE_PORT).link(ITEMS, TransferKind.FLUID).setRole(false, true);
+        face(helper, OTHER_PORT).link(ITEMS, TransferKind.FLUID).setRole(true, false);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(helper.getBlockState(SOURCE).is(Blocks.CAULDRON)
+                                && helper.getBlockState(OTHER).is(Blocks.LAVA_CAULDRON),
+                        "the bucket of lava goes from one cauldron to the other, but they are " + helper.getBlockState(SOURCE)
+                                + " and " + helper.getBlockState(OTHER)))
+                .thenIdle(SWAP_SETTLED)
+                .thenExecute(() -> {
+                    standsAsItWas(helper, "its cauldron was drained");
+                    BlockState filled = helper.getBlockState(OTHER_PORT);
+                    helper.assertTrue(filled.is(ModBlocks.LOGIC_PORT.get()) && LinkPortBlock.hasFace(filled, Direction.NORTH),
+                            "the pad stands after its cauldron was filled, but there is " + filled);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A pad on a block with nothing behind it is there for another reason (a redstone signal into
+     * a lamp, a pad set up before its machine), and that block turning into another, copper that
+     * weathers, is none of the pad's business.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother(GameTestHelper helper) {
+        helper.setBlock(SOURCE, Blocks.COPPER_BLOCK);
+        pad(helper, SOURCE_PORT, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PORT));
+        helper.setBlock(SOURCE, Blocks.EXPOSED_COPPER);
+        helper.runAfterDelay(SWAP_SETTLED, () -> {
+            standsAsItWas(helper, "its copper weathered");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Our own gesture for it: a hatch held and crouch-clicked onto another hatch takes its place.
+     * The pad on the hatch stays on the new one.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aHatchSwappedForAnotherHatchKeepsItsPad(GameTestHelper helper) {
+        helper.setBlock(SOURCE, ModBlocks.ITEM_INPUT_HATCH.get());
+        pad(helper, SOURCE_PORT, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PORT));
+        helper.runAfterDelay(2, () -> {
+            ServerPlayer player = LinkPortTests.testPlayer(helper, "hatch_swapper");
+            player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.ITEM_OUTPUT_HATCH.toStack());
+            LinkPortTests.rightClick(helper, player, SOURCE, true);
+            helper.assertTrue(helper.getBlockState(SOURCE).is(ModBlocks.ITEM_OUTPUT_HATCH.get()),
+                    "the rig: the crouch-click swapped the hatch, but there is " + helper.getBlockState(SOURCE));
+            helper.runAfterDelay(SWAP_SETTLED, () -> {
+                standsAsItWas(helper, "its hatch was swapped for another");
+                helper.succeed();
+            });
+        });
     }
 
     /** The pad at the source still on its block, with its filter, and nothing of it on the floor. */

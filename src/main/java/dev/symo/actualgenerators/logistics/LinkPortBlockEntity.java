@@ -82,7 +82,12 @@ public class LinkPortBlockEntity extends BlockEntity {
 
     /** Adds a pad. It does nothing on any channel until a player says otherwise. */
     public PortFace addFace(Direction direction) {
-        PortFace face = faces.computeIfAbsent(direction, side -> new PortFace(this, side));
+        PortFace face = faces.get(direction);
+        if (face == null) {
+            face = new PortFace(this, direction);
+            faces.put(direction, face);
+            face.lookAtHost();
+        }
         setChanged();
         syncToClients();
         if (level != null) {

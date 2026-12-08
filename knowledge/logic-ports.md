@@ -388,6 +388,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       take a face out of the block entity in `updateShape`: it runs before anything drops, and
       on the client for a break the server may refuse. The block is a `SimpleWaterloggedBlock`
       and that is what keeps running water from taking the plate with it.
+    - **A host swapped for another block takes the pad off when the pad had something to move
+      and the new block offers nothing** (Symo: "make it drop"; eight tests in
+      `PadLifecycleTests`, the story and the two conditions in `pad-breaking-and-drops.md`).
+      `PortFace` keeps the host's `Block` and a sticky `served` flag, both saved;
+      `updateShape` schedules a block tick `SETTLE_TICKS` later for a host that is another
+      block now, and `LinkPortBlock.tick` removes each face whose `lostItsHost()` is true,
+      through `onRemove` like any other loss. Air and anything replaceable is nothing to stand
+      on at all (`nothingToStandOn`): off at once, and no pad is placed against it. Never
+      decide a swap in `neighborChanged`: its old block is the lever's as often as the host's.
     - **A pad and a network come back from a save as they were** (`aPadComesBackFromItsSaveAsItWas`,
       `aNetworkComesBackFromItsSaveAsItWas`: every per-link setting, the placer, filters and
       upgrades; a network's name, owner, colour, channel kinds, spread, sharing, members and

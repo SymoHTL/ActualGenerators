@@ -1,6 +1,6 @@
 ---
 name: pack-compat-run
-description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers, how to read the [compat] table, the six things another mod's block needs before a test can talk to it, and what the run does NOT cover"
+description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it), how to read the [compat] table, the six things another mod's block needs before a test can talk to it, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
 metadata:
   type: project
 ---
@@ -21,10 +21,10 @@ fetched by registry id, placed by a player's click and spoken to through the cap
 pad uses.
 
 In the run today: Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism,
-Create, Powah, Ender IO, Pipez (and the libraries they need). 2026-12-08: 301 required tests
-green, the 270 of the plain run among those mods plus 31 of `CompatTests`.
+Create, Powah, Ender IO, Pipez (and the libraries they need). 2026-12-08: 311 required tests
+green, the 278 of the plain run among those mods plus 33 of `CompatTests`.
 
-## What the 31 tests do
+## What the 33 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -40,6 +40,14 @@ green, the 270 of the plain run among those mods plus 31 of `CompatTests`.
 - A machine: a Mekanism smelter fed and emptied through pads on its faces.
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost.
+- An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
+  with ae2 pattern provider pushing into it?"). One `pushPattern` of 100 cobblestone and 3
+  iron ingot arrives whole at the receiver behind the network. With one free slot in the
+  receiver 64 arrive, 36 stay in the provider's own send list, the provider stays busy,
+  nothing lies on the floor, and the rest follows when a slot is freed. The provider is driven
+  by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
+  `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
+  pattern into the pad".
 
 ## The table
 
@@ -80,12 +88,52 @@ Each of these was a red or crashed run:
 `powah:reactor_starter` was in the table once and could not be placed by one click; it was
 taken out, the cause not looked into.
 
+## A block that outlives its chunk: the Ender IO capacitor bank
+
+One compat run in four died on 2026-12-08 with the server down and no test named:
+`IllegalStateException: Do not call getCapability on an invalid cache or from the invalidation
+listener!` out of Ender IO's `CapacitorBankBlockEntity.getValidPushTargets`. The same tree
+passed on the next run. No pad is in that stack, and no cache of ours can throw it: all six of
+ours are made with the four-argument `BlockCapabilityCache.create`, whose owner is always
+valid.
+
+What happens, read in Ender IO 8.2.14-beta's bytecode and NeoForge 21.1.249's source: a
+capacitor bank joins a level-wide network of banks and leaves it only when the BLOCK is broken
+(`CapacitorBankBlock.onRemove`). Its block entity does nothing on `setRemoved` or on a chunk
+unload, so a bank whose chunk unloads is still ticked by that network. Each bank keeps six
+energy caches whose owner is "this block entity is not removed". A bank on a chunk border
+whose own chunk and the neighbouring chunk unload in the same tick ends with a removed owner
+and a cache that was told about the second unload: NeoForge leaves such a cache unusable for
+good, and the network's next tick asks it. How many chunks unload in one tick depends on the
+tick's time budget, which is why it was one run in four. The rig's bank stood at chunk-local
+x 15, and a finished gametest batch lets go of fifty rigs' chunks at once.
+
+Upstream it is [Team-EnderIO/EnderIO#1512](https://github.com/Team-EnderIO/EnderIO/issues/1512),
+open, reported against Ender IO 9.0.7-alpha on Minecraft 26.1.2; that it is in 8.2.14-beta on
+1.21.1 as well is this file's finding, not the issue's.
+
+On our side: `CompatTests.place` notes every block named in `OUTLIVES_ITS_CHUNK` (the three
+capacitor banks), and `nothingOutlivesItsBatch`, an `@AfterBatch` function, breaks them before
+the batch's chunks are released. It logs `[rig] broken before the batch's chunks go: N of M
+placed`. It names those three blocks and no others on purpose: every other foreign block in a
+rig still goes through the chunk unload it would see in a world.
+
+HAZARD: no gate. The crash is a race inside another mod; eight runs with the take-down had no
+crash, and eight clean runs at one in four happen by luck one time in ten. If a compat run
+dies with that exception again, read which block entity is in the stack before anything else.
+
+In a pack world the same crash needs none of our blocks: with Ender IO 8.2.14-beta a
+capacitor bank on a chunk border can take the server down when its chunks unload. Until Ender
+IO fixes it, banks stand off chunk borders (F3+G shows them) or in loaded chunks.
+
 ## NOT covered
 
 - Mods of the pack that are not in `compat_mods`: Flux Networks, FTB Chunks, Storage Drawers,
   LaserIO, Just Dire Things (not on Modrinth, where the run gets its jars), and Industrial
   Foregoing, Modern Industrialization, Oritech, Apothic Spawners (not added).
 - Extraction OUT of an AE2 or Refined Storage network through a configured interface.
+- A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
+  `pushPattern` themselves.
 - Other mods' pipes and cables on OUR machines' faces.
 - Functional Storage is 1.5.7 here, one patch behind the pack's 1.5.8.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
