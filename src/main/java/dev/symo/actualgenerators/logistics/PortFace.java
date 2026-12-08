@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -21,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -85,6 +87,8 @@ public class PortFace {
     private static final String KEY_PLACER = "Placer";
     private static final String KEY_SIGNAL_OUT = "SignalOut";
     private static final String KEY_LABEL = "Label";
+    private static final String KEY_HOST = "Host";
+    private static final String KEY_SERVED = "Served";
 
     private final LinkPortBlockEntity host;
     private final Direction direction;
@@ -177,6 +181,15 @@ public class PortFace {
     private @Nullable BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluidTarget;
     private @Nullable BlockCapabilityCache<IEnergyStorage, @Nullable Direction> energyTarget;
 
+    /**
+     * The block this pad was last seen on, and whether a block it stood on ever had anything
+     * to move behind this face. The two tell a host that was swapped for something a pad has
+     * no business on (a chest for a stone) from one that changed its name and stayed what it
+     * was (a cauldron emptied, a barrel upgraded in place); see {@link #lostItsHost()}.
+     */
+    private @Nullable Block hostBlock;
+    private boolean served;
+
     /** What a block pushing into this pad talks to; made when first asked for. */
     private @Nullable PortPassthrough passthrough;
     /** A push that lands on another port and would come straight back stops here instead. */
@@ -265,7 +278,7 @@ public class PortFace {
             itemTarget = BlockCapabilityCache.create(
                     Capabilities.ItemHandler.BLOCK, serverLevel, targetPos(), direction.getOpposite());
         }
-        return itemTarget.getCapability();
+        return seen(itemTarget.getCapability());
     }
 
     public @Nullable IFluidHandler targetFluids() {
@@ -276,7 +289,7 @@ public class PortFace {
             fluidTarget = BlockCapabilityCache.create(
                     Capabilities.FluidHandler.BLOCK, serverLevel, targetPos(), direction.getOpposite());
         }
-        return fluidTarget.getCapability();
+        return seen(fluidTarget.getCapability());
     }
 
     public @Nullable IEnergyStorage targetEnergy() {
@@ -287,13 +300,77 @@ public class PortFace {
             energyTarget = BlockCapabilityCache.create(
                     Capabilities.EnergyStorage.BLOCK, serverLevel, targetPos(), direction.getOpposite());
         }
-        return energyTarget.getCapability();
+        return seen(energyTarget.getCapability());
     }
 
     public void invalidateTargets() {
         itemTarget = null;
         fluidTarget = null;
         energyTarget = null;
+    }
+
+    // ------------------------------------------------------------------ the block it stands on
+
+    /** Anything found behind the face makes this a pad that serves its block, from then on. */
+    private <T> @Nullable T seen(@Nullable T found) {
+        if (found != null && !served) {
+            served = true;
+            Level level = level();
+            if (hostBlock == null && level != null) {
+                hostBlock = level.getBlockState(targetPos()).getBlock();
+            }
+            host.setChanged();
+        }
+        return found;
+    }
+
+    private boolean offersAnything() {
+        boolean items = targetItems() != null;
+        boolean fluids = targetFluids() != null;
+        boolean energy = targetEnergy() != null;
+        return items || fluids || energy;
+    }
+
+    /** A pad that was just put on looks at what it was put on. */
+    void lookAtHost() {
+        if (level() instanceof ServerLevel serverLevel && serverLevel.isLoaded(targetPos())) {
+            hostBlock = serverLevel.getBlockState(targetPos()).getBlock();
+            offersAnything();
+        }
+    }
+
+    /** Whether this is another block than the one the pad was last seen on. */
+    boolean standsOnAnother(Block block) {
+        return hostBlock != block;
+    }
+
+    /**
+     * Looks again at the block behind the face a moment after it became a different block,
+     * and says whether the pad has to come off. It comes off a block that is nothing to stand
+     * on, and it comes off when it had something to move here and the new block offers
+     * nothing: no items, no fluid, no energy behind this face. A new block that does offer
+     * something is the same machine under another name as far as a pad can tell (a cauldron
+     * that was emptied is another block, and so is a barrel with a tier put into it), and a
+     * pad that never served anything is on its block for a reason that is not the block's
+     * inventory, a redstone signal for one.
+     */
+    boolean lostItsHost() {
+        if (!(level() instanceof ServerLevel serverLevel) || !serverLevel.isLoaded(targetPos())) {
+            return false;
+        }
+        BlockState now = serverLevel.getBlockState(targetPos());
+        if (LinkPortBlock.nothingToStandOn(now)) {
+            return true;
+        }
+        if (now.getBlock() == hostBlock) {
+            return false;
+        }
+        boolean hadSomethingToMove = served;
+        hostBlock = now.getBlock();
+        invalidateTargets();
+        boolean offers = offersAnything();
+        host.setChanged();
+        return hadSomethingToMove && !offers;
     }
 
     /** The last resort of a send that neither end will hold: on the floor at this pad, never nowhere. */
@@ -768,6 +845,12 @@ public class PortFace {
         if (!label.isEmpty()) {
             tag.putString(KEY_LABEL, label);
         }
+        if (hostBlock != null) {
+            tag.putString(KEY_HOST, BuiltInRegistries.BLOCK.getKey(hostBlock).toString());
+        }
+        if (served) {
+            tag.putBoolean(KEY_SERVED, true);
+        }
         if (networkId != null) {
             tag.putUUID(KEY_NETWORK, networkId);
             tag.putString(KEY_NETWORK_NAME, networkName);
@@ -807,6 +890,10 @@ public class PortFace {
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
         signalOut = Math.clamp(tag.getByte(KEY_SIGNAL_OUT), 0, 15);
         label = LinkNetworkManager.cleanLabel(tag.getString(KEY_LABEL));
+        // A block that is no longer registered reads as unknown, and unknown is looked at again.
+        ResourceLocation hostId = ResourceLocation.tryParse(tag.getString(KEY_HOST));
+        hostBlock = hostId == null ? null : BuiltInRegistries.BLOCK.getOptional(hostId).orElse(null);
+        served = tag.getBoolean(KEY_SERVED);
         networkName = tag.getString(KEY_NETWORK_NAME);
         ResourceLocation home = ResourceLocation.tryParse(tag.getString(KEY_NETWORK_HOME));
         networkHome = home == null ? null : ResourceKey.create(Registries.DIMENSION, home);

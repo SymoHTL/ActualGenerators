@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -62,7 +63,11 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.File;
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,6 +118,18 @@ public final class CompatTests {
      */
     private static final BlockPos APART = new BlockPos(3, 1, 1);
     private static final BlockPos APART_PORT = APART.south();
+    /**
+     * Blocks whose mod goes on running them after their chunk is gone, so a rig breaks them
+     * before its batch ends. Ender IO 8.2.14 takes a capacitor bank out of its level-wide network
+     * only when the BLOCK is broken; a bank whose chunk unloads stays in it, and the next tick
+     * takes the server down when the bank stood on a chunk border and both chunks went in the
+     * same tick ({@code knowledge/pack-compat-run.md}). A finished batch lets go of fifty rigs'
+     * chunks at once, which is that unload.
+     */
+    private static final Set<String> OUTLIVES_ITS_CHUNK = Set.of(
+            "enderio:basic_capacitor_bank", "enderio:advanced_capacitor_bank", "enderio:vibrant_capacitor_bank");
+    /** Where one of those stands, until {@link #nothingOutlivesItsBatch} has broken it. */
+    private static final List<BlockPos> STANDING = new ArrayList<>();
     /** Blocks whose item does something else on a plain click and is placed with a crouch. */
     private static final Set<String> PLACED_CROUCHING = Set.of("mekanism:personal_barrel", "mekanism:personal_chest");
 
@@ -124,6 +141,27 @@ public final class CompatTests {
         if (Boolean.getBoolean(SWITCH)) {
             event.register(CompatTests.class);
         }
+    }
+
+    /**
+     * Runs when the last test of a batch is done and before the batch's chunks are let go,
+     * whether the tests passed or not: what {@link #OUTLIVES_ITS_CHUNK} names is broken, which
+     * is the one moment its mod is told that it is gone.
+     */
+    @AfterBatch(batch = "defaultBatch")
+    public static void nothingOutlivesItsBatch(ServerLevel level) {
+        int broken = 0;
+        for (BlockPos pos : STANDING) {
+            Block there = level.getBlockState(pos).getBlock();
+            if (level.isLoaded(pos) && OUTLIVES_ITS_CHUNK.contains(BuiltInRegistries.BLOCK.getKey(there).toString())) {
+                level.removeBlock(pos, false);
+                broken++;
+            }
+        }
+        if (!STANDING.isEmpty()) {
+            LOGGER.info("[rig] broken before the batch's chunks go: {} of {} placed", broken, STANDING.size());
+        }
+        STANDING.clear();
     }
 
     /** A compat run without the mods would be a plain run with a better name. */
@@ -649,6 +687,103 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ AE2's pattern provider
+
+    /**
+     * An ME pattern provider with a pad on one face, the pad's door open and nothing scheduled to
+     * draw: what arrives at the other end, the provider pushed. {@code pushPattern} is the call a
+     * crafting CPU makes when a job reaches this pattern, with the ingredients it took out of the
+     * network; the CPU and the job are AE2's own and are not built here. The provider first asks
+     * its neighbour, ingredient by ingredient and without doing it, whether it takes ANY; then it
+     * inserts for real, keeps what came back and offers that again on its own clock. A hundred
+     * cobblestone is one call with more than a stack in it, and the door takes all of it in that
+     * call (the row says so); what comes back from a door is the next test's.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void anAe2PatternProviderPushesAPatternThroughAPadsDoor(GameTestHelper helper) {
+        Object[] provider = new Object[1];
+        int[] atOnce = new int[2];
+        long[] pushedAt = new long[1];
+        helper.startSequence()
+                .thenExecute(() -> aPatternProviderBehindADoor(helper))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    provider[0] = providerAt(helper, SOURCE);
+                    helper.assertTrue(pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100),
+                                    new ItemStack(Items.IRON_INGOT, 3)),
+                            "the provider pushes its pattern into the pad: " + stateOf(provider[0]));
+                    pushedAt[0] = helper.getTick();
+                    atOnce[0] = LinkPortTests.count(helper, APART, Items.COBBLESTONE);
+                    atOnce[1] = LinkPortTests.count(helper, APART, Items.IRON_INGOT);
+                    helper.assertValueEqual(atOnce[0] + stillInTheProvider(provider[0], Items.COBBLESTONE), 100,
+                            "every cobblestone is in the barrel or still in the provider");
+                    helper.assertValueEqual(atOnce[1] + stillInTheProvider(provider[0], Items.IRON_INGOT), 3,
+                            "and every iron ingot");
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
+                            "all the cobblestone arrives at the other end");
+                    helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.IRON_INGOT), 3, "and all the iron");
+                })
+                .thenExecute(() -> {
+                    LOGGER.info("[compat] an ae2:pattern_provider pushing 100 cobblestone + 3 iron ingot through a pad's door: "
+                                    + "{} + {} with the push, the rest {} ticks later", atOnce[0], atOnce[1],
+                            helper.getTick() - pushedAt[0]);
+                    helper.assertTrue(!busy(provider[0]), "the provider is free for its next pattern: " + stateOf(provider[0]));
+                    helper.assertValueEqual(stillInTheProvider(provider[0], Items.COBBLESTONE)
+                            + stillInTheProvider(provider[0], Items.IRON_INGOT), 0, "nothing is left in the provider");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE) + onTheFloor(helper, Items.IRON_INGOT), 0,
+                            "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The other end has room for one stack and no more. The provider keeps the rest, stays busy,
+     * and nothing is lost or spilled meanwhile; when a slot comes free the rest goes by itself.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void anAe2PatternProviderKeepsWhatAFullReceiverRefusesAndSendsItLater(GameTestHelper helper) {
+        Object[] provider = new Object[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aPatternProviderBehindADoor(helper);
+                    if (!(helper.getBlockEntity(APART) instanceof Container barrel)) {
+                        throw new GameTestAssertException("the rig: no barrel at " + APART);
+                    }
+                    for (int slot = 1; slot < barrel.getContainerSize(); slot++) {
+                        barrel.setItem(slot, new ItemStack(Items.DIRT, 64));
+                    }
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    provider[0] = providerAt(helper, SOURCE);
+                    helper.assertTrue(pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100)),
+                            "the provider pushes its pattern into the pad: " + stateOf(provider[0]));
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    int there = LinkPortTests.count(helper, APART, Items.COBBLESTONE);
+                    int kept = stillInTheProvider(provider[0], Items.COBBLESTONE);
+                    LOGGER.info("[compat] an ae2:pattern_provider pushing 100 cobblestone at a receiver with one slot free: "
+                            + "{} arrived, {} kept in the provider, busy {}", there, kept, busy(provider[0]));
+                    helper.assertValueEqual(there, 64, "one stack fits the one free slot");
+                    helper.assertValueEqual(kept, 36, "the provider keeps the rest");
+                    helper.assertTrue(busy(provider[0]), "and stays busy with it: " + stateOf(provider[0]));
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                    if (helper.getBlockEntity(APART) instanceof Container barrel) {
+                        barrel.setItem(5, ItemStack.EMPTY);
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
+                        "the rest arrives once a slot is free"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!busy(provider[0]), "the provider is free again: " + stateOf(provider[0]));
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "and still none on the floor");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ the rigs
 
     /** Three stacks out of a barrel into the store and, the roles turned round, back again. */
@@ -882,6 +1017,9 @@ public final class CompatTests {
         if (!helper.getBlockState(pos).is(block)) {
             throw new GameTestAssertException(id + " was not placed at " + pos + ", there is " + helper.getBlockState(pos));
         }
+        if (OUTLIVES_ITS_CHUNK.contains(id)) {
+            STANDING.add(helper.absolutePos(pos).immutable());
+        }
     }
 
     /**
@@ -935,6 +1073,158 @@ public final class CompatTests {
         if (server.getProfileCache() == null) {
             throw new GameTestAssertException("the gametest server still has no profile cache");
         }
+    }
+
+    // ------------------------------------------------------------------ AE2, by name
+
+    private static final String AE2_PROVIDER = "appeng.blockentity.crafting.PatternProviderBlockEntity";
+    private static final String AE2_PROVIDER_LOGIC = "appeng.helpers.patternprovider.PatternProviderLogic";
+    private static final String AE2_PATTERNS = "appeng.api.crafting.PatternDetailsHelper";
+    private static final String AE2_PATTERN = "appeng.api.crafting.IPatternDetails";
+    private static final String AE2_PATTERN_INPUT = "appeng.api.crafting.IPatternDetails$IInput";
+    private static final String AE2_INVENTORY = "appeng.api.inventories.InternalInventory";
+    private static final String AE2_STACK = "appeng.api.stacks.GenericStack";
+    private static final String AE2_ITEM_KEY = "appeng.api.stacks.AEItemKey";
+    private static final String AE2_COUNTER = "appeng.api.stacks.KeyCounter";
+
+    /**
+     * A pattern provider at {@code SOURCE} on a network of its own (a creative energy cell behind
+     * it, which is all an ad-hoc network needs), a pad on its south face with only the door open,
+     * and a barrel with a receiving pad at {@code APART}. The network takes some eighty ticks to
+     * come up; a provider pushes nothing before that.
+     */
+    private static void aPatternProviderBehindADoor(GameTestHelper helper) {
+        place(helper, SOURCE, "ae2:pattern_provider", Direction.SOUTH);
+        place(helper, SOURCE.north(), "ae2:creative_energy_cell", Direction.SOUTH);
+        LinkPortTests.barrel(helper, APART);
+        LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
+        LinkPortTests.linkAll(helper, SOURCE_PORT, APART_PORT);
+        LinkPortTests.carry(helper, ITEMS, TransferKind.ITEM);
+        face(helper, APART_PORT).link(ITEMS, TransferKind.ITEM).setRole(true, false);
+        PortChannel door = face(helper, SOURCE_PORT).link(ITEMS, TransferKind.ITEM);
+        door.setRole(false, false);
+        door.setPush(true);
+    }
+
+    /** The provider's logic, which is where AE2 keeps everything a provider does. */
+    private static Object providerAt(GameTestHelper helper, BlockPos pos) {
+        BlockEntity blockEntity = helper.getBlockEntity(pos);
+        if (blockEntity == null || !foreign(AE2_PROVIDER).isInstance(blockEntity)) {
+            throw new GameTestAssertException("the rig: no pattern provider at " + pos + ", there is " + helper.getBlockState(pos));
+        }
+        return call(AE2_PROVIDER, blockEntity, "getLogic");
+    }
+
+    /**
+     * Encodes a processing pattern of these ingredients (for one diamond, which nobody makes),
+     * puts it into the provider and has the provider push it, with the ingredients a crafting CPU
+     * would hand it.
+     *
+     * @return what the provider answered: whether it took the job
+     */
+    private static boolean pushAPattern(GameTestHelper helper, Object provider, ItemStack... ingredients) {
+        List<Object> in = new ArrayList<>();
+        for (ItemStack ingredient : ingredients) {
+            in.add(make(AE2_STACK, call(AE2_ITEM_KEY, null, "of", ingredient.getItem()), (long) ingredient.getCount()));
+        }
+        List<Object> out = List.of(make(AE2_STACK, call(AE2_ITEM_KEY, null, "of", Items.DIAMOND), 1L));
+        Object encoded = call(AE2_PATTERNS, null, "encodeProcessingPattern", in, out);
+        call(AE2_INVENTORY, call(AE2_PROVIDER_LOGIC, provider, "getPatternInv"), "setItemDirect", 0, encoded);
+        call(AE2_PROVIDER_LOGIC, provider, "updatePatterns");
+        List<?> known = (List<?>) call(AE2_PROVIDER_LOGIC, provider, "getAvailablePatterns");
+        helper.assertValueEqual(known.size(), 1, "the rig: the provider knows the one pattern in it");
+        Object pattern = known.get(0);
+        Object[] inputs = (Object[]) call(AE2_PATTERN, pattern, "getInputs");
+        helper.assertValueEqual(inputs.length, ingredients.length, "the rig: the pattern has an input for each ingredient");
+        Object holder = Array.newInstance(foreign(AE2_COUNTER), inputs.length);
+        for (int index = 0; index < inputs.length; index++) {
+            Object one = ((Object[]) call(AE2_PATTERN_INPUT, inputs[index], "getPossibleInputs"))[0];
+            long amount = (Long) call(AE2_STACK, one, "amount") * (Long) call(AE2_PATTERN_INPUT, inputs[index], "getMultiplier");
+            Object counter = make(AE2_COUNTER);
+            call(AE2_COUNTER, counter, "add", call(AE2_STACK, one, "what"), amount);
+            Array.set(holder, index, counter);
+        }
+        return (Boolean) call(AE2_PROVIDER_LOGIC, provider, "pushPattern", pattern, holder);
+    }
+
+    private static boolean busy(Object provider) {
+        return (Boolean) call(AE2_PROVIDER_LOGIC, provider, "isBusy");
+    }
+
+    /** What a provider has not handed out yet, counted the way it would drop it if it were broken. */
+    private static int stillInTheProvider(Object provider, Item item) {
+        List<ItemStack> drops = new ArrayList<>();
+        call(AE2_PROVIDER_LOGIC, provider, "addDrops", drops);
+        int found = 0;
+        for (ItemStack stack : drops) {
+            if (stack.is(item)) {
+                found += stack.getCount();
+            }
+        }
+        return found;
+    }
+
+    private static String stateOf(Object provider) {
+        return "on a network " + (call(AE2_PROVIDER_LOGIC, provider, "getGrid") != null) + ", patterns "
+                + ((List<?>) call(AE2_PROVIDER_LOGIC, provider, "getAvailablePatterns")).size() + ", busy " + busy(provider);
+    }
+
+    /**
+     * A public method of another mod's class, called by name: nothing here is compiled against
+     * another mod. A method that is not there is another version of that mod, and the test that
+     * wanted it fails saying so.
+     */
+    private static @Nullable Object call(String type, @Nullable Object on, String name, Object... arguments) {
+        for (Method method : foreign(type).getMethods()) {
+            if (method.getName().equals(name) && fits(method.getParameterTypes(), arguments)) {
+                try {
+                    return method.invoke(on, arguments);
+                } catch (InvocationTargetException thrown) {
+                    LOGGER.error("[compat] {}.{} threw", type, name, thrown.getCause());
+                    throw new GameTestAssertException(type + "." + name + " threw " + thrown.getCause());
+                } catch (IllegalAccessException | RuntimeException thrown) {
+                    throw new GameTestAssertException(type + "." + name + " cannot be called: " + thrown);
+                }
+            }
+        }
+        throw new GameTestAssertException("no " + type + "." + name + " for " + arguments.length
+                + " such arguments: another version of the mod?");
+    }
+
+    private static Object make(String type, Object... arguments) {
+        for (Constructor<?> constructor : foreign(type).getConstructors()) {
+            if (fits(constructor.getParameterTypes(), arguments)) {
+                try {
+                    return constructor.newInstance(arguments);
+                } catch (ReflectiveOperationException | RuntimeException thrown) {
+                    throw new GameTestAssertException("new " + type + " cannot be made: " + thrown);
+                }
+            }
+        }
+        throw new GameTestAssertException("no " + type + " made of " + arguments.length + " such arguments: another version of the mod?");
+    }
+
+    private static Class<?> foreign(String type) {
+        try {
+            return Class.forName(type);
+        } catch (ClassNotFoundException | LinkageError thrown) {
+            throw new GameTestAssertException("no class " + type + ": the mod is missing, or another version of it");
+        }
+    }
+
+    private static boolean fits(Class<?>[] wanted, Object[] given) {
+        if (wanted.length != given.length) {
+            return false;
+        }
+        for (int index = 0; index < wanted.length; index++) {
+            Class<?> type = wanted[index] == long.class ? Long.class
+                    : wanted[index] == int.class ? Integer.class
+                    : wanted[index] == boolean.class ? Boolean.class : wanted[index];
+            if (!type.isInstance(given[index])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The block placed by a player, with a pad on its south face, as every pad rig is laid. */
