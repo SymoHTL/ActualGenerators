@@ -10,6 +10,9 @@ listed at the bottom. Private agent memory holds none of this (CLAUDE.md, "Proce
 - [Read the constants first](read-the-constants-first.md) — 2026-09-08 Build-button hunt: two hours in the packet layer and a wrong JEI theory before two clashing button ids were read; grep the ids and the dispatch chain first, never name a cause without evidence
 - [Window text rules](window-text-rules.md) — 2026-09-08: readouts overflowed every multiblock window past a layout test that could not see them; text is a menu-owned box, measured in every shipped language at worst-case numbers, and shrinks before it overlaps
 - [Vanilla gaps are not a reason](vanilla-gaps-are-not-a-reason.md) — 2026-09-09: a material vanilla lacks is added when the real machine needs it (tungsten, aluminium, nickel, lead, silver, ores); Symo trims the list, not the agent
+- [The pads against foreign inventories](pads-and-foreign-inventories.md) — 2026-12-08: six mover defects only another mod's inventory triggers (items destroyed into a nearly full pooled store, 64 a send out of a deep slot, a receiver's Amount per slot, lava behind water never sent) and a seventh in the door (a pusher promised three times what the store takes), the stand-ins that reproduce them, how to add a case
+- [The compat run](pack-compat-run.md) — LIVING: `runGameTestServer -Pcompat` among the pack's real jars: what CompatTests covers, how to read the `[compat]` table, what another mod's block needs before a test can talk to it (a player's placement, a profile cache, a connection), and what the run does NOT cover
+- [A pad that comes off](pad-breaking-and-drops.md) — 2026-12-08: breaking a pad's host destroyed its filter and upgrades and a pad lost beside a surviving one dropped nothing; state in `updateShape`, consequences in `onRemove`; the water test that was green with the pad made washable, and the nine mutations
 - [Spark playtest profiles](spark-playtest-profiles.md) — where the dev client's profiles land, how `tools/sparkreport.py` diffs one playtest against the last, the disconnect trap, and the first two profiles' noise floor
 
 Subsystem maps (moved verbatim out of CLAUDE.md on 2026-09-13; LIVING, kept current with the code):
@@ -37,4 +40,5 @@ Design notes (`design/`):
 - [multiblock-rounds.md](../design/multiblock-rounds.md) — rounds two to six of 2026-09-06 verbatim, the calls made without asking, his verdict on round six
 - [hatch-grades-and-resize.md](../design/hatch-grades-and-resize.md) — graded hatches and resizing a standing structure (2026-09-09), the evening report and what it changed
 - [hatch-directions-and-windows.md](../design/hatch-directions-and-windows.md) — input/output hatches and the wrench, then model B: hatches hold their own slots and tanks and open their own windows, no redstone mode (built 2026-09-11)
+- [release-0.1.md](../design/release-0.1.md) — the 2026-12-08 lock-in: Symo's order for the first release, his five answers, the 26.1.2 finding and his call to finish on 1.21.1 first
 - [pad-config.md](../design/pad-config.md) — Logic Port labels, config card flood and clipboard export/import (2026-09-05), his answers to the open questions

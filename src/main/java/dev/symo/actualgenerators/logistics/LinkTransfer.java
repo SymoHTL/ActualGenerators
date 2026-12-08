@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +25,13 @@ import java.util.List;
  * anything the destination changed its mind about, so nothing is ever created or destroyed by a
  * transfer that half succeeded.
  *
+ * <p>The blocks at either end are other mods' as often as ours, and the movers trust them only as
+ * far as one call: a simulation is believed for the one slot it was asked of and never summed
+ * over a block (a drawer controller has room for the same last ten items on every slot), a deep
+ * slot is asked again while the receivers take all it gives (most hand out a stack a call), a
+ * block's tanks are offered one by one, and what neither end will hold in the end lies on the
+ * floor at the sending pad rather than nowhere. {@code ForeignInventoryTests} is the gate.
+ *
  * <p>Every kind is paid for out of the network's injectors, and each budget is clamped to what the
  * network can actually afford before a single thing moves.
  *
@@ -31,6 +40,9 @@ import java.util.List;
  * never asks the other two hundred and ninety-seven for anything.
  */
 public final class LinkTransfer {
+    /** Stamps the receivers' intake for one send; see {@link PortChannel#intakeLeft}. Server thread only. */
+    private static long sends;
+
     private LinkTransfer() {
     }
 
@@ -106,77 +118,55 @@ public final class LinkTransfer {
         if (sinks == 0) {
             return 0;
         }
+        long send = ++sends;
         int carried = 0;
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
-            ItemStack probe = source.extractItem(slot, budget, true);
-            if (probe.isEmpty() || !sender.allowsItem(probe, false)) {
-                continue;
-            }
-            // A sending pad that keeps a stock leaves that much of this item behind, counted
-            // across the whole block rather than this one slot.
-            int surplus = sender.surplusCount(probe, source);
-            if (surplus <= 0) {
-                continue;
-            }
-            // Out of what this slot actually holds, not out of the budget: a send with room for
-            // 160 items and a chest holding 64 would otherwise hand all 64 to the first receiver
-            // and call that an even split.
-            int share = shareOf(distribution, Math.min(budget, probe.getCount()), sinks);
-
-            for (PortFace receiver : receivers) {
-                if (budget <= 0 || surplus <= 0) {
+            // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
+            // call, so the slot is asked again for as long as the receivers took all it gave.
+            while (budget > 0) {
+                ItemStack probe = source.extractItem(slot, budget, true);
+                if (probe.isEmpty() || !sender.allowsItem(probe, false)) {
                     break;
                 }
-                IItemHandler handler = receiver.targetItems();
-                if (handler == null) {
-                    continue;
-                }
-                PortChannel link = receiver.link(channel, TransferKind.ITEM);
-                if (!link.allowsItem(probe, true)) {
-                    continue;
-                }
-                int offered = Math.min(Math.min(budget, share), probe.getCount());
-                offered = Math.min(offered, surplus);
-                offered = Math.min(offered, link.acceptableCount(probe, handler));
-                // The receiver's own Amount caps what it takes in one send, as the sender's caps what goes out.
-                offered = Math.min(offered, link.amount());
-                if (offered <= 0) {
-                    continue;
-                }
-
-                ItemStack offer = probe.copyWithCount(offered);
-                int fits = offered - insert(link, handler, offer, true).getCount();
-                if (fits <= 0) {
-                    continue;
-                }
-                ItemStack taken = source.extractItem(slot, fits, false);
-                if (taken.isEmpty()) {
-                    continue;
-                }
-                ItemStack refused = insert(link, handler, taken, false);
-                if (!refused.isEmpty()) {
-                    // It promised and then would not take it. Back where it came from, not gone.
-                    ItemHandlerHelper.insertItem(source, refused, false);
-                }
-
-                int actual = taken.getCount() - refused.getCount();
-                if (actual > 0) {
-                    budget -= actual;
-                    surplus -= actual;
-                    carried += actual;
-                }
-                if (budget <= 0) {
+                // A sending pad that keeps a stock leaves that much of this item behind, counted
+                // across the whole block rather than this one slot.
+                int available = Math.min(Math.min(budget, probe.getCount()), sender.surplusCount(probe, source));
+                if (available <= 0) {
                     break;
                 }
-                // The probe is a copy of the slot (the contract of a simulated extract), so it can
-                // be brought up to date by hand unless something went back into the source.
-                if (refused.isEmpty()) {
-                    probe.shrink(actual);
-                } else {
-                    probe = source.extractItem(slot, budget, true);
+                // Out of what this slot actually gives, not out of the budget: a send with room
+                // for 160 items and a chest holding 64 would otherwise hand all 64 to the first
+                // receiver and call that an even split.
+                int share = shareOf(distribution, available, sinks);
+                int moved = 0;
+                for (PortFace receiver : receivers) {
+                    if (moved >= available) {
+                        break;
+                    }
+                    IItemHandler handler = receiver.targetItems();
+                    if (handler == null) {
+                        continue;
+                    }
+                    PortChannel link = receiver.link(channel, TransferKind.ITEM);
+                    if (!link.allowsItem(probe, true)) {
+                        continue;
+                    }
+                    int offered = Math.min(Math.min(share, available - moved), link.acceptableCount(probe, handler));
+                    // The receiver's own Amount caps what ONE SEND gives it, as the sender's caps
+                    // what goes out: counted over the send, not per source slot.
+                    offered = Math.min(offered, link.intakeLeft(send));
+                    if (offered <= 0) {
+                        continue;
+                    }
+                    int arrived = hand(sender, source, slot, probe, offered, link, handler);
+                    link.took(arrived);
+                    moved += arrived;
                 }
-                if (probe.isEmpty()) {
+                budget -= moved;
+                carried += moved;
+                if (moved < available) {
+                    // The receivers left some of it; asking the slot again would only offer it to them again.
                     break;
                 }
             }
@@ -185,9 +175,84 @@ public final class LinkTransfer {
     }
 
     /**
+     * Moves up to {@code count} of the probed item out of one source slot into one receiver, a
+     * destination slot at a time: the slot is asked what it would take, exactly that much comes
+     * out of the source, and it goes into that same slot. A simulation summed over the slots of
+     * a block is not a promise. A drawer controller or a Sophisticated chest takes an insert on
+     * any slot into the whole of itself, so every slot in turn has room for the same last ten
+     * items, and what was taken out on that word then has nowhere to go.
+     *
+     * @return how many arrived
+     */
+    private static int hand(PortChannel sender,
+                            IItemHandler source,
+                            int from,
+                            ItemStack probe,
+                            int count,
+                            PortChannel receiver,
+                            IItemHandler handler) {
+        int slots = handler.getSlots();
+        if (slots <= 0) {
+            return 0;
+        }
+        int hint = receiver.slotHint();
+        int start = hint >= 0 && hint < slots ? hint : 0;
+        int arrived = 0;
+        ItemStack offer = ItemStack.EMPTY;
+        for (int step = 0; step < slots && arrived < count; step++) {
+            int slot = start + step;
+            if (slot >= slots) {
+                slot -= slots;
+            }
+            // A handler never changes the stack it is offered, so one copy serves every slot that refuses it.
+            if (offer.getCount() != count - arrived) {
+                offer = probe.copyWithCount(count - arrived);
+            }
+            int fits = offer.getCount() - handler.insertItem(slot, offer, true).getCount();
+            if (fits <= 0) {
+                continue;
+            }
+            ItemStack taken = source.extractItem(from, fits, false);
+            if (taken.isEmpty()) {
+                // The source will not give what it showed. Nothing is in hand, so nothing is owed.
+                break;
+            }
+            int inHand = taken.getCount();
+            ItemStack refused = handler.insertItem(slot, taken, false);
+            arrived += inHand - refused.getCount();
+            if (!refused.isEmpty()) {
+                // It promised and then would not take it.
+                giveBack(sender, source, from, refused);
+                break;
+            }
+            receiver.setSlotHint(slot);
+            if (inHand < fits) {
+                break;
+            }
+        }
+        return arrived;
+    }
+
+    /**
+     * What a receiver promised to take and then would not: back into the slot it came from, then
+     * anywhere in that block, and if the block gives and takes nothing back (a machine's output
+     * face), on the floor at the sending pad. Never nowhere.
+     */
+    private static void giveBack(PortChannel sender, IItemHandler source, int slot, ItemStack refused) {
+        ItemStack left = source.insertItem(slot, refused, false);
+        if (!left.isEmpty()) {
+            left = ItemHandlerHelper.insertItem(source, left, false);
+        }
+        if (!left.isEmpty()) {
+            sender.spill(left);
+        }
+    }
+
+    /**
      * {@link ItemHandlerHelper#insertItem} that starts at the slot that took the last item into
      * this block and remembers the one that takes this, rather than scanning a chest's thirty
-     * full slots from the top for every item.
+     * full slots from the top for every item. For a push only, where the stack is the pusher's
+     * and what does not fit is handed back in the same call; a send goes through {@link #hand}.
      */
     static ItemStack insert(PortChannel receiver, IItemHandler handler, ItemStack stack, boolean simulate) {
         int slots = handler.getSlots();
@@ -230,16 +295,69 @@ public final class LinkTransfer {
         if (sinks == 0) {
             return 0;
         }
-        FluidStack available = source.drain(budget, IFluidHandler.FluidAction.SIMULATE);
+        long send = ++sends;
+        int carried = 0;
+        // Tank by tank: a plain drain offers whatever the block's first tank holds, and a pad
+        // filtered to the lava in the second would wait on the water in the first for ever.
+        boolean shown = false;
+        for (int tank = 0; tank < source.getTanks() && budget > 0; tank++) {
+            FluidStack held = source.getFluidInTank(tank);
+            if (held.isEmpty()) {
+                continue;
+            }
+            shown = true;
+            if (heldEarlier(source, tank, held)) {
+                continue;
+            }
+            int moved = sendFluid(sender, distribution, source,
+                    source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
+                    receivers, channel, budget, sinks, send);
+            budget -= moved;
+            carried += moved;
+        }
+        if (!shown) {
+            // A block that shows no tank and gives when asked: an endless source, a wrapper.
+            carried += sendFluid(sender, distribution, source,
+                    source.drain(budget, IFluidHandler.FluidAction.SIMULATE),
+                    receivers, channel, budget, sinks, send);
+        }
+        return carried;
+    }
+
+    /** Whether an earlier tank of the block holds this same fluid, which a drain by stack has reached already. */
+    private static boolean heldEarlier(IFluidHandler source, int tank, FluidStack held) {
+        for (int earlier = 0; earlier < tank; earlier++) {
+            if (FluidStack.isSameFluidSameComponents(source.getFluidInTank(earlier), held)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * One fluid of a send, to the receivers in order. {@code available} is what a drain of that
+     * fluid would give; every drain after it is by stack, never by amount: draining "200" from a
+     * block with two fluids in it could hand back the wrong one.
+     *
+     * @return how many millibuckets of it arrived
+     */
+    private static int sendFluid(PortChannel sender,
+                                 Distribution distribution,
+                                 IFluidHandler source,
+                                 FluidStack available,
+                                 List<PortFace> receivers,
+                                 int channel,
+                                 int budget,
+                                 int sinks,
+                                 long send) {
         if (available.isEmpty() || !sender.allowsFluid(available, false)) {
             return 0;
         }
-        int surplus = sender.surplusAmount(available, source);
-        if (surplus <= 0) {
+        budget = Math.min(Math.min(budget, available.getAmount()), sender.surplusAmount(available, source));
+        if (budget <= 0) {
             return 0;
         }
-        budget = Math.min(budget, surplus);
-        int share = shareOf(distribution, Math.min(budget, available.getAmount()), sinks);
+        int share = shareOf(distribution, budget, sinks);
         int carried = 0;
 
         for (PortFace receiver : receivers) {
@@ -251,35 +369,32 @@ public final class LinkTransfer {
                 continue;
             }
             PortChannel link = receiver.link(channel, TransferKind.FLUID);
-            FluidStack drainable = source.drain(Math.min(budget, share), IFluidHandler.FluidAction.SIMULATE);
-            if (drainable.isEmpty()) {
-                // Nothing left to send at all; the next sink would find the same.
-                break;
-            }
-            if (!link.allowsFluid(drainable, true)) {
+            if (!link.allowsFluid(available, true)) {
                 continue;
             }
-            int room = Math.min(link.acceptableAmount(drainable, handler), link.amount());
+            // The receiver's own Amount caps what one send gives it, whatever the fluids in it.
+            int room = Math.min(Math.min(budget, share),
+                    Math.min(link.acceptableAmount(available, handler), link.intakeLeft(send)));
             if (room <= 0) {
                 continue;
             }
-            FluidStack offer = drainable.getAmount() > room ? drainable.copyWithAmount(room) : drainable;
-            int fits = handler.fill(offer, IFluidHandler.FluidAction.SIMULATE);
+            int fits = handler.fill(available.copyWithAmount(room), IFluidHandler.FluidAction.SIMULATE);
             if (fits <= 0) {
                 continue;
             }
-
-            // By stack rather than by amount: draining "200" from a tank with two fluids in it
-            // could hand back the wrong one.
-            FluidStack taken = source.drain(offer.copyWithAmount(fits), IFluidHandler.FluidAction.EXECUTE);
+            FluidStack taken = source.drain(available.copyWithAmount(fits), IFluidHandler.FluidAction.EXECUTE);
             if (taken.isEmpty()) {
-                continue;
+                // The source will not give what it showed; the next receiver would find the same.
+                break;
             }
             int accepted = handler.fill(taken, IFluidHandler.FluidAction.EXECUTE);
             if (accepted < taken.getAmount()) {
+                // There is no floor for a fluid: what neither end takes back here is gone, and
+                // only a block that breaks the promise of its own single simulated fill gets here.
                 source.fill(taken.copyWithAmount(taken.getAmount() - accepted), IFluidHandler.FluidAction.EXECUTE);
             }
             if (accepted > 0) {
+                link.took(accepted);
                 budget -= accepted;
                 carried += accepted;
             }
@@ -367,6 +482,11 @@ public final class LinkTransfer {
      * still apply. What a receiver turns down is not re-offered: it goes back to the pusher, which
      * is the one with a clock.
      *
+     * <p>A SIMULATED push is a promise the pusher will act on, so it is kept small enough to be
+     * true: one slot's answer per block ({@link #promise}), and a block reached through two pads
+     * asked once. Nothing is put in between two simulated calls, so two of them on one block count
+     * the same room twice.
+     *
      * @return what nobody would take
      */
     public static ItemStack pushItems(PortChannel sender,
@@ -384,6 +504,7 @@ public final class LinkTransfer {
         }
         ItemStack remaining = stack.copy();
         int share = shareOf(distribution, remaining.getCount(), sinks);
+        LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
         for (PortFace receiver : receivers) {
             if (remaining.isEmpty()) {
                 break;
@@ -397,13 +518,41 @@ public final class LinkTransfer {
                 continue;
             }
             int offered = Math.min(Math.min(share, remaining.getCount()), link.acceptableCount(remaining, handler));
-            if (offered <= 0) {
+            if (offered <= 0 || asked != null && !asked.add(receiver.targetPos().asLong())) {
                 continue;
             }
-            ItemStack refused = insert(link, handler, remaining.copyWithCount(offered), simulate);
+            ItemStack refused = simulate
+                    ? promise(link, handler, remaining.copyWithCount(offered))
+                    : insert(link, handler, remaining.copyWithCount(offered), false);
             remaining.shrink(offered - refused.getCount());
         }
         return remaining;
+    }
+
+    /**
+     * What a pusher may be promised of a block: what ONE slot says it takes, the first that takes
+     * anything. Simulated answers are not added up over a block, because nothing was put in
+     * between them: a store that answers for the whole of itself on every slot has room for the
+     * same ten items thirty times. Too small a promise costs the pusher a second call; too big a
+     * one costs it the items, since most pipes send what they were promised and never look at what
+     * comes back.
+     */
+    private static ItemStack promise(PortChannel receiver, IItemHandler handler, ItemStack stack) {
+        int slots = handler.getSlots();
+        int hint = receiver.slotHint();
+        int start = hint >= 0 && hint < slots ? hint : 0;
+        for (int step = 0; step < slots; step++) {
+            int slot = start + step;
+            if (slot >= slots) {
+                slot -= slots;
+            }
+            ItemStack left = handler.insertItem(slot, stack, true);
+            if (left.getCount() < stack.getCount()) {
+                receiver.setSlotHint(slot);
+                return left;
+            }
+        }
+        return stack;
     }
 
     /** @return how many millibuckets of the pushed fluid went somewhere */
@@ -423,6 +572,7 @@ public final class LinkTransfer {
         int remaining = fluid.getAmount();
         int share = shareOf(distribution, remaining, sinks);
         int carried = 0;
+        LongSet asked = action.simulate() && receivers.size() > 1 ? new LongOpenHashSet() : null;
         for (PortFace receiver : receivers) {
             if (remaining <= 0) {
                 break;
@@ -436,7 +586,7 @@ public final class LinkTransfer {
                 continue;
             }
             int offered = Math.min(Math.min(share, remaining), link.acceptableAmount(fluid, handler));
-            if (offered <= 0) {
+            if (offered <= 0 || asked != null && !asked.add(receiver.targetPos().asLong())) {
                 continue;
             }
             int accepted = handler.fill(fluid.copyWithAmount(offered), action);
@@ -461,12 +611,14 @@ public final class LinkTransfer {
         int remaining = amount;
         int share = shareOf(distribution, amount, sinks);
         int carried = 0;
+        LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
         for (PortFace receiver : receivers) {
             if (remaining <= 0) {
                 break;
             }
             IEnergyStorage handler = receiver.targetEnergy();
-            if (handler == null || !handler.canReceive()) {
+            if (handler == null || !handler.canReceive()
+                    || asked != null && !asked.add(receiver.targetPos().asLong())) {
                 continue;
             }
             int accepted = handler.receiveEnergy(Math.min(share, remaining), simulate);

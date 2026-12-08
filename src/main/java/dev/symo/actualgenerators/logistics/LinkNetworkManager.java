@@ -1266,7 +1266,8 @@ public class LinkNetworkManager extends SavedData {
 
     // ------------------------------------------------------------------ persistence
 
-    private static LinkNetworkManager load(CompoundTag tag, HolderLookup.Provider registries) {
+    /** Public for the test that saves a network and reads it back; the game only gets here through {@link #get}. */
+    public static LinkNetworkManager load(CompoundTag tag, HolderLookup.Provider registries) {
         LinkNetworkManager manager = new LinkNetworkManager();
         for (Tag entry : tag.getList(KEY_NETWORKS, Tag.TAG_COMPOUND)) {
             CompoundTag networkTag = (CompoundTag) entry;

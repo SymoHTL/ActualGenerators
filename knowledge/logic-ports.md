@@ -158,7 +158,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     behind (`surplusCount`). Same number, same button; it is XNet's insert-count/extract-count.
   - **Amount and Delay are the speed knobs; Batch is gone** (`PortChannel.amount/delay`; Symo:
     "batch and Amt doesnt make any sense, we should only keep amount and the new Delay value").
-    Amount is what ONE send carries, sending or receiving (a receiver's Amount caps its intake);
+    Amount is what ONE send carries, sending or receiving (a receiver's Amount caps its intake,
+    counted over the whole send by `PortChannel.intakeLeft(send)`: it used to be applied per
+    source slot, so eight stacks in a chest gave a 32-a-send pad 256 in one send);
     Delay is the ticks between this pad's sends. Both store 0 for "follow the tier": Amount 0 reads
     as the pad's `amountCeiling(kind)` (config base per kind × tier multiplier), Delay 0 as its
     `delayFloor()` (tier list), and nudging back to the limit stores 0 again so a tier fitted later
@@ -211,7 +213,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       receivers with a share of one item is the worst case (50 senders × 32 barrels ≈ 2 ms
       warm); the same pass nearest-first, the default, is 0.1 ms, a pushed item 1 µs. The
       simulate-then-move shape stays: two calls fewer per item is not worth losing items on a
-      source that refuses a put-back.
+      source that refuses a put-back. A 5,000-slot store with its goods in the last slot costs
+      a send about 30 to 50 µs to walk (`aSendOutOfFiveThousandSlotsStaysCheap`), so a source
+      slot hint was measured and not built.
     - **Ports never tick; the NETWORK ticks** (`LinkNetworkManager`, one `ServerTickEvent.Post`
       for the whole server). A network with under two loaded ports does nothing. A pass runs the
       senders whose Delay is up (`PortChannel.dueAt/sentAt`; an attempt restarts the clock whether
@@ -358,8 +362,36 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **Even split shares what is on offer, not the budget.** A pass with room for 160 items and
       a chest holding 64 must not hand all 64 to the first receiver; the share comes from
       `min(budget, available)`. Same in all three movers.
-    - Every mover simulates, moves, then puts back whatever the destination refused, and fluid
-      drains **by `FluidStack`** rather than by amount so a multi-fluid tank cannot hand back the
-      wrong one.
+    - **A mover trusts the block at either end for one call, and no further** (`LinkTransfer`,
+      `ForeignInventoryTests`; the story is `pads-and-foreign-inventories.md`). Items go one
+      destination slot at a time (`hand`): the slot is asked what it would take, exactly that
+      comes out of the source and goes into that same slot; a simulation is never summed over
+      the slots of a block. A source slot is asked again while the receivers took all it gave,
+      because a deep slot hands out a stack a call. What a receiver promised and then refused
+      goes back into the slot it came from, then anywhere in that block, then on the floor at
+      the sending pad (`giveBack`, `PortFace.spill`); never nowhere. Fluids go tank by tank
+      (`sendFluid`), every drain **by `FluidStack`** rather than by amount so a block with two
+      fluids cannot hand back the wrong one; a block that shows no tank is still asked with a
+      plain drain. Keep counts in longs (`countOf/amountOf`). A REAL push through the door uses
+      the plain slot-walk (`insert`): the stack is the pusher's and what does not fit is handed
+      back in the same call. A SIMULATED push is a promise the pusher will act on, so it is one
+      slot's answer per block (`promise`), a block reached through two pads is asked once (the
+      `asked` set in `pushItems/pushFluid/pushEnergy`) and a pad stops at the first channel
+      that promised: two simulated answers about one block count the same room twice.
+    - **A pad that comes off drops itself and everything it held** (`PadLifecycleTests`; the
+      story is `pad-breaking-and-drops.md`). `LinkPortBlock.updateShape` only decides the state
+      (the block without the face whose host became air, or air); the consequences are in
+      `onRemove`, server-side: block gone, every face leaves its network and
+      `dropContents`; block still there, each lost face goes through `LinkPortBlockEntity.
+      removeFace` (leaves the network, drops its filters and upgrades) and one pad is popped.
+      The loot table gives a pad per face (`ModBlockLootProvider.aPadForEveryFace`). Never
+      take a face out of the block entity in `updateShape`: it runs before anything drops, and
+      on the client for a break the server may refuse. The block is a `SimpleWaterloggedBlock`
+      and that is what keeps running water from taking the plate with it.
+    - **A pad and a network come back from a save as they were** (`aPadComesBackFromItsSaveAsItWas`,
+      `aNetworkComesBackFromItsSaveAsItWas`: every per-link setting, the placer, filters and
+      upgrades; a network's name, owner, colour, channel kinds, spread, sharing, members and
+      labels), and a pad whose chunk went and came back sends again (`onLoad` → `refresh`,
+      `setRemoved` → `unloaded`; nothing is sent to a pad that is not loaded).
     - Filter slots are ghosts: `mayPlace`/`mayPickup` false plus a `clicked()` override that
       copies the carried stack. Never let a vanilla move path touch them.

@@ -99,10 +99,10 @@ public final class LinkPortTests {
     private static final String PLATFORM = "platform";
     private static final String ARENA = "arena";
 
-    private static final BlockPos SOURCE = new BlockPos(1, 1, 1);
-    private static final BlockPos SOURCE_PORT = new BlockPos(1, 1, 2);
-    private static final BlockPos NEAR = new BlockPos(2, 1, 1);
-    private static final BlockPos NEAR_PORT = new BlockPos(2, 1, 2);
+    static final BlockPos SOURCE = new BlockPos(1, 1, 1);
+    static final BlockPos SOURCE_PORT = new BlockPos(1, 1, 2);
+    static final BlockPos NEAR = new BlockPos(2, 1, 1);
+    static final BlockPos NEAR_PORT = new BlockPos(2, 1, 2);
     private static final BlockPos FAR = new BlockPos(4, 1, 1);
     private static final BlockPos FAR_PORT = new BlockPos(4, 1, 2);
     private static final BlockPos INJECTOR = new BlockPos(2, 2, 4);
@@ -115,7 +115,7 @@ public final class LinkPortTests {
     private static final BlockPos TO_PAD = new BlockPos(2, 2, 2);
 
     // Any colour carries anything once told to; these are the ones the rigs here use.
-    private static final int ITEMS = 0;
+    static final int ITEMS = 0;
     private static final int ENERGY = 4;
 
     private LinkPortTests() {
@@ -339,6 +339,112 @@ public final class LinkPortTests {
                 .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 64,
                         "and filling it up again starts everything moving"))
                 .thenSucceed();
+    }
+
+    /**
+     * The injector's charge is a budget and not a switch: a network moves what it can pay for and
+     * stops there, the rest stays where it was, and what was paid is what was moved.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aNetworkMovesOnlyWhatItsInjectorCanPayFor(GameTestHelper helper) {
+        int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.assertTrue(fee > 0, "the rig: moving an item costs something on this server");
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, NEAR);
+                    linkAll(helper, SOURCE_PORT, NEAR_PORT);
+                    injector(helper).energyStorage().setEnergy(5L * fee);
+                    carry(helper, ITEMS, TransferKind.ITEM);
+                    items(helper, SOURCE_PORT).setRole(false, true);
+                    items(helper, NEAR_PORT).setRole(true, false);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 5,
+                            "five items' worth of charge moves five items");
+                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 59, "the rest stays where it was");
+                    helper.assertValueEqual(injector(helper).energyStorage().stored(), 0L,
+                            "and the injector is flat to the last FE");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A network with nothing to move sleeps, and sleeping is not stopping: what turns up in the
+     * sender's barrel a long while later still goes, within one idle look and no player near it.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void anIdleNetworkPicksUpWhatArrivesLater(GameTestHelper helper) {
+        int idle = ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    barrel(helper, SOURCE);
+                    barrel(helper, NEAR);
+                    linkAll(helper, SOURCE_PORT, NEAR_PORT);
+                    carry(helper, ITEMS, TransferKind.ITEM);
+                    items(helper, SOURCE_PORT).setRole(false, true);
+                    items(helper, NEAR_PORT).setRole(true, false);
+                })
+                .thenIdle(120)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0, "the rig: nothing to move yet");
+                    // The way a hopper leaves it there: into the barrel, and nobody tells the pad.
+                    if (helper.getBlockEntity(SOURCE) instanceof Container barrel) {
+                        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
+                    }
+                })
+                .thenIdle(idle + 20)
+                .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 8,
+                        "what arrived after " + 120 + " quiet ticks is at the other end " + (idle + 20) + " ticks later"))
+                .thenSucceed();
+    }
+
+    /**
+     * One pad, two jobs: the pad on the barrel in the middle receives on one channel and sends on
+     * another, so what goes in at one end comes out at the far end through it.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void onePadTakesOnOneChannelAndGivesOnAnother(GameTestHelper helper) {
+        int onward = 1;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 16));
+                    barrel(helper, NEAR);
+                    barrel(helper, FAR);
+                    linkAll(helper, SOURCE_PORT, NEAR_PORT, FAR_PORT);
+                    carry(helper, ITEMS, TransferKind.ITEM);
+                    carry(helper, onward, TransferKind.ITEM);
+                    items(helper, SOURCE_PORT).setRole(false, true);
+                    items(helper, NEAR_PORT).setRole(true, false);
+                    face(helper, NEAR_PORT).link(onward, TransferKind.ITEM).setRole(false, true);
+                    face(helper, FAR_PORT).link(onward, TransferKind.ITEM).setRole(true, false);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 16,
+                        "all sixteen come out at the far end"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0, "none is left where it started");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0, "and none is stuck in the middle");
+                })
+                .thenSucceed();
+    }
+
+    /** A range upgrade is the pad's own: that pad reaches further, the pad beside it does not. */
+    @GameTest(template = PLATFORM)
+    public static void aRangeUpgradeWidensOnePadsReachAndNobodyElses(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        PortFace fitted = face(helper, SOURCE_PORT);
+        PortFace plain = face(helper, NEAR_PORT);
+        int bare = fitted.range();
+        helper.assertValueEqual(plain.range(), bare, "the rig: two bare pads reach the same");
+        ItemStack left = fitted.upgradeHandler().insertItem(PortFace.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(), false);
+        helper.assertTrue(left.isEmpty(), "the upgrade goes into the pad");
+        helper.assertTrue(fitted.range() > bare, "the fitted pad reaches further, " + fitted.range() + " against " + bare);
+        helper.assertValueEqual(plain.range(), bare, "the pad beside it reaches what it did");
+        fitted.upgradeHandler().extractItem(PortFace.SLOT_RANGE, 1, false);
+        helper.assertValueEqual(fitted.range(), bare, "and taking it out takes the reach back");
+        helper.succeed();
     }
 
     /**
@@ -2270,7 +2376,7 @@ public final class LinkPortTests {
 
     // ------------------------------------------------------------------ helpers
 
-    private static LinkNetworkManager manager(GameTestHelper helper) {
+    static LinkNetworkManager manager(GameTestHelper helper) {
         return LinkNetworkManager.get(helper.getLevel().getServer());
     }
 
@@ -2281,7 +2387,7 @@ public final class LinkPortTests {
     }
 
     /** Puts a barrel down with a pad on its south face, and hands back the barrel. */
-    private static Container barrel(GameTestHelper helper, BlockPos pos) {
+    static Container barrel(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, Blocks.BARREL);
         pad(helper, pos.south(), Direction.NORTH);
         if (helper.getBlockEntity(pos) instanceof Container container) {
@@ -2291,7 +2397,7 @@ public final class LinkPortTests {
     }
 
     /** Puts a pad on one face of a port block, making the block if it is not there yet. */
-    private static void pad(GameTestHelper helper, BlockPos pos, Direction facing) {
+    static void pad(GameTestHelper helper, BlockPos pos, Direction facing) {
         BlockState existing = helper.getBlockState(pos);
         BlockState state = existing.is(ModBlocks.LOGIC_PORT.get())
                 ? existing
@@ -2308,7 +2414,7 @@ public final class LinkPortTests {
     }
 
     /** The pad on the north face, which is the one every rig here uses. */
-    private static PortFace face(GameTestHelper helper, BlockPos pos) {
+    static PortFace face(GameTestHelper helper, BlockPos pos) {
         PortFace face = port(helper, pos).face(Direction.NORTH);
         if (face == null) {
             throw new IllegalStateException("no pad on the north face at " + pos);
@@ -2316,12 +2422,12 @@ public final class LinkPortTests {
         return face;
     }
 
-    private static PortChannel items(GameTestHelper helper, BlockPos pos) {
+    static PortChannel items(GameTestHelper helper, BlockPos pos) {
         return face(helper, pos).link(ITEMS, TransferKind.ITEM);
     }
 
     /** Tells the network the source pad is on what one of its channels carries. */
-    private static void carry(GameTestHelper helper, int channel, TransferKind kind) {
+    static void carry(GameTestHelper helper, int channel, TransferKind kind) {
         manager(helper).setChannelKind(face(helper, SOURCE_PORT).networkId(), channel, kind, true);
     }
 
@@ -2338,7 +2444,7 @@ public final class LinkPortTests {
      * <p>The injector is not optional scenery: wireless transfer is paid for in FE, and a network
      * with nothing paying for it is supposed to move nothing at all.
      */
-    private static void linkAll(GameTestHelper helper, BlockPos... positions) {
+    static void linkAll(GameTestHelper helper, BlockPos... positions) {
         LinkNetworkManager manager = manager(helper);
         UUID network = null;
         for (BlockPos pos : positions) {
@@ -2364,7 +2470,7 @@ public final class LinkPortTests {
         machine.invalidateCapabilitiesOnSideChange();
     }
 
-    private static int count(GameTestHelper helper, BlockPos pos, Item item) {
+    static int count(GameTestHelper helper, BlockPos pos, Item item) {
         if (!(helper.getBlockEntity(pos) instanceof Container container)) {
             throw new IllegalStateException("no container at " + pos);
         }

@@ -1,0 +1,399 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHooks;
+import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Inventories that behave the way other mods' do and vanilla's never does, so the pads meet them
+ * on the test server with no other mod in the room: a drawer's one deep slot, a store that takes
+ * an insert on any slot into the whole of itself, a machine's output face that gives and takes
+ * nothing back, a block with several tanks, a cell of FE, a block that breaks its promise.
+ *
+ * <p>They stand behind a lodestone, which has no capability of its own. The providers exist only
+ * where gametests are enabled and answer only for a position a test installed something at, so
+ * a lodestone anywhere else is still a lodestone.
+ */
+@EventBusSubscriber(modid = ActualGenerators.MODID)
+public final class ForeignInventories {
+    static final Block STAND_IN = Blocks.LODESTONE;
+    private static final Map<GlobalPos, Object> INSTALLED = new ConcurrentHashMap<>();
+
+    private ForeignInventories() {
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterCapabilitiesEvent event) {
+        if (!GameTestHooks.isGametestEnabled()) {
+            return;
+        }
+        event.registerBlock(Capabilities.ItemHandler.BLOCK,
+                (level, pos, state, blockEntity, side) -> installed(level, pos, IItemHandler.class), STAND_IN);
+        event.registerBlock(Capabilities.FluidHandler.BLOCK,
+                (level, pos, state, blockEntity, side) -> installed(level, pos, IFluidHandler.class), STAND_IN);
+        event.registerBlock(Capabilities.EnergyStorage.BLOCK,
+                (level, pos, state, blockEntity, side) -> installed(level, pos, IEnergyStorage.class), STAND_IN);
+    }
+
+    private static <T> @Nullable T installed(Level level, BlockPos pos, Class<T> type) {
+        Object found = INSTALLED.get(GlobalPos.of(level.dimension(), pos));
+        return type.isInstance(found) ? type.cast(found) : null;
+    }
+
+    /** Stands the stand-in block at {@code pos} with this handler behind every face of it. */
+    static <T> T install(GameTestHelper helper, BlockPos pos, T handler) {
+        BlockPos absolute = helper.absolutePos(pos);
+        INSTALLED.put(GlobalPos.of(helper.getLevel().dimension(), absolute), handler);
+        helper.setBlock(pos, STAND_IN);
+        helper.getLevel().invalidateCapabilities(absolute);
+        return handler;
+    }
+
+    /**
+     * Slots that hold far more than a stack, as a drawer, a bin or a stack-upgraded chest does.
+     * With {@code stackAtATime} an extract call gives one stack at most, the vanilla-shaped kind
+     * ({@code ItemStackHandler}, and our own machine slots); without it a call gives whatever was
+     * asked for as one oversized stack (Functional Storage, Mekanism's bins).
+     */
+    static final class DeepSlots implements IItemHandler {
+        private final ItemStack[] kinds;
+        private final long[] counts;
+        private final long capacity;
+        private final boolean stackAtATime;
+        /** A machine's output face: it gives, and takes nothing back. */
+        boolean givesOnly;
+        /** Says yes to a simulated insert and no to the real one. */
+        boolean breaksItsPromise;
+
+        DeepSlots(int slots, long capacity, boolean stackAtATime) {
+            this.kinds = new ItemStack[slots];
+            java.util.Arrays.fill(kinds, ItemStack.EMPTY);
+            this.counts = new long[slots];
+            this.capacity = capacity;
+            this.stackAtATime = stackAtATime;
+        }
+
+        DeepSlots with(int slot, ItemStack kind, long count) {
+            kinds[slot] = kind.copyWithCount(1);
+            counts[slot] = count;
+            return this;
+        }
+
+        long total() {
+            long total = 0;
+            for (long count : counts) {
+                total += count;
+            }
+            return total;
+        }
+
+        @Override
+        public int getSlots() {
+            return kinds.length;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return counts[slot] <= 0
+                    ? ItemStack.EMPTY
+                    : kinds[slot].copyWithCount((int) Math.min(counts[slot], Integer.MAX_VALUE));
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (stack.isEmpty() || givesOnly) {
+                return stack;
+            }
+            if (counts[slot] > 0 && !ItemStack.isSameItemSameComponents(kinds[slot], stack)) {
+                return stack;
+            }
+            int taken = (int) Math.min(capacity - counts[slot], stack.getCount());
+            if (taken <= 0) {
+                return stack;
+            }
+            if (!simulate) {
+                if (breaksItsPromise) {
+                    return stack;
+                }
+                kinds[slot] = stack.copyWithCount(1);
+                counts[slot] += taken;
+            }
+            return taken == stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - taken);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (amount <= 0 || counts[slot] <= 0) {
+                return ItemStack.EMPTY;
+            }
+            long given = Math.min(amount, counts[slot]);
+            if (stackAtATime) {
+                given = Math.min(given, kinds[slot].getMaxStackSize());
+            }
+            ItemStack out = kinds[slot].copyWithCount((int) given);
+            if (!simulate) {
+                counts[slot] -= given;
+            }
+            return out;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return (int) Math.min(capacity, Integer.MAX_VALUE);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return !givesOnly;
+        }
+    }
+
+    /**
+     * A store that takes an insert on ANY slot into the whole of itself, as a drawer controller's
+     * handler or a Sophisticated chest's does: asked one slot at a time, every slot in turn has
+     * room for the same last ten items.
+     */
+    static final class Pooled implements IItemHandler {
+        private final int slots;
+        private final int capacity;
+        private ItemStack kind = ItemStack.EMPTY;
+        private int count;
+
+        Pooled(int slots, int capacity) {
+            this.slots = slots;
+            this.capacity = capacity;
+        }
+
+        int count() {
+            return count;
+        }
+
+        @Override
+        public int getSlots() {
+            return slots;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slot == 0 && count > 0 ? kind.copyWithCount(count) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (stack.isEmpty() || count > 0 && !ItemStack.isSameItemSameComponents(kind, stack)) {
+                return stack;
+            }
+            int taken = Math.min(capacity - count, stack.getCount());
+            if (taken <= 0) {
+                return stack;
+            }
+            if (!simulate) {
+                kind = stack.copyWithCount(1);
+                count += taken;
+            }
+            return taken == stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - taken);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (slot != 0 || amount <= 0 || count <= 0) {
+                return ItemStack.EMPTY;
+            }
+            int given = Math.min(Math.min(amount, count), kind.getMaxStackSize());
+            ItemStack out = kind.copyWithCount(given);
+            if (!simulate) {
+                count -= given;
+            }
+            return out;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return capacity;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return true;
+        }
+    }
+
+    /** A store of FE that moves no more than its rate in one call, as a cell or a machine's buffer does. */
+    static final class Battery implements IEnergyStorage {
+        private final long capacity;
+        private final int rate;
+        private long stored;
+
+        Battery(long capacity, long stored, int rate) {
+            this.capacity = capacity;
+            this.stored = stored;
+            this.rate = rate;
+        }
+
+        long stored() {
+            return stored;
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            int taken = (int) Math.min(Math.min(capacity - stored, toReceive), rate);
+            if (taken <= 0) {
+                return 0;
+            }
+            if (!simulate) {
+                stored += taken;
+            }
+            return taken;
+        }
+
+        @Override
+        public int extractEnergy(int toExtract, boolean simulate) {
+            int given = (int) Math.min(Math.min(stored, toExtract), rate);
+            if (given <= 0) {
+                return 0;
+            }
+            if (!simulate) {
+                stored -= given;
+            }
+            return given;
+        }
+
+        @Override
+        public int getEnergyStored() {
+            return (int) Math.min(stored, Integer.MAX_VALUE);
+        }
+
+        @Override
+        public int getMaxEnergyStored() {
+            return (int) Math.min(capacity, Integer.MAX_VALUE);
+        }
+
+        @Override
+        public boolean canExtract() {
+            return true;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return true;
+        }
+    }
+
+    /** A block with several tanks behind one face: a plain drain gives the first that holds anything. */
+    static final class Tanks implements IFluidHandler {
+        private final FluidStack[] tanks;
+        private final int capacity;
+
+        Tanks(int capacity, FluidStack... contents) {
+            this.capacity = capacity;
+            this.tanks = contents;
+        }
+
+        int amountOf(Fluid fluid) {
+            int held = 0;
+            for (FluidStack tank : tanks) {
+                if (tank.is(fluid)) {
+                    held += tank.getAmount();
+                }
+            }
+            return held;
+        }
+
+        @Override
+        public int getTanks() {
+            return tanks.length;
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return tanks[tank].copy();
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            return capacity;
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack stack) {
+            return true;
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            if (resource.isEmpty()) {
+                return 0;
+            }
+            int target = -1;
+            for (int tank = 0; tank < tanks.length && target < 0; tank++) {
+                if (FluidStack.isSameFluidSameComponents(tanks[tank], resource)) {
+                    target = tank;
+                }
+            }
+            for (int tank = 0; tank < tanks.length && target < 0; tank++) {
+                if (tanks[tank].isEmpty()) {
+                    target = tank;
+                }
+            }
+            if (target < 0) {
+                return 0;
+            }
+            int filled = Math.min(capacity - tanks[target].getAmount(), resource.getAmount());
+            if (filled > 0 && action.execute()) {
+                tanks[target] = resource.copyWithAmount(tanks[target].getAmount() + filled);
+            }
+            return Math.max(filled, 0);
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            for (int tank = 0; tank < tanks.length; tank++) {
+                if (!tanks[tank].isEmpty() && FluidStack.isSameFluidSameComponents(tanks[tank], resource)) {
+                    return drain(tank, resource.getAmount(), action);
+                }
+            }
+            return FluidStack.EMPTY;
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            for (int tank = 0; tank < tanks.length; tank++) {
+                if (!tanks[tank].isEmpty()) {
+                    return drain(tank, maxDrain, action);
+                }
+            }
+            return FluidStack.EMPTY;
+        }
+
+        private FluidStack drain(int tank, int amount, FluidAction action) {
+            int given = Math.min(amount, tanks[tank].getAmount());
+            if (given <= 0) {
+                return FluidStack.EMPTY;
+            }
+            FluidStack out = tanks[tank].copyWithAmount(given);
+            if (action.execute()) {
+                tanks[tank] = tanks[tank].copyWithAmount(tanks[tank].getAmount() - given);
+            }
+            return out;
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
@@ -295,6 +296,14 @@ public class PortFace {
         energyTarget = null;
     }
 
+    /** The last resort of a send that neither end will hold: on the floor at this pad, never nowhere. */
+    void spill(ItemStack stack) {
+        Level level = level();
+        if (level != null) {
+            MachineBlockEntity.spill(level, hostPos(), stack);
+        }
+    }
+
     // ------------------------------------------------------------------ pushed into the pad
 
     /** What a block pushing into this pad's face talks to; see {@link PortPassthrough}. */
@@ -344,6 +353,10 @@ public class PortFace {
                     remaining = LinkTransfer.pushItems(link,
                             manager.channelDistribution(networkId, channel, TransferKind.ITEM), remaining,
                             receivers, channel, simulate);
+                    // A promise is one channel's: the next may lead to the same block, and its room is there once.
+                    if (simulate && remaining.getCount() < stack.getCount()) {
+                        break;
+                    }
                 }
             }
         } finally {
@@ -371,6 +384,9 @@ public class PortFace {
                     carried += LinkTransfer.pushFluid(link,
                             manager.channelDistribution(networkId, channel, TransferKind.FLUID),
                             fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
+                    if (action.simulate() && carried > 0) {
+                        break;
+                    }
                 }
             }
         } finally {
@@ -398,6 +414,9 @@ public class PortFace {
                     carried += LinkTransfer.pushEnergy(
                             manager.channelDistribution(networkId, channel, TransferKind.ENERGY), amount - carried,
                             receivers, simulate);
+                    if (simulate && carried > 0) {
+                        break;
+                    }
                 }
             }
         } finally {

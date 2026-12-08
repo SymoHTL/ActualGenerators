@@ -3,6 +3,44 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## The first release (Symo, 2026-12-08; his words and answers in `design/release-0.1.md`)
+
+In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) by about
+2026-12-18, then public on GitHub, Modrinth and CurseForge.
+
+1. **The pads against other mods.**
+   - Built and green locally 2026-12-08, not yet seen by CI or in a client:
+     - the movers and the door against inventories that are not vanilla's
+       (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 31 tests
+       over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
+       Powah, Ender IO and Pipez; `knowledge/pack-compat-run.md`);
+     - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
+       load, a chunk away and back and water had none (`PadLifecycleTests`; breaking destroyed
+       a pad's filter and upgrades, `knowledge/pad-breaking-and-drops.md`), five thin ones
+       got a test of their own;
+     - the gametests on a server with none of JEI, Jade, GuideME and spark (`-Pbare`).
+   - NOT RUN against the pads: Flux Networks, FTB Chunks, Storage Drawers, LaserIO, Just Dire
+     Things (not on Modrinth, so a jar by hand), Industrial Foregoing, Modern Industrialization,
+     Oritech, Apothic Spawners; taking goods OUT of an AE2 or Refined Storage network through a
+     configured interface; other mods' pipes and cables on our machines' faces; Functional
+     Storage 1.5.8 (the run has 1.5.7).
+   - Open, a call for Symo: a pad comes off when its host becomes air; a host swapped for
+     another block in one step leaves the pad standing on the new block.
+   - Open: FTB Chunks claims against the pads and the autobuild, in a client with the pack.
+2. **Ores and materials** (lead, nickel, silver, rock salt, wolframite, bauxite;
+   datapack-disableable), in before the pack world exists.
+3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
+   tier re-gated (`design/progression.md`). One design note and his go per machine.
+4. **Before the release**: his review of the `[balance]` table; a performance pass read off
+   spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
+   textures before release"); the README roster matching what is built (the three unbuilt
+   generators come off it: "the ones currenlly built are the one we will have"); block ids and
+   save formats frozen from the day the pack world is created.
+5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
+   the trial compile and what it found are in `design/release-0.1.md`). The trial copy is a
+   local worktree, `ActualGenerators-port`, branch `port/26.1`, never pushed.
+
 ## Progression (Symo, 2026-09-09)
 
 - **An actual progression system.** Today the Tesla Array can be a player's first generator on
@@ -39,6 +77,23 @@ number gets a design note and a go before it is built (CLAUDE.md, "Design before
 
 ## In game, not yet seen
 
+- The pads after the 2026-12-08 hardening (301 tests green among the pack's mods, no client
+  run; `./gradlew runClient -Pcompat` is the dev client with those mods):
+  - Break a machine that has a pad with a filter and a range upgrade on it: the pad, the
+    filter and the upgrade lie on the floor.
+  - A port block between two machines with a pad on each: break one machine, that pad and
+    what it held drop, the other pad stays and keeps sending. Break the port block itself:
+    two pads drop.
+  - Pour a bucket of water over a pad and let water run past one: it stays, and keeps sending.
+  - A pad on a nearly full Sophisticated barrel or drawer controller: nothing vanishes, what
+    does not fit stays in the source.
+  - A pad on a Functional drawer or a Mekanism bin as the source: a send is the pad's whole
+    Amount, not one stack.
+  - A hopper, a Powah cell and a Mekanism energy cube pointed at a pad with PU on: they empty
+    through it.
+  - A Mekanism smelter with one pad feeding ore and one taking ingots.
+  - Leave the world and come back: every pad setting, filter, upgrade, network name, colour,
+    channel setup and label is as it was, and sending resumes.
 - Hatch windows (built 2026-09-11, 245 tests green, no client run): every item and fluid
   hatch holds its own goods and opens its own window (Symo, 2026-09-09 night: "the hatches
   item and fluid NEED to have their own UI"); the controller windows have no slots and no
@@ -70,11 +125,12 @@ number gets a design note and a go before it is built (CLAUDE.md, "Design before
 
 ## Content
 
-- Generators not built: Portal Flux Generator, Storm Capacitor, Crystal Resonator. The README lists
-  them as ideas, not commitments; whether the array is the last generator is Symo's call.
+- Generators: the nine built are the roster (Symo, 2026-12-08: "the ones currenlly built are the
+  one we will have, if you have good ideas that fit we can build them later too"). Portal Flux
+  Generator, Storm Capacitor and Crystal Resonator are not planned.
 - Textures: every texture is still a mockup. Finals are hand-drawn in Aseprite (`art/README.md`).
 
 ## After 0.1
 
 - EMI beside JEI and Jade.
-- CurseForge and Modrinth, a showcase clip of the generators.
+- A showcase video of the generators (his: "i will probably also have to make a yt video").

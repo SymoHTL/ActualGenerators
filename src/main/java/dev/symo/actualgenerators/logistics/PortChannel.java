@@ -81,6 +81,9 @@ public class PortChannel {
     private @Nullable List<PortFace> receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
+    /** The send whose intake is counted below, and what this link has taken from it. Not saved. */
+    private long intakeSend;
+    private int intake;
 
     PortChannel(PortFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -367,26 +370,48 @@ public class PortChannel {
 
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, keep - countOf(stack, target));
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - countOf(stack, target), 0, Integer.MAX_VALUE);
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, countOf(stack, source) - keep);
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(countOf(stack, source) - keep, 0, Integer.MAX_VALUE);
     }
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */
     public int acceptableAmount(FluidStack fluid, IFluidHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, keep - amountOf(fluid, target));
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - amountOf(fluid, target), 0, Integer.MAX_VALUE);
     }
 
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, amountOf(fluid, source) - keep);
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(amountOf(fluid, source) - keep, 0, Integer.MAX_VALUE);
     }
 
-    private static int countOf(ItemStack stack, IItemHandler handler) {
-        int held = 0;
+    /**
+     * How much more this receiving link takes from one send: its Amount, less what that send has
+     * given it already. The count starts over with every send's stamp, so nothing is ever cleared.
+     */
+    int intakeLeft(long send) {
+        if (intakeSend != send) {
+            intakeSend = send;
+            intake = 0;
+        }
+        return amount() - intake;
+    }
+
+    void took(int count) {
+        intake += count;
+    }
+
+    /** The last resort of a send neither end will hold; see {@link PortFace#spill}. */
+    void spill(ItemStack stack) {
+        pad.spill(stack);
+    }
+
+    /** In a long: a drawer's slot holds more than a stack and two of them more than an int. */
+    private static long countOf(ItemStack stack, IItemHandler handler) {
+        long held = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack inSlot = handler.getStackInSlot(slot);
             if (ItemStack.isSameItemSameComponents(inSlot, stack)) {
@@ -396,8 +421,8 @@ public class PortChannel {
         return held;
     }
 
-    private static int amountOf(FluidStack fluid, IFluidHandler handler) {
-        int held = 0;
+    private static long amountOf(FluidStack fluid, IFluidHandler handler) {
+        long held = 0;
         for (int tank = 0; tank < handler.getTanks(); tank++) {
             FluidStack inTank = handler.getFluidInTank(tank);
             if (FluidStack.isSameFluidSameComponents(inTank, fluid)) {

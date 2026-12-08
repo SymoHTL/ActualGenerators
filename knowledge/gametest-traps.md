@@ -42,3 +42,25 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   running beside it**: the array's balance row once set the altitude heights for the length of
   its reading and the seeding test, running at the same time, found its buffer refilled and
   failed one run in three. Read the number, never set it.
+- **A server that dies before its first test leaves with exit code 0.** Vanilla's `Main` logs
+  "Failed to start the minecraft server" and returns, so `./gradlew runGameTestServer` was
+  green, here and in CI, for a mod that could not load at all. Found 2026-12-08 by putting a
+  hard reference to a Jade class into the mod's constructor on a run without Jade: the crash
+  was in the log and Gradle said success. The task now fails unless its own `logs/latest.log`
+  says "All N required tests passed" with N above zero (`build.gradle`, `doLast`; the log is
+  deleted before the run so an old one cannot answer). Seen red with the same mutation.
+- **`-Pbare` is the run without JEI, Jade, GuideME and spark** (`build.gradle`; CI runs it as
+  its own step): the gametest server is a dedicated-server distribution, so this is our jar
+  alone loading, registering, reading its data and running every test. It is what "never a
+  hard dependency" is checked by.
+- **A test that was green on its first run has shown nothing yet.** Break the line it is named
+  for and watch it fail (`pad-breaking-and-drops.md`: nine mutations, and the one test that
+  stayed green had a rig in which the thing it guards could not happen).
+- **Water that cannot flow tests nothing.** A bucket emptied into a closed space stands still;
+  no neighbour changes and no block is ever asked whether it survives. A water rig needs a
+  source with ONE way out, through the block under test, and glass round the rest so no other
+  test's platform gets wet. Helper-relative y 1 is the floor layer: close the block below too.
+- **A network's name is cut at 24 characters** (`LinkNetworkManager.MAX_NAME_LENGTH`): a
+  test that names its network with a UUID and looks it up by name never finds it. Find by id.
+- **Other mods' blocks** need a player's placement, a profile cache, a connection and more
+  before a test can talk to them: `pack-compat-run.md`.

@@ -8,7 +8,10 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - `./gradlew build` — jar into `build/libs`
 - `./gradlew runClient` / `runServer` — dev game
 - `./gradlew runData` — datagen into `src/generated/resources`
-- `./gradlew runGameTestServer` — headless gametests
+- `./gradlew runGameTestServer` — headless gametests. `-Pbare` runs them without JEI, Jade,
+  GuideME and spark (CI runs both). `-Pcompat` runs them among the pack's mods and adds
+  `CompatTests` (local only; `knowledge/pack-compat-run.md`); `runClient -Pcompat` is a dev
+  client with those mods in.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
@@ -88,7 +91,13 @@ The laws this repo runs on, sized for one mod and one dev:
   proves nothing. The build report says where it was seen red.
 - **Local green is not CI green.** Before a commit, `./gradlew build runGameTestServer` green
   here; after the push, `.github/workflows/build.yml` (build + gametests on a Linux runner from
-  a clean checkout) green on that sha before anything is called done.
+  a clean checkout) green on that sha before anything is called done. A gametest run counts
+  only with its "All N required tests passed" line: a server that dies before its first test
+  exits 0, so the task checks its own log and fails without that line (`build.gradle`, the
+  `doLast` of `runGameTestServer`; `knowledge/gametest-traps.md`).
+- **A test that was green on its first run gets a mutation.** Break the line it is named for,
+  watch it fail, restore; the report names the mutation. The water test stayed green with the
+  pad made washable (`knowledge/pad-breaking-and-drops.md`). HAZARD: no gate, a judgment step.
 - **A postmortem ships as rule + gate + story, never as a private note.** The rule lands here,
   the gate in `gametest/`, the story in `knowledge/` (what happened, in Symo's words, and what
   it cost); a note in agent memory fixes nothing for the next session.
@@ -103,8 +112,16 @@ window's text in every shipped language at worst-case numbers), `everyMenuButton
 `noWindowDrawsTwoThingsInTheSamePlace` and `everyMachineHasABalanceRow` (all in
 `MachineFrameworkTests`, the last over the `[balance]` rows `EnergyBalanceTests` logs),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
-`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
-`TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`; outside the game,
+`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`, `ForeignInventoryTests` (the pads
+against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
+the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
+fluid behind another tank, a pusher is promised only what the block then takes),
+`PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
+pad and a network come back from a save as they were; a pad whose chunk went and came back
+sends again; running water never takes a pad),
+`TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`; the run itself, twice in CI:
+with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
+outside the game,
 `art/mockups/generate_tesla_textures.py` `check()` (tiling) and `tools/sparkreport.py
 --selftest`. A new class of bug adds its walker to this list.
 
@@ -123,6 +140,9 @@ window's text in every shipped language at worst-case numbers), `everyMenuButton
 - *Tooltips are one line of fact and one line of hint, upgrade tooltips numbers only*: none; a
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
+- *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
+  hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
+  `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
 
 ## Hard rules
 
@@ -220,7 +240,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   - Every slot says what it is: a faded hint sprite, never a bare square.
 - **Face-mounted blocks (pads, covers) are per-face, not per-block-space.** One block position
   holds up to six of them, one per direction — a machine has six faces and a player will use them.
-  They are waterloggable; water must never wash one off.
+  They are waterloggable; water must never wash one off — gate
+  `PadLifecycleTests.waterNeverWashesAPadOff` (water that RUNS at the pad, then a bucket into
+  its block). **A pad that comes off drops itself and everything it held**, a pad per face —
+  gates `breakingTheBlockAPadIsOnDropsThePadAndAllItHeld`,
+  `breakingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
+  `breakingAPortBlockDropsAPadForEveryFace`. `LinkPortBlock.updateShape` decides the state
+  only; what follows from it is `onRemove`'s (`knowledge/pad-breaking-and-drops.md`).
 - **Multiplayer-safe always**: logic server-side, sync via payloads/`ContainerData`; no client-only state in game logic.
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
   - Event-driven over polling: no per-tick area/world scans; cache lookups, invalidate on neighbor-change events.
@@ -306,8 +332,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
   - A port holds no inventory; four spreads (nearest-first default, round robin, random, even
-    split that shares what is on offer); every mover simulates, moves, puts back; fluids drain by
-    `FluidStack`; filter slots are ghosts.
+    split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
+  - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,
+    gate `ForeignInventoryTests` on the stand-ins of `ForeignInventories`): a simulated insert
+    is believed for the one slot it was asked of and never summed over a block; a deep slot is
+    asked again while the receivers take all it gives; a block's tanks are offered one by one; a
+    receiver's Amount is counted over the send (`PortChannel.intakeLeft`); what neither end will
+    hold is spilled at the sending pad, never destroyed; a SIMULATED push through a pad's door
+    promises one slot's answer per block and asks a block reached twice once
+    (`LinkTransfer.promise`). `knowledge/pads-and-foreign-inventories.md`.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression
@@ -333,7 +366,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - CI: GitHub Actions (`.github/workflows/build.yml`) runs build + gametests on every push/PR;
   repo is public → Actions free/unlimited.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime`, never a hard dependency
-  (`knowledge/integrations.md`). GuideME is data only, and every feature gets a page; Jade gets
+  (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
+  a server without them, a CI step. GuideME is data only, and every feature gets a page; Jade gets
   the capability and a provider only for what it cannot know; a readout Jade and a menu both want
   lives on the block entity; Jade shows the same bars the window does.
 - Machine concepts stay novel too (`knowledge/generators-and-machines.md`): Resonance Crusher
