@@ -65,13 +65,15 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
    - The test world he asked for ("can you actually programatically build me a test world? so
      we can debug/test performance in a stable manner?", "i also want the test world"): built
      2026-12-08, `./gradlew runClient -Pbench`, `knowledge/bench-world.md`. Its server half is
-     gated; no client has run it yet (the click list below).
-   - Open, his call, found 2026-12-09: **the config value `transferRatePerCoil` (2,000) does
-     nothing a player can see**, and its comment says "FE/t each energy hatch may move per
-     coil". It only sets the controller buffer's own receive and extract limits; hatches
-     drain through `consume` and are never throttled (`hatchEnergyRate` is unlimited), and a
-     controller's faces move nothing. Either it comes out of the config or it gets a meaning
-     (a real cap per hatch would be a balance change: 2,000 a coil is a tenth of a storm).
+     gated. First client run 2026-12-09 (`run/bench-client/bench/world-2026-12-09_17.38.58.txt`,
+     the numbers in `knowledge/bench-world.md`): 15 rows of 16 ok, the even split INVALID
+     (the window was not in front); its server time read 4.2 ms against about 1.0 for the
+     other spreads, which a valid row has to confirm before anything is changed.
+   - Open, his call, found 2026-12-09: **a dev client among the pack's mods crashes the
+     first time it reaches the title screen** (`runClient -Pcompat` at launch, the bench
+     client on Save and Quit, after the save). Jade checks every plugin setting for a
+     translation in a dev run only (`CommonProxy.isDevEnv()`) and Pipez 1.2.31 has none
+     for `config.jade.plugin_pipez.pipe`. Never in a released pack; nothing of ours is in it.
    - Open, not built (the bounds are in `knowledge/energy-and-balance.md`): a machine that
      SPENDS and stopped on an empty buffer is not woken by power arriving (the charger
      fitted loses about 2 % at the worst, by arithmetic); a generator stopped on a full
@@ -119,9 +121,9 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
-- The bench world (built 2026-12-08; every station is green on the gametest server, the
-  client's half has never run). `./gradlew runClient -Pbench`, the window left in front and
-  nothing touched for eight to nine minutes:
+- The bench world (first run 2026-12-09: the tour went through and wrote 15 rows of 16;
+  whether everything below LOOKED right is not yet reported). `./gradlew runClient -Pbench`,
+  the window left in front and nothing touched for eight to nine minutes:
   - The client goes from the title screen into a new flat level by itself (noon, no mobs).
   - About five seconds after landing chat says "bench: 16 measurements at 11 stops. Hands
     off the mouse and keyboard until it says it is over." and the player is flown to eleven
@@ -135,9 +137,9 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - At the end chat reads `[bench] run over: rows=16 ok=… invalid=… not_run=… file=…`.
     Wanted back: that line; the rows are in `run/bench-client/bench/world-<stamp>.txt`.
   - Afterwards the player is free; `/bench go <stop>`, `/bench run <stop>`, `/bench tour`.
-  - What can go wrong and has never been tried: the level is not made from the title screen,
-    the flight, rows INVALID because the window lost focus or a screen opened, the hologram
-    or the overlay not drawn.
+  - Seen in that run: the level is made from the title screen, the flight, a row going
+    INVALID when the window loses focus (the even split's). Wanted: `/bench run pads_items`
+    once more with the window in front, and what the stops looked like.
 - The Tesla Array after 2026-12-08:
   - Sizes 4 and 5: the hologram shows three of the six satellites one block further in than
     before, and the built array FORMS at size 5 (it could not before: three coil columns

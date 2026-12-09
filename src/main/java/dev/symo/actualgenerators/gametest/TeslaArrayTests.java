@@ -36,7 +36,7 @@ import java.util.List;
  *
  * <p>What matters: a decked hexagon with a rod standing on it is an array, and anything missing
  * is not; a rod with something over it stops counting; the rating climbs with height, so an array
- * on the world floor is worth nothing at all; the buffer and the hatch rate follow the coil count;
+ * on the world floor is worth nothing at all; the buffer follows the coil count;
  * and a seeding spends the tank and the buffer, puts a storm over the field and then holds the
  * array off for the cooldown.
  *

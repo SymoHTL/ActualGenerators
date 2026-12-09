@@ -80,7 +80,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK;
     public static final ModConfigSpec.IntValue ANNIHILATION_TICKS_PER_OPERATION;
     public static final ModConfigSpec.LongValue ANNIHILATION_CAPACITY;
-    public static final ModConfigSpec.IntValue ANNIHILATION_TRANSFER;
     public static final ModConfigSpec.IntValue ANNIHILATION_MIN_HEIGHT;
     public static final ModConfigSpec.IntValue ANNIHILATION_MAX_HEIGHT;
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_STRONG_PERMILLE;
@@ -113,7 +112,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue TESLA_STORM_RADIUS_CHUNKS;
     public static final ModConfigSpec.IntValue TESLA_STORM_TICKS;
     public static final ModConfigSpec.LongValue TESLA_CAPACITY;
-    public static final ModConfigSpec.IntValue TESLA_TRANSFER;
 
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_TICK;
     public static final ModConfigSpec.IntValue GEOTHERMAL_MAX_SIZE;
@@ -125,7 +123,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEOTHERMAL_POCKET_REGEN;
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_CORIUM_MB;
     public static final ModConfigSpec.LongValue GEOTHERMAL_CAPACITY;
-    public static final ModConfigSpec.IntValue GEOTHERMAL_TRANSFER;
 
     public static final ModConfigSpec.IntValue CRUSHER_FE_PER_TICK;
     public static final ModConfigSpec.IntValue CRUSHER_TICKS;
@@ -533,9 +530,6 @@ public final class ServerConfig {
         BUILDER.comment("Internal FE buffer per block of interior.");
         ANNIHILATION_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 1_000_000L, 0L, Long.MAX_VALUE);
 
-        BUILDER.comment("FE/t each energy hatch may hand out, per block of interior.");
-        ANNIHILATION_TRANSFER = BUILDER.defineInRange("transferRatePerInteriorBlock", 10_000, 0, Integer.MAX_VALUE);
-
         BUILDER.pop();
 
         BUILDER.push("tesla_array");
@@ -578,13 +572,12 @@ public final class ServerConfig {
         TESLA_STORM_RADIUS_CHUNKS = BUILDER.defineInRange("stormRadiusChunks", 2, 0, 16);
 
         BUILDER.comment(
-                "Internal FE buffer per coil block, and FE/t each energy hatch may move per coil.",
-                "Both follow the structure, so a bigger array holds the same seconds of its own",
+                "Internal FE buffer per coil block. It follows the structure, so a bigger array holds",
+                "the same seconds of its own",
                 "output: at the default, one second of a storm (energyPerCoil x the storm factor x 20",
                 "ticks), twenty of a clear sky. The buffer of the smallest array allowed to seed must",
                 "cover stormSeedEnergy or nothing can ever fire.");
         TESLA_CAPACITY = BUILDER.defineInRange("capacityPerCoil", 400_000L, 0L, Long.MAX_VALUE);
-        TESLA_TRANSFER = BUILDER.defineInRange("transferRatePerCoil", 2_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
@@ -621,9 +614,6 @@ public final class ServerConfig {
 
         BUILDER.comment("Internal FE buffer per block of plate.");
         GEOTHERMAL_CAPACITY = BUILDER.defineInRange("capacity", 40_000L, 0L, Long.MAX_VALUE);
-
-        BUILDER.comment("FE/t each energy hatch may move, per block of plate.");
-        GEOTHERMAL_TRANSFER = BUILDER.defineInRange("transferRate", 400, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 

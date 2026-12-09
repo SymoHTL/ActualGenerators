@@ -77,8 +77,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         super(ModBlockEntities.ANNIHILATION_FURNACE.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.ANNIHILATION_CAPACITY, 1_000_000L),
-                () -> ServerConfig.valueOr(ServerConfig.ANNIHILATION_TRANSFER, 10_000));
+                () -> ServerConfig.valueOr(ServerConfig.ANNIHILATION_CAPACITY, 1_000_000L));
     }
 
     // ------------------------------------------------------------------ what a block is worth

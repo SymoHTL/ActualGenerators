@@ -53,7 +53,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -149,12 +148,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final HatchFluidView inputTanks = new HatchFluidView(fluidInputHatches);
     private final HatchFluidView outputTanks = new HatchFluidView(fluidOutputHatches);
 
+    /**
+     * The buffer has no transfer rate: its only doors are hatches and they are never throttled
+     * ({@link #hatchEnergyRate}). Three settings once claimed to cap a hatch here and capped
+     * nothing a player could reach; they were taken out on 2026-12-09.
+     */
     protected MultiblockControllerBlockEntity(BlockEntityType<?> type,
                                               BlockPos pos,
                                               BlockState state,
-                                              LongSupplier baseCapacity,
-                                              IntSupplier baseTransferRate) {
-        super(type, pos, state, baseCapacity, baseTransferRate,
+                                              LongSupplier baseCapacity) {
+        super(type, pos, state, baseCapacity, () -> Integer.MAX_VALUE,
                 SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED));
     }
 

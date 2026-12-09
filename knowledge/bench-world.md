@@ -185,6 +185,37 @@ story, the fix and the gate (a third reading on every per-tick balance row) are 
 the balance ladder for three months, and the first rig that ran the machine at its largest
 found it.
 
+## Runs
+
+The first client run, 2026-12-09 (24 mods, spark off, window 854x480, the dev machine;
+`world-2026-12-09_17.38.58.txt`). Server tick in microseconds, mean / p99 /
+max; every row drew about 495 frames a second, worst hundredth 3 to 5 ms.
+
+| stop, phase | did | mean | p99 | max |
+|---|---|---|---|---|
+| empty, flat | nothing built | 1,002 | 1,570 | 3,840 |
+| pads_items, nearest_first | 3,200 items a tick | 1,084 | 1,607 | 2,332 |
+| pads_items, round_robin | 3,200 items a tick | 1,016 | 1,544 | 1,806 |
+| pads_items, random | 3,200 items a tick | 981 | 1,416 | 1,578 |
+| pads_items, even_split | INVALID: the window was not in front | 4,159 | 5,103 | 6,091 |
+| pads_items, overlay | the network drawn | 930 | 1,517 | 1,910 |
+| pads_fluid_energy, flowing | 256,000 mB and 5,120,000 FE a tick | 968 | 1,367 | 2,167 |
+| annihilation_furnace, burning | 609,375 FE a tick, 7x15x7 | 815 | 1,236 | 1,440 |
+| crude_blast_furnace, smelting | busy 100 % | 794 | 1,130 | 2,583 |
+| geothermal_tap, tapping | 67,500 FE a tick, 225 plates | 825 | 1,051 | 30,524 |
+| tesla_array, clear | 3,408,000 FE a tick, size 5 | 776 | 1,082 | 1,385 |
+| tesla_array, storm | 68,160,000 FE a tick | 766 | 1,068 | 3,330 |
+| machine_hall, running | every machine busy | 819 | 1,273 | 1,483 |
+| hologram, largest | the largest preview | 741 | 1,033 | 1,147 |
+| pipez, matched | 3,200 items a tick | 2,495 | 2,989 | 3,607 |
+| logistics_network, matched | 3,200 items a tick | 4,184 | 5,008 | 5,519 |
+
+Read against the empty world: the same job costs the pads about 0.1 ms a tick, Pipez 1.5 and
+Logistics Network 3.2, the order and roughly the gaps of `pipe-benchmark.md`. Everything
+else of ours sits at or under the empty world. Two things a second run has to settle: the
+even split's 4.2 ms (an invalid row, but the server does not care where the player looks),
+and the tap's one tick of 30.5 ms with a p99 of 1.05.
+
 ## Traps
 
 - A detached helper (`BenchStations.detached`) is a real structure block in LOAD mode plus a
@@ -199,3 +230,8 @@ found it.
   test.
 - Everything a row says is read while the station stands (`row` before `advance`), the
   lesson of the pipe benchmark's run 3.
+- The first run crashed on Save and Quit, after the save and after the file was written:
+  Jade checks every plugin setting for a translation the first time a title screen opens, in
+  a dev run only (`CommonProxy.isDevEnv()`), and Pipez 1.2.31 has none for
+  `config.jade.plugin_pipez.pipe`. The bench client meets its first title screen on leaving;
+  `runClient -Pcompat` meets it at launch.
