@@ -369,6 +369,47 @@ public final class ForeignInventoryTests {
         helper.succeed();
     }
 
+    /**
+     * A store that will not take an item is asked about it once in a send, not once for every
+     * slot of the source that holds it. The pipe benchmark's backed-up row found it
+     * ({@code knowledge/pipe-benchmark.md}): fifty senders behind 250 full barrels asked nine
+     * million slots a pass, a hundred milliseconds in one tick, every two seconds. The source
+     * here is a mixed chest, cobblestone and dirt slot about, so the answer has to be kept per
+     * item and not only for the slot before. What the store refused is THOSE items and no
+     * other: the iron in the source's last slot is still offered, and the one slot with room
+     * for it takes it.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aFullStoreIsAskedOnceASendNotOnceASourceSlot(GameTestHelper helper) {
+        int stacks = 20;
+        int slots = 27;
+        ItemStack cobble = new ItemStack(Items.COBBLESTONE);
+        ItemStack dirt = new ItemStack(Items.DIRT);
+        ItemStack iron = new ItemStack(Items.IRON_INGOT);
+        DeepSlots source = behindAPad(helper, SOURCE, new DeepSlots(stacks + 1, 64, true));
+        for (int slot = 0; slot < stacks; slot++) {
+            source.with(slot, slot % 2 == 0 ? cobble : dirt, 64);
+        }
+        source.with(stacks, iron, 64);
+        DeepSlots full = behindAPad(helper, NEAR, new DeepSlots(slots, 64, true));
+        for (int slot = 0; slot < slots - 1; slot++) {
+            full.with(slot, slot % 2 == 0 ? cobble : dirt, 64);
+        }
+        full.with(slots - 1, iron, 1);
+        // No network: the mover is called by hand, as one send of the source pad.
+        PortChannel sender = items(helper, SOURCE_PORT);
+        List<PortFace> receivers = List.of(face(helper, NEAR_PORT));
+        int moved = LinkTransfer.moveItems(sender, Distribution.NEAREST_FIRST, source, receivers, ITEMS, 32);
+        helper.assertValueEqual(moved, 32, "the iron behind twenty stacks it has no room for still goes");
+        helper.assertValueEqual(full.total(), (slots - 1) * 64L + 33, "into the one slot that had room for it");
+        helper.assertValueEqual(source.total(), stacks * 64L + 32, "and nothing else left the source");
+        // Once through its slots for cobblestone, once for dirt, once for iron, and the one insert that was real.
+        int once = 3 * slots + 1;
+        helper.assertTrue(full.asked <= once, "a full store of " + slots + " slots was asked " + full.asked
+                + " times in one send of three items; once through its slots for each is " + once);
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** The stand-in at {@code pos} with this handler behind it and a pad on its south face, as every pad rig is laid. */

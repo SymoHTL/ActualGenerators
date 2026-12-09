@@ -394,6 +394,23 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return Integer.MAX_VALUE;
     }
 
+    /** A controller's faces move nothing: its door is a hatch. */
+    @Override
+    public int ownEnergyRate(boolean push) {
+        return hatchEnergyRate(push);
+    }
+
+    /**
+     * A standing structure with a hatch in its walls may be moving power through one. Which kind
+     * each hatch is and whether its auto flag is on is the hatch's to say, and asking them all is
+     * the pass itself; so a structure whose buffer is tight gets its pass, and a hatch that is
+     * switched off returns from it at its first line.
+     */
+    @Override
+    protected boolean movesEnergyItself(boolean push) {
+        return structure != null && !structure.hatches().isEmpty();
+    }
+
     // ------------------------------------------------------------------ what stands
 
     public boolean isFormed() {

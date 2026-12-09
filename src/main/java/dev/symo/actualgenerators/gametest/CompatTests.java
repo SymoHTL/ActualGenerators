@@ -107,7 +107,7 @@ public final class CompatTests {
 
     /** Every mod the run is expected to carry; the sentinel below fails for each one that is missing. */
     private static final List<String> MODS = List.of("sophisticatedstorage", "functionalstorage", "ae2",
-            "refinedstorage", "mekanism", "create", "powah", "enderio", "pipez");
+            "refinedstorage", "mekanism", "create", "powah", "enderio", "pipez", "logisticsnetworks");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -784,6 +784,23 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ the bench world's stations of other mods
+
+    /**
+     * The bench world's Pipez stop: the pipe benchmark's hall and its Pipez rig, built where no
+     * test stands and held to the matched job ({@link BenchStations#prove}).
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 900)
+    public static void pipezDoesTheMatchedJobAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "pipez");
+    }
+
+    /** The same for the Logistics Network stop. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 900)
+    public static void logisticsNetworkDoesTheMatchedJobAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "logistics_network");
+    }
+
     // ------------------------------------------------------------------ the rigs
 
     /** Three stacks out of a barrel into the store and, the roles turned round, back again. */
@@ -1027,7 +1044,7 @@ public final class CompatTests {
      * player never has one: Refined Storage and Mekanism both tell whoever places a block
      * something. This one has a connection, and what is sent down it goes nowhere.
      */
-    private static ServerPlayer aPlayerWhoCanBeToldThings(GameTestHelper helper) {
+    static ServerPlayer aPlayerWhoCanBeToldThings(GameTestHelper helper) {
         ServerPlayer player = LinkPortTests.testPlayer(helper, "compat");
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
@@ -1055,7 +1072,7 @@ public final class CompatTests {
      * empty cache behind a repository that finds nobody and never goes online. The field is final
      * and has no setter, hence the reflection; when that fails the test says so.
      */
-    private static void aProfileCacheAsOnARealServer(MinecraftServer server) {
+    static void aProfileCacheAsOnARealServer(MinecraftServer server) {
         if (server.getProfileCache() != null) {
             return;
         }
@@ -1174,7 +1191,7 @@ public final class CompatTests {
      * another mod. A method that is not there is another version of that mod, and the test that
      * wanted it fails saying so.
      */
-    private static @Nullable Object call(String type, @Nullable Object on, String name, Object... arguments) {
+    static @Nullable Object call(String type, @Nullable Object on, String name, Object... arguments) {
         for (Method method : foreign(type).getMethods()) {
             if (method.getName().equals(name) && fits(method.getParameterTypes(), arguments)) {
                 try {
@@ -1204,7 +1221,7 @@ public final class CompatTests {
         throw new GameTestAssertException("no " + type + " made of " + arguments.length + " such arguments: another version of the mod?");
     }
 
-    private static Class<?> foreign(String type) {
+    static Class<?> foreign(String type) {
         try {
             return Class.forName(type);
         } catch (ClassNotFoundException | LinkageError thrown) {

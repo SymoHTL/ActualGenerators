@@ -41,6 +41,17 @@ def compat = providers.gradleProperty('compat').isPresent()
 // `-Pbare` leaves JEI, Jade, GuideME and spark off the run: `./gradlew runGameTestServer -Pbare`
 // is a server with our jar alone, which is what "never a hard dependency" has to survive.
 def bare = providers.gradleProperty('bare').isPresent()
+// `-Pbench` is the comparison run, `./gradlew runGameTestServer -Pbench`: the pack's mods in the
+// room and gametest/PipeBenchmark alone on the server (its tests are the only ones in the
+// namespace the run enables), so nothing else ticks beside what is being timed.
+def bench = providers.gradleProperty('bench').isPresent()
+// `./gradlew runClient -Pbench` is the bench world (package bench): a dev client among the pack's
+// mods that makes a flat world for the run, builds the stations of gametest/BenchStations in it and
+// times the server and the frames at each. Its own game directory. The spark profile every dev
+// session gets is left off there, because its sampler stops the two threads the rows time;
+// `-Pprofile` beside `-Pbench` turns it back on, for a profile of the tour instead of clean rows.
+def profile = providers.gradleProperty('profile').isPresent()
+def gametestDirectory = bench ? 'run/gametest-bench' : compat ? 'run/gametest-compat' : 'run/gametest'
 
 neoForge {
     version = project.neo_version
@@ -59,6 +70,14 @@ neoForge {
             if (compat) {
                 gameDirectory = file('run/compat-client')
             }
+            if (bench) {
+                gameDirectory = file('run/bench-client')
+                // bench/BenchWorld does nothing without this.
+                systemProperty 'actualgenerators.benchworld', 'true'
+                if (!profile) {
+                    systemProperty 'actualgenerators.noprofile', 'true'
+                }
+            }
         }
 
         server {
@@ -74,9 +93,13 @@ neoForge {
         // file was first written (a changed default is never applied to an existing value).
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = file(compat ? 'run/gametest-compat' : 'run/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-            if (compat) {
+            gameDirectory = file(gametestDirectory)
+            systemProperty 'neoforge.enabledGameTestNamespaces', bench ? "${project.mod_id}_bench" : project.mod_id
+            if (bench) {
+                // Registers gametest/PipeBenchmark; no other test is in its namespace.
+                systemProperty 'actualgenerators.bench', 'true'
+            }
+            if (compat && !bench) {
                 // Registers gametest/CompatTests, every one of which fails when its mod is missing.
                 systemProperty 'actualgenerators.compat', 'true'
             }
@@ -102,7 +125,7 @@ neoForge {
 
 tasks.named('runGameTestServer') {
     // A plain File, captured outside the closure: the configuration cache allows nothing else in it.
-    def directory = compat ? 'run/gametest-compat' : 'run/gametest'
+    def directory = gametestDirectory
     def world = layout.projectDirectory.dir("${directory}/world").asFile
     def config = layout.projectDirectory.dir("${directory}/config").asFile
     def log = layout.projectDirectory.file("${directory}/logs/latest.log").asFile
@@ -117,6 +140,46 @@ tasks.named('runGameTestServer') {
         }
     }
 }
+
+// The bench world (package bench) builds in a world without asking anybody. It is a dev tool: it
+// is not in the jar, and nothing that is in the jar may name a class of it.
+def benchPackage = 'dev/symo/actualgenerators/bench/'
+tasks.named('jar') {
+    exclude "${benchPackage}**"
+}
+def checkJarHasNoBenchWorld = tasks.register('checkJarHasNoBenchWorld') {
+    def builtJar = tasks.named('jar').flatMap { it.archiveFile }
+    def needle = benchPackage
+    inputs.file(builtJar)
+    doLast {
+        def offenders = []
+        def classes = 0
+        def zip = new java.util.zip.ZipFile(builtJar.get().asFile)
+        try {
+            for (entry in java.util.Collections.list(zip.entries())) {
+                if (entry.name.startsWith(needle)) {
+                    offenders << "${entry.name} is in the jar"
+                } else if (entry.name.endsWith('.class')) {
+                    classes++
+                    // A class names another by its path, in plain ASCII, wherever it uses it.
+                    if (new String(zip.getInputStream(entry).bytes, 'ISO-8859-1').contains(needle)) {
+                        offenders << "${entry.name} names a class of the bench package"
+                    }
+                }
+            }
+        } finally {
+            zip.close()
+        }
+        if (classes == 0) {
+            throw new GradleException("checkJarHasNoBenchWorld: no class found in ${builtJar.get().asFile}; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkJarHasNoBenchWorld: the bench world must not ship:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkJarHasNoBenchWorld: ${classes} classes in the jar, none of or naming ${needle}")
+    }
+}
+tasks.named('check') { dependsOn checkJarHasNoBenchWorld }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -145,8 +208,8 @@ dependencies {
         localRuntime "maven.modrinth:spark:${spark_version}"
     }
 
-    // The pack's mods: never compiled against, and on no classpath without -Pcompat.
-    if (compat) {
+    // The pack's mods: never compiled against, and on no classpath without -Pcompat or -Pbench.
+    if (compat || bench) {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
     }
 }

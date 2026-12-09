@@ -215,11 +215,17 @@ public final class TeslaShape {
         int plinth = rod(towers, rods, 0, 0, centreSide(size) + 2, centreCoils(size) / 3, false, 0);
         rod(towers, rods, 0, 0, centreSide(size), centreCoils(size), true, plinth);
         if (hasSatellites(size)) {
-            for (int corner = 0; corner < 6; corner++) {
-                double angle = Math.PI * corner / 3;
-                int x = (int) Math.round(ringRadius(size) * Math.cos(angle));
-                int z = (int) Math.round(ringRadius(size) * Math.sin(angle));
-                rod(towers, rods, x, z, satelliteSide(size), satelliteCoils(size), true, 0);
+            // The six corners of a hexagon, by halves and mirrors and never by an angle. Half of an
+            // odd ring is cut toward the middle: rounded from a cosine it landed a block further out
+            // on three corners than on the fourth, and at the fifth stop that stood three coil
+            // columns past the edge of the deck (TeslaArrayTests,
+            // everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage).
+            int ring = ringRadius(size);
+            int half = ring / 2;
+            int rise = (int) Math.round(ring * Math.sqrt(3) / 2);
+            int[][] corners = {{ring, 0}, {half, rise}, {-half, rise}, {-ring, 0}, {-half, -rise}, {half, -rise}};
+            for (int[] corner : corners) {
+                rod(towers, rods, corner[0], corner[1], satelliteSide(size), satelliteCoils(size), true, 0);
             }
         }
         return new Layout(size, radius, Set.copyOf(floor), Map.copyOf(towers), rods);

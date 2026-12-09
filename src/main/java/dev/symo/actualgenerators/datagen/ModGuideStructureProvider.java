@@ -123,7 +123,12 @@ public class ModGuideStructureProvider implements DataProvider {
         TeslaShape.Layout layout = TeslaShape.layout(TeslaShape.MIN_SIZE);
         int radius = layout.radius();
         Structure field = new Structure(layout.across(), layout.height(), layout.across());
-        for (long cell : layout.floorCells()) {
+        // In order: the shape keeps its cells in a set that hands them out differently in every
+        // JVM, and the palette is written in the order its blocks are first put.
+        List<Long> cells = new ArrayList<>();
+        layout.floorCells().forEach(cells::add);
+        cells.sort(null);
+        for (long cell : cells) {
             int x = TeslaShape.keyX(cell);
             int z = TeslaShape.keyZ(cell);
             for (int y = 0; y < layout.height(); y++) {

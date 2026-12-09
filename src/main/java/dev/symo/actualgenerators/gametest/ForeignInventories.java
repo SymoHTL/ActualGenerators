@@ -83,6 +83,8 @@ public final class ForeignInventories {
         boolean givesOnly;
         /** Says yes to a simulated insert and no to the real one. */
         boolean breaksItsPromise;
+        /** How often a slot of it was offered something, simulated or not. */
+        int asked;
 
         DeepSlots(int slots, long capacity, boolean stackAtATime) {
             this.kinds = new ItemStack[slots];
@@ -120,6 +122,7 @@ public final class ForeignInventories {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            asked++;
             if (stack.isEmpty() || givesOnly) {
                 return stack;
             }
