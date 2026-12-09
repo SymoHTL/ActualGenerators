@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "actualgenerators:block/tungsten_block"
+    }
+  }
+}

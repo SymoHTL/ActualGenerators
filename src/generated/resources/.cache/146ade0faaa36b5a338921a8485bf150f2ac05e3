@@ -1,5 +1,8 @@
-// 1.21.1	2026-12-08T20:39:54.4179506	Actual Generators guide structures
+// 1.21.1	2026-12-09T19:27:38.2232715	Actual Generators guide structures
 d3dae71f377838ab59bab24a2953ce4908361a9e assets/actualgenerators/guides/actualgenerators/guide/structures/annihilation_furnace.snbt
 0489cd518e8f2b79bf5a77d12d3ba0cd321c4114 assets/actualgenerators/guides/actualgenerators/guide/structures/crude_blast_furnace.snbt
+c5ca726e6eb1db2fd07d97864537434287accbbc assets/actualgenerators/guides/actualgenerators/guide/structures/electric_blast_furnace_1.snbt
+aca80186b92600b2014c16b79bb073aff60b904b assets/actualgenerators/guides/actualgenerators/guide/structures/electric_blast_furnace_2.snbt
+80cb896885d18565537e23c546d5c101d9392bff assets/actualgenerators/guides/actualgenerators/guide/structures/electric_blast_furnace_3.snbt
 f2a640ac75ef9fc23c0d14b56b80a0eef16280a4 assets/actualgenerators/guides/actualgenerators/guide/structures/geothermal_tap.snbt
 acfb764971ff71788949380c3e942be437f95546 assets/actualgenerators/guides/actualgenerators/guide/structures/tesla_array.snbt

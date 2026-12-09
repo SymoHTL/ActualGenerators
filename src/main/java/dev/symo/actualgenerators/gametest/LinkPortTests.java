@@ -2330,7 +2330,7 @@ public final class LinkPortTests {
     }
 
     /** Right-clicks the given face of a block with a Logic Port in hand, as a player would. */
-    private static void placePad(GameTestHelper helper, ServerPlayer player, BlockPos against, Direction face) {
+    static void placePad(GameTestHelper helper, ServerPlayer player, BlockPos against, Direction face) {
         ItemStack stack = ModItems.LOGIC_PORT.toStack();
         stack.setCount(8);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);

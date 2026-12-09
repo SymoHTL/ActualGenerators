@@ -100,13 +100,31 @@ public class ModRecipeProvider extends RecipeProvider {
      */
     private void blastSmelting(RecipeOutput output) {
         blast(output, "steel_ingot", List.of(SizedIngredient.of(ModTags.Items.DUSTS_IRON, 2),
-                SizedIngredient.of(ModItems.CALCITE_BLEND.get(), 1)), new ItemStack(ModItems.STEEL_INGOT.get()), 400);
+                SizedIngredient.of(ModItems.CALCITE_BLEND.get(), 1)), new ItemStack(ModItems.STEEL_INGOT.get()), 400, 1);
+
+        // The Electric Blast Furnace's (design/electric-blast-furnace.md, section 4): heat 2 on
+        // copper coils, heat 3 on constantan. Coal dust is the carbon: the reductant for silicon
+        // and tungsten, the electrode the aluminium cell eats.
+        blast(output, "silicon", List.of(SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 1),
+                SizedIngredient.of(ModTags.Items.DUSTS_COAL, 2)), new ItemStack(ModItems.SILICON.get()), 400, 2);
+        blast(output, "constantan_ingot", List.of(SizedIngredient.of(Tags.Items.INGOTS_COPPER, 1),
+                SizedIngredient.of(ModOres.NICKEL.ingots(), 1)), new ItemStack(ModItems.CONSTANTAN_INGOT.get(), 2), 400, 2);
+        for (ModOres.Metal metal : List.of(ModOres.BAUXITE, ModOres.WOLFRAMITE)) {
+            int heat = metal == ModOres.WOLFRAMITE ? 3 : 2;
+            int ticks = metal == ModOres.WOLFRAMITE ? 1200 : 800;
+            ItemStack ingot = new ItemStack(metal.ingot().get());
+            blast(output, metal.product() + "_ingot_from_raw", List.of(SizedIngredient.of(metal.raws(), 1),
+                    SizedIngredient.of(ModTags.Items.DUSTS_COAL, 1)), ingot, ticks, heat);
+            blast(output, metal.product() + "_ingot_from_dust", List.of(SizedIngredient.of(metal.dusts(), 1),
+                    SizedIngredient.of(ModTags.Items.DUSTS_COAL, 1)), ingot, ticks, heat);
+        }
     }
 
-    private static void blast(RecipeOutput output, String name, List<SizedIngredient> ingredients, ItemStack result, int ticks) {
+    private static void blast(RecipeOutput output, String name, List<SizedIngredient> ingredients, ItemStack result,
+                              int ticks, int heat) {
         output.accept(
                 ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_smelting/" + name),
-                new BlastSmeltingRecipe(ingredients, List.of(), List.of(result), List.of(), ticks, 1),
+                new BlastSmeltingRecipe(ingredients, List.of(), List.of(result), List.of(), ticks, heat),
                 null);
     }
 
@@ -203,19 +221,19 @@ public class ModRecipeProvider extends RecipeProvider {
         for (ModOres.Metal metal : ModOres.METALS) {
             String name = metal.name();
             packed(output, metal.raws(), metal.rawBlock().get(), metal.raw().get(), "raw_" + name);
-            if (!metal.smelts()) {
-                continue;
-            }
+            String product = metal.product();
             Item dust = metal.dust().get();
             Item ingot = metal.ingot().get();
             crushTag(output, name + "_ore", metal.ores(), dust, 2);
             crushTag(output, "raw_" + name, metal.raws(), dust, 2);
-            hammer(output, name + "_dust_from_raw", metal.raws(), dust);
-            hammer(output, name + "_dust_from_ingot", metal.ingots(), dust);
-            cook(output, metal.dusts(), ingot, name, "dust");
-            cook(output, metal.raws(), ingot, name, "raw");
-            cook(output, metal.ores(), ingot, name, "ore");
-            packed(output, metal.ingots(), metal.block().get(), ingot, name + "_ingot");
+            hammer(output, product + "_dust_from_raw", metal.raws(), dust);
+            hammer(output, product + "_dust_from_ingot", metal.ingots(), dust);
+            packed(output, metal.ingots(), metal.block().get(), ingot, product + "_ingot");
+            if (metal.smelts()) {
+                cook(output, metal.dusts(), ingot, name, "dust");
+                cook(output, metal.raws(), ingot, name, "raw");
+                cook(output, metal.ores(), ingot, name, "ore");
+            }
         }
         crushTag(output, "rock_salt", ModOres.SALT_ORES, ModOres.SALT.get(), 2);
         packed(output, ModOres.SALT_DUSTS, ModOres.SALT_BLOCK.get(), ModOres.SALT.get(), "salt");
@@ -318,6 +336,31 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON)
                 .define('F', Items.BLAST_FURNACE)
                 .unlockedBy("has_bricks", has(ModItems.REFRACTORY_BRICKS.get()))
+                .save(output);
+
+        // The Electric Blast Furnace: copper wound on fire brick, the second grade ringed in
+        // constantan and silicon, and the controller a frame between coils and brick.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.COPPER_HEATING_COIL.get(), 2)
+                .pattern("CCC")
+                .pattern("CBC")
+                .pattern("CCC")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('B', ModItems.REFRACTORY_BRICKS.get())
+                .unlockedBy("has_bricks", has(ModItems.REFRACTORY_BRICKS.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.CONSTANTAN_HEATING_COIL.get())
+                .pattern("KSK")
+                .pattern("SCS")
+                .pattern("KSK")
+                .define('K', ModTags.Items.INGOTS_CONSTANTAN)
+                .define('S', ModTags.Items.SILICON)
+                .define('C', ModItems.COPPER_HEATING_COIL.get())
+                .unlockedBy("has_constantan", has(ModTags.Items.INGOTS_CONSTANTAN))
+                .save(output);
+        machine(output, ModItems.ELECTRIC_BLAST_FURNACE.get(), " C ", "BFB", " C ")
+                .define('C', ModItems.COPPER_HEATING_COIL.get())
+                .define('B', ModItems.REFRACTORY_BRICKS.get())
+                .unlockedBy("has_frame", hasFrame())
                 .save(output);
 
         // Generators: the frame in the middle, and around it what each one actually works on.

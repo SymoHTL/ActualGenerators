@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -36,6 +38,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
 import dev.symo.actualgenerators.machine.OverclockState;
@@ -48,6 +51,10 @@ import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -436,6 +443,46 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /**
+     * A machine that could not pay its next step asks its buffer to say when it can
+     * ({@code MachineBlockEntity.pay}); every way the buffer goes up says so, once, and only at
+     * the amount asked for. The balance table's fifth reading gates the wake through a face and
+     * a hatch; this is the buffer's own three ways up, the one the table cannot reach included.
+     */
+    @GameTest(template = EMPTY)
+    public static void aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor(GameTestHelper helper) {
+        int[] told = new int[1];
+        MachineEnergyStorage storage = new MachineEnergyStorage(10_000, 1_000, 1_000, () -> {
+        }, () -> {
+        }, () -> told[0]++);
+
+        storage.receiveEnergy(500, false);
+        helper.assertValueEqual(told[0], 0, "nobody waits, so nobody is told");
+
+        storage.wakeOnceItHolds(1_200);
+        storage.receiveEnergy(600, true);
+        helper.assertValueEqual(told[0], 0, "a simulated insert gives nothing");
+        storage.receiveEnergy(600, false);
+        helper.assertValueEqual(told[0], 0, "1,100 is short of the 1,200 it waits for");
+        storage.receiveEnergy(100, false);
+        helper.assertValueEqual(told[0], 1, "an insert that reaches it tells");
+        storage.receiveEnergy(100, false);
+        helper.assertValueEqual(told[0], 1, "once");
+
+        storage.setEnergy(0);
+        storage.wakeOnceItHolds(300);
+        storage.generate(300);
+        helper.assertValueEqual(told[0], 2, "the machine's own pull, or a hatch, tells as well");
+
+        storage.setEnergy(0);
+        storage.wakeOnceItHolds(300);
+        storage.setEnergy(299);
+        helper.assertValueEqual(told[0], 2, "a level set short of it does not tell");
+        storage.setEnergy(5_000);
+        helper.assertValueEqual(told[0], 3, "and one set past it does");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public static void facesOnlyAllowWhatTheyAreConfiguredFor(GameTestHelper helper) {
         MachineEnergyStorage storage = new MachineEnergyStorage(10_000, 100, 100, () -> {
@@ -695,11 +742,18 @@ public final class MachineFrameworkTests {
      * read at full size.
      */
     /** The same, for a machine standing in the world: opens its window and measures what it says. */
+    /**
+     * The window of what stands at {@code pos}, checked whole: its text in every language and
+     * nothing drawn over anything else. The layout test builds controllers unformed, so a
+     * formed window (the Electric Blast Furnace's upgrade row) is checked where a test has one.
+     */
     static void assertWindowFits(GameTestHelper helper, BlockPos pos, String what) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         if (helper.getBlockEntity(pos) instanceof MenuProvider provider
                 && provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu) {
-            assertLinesFit(helper, what, menu);
+            assertWindow(helper, what, menu);
+        } else {
+            helper.fail(what + ": no machine window at " + pos);
         }
     }
 
@@ -739,6 +793,7 @@ public final class MachineFrameworkTests {
                 ModBlocks.ENCHANTMENT_COMBUSTOR,
                 ModBlocks.ANNIHILATION_FURNACE,
                 ModBlocks.CRUDE_BLAST_FURNACE,
+                ModBlocks.ELECTRIC_BLAST_FURNACE,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
@@ -857,7 +912,13 @@ public final class MachineFrameworkTests {
             chrome.add(MachineLayout.SIDE_PANEL);
             width = Math.max(width, MachineLayout.SIDE_PANEL.x() + MachineLayout.SIDE_PANEL.width());
         }
-        assertNothingOverlaps(helper, name, chrome, menu.slots, width, MachineLayout.HEIGHT);
+        // A text line drawn in a box the menu also lists is one thing, not two (the Annihilation
+        // Furnace's heat line): the same box twice is dropped, a different one in the same place is not.
+        // A slot the window does not show is neither drawn nor clicked: the Electric Blast
+        // Furnace's upgrade row is the preview's while nothing stands.
+        assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
+                menu.slots.stream().filter(Slot::isActive).toList(),
+                width, MachineLayout.HEIGHT);
         assertLinesFit(helper, name, menu);
     }
 
@@ -1246,6 +1307,228 @@ public final class MachineFrameworkTests {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * Every block of ours that has a block entity, freshly placed, saves, syncs and loads back
+     * as it was ({@link Saves}). The worst case of each machine (fitted, mid-work, the most it
+     * holds) is the same check on every balance row, in {@code EnergyBalanceTests}; this one
+     * reaches what has no row (hatches, pads, injectors, banks) and a load that needs a level.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyBlockEntityOfOursComesBackFromASave(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        int checked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            BlockEntity entity = helper.getBlockEntity(spot);
+            helper.assertTrue(entity != null, entry.getId() + " has a block entity once placed");
+            // An item hatch with every slot at its limit: 1,024 a slot at netherite, past vanilla's 99.
+            MachineItemHandler slots = entity instanceof HatchBlockEntity hatch ? hatch.items() : null;
+            for (int slot = 0; slots != null && slot < slots.getSlots(); slot++) {
+                slots.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, slots.getSlotLimit(slot)));
+            }
+            Saves.survivesASave(helper, entry.getId() + (slots != null && slots.getSlots() > 0 ? " full" : ""), entity);
+            for (int slot = 0; slots != null && slot < slots.getSlots(); slot++) {
+                slots.setStackInSlot(slot, ItemStack.EMPTY);
+            }
+            helper.setBlock(spot, Blocks.AIR);
+            checked++;
+        }
+        helper.assertTrue(checked > 20, "the walk found the blocks with block entities: " + checked);
+        helper.succeed();
+    }
+
+    /**
+     * Every window of ours, every slot of its block, shift-clicked both ways the way a player
+     * does it ({@code clicked} with {@code QUICK_MOVE}, which repeats the move as vanilla does).
+     * <ul>
+     * <li>A click that changed what the block holds has told the block: its chunk is marked to
+     * be saved before the click returns. Vanilla's move shrinks the slot's own stack in place and
+     * calls {@code Slot.setChanged}, which a {@code SlotItemHandler} passes to nobody; a chunk
+     * nobody marks is not saved, and on the next load the block has the items back while the
+     * player keeps them.</li>
+     * <li>Nothing goes into a slot that refuses it. Vanilla's move merges into any slot that
+     * already holds the same item and asks {@code mayPlace} only of empty ones, so an output
+     * slot holding dust took dust from the inventory.</li>
+     * <li>No click makes or loses an item: the window's slots and the cursor hold as many of
+     * it after as before.</li>
+     * </ul>
+     */
+    @GameTest(template = EMPTY)
+    public static void everyWindowTellsItsBlockWhatAShiftClickMoved(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(at);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        int clicks = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            BlockEntity entity = helper.getBlockEntity(spot);
+            LinkPortTests.rightClick(helper, player, spot, false);
+            if (player.containerMenu != player.inventoryMenu && entity != null) {
+                String name = entry.getId().getPath();
+                windows.add(name);
+                clicks += walkWindow(helper, player, entity, chunk, registries, name, wrong);
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+
+        // A pad's window: a pad on a barrel, opened from above, the way a player opens it.
+        BlockPos padAt = spot.above();
+        helper.setBlock(spot, Blocks.BARREL);
+        LinkPortTests.placePad(helper, player, spot, Direction.UP);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        LinkPortTests.rightClick(helper, player, padAt, false);
+        helper.assertTrue(player.containerMenu instanceof LinkPortMenu,
+                "a click on the pad opened its window, not " + player.containerMenu.getClass().getSimpleName());
+        windows.add("logic_port pad");
+        clicks += walkWindow(helper, player, helper.getBlockEntity(padAt), chunk, registries, "logic_port pad", wrong);
+        helper.setBlock(padAt, Blocks.AIR);
+        helper.setBlock(spot, Blocks.AIR);
+
+        ActualGenerators.LOGGER.info("[shift-click] {} clicks in {} windows: {}", clicks, windows.size(), String.join(", ", windows));
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[shift-click] {}", line);
+        }
+        helper.assertTrue(windows.size() > 10, "the walk opened the windows: " + windows.size());
+        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + clicks + " shift-clicks in " + windows.size()
+                + " windows went wrong, every one in the log as [shift-click]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** Every slot of the block in the open window, shifted out full and in onto one; how many clicks that took. */
+    private static int walkWindow(GameTestHelper helper, ServerPlayer player, BlockEntity entity,
+                                  net.minecraft.world.level.chunk.LevelChunk chunk, HolderLookup.Provider registries,
+                                  String name, List<String> wrong) {
+        AbstractContainerMenu window = player.containerMenu;
+        int clicks = 0;
+        for (int index = 0; index < window.slots.size(); index++) {
+            Slot slot = window.getSlot(index);
+            if (slot.container == player.getInventory()) {
+                continue;
+            }
+            ItemStack kind = somethingFor(slot);
+            int most = Math.min(slot.getMaxStackSize(), 2 * kind.getMaxStackSize());
+
+            // Out: the block's slot full, the player's inventory with room for one more.
+            if (most >= 2) {
+                emptyInventory(player);
+                fillInventory(player, kind);
+                slot.set(kind.copyWithCount(most));
+                clicks++;
+                shiftClick(window, player, index, entity, chunk, registries, kind,
+                        name + " slot " + index + " out (" + kind.getHoverName().getString() + ")", wrong);
+                slot.set(ItemStack.EMPTY);
+            }
+
+            // In: one in the block's slot, a few of the same in the inventory.
+            emptyInventory(player);
+            slot.set(kind.copyWithCount(1));
+            int from = firstPlayerSlot(window, player);
+            window.getSlot(from).set(kind.copyWithCount(Math.min(4, kind.getMaxStackSize())));
+            boolean refuses = !slot.mayPlace(kind.copyWithCount(1));
+            clicks++;
+            shiftClick(window, player, from, entity, chunk, registries, kind,
+                    name + " slot " + index + " in (" + kind.getHoverName().getString() + ")", wrong);
+            if (refuses && slot.getItem().getCount() > 1) {
+                wrong.add(name + " slot " + index + " refuses " + kind.getHoverName().getString()
+                        + " and a shift-click from the inventory put " + (slot.getItem().getCount() - 1) + " in it");
+            }
+            for (Slot other : window.slots) {
+                if (other.container != player.getInventory()) {
+                    other.set(ItemStack.EMPTY);
+                }
+            }
+        }
+        emptyInventory(player);
+        window.setCarried(ItemStack.EMPTY);
+        player.closeContainer();
+        return clicks;
+    }
+
+    /** A stackable item the slot takes, or cobblestone where it takes none (then its refusal is what is checked). */
+    private static ItemStack somethingFor(Slot slot) {
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            ItemStack one = new ItemStack(entry.get());
+            if (one.getMaxStackSize() > 1 && slot.mayPlace(one)) {
+                return one;
+            }
+        }
+        for (net.minecraft.world.item.Item item : List.of(Items.RAW_IRON, Items.IRON_INGOT, Items.COAL, Items.QUARTZ,
+                Items.GLOWSTONE, Items.END_CRYSTAL)) {
+            ItemStack one = new ItemStack(item);
+            if (slot.mayPlace(one)) {
+                return one;
+            }
+        }
+        return new ItemStack(Items.COBBLESTONE);
+    }
+
+    /** One shift-click on {@code index}, then the three checks of {@link #everyWindowTellsItsBlockWhatAShiftClickMoved}. */
+    private static void shiftClick(AbstractContainerMenu window, ServerPlayer player, int index,
+                                   BlockEntity entity, net.minecraft.world.level.chunk.LevelChunk chunk,
+                                   HolderLookup.Provider registries, ItemStack kind, String what, List<String> wrong) {
+        CompoundTag before = entity.saveWithoutMetadata(registries);
+        int had = countIn(window, kind);
+        chunk.setUnsaved(false);
+        window.clicked(index, 0, ClickType.QUICK_MOVE, player);
+        boolean told = chunk.isUnsaved();
+        CompoundTag after = entity.saveWithoutMetadata(registries);
+        if (!after.equals(before) && !told) {
+            wrong.add(what + ": the block's contents changed and it was not told; the chunk would not save them");
+        }
+        int has = countIn(window, kind);
+        if (has != had) {
+            wrong.add(what + ": " + had + " before the click, " + has + " after");
+        }
+        chunk.setUnsaved(true);
+    }
+
+    private static int countIn(AbstractContainerMenu window, ItemStack kind) {
+        int count = ItemStack.isSameItemSameComponents(window.getCarried(), kind) ? window.getCarried().getCount() : 0;
+        for (Slot slot : window.slots) {
+            if (ItemStack.isSameItemSameComponents(slot.getItem(), kind)) {
+                count += slot.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    private static int firstPlayerSlot(AbstractContainerMenu window, ServerPlayer player) {
+        for (int index = 0; index < window.slots.size(); index++) {
+            if (window.getSlot(index).container == player.getInventory()
+                    && window.getSlot(index).getContainerSlot() < player.getInventory().items.size()) {
+                return index;
+            }
+        }
+        throw new GameTestAssertException("the window has no slot of the player's inventory");
+    }
+
+    private static void emptyInventory(ServerPlayer player) {
+        player.getInventory().clearContent();
+    }
+
+    /** Every slot of the inventory full of something else, but one holding one short of a stack of {@code kind}. */
+    private static void fillInventory(ServerPlayer player, ItemStack kind) {
+        var items = player.getInventory().items;
+        for (int slot = 0; slot < items.size(); slot++) {
+            items.set(slot, new ItemStack(Items.STRUCTURE_VOID, 64));
+        }
+        items.set(0, kind.copyWithCount(kind.getMaxStackSize() - 1));
     }
 
     private static String camel(String path) {

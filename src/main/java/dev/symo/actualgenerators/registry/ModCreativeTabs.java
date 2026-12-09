@@ -32,6 +32,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ANNIHILATION_FURNACE.get());
                         output.accept(ModItems.CRUDE_BLAST_FURNACE.get());
                         output.accept(ModItems.REFRACTORY_BRICKS.get());
+                        output.accept(ModItems.ELECTRIC_BLAST_FURNACE.get());
+                        output.accept(ModItems.COPPER_HEATING_COIL.get());
+                        output.accept(ModItems.CONSTANTAN_HEATING_COIL.get());
                         output.accept(ModItems.TESLA_ARRAY.get());
                         output.accept(ModItems.MACHINE_CASING.get());
                         output.accept(ModItems.POLYMER_DECKING.get());
@@ -54,6 +57,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CALCITE_DUST.get());
                         output.accept(ModItems.CALCITE_BLEND.get());
                         output.accept(ModItems.STEEL_INGOT.get());
+                        output.accept(ModItems.SILICON.get());
+                        output.accept(ModItems.CONSTANTAN_INGOT.get());
                         output.accept(ModItems.MAGNET.get());
                         output.accept(ModItems.HAMMER.get());
                         output.accept(ModItems.WRENCH.get());

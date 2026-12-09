@@ -113,7 +113,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
         int rate = baseTransferRate.getAsInt();
         this.energy = new MachineEnergyStorage(baseCapacity.getAsLong(), rate, rate,
-                this::onEnergyChanged, this::onBufferHasRoom);
+                this::onEnergyChanged, this::onBufferHasRoom, this::wake);
     }
 
     // ------------------------------------------------------------------ subclass contract
@@ -435,6 +435,25 @@ public abstract class MachineBlockEntity extends BlockEntity {
     /** Clears the idle back-off. Anything that could give the machine work calls this. */
     public void wake() {
         workCooldown = 0;
+    }
+
+    /**
+     * Pays one tick of work out of the buffer, or says it cannot. A machine that cannot pay
+     * backs off {@code idleRecheckTicks} like any idle one, and the power that makes the step
+     * payable ends that wait: the buffer is asked to wake it once it holds {@code cost}
+     * ({@link MachineEnergyStorage#wakeOnceItHolds}). Until 2026-12-09 nothing did, and a
+     * consumer given power every fifth tick worked on the tick after one fill in ten
+     * ({@code EnergyBalanceTests}, the fifth reading of every consumer row). A consumer with a
+     * fixed price a tick pays through here; one that takes whatever the buffer holds (the
+     * Crystal Charger) asks for the wake at its first FE itself.
+     */
+    protected final boolean pay(long cost) {
+        if (!energy.hasEnergy(cost)) {
+            energy.wakeOnceItHolds(cost);
+            return false;
+        }
+        energy.consume(cost);
+        return true;
     }
 
     /** Makes the next tick run an automatic transfer pass instead of waiting for the interval. */

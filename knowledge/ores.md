@@ -13,8 +13,10 @@ code and what went wrong on the way.
 ## The map
 
 - `registry/ModOres`: a `Metal` record per ore (LEAD, NICKEL, SILVER, WOLFRAMITE, BAUXITE) with
-  its ore, deepslate ore, raw lump, raw block and, where `smelts()`, dust, ingot and block;
-  its `c:` tags are methods of the record. `ROCK_SALT`, `SALT`, `SALT_BLOCK` beside them.
+  its ore, deepslate ore, raw lump, raw block, and the dust, ingot and block of its PRODUCT:
+  the metal itself for the three that `smelts`, tungsten and aluminum for wolframite and
+  bauxite (`product` is the tag's name, `productDisplay` the shown one; since 2026-12-09, with
+  the Electric Blast Furnace). Its `c:` tags are methods of the record. `ROCK_SALT`, `SALT`, `SALT_BLOCK` beside them.
   `ModOres.init()` is the first line of the mod constructor. A new metal is one line there,
   a `Deposit` and its textures; loot, tags, models, recipes and the tests follow from
   `ModOres.METALS`.
@@ -29,7 +31,9 @@ code and what went wrong on the way.
 - Recipes (`ModRecipeProvider.ores`): `cook` (smelting and blasting from dust, raw and ore),
   `crushTag` (two dust of an ore or a lump), `hammer` (one dust of a lump or an ingot),
   `packed` (nine of the TAG make our block, our block gives nine of ours). Wolframite and
-  bauxite get `packed` for the raw lump and nothing else.
+  bauxite get crushing, the hammer and `packed` like the rest and no `cook`: their ingots come
+  out of the Electric Blast Furnace only (`blast_smelting/<aluminum|tungsten>_ingot_from_<raw|dust>`,
+  heat 2 and 3, a coal dust each; `knowledge/electric-blast-furnace.md`).
 
 ## The gates
 

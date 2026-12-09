@@ -89,6 +89,10 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_MAX_HEIGHT;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_FUEL_TICKS_PER_ITEM;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_HEAT;
+    public static final ModConfigSpec.LongValue EBF_CAPACITY;
+    public static final ModConfigSpec.IntValue EBF_ENERGY_PER_ITEM_TICK_PER_HEAT;
+    public static final ModConfigSpec.IntValue EBF_COPPER_COIL_HEAT;
+    public static final ModConfigSpec.IntValue EBF_CONSTANTAN_COIL_HEAT;
 
     public static final ModConfigSpec.IntValue MULTIBLOCK_BUILD_PER_TICK;
     /** What a hatch of each grade lends the controller behind it, by tier ordinal. */
@@ -475,6 +479,27 @@ public final class ServerConfig {
                 "The heat rank this furnace fires: blast smelting recipes with a heat up to this run here.",
                 "Hotter ones wait for the Electric Blast Furnace.");
         CRUDE_FURNACE_HEAT = BUILDER.defineInRange("heat", 1, 1, 10);
+
+        BUILDER.pop();
+
+        BUILDER.push("electric_blast_furnace");
+
+        BUILDER.comment(
+                "Internal FE buffer per block of interior. The interior is the lot, so a bigger furnace",
+                "holds the same seconds of its own work.");
+        EBF_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 8_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment(
+                "FE a tick for every item in the lot and every step of the furnace's heat, before upgrades.",
+                "A hotter furnace runs a recipe faster by the ratio of the heats, so the FE an item comes",
+                "to this times the recipe's heat times its ticks, whatever the coils.");
+        EBF_ENERGY_PER_ITEM_TICK_PER_HEAT = BUILDER.defineInRange("energyPerItemTickPerHeat", 20, 1, 1_000_000);
+
+        BUILDER.comment(
+                "The heat each grade of coil gives; the furnace runs at its worst coil's. Blast smelting",
+                "recipes with a heat up to it run there. The Crude Blast Furnace fires heat 1.");
+        EBF_COPPER_COIL_HEAT = BUILDER.defineInRange("copperCoilHeat", 2, 1, 10);
+        EBF_CONSTANTAN_COIL_HEAT = BUILDER.defineInRange("constantanCoilHeat", 3, 1, 10);
 
         BUILDER.pop();
 

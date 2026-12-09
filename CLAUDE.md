@@ -146,10 +146,21 @@ on its ceiling or floor) and the `edge` reading of the same rows (with the buffe
 and a half ticks of work from its edge the machine works nine ticks in ten; a generator
 stopped on a full buffer works on the tick after something drew from it, ten draws of
 ten), `BenchStationTests` (every station of the bench world stands up
-and does its job, each at its largest size); the run itself, twice in CI:
+and does its job, each at its largest size), `ElectricBlastFurnaceTests.
+formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
+the hologram's block, its course's block taken, the other three refused) and
+`theElectricBlastFurnaceIsTheOneControllerThatTakesUpgrades` (every registered controller),
+`Saves.survivesASave` on every balance row with the machine fitted and working and
+`MachineFrameworkTests.everyBlockEntityOfOursComesBackFromASave` (every block entity of ours
+fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
+saved again the same), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
+(every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
+onto one: the block is told, a slot that refuses the item gets none, no item made or lost); the
+run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
-and none named by a class that is); outside the game,
+and none named by a class that is) and `checkStacksAreSavedOneWay` (no stack read from a save
+anywhere but `machine/OversizedStacks`); outside the game,
 `art/mockups/generate_tesla_textures.py` `check()` (tiling), `art/mockups/
 generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED) and
 `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
@@ -192,6 +203,19 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `Integer.MAX_VALUE` and reads the FRACTION past two billion (`MachineEnergyStorage.
   getEnergyStored`); Jade gets the longs (`compat/jade/MachineEnergyView`); a long travels the
   menu as four 16-bit slices. `knowledge/energy-and-balance.md`.
+- **A stack goes into a save and back out through `machine/OversizedStacks`, never
+  `ItemStack.save`/`parse`**: vanilla's codec throws on a count over 99, the update packet is
+  built from the same save, and a load that throws drops the block entity without a crash
+  (the Electric Blast Furnace's 1,575-steel lot, 2026-12-09) — gates `Saves.survivesASave` on
+  every balance row, `everyBlockEntityOfOursComesBackFromASave`, `checkStacksAreSavedOneWay`.
+  `knowledge/oversized-stacks-in-saves.md`.
+- **A window's slot over a block's items is a `menu/BlockSlot`, never a bare
+  `SlotItemHandler`**: vanilla's shift-click shrinks and grows a slot's stack in place and calls
+  `Slot.setChanged`, which a `SlotItemHandler` hands to nobody, so a partial shift-click out of
+  a machine came back after a reload while the player kept it; and its merge asks `mayPlace`
+  only of empty slots. `BlockSlot.setChanged` hands the stack back to the handler, and a slot
+  offers no room for what it refuses — gate `everyWindowTellsItsBlockWhatAShiftClickMoved`.
+  `knowledge/shift-click-into-block-slots.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
   (a walk, not "has a recipe": an item counts once a survival player can reach it from the
   ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the
@@ -328,14 +352,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Subsystem maps, one file each in `knowledge/` (what is built, how, and what shipped wrong on
   the way; kept current with the code; index `knowledge/INDEX.md`): `machine-framework`,
   `logic-ports`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
-  `crude-blast-furnace`, `corium-and-geothermal-tap`, `generators-and-machines`, `ores`,
+  `crude-blast-furnace`, `electric-blast-furnace`, `corium-and-geothermal-tap`,
+  `generators-and-machines`, `ores`,
   `windows-and-ui`, `energy-and-balance`, `gametest-traps`, `integrations`.
 
 ## Design constraints (product)
 
 - Generators must be *novel* — no coal-gen/solar clones. Flavors: environment-reactive,
   risk/reward, world-interactive (player-driven rejected). Tiers: early / mid / late / endgame
-  (Tesla Array = endgame reactor, harvests ground↔ionosphere gradient). Candidate roster in README.
+  (Tesla Array = endgame reactor, harvests ground↔ionosphere gradient). The roster is the nine
+  built (Symo, 2026-12-08), in README.
 - **Machine framework — every machine gets the same chassis** (`knowledge/machine-framework.md`):
   per-side auto input/output and redstone modes, whole-config copy/paste by tool. A face's MODE
   says what may pass; the per-kind auto flags (`SideConfig.autoPush/autoPull`) say whether the
@@ -369,7 +395,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   a wake on every extract; a machine whose work a full buffer does not stop opts out
   (`stopsOnAFullBuffer()`, the Surge Bank) — gate: the draw half of the `edge` reading of
   every generator row in `EnergyBalanceTests` (without the wake a generator worked after
-  one draw in ten and waited out `idleRecheckTicks` after the rest).
+  one draw in ten and waited out `idleRecheckTicks` after the rest). **And a consumer that
+  stopped for want of power wakes when the power for its next step arrives**: a step with a
+  price is paid through `MachineBlockEntity.pay`, which asks the buffer
+  (`wakeOnceItHolds`) to wake it once it holds that price; never a wake on every insert —
+  gate: the fill half of the same reading on every consumer row (red before it existed: one
+  fill in ten) and `MachineFrameworkTests.aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor`.
 - Logistics = **Logic Ports** (`knowledge/logic-ports.md`): wireless networks of flat pads on
   machine faces, linked by tool, carrying items, fluids, energy and a redstone level; no cable or
   pipe blocks, settled. Four requirements, none optional: insert and extract configure
@@ -464,7 +495,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `requirementAt`, `specialCasing`, `sizeStep`, `previewLabel`), and the finder, `markShell`, the
   hologram, the guide scenes and the test rigs (`gametest/MultiblockRigs`) all draw from those
   hooks. Interior volume is the batch (`workFactor()` scales buffer and hatch rate); controllers
-  refuse upgrades and the tier; their own faces move nothing. Hatches are the only doors and
+  refuse upgrades and the tier, EXCEPT the Electric Blast Furnace, which takes the four upgrade
+  items and no tier (Symo's call 3 b; gate `theElectricBlastFurnaceIsTheOneControllerThatTakesUpgrades`);
+  their own faces move nothing. Hatches are the only doors and
   HOLD what passes; the controller works from views (`HatchItemView`, `HatchFluidView`,
   `EnergyProxy`). Never polled: `revalidate` is a flag set by `shellChanged`,
   `besideShellChanged` and a chunk load; "loaded enough to look" is the structure's box, not a
@@ -498,6 +531,18 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `actualgenerators:blast_smelting` with LISTS of sized ingredients and fluids in and out plus
   `ticks` and `heat`; the furnace makes STEEL (2 iron dust + 1 calcite blend) and nothing else;
   the Hammer makes the first dust by hand.
+- **The Electric Blast Furnace is the second** (`processing/ElectricBlastFurnaceBlockEntity`,
+  `knowledge/electric-blast-furnace.md`, Symo's picks in `design/electric-blast-furnace.md`
+  section 8): one slider of three stops, stop N 2N+1 square and 2N+3 tall, casing in the bottom
+  and top course and brick and coil courses between, brick first; its heat is the WORST coil
+  (`HeatingCoilBlock`, copper 2, constantan 3, config); a recipe runs at or under the heat,
+  `ticks x recipe heat / heat` long, at `energyPerItemTickPerHeat x heat x lot` FE a tick, so an
+  item costs the same on any coil. A lot keeps the heat it started at, and a controller broken
+  before the work is done spills the CHARGE, never the products (gate
+  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`). Its upgrade slots are the window's
+  bottom row only while the box stands (`MachineMenu.upgradeSlotsShown`): an inactive slot is
+  not drawn, not clicked, not filled by a shift-click; the layout check reads active slots.
+  No fluid hatch until a recipe takes a fluid.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
   never makes new sources. The tap is a plate controller (odd, 5 to the config max on a side, a

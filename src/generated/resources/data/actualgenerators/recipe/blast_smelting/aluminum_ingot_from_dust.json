@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:blast_smelting",
+  "heat": 2,
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:dusts/aluminum"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/coal"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:aluminum_ingot"
+    }
+  ],
+  "ticks": 800
+}

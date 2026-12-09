@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -46,7 +47,8 @@ import java.util.Set;
  * is had; a block whose item is had can be put down; a recipe whose every ingredient is had
  * gives its results -- on a crafting table or in a furnace at once, in the Resonance Crusher
  * once that can be made, in the Crude Blast Furnace once the furnace, its bricks and its two
- * item hatches can. So an ingot nothing smelts, a lump no ore drops, an ore no biome holds and a
+ * item hatches can, and a hotter one in the Electric Blast Furnace once that, its casing, its
+ * bricks, an energy input hatch and the coil the heat asks for can. So an ingot nothing smelts, a lump no ore drops, an ore no biome holds and a
  * recipe that asks for a tag with nothing in it all leave something out of reach, named in the
  * failure with the recipe that would have made it and what that recipe is waiting for.
  */
@@ -164,10 +166,35 @@ public final class CraftingTests {
                     return "needs the Resonance Crusher, which cannot be had";
                 }
             } else if (type == ModRecipes.BLAST_SMELTING.get()) {
-                for (ItemLike part : List.of(ModItems.CRUDE_BLAST_FURNACE, ModItems.REFRACTORY_BRICKS,
-                        ModItems.ITEM_INPUT_HATCH, ModItems.ITEM_OUTPUT_HATCH)) {
+                int heat = recipe instanceof BlastSmeltingRecipe blast ? blast.heat() : 1;
+                List<ItemLike> parts = new ArrayList<>(List.of(ModItems.REFRACTORY_BRICKS,
+                        ModItems.ITEM_INPUT_HATCH, ModItems.ITEM_OUTPUT_HATCH));
+                String furnace;
+                if (heat <= 1) {
+                    furnace = "the Crude Blast Furnace";
+                    parts.add(ModItems.CRUDE_BLAST_FURNACE);
+                } else {
+                    // The furnace's heat is its worst coil, so every coil course of the first grade
+                    // (by config) hot enough; a build lays copper, and a better grade is swapped in.
+                    furnace = "the Electric Blast Furnace at heat " + heat;
+                    parts.addAll(List.of(ModItems.ELECTRIC_BLAST_FURNACE, ModItems.MACHINE_CASING,
+                            ModItems.ENERGY_INPUT_HATCH, ModItems.COPPER_HEATING_COIL));
+                    HeatingCoilBlock coil = null;
+                    for (HeatingCoilBlock grade : List.of(ModBlocks.COPPER_HEATING_COIL.get(),
+                            ModBlocks.CONSTANTAN_HEATING_COIL.get())) {
+                        if (grade.heat() >= heat) {
+                            coil = grade;
+                            break;
+                        }
+                    }
+                    if (coil == null) {
+                        return "needs heat " + heat + ", and no coil gives that much";
+                    }
+                    parts.add(coil);
+                }
+                for (ItemLike part : parts) {
                     if (!has(part.asItem())) {
-                        return "needs the Crude Blast Furnace, and " + BuiltInRegistries.ITEM.getKey(part.asItem())
+                        return "needs " + furnace + ", and " + BuiltInRegistries.ITEM.getKey(part.asItem())
                                 + " cannot be had";
                     }
                 }

@@ -42,9 +42,10 @@ block of salt. If he meant something else by it, that is one line to change.
 Ids are the names in lower case with underscores (`deepslate_lead_ore`, `raw_lead_block`,
 `rock_salt`, `salt`, `salt_block`). They are frozen from the day the pack world exists.
 
-Wolframite and bauxite stop at the raw lump and its block today. Their worldgen has to be in
-before the pack world; what they become is the Electric Blast Furnace's, and tungsten and
-aluminium are registered with it.
+Wolframite and bauxite stopped at the raw lump and its block until 2026-12-09. Their worldgen
+had to be in before the pack world; what they become is the Electric Blast Furnace's, and
+tungsten and aluminium were registered with it (dust, ingot and block each, the ingot from
+the furnace only; `design/electric-blast-furnace.md`).
 
 ## Where each is found
 

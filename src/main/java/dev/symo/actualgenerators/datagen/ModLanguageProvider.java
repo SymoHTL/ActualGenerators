@@ -51,6 +51,9 @@ public class ModLanguageProvider extends LanguageProvider {
         }
         add(ModBlocks.ANNIHILATION_FURNACE.get(), "Annihilation Furnace");
         add(ModBlocks.CRUDE_BLAST_FURNACE.get(), "Crude Blast Furnace");
+        add(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), "Electric Blast Furnace");
+        add(ModBlocks.COPPER_HEATING_COIL.get(), "Copper Heating Coil");
+        add(ModBlocks.CONSTANTAN_HEATING_COIL.get(), "Constantan Heating Coil");
         add(ModBlocks.REFRACTORY_BRICKS.get(), "Refractory Bricks");
         add(ModBlocks.TESLA_ARRAY.get(), "Tesla Array");
         add(ModBlocks.POLYMER_DECKING.get(), "Polymer Decking");
@@ -84,6 +87,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.CALCITE_DUST.get(), "Calcite Dust");
         add(ModItems.CALCITE_BLEND.get(), "Calcite Blend");
         add(ModItems.STEEL_INGOT.get(), "Steel Ingot");
+        add(ModItems.SILICON.get(), "Silicon");
+        add(ModItems.CONSTANTAN_INGOT.get(), "Constantan Ingot");
         add(ModItems.MAGNET.get(), "Magnet");
         add(ModItems.HAMMER.get(), "Hammer");
         add(ModItems.WRENCH.get(), "Wrench");
@@ -95,11 +100,10 @@ public class ModLanguageProvider extends LanguageProvider {
             add(metal.deepslateOre().get(), "Deepslate " + name + " Ore");
             add(metal.raw().get(), "Raw " + name);
             add(metal.rawBlock().get(), "Block of Raw " + name);
-            if (metal.smelts()) {
-                add(metal.dust().get(), name + " Dust");
-                add(metal.ingot().get(), name + " Ingot");
-                add(metal.block().get(), "Block of " + name);
-            }
+            String product = metal.productDisplay();
+            add(metal.dust().get(), product + " Dust");
+            add(metal.ingot().get(), product + " Ingot");
+            add(metal.block().get(), "Block of " + product);
         }
         add(ModOres.ROCK_SALT.get(), "Rock Salt");
         add(ModOres.SALT.get(), "Salt");
@@ -198,6 +202,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.size", "size %s");
         add("gui.actualgenerators.multiblock.batch", "Batch %s");
         add("gui.actualgenerators.blast.fire.lit", "Fire lit");
+        add("gui.actualgenerators.ebf.heat", "Heat %s");
+        add("gui.actualgenerators.ebf.size", "stop %s");
+        add("gui.actualgenerators.ebf.preview.label", "Stop %s \u00b7 %s \u00b7 %s inside");
         add("gui.actualgenerators.blast.fire.out", "No fire");
         add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
         add("gui.actualgenerators.blast.draft", "Draft %s%%");
@@ -275,6 +282,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.seed.mode.with_signal", "on a redstone signal");
         add("gui.actualgenerators.tesla.seed.mode.hint", "Left click steps, right goes back");
         add("jade.actualgenerators.efficiency", "Efficiency %s%% (heat %s%%)");
+        add("jade.actualgenerators.coil_heat", "Heat %s");
         add("gui.actualgenerators.upgrade.installed", "Installed: %s / %s");
         add("gui.actualgenerators.upgrade.next", "→ %s");
         add("gui.actualgenerators.upgrade.maxed", "(max)");

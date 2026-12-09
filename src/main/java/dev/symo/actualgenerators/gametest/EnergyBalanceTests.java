@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -40,6 +41,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -108,7 +110,8 @@ import java.util.function.Supplier;
  * and a fifth time AT the edge of its buffer ({@link Edge}), and each logs an {@code edge} row:
  * held a tick and a half of work from the edge with its door open it must work nine ticks in
  * ten, and a generator stopped on a full buffer must work on the tick after something drew
- * from it through its door.
+ * from it through its door, a consumer stopped on an empty one on the tick after something
+ * put power in.
  *
  * <p>The assertions are only that a machine still makes or still spends power, and that what it
  * makes arrives. The numbers themselves are for reading: asserting on them would mean editing
@@ -151,7 +154,7 @@ public final class EnergyBalanceTests {
      */
     private static final int TIGHT = 60;
 
-    /** Draws the fifth reading makes on a full buffer, and the ticks from one to the next. */
+    /** Draws (a generator) or fills (a consumer) the fifth reading makes at the edge, and the ticks between. */
     private static final int DRAINS = 10;
     private static final int DRAIN_EVERY = 5;
 
@@ -680,10 +683,10 @@ public final class EnergyBalanceTests {
      * switch off ({@link Edge}). The fourth holds the buffer a tick and a half of work from its
      * ceiling (from its floor, for a consumer) with the door still open, and the machine must
      * have worked on nine ticks in ten: that is the pass coming forward, at any buffer size a
-     * config may give. The fifth, generators only, closes the door, fills the buffer, and takes
-     * two ticks of work out of it through the capability a pipe sees, ten times: the machine,
-     * stopped on the full buffer and backed off, must have worked on the very next tick, every
-     * time.
+     * config may give. The fifth closes the door, puts the buffer on its edge (full for a
+     * generator, empty for a consumer), and takes two ticks of work out of it (or puts them in)
+     * through the capability a pipe sees, ten times: the machine, stopped on its edge and backed
+     * off, must have worked on the very next tick, every time.
      *
      * @param outlet where the third reading's power goes, required: a per-tick row without one is
      *               a row whose FE/t nobody ever saw leave the machine
@@ -730,6 +733,8 @@ public final class EnergyBalanceTests {
                     row(name, "max", meter.fitted, machine.get(), meter.dutyPercent(), note.apply(meter.fitted));
                     unclipped(helper, name, "max", meter);
                     check(helper, name, expect, meter.bare, meter.fitted);
+                    // Fitted and mid-work is the most a machine ever holds: its lot, its charge, its buffer.
+                    Saves.survivesASave(helper, name + " fitted, working", machine.get());
                     // The third reading: a fresh fitted machine, its own transfer switched on.
                     start(machine, reset, true);
                     outlet.open().accept(machine.get());
@@ -778,28 +783,37 @@ public final class EnergyBalanceTests {
                                 name, edge.busy, tight, edge.slack(), pull ? "floor" : "ceiling", way,
                                 PipeBenchmark.HELD * 100));
                     }
-                    if (edge.drains()) {
-                        // The fifth reading: nothing leaves by the machine's own hand any more.
+                    if (edge.nudges()) {
+                        // The fifth reading: nothing moves by the machine's own hand any more, and
+                        // the buffer stands on the edge it stops on.
                         outlet.close().accept(fitted);
-                        fitted.energyStorage().setEnergy(fitted.energyStorage().capacity());
+                        fitted.energyStorage().setEnergy(pull ? 0 : fitted.energyStorage().capacity());
                     }
                 })
-                .thenExecuteFor(pull ? 1 : Edge.DRAIN_TICKS, () -> {
+                .thenExecuteFor(Edge.DRAIN_TICKS, () -> {
                     upkeep.run();
-                    if (edge.drains()) {
-                        edge.drain(machine.get(), outlet.door());
+                    if (edge.nudges()) {
+                        edge.nudge(machine.get(), outlet.door());
                     }
                 })
                 .thenExecute(() -> {
                     note(name, "edge", edge.row(tight));
-                    if (!edge.drains()) {
+                    if (!edge.nudges()) {
                         return;
                     }
                     helper.assertTrue(edge.stood == DRAINS && edge.gave == DRAINS, String.format(Locale.ROOT,
-                            "%s fitted: the fifth reading read nothing. Of %d draws, %d found the machine stopped on a "
-                                    + "full buffer and %d got power through its door",
-                            name, DRAINS, edge.stood, edge.gave));
-                    helper.assertTrue(edge.resumed == DRAINS, String.format(Locale.ROOT,
+                            "%s fitted: the fifth reading read nothing. Of %d %s, %d found the machine stopped on %s "
+                                    + "buffer and %d %s through its door",
+                            name, DRAINS, pull ? "fills" : "draws", edge.stood, pull ? "an empty" : "a full",
+                            edge.gave, pull ? "put power in" : "got power"));
+                    helper.assertTrue(edge.resumed == DRAINS, pull
+                            ? String.format(Locale.ROOT,
+                            "%s fitted stood stopped on an empty buffer, %,d FE was put in through its door, and it "
+                                    + "worked on the next tick after %d of %d fills: power arriving no longer wakes "
+                                    + "a machine that stopped for want of it (MachineBlockEntity.pay), it waits out "
+                                    + "idleRecheckTicks = %d",
+                            name, edge.want(), edge.resumed, DRAINS, ServerConfig.idleRecheckTicks())
+                            : String.format(Locale.ROOT,
                             "%s fitted stood stopped on a full buffer, %,d FE was drawn out of it through its door, "
                                     + "and it worked on the next tick after %d of %d draws: room made in a full "
                                     + "buffer no longer wakes the machine (MachineBlockEntity.onBufferHasRoom), it "
@@ -818,7 +832,7 @@ public final class EnergyBalanceTests {
      * interval is where they earn their keep. These two put every row AT the edge themselves.
      */
     private static final class Edge {
-        /** Calls of the fifth reading: two for the machine to stop, then a draw every {@link #DRAIN_EVERY}. */
+        /** Calls of the fifth reading: two for the machine to stop, then a nudge every {@link #DRAIN_EVERY}. */
         static final int DRAIN_TICKS = 2 + DRAINS * DRAIN_EVERY;
 
         private final boolean pull;
@@ -844,14 +858,18 @@ public final class EnergyBalanceTests {
             return step + step / 2;
         }
 
-        /** What one draw of the fifth reading asks for: two ticks, so that a tick's work fits whole. */
+        /** What one draw or fill of the fifth reading asks for: two ticks, so that a tick's work fits whole. */
         int want() {
             return (int) Math.min(Integer.MAX_VALUE, 2 * step);
         }
 
-        /** The fifth reading is a generator's, and only where a stopped machine waits longer than a draw. */
-        boolean drains() {
-            return !pull && ServerConfig.idleRecheckTicks() > DRAIN_EVERY;
+        /**
+         * The fifth reading is read only where a stopped machine waits longer than the ticks
+         * between two nudges, and for a consumer only where a tick of work fits through its door
+         * in one call (the same condition as the fourth).
+         */
+        boolean nudges() {
+            return ServerConfig.idleRecheckTicks() > DRAIN_EVERY && (!pull || read);
         }
 
         /**
@@ -879,26 +897,29 @@ public final class EnergyBalanceTests {
         }
 
         /**
-         * One tick of the fifth reading. On a draw's tick: the machine must be standing stopped
-         * on a full buffer, and the draw goes through {@code door}, the capability a pipe at
-         * that face is handed. On the tick after: it worked or it did not, and the buffer is
-         * filled again so that it stops again before the next draw.
+         * One tick of the fifth reading. On a nudge's tick: the machine must be standing stopped
+         * on its edge (a generator on a full buffer, a consumer on an empty one), and the nudge
+         * goes through {@code door}, the capability a pipe at that face is handed: two ticks of
+         * work drawn out, or put in. On the tick after: it worked or it did not, and the buffer
+         * is put back on its edge so that it stops again before the next nudge.
          */
-        void drain(MachineBlockEntity machine, Supplier<IEnergyStorage> door) {
+        void nudge(MachineBlockEntity machine, Supplier<IEnergyStorage> door) {
             MachineEnergyStorage buffer = machine.energyStorage();
             if (waiting) {
                 waiting = false;
                 if (machine.isWorking()) {
                     resumed++;
                 }
-                buffer.setEnergy(buffer.capacity());
+                buffer.setEnergy(pull ? 0 : buffer.capacity());
             } else if (calls >= 2 && (calls - 2) % DRAIN_EVERY == 0 && drawn < DRAINS) {
                 drawn++;
-                if (buffer.isFull() && !machine.isWorking()) {
+                boolean onEdge = pull ? buffer.stored() < step : buffer.isFull();
+                if (onEdge && !machine.isWorking()) {
                     stood++;
                 }
                 IEnergyStorage pipe = door.get();
-                if (pipe != null && pipe.extractEnergy(want(), false) > 0) {
+                int moved = pipe == null ? 0 : pull ? pipe.receiveEnergy(want(), false) : pipe.extractEnergy(want(), false);
+                if (moved > 0) {
                     gave++;
                 }
                 waiting = true;
@@ -912,15 +933,16 @@ public final class EnergyBalanceTests {
                     busy, tight, slack(), pull ? "floor" : "ceiling")
                     : "tight NOT READ, the door is narrower than the work";
             String fifth;
-            if (pull) {
-                fifth = "no draw, a consumer does not stop on a full buffer";
-            } else if (!drains()) {
-                fifth = "draw NOT READ, idleRecheckTicks " + ServerConfig.idleRecheckTicks()
-                        + " is no longer than the " + DRAIN_EVERY + " ticks between draws";
+            String nudge = pull ? "fill" : "draw";
+            if (ServerConfig.idleRecheckTicks() <= DRAIN_EVERY) {
+                fifth = nudge + " NOT READ, idleRecheckTicks " + ServerConfig.idleRecheckTicks()
+                        + " is no longer than the " + DRAIN_EVERY + " ticks between " + nudge + "s";
+            } else if (!nudges()) {
+                fifth = "fill NOT READ, the door is narrower than the work";
             } else {
                 fifth = String.format(Locale.ROOT,
-                        "worked on the next tick after %d of %d draws of %,d FE out of the full buffer",
-                        resumed, DRAINS, want());
+                        "worked on the next tick after %d of %d %ss of %,d FE %s",
+                        resumed, DRAINS, nudge, want(), pull ? "into the empty buffer" : "out of the full buffer");
             }
             return fourth + "; " + fifth;
         }
@@ -1211,7 +1233,46 @@ public final class EnergyBalanceTests {
                             "%.3f steel/s (%d in %d ticks, batch 2, 300 ticks an operation with the draft)",
                             made[0] * 20.0 / tallRun, made[0], tallRun));
                     helper.assertTrue(made[0] > 0, "the tallest furnace still makes steel");
+                    Saves.survivesASave(helper, "crude_blast_furnace 3x4x3, working",
+                            at(helper, controller, CrudeBlastFurnaceBlockEntity.class));
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * The Electric Blast Furnace at its smallest on copper coils, steel: bare, then with every
+     * upgrade it takes. Its energy input hatch in the back wall pulls from a store behind it for
+     * the third reading, the first multiblock that is a consumer.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 1200)
+    public static void electricBlastFurnaceRate(GameTestHelper helper) {
+        electricBlastFurnaceRow(helper, "electric_blast_furnace", ElectricBlastFurnaceBlockEntity.MIN_STOP,
+                ModBlocks.COPPER_HEATING_COIL.get());
+    }
+
+    /** The same at its largest on constantan coils: the most FE a tick anything of ours spends. */
+    @GameTest(template = ARENA, timeoutTicks = 1200)
+    public static void electricBlastFurnaceLargestRate(GameTestHelper helper) {
+        electricBlastFurnaceRow(helper, "ebf_largest_constantan", ElectricBlastFurnaceBlockEntity.MAX_STOP,
+                ModBlocks.CONSTANTAN_HEATING_COIL.get());
+    }
+
+    private static void electricBlastFurnaceRow(GameTestHelper helper, String name, int stop,
+                                                net.minecraft.world.level.block.Block coil) {
+        Rig rig = electricBlastFurnace(helper, CORNER, stop, coil);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, ElectricBlastFurnaceBlockEntity.side(stop));
+        Supplier<ElectricBlastFurnaceBlockEntity> furnace = () -> at(helper, controller, ElectricBlastFurnaceBlockEntity.class);
+        Outlet outlet = pastHatch(helper, MultiblockRigs.furnacePower(CORNER, stop), Direction.SOUTH);
+        measure(helper, helper.startSequence().thenExecute(rig.surround()),
+                name, WINDOW, furnace, rig.place(), rig.upkeep(),
+                rate -> {
+                    ElectricBlastFurnaceBlockEntity box = furnace.get();
+                    // Steel, 400 ticks at heat 1: the recipe's own numbers, through the furnace's one sum.
+                    int ticks = box.ticksForOperation(box.lotTicksFor(400, 1));
+                    return "stop " + box.stop() + ", " + BuiltInRegistries.BLOCK.getKey(coil).getPath() + " at heat "
+                            + box.heat() + ", steel, " + perItem(rate, box.maxBatch(), ticks);
+                },
+                Expect.SPENDS, outlet)
                 .thenSucceed();
     }
 
@@ -1237,6 +1298,42 @@ public final class EnergyBalanceTests {
 
     private static final Runnable NOTHING = () -> {
     };
+
+    /**
+     * The Electric Blast Furnace at a stop from {@code corner}, every coil course of {@code coil}:
+     * a netherite item input hatch in the west wall kept two thirds iron dust and a third calcite
+     * blend, a netherite output hatch in the east wall emptied, an energy input hatch in the back.
+     * Placing puts the controller and the hatches down fresh.
+     */
+    static Rig electricBlastFurnace(GameTestHelper helper, BlockPos corner, int stop,
+                                    net.minecraft.world.level.block.Block coil) {
+        BlockPos controller = MultiblockRigs.controllerPos(corner, ElectricBlastFurnaceBlockEntity.side(stop));
+        BlockPos inlet = MultiblockRigs.furnaceInlet(corner, stop);
+        BlockPos outlet = MultiblockRigs.furnaceOutlet(corner, stop);
+        BlockPos power = MultiblockRigs.furnacePower(corner, stop);
+        return new Rig(() -> at(helper, controller, ElectricBlastFurnaceBlockEntity.class), NOTHING,
+                () -> {
+                    for (BlockPos pos : List.of(controller, inlet, outlet, power)) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    MultiblockRigs.buildElectricFurnace(helper, corner, stop, coil, pos -> true);
+                    helper.setBlock(inlet, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(outlet, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(power, ModBlocks.ENERGY_INPUT_HATCH.get());
+                },
+                () -> {
+                    IItemHandler charge = at(helper, inlet, HatchBlockEntity.class).items();
+                    int dust = charge.getSlots() * 2 / 3;
+                    for (int slot = 0; slot < charge.getSlots(); slot++) {
+                        net.minecraft.world.item.Item item = slot < dust ? ModItems.IRON_DUST.get() : ModItems.CALCITE_BLEND.get();
+                        int room = charge.getSlotLimit(slot) - charge.getStackInSlot(slot).getCount();
+                        if (room > 0) {
+                            charge.insertItem(slot, new ItemStack(item, room), false);
+                        }
+                    }
+                    empty(at(helper, outlet, HatchBlockEntity.class).items());
+                });
+    }
 
     static Rig corrosionCell(GameTestHelper helper, BlockPos at) {
         Supplier<CorrosionCellBlockEntity> cell = () -> at(helper, at, CorrosionCellBlockEntity.class);

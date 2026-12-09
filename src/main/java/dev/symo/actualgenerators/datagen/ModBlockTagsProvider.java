@@ -39,6 +39,8 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                 Blocks.END_ROD,
                 Blocks.OCHRE_FROGLIGHT, Blocks.VERDANT_FROGLIGHT, Blocks.PEARLESCENT_FROGLIGHT);
 
+        tag(ModTags.Blocks.HEATING_COILS).add(ModBlocks.COPPER_HEATING_COIL.get(), ModBlocks.CONSTANTAN_HEATING_COIL.get());
+
         tag(ModTags.Blocks.TESLA_CORE).add(
                 Blocks.COPPER_BLOCK, Blocks.EXPOSED_COPPER, Blocks.WEATHERED_COPPER, Blocks.OXIDIZED_COPPER,
                 Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_EXPOSED_COPPER, Blocks.WAXED_WEATHERED_COPPER,
@@ -81,11 +83,9 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
             tag(metal.rawStorageBlocks()).add(metal.rawBlock().get());
             tag(Tags.Blocks.STORAGE_BLOCKS).addTag(metal.rawStorageBlocks());
             pick(metal.pick(), ore, deepslateOre, metal.rawBlock().get());
-            if (metal.smelts()) {
-                tag(metal.storageBlocks()).add(metal.block().get());
-                tag(Tags.Blocks.STORAGE_BLOCKS).addTag(metal.storageBlocks());
-                pick(metal.pick(), metal.block().get());
-            }
+            tag(metal.storageBlocks()).add(metal.block().get());
+            tag(Tags.Blocks.STORAGE_BLOCKS).addTag(metal.storageBlocks());
+            pick(metal.pick(), metal.block().get());
         }
         tag(ModOres.SALT_ORE_BLOCKS).add(ModOres.ROCK_SALT.get());
         tag(Tags.Blocks.ORES).addTag(ModOres.SALT_ORE_BLOCKS);

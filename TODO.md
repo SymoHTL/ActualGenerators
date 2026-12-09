@@ -24,6 +24,11 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
        a pad's filter and upgrades, `knowledge/pad-breaking-and-drops.md`), five thin ones
        got a test of their own;
      - the gametests on a server with none of JEI, Jade, GuideME and spark (`-Pbare`).
+   - Fixed 2026-12-09, found by reading, not yet seen in a client: a shift-click that moved
+     PART of a stack out of any window of ours (machine, hatch, a pad's range slot) or onto a
+     stack already in it never told the block, so after a reload the block had the items
+     back; and a shift-click topped up slots that refuse the item, result slots among them
+     (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
    - NOT RUN against the pads: Flux Networks, FTB Chunks, Storage Drawers, LaserIO, Just Dire
      Things (not on Modrinth, so a jar by hand), Industrial Foregoing, Modern Industrialization,
      Oritech, Apothic Spawners; taking goods OUT of an AE2 or Refined Storage network through a
@@ -55,11 +60,28 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
      not load on the gametest server).
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.
+   - Electric Blast Furnace: his calls 2026-12-09 ("EBF: 1 A, 2 2, 3 b, 4 Electric Blast
+     Furnace, 5 c, 6 ok, 7 ok, 8 a"); built the same day, green locally, not yet committed,
+     not yet seen in a client (`design/electric-blast-furnace.md` section 8,
+     `knowledge/electric-blast-furnace.md`). Defaults taken there for him to overrule: no
+     fluid hatch until a recipe has a fluid; the coil names "Copper / Constantan Heating
+     Coil"; a build lays copper coils only.
+     Built the same day, not yet seen in a client: the furnace in JEI's blast-smelting
+     catalysts (the category's heat line was there), the guide page and its three scenes,
+     Jade's heat line. Open: silicon, aluminium and tungsten have no use past the second
+     coil until the re-gating.
+     Fixed the same day, before any client: a lot over 99 (1,575 steel at stop 3 fitted)
+     could not be saved or sent to a player. Every stack now goes through
+     `machine/OversizedStacks`, and every machine is saved, synced and loaded mid-work in the
+     gametests (`knowledge/oversized-stacks-in-saves.md`).
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
-   textures before release"); the README roster matching what is built (the three unbuilt
-   generators come off it: "the ones currenlly built are the one we will have"); block ids and
-   save formats frozen from the day the pack world is created.
+   textures before release"); block ids and save formats frozen from the day the pack world
+   is created; the README read through once more after the Refinery and the Reactor.
+   - Done 2026-12-09: the README's status and roster match what is built (the three unbuilt
+     generators came off: "the ones currenlly built are the one we will have"). The Field
+     Projector, a machine and not built, is still in its machine list without "Built."; left
+     there until he says whether it goes.
    - The numbers he asked for ("can we get number for pipez and by Almana21 Logistics
      Network", "pipe benchmark we need"): measured 2026-12-08, `knowledge/pipe-benchmark.md`.
    - The test world he asked for ("can you actually programatically build me a test world? so
@@ -69,16 +91,18 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
      the numbers in `knowledge/bench-world.md`): 15 rows of 16 ok, the even split INVALID
      (the window was not in front); its server time read 4.2 ms against about 1.0 for the
      other spreads, which a valid row has to confirm before anything is changed.
-   - Open, his call, found 2026-12-09: **a dev client among the pack's mods crashes the
-     first time it reaches the title screen** (`runClient -Pcompat` at launch, the bench
+   - Fixed 2026-12-09, untested in game: **a dev client among the pack's mods crashed the
+     first time it reached the title screen** (`runClient -Pcompat` at launch, the bench
      client on Save and Quit, after the save). Jade checks every plugin setting for a
      translation in a dev run only (`CommonProxy.isDevEnv()`) and Pipez 1.2.31 has none
      for `config.jade.plugin_pipez.pipe`. Never in a released pack; nothing of ours is in it.
-   - Open, not built (the bounds are in `knowledge/energy-and-balance.md`): a machine that
-     SPENDS and stopped on an empty buffer is not woken by power arriving (the charger
-     fitted loses about 2 % at the worst, by arithmetic); a generator stopped on a full
-     buffer beside a neighbour that took nothing asks that neighbour again only at its
-     interval pass, up to ten ticks late.
+     Those two runs now get a resource pack from `src/devrun/resources` that names it
+     (`bench/DevPackFixes`; nothing of it is in the jar). The click list has the check.
+   - Built 2026-12-09: a machine that SPENDS and stopped on an empty buffer is woken by the
+     power for its next step arriving (`knowledge/energy-and-balance.md`; the charger and
+     the largest furnace fitted lost about 2 % at the worst before). Open, not built: a
+     generator stopped on a full buffer beside a neighbour that took nothing asks that
+     neighbour again only at its interval pass, up to ten ticks late.
    - Open: no balance row counts the ITEMS or FLUID a machine hands on by its own pass (the
      energy reading exists since 2026-12-08; CLAUDE.md lists the gap as a HAZARD).
 5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
@@ -121,22 +145,57 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
+- Shift-clicks (fixed 2026-12-09). Fill the inventory but for a few spaces, shift-click a
+  Resonance Crusher's input out, and shift-click a second Link Range Upgrade onto a pad that
+  holds one. Save and quit, load again: the crusher holds only what stayed in it, the pad
+  holds both upgrades. Shift-click dust from the inventory onto the crusher's result slot
+  holding the same dust: nothing goes in.
+- The Electric Blast Furnace (built 2026-12-09). Wanted back: what looked wrong, and the
+  window at each step.
+  - Craft a Copper Heating Coil (eight copper round a Refractory Bricks, two a craft) and the
+    furnace (a Machine Frame, two coils, two bricks). Place it, open it: three lines, the
+    preview row, the Build tab; no upgrade slots while nothing stands.
+  - Slider at stop 1, casings, bricks and coils in the inventory, Build: it lays casing
+    below, brick, coil, brick, casing on top, round the controller, from the ground up.
+  - Standing: the window shows "Heat 2", the box, the batch 3, the four upgrade slots and the
+    ramp in the bottom row; shift-click an upgrade in. The hologram off and on again shows the
+    coils green where they stand.
+  - An energy input hatch and item input and output hatches into the casing courses (a fluid
+    hatch should be refused, red in the hologram). Feed FE, 2 iron dust + 1 Calcite Blend:
+    steel in 200 ticks at 40 FE a tick. The controller's front turns to its hot look when
+    the box forms (it does not change while it works, as the crude furnace's does not).
+  - Silicon (quartz + 2 coal dust) and constantan (copper + nickel ingot) on copper coils;
+    four constantan, four silicon round a copper coil make a Constantan Heating Coil; swap
+    every coil for it: "Heat 3", tungsten from raw wolframite + coal dust starts.
+  - Resize from the tab to stop 2 and 3: the plan's counts, the old cap comes down, the bigger
+    box goes up, the constantan coils that stood stay.
+  - The textures of the two coils, the front (cold and lit), silicon, constantan, the
+    tungsten and aluminium dust, ingots and blocks (mockups, for his redraw; aluminium dust
+    sits close to iron and silver, silicon shares tungsten's blue-grey).
+  - JEI: the furnace among the blast-smelting catalysts, a tungsten recipe saying heat 3;
+    the guide's Electric Blast Furnace page and its three scenes; Jade looking at the
+    standing controller: a "Heat 3" line.
+  - Stop 3 with every upgrade in, mid-lot: save and quit, load the world again. The lot, its
+    progress and the hatches' contents are as they were, and nothing was logged as dropped.
 - The bench world (first run 2026-12-09: the tour went through and wrote 15 rows of 16;
   whether everything below LOOKED right is not yet reported). `./gradlew runClient -Pbench`,
   the window left in front and nothing touched for eight to nine minutes:
   - The client goes from the title screen into a new flat level by itself (noon, no mobs).
-  - About five seconds after landing chat says "bench: 16 measurements at 11 stops. Hands
+  - About five seconds after landing chat says "bench: 17 measurements at 12 stops. Hands
     off the mouse and keyboard until it says it is over." and the player is flown to eleven
     stops and held still at each (the rows go to the log and the file, not to chat).
     Expected at the stops: an empty plain; a hall of barrels with pads (five times,
     the fifth with a Linking Tool in the hand and the network drawn); tanks and batteries
     on pads; the largest Annihilation Furnace burning; the tallest Crude Blast Furnace; the
+    largest Electric Blast Furnace on constantan coils (new since the first run); the
     15x15 Geothermal Tap; the size 5 Tesla Array, first under a clear sky, then with its
     storm cloud, rain and bolts over it; a hall of every machine running; a controller with
     its largest build hologram; the Pipez hall; the Logistics Network hall.
-  - At the end chat reads `[bench] run over: rows=16 ok=… invalid=… not_run=… file=…`.
+  - At the end chat reads `[bench] run over: rows=17 ok=… invalid=… not_run=… file=…`.
     Wanted back: that line; the rows are in `run/bench-client/bench/world-<stamp>.txt`.
   - Afterwards the player is free; `/bench go <stop>`, `/bench run <stop>`, `/bench tour`.
+  - Leaving by Save and Quit reaches the title screen without a crash (the dev-run names
+    pack, 2026-12-09); `runClient -Pcompat` reaches its title screen at launch and stays up.
   - Seen in that run: the level is made from the title screen, the flight, a row going
     INVALID when the window loses focus (the even split's). Wanted: `/bench run pads_items`
     once more with the window in front, and what the stops looked like.

@@ -30,6 +30,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -111,6 +112,7 @@ public final class BenchStations {
                 new PadsFluidEnergy(),
                 new Furnace(),
                 new BlastFurnace(),
+                new ElectricFurnace(),
                 new Tap(),
                 new Array(),
                 new MachineHall(),
@@ -551,6 +553,16 @@ public final class BenchStations {
     private static final class Empty extends Station {
         Empty() {
             super("empty", "flat");
+        }
+
+        /**
+         * The first stop of the tour, so the JIT and the chunk cache are still cold when it
+         * lands: the first run read 1.00 ms here and 0.74 to 0.82 at the quiet stops after it.
+         * Half a minute of settling makes the floor a floor.
+         */
+        @Override
+        public int settleTicks() {
+            return 600;
         }
 
         @Override
@@ -1063,6 +1075,71 @@ public final class BenchStations {
                 return size;
             }
             return worked > 0 ? null : "it never worked";
+        }
+    }
+
+    /**
+     * The Electric Blast Furnace at its largest stop on constantan coils with every upgrade in,
+     * charged and emptied every tick, its buffer held at half: the most FE a tick of anything
+     * of ours, smelting 1,575 steel a lot.
+     */
+    private static final class ElectricFurnace extends Station {
+        private final EnergyBalanceTests.Meter meter = new EnergyBalanceTests.Meter();
+        private @Nullable EnergyBalanceTests.Rig rig;
+
+        ElectricFurnace() {
+            super("electric_blast_furnace", "smelting");
+        }
+
+        @Override
+        public Vec3i claim() {
+            int across = ElectricBlastFurnaceBlockEntity.side(ElectricBlastFurnaceBlockEntity.MAX_STOP);
+            return new Vec3i(across + 4, ElectricBlastFurnaceBlockEntity.tall(ElectricBlastFurnaceBlockEntity.MAX_STOP) + 2,
+                    across + 4);
+        }
+
+        @Override
+        void raise(GameTestHelper helper) {
+            rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, ElectricBlastFurnaceBlockEntity.MAX_STOP,
+                    ModBlocks.CONSTANTAN_HEATING_COIL.get());
+            rig.surround().run();
+            EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+        }
+
+        private ElectricBlastFurnaceBlockEntity furnace() {
+            return (ElectricBlastFurnaceBlockEntity) java.util.Objects.requireNonNull(rig).machine().get();
+        }
+
+        @Override
+        void opened() {
+            meter.reset();
+        }
+
+        @Override
+        void tick() {
+            EnergyBalanceTests.run(furnace(), java.util.Objects.requireNonNull(rig).upkeep(), meter);
+        }
+
+        @Override
+        String report() {
+            return String.format(Locale.ROOT, "%,.0f FE/t, a lot of %d, busy %d %%",
+                    -meter.perTick(), furnace().maxBatch(), meter.dutyPercent());
+        }
+
+        @Override
+        @Nullable String fault() {
+            ElectricBlastFurnaceBlockEntity furnace = furnace();
+            if (!furnace.isFormed()) {
+                return "the furnace is not formed";
+            }
+            if (furnace.stop() != ElectricBlastFurnaceBlockEntity.MAX_STOP) {
+                return "its stop is " + furnace.stop() + ", the largest is " + ElectricBlastFurnaceBlockEntity.MAX_STOP;
+            }
+            String clipped = meter.clipped();
+            if (clipped != null) {
+                return clipped;
+            }
+            return meter.perTick() < 0 ? null : "it spent no power";
         }
     }
 

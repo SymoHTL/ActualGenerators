@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Direction;
@@ -36,6 +37,8 @@ import java.util.concurrent.CompletableFuture;
 public class ModGuideStructureProvider implements DataProvider {
     public static final String ANNIHILATION_FURNACE = "annihilation_furnace";
     public static final String CRUDE_BLAST_FURNACE = "crude_blast_furnace";
+    /** One per stop: {@code electric_blast_furnace_1} to {@code _3}. */
+    public static final String ELECTRIC_BLAST_FURNACE = "electric_blast_furnace_";
     public static final String GEOTHERMAL_TAP = "geothermal_tap";
     public static final String TESLA_ARRAY = "tesla_array";
 
@@ -51,6 +54,9 @@ public class ModGuideStructureProvider implements DataProvider {
         return CompletableFuture.runAsync(() -> {
             write(output, ANNIHILATION_FURNACE, furnace());
             write(output, CRUDE_BLAST_FURNACE, crude());
+            for (int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP; stop <= ElectricBlastFurnaceBlockEntity.MAX_STOP; stop++) {
+                write(output, ELECTRIC_BLAST_FURNACE + stop, electric(stop));
+            }
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
         });
@@ -72,6 +78,39 @@ public class ModGuideStructureProvider implements DataProvider {
         box.put(0, 1, 1, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
         box.put(2, 1, 1, formed(ModBlocks.ITEM_OUTPUT_HATCH.get()));
         box.put(1, 1, 2, formed(ModBlocks.REDSTONE_HATCH.get()));
+        return box;
+    }
+
+    /**
+     * The Electric Blast Furnace at a stop: casing below and above, brick and coil courses
+     * between (brick first), the controller in the front of the bottom course, an item hatch in
+     * each side wall and an energy hatch behind. Copper coils at the first two stops and
+     * constantan at the third, so the page shows both grades.
+     */
+    private static Structure electric(int stop) {
+        int across = ElectricBlastFurnaceBlockEntity.side(stop);
+        int tall = ElectricBlastFurnaceBlockEntity.tall(stop);
+        Block coil = stop == ElectricBlastFurnaceBlockEntity.MAX_STOP
+                ? ModBlocks.CONSTANTAN_HEATING_COIL.get() : ModBlocks.COPPER_HEATING_COIL.get();
+        Structure box = new Structure(across, tall, across);
+        for (int x = 0; x < across; x++) {
+            for (int y = 0; y < tall; y++) {
+                for (int z = 0; z < across; z++) {
+                    boolean cap = y == 0 || y == tall - 1;
+                    if (!cap && x != 0 && z != 0 && x != across - 1 && z != across - 1) {
+                        continue;
+                    }
+                    Block block = cap ? ModBlocks.MACHINE_CASING.get()
+                            : y % 2 == 0 ? coil : ModBlocks.REFRACTORY_BRICKS.get();
+                    box.put(x, y, z, formed(block));
+                }
+            }
+        }
+        int middle = across / 2;
+        box.put(middle, 0, 0, controller(ModBlocks.ELECTRIC_BLAST_FURNACE.get()));
+        box.put(0, 0, middle, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
+        box.put(across - 1, 0, middle, formed(ModBlocks.ITEM_OUTPUT_HATCH.get()));
+        box.put(middle, 0, across - 1, formed(ModBlocks.ENERGY_INPUT_HATCH.get()));
         return box;
     }
 

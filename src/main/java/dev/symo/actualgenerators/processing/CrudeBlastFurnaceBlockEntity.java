@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
@@ -290,11 +291,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        ListTag lot = new ListTag();
-        for (ItemStack stack : pending) {
-            lot.add(stack.save(registries));
-        }
-        tag.put(KEY_PENDING, lot);
+        tag.put(KEY_PENDING, OversizedStacks.writeAll(pending, registries));
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_DURATION, duration);
         tag.putInt(KEY_FUEL, fuelPool);
@@ -304,9 +301,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         pending.clear();
-        for (Tag entry : tag.getList(KEY_PENDING, Tag.TAG_COMPOUND)) {
-            ItemStack.parse(registries, entry).ifPresent(pending::add);
-        }
+        OversizedStacks.readAll(tag.getList(KEY_PENDING, Tag.TAG_COMPOUND), registries, pending::add);
         progress = tag.getInt(KEY_PROGRESS);
         duration = tag.getInt(KEY_DURATION);
         fuelPool = tag.getInt(KEY_FUEL);

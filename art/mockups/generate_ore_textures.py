@@ -1,5 +1,7 @@
 """Mockups for the ores, their raw lumps, dusts, ingots and storage blocks (design/ores.md),
-and the steel ingot, which is the same ingot as the other three.
+and the steel and constantan ingots, which are the same ingot as the others. Wolframite and
+bauxite are ores; what is made of them is named for the metal (tungsten_dust, aluminum_ingot,
+aluminum_block), the id spelt as the c: tag spells it.
 
     python art/mockups/generate_ore_textures.py              the textures, after check()
     python art/mockups/generate_ore_textures.py --preview    and build/ore-preview/*.png to look at
@@ -27,7 +29,10 @@ check() is run before anything is written:
 - a recoloured texture (METAL_PICK) has every colour ON its metal's ramp: between two
   neighbouring shades of it, never beside it;
 - every *_ingot.png in the mod's item textures is one this script writes: an ingot drawn
-  somewhere else is an ingot that does not look like the others (three rounds, 2026-12-08).
+  somewhere else is an ingot that does not look like the others (three rounds, 2026-12-08);
+- a ramp of UNLISTED that art/palette.gpl does not hold yet is let through, and every run
+  prints its name and the lines to add (tungsten, aluminium and constantan, 2026-12-09: the
+  session that drew them was not to write the palette file).
 
 The ingots, the raw lumps and both kinds of block are the game's own iron ingot, raw iron, iron
 block and raw iron block in our colours, which is what the game does itself (its gold and
@@ -61,11 +66,25 @@ LEAD = [(33, 36, 46), (52, 57, 71), (74, 80, 96), (99, 106, 122), (131, 138, 154
 WOLFRAMITE = [(22, 18, 20), (44, 34, 36), (74, 58, 56), (116, 94, 86), (168, 146, 134)]
 BAUXITE = [(88, 30, 30), (130, 48, 40), (168, 74, 54), (200, 116, 84), (228, 176, 140)]
 SALT = [(150, 112, 108), (192, 152, 146), (222, 190, 184), (240, 220, 214), (252, 244, 240)]
+# The Electric Blast Furnace's metals (design/electric-blast-furnace.md). Tungsten is a blue
+# steel, apart from lead's violet and steel's grey; aluminium a pale silver gone towards cyan,
+# so its dust is not iron dust's twin (iron wears Silver); constantan, copper and nickel, a
+# pale salmon between the two. generate_ebf_textures.py winds its second coil in CONSTANTAN.
+TUNGSTEN = [(22, 27, 34), (40, 50, 62), (66, 80, 96), (102, 120, 138), (156, 176, 194)]
+ALUMINUM = [(102, 114, 122), (144, 158, 166), (182, 196, 202), (210, 222, 226), (236, 244, 246)]
+CONSTANTAN = [(92, 54, 46), (138, 86, 72), (182, 124, 104), (216, 164, 142), (240, 204, 186)]
+# Ramps drawn with before their lines are in art/palette.gpl: palette() lets their colours
+# through and says so on every run, with the lines to add, until the file has them.
+UNLISTED = {"Tungsten": TUNGSTEN, "Aluminium": ALUMINUM, "Constantan": CONSTANTAN}
 
 RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "wolframite": WOLFRAMITE, "bauxite": BAUXITE}
-INGOT_METALS = ("lead", "nickel", "silver")
-# Every ingot of the mod is one bar; steel has no ore, so it is here for its ingot alone.
-INGOT_RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "steel": STEEL}
+# What a metal is made into is named for the metal, not for its ore: wolframite gives tungsten
+# and bauxite aluminum (the id spelt as the c: tag spells it). Each gets a dust, an ingot and a block.
+METAL_RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "tungsten": TUNGSTEN, "aluminum": ALUMINUM}
+INGOT_METALS = tuple(METAL_RAMPS)
+# Every ingot of the mod is one bar; steel and constantan have no ore, so they are here for
+# their ingot alone (no dust, no block).
+INGOT_RAMPS = {**METAL_RAMPS, "steel": STEEL, "constantan": CONSTANTAN}
 # lift and glints of a dust that would otherwise be another dust's twin
 DUST_LOOK = {"silver": (1, ((5, 7), (8, 9), (4, 10), (10, 11), (7, 6)))}
 
@@ -317,7 +336,7 @@ def salt_block(shift=(0, 0)):
 
 def metal_block(metal, style=None):
     """A cast block: a bevel all round and two grooves across, the way the game casts its own."""
-    ramp = RAMPS[metal]
+    ramp = METAL_RAMPS[metal]
     if (style or METAL_PICK) == "recolour":
         return recolour(the_games("iron_block", "block"), ramp)
     image = Image.new("RGBA", (SIZE, SIZE), ramp[3] + (255,))
@@ -404,12 +423,21 @@ def dust(ramp, lift=0, glints=()):
 # --- the checks ---------------------------------------------------------------------------
 
 
-def palette():
+def palette(unlisted=UNLISTED):
+    """The colours of art/palette.gpl, and of every ramp in `unlisted` the file does not hold
+    yet: those are let through and named on every run, with the lines that would add them."""
     colours = set()
     for line in PALETTE.read_text(encoding="utf-8").splitlines():
         parts = line.split()
         if len(parts) >= 3 and all(p.isdigit() for p in parts[:3]):
             colours.add(tuple(int(p) for p in parts[:3]))
+    for name, ramp in unlisted.items():
+        if not set(ramp) <= colours:
+            print(f"NOT IN art/palette.gpl: the {name} ramp, let through until these lines are added:")
+            print(f"# --- {name} ---")
+            for shade, (r, g, b) in enumerate(ramp, start=1):
+                print(f"{r:>3} {g:>3} {b:>3}\t{name} {shade}")
+            colours |= set(ramp)
     return colours
 
 
@@ -458,7 +486,7 @@ def recoloured():
         out[f"raw_{metal}"] = ramp
         out[f"raw_{metal}_block"] = ramp
     for metal in INGOT_METALS:
-        out[f"{metal}_block"] = RAMPS[metal]
+        out[f"{metal}_block"] = METAL_RAMPS[metal]
     return out
 
 
@@ -479,8 +507,9 @@ def everything():
     for metal in INGOT_METALS:
         out[f"{metal}_block"] = (BLOCKS, metal_block(metal))
         out[f"{metal}_ingot"] = (ITEMS, ingot(metal))
-        out[f"{metal}_dust"] = (ITEMS, dust(RAMPS[metal], *DUST_LOOK.get(metal, ())))
+        out[f"{metal}_dust"] = (ITEMS, dust(METAL_RAMPS[metal], *DUST_LOOK.get(metal, ())))
     out["steel_ingot"] = (ITEMS, ingot("steel"))
+    out["constantan_ingot"] = (ITEMS, ingot("constantan"))
     out["rock_salt"] = (BLOCKS, rock_salt())
     out["salt_block"] = (BLOCKS, salt_block())
     out["salt"] = (ITEMS, dust(SALT))
@@ -694,7 +723,7 @@ def candidates():
 
     rows = []
     for letter, style in zip("AB", METAL_STYLES):
-        rows.append(titled(letter, style, "ingots (lead, nickel, silver, steel)"))
+        rows.append(titled(letter, style, f"ingots ({', '.join(INGOT_RAMPS)})"))
         rows.append([])
         for metal in INGOT_RAMPS:
             rows[-1] += in_slot(ingot(metal, style))

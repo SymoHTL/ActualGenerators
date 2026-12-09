@@ -50,6 +50,9 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         }
         dropSelf(ModBlocks.ANNIHILATION_FURNACE.get());
         dropSelf(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        dropSelf(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        dropSelf(ModBlocks.COPPER_HEATING_COIL.get());
+        dropSelf(ModBlocks.CONSTANTAN_HEATING_COIL.get());
         dropSelf(ModBlocks.REFRACTORY_BRICKS.get());
         dropSelf(ModBlocks.TESLA_ARRAY.get());
         dropSelf(ModBlocks.POLYMER_DECKING.get());
@@ -67,9 +70,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
             add(metal.ore().get(), block -> createOreDrop(block, metal.raw().get()));
             add(metal.deepslateOre().get(), block -> createOreDrop(block, metal.raw().get()));
             dropSelf(metal.rawBlock().get());
-            if (metal.smelts()) {
-                dropSelf(metal.block().get());
-            }
+            dropSelf(metal.block().get());
         }
         add(ModOres.ROCK_SALT.get(), block -> createOreDrop(block, ModOres.SALT.get()));
         dropSelf(ModOres.SALT_BLOCK.get());

@@ -7,7 +7,9 @@
     "#c:storage_blocks/raw_silver",
     "#c:storage_blocks/silver",
     "#c:storage_blocks/raw_tungsten",
+    "#c:storage_blocks/tungsten",
     "#c:storage_blocks/raw_aluminum",
+    "#c:storage_blocks/aluminum",
     "#c:storage_blocks/salt"
   ]
 }

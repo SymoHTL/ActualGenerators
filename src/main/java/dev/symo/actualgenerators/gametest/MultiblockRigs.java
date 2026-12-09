@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,6 +10,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -52,6 +54,18 @@ final class MultiblockRigs {
                          int height,
                          int depth,
                          Predicate<BlockPos> place) {
+        buildBox(helper, corner, controllerBlock, pos -> shellBlock, width, height, depth, place);
+    }
+
+    /** The same box with the shell block chosen by position: the Electric Blast Furnace's courses. */
+    static void buildBox(GameTestHelper helper,
+                         BlockPos corner,
+                         Block controllerBlock,
+                         Function<BlockPos, Block> shellBlock,
+                         int width,
+                         int height,
+                         int depth,
+                         Predicate<BlockPos> place) {
         BlockPos controller = controllerPos(corner, width);
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -66,11 +80,46 @@ final class MultiblockRigs {
                         helper.setBlock(pos, controllerBlock.defaultBlockState()
                                 .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     } else {
-                        helper.setBlock(pos, shellBlock);
+                        helper.setBlock(pos, shellBlock.apply(pos));
                     }
                 }
             }
         }
+    }
+
+    /**
+     * The Electric Blast Furnace at a stop, as its hologram lays it: Machine Casing in the bottom
+     * and top course, Refractory Bricks and {@code coil} in the courses between, a brick course
+     * first, the controller in the middle of the bottom course of the front wall.
+     */
+    static void buildElectricFurnace(GameTestHelper helper, BlockPos corner, int stop, Block coil,
+                                     Predicate<BlockPos> place) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        int tall = ElectricBlastFurnaceBlockEntity.tall(stop);
+        buildBox(helper, corner, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), pos -> {
+            int course = pos.getY() - corner.getY();
+            if (course == 0 || course == tall - 1) {
+                return ModBlocks.MACHINE_CASING.get();
+            }
+            return course % 2 == 0 ? coil : ModBlocks.REFRACTORY_BRICKS.get();
+        }, side, tall, side, place);
+    }
+
+    /** The middle of an Electric Blast Furnace's west wall in its bottom course: the rigs' item input hatch. */
+    static BlockPos furnaceInlet(BlockPos corner, int stop) {
+        return corner.offset(0, 0, ElectricBlastFurnaceBlockEntity.side(stop) / 2);
+    }
+
+    /** The middle of its east wall in the bottom course: the item output hatch. */
+    static BlockPos furnaceOutlet(BlockPos corner, int stop) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        return corner.offset(side - 1, 0, side / 2);
+    }
+
+    /** The middle of its back wall in the bottom course, its face south to the open: the energy input hatch. */
+    static BlockPos furnacePower(BlockPos corner, int stop) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        return corner.offset(side / 2, 0, side - 1);
     }
 
     /** The middle of the cap: one up from the plate's centre. */

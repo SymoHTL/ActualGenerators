@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -56,6 +57,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     private static final String KEY_BATCH = "Batch";
     private static final String KEY_EFFICIENCY = "Efficiency";
     private static final String KEY_HEAT = "Heat";
+    /** The Electric Blast Furnace's heat: its worst coil, the number that decides what it can make. */
+    private static final String KEY_COIL_HEAT = "CoilHeat";
 
     // Read off the GUI sheet rather than picked: the arrow's copper and the ramp bar's violet, with
     // the next shade down the same palette ramp as the gradient. A tooltip that recoloured what the
@@ -112,6 +115,9 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
                 if (controller.acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT)) {
                     data.putInt(KEY_BATCH, controller.maxBatch());
                 }
+                if (controller instanceof ElectricBlastFurnaceBlockEntity furnace) {
+                    data.putInt(KEY_COIL_HEAT, furnace.heat());
+                }
                 if (controller instanceof AnnihilationFurnaceBlockEntity furnace) {
                     data.putInt(KEY_EFFICIENCY, (furnace.efficiencyPermille() + 5) / 10);
                     data.putInt(KEY_HEAT, (furnace.heatPermille() + 5) / 10);
@@ -152,6 +158,9 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             } else {
                 tooltip.add(Component.translatable("jade.actualgenerators.structure.plain", data.getString(KEY_STRUCTURE)));
             }
+        }
+        if (data.contains(KEY_COIL_HEAT)) {
+            tooltip.add(Component.translatable("jade.actualgenerators.coil_heat", data.getInt(KEY_COIL_HEAT)));
         }
         if (data.contains(KEY_EFFICIENCY)) {
             int efficiency = data.getInt(KEY_EFFICIENCY);

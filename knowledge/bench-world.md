@@ -41,11 +41,12 @@ drift from what the tests check.
 
 | stop | phases | what stands there |
 |---|---|---|
-| `empty` | flat | nothing: what the game costs here before the mod does anything |
+| `empty` | flat | nothing: what the game costs here before the mod does anything, after a 600-tick warm-up |
 | `pads_items` | nearest_first, round_robin, random, even_split, overlay | the pipe benchmark's hall, 50 sources into 250 receivers at 3,200 items a tick, once per spread; `overlay` is the same with a Linking Tool in the hand, so the network is drawn |
 | `pads_fluid_energy` | flowing | 16 pairs moving fluid and 16 moving energy through pads, an Energy Injector paying |
 | `annihilation_furnace` | burning | the largest box the config allows (7x15x7 by default), burning |
 | `crude_blast_furnace` | smelting | the tallest one, smelting steel |
+| `electric_blast_furnace` | smelting | stop 3 on constantan coils, every upgrade in, steel: 1,575 a lot every 15 ticks, the buffer held at half |
 | `geothermal_tap` | tapping | the largest plate (15x15 by default) over pockets the station keeps full |
 | `tesla_array` | clear, storm | size 5 under a clear sky, then under its own seeded storm |
 | `machine_hall` | running | every single-block machine and generator, every upgrade slot full, top tier, each kept fed |
@@ -53,7 +54,7 @@ drift from what the tests check.
 | `pipez` | matched | the same hall and job, moved by Pipez (needs mod `pipez`) |
 | `logistics_network` | matched | the same, moved by Logistics Network (needs mod `logisticsnetworks`) |
 
-Sixteen phases, one row each. A stop whose mod is not loaded, whose chunks are not ticking
+Seventeen phases, one row each. A stop whose mod is not loaded, whose chunks are not ticking
 after 600 ticks or whose rig throws gets a `NOT_RUN` row for each of its phases and the tour
 goes on.
 
@@ -75,7 +76,7 @@ goes on.
 
 ## Reading a run
 
-    [bench] world run: mod <ver> among <n> mods, spark profiler off, 11 stops, 16 measurements of 400 ticks, <n> recipes of ours loaded
+    [bench] world run: mod <ver> among <n> mods, spark profiler off, 12 stops, 17 measurements of 400 ticks, <n> recipes of ours loaded
     [bench] stop=<name> phase=<phase> ticks=400 server_us mean=… median=… p99=… max=… frames=… fps=… frame_ms mean=… worst1pct=… max=… render_ms mean=… window=<w>x<h> did="…" verdict=ok
     [bench] stop=<name> phase=<phase> ... verdict=INVALID "<why; why>"
     [bench] stop=<name> phase=<phase> NOT_RUN <reason>
@@ -210,11 +211,24 @@ max; every row drew about 495 frames a second, worst hundredth 3 to 5 ms.
 | pipez, matched | 3,200 items a tick | 2,495 | 2,989 | 3,607 |
 | logistics_network, matched | 3,200 items a tick | 4,184 | 5,008 | 5,519 |
 
-Read against the empty world: the same job costs the pads about 0.1 ms a tick, Pipez 1.5 and
-Logistics Network 3.2, the order and roughly the gaps of `pipe-benchmark.md`. Everything
-else of ours sits at or under the empty world. Two things a second run has to settle: the
-even split's 4.2 ms (an invalid row, but the server does not care where the player looks),
-and the tap's one tick of 30.5 ms with a p99 of 1.05.
+The empty world is NOT the floor of this run: it was the first stop, and the rows after it
+fall 1,084, 1,016, 981, 930 while the pads do the same job, so the JIT and the chunk cache
+were still warming (a reading, not yet a proof). The floor is the quiet stops at about 750 to
+820 (the hologram, the arrays, the furnaces). Read against that: the same job costs the pads
+about 0.2 to 0.3 ms a tick, Pipez about 1.7 and Logistics Network about 3.4, the order and
+roughly the gaps of `pipe-benchmark.md`. A first reading of this table said "the pads about
+0.1 ms over the empty world"; that compared against a cold stop, and it was told to Symo
+corrected the same day. The Tesla Array's 0.77 ms in its storm is the whole server tick at
+that stop, under the spread of the quiet stops, not what the array costs; a spark profile of
+the tour (`-Pbench -Pprofile`) is what separates the array's share.
+
+The empty stop now settles 600 ticks before it measures (`BenchStations.Empty.settleTicks`)
+so the first row is warm. Three things a second run has to settle: whether that is enough
+(the pads' four rows should then read flat), the even split's 4.2 ms (an invalid row, but
+the server does not care where the player looks; the gametest's pass shows the even split at
+about 2 ms against 0.2 for the others), and the tap's one tick of 30.5 ms with a p99 of
+1.05. The run after the Electric Blast Furnace also has its station (stop 3, constantan,
+fitted), between the crude furnace and the tap.
 
 ## Traps
 
@@ -234,4 +248,8 @@ and the tap's one tick of 30.5 ms with a p99 of 1.05.
   Jade checks every plugin setting for a translation the first time a title screen opens, in
   a dev run only (`CommonProxy.isDevEnv()`), and Pipez 1.2.31 has none for
   `config.jade.plugin_pipez.pipe`. The bench client meets its first title screen on leaving;
-  `runClient -Pcompat` meets it at launch.
+  `runClient -Pcompat` meets it at launch. Since 2026-12-09 those two runs get a resource
+  pack from `src/devrun/resources` (`bench/DevPackFixes`, the path set in build.gradle) that
+  supplies the missing name, so Jade's check keeps running for every other mod, ours
+  included. A pack mod's next missing name goes into its `en_us.json`. No gate: a client
+  run is the only thing that meets it.

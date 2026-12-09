@@ -1,8 +1,11 @@
 {
   "values": [
     "#c:ingots/steel",
+    "#c:ingots/constantan",
     "#c:ingots/lead",
     "#c:ingots/nickel",
-    "#c:ingots/silver"
+    "#c:ingots/silver",
+    "#c:ingots/tungsten",
+    "#c:ingots/aluminum"
   ]
 }

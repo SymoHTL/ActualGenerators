@@ -8,6 +8,8 @@
     "#c:dusts/lead",
     "#c:dusts/nickel",
     "#c:dusts/silver",
+    "#c:dusts/tungsten",
+    "#c:dusts/aluminum",
     "#c:dusts/salt"
   ]
 }

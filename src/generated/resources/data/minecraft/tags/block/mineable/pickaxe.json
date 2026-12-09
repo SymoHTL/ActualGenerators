@@ -47,6 +47,9 @@
     "actualgenerators:netherite_fluid_output_hatch",
     "actualgenerators:refractory_bricks",
     "actualgenerators:crude_blast_furnace",
+    "actualgenerators:copper_heating_coil",
+    "actualgenerators:constantan_heating_coil",
+    "actualgenerators:electric_blast_furnace",
     "actualgenerators:annihilation_furnace",
     "actualgenerators:polymer_decking",
     "actualgenerators:tesla_coil",
@@ -67,9 +70,11 @@
     "actualgenerators:wolframite_ore",
     "actualgenerators:deepslate_wolframite_ore",
     "actualgenerators:raw_wolframite_block",
+    "actualgenerators:tungsten_block",
     "actualgenerators:bauxite_ore",
     "actualgenerators:deepslate_bauxite_ore",
     "actualgenerators:raw_bauxite_block",
+    "actualgenerators:aluminum_block",
     "actualgenerators:rock_salt",
     "actualgenerators:salt_block"
   ]

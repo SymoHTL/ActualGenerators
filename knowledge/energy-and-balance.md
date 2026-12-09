@@ -1,6 +1,6 @@
 ---
 name: energy-and-balance
-description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer and a draw from a full one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer, and Symo's ladder of where a new machine lands before it is built"
+description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer, a draw from a full one and a fill of an empty one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer and when power reaches a consumer that stopped for it, and Symo's ladder of where a new machine lands before it is built"
 metadata:
   type: project
 ---
@@ -96,14 +96,29 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   idleRecheckTicks = 20". With `idleRecheckTicks` at 5 or under the row logs `draw NOT
   READ` (the recheck would wake it anyway). HAZARD: the Surge Bank's opt-out has no gate;
   a bank row that counts `tickWork` calls while something draws from it full would be one.
-  NOT built, and what it costs (arithmetic, not measured): a machine that SPENDS and stopped
-  on an empty buffer is not woken by power arriving, it rechecks after `idleRecheckTicks`.
-  That loses supply only where the buffer holds under twenty ticks of work and the supply
-  is between about 0.7 and 1 times the demand: the charger fitted (14.4 ticks) at the worst
-  about 2 %; the crusher fitted (277 ticks) nothing. And a generator stopped on a full
-  buffer because its neighbour took nothing learns that the neighbour takes again only at
-  its next interval pass, up to ten ticks late each time the neighbour stops and starts (a
-  stopped machine does not hurry; a neighbour that pulls for itself wakes it at once).
+  **Power arriving in a buffer wakes the consumer that stopped for want of it** (the mirror,
+  2026-12-09: `MachineBlockEntity.pay`, `MachineEnergyStorage.wakeOnceItHolds`): a consumer
+  that cannot pay its next step says what that step costs, and the first raise of the buffer
+  that reaches it (`receiveEnergy` at a face, `generate` behind a hatch or the machine's own
+  pull, `setEnergy`) wakes it once and forgets the amount. The crusher and the furnace pay
+  through `pay`; the Crystal Charger, which takes whatever is there, asks for its first FE
+  itself. The amount IS a field, unlike the full edge: the buffer cannot know a step's
+  price. It is never saved (after a load the machine looks for itself) and a step dearer
+  than the capacity is never told (the recheck looks, as before). Cost: one comparison a
+  raise; one wake a stop. Before it, a consumer whose buffer held under twenty ticks of
+  work lost supply between about 0.7 and 1 times its demand (arithmetic): the charger fitted
+  (14.4 ticks) and the largest Electric Blast Furnace fitted (113,400,000 FE for 7,654,500
+  FE a tick, 14.8 ticks) about 2 % at the worst. Gate: the fifth reading of every CONSUMER
+  row too (`Edge.nudge`: the door closed, the buffer emptied, two ticks of work put in
+  through the door ten times, five ticks apart; one miss is red) and
+  `MachineFrameworkTests.aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor` (the three ways
+  up, once, at the amount). Seen red on 2026-12-09 BEFORE the wake existed, all four
+  consumer rows: "resonance_crusher fitted stood stopped on an empty buffer, 2,099,520 FE
+  was put in through its door, and it worked on the next tick after 1 of 10 fills".
+  NOT built: a generator stopped on a full buffer because its neighbour took nothing learns
+  that the neighbour takes again only at its next interval pass, up to ten ticks late each
+  time the neighbour stops and starts (a stopped machine does not hurry; a neighbour that
+  pulls for itself wakes it at once).
   **The ladder (Symo's, 2026-09-07/08) is where a new machine lands BEFORE it is built**, stated
   bare and fitted in its design note: early generators tens to hundreds FE/t bare (hydrostatic
   32, corrosion cell 33, photovore 180, a vanilla spawner 400); mid a few thousand fitted

@@ -5,7 +5,7 @@ Columns: 5
 # Load in Aseprite: Palette menu > Load Palette. Also readable by Pixelorama,
 # LibreSprite, GIMP and Blockbench.
 #
-# Sixteen ramps of five shades, dark to light. Light comes from the upper left:
+# Twenty-five ramps of five shades, dark to light. Light comes from the upper left:
 # lightest shade top-left, darkest bottom-right, outline in the ramp's darkest.
 # Stay inside these ramps so machines read as one family; add a ramp rather
 # than a stray colour.
@@ -106,3 +106,57 @@ Columns: 5
 118 126 138	Steel 3
 160 168 180	Steel 4
 206 212 222	Steel 5
+# --- Tungsten ---
+ 22  27  34	Tungsten 1
+ 40  50  62	Tungsten 2
+ 66  80  96	Tungsten 3
+102 120 138	Tungsten 4
+156 176 194	Tungsten 5
+# --- Aluminium ---
+102 114 122	Aluminium 1
+144 158 166	Aluminium 2
+182 196 202	Aluminium 3
+210 222 226	Aluminium 4
+236 244 246	Aluminium 5
+# --- Constantan ---
+ 92  54  46	Constantan 1
+138  86  72	Constantan 2
+182 124 104	Constantan 3
+216 164 142	Constantan 4
+240 204 186	Constantan 5
+# --- Silicon ---
+ 16  20  30	Silicon 1
+ 34  42  58	Silicon 2
+ 58  70  92	Silicon 3
+ 96 112 138	Silicon 4
+168 186 212	Silicon 5
+# --- Glass: Reactor Glass and the sight glasses; pale, a cold green cast ---
+ 46  66  70	Glass 1
+ 82 112 116	Glass 2
+128 164 166	Glass 3
+180 212 210	Glass 4
+228 244 240	Glass 5
+# --- Ethanol: the Refinery's first fluid, pale straw ---
+122 104  56	Ethanol 1
+170 150  92	Ethanol 2
+210 192 132	Ethanol 3
+232 218 168	Ethanol 4
+248 240 206	Ethanol 5
+# --- Ethylene: near-clear pale blue ---
+132 158 178	Ethylene 1
+170 194 212	Ethylene 2
+202 222 236	Ethylene 3
+224 238 248	Ethylene 4
+242 250 255	Ethylene 5
+# --- Thermal Brine: what the tap fills, rust-brown ---
+ 70  32  18	Thermal Brine 1
+108  52  28	Thermal Brine 2
+146  78  42	Thermal Brine 3
+180 110  64	Thermal Brine 4
+210 148 100	Thermal Brine 5
+# --- Thermal Sludge: the brine's residue, black-brown ---
+ 16  11   8	Thermal Sludge 1
+ 30  21  15	Thermal Sludge 2
+ 46  33  24	Thermal Sludge 3
+ 64  48  35	Thermal Sludge 4
+ 88  68  50	Thermal Sludge 5

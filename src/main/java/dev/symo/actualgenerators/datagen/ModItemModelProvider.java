@@ -32,6 +32,8 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.CALCITE_DUST.get());
         basicItem(ModItems.CALCITE_BLEND.get());
         basicItem(ModItems.STEEL_INGOT.get());
+        basicItem(ModItems.SILICON.get());
+        basicItem(ModItems.CONSTANTAN_INGOT.get());
         basicItem(ModItems.MAGNET.get());
         basicItem(ModItems.HAMMER.get());
         basicItem(ModItems.WRENCH.get());
@@ -47,10 +49,8 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.UNBOUND_LINK_CARD.get());
         for (ModOres.Metal metal : ModOres.METALS) {
             basicItem(metal.raw().get());
-            if (metal.smelts()) {
-                basicItem(metal.dust().get());
-                basicItem(metal.ingot().get());
-            }
+            basicItem(metal.dust().get());
+            basicItem(metal.ingot().get());
         }
         basicItem(ModOres.SALT.get());
         // The bucket draws its fluid through NeoForge's model: the vanilla bucket shape, the corium's sprite inside.

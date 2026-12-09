@@ -31,7 +31,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -456,7 +455,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     // ------------------------------------------------------------------ slots
 
     /** The Filter item for one kind on one channel. All sit in the same place; only the open one shows. */
-    public class FilterSlot extends SlotItemHandler {
+    public class FilterSlot extends BlockSlot {
         private final int channel;
         private final TransferKind kind;
 
@@ -484,7 +483,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     /** An upgrade slot, which the screen draws a hint sprite in so it says what it wants. */
-    public class UpgradeSlot extends SlotItemHandler {
+    public class UpgradeSlot extends BlockSlot {
         UpgradeSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.generator;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -296,7 +297,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         super.saveAdditional(tag, registries);
         tag.put(KEY_INPUT, inputs.serializeNBT(registries));
         tag.put(KEY_OUTPUT, outputs.serializeNBT(registries));
-        tag.put(KEY_PROCESSING, processing.saveOptional(registries));
+        tag.put(KEY_PROCESSING, OversizedStacks.write(processing, registries));
         tag.putInt(KEY_PROGRESS, progress);
     }
 
@@ -309,7 +310,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         if (tag.contains(KEY_OUTPUT)) {
             outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
         }
-        processing = ItemStack.parseOptional(registries, tag.getCompound(KEY_PROCESSING));
+        processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         progress = tag.getInt(KEY_PROGRESS);
     }
 }

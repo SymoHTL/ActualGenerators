@@ -7,17 +7,15 @@ A ground-up rewrite of the 1.19.4 Forge mod
 The concepts survive — item pipes, machines, the Tesla Coil — but every system is
 being redesigned from scratch.
 
-> **Status: early development.** The machine framework — energy buffers,
-> per-face configuration, upgrades, the overclock ramp and the machine GUI — is
-> in, and six generators run on it: the Corrosion Cell, the Hydrostatic
-> Generator, the Photovore, the Impact Dynamo, the Spawner Siphon and the
-> Enchantment Combustor. The Surge Bank gives them somewhere to put the power,
-> and the Crystal Charger turns it into Flux Crystals — a standard FE battery
-> item that stacks. The Resonance Crusher is the first machine that spends power
-> rather than making it: it doubles ores, once it has calibrated them. All of it
-> is covered by gametests, and a Linking Tool puts pads and injectors on named
-> networks. Everything has a recipe, so it is playable in survival — the recipes
-> themselves are a first pass, meant to be rebalanced.
+> **Status: before the first release.** Nine generators, the Resonance Crusher,
+> the Crystal Charger, the Surge Bank and the Flux Coupler run on one machine
+> framework. The Crude Blast Furnace makes the steel everything else is built
+> from, and the Electric Blast Furnace the metals after it. Lead, nickel, silver,
+> wolframite, bauxite and Rock Salt are in the ground, and Logic Ports carry
+> items, fluids, energy and a redstone signal between machines without a cable.
+> Everything has a recipe and is covered by gametests; the Refinery and the
+> Chemical Reactor are being designed, and the textures are placeholders until
+> the release.
 
 ## Design pillars
 
@@ -44,26 +42,23 @@ being redesigned from scratch.
 - **Configurable balance.** Generator outputs, machine speeds and energy
   capacities live in server config, not hardcoded.
 
-## Planned content
+## Content
 
 ### Generators
 
-Concrete designs are still in flux. Current candidates (ideas, not commitments):
+Nine, every one of them built:
 
-| Tier | Candidate | The twist |
+| Tier | Generator | The twist |
 |---|---|---|
-| Early | Impact Dynamo | **Built.** Catches falling blocks and keeps both halves of the impact: FE scaling with how far the block fell, and the block itself, banked instead of destroyed. Build stupidly tall gravel droppers. Back it up and it stops catching — the block lands on the lid where you can see the jam. |
-| Early | Hydrostatic Generator | **Built.** Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
-| Early | Photovore | **Built.** Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
-| Early | Corrosion Cell | **Built.** A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
-| Mid | Geothermal Fissure Tap | **Built.** IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — every plate block is another share of the rating, depth measured at the plate, so lay it on bedrock. Leaves Corium behind, a millibucket per hundred thousand FE, which is the heat the Annihilation Furnace runs on; it leaves through Fluid Hatches. |
-| Mid | Portal Flux Generator | Siphons the dimensional gradient of an active nether portal. Destabilizes it: flickering, uninvited zombified piglins. |
-| Mid | Spawner Siphon | **Built.** Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
-| Mid | Enchantment Combustor | **Built.** Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
-| Late | Storm Capacitor | Trickle-charges in thunderstorms; a baited lightning-rod strike delivers an enormous burst (an IRL bolt is 1–10 GJ) that only a Surge Bank can fully catch. |
-| Late | Crystal Resonator | Masquerades as a dragon: player-placed end crystals lock their healing beams onto it, and it drinks the stream. No dragon required — you build your own arena. Overdraw and crystals detonate in a chain. |
-| Late | Annihilation Furnace | **Built.** Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Machine Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
-| Endgame | Tesla Array | **Built.** Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: fill its tank with water and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and then sits spent for twice that. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
+| Early | Impact Dynamo | Catches falling blocks and keeps both halves of the impact: FE scaling with how far the block fell, and the block itself, banked instead of destroyed. Build stupidly tall gravel droppers. Back it up and it stops catching — the block lands on the lid where you can see the jam. |
+| Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
+| Early | Photovore | Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
+| Early | Corrosion Cell | A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
+| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — every plate block is another share of the rating, depth measured at the plate, so lay it on bedrock. Leaves Corium behind, a millibucket per hundred thousand FE, which is the heat the Annihilation Furnace runs on; it leaves through Fluid Hatches. |
+| Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
+| Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
+| Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Machine Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
+| Endgame | Tesla Array | Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: fill its tank with water and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and then sits spent for twice that. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
 
 ### The machine framework
 
@@ -204,8 +199,16 @@ tick.
   the batch and the height is the draft — the 4-tall does two at a time a third
   faster. Fuel burns only while something is being made. Recipes are a datapack
   type (`actualgenerators:blast_smelting`) with several ingredients, counts and a
-  heat rank, so the Electric Blast Furnace will read the same list. The Hammer
+  heat rank, so the Electric Blast Furnace reads the same list. The Hammer
   makes the first dust by hand until there is a crusher.
+- **Electric Blast Furnace** — **Built.** The second furnace, on FE: one slider
+  with three stops (3×5×3, 5×7×5, 7×9×7), casing at the bottom and the top and
+  courses of Refractory Bricks and Heating Coils in turn between them. Its heat
+  is its worst coil (copper 2, constantan 3); a recipe runs at or under the
+  heat and faster the hotter the furnace, while an item costs the same FE on
+  either coil. It makes steel, silicon, constantan, and the aluminium and
+  tungsten ingots nothing else of ours smelts. The first box that takes the
+  four upgrades, in its window's bottom row once it stands.
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
   resonant frequency, and a crusher does not know it until it has taken that
   material apart the slow way. The first run on anything unfamiliar is a
