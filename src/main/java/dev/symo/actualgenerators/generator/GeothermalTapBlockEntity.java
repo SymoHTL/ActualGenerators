@@ -83,8 +83,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         super(ModBlockEntities.GEOTHERMAL_TAP.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.GEOTHERMAL_CAPACITY, 40_000L),
-                () -> ServerConfig.valueOr(ServerConfig.GEOTHERMAL_TRANSFER, 400));
+                () -> ServerConfig.valueOr(ServerConfig.GEOTHERMAL_CAPACITY, 40_000L));
     }
 
     // ------------------------------------------------------------------ the shape

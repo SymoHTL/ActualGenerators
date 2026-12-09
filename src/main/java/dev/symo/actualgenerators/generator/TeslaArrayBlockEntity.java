@@ -109,8 +109,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super(ModBlockEntities.TESLA_ARRAY.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.TESLA_CAPACITY, 400_000L),
-                () -> ServerConfig.valueOr(ServerConfig.TESLA_TRANSFER, 2_000));
+                () -> ServerConfig.valueOr(ServerConfig.TESLA_CAPACITY, 400_000L));
     }
 
     // ------------------------------------------------------------------ the shape

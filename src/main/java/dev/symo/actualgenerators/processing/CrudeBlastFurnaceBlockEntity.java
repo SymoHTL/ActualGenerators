@@ -74,7 +74,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
 
     public CrudeBlastFurnaceBlockEntity(BlockPos pos, BlockState state) {
         // No buffer and no face rate: nothing electric happens in a brick furnace.
-        super(ModBlockEntities.CRUDE_BLAST_FURNACE.get(), pos, state, () -> 0L, () -> 0);
+        super(ModBlockEntities.CRUDE_BLAST_FURNACE.get(), pos, state, () -> 0L);
     }
 
     // ------------------------------------------------------------------ config

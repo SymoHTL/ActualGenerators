@@ -203,7 +203,8 @@ public final class AnnihilationFurnaceTests {
                     helper.assertValueEqual(furnace.interiorVolume(), batch, "forty-five blocks inside");
                     helper.assertValueEqual(furnace.maxBatch(), batch, "so forty-five items an operation");
                     helper.assertValueEqual(furnace.energyStorage().capacity(), batch * 1_000_000L, "the buffer follows the interior");
-                    helper.assertValueEqual(furnace.energyStorage().getMaxExtract(), batch * 10_000, "as does the hatch rate");
+                    helper.assertValueEqual(furnace.energyStorage().getMaxExtract(), Integer.MAX_VALUE,
+                            "and the buffer has no rate of its own: its doors are hatches, never throttled");
                     helper.assertValueEqual(furnace.heatPermille(), 1000, "nine buckets on nine floor blocks is full heat");
 
                     ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, batch), false);
