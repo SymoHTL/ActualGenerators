@@ -201,10 +201,7 @@ public final class OreTests {
                 silk.enchant(silkTouch, 1);
                 expect(problems, ore, "Silk Touch", mine(helper, player, ore, silk), ore.asItem());
             }
-            List<Block> storage = new ArrayList<>(List.of(metal.rawBlock().get()));
-            if (metal.smelts()) {
-                storage.add(metal.block().get());
-            }
+            List<Block> storage = List.of(metal.rawBlock().get(), metal.block().get());
             for (Block block : storage) {
                 expect(problems, block, "the right pickaxe", mine(helper, player, block, right(metal.pick())), block.asItem());
                 expect(problems, block, "a lesser pickaxe", mine(helper, player, block, lesser(metal.pick())), null);
@@ -262,9 +259,7 @@ public final class OreTests {
         List<String> problems = new ArrayList<>();
         for (ModOres.Metal metal : ModOres.METALS) {
             packs(level, problems, metal.raw().get(), metal.rawBlock().get(), metal.rawStorage());
-            if (metal.smelts()) {
-                packs(level, problems, metal.ingot().get(), metal.block().get(), metal.storage());
-            }
+            packs(level, problems, metal.ingot().get(), metal.block().get(), metal.storage());
         }
         packs(level, problems, ModOres.SALT.get(), ModOres.SALT_BLOCK.get(), ModOres.SALT_STORAGE);
         helper.assertTrue(problems.isEmpty(), String.join("; ", problems));
@@ -272,8 +267,8 @@ public final class OreTests {
     }
 
     /**
-     * Wolframite and bauxite are the Electric Blast Furnace's: until it stands, no furnace
-     * recipe of ours takes the lump, the block of lumps or either ore.
+     * Wolframite and bauxite are the Electric Blast Furnace's: no cooking recipe of ours takes
+     * the lump, the block of lumps or either ore (the EBF's own are blast smelting).
      */
     @GameTest(template = EMPTY)
     public static void nothingOfOursSmeltsWhatTheElectricBlastFurnaceIsFor(GameTestHelper helper) {

@@ -224,6 +224,21 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CRUDE_BLAST_FURNACE =
             ITEMS.registerSimpleBlockItem(ModBlocks.CRUDE_BLAST_FURNACE);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ELECTRIC_BLAST_FURNACE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ELECTRIC_BLAST_FURNACE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> COPPER_HEATING_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.COPPER_HEATING_COIL);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CONSTANTAN_HEATING_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CONSTANTAN_HEATING_COIL);
+
+    /** Quartz reduced with carbon in the Electric Blast Furnace. Under {@code c:silicon}. */
+    public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");
+
+    /** Copper and nickel alloyed in the Electric Blast Furnace: the second coil's wire. */
+    public static final DeferredItem<Item> CONSTANTAN_INGOT = ITEMS.registerSimpleItem("constantan_ingot");
+
     /** Reach, one tier at a time. The last one a port will hold also reaches into other dimensions. */
     public static final DeferredItem<LinkUpgradeItem> LINK_RANGE_UPGRADE =
             ITEMS.registerItem("link_range_upgrade", LinkUpgradeItem::new);

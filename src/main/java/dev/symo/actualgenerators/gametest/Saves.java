@@ -1,0 +1,61 @@
+package dev.symo.actualgenerators.gametest;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Whether a block entity, as it stands, survives what the game does to it between two sessions:
+ * the chunk save, the packet that sends it to a player, and the chunk load.
+ *
+ * <p>The chunk load is the game's own, {@link BlockEntity#loadStatic}: a fresh entity with no
+ * level yet, the saved tag read into it. That call swallows a failure and returns null, and the
+ * chunk then goes on WITHOUT the block entity, so a machine whose load throws loses everything
+ * it held without a crash to say so. A save that throws is worse: the chunk does not save, and
+ * the update packet is built from the same save, on the server thread.
+ *
+ * <p>The defect this was written for (2026-12-09): the Electric Blast Furnace saved its lot and
+ * its charge through {@code ItemStack.save}, whose codec refuses a count over 99, and a lot at
+ * the third stop is 175 steel bare and 1,575 fitted.
+ */
+final class Saves {
+    private Saves() {
+    }
+
+    /** Saves, builds the update tag, loads a copy the way a chunk does and saves that: the two saves must match. */
+    static void survivesASave(GameTestHelper helper, String name, BlockEntity entity) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag saved;
+        try {
+            saved = entity.saveWithFullMetadata(registries);
+        } catch (RuntimeException e) {
+            throw new GameTestAssertException(name + " cannot be saved as it stands (" + e.getMessage()
+                    + "): the chunk it is in would not save");
+        }
+        try {
+            entity.getUpdateTag(registries);
+        } catch (RuntimeException e) {
+            throw new GameTestAssertException(name + " cannot be sent to a player as it stands (" + e.getMessage()
+                    + "): the server would crash on the tick it syncs");
+        }
+        BlockEntity copy = BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), saved, registries);
+        if (copy == null) {
+            throw new GameTestAssertException(name + " does not load from its own save (the log has why): a chunk "
+                    + "load would drop it and everything it held");
+        }
+        CompoundTag again = copy.saveWithFullMetadata(registries);
+        if (!again.equals(saved)) {
+            Set<String> keys = new TreeSet<>(saved.getAllKeys());
+            keys.addAll(again.getAllKeys());
+            keys.removeIf(key -> Objects.equals(saved.get(key), again.get(key)));
+            throw new GameTestAssertException(name + " does not come back from a save as it was: " + keys
+                    + " differ after a load");
+        }
+    }
+}

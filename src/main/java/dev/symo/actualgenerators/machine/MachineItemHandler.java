@@ -22,18 +22,14 @@ import java.util.function.IntSupplier;
  *
  * <p>Two things vanilla does at sixty-four are undone here. Its stack codec refuses a count over
  * ninety-nine and {@code ItemStack.save} throws on it, so the count is written beside the item
- * rather than inside it, the way AE2 and Sophisticated Storage do; the shape a plain handler wrote
- * before still loads. And extraction is not capped at the item's stack size, because the machine
+ * rather than inside it, the way AE2 and Sophisticated Storage do ({@link OversizedStacks}); the
+ * shape a plain handler wrote before still loads. And extraction is not capped at the item's stack size, because the machine
  * takes a whole operation out at once; everything outside asks for what it can hold anyway.
  */
 public class MachineItemHandler extends ItemStackHandler {
     private static final String KEY_ITEMS = "Items";
     private static final String KEY_SIZE = "Size";
     private static final String KEY_SLOT = "Slot";
-    private static final String KEY_ITEM = "Item";
-    private static final String KEY_COUNT = "Count";
-    /** The shape a plain {@link ItemStackHandler} writes carries the item's own id inline. */
-    private static final String KEY_VANILLA_ID = "id";
 
     private final IntSupplier limit;
     private final Runnable onChange;
@@ -99,9 +95,7 @@ public class MachineItemHandler extends ItemStackHandler {
             }
             CompoundTag entry = new CompoundTag();
             entry.putInt(KEY_SLOT, slot);
-            entry.putInt(KEY_COUNT, stack.getCount());
-            entry.put(KEY_ITEM, stack.copyWithCount(1).save(provider));
-            items.add(entry);
+            items.add(OversizedStacks.write(entry, stack, provider));
         }
         CompoundTag tag = new CompoundTag();
         tag.put(KEY_ITEMS, items);
@@ -118,15 +112,7 @@ public class MachineItemHandler extends ItemStackHandler {
             if (slot < 0 || slot >= stacks.size()) {
                 continue;
             }
-            if (entry.contains(KEY_VANILLA_ID)) {
-                stacks.set(slot, ItemStack.parseOptional(provider, entry));
-                continue;
-            }
-            ItemStack stack = ItemStack.parseOptional(provider, entry.getCompound(KEY_ITEM));
-            if (!stack.isEmpty()) {
-                stack.setCount(Math.max(1, entry.getInt(KEY_COUNT)));
-            }
-            stacks.set(slot, stack);
+            stacks.set(slot, OversizedStacks.read(entry, provider));
         }
         onLoad();
     }

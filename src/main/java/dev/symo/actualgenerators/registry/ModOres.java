@@ -27,9 +27,8 @@ import java.util.List;
  * {@link ModBlocks#BLOCKS} and {@link ModItems#ITEMS}, so everything that walks those two
  * registers (the pickaxe tag, the loot tables' known blocks, the craftability gate) sees them.
  *
- * <p>Wolframite and bauxite stop at the raw lump and its block: what they become is the Electric
- * Blast Furnace's, and tungsten and aluminium are registered with it. Their ore has to be in the
- * world before a pack's world is made, which is why they are here already.
+ * <p>Wolframite and bauxite are the Electric Blast Furnace's: no furnace of ours smelts them, and
+ * their dust, ingot and block are tungsten's and aluminium's, made in it.
  */
 public final class ModOres {
 
@@ -40,18 +39,16 @@ public final class ModOres {
      * @param tag     the material's name in the {@code c:} tags: wolframite is {@code tungsten}
      *                there and bauxite {@code aluminum}, so a pack's ore processing takes ours
      * @param display the name in front of "Ore": "Lead"
-     * @param dust    null where nothing of ours smelts the ore yet, and so for ingot and block
+     * @param product what the dust, ingot and block are called in ids: the ore's name, or for the
+     *                Electric Blast Furnace's ores the {@code c:} name, {@code tungsten_ingot}
+     * @param productDisplay the same in words: "Tungsten", "Aluminium"
+     * @param smelts  whether a furnace of ours turns it into an ingot; false for the EBF's
      */
-    public record Metal(String name, String tag, String display, Pick pick,
+    public record Metal(String name, String tag, String display, String product, String productDisplay,
+                        boolean smelts, Pick pick,
                         DeferredBlock<Block> ore, DeferredBlock<Block> deepslateOre,
                         DeferredItem<Item> raw, DeferredBlock<Block> rawBlock,
-                        @Nullable DeferredItem<Item> dust, @Nullable DeferredItem<Item> ingot,
-                        @Nullable DeferredBlock<Block> block) {
-
-        /** Whether a furnace of ours turns it into an ingot. */
-        public boolean smelts() {
-            return ingot != null;
-        }
+                        DeferredItem<Item> dust, DeferredItem<Item> ingot, DeferredBlock<Block> block) {
 
         public TagKey<Block> oreBlocks() {
             return ModTags.Blocks.common("ores/" + tag);
@@ -90,11 +87,13 @@ public final class ModOres {
         }
     }
 
-    public static final Metal LEAD = metal("lead", "lead", "Lead", Pick.STONE, MapColor.COLOR_GRAY, true);
-    public static final Metal NICKEL = metal("nickel", "nickel", "Nickel", Pick.IRON, MapColor.SAND, true);
-    public static final Metal SILVER = metal("silver", "silver", "Silver", Pick.IRON, MapColor.CLAY, true);
-    public static final Metal WOLFRAMITE = metal("wolframite", "tungsten", "Wolframite", Pick.IRON, MapColor.COLOR_BLACK, false);
-    public static final Metal BAUXITE = metal("bauxite", "aluminum", "Bauxite", Pick.STONE, MapColor.TERRACOTTA_RED, false);
+    public static final Metal LEAD = metal("lead", "lead", "Lead", "Lead", Pick.STONE, MapColor.COLOR_GRAY, true);
+    public static final Metal NICKEL = metal("nickel", "nickel", "Nickel", "Nickel", Pick.IRON, MapColor.SAND, true);
+    public static final Metal SILVER = metal("silver", "silver", "Silver", "Silver", Pick.IRON, MapColor.CLAY, true);
+    public static final Metal WOLFRAMITE = metal("wolframite", "tungsten", "Wolframite", "Tungsten", Pick.IRON,
+            MapColor.COLOR_BLACK, false);
+    public static final Metal BAUXITE = metal("bauxite", "aluminum", "Bauxite", "Aluminium", Pick.STONE,
+            MapColor.TERRACOTTA_RED, false);
 
     public static final List<Metal> METALS = List.of(LEAD, NICKEL, SILVER, WOLFRAMITE, BAUXITE);
 
@@ -150,11 +149,9 @@ public final class ModOres {
             out.add(metal.deepslateOre());
             out.add(metal.raw());
             out.add(metal.rawBlock());
-            if (metal.smelts()) {
-                out.add(metal.dust());
-                out.add(metal.ingot());
-                out.add(metal.block());
-            }
+            out.add(metal.dust());
+            out.add(metal.ingot());
+            out.add(metal.block());
         }
         out.add(ROCK_SALT);
         out.add(SALT);
@@ -166,7 +163,9 @@ public final class ModOres {
      * The blocks mirror the vanilla ore each was "found like": an ore is iron ore's block (3.0
      * to break, deepslate 4.5), a block of raw or of metal is the block of raw iron or of iron.
      */
-    private static Metal metal(String name, String tag, String display, Pick pick, MapColor colour, boolean smelts) {
+    private static Metal metal(String name, String tag, String display, String productDisplay, Pick pick,
+                               MapColor colour, boolean smelts) {
+        String product = smelts ? name : tag;
         DeferredBlock<Block> ore = ModBlocks.BLOCKS.registerBlock(
                 name + "_ore",
                 properties -> new DropExperienceBlock(ConstantInt.of(0), properties),
@@ -196,22 +195,18 @@ public final class ModOres {
         ModItems.ITEMS.registerSimpleBlockItem(deepslateOre);
         ModItems.ITEMS.registerSimpleBlockItem(rawBlock);
 
-        DeferredItem<Item> dust = null;
-        DeferredItem<Item> ingot = null;
-        DeferredBlock<Block> block = null;
-        if (smelts) {
-            dust = ModItems.ITEMS.registerSimpleItem(name + "_dust");
-            ingot = ModItems.ITEMS.registerSimpleItem(name + "_ingot");
-            block = ModBlocks.BLOCKS.registerSimpleBlock(
-                    name + "_block",
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.METAL)
-                            .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
-                            .requiresCorrectToolForDrops()
-                            .strength(5.0F, 6.0F)
-                            .sound(SoundType.METAL));
-            ModItems.ITEMS.registerSimpleBlockItem(block);
-        }
-        return new Metal(name, tag, display, pick, ore, deepslateOre, raw, rawBlock, dust, ingot, block);
+        DeferredItem<Item> dust = ModItems.ITEMS.registerSimpleItem(product + "_dust");
+        DeferredItem<Item> ingot = ModItems.ITEMS.registerSimpleItem(product + "_ingot");
+        DeferredBlock<Block> block = ModBlocks.BLOCKS.registerSimpleBlock(
+                product + "_block",
+                BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.METAL)
+                        .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
+                        .requiresCorrectToolForDrops()
+                        .strength(5.0F, 6.0F)
+                        .sound(SoundType.METAL));
+        ModItems.ITEMS.registerSimpleBlockItem(block);
+        return new Metal(name, tag, display, product, productDisplay, smelts, pick, ore, deepslateOre, raw, rawBlock,
+                dust, ingot, block);
     }
 }

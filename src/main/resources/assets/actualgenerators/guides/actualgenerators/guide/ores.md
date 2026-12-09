@@ -33,6 +33,12 @@ item_ids:
   - actualgenerators:deepslate_bauxite_ore
   - actualgenerators:raw_bauxite
   - actualgenerators:raw_bauxite_block
+  - actualgenerators:tungsten_dust
+  - actualgenerators:tungsten_ingot
+  - actualgenerators:tungsten_block
+  - actualgenerators:aluminum_dust
+  - actualgenerators:aluminum_ingot
+  - actualgenerators:aluminum_block
   - actualgenerators:rock_salt
   - actualgenerators:salt
   - actualgenerators:salt_block
@@ -80,9 +86,14 @@ nine back.
 <BlockImage id="actualgenerators:wolframite_ore" scale="4" />
 <BlockImage id="actualgenerators:bauxite_ore" scale="4" />
 
-These two stop at the raw lump. No furnace smelts them and nothing crushes them: tungsten and
-aluminium need more heat than coal gives. Nine lumps still make a block, so what you dig up
-keeps.
+No furnace smelts these two: tungsten and aluminium need more heat than coal gives. The
+[Electric Blast Furnace](electric-blast-furnace.md) makes their ingots, aluminium on copper
+coils and tungsten on constantan, from the raw lump or its dust with a Coal Dust. The crusher
+and the Hammer make **Tungsten Dust** and **Aluminium Dust** as they do for every metal, and
+nine lumps or nine ingots make a block.
+
+<RecipesFor id="actualgenerators:tungsten_dust" />
+<RecipesFor id="actualgenerators:aluminum_dust" />
 
 ## Rock Salt
 

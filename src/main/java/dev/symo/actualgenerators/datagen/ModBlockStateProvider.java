@@ -106,9 +106,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
             cube(metal.deepslateOre().get(), models().getBuilder("deepslate_" + metal.name() + "_ore").parent(layered)
                     .texture("base", mcLoc("block/deepslate")).texture("overlay", grains));
             plainCube(metal.rawBlock().get(), "raw_" + metal.name() + "_block");
-            if (metal.smelts()) {
-                plainCube(metal.block().get(), metal.name() + "_block");
-            }
+            plainCube(metal.block().get(), metal.product() + "_block");
         }
         plainCube(ModOres.ROCK_SALT.get(), "rock_salt");
         plainCube(ModOres.SALT_BLOCK.get(), "salt_block");
@@ -165,6 +163,18 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/refractory_bricks"),
                 modLoc("block/refractory_bricks"));
         controller(ModBlocks.CRUDE_BLAST_FURNACE.get(), "crude_blast_furnace", crudeIdle, "crude_blast_furnace_front_formed", "refractory_bricks", 0);
+
+        ModelFile electricIdle = models().orientableWithBottom(
+                "electric_blast_furnace",
+                modLoc("block/machine_casing"),
+                modLoc("block/electric_blast_furnace_front"),
+                modLoc("block/machine_casing"),
+                modLoc("block/machine_casing"));
+        controller(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), "electric_blast_furnace", electricIdle,
+                "electric_blast_furnace_front_formed", "machine_casing", 0);
+        // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
+        column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil");
+        column(ModBlocks.CONSTANTAN_HEATING_COIL.get(), "constantan_heating_coil");
 
         column(ModBlocks.TESLA_COIL.get(), "tesla_coil");
         // A ring seen from above or below is its mesh, not its rails.

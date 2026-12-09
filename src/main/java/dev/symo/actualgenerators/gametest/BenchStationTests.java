@@ -47,6 +47,11 @@ public final class BenchStationTests {
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestElectricBlastFurnaceSmeltsAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "electric_blast_furnace");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
     public static void theLargestGeothermalTapTapsAtItsStation(GameTestHelper helper) {
         BenchStations.prove(helper, "geothermal_tap");
     }

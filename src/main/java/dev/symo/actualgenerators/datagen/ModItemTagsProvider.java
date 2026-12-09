@@ -43,6 +43,9 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         dust(ModTags.Items.DUSTS_CALCITE, ModItems.CALCITE_DUST.get());
         tag(ModTags.Items.INGOTS_STEEL).add(ModItems.STEEL_INGOT.get());
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_STEEL);
+        tag(ModTags.Items.SILICON).add(ModItems.SILICON.get());
+        tag(ModTags.Items.INGOTS_CONSTANTAN).add(ModItems.CONSTANTAN_INGOT.get());
+        tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_CONSTANTAN);
         tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
         ores();
     }
@@ -59,12 +62,10 @@ public class ModItemTagsProvider extends ItemTagsProvider {
             copy(metal.rawStorageBlocks(), metal.rawStorage());
             tag(metal.raws()).add(metal.raw().get());
             tag(Tags.Items.RAW_MATERIALS).addTag(metal.raws());
-            if (metal.smelts()) {
-                copy(metal.storageBlocks(), metal.storage());
-                dust(metal.dusts(), metal.dust().get());
-                tag(metal.ingots()).add(metal.ingot().get());
-                tag(Tags.Items.INGOTS).addTag(metal.ingots());
-            }
+            copy(metal.storageBlocks(), metal.storage());
+            dust(metal.dusts(), metal.dust().get());
+            tag(metal.ingots()).add(metal.ingot().get());
+            tag(Tags.Items.INGOTS).addTag(metal.ingots());
         }
         copy(ModOres.SALT_ORE_BLOCKS, ModOres.SALT_ORES);
         copy(ModOres.SALT_STORAGE_BLOCKS, ModOres.SALT_STORAGE);

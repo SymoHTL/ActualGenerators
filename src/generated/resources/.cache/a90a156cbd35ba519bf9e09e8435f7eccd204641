@@ -1,6 +1,7 @@
-// 1.21.1	2026-12-08T19:02:43.761861	Tags for minecraft:item mod id actualgenerators
+// 1.21.1	2026-12-09T19:19:17.135541	Tags for minecraft:item mod id actualgenerators
 0db42dad97fb93c4b7cb2aec7a24b15e385f5ac1 data/actualgenerators/tags/item/blast_fuel.json
-4b8c08602aea317aec38cd3089813f02a477cc40 data/c/tags/item/dusts.json
+06d7b566752609e868b3bd8b97d05a2c357aeea0 data/c/tags/item/dusts.json
+f3f28c6a58f1d7ad2f3c8a647f95a113ebdd48cb data/c/tags/item/dusts/aluminum.json
 f8f899dc70b574029b7616196f4d7bbd312d44b1 data/c/tags/item/dusts/calcite.json
 1a2f9b488667444f7f1fb8ae3e470dc169bba82b data/c/tags/item/dusts/coal.json
 0ab7645c56a1e00322fd261cb26b0ab7bba4b558 data/c/tags/item/dusts/copper.json
@@ -10,11 +11,15 @@ b0d2c2a13ba7c500d937b8902c38f4f298127307 data/c/tags/item/dusts/iron.json
 1f0a79d6836f445b021f1ca88b631795212f28b8 data/c/tags/item/dusts/nickel.json
 c3ed6504c364469f8a0b3aa3857520bfa8e7ca67 data/c/tags/item/dusts/salt.json
 59a138619d150aa4c6902989fd437a6868fe2cd5 data/c/tags/item/dusts/silver.json
-3064363f58fc5c321a8f1677b1c6d7db77ac8954 data/c/tags/item/ingots.json
+22bf3ca8b74578a1fc6d95600e3b0b26608464ef data/c/tags/item/dusts/tungsten.json
+65965322b551233353aa943e8769614ce575ae63 data/c/tags/item/ingots.json
+b5aad43fac5225e2ddc74e3cb3d9b7a301d91ef5 data/c/tags/item/ingots/aluminum.json
+0843dc15a111286f2b035cff1f552910f64796eb data/c/tags/item/ingots/constantan.json
 69605dc136df007b6fa00739278817a339992b6d data/c/tags/item/ingots/lead.json
 2e6cf184b49934b2540f53e72adf2c61b906139d data/c/tags/item/ingots/nickel.json
 62cb5f388760f260530a1a65f3606befd5b69a3b data/c/tags/item/ingots/silver.json
 f0d60ea9d52cdcdb3892ae0838b2c0074eecf436 data/c/tags/item/ingots/steel.json
+d52234fb45534a495f7bc8e753b1c2cd81433892 data/c/tags/item/ingots/tungsten.json
 8d2e3db9f4aabe5b2bef27621b70108bed643ade data/c/tags/item/ores.json
 9899db524b4ca27a78c77fbf31fea5aa6fdef3fc data/c/tags/item/ores/aluminum.json
 6f5e56934de195da7be02777938ed08b1f4ad771 data/c/tags/item/ores/lead.json
@@ -31,7 +36,9 @@ c29fd845fda28e4be2d2ab3b18f39f3021edc5c5 data/c/tags/item/raw_materials/aluminum
 6d2086475e4dc71677066a1217bcb85f31fff1b7 data/c/tags/item/raw_materials/nickel.json
 546168fda44fed77b5ebd752409894edc7dd4ea8 data/c/tags/item/raw_materials/silver.json
 b8aa315cd653045c6fe9ab5153ca3b2e928ba96b data/c/tags/item/raw_materials/tungsten.json
-5899366aaf198e1998b91f08d96e6942670c827e data/c/tags/item/storage_blocks.json
+e844553edbf19d11b0f62a072c232bad65a67214 data/c/tags/item/silicon.json
+424c0feebb211003ffcb778bc5105cf776fb2829 data/c/tags/item/storage_blocks.json
+139b37e578fff85817efc3c8e652cf0b38ab97a9 data/c/tags/item/storage_blocks/aluminum.json
 e9a9c8d9b0399d119133838888b13bb4ef2ffd5d data/c/tags/item/storage_blocks/lead.json
 9f0d4183acfb3d3b6b56a7a2a36cc3bbf28872d3 data/c/tags/item/storage_blocks/nickel.json
 268270712d6e3466b7c32b69e8b756f96b4e0d74 data/c/tags/item/storage_blocks/raw_aluminum.json
@@ -41,3 +48,4 @@ df41180a6bf2404aa11082e73346ca267cd85f07 data/c/tags/item/storage_blocks/raw_sil
 4782ac15741c819ea701deb7452872c3023dd300 data/c/tags/item/storage_blocks/raw_tungsten.json
 f62c3f9f23883bfe65258d24d89cc505266b46c2 data/c/tags/item/storage_blocks/salt.json
 f2b39ab041c7db11d67fdf20a35c41abedf479ee data/c/tags/item/storage_blocks/silver.json
+c72d1c7066fd68899b203113399a977363bc708d data/c/tags/item/storage_blocks/tungsten.json

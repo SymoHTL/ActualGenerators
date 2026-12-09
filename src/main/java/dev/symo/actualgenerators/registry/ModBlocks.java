@@ -1,7 +1,10 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlock;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlock;
+import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import java.util.Map;
 import java.util.Locale;
 import java.util.List;
@@ -291,6 +294,26 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.NETHER_BRICKS)
                     .pushReaction(PushReaction.BLOCK));
+
+    /** The Electric Blast Furnace's element, first grade: copper wound on refractory formers. */
+    public static final DeferredBlock<HeatingCoilBlock> COPPER_HEATING_COIL = BLOCKS.registerBlock(
+            "copper_heating_coil",
+            properties -> new HeatingCoilBlock(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.EBF_COPPER_COIL_HEAT, 2)),
+            shell());
+
+    /** The second grade: constantan, alloyed in a furnace on copper coils. */
+    public static final DeferredBlock<HeatingCoilBlock> CONSTANTAN_HEATING_COIL = BLOCKS.registerBlock(
+            "constantan_heating_coil",
+            properties -> new HeatingCoilBlock(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.EBF_CONSTANTAN_COIL_HEAT, 3)),
+            shell());
+
+    /** Steel, silicon, aluminium and tungsten on FE: the controller of casing, brick and heating coils. */
+    public static final DeferredBlock<ElectricBlastFurnaceBlock> ELECTRIC_BLAST_FURNACE = BLOCKS.registerBlock(
+            "electric_blast_furnace",
+            ElectricBlastFurnaceBlock::new,
+            shell());
 
     /** Mass into energy: the controller of a box of casing that eats blocks by their hardness. */
     public static final DeferredBlock<AnnihilationFurnaceBlock> ANNIHILATION_FURNACE = BLOCKS.registerBlock(

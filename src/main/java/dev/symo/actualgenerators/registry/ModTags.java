@@ -24,6 +24,9 @@ public final class ModTags {
         public static final TagKey<Item> DUSTS_COAL = common("dusts/coal");
         public static final TagKey<Item> DUSTS_CALCITE = common("dusts/calcite");
         public static final TagKey<Item> INGOTS_STEEL = common("ingots/steel");
+        /** What the Electric Blast Furnace makes of quartz and carbon; AE2's silicon is under it too. */
+        public static final TagKey<Item> SILICON = common("silicon");
+        public static final TagKey<Item> INGOTS_CONSTANTAN = common("ingots/constantan");
         /** What a blast furnace burns: any coal, and a block of it for nine. Datapack-editable. */
         public static final TagKey<Item> BLAST_FUEL = ItemTags.create(
                 ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_fuel"));
@@ -69,6 +72,8 @@ public final class ModTags {
          * green with age and came apart because of it would be a bug, not a feature.
          */
         public static final TagKey<Block> TESLA_CORE = tag("tesla_core");
+        /** What stands in an Electric Blast Furnace's coil courses: every grade of heating coil. */
+        public static final TagKey<Block> HEATING_COILS = tag("heating_coils");
 
         public static final TagKey<Block> PHOTOVORE_FOOD_RICH = tag("photovore_food/rich");
         public static final TagKey<Block> PHOTOVORE_FOOD_PRECIOUS = tag("photovore_food/precious");

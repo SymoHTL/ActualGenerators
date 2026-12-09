@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.HolderLookup;
@@ -128,7 +129,7 @@ public record PadSnapshot(CompoundTag tag) {
             }
             CompoundTag entry = new CompoundTag();
             entry.putInt(KEY_SLOT, slot);
-            entry.put(KEY_ITEM, stack.save(registries));
+            entry.put(KEY_ITEM, OversizedStacks.write(stack, registries));
             upgrades.add(entry);
         }
         tag.put(KEY_UPGRADES, upgrades);
@@ -265,8 +266,10 @@ public record PadSnapshot(CompoundTag tag) {
         Map<Integer, ItemStack> wanted = new HashMap<>();
         for (Tag entry : tag.getList(KEY_UPGRADES, Tag.TAG_COMPOUND)) {
             CompoundTag upgradeTag = (CompoundTag) entry;
-            ItemStack.parse(registries, upgradeTag.getCompound(KEY_ITEM))
-                    .ifPresent(stack -> wanted.put(upgradeTag.getInt(KEY_SLOT), stack));
+            ItemStack stack = OversizedStacks.read(upgradeTag.getCompound(KEY_ITEM), registries);
+            if (!stack.isEmpty()) {
+                wanted.put(upgradeTag.getInt(KEY_SLOT), stack);
+            }
         }
         ItemStackHandler upgrades = face.upgradeHandler();
         int missing = 0;

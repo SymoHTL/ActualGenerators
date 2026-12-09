@@ -10,6 +10,7 @@
     "actualgenerators:silver_block",
     "actualgenerators:wolframite_ore",
     "actualgenerators:deepslate_wolframite_ore",
-    "actualgenerators:raw_wolframite_block"
+    "actualgenerators:raw_wolframite_block",
+    "actualgenerators:tungsten_block"
   ]
 }
