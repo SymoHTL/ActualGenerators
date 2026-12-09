@@ -1152,7 +1152,10 @@ public final class BenchStations {
     private static final class Array extends Station {
         private static final String STORM = "storm";
         private static final int SIZE = TeslaShape.MAX_SIZE;
-        /** Held empty: half of the array's buffer is less than one tick of a storm. */
+        /**
+         * Held empty, which reads right at any buffer a config gives: on the half pin a storm
+         * tick has to fit half the buffer, and at the 25k a coil the array first had it did not.
+         */
         private final EnergyBalanceTests.Meter meter = new EnergyBalanceTests.Meter(EnergyBalanceTests.Meter.Pin.EMPTY);
 
         Array() {
