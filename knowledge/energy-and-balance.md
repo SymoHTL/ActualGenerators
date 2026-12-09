@@ -1,6 +1,6 @@
 ---
 name: energy-and-balance
-description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull), the transfer pass that comes forward when the buffer is tight, and Symo's ladder of where a new machine lands before it is built"
+description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer and a draw from a full one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer, and Symo's ladder of where a new machine lands before it is built"
 metadata:
   type: project
 ---
@@ -42,9 +42,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   first thing a bench station's `underItsRating` asks): a tick that ended with the buffer at
   its ceiling, or on its floor for a machine that spends, measured the buffer. The half-full
   pin is `Meter.Pin.HALF`; a machine that makes more than half its buffer in one tick is held
-  EMPTY instead (`Pin.EMPTY`, the array in a storm: a tick is four fifths of its buffer). On
-  the half pin the largest array "made" 42.6M FE/t of a rating of 68.16M, which was half its
-  buffer a tick and nothing else.
+  EMPTY instead (`Pin.EMPTY`, the array in a storm: held empty reads right at any buffer a
+  config gives, and at the 25k a coil the array first had, a storm tick was four fifths of
+  the buffer). On the half pin the largest array "made" 42.6M FE/t of a rating of 68.16M,
+  which was half the buffer it then had a tick and nothing else.
   **The transfer pass comes forward when the buffer is tight**
   (`MachineBlockEntity.hurryTransferIfBufferIsTight`, beside `hurryTransferIfSlotsAreTight`):
   after a tick of work that moved the buffer, a machine whose room (or, for a consumer, whose
@@ -55,12 +56,54 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   comparison a worked tick for a machine with room; a pass a tick for a tight one (a cached
   capability and one transfer call an open face, one block-entity lookup a hatch, items and
   fluids riding along); nothing for an idle or blocked one. The cause it answers: a generator's
-  `tickWork` stops on a full buffer and the machine backs off `idleRecheckTicks` (20), and
-  nothing wakes it when the pass drains the buffer. NOT seen red: the pull side (no consumer
-  is tight at default config; the charger fitted holds 14 ticks) and the door exclusion.
-  NOT fixed, open in `TODO.md`: a drain by anything else (a pad's send, another mod's pipe)
-  does not wake a generator that stopped on a full buffer either, so a puller that comes less
-  often than every tick can lose up to twenty ticks of output a visit.
+  `tickWork` stops on a full buffer and the machine backs off `idleRecheckTicks` (20).
+  Gate: the FOURTH reading of every per-tick row (`edge` in the table,
+  `EnergyBalanceTests.Edge.squeeze`). For `TIGHT` 60 ticks the test puts the buffer back to
+  one and a half ticks of work from its ceiling (from its floor for a machine that spends)
+  after every tick, the machine's own push or pull switched on, and counts the ticks it
+  worked; under nine in ten is red. It exists because no buffer the config ships with is
+  tight any more (the array's grew on 2026-12-09), so the third reading cannot see the hurry
+  go: with `requestAutoIo()` taken out of `hurryTransferIfBufferIsTight`, every `push` and
+  `pull` row still read 100 %. Seen red on 2026-12-09 by that mutation, all thirteen rows:
+  "tesla_array_storm fitted worked on 13 of 60 ticks with its buffer held 15,360,000 FE
+  from its ceiling and its own push switched on (under 90 %): the transfer pass no longer
+  comes forward when the buffer is tight", the crusher 7 of 60 and the charger 13 of 60 (the
+  pull side), the photovore 49 of 60 (paid in meals, the row nearest the line). A row whose
+  door is narrower than its work logs `tight NOT READ` and is not asserted. NOT seen red:
+  the door exclusion itself.
+  **Room made in a full buffer wakes the machine that stopped on it**
+  (`MachineEnergyStorage.lower` calls `onRoomMade`, which is
+  `MachineBlockEntity.onBufferHasRoom` and `wake()`): every lowering of the buffer
+  (`extractEnergy`, `consume`, which is how a hatch's proxy drains its controller, and
+  `setEnergy`) asks whether the buffer was full before and is not now, and on that edge the
+  machine works on its next tick instead of waiting out `idleRecheckTicks`. The edge is asked
+  at the change, never kept in a field (a field goes stale across a load or `setLimits`). So
+  a puller that comes less often than every tick (a pad with a Delay, another mod's cable
+  that moves in bursts) no longer costs up to twenty ticks of output a visit. A machine whose
+  work a full buffer does not stop says so (`stopsOnAFullBuffer()` false): the Surge Bank,
+  whose work is the idle interval's own (share-out, rate sample, leak) and would run every
+  tick if every draw woke it. Cost: one comparison a lowering; a wake only on the edge from
+  full to not full, which a machine that keeps working does not cross. Gate: the FIFTH
+  reading (`Edge.drain`, the second half of the `edge` row, generators only): the machine's
+  own push closed and the buffer filled, then ten times, five ticks apart, the test sees it
+  stand stopped and full, draws two ticks of work out through the door a cable would use
+  (the face below, the outer face of the energy hatch) and asks whether it worked on the
+  very next tick; one miss is red, and so is a reading that never found it stopped or drew
+  nothing. Seen red on 2026-12-09 BEFORE the wake existed, all eleven generator rows:
+  "corrosion_cell fitted stood stopped on a full buffer, 1,782 FE was drawn out of it
+  through its door, and it worked on the next tick after 1 of 10 draws: room made in a full
+  buffer no longer wakes the machine (MachineBlockEntity.onBufferHasRoom), it waits out
+  idleRecheckTicks = 20". With `idleRecheckTicks` at 5 or under the row logs `draw NOT
+  READ` (the recheck would wake it anyway). HAZARD: the Surge Bank's opt-out has no gate;
+  a bank row that counts `tickWork` calls while something draws from it full would be one.
+  NOT built, and what it costs (arithmetic, not measured): a machine that SPENDS and stopped
+  on an empty buffer is not woken by power arriving, it rechecks after `idleRecheckTicks`.
+  That loses supply only where the buffer holds under twenty ticks of work and the supply
+  is between about 0.7 and 1 times the demand: the charger fitted (14.4 ticks) at the worst
+  about 2 %; the crusher fitted (277 ticks) nothing. And a generator stopped on a full
+  buffer because its neighbour took nothing learns that the neighbour takes again only at
+  its next interval pass, up to ten ticks late each time the neighbour stops and starts (a
+  stopped machine does not hurry; a neighbour that pulls for itself wakes it at once).
   **The ladder (Symo's, 2026-09-07/08) is where a new machine lands BEFORE it is built**, stated
   bare and fitted in its design note: early generators tens to hundreds FE/t bare (hydrostatic
   32, corrosion cell 33, photovore 180, a vanilla spawner 400); mid a few thousand fitted

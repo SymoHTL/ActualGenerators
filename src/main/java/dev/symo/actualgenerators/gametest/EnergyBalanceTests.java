@@ -55,6 +55,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -101,6 +103,13 @@ import java.util.function.Supplier;
  * only ever held the buffer. A reading whose buffer sat on its ceiling or its floor is refused
  * as well ({@link Meter#clipped()}): it measured the buffer.
  *
+ * <p>The third reading is only as hard as the buffers the config ships with, and with roomy ones
+ * it would stay green with the mechanisms behind it gone. So the same machine is read a fourth
+ * and a fifth time AT the edge of its buffer ({@link Edge}), and each logs an {@code edge} row:
+ * held a tick and a half of work from the edge with its door open it must work nine ticks in
+ * ten, and a generator stopped on a full buffer must work on the tick after something drew
+ * from it through its door.
+ *
  * <p>The assertions are only that a machine still makes or still spends power, and that what it
  * makes arrives. The numbers themselves are for reading: asserting on them would mean editing
  * this file every time a balance value moves, which is the opposite of the point.
@@ -134,6 +143,17 @@ public final class EnergyBalanceTests {
      * ships with, so a pass more or less in the window cannot move the figure.
      */
     private static final int THROUGH = 100;
+
+    /**
+     * Ticks the fourth reading holds the buffer a tick and a half of work from its edge: six
+     * transfer passes at the interval the config ships with. A machine that waits for the pass
+     * works on two of every ten of them.
+     */
+    private static final int TIGHT = 60;
+
+    /** Draws the fifth reading makes on a full buffer, and the ticks from one to the next. */
+    private static final int DRAINS = 10;
+    private static final int DRAIN_EVERY = 5;
 
     /** The energy output hatch of a furnace row: the middle of the east wall, a face to the open. */
     private static final BlockPos FURNACE_DOOR = CORNER.offset(2, 4, 1);
@@ -434,7 +454,8 @@ public final class EnergyBalanceTests {
      * every tenth tick. This row reads what the array makes in a storm and then what of it
      * arrives in a store past its energy hatch.
      *
-     * <p>The buffer is held empty, not half full: half of it is less than one storm tick.
+     * <p>The buffer is held empty, not half full: that reads right at any buffer a config gives,
+     * and at the 25k a coil the array first had, half of it was less than one storm tick.
      */
     @GameTest(template = FIELD, timeoutTicks = 800, skyAccess = true)
     public static void teslaArrayStormRate(GameTestHelper helper) {
@@ -655,6 +676,15 @@ public final class EnergyBalanceTests {
      * under nine tenths of the other. Nothing wakes the machine in the third reading and nothing
      * touches its buffer: the transfer pass and the idle back-off are part of what is read.
      *
+     * <p>Then two readings of the buffer's EDGE on the same machine, which no balance number can
+     * switch off ({@link Edge}). The fourth holds the buffer a tick and a half of work from its
+     * ceiling (from its floor, for a consumer) with the door still open, and the machine must
+     * have worked on nine ticks in ten: that is the pass coming forward, at any buffer size a
+     * config may give. The fifth, generators only, closes the door, fills the buffer, and takes
+     * two ticks of work out of it through the capability a pipe sees, ten times: the machine,
+     * stopped on the full buffer and backed off, must have worked on the very next tick, every
+     * time.
+     *
      * @param outlet where the third reading's power goes, required: a per-tick row without one is
      *               a row whose FE/t nobody ever saw leave the machine
      * @param pin    where the meter holds the buffer in the first two readings
@@ -678,6 +708,9 @@ public final class EnergyBalanceTests {
         int through = (Math.max(window, THROUGH) + interval - 1) / interval * interval;
         long[] mark = new long[1];
         int[] worked = new int[1];
+        // Whole passes here too, so a machine that waits for the pass is read over whole waits.
+        int tight = (TIGHT + interval - 1) / interval * interval;
+        Edge edge = new Edge(pull);
         return sequence
                 .thenExecute(() -> start(machine, reset, false))
                 .thenExecuteFor(SETTLE, () -> run(machine.get(), upkeep, meter))
@@ -725,7 +758,172 @@ public final class EnergyBalanceTests {
                                     + "the transfer pass or the buffer has become the cap",
                             name, pull ? "spends" : "makes", owed, Math.abs(moved),
                             pull ? "was drawn" : "arrived", way, PipeBenchmark.HELD * 100));
+                    // The fourth reading goes on with this machine, its door open as it stands.
+                    edge.step = Math.max(1, (long) Math.ceil(Math.abs(meter.fitted)));
+                    edge.read = edge.step <= fitted.ownEnergyRate(!pull);
+                })
+                // One call more than is counted: the first lands on the tick the third reading ended on.
+                .thenExecuteFor(tight + 1, () -> {
+                    upkeep.run();
+                    edge.squeeze(machine.get());
+                })
+                .thenExecute(() -> {
+                    MachineBlockEntity fitted = machine.get();
+                    if (edge.read) {
+                        helper.assertTrue(edge.busy >= PipeBenchmark.HELD * tight, String.format(Locale.ROOT,
+                                "%s fitted worked on %d of %d ticks with its buffer held %,d FE from its %s and its "
+                                        + "own %s switched on (under %.0f %%): the transfer pass no longer comes "
+                                        + "forward when the buffer is tight (MachineBlockEntity."
+                                        + "hurryTransferIfBufferIsTight)",
+                                name, edge.busy, tight, edge.slack(), pull ? "floor" : "ceiling", way,
+                                PipeBenchmark.HELD * 100));
+                    }
+                    if (edge.drains()) {
+                        // The fifth reading: nothing leaves by the machine's own hand any more.
+                        outlet.close().accept(fitted);
+                        fitted.energyStorage().setEnergy(fitted.energyStorage().capacity());
+                    }
+                })
+                .thenExecuteFor(pull ? 1 : Edge.DRAIN_TICKS, () -> {
+                    upkeep.run();
+                    if (edge.drains()) {
+                        edge.drain(machine.get(), outlet.door());
+                    }
+                })
+                .thenExecute(() -> {
+                    note(name, "edge", edge.row(tight));
+                    if (!edge.drains()) {
+                        return;
+                    }
+                    helper.assertTrue(edge.stood == DRAINS && edge.gave == DRAINS, String.format(Locale.ROOT,
+                            "%s fitted: the fifth reading read nothing. Of %d draws, %d found the machine stopped on a "
+                                    + "full buffer and %d got power through its door",
+                            name, DRAINS, edge.stood, edge.gave));
+                    helper.assertTrue(edge.resumed == DRAINS, String.format(Locale.ROOT,
+                            "%s fitted stood stopped on a full buffer, %,d FE was drawn out of it through its door, "
+                                    + "and it worked on the next tick after %d of %d draws: room made in a full "
+                                    + "buffer no longer wakes the machine (MachineBlockEntity.onBufferHasRoom), it "
+                                    + "waits out idleRecheckTicks = %d",
+                            name, edge.want(), edge.resumed, DRAINS, ServerConfig.idleRecheckTicks()));
                 });
+    }
+
+    /**
+     * The fourth and fifth readings' counts: what a machine does at the edge of its buffer.
+     *
+     * <p>Both are about a machine that stops on the edge (a generator on a full buffer, a
+     * consumer on an empty one) and then backs off for {@code idleRecheckTicks}. At the buffer
+     * sizes the config ships with no row of the table is near its edge, so the third reading
+     * would stay green with either mechanism gone; a pack that shrinks a buffer or stretches the
+     * interval is where they earn their keep. These two put every row AT the edge themselves.
+     */
+    private static final class Edge {
+        /** Calls of the fifth reading: two for the machine to stop, then a draw every {@link #DRAIN_EVERY}. */
+        static final int DRAIN_TICKS = 2 + DRAINS * DRAIN_EVERY;
+
+        private final boolean pull;
+        /** One tick of the fitted machine's work, off the meter. */
+        private long step;
+        /** False when the machine's door is narrower than its work: then no pass is brought forward, by design. */
+        private boolean read;
+        private boolean squeezed;
+        private int busy;
+        private int calls;
+        private int drawn;
+        private int stood;
+        private int gave;
+        private int resumed;
+        private boolean waiting;
+
+        Edge(boolean pull) {
+            this.pull = pull;
+        }
+
+        /** How far from its edge the fourth reading holds the buffer: a tick of work fits, a second does not. */
+        long slack() {
+            return step + step / 2;
+        }
+
+        /** What one draw of the fifth reading asks for: two ticks, so that a tick's work fits whole. */
+        int want() {
+            return (int) Math.min(Integer.MAX_VALUE, 2 * step);
+        }
+
+        /** The fifth reading is a generator's, and only where a stopped machine waits longer than a draw. */
+        boolean drains() {
+            return !pull && ServerConfig.idleRecheckTicks() > DRAIN_EVERY;
+        }
+
+        /**
+         * One tick of the fourth reading: count the tick that just ran, then put the buffer back
+         * next to its edge for the next one. Only ever TOWARDS the edge: what the machine's own
+         * pass moved away from it is taken back, and nothing the machine made is hidden.
+         */
+        void squeeze(MachineBlockEntity machine) {
+            if (squeezed && machine.isWorking()) {
+                busy++;
+            }
+            squeezed = true;
+            MachineEnergyStorage buffer = machine.energyStorage();
+            if (pull) {
+                long ceiling = Math.min(buffer.capacity(), slack());
+                if (buffer.stored() > ceiling) {
+                    buffer.setEnergy(ceiling);
+                }
+            } else {
+                long floor = Math.max(0, buffer.capacity() - slack());
+                if (buffer.stored() < floor) {
+                    buffer.setEnergy(floor);
+                }
+            }
+        }
+
+        /**
+         * One tick of the fifth reading. On a draw's tick: the machine must be standing stopped
+         * on a full buffer, and the draw goes through {@code door}, the capability a pipe at
+         * that face is handed. On the tick after: it worked or it did not, and the buffer is
+         * filled again so that it stops again before the next draw.
+         */
+        void drain(MachineBlockEntity machine, Supplier<IEnergyStorage> door) {
+            MachineEnergyStorage buffer = machine.energyStorage();
+            if (waiting) {
+                waiting = false;
+                if (machine.isWorking()) {
+                    resumed++;
+                }
+                buffer.setEnergy(buffer.capacity());
+            } else if (calls >= 2 && (calls - 2) % DRAIN_EVERY == 0 && drawn < DRAINS) {
+                drawn++;
+                if (buffer.isFull() && !machine.isWorking()) {
+                    stood++;
+                }
+                IEnergyStorage pipe = door.get();
+                if (pipe != null && pipe.extractEnergy(want(), false) > 0) {
+                    gave++;
+                }
+                waiting = true;
+            }
+            calls++;
+        }
+
+        String row(int tight) {
+            String fourth = read
+                    ? String.format(Locale.ROOT, "busy %d of %d ticks with the buffer held %,d FE from its %s",
+                    busy, tight, slack(), pull ? "floor" : "ceiling")
+                    : "tight NOT READ, the door is narrower than the work";
+            String fifth;
+            if (pull) {
+                fifth = "no draw, a consumer does not stop on a full buffer";
+            } else if (!drains()) {
+                fifth = "draw NOT READ, idleRecheckTicks " + ServerConfig.idleRecheckTicks()
+                        + " is no longer than the " + DRAIN_EVERY + " ticks between draws";
+            } else {
+                fifth = String.format(Locale.ROOT,
+                        "worked on the next tick after %d of %d draws of %,d FE out of the full buffer",
+                        resumed, DRAINS, want());
+            }
+            return fourth + "; " + fifth;
+        }
     }
 
     /**
@@ -733,8 +931,16 @@ public final class EnergyBalanceTests {
      * moving it: a store with no limit of its own, standing beside the machine from the first
      * tick of the test so that nothing re-forms and no capability lookup is stale when the switch
      * is thrown.
+     *
+     * @param close the same switch thrown back for the fifth reading: the face stays open, the
+     *              machine stops going out through it
+     * @param door  what a pipe standing where the store stands is handed for that face, looked
+     *              up when it is asked for; null when the machine hands out nothing there
      */
-    private record Outlet(ForeignInventories.Battery store, Consumer<MachineBlockEntity> open) {
+    private record Outlet(ForeignInventories.Battery store,
+                          Consumer<MachineBlockEntity> open,
+                          Consumer<MachineBlockEntity> close,
+                          Supplier<IEnergyStorage> door) {
     }
 
     /**
@@ -743,17 +949,24 @@ public final class EnergyBalanceTests {
      */
     private static Outlet below(GameTestHelper helper, BlockPos machine, Expect expect) {
         boolean push = expect != Expect.SPENDS;
-        return new Outlet(store(helper, machine.below()), entity -> {
-            SideConfig sides = entity.sideConfig();
-            sides.set(TransferKind.ENERGY, RelativeSide.BOTTOM, push ? IoMode.OUTPUT : IoMode.INPUT);
-            sides.setAuto(TransferKind.ENERGY, push, true);
-        });
+        return new Outlet(store(helper, machine.below()),
+                entity -> {
+                    SideConfig sides = entity.sideConfig();
+                    sides.set(TransferKind.ENERGY, RelativeSide.BOTTOM, push ? IoMode.OUTPUT : IoMode.INPUT);
+                    sides.setAuto(TransferKind.ENERGY, push, true);
+                },
+                entity -> entity.sideConfig().setAuto(TransferKind.ENERGY, push, false),
+                () -> helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                        helper.absolutePos(machine), Direction.DOWN));
     }
 
     /** A store past the open face of a multiblock's energy hatch, and the hatch's one auto flag. */
     private static Outlet pastHatch(GameTestHelper helper, BlockPos hatch, Direction away) {
         return new Outlet(store(helper, hatch.relative(away)),
-                entity -> at(helper, hatch, HatchBlockEntity.class).setAuto(true));
+                entity -> at(helper, hatch, HatchBlockEntity.class).setAuto(true),
+                entity -> at(helper, hatch, HatchBlockEntity.class).setAuto(false),
+                () -> helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                        helper.absolutePos(hatch), away));
     }
 
     /** Half full and far larger than any window fills or drains, at any rate a call can carry. */

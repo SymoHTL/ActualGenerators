@@ -27,6 +27,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
     private static final String KEY_ENERGY = "Energy";
 
     private final Runnable onChanged;
+    private final Runnable onRoomMade;
 
     private long energy;
     private long capacity;
@@ -35,10 +36,24 @@ public class MachineEnergyStorage implements IEnergyStorage {
     private int maxExtract;
 
     public MachineEnergyStorage(long capacity, int maxReceive, int maxExtract, Runnable onChanged) {
+        this(capacity, maxReceive, maxExtract, onChanged, () -> {
+        });
+    }
+
+    /**
+     * @param onRoomMade run when the buffer was full and something took from it, after
+     *                   {@code onChanged}: the one change of a buffer that is an event for a
+     *                   machine which stops on a full one. Whoever took it: the capability's
+     *                   {@code extractEnergy}, a hatch's view (which goes through
+     *                   {@link #consume(long)}), the machine's own push or spend.
+     */
+    public MachineEnergyStorage(long capacity, int maxReceive, int maxExtract, Runnable onChanged,
+                                Runnable onRoomMade) {
         this.capacity = Math.max(0, capacity);
         this.maxReceive = Math.max(0, maxReceive);
         this.maxExtract = Math.max(0, maxExtract);
         this.onChanged = onChanged;
+        this.onRoomMade = onRoomMade;
     }
 
     @Override
@@ -61,10 +76,23 @@ public class MachineEnergyStorage implements IEnergyStorage {
         }
         int extracted = (int) Math.min(energy, Math.min(maxExtract, toExtract));
         if (extracted > 0 && !simulate) {
-            energy -= extracted;
-            onChanged.run();
+            lower(energy - extracted);
         }
         return extracted;
+    }
+
+    /**
+     * Every way the buffer goes down ends here. Whether it WAS full is asked at the change and
+     * never kept in a field: a kept flag goes stale across {@link #load} and {@link #setLimits},
+     * which move the edge without a change of the level.
+     */
+    private void lower(long to) {
+        boolean wasFull = isFull();
+        energy = to;
+        onChanged.run();
+        if (wasFull && !isFull()) {
+            onRoomMade.run();
+        }
     }
 
     /**
@@ -144,8 +172,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
         }
         long spent = Math.min(energy, amount);
         if (spent > 0) {
-            energy -= spent;
-            onChanged.run();
+            lower(energy - spent);
         }
         return spent;
     }
@@ -173,7 +200,9 @@ public class MachineEnergyStorage implements IEnergyStorage {
 
     public void setEnergy(long value) {
         long clamped = Math.clamp(value, 0, capacity);
-        if (clamped != energy) {
+        if (clamped < energy) {
+            lower(clamped);
+        } else if (clamped > energy) {
             energy = clamped;
             onChanged.run();
         }

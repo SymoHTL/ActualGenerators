@@ -142,7 +142,10 @@ it drops the pad, one that still holds things keeps it),
 the ones a test builds), the `push` / `pull` reading of every per-tick row of
 `EnergyBalanceTests` with `teslaArrayStormRate` (what a machine makes ARRIVES by its own
 transfer pass: under 90 % of the metered figure is red, and so is a reading whose buffer sat
-on its ceiling or floor), `BenchStationTests` (every station of the bench world stands up
+on its ceiling or floor) and the `edge` reading of the same rows (with the buffer held one
+and a half ticks of work from its edge the machine works nine ticks in ten; a generator
+stopped on a full buffer works on the tick after something drew from it, ten draws of
+ten), `BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size); the run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
@@ -355,9 +358,18 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   brought forward when the buffer cannot take (or give) another tick like the last
   (`hurryTransferIfBufferIsTight`); neighbour lookups through `BlockCapabilityCache` — gate
   for energy: the `push` / `pull` reading of every per-tick `EnergyBalanceTests` row (a Tesla
-  Array in a storm delivered 7 % of what it made, `knowledge/energy-and-balance.md`). HAZARD:
+  Array in a storm delivered 7 % of what it made, `knowledge/energy-and-balance.md`), and for
+  the hurry itself the tight half of the `edge` reading (no buffer the config ships with is
+  tight any more, so the push reading alone stays green with the hurry gone). HAZARD:
   the same reading for items and fluids does not exist; a balance row that counts what
   reaches a chest beside the machine would be it.
+- **A machine that stopped on a full buffer wakes when room is made in it**, whoever made
+  it (its own pass, a hatch, a pad, another mod's cable): `MachineEnergyStorage.lower` on
+  the edge from full to not full, `MachineBlockEntity.onBufferHasRoom`. Never a poll, never
+  a wake on every extract; a machine whose work a full buffer does not stop opts out
+  (`stopsOnAFullBuffer()`, the Surge Bank) — gate: the draw half of the `edge` reading of
+  every generator row in `EnergyBalanceTests` (without the wake a generator worked after
+  one draw in ten and waited out `idleRecheckTicks` after the rest).
 - Logistics = **Logic Ports** (`knowledge/logic-ports.md`): wireless networks of flat pads on
   machine faces, linked by tool, carrying items, fluids, energy and a redstone level; no cable or
   pipe blocks, settled. Four requirements, none optional: insert and extract configure

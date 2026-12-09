@@ -59,19 +59,23 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   seven at the most, re-read on GAME TIME rather than ticks of work: an idle array backs off to
   the idle interval and the sky still moves). No upgrades, no tier; `maxBatch()` = coils, so
   buffer and hatch rate follow the size.
-  **A storm tick is four fifths of the buffer** (`capacityPerCoil` 25k against 1,000 x 20 a
-  coil, at every size), and for three months "x20 in a storm" was a figure worked out, never
-  measured. Measured on 2026-12-08 (`EnergyBalanceTests.teslaArrayStormRate`, a size 2 under
-  its own seeded storm): the array MADE its 10,240,000 FE/t, and 737,195 FE/t of it, 7 %,
-  arrived past its energy output hatch: the hatch pushed every tenth tick, the buffer was full
-  after two, `tickWork` stops on a full buffer and the machine backed off for twenty ticks.
-  A storm was worth 1.4 times a clear sky to anyone who let the hatch do the pushing. The fix
-  is the framework's (`MachineBlockEntity.hurryTransferIfBufferIsTight`,
-  `energy-and-balance.md`): a machine whose buffer cannot take another tick like the last gets
-  its pass now. What the buffer still decides: something that comes for the power less often
-  than every tick (a pad with a Delay) gets one buffer a visit, which is what an energy hatch's
-  grade is for (it lends 16M to 8,192M FE). The alternative that was not taken, a
-  `capacityPerCoil` of ten storm ticks, is in `design/tesla-array.md`.
+  **The buffer holds one second of a storm** (`capacityPerCoil` 400k against 1,000 x 20 a
+  coil, at every size: 22.4M FE at size 1, 204.8M at size 2, 1,363.2M at size 5, under the int
+  line, so another mod reads it to the FE). Until 2026-12-09 it was 25k, four fifths of ONE
+  storm tick, and for three months "x20 in a storm" was a figure worked out, never measured.
+  Measured on 2026-12-08 (`EnergyBalanceTests.teslaArrayStormRate`, a size 2 under its own
+  seeded storm): the array MADE its 10,240,000 FE/t, and 737,195 FE/t of it, 7 %, arrived past
+  its energy output hatch: the hatch pushed every tenth tick, the buffer was full after two,
+  `tickWork` stops on a full buffer and the machine backed off for twenty ticks. A storm was
+  worth 1.4 times a clear sky to anyone who let the hatch do the pushing. Three things answer
+  it, the first two the framework's and both in `energy-and-balance.md`: a machine whose
+  buffer cannot take another tick like the last gets its pass now
+  (`MachineBlockEntity.hurryTransferIfBufferIsTight`); room made in a full buffer wakes the
+  machine that stopped on it (`onBufferHasRoom`); and the buffer itself grew, on Symo's "3
+  also raise the buffer" (the number and the two not taken: `design/tesla-array.md`). What
+  the buffer still decides: something that comes for the power less often than every tick (a
+  pad with a Delay) gets one buffer a visit at the most, a second of storm, and an energy
+  hatch's grade lends 16M to 8,192M FE on top.
   Blocks: 120 / 1,024 / 2,004 / 5,720 / 8,306, of which
   5..215 are cages -- **the End-tier bill is therefore on the CONTROLLER** (one nether star and
   one bottle of dragon's breath, once), never per cage, and coils and cages are bulk recipes.
@@ -80,7 +84,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   its ready or with a redstone signal"): water in its fluid INPUT hatches (`inputTanks()`; a
   plain hatch holds eight buckets, so a seeding wants a graded one or several), `stormSeedWater` 64
   buckets and `stormSeedEnergy` 10M FE out of the buffer -- which must stay under the buffer of the
-  smallest array allowed to seed (`stormSeedSize` 2, so 512 coils x `capacityPerCoil` 25k) or
+  smallest array allowed to seed (`stormSeedSize` 2: 512 coils x `capacityPerCoil` 400k) or
   nothing can ever fire -- then a `stormSeedCooldownTicks` 48k hold-off. `SeedMode` OFF / WHEN_READY /
   WITH_SIGNAL (a rising edge of `isPowered()`) beside the bolt button.
   **The seeded storm is the array's OWN CELL, never the world's weather** (Symo: "99% of players

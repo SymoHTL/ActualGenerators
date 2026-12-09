@@ -66,19 +66,17 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
      we can debug/test performance in a stable manner?", "i also want the test world"): built
      2026-12-08, `./gradlew runClient -Pbench`, `knowledge/bench-world.md`. Its server half is
      gated; no client has run it yet (the click list below).
-   - Open, found 2026-12-08 by measuring the Tesla Array's storm: **a generator that stopped
-     on a full buffer is not woken when something else drains it.** All nine stop on
-     `energy.isFull()` and back off 20 ticks (`idleRecheckTicks`). The machine's own push no
-     longer lets the buffer fill (`hurryTransferIfBufferIsTight`), and a puller that comes
-     every tick never lets it fill either; a puller that comes less often (a pad with a
-     Delay, a pipe that moves in bursts) can lose up to 20 ticks of output a visit, worst
-     where the buffer is 20 to 25 ticks of work (a maxed spawner siphon bare, the furnace on
-     obsidian, the array under a clear sky) or less (the array in rain or a storm). The
-     shape of the fix: an extract that makes room in a full buffer wakes the machine. To
-     weigh first: a machine that only passes energy on and has no work would then retry its
-     work every tick. Needs its own gate (a store that pulls every fifth tick, seen red).
-   - Open: `capacityPerCoil` (25k) is four fifths of ONE storm tick at every size of the
-     array. His call whether the buffer grows (`design/tesla-array.md`, the 2026-12-08 call).
+   - Open, his call, found 2026-12-09: **the config value `transferRatePerCoil` (2,000) does
+     nothing a player can see**, and its comment says "FE/t each energy hatch may move per
+     coil". It only sets the controller buffer's own receive and extract limits; hatches
+     drain through `consume` and are never throttled (`hatchEnergyRate` is unlimited), and a
+     controller's faces move nothing. Either it comes out of the config or it gets a meaning
+     (a real cap per hatch would be a balance change: 2,000 a coil is a tenth of a storm).
+   - Open, not built (the bounds are in `knowledge/energy-and-balance.md`): a machine that
+     SPENDS and stopped on an empty buffer is not woken by power arriving (the charger
+     fitted loses about 2 % at the worst, by arithmetic); a generator stopped on a full
+     buffer beside a neighbour that took nothing asks that neighbour again only at its
+     interval pass, up to ten ticks late.
    - Open: no balance row counts the ITEMS or FLUID a machine hands on by its own pass (the
      energy reading exists since 2026-12-08; CLAUDE.md lists the gap as a HAZARD).
 5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
@@ -148,6 +146,13 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - An array with an energy output hatch set to OUT beside something that takes power (a
     Surge Bank, another mod's cell): under its seeded storm the hatch hands on twenty times
     the clear-sky figure, not about one and a half times.
+  - The buffer (2026-12-09, `capacityPerCoil` 25,000 to 400,000): the array's window and
+    Jade show a bar of 22.4M FE at size 1, 204.8M at size 2, 1,363.2M at size 5. A world
+    whose server config was written before keeps 25000 until the line is edited.
+  - A full array with its hatch's OUT toggle off and another mod's cable or a pad with a
+    Delay taking the power: the bar starts to climb again on the tick after each visit,
+    not up to a second later (hard to see by eye; what the other end receives over a
+    minute is the thing to read).
 - The ores (built 2026-12-08, 284 tests green, no client run and no chunk generated in
   a test). In a NEW world, creative first:
   - Spectator under the ground: lead around y 16, nickel and silver around y -16,

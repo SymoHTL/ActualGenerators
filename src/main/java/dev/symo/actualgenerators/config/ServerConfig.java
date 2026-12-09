@@ -580,9 +580,10 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Internal FE buffer per coil block, and FE/t each energy hatch may move per coil.",
                 "Both follow the structure, so a bigger array holds the same seconds of its own",
-                "output. The buffer of the smallest array allowed to seed must cover stormSeedEnergy",
-                "or nothing can ever fire.");
-        TESLA_CAPACITY = BUILDER.defineInRange("capacityPerCoil", 25_000L, 0L, Long.MAX_VALUE);
+                "output: at the default, one second of a storm (energyPerCoil x the storm factor x 20",
+                "ticks), twenty of a clear sky. The buffer of the smallest array allowed to seed must",
+                "cover stormSeedEnergy or nothing can ever fire.");
+        TESLA_CAPACITY = BUILDER.defineInRange("capacityPerCoil", 400_000L, 0L, Long.MAX_VALUE);
         TESLA_TRANSFER = BUILDER.defineInRange("transferRatePerCoil", 2_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();

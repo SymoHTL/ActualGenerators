@@ -53,7 +53,7 @@ public final class TeslaArrayTests {
     private static final BlockPos CENTRE = new BlockPos(12, 1, 12);
 
     /** Matches the config defaults. */
-    private static final long CAPACITY_PER_COIL = 25_000L;
+    private static final long CAPACITY_PER_COIL = 400_000L;
     private static final int SEED_WATER = 64_000;
     private static final long SEED_ENERGY = 10_000_000L;
     private static final double RAIN_FACTOR = 2.0;
