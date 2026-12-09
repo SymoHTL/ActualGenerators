@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -26,6 +27,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The Tesla Array: the field of towers, what the sky over it is worth, and the cloud seeding.
@@ -94,6 +98,52 @@ public final class TeslaArrayTests {
                 TeslaShape.Part.COIL, "and coil round the outside of it");
         helper.assertValueEqual(TeslaShape.layout(1).rods().size(), 1, "the smallest build is one rod");
         helper.assertValueEqual(TeslaShape.layout(2).rods().size(), 7, "and the next adds the six round it");
+        helper.succeed();
+    }
+
+    /**
+     * Every block of a rod has decking under its column, and the shape is its own mirror image
+     * east to west and north to south, at every stop; no world involved.
+     *
+     * <p>The satellites were once placed by an angle, rounded: half of an odd ring radius landed a
+     * block further out on three corners than on the fourth, and at the fifth stop that put three
+     * coil columns in the air beside the deck. Nothing that lays an array from its floor up ever
+     * laid them, so the largest array never formed for the rigs here, and no test had built one
+     * larger than the second stop.
+     */
+    @GameTest(template = ARENA)
+    public static void everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int size = TeslaShape.MIN_SIZE; size <= TeslaShape.MAX_SIZE; size++) {
+            TeslaShape.Layout layout = TeslaShape.layout(size);
+            // Past the box by a satellite's width: a rod that left the floor is what is looked for.
+            int reach = layout.radius() + TeslaShape.satelliteSide(size);
+            int offTheDeck = 0;
+            int unmirrored = 0;
+            String first = "";
+            for (int x = -reach; x <= reach; x++) {
+                for (int z = -reach; z <= reach; z++) {
+                    for (int y = 0; y < layout.height(); y++) {
+                        TeslaShape.Part part = layout.partAt(x, y, z);
+                        boolean inTheAir = y == 1 && part != TeslaShape.Part.NONE
+                                && layout.partAt(x, 0, z) != TeslaShape.Part.DECK;
+                        boolean lopsided = part != layout.partAt(-x, y, z) || part != layout.partAt(x, y, -z);
+                        offTheDeck += inTheAir ? 1 : 0;
+                        unmirrored += lopsided ? 1 : 0;
+                        if ((inTheAir || lopsided) && first.isEmpty()) {
+                            first = ", the first at " + x + ", " + y + ", " + z + " from the middle of the floor";
+                        }
+                    }
+                }
+            }
+            if (offTheDeck > 0 || unmirrored > 0) {
+                wrong.add("size " + size + ": " + offTheDeck + " rod columns with no decking under them and "
+                        + unmirrored + " positions that are not their mirror image" + first);
+            }
+        }
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(String.join("; ", wrong));
+        }
         helper.succeed();
     }
 

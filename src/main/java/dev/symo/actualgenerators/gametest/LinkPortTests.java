@@ -2463,7 +2463,7 @@ public final class LinkPortTests {
         throw new IllegalStateException("no energy injector at " + INJECTOR);
     }
 
-    private static void openEnergy(MachineBlockEntity machine) {
+    static void openEnergy(MachineBlockEntity machine) {
         for (RelativeSide side : RelativeSide.values()) {
             machine.sideConfig().set(TransferKind.ENERGY, side, IoMode.BOTH);
         }

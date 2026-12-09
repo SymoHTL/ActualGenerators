@@ -89,9 +89,15 @@ def hex_floor(radius):
             if hex_inside(x, z, radius)}
 
 
-def ring_positions(count, radius):
-    return [(round(radius * math.cos(2 * math.pi * k / count)),
-             round(radius * math.sin(2 * math.pi * k / count))) for k in range(count)]
+def ring_positions(radius):
+    """The six corners of a hexagon, as TeslaShape.compute lays them: by halves and mirrors.
+
+    Rounded from an angle, half of an odd radius landed a block further out on three corners
+    than on the fourth, and at size 5 that stood three coil columns past the edge of the deck.
+    """
+    half = radius // 2
+    rise = int(math.floor(radius * math.sqrt(3) / 2 + 0.5))
+    return [(radius, 0), (half, rise), (-half, rise), (-radius, 0), (-half, -rise), (half, -rise)]
 
 
 def is_shell(cells, cell):
@@ -116,7 +122,7 @@ def build(s):
     rod(0, 0, centre_side(s) + 2, centre_coils(s) // 3, False, towers)
     rod(0, 0, centre_side(s), centre_coils(s), True, towers)
     if has_satellites(s):
-        for x, z in ring_positions(6, ring_radius(s)):
+        for x, z in ring_positions(ring_radius(s)):
             rod(x, z, satellite_side(s), satellite_coils(s), True, towers)
     return floor, towers
 

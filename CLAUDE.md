@@ -11,7 +11,15 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - `./gradlew runGameTestServer` — headless gametests. `-Pbare` runs them without JEI, Jade,
   GuideME and spark (CI runs both). `-Pcompat` runs them among the pack's mods and adds
   `CompatTests` (local only; `knowledge/pack-compat-run.md`); `runClient -Pcompat` is a dev
-  client with those mods in.
+  client with those mods in. `-Pbench` runs `gametest/PipeBenchmark` and nothing else: the
+  same job by our pads, Pipez and Logistics Network, one `[bench]` row a step (local only,
+  nine to ten minutes, nothing else on Gradle meanwhile; `knowledge/pipe-benchmark.md`).
+- `./gradlew runClient -Pbench` — the bench world: a dev client among the pack's mods that
+  makes a flat level by code, stands every heavy thing the mod has in it (the stations are the
+  gametest rigs, `gametest/BenchStations`) and flies the player past each, one `[bench]` row a
+  stop into `run/bench-client/bench/world-<stamp>.txt`. Eight to nine minutes, hands off, the
+  window in front. Its own game directory; dev only, the `bench` package is not in the jar.
+  `knowledge/bench-world.md`.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
@@ -29,7 +37,10 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   sparkprofile`. `python tools/sparkreport.py` reads the newest against the one before: per
   thread, self and inclusive share per mod and per method, the change in percentage points
   beside each. That table is where "it hitches" and "is it better now" are answered, before
-  the pie (Symo, 2026-09-09: "compare all the values from 1 playtest to the next").
+  the pie (Symo, 2026-09-09: "compare all the values from 1 playtest to the next"). The one
+  exception is the bench client: its rows are frame and tick times and the sampler stops both
+  threads for every sample, so it is off there (`-Dactualgenerators.noprofile=true`) unless
+  `-Pprofile` stands beside `-Pbench`.
 
 ## How a round goes
 
@@ -120,14 +131,22 @@ window's text in every shipped language at worst-case numbers), `everyMenuButton
 `LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`, `ForeignInventoryTests` (the pads
 against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
-fluid behind another tank, a pusher is promised only what the block then takes),
+fluid behind another tank, a pusher is promised only what the block then takes, a store that
+takes none of an item is asked about it once a send),
 `PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
 pad and a network come back from a save as they were; a pad whose chunk went and came back
 sends again; running water never takes a pad; a host swapped for a block with nothing behind
 it drops the pad, one that still holds things keeps it),
-`TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`; the run itself, twice in CI:
+`TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox` and
+`everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every size of the array, not only
+the ones a test builds), the `push` / `pull` reading of every per-tick row of
+`EnergyBalanceTests` with `teslaArrayStormRate` (what a machine makes ARRIVES by its own
+transfer pass: under 90 % of the metered figure is red, and so is a reading whose buffer sat
+on its ceiling or floor), `BenchStationTests` (every station of the bench world stands up
+and does its job, each at its largest size); the run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
-outside the game,
+in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
+and none named by a class that is); outside the game,
 `art/mockups/generate_tesla_textures.py` `check()` (tiling), `art/mockups/
 generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED) and
 `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
@@ -332,8 +351,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   add slots for throughput), and nothing oversized leaves through the world or a hand
   (`MachineBlockEntity.spill`, `MachineMenu.MachineSlot`). Auto-transfer runs in bulk on an
   interval that must never become the real cap: energy as ONE capability call per tick covered,
-  an item pass brought forward when a slot can no longer cover one more batch; neighbour lookups
-  through `BlockCapabilityCache`.
+  an item pass brought forward when a slot can no longer cover one more batch, the whole pass
+  brought forward when the buffer cannot take (or give) another tick like the last
+  (`hurryTransferIfBufferIsTight`); neighbour lookups through `BlockCapabilityCache` — gate
+  for energy: the `push` / `pull` reading of every per-tick `EnergyBalanceTests` row (a Tesla
+  Array in a storm delivered 7 % of what it made, `knowledge/energy-and-balance.md`). HAZARD:
+  the same reading for items and fluids does not exist; a balance row that counts what
+  reaches a chest beside the machine would be it.
 - Logistics = **Logic Ports** (`knowledge/logic-ports.md`): wireless networks of flat pads on
   machine faces, linked by tool, carrying items, fluids, energy and a redstone level; no cable or
   pipe blocks, settled. Four requirements, none optional: insert and extract configure
@@ -372,7 +396,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     receiver's Amount is counted over the send (`PortChannel.intakeLeft`); what neither end will
     hold is spilled at the sending pad, never destroyed; a SIMULATED push through a pad's door
     promises one slot's answer per block and asks a block reached twice once
-    (`LinkTransfer.promise`). `knowledge/pads-and-foreign-inventories.md`.
+    (`LinkTransfer.promise`); a receiver that took none of an item is not asked about that
+    item again in the same send, whichever source slot offers it next (`LinkTransfer.Refusal`,
+    gate `aFullStoreIsAskedOnceASendNotOnceASourceSlot`; fifty senders behind 250 full barrels
+    were a 100 ms tick every two seconds, `knowledge/pipe-benchmark.md`).
+    `knowledge/pads-and-foreign-inventories.md`.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression

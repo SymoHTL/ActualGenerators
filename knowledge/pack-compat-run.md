@@ -21,10 +21,10 @@ fetched by registry id, placed by a player's click and spoken to through the cap
 pad uses.
 
 In the run today: Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism,
-Create, Powah, Ender IO, Pipez (and the libraries they need). 2026-12-08: 311 required tests
-green, the 278 of the plain run among those mods plus 33 of `CompatTests`.
+Create, Powah, Ender IO, Pipez, Logistics Network (and the libraries they need). 2026-12-09:
+330 required tests green, the 295 of the plain run among those mods plus 35 of `CompatTests`.
 
-## What the 33 tests do
+## What the 35 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -48,6 +48,11 @@ green, the 278 of the plain run among those mods plus 33 of `CompatTests`.
   by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
   `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
   pattern into the pad".
+- The other movers' stations of the bench world do the matched job
+  (`pipezDoesTheMatchedJobAtItsStation`, `logisticsNetworkDoesTheMatchedJobAtItsStation`):
+  the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
+  failed under 90 % of 3,200 items a tick. They test the RIG, not the pads: a station that
+  moves nothing would put a meaningless row into a bench run (`bench-world.md`).
 
 ## The table
 
@@ -125,6 +130,27 @@ dies with that exception again, read which block entity is in the stack before a
 In a pack world the same crash needs none of our blocks: with Ender IO 8.2.14-beta a
 capacitor bank on a chunk border can take the server down when its chunks unload. Until Ender
 IO fixes it, banks stand off chunk borders (F3+G shows them) or in loaded chunks.
+
+## Logistics Network: in the room, with nothing behind a face
+
+Logistics Network 1.21.1-1.16.2 (Modrinth `logisticsnetwork`, mod id `logisticsnetworks`) is in
+`compat_mods` since 2026-12-08, on Symo's word ("2 pull it"), for the comparison run
+(`pipe-benchmark.md`). Whether ATM10 ships it was NOT checked: it is here because he asked for
+its numbers, not because the pack has it. Its licence is all rights reserved: the jar is a
+local dev runtime download and is never redistributed or copied from.
+
+`CompatTests` has no rig of it against a PAD and needs none: its node is an ENTITY that sits
+on another mod's block, so it puts nothing behind a face a pad could be on. What the compat
+run does check is that it loaded (`everyModOfThePackIsInTheRoom`), that the other tests stay
+green with its optional mixins into Create and Functional Storage applied, and that its
+station of the bench world moves the matched job
+(`logisticsNetworkDoesTheMatchedJobAtItsStation`).
+
+What a rig for it needs is in `PipeBenchmark.LogisticsNetwork`, all by reflection: a node is
+placed by a crouch-click with `logisticsnetworks:logistics_node` on the barrel, the network
+comes from `NetworkRegistry.get(overworld).createNetwork`, a channel carries nothing until it
+is enabled, a source is a channel on EXPORT, and a new channel is batch 8, delay 20, PRIORITY
+(16 is the cap of an un-upgraded node, not what it is set to).
 
 ## NOT covered
 

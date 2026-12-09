@@ -140,7 +140,12 @@ Nothing about an ore ticks.
 1. "Block form" means storage blocks, raw and metal, and a Block of Salt.
 2. Deepslate forms for the five metals, none for Rock Salt.
 3. The pickaxe each asks for (stone for lead and bauxite, iron for nickel, silver and
-   wolframite, any for Rock Salt).
+   wolframite, any for Rock Salt). Wolframite's is no longer a call made alone. Symo,
+   2026-12-08: "wolframite should be diamond no? or is that not realistic?" The answer he
+   got: not realistic (the mineral is soft, about 4 to 4.5 on Mohs' scale; it is the metal
+   and its carbide that are hard), but diamond would fit the game, a late ore behind a late
+   pickaxe, and was the recommendation. His pick: "1 iron". Wolframite keeps the iron
+   pickaxe.
 4. The distribution table above, mirrored from vanilla; Rock Salt at a third of coal.
 5. Rock Salt drops Salt directly. That is the proposal he answered; it replaces "hammered or
    crushed" of 2026-09-09 (`design/progression.md`, section 6.5). The Crusher still doubles it.

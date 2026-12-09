@@ -383,13 +383,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
         boolean allowed = redstoneMode.canRun(powered);
         boolean didWork = false;
+        long workedEnergy = 0;
 
         if (allowed) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
+                long before = energy.stored();
                 didWork = tickWork(level, pos, state);
-                if (!didWork) {
+                if (didWork) {
+                    workedEnergy = energy.stored() - before;
+                } else {
                     // Nothing to do: back off instead of retrying every tick.
                     workCooldown = ServerConfig.idleRecheckTicks();
                 }
@@ -403,6 +407,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
         if (didWork) {
             hurryTransferIfSlotsAreTight();
+            hurryTransferIfBufferIsTight(workedEnergy);
         }
 
         ticksSinceAutoIo++;
@@ -463,6 +468,58 @@ public abstract class MachineBlockEntity extends BlockEntity {
                 || (inputs != null && inputIsShort(inputs, batch * inputsPerBatchItem()))) {
             requestAutoIo();
         }
+    }
+
+    /**
+     * The same for power: brings the next transfer pass forward when the buffer cannot take
+     * another tick like the one just worked.
+     *
+     * <p>A pass every tenth tick carries ten ticks' worth, which is only the rate a player gets
+     * while ten ticks' worth FIT the buffer. A Tesla Array under its own storm makes four fifths
+     * of its buffer a tick: it filled in two ticks, stopped on the full buffer, backed off, and
+     * its energy hatch delivered 7 % of the 10,240,000 FE/t it was making (2026-12-08, read off
+     * the first run of the balance table's push row). So the measure of "tight" is the tick's own
+     * work: room for less than what this tick made, or less stored than what this tick spent,
+     * and the pass happens now and carries one tick.
+     *
+     * <p>Not when the machine's door is narrower than its work: a bare machine that makes more
+     * than its face lets out is capped by the face at any interval, and a pass every tick would
+     * move the same FE for ten times the looking. Not when the machine does not go out itself
+     * (both auto flags off, a multiblock without a hatch): then the pace is the neighbour's.
+     *
+     * <p>Only ever called on a tick the machine did work. A machine with room costs one
+     * comparison; one that is tight costs a pass a tick, which is a cached capability and one
+     * transfer call for every open face, or one block-entity lookup for every hatch.
+     *
+     * @param worked what the tick's work added to the buffer, negative for what it took
+     */
+    private void hurryTransferIfBufferIsTight(long worked) {
+        if (autoIoCooldown <= 1 || worked == 0) {
+            return;
+        }
+        boolean push = worked > 0;
+        long step = Math.abs(worked);
+        long slack = push ? energy.room() : energy.stored();
+        if (slack < step && step <= ownEnergyRate(push) && movesEnergyItself(push)) {
+            requestAutoIo();
+        }
+    }
+
+    /**
+     * Whether this machine's own transfer pass moves power the given way: out of the buffer for
+     * {@code push}, into it otherwise. For a machine with faces that is the auto flag of the way;
+     * a multiblock answers for its hatches.
+     */
+    protected boolean movesEnergyItself(boolean push) {
+        return sideConfig.auto(TransferKind.ENERGY, push);
+    }
+
+    /**
+     * FE a tick this machine's own transfer pass may carry through ONE of its doors: a face's
+     * rate, or for a multiblock a hatch's. What a balance row prints as "face".
+     */
+    public int ownEnergyRate(boolean push) {
+        return push ? energy.getMaxExtract() : energy.getMaxReceive();
     }
 
     /** True when some output slot has room for less than one more batch. */

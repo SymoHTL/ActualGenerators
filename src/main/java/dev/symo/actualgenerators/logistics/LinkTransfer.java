@@ -10,7 +10,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -42,6 +44,8 @@ import java.util.List;
 public final class LinkTransfer {
     /** Stamps the receivers' intake for one send; see {@link PortChannel#intakeLeft}. Server thread only. */
     private static long sends;
+    /** {@link #hand}'s answer when a receiver has no slot that takes any of what it is offered. */
+    private static final int REFUSED = -1;
 
     private LinkTransfer() {
     }
@@ -120,6 +124,11 @@ public final class LinkTransfer {
         }
         long send = ++sends;
         int carried = 0;
+        // Who has already said no to which item. A receiver that took none of an item is not
+        // asked about it again in this send, whichever source slot offers it next: thirty slots
+        // of cobblestone are one question to a full chest, not thirty. Fifty senders behind 250
+        // full barrels were 9 million slot questions a pass without it.
+        List<Refusal> refusals = null;
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
@@ -127,6 +136,10 @@ public final class LinkTransfer {
             while (budget > 0) {
                 ItemStack probe = source.extractItem(slot, budget, true);
                 if (probe.isEmpty() || !sender.allowsItem(probe, false)) {
+                    break;
+                }
+                Refusal refusal = refusals == null ? null : Refusal.of(refusals, probe);
+                if (refusal != null && refusal.count == receivers.size()) {
                     break;
                 }
                 // A sending pad that keeps a stock leaves that much of this item behind, counted
@@ -140,26 +153,44 @@ public final class LinkTransfer {
                 // receiver and call that an even split.
                 int share = shareOf(distribution, available, sinks);
                 int moved = 0;
-                for (PortFace receiver : receivers) {
+                for (int index = 0; index < receivers.size(); index++) {
                     if (moved >= available) {
                         break;
                     }
+                    if (refusal != null && refusal.by[index]) {
+                        continue;
+                    }
+                    PortFace receiver = receivers.get(index);
                     IItemHandler handler = receiver.targetItems();
-                    if (handler == null) {
+                    int arrived = REFUSED;
+                    PortChannel link = null;
+                    if (handler != null) {
+                        link = receiver.link(channel, TransferKind.ITEM);
+                        // The receiver's own Amount caps what ONE SEND gives it, as the sender's
+                        // caps what goes out: counted over the send, not per source slot.
+                        int room = link.allowsItem(probe, true)
+                                ? Math.min(link.acceptableCount(probe, handler), link.intakeLeft(send))
+                                : 0;
+                        if (room > 0) {
+                            int offered = Math.min(Math.min(share, available - moved), room);
+                            if (offered <= 0) {
+                                continue;
+                            }
+                            arrived = hand(sender, source, slot, probe, offered, link, handler);
+                        }
+                    }
+                    if (arrived == REFUSED) {
+                        if (refusal == null) {
+                            if (refusals == null) {
+                                refusals = new ArrayList<>(2);
+                            }
+                            refusal = new Refusal(probe.copyWithCount(1), receivers.size());
+                            refusals.add(refusal);
+                        }
+                        refusal.by[index] = true;
+                        refusal.count++;
                         continue;
                     }
-                    PortChannel link = receiver.link(channel, TransferKind.ITEM);
-                    if (!link.allowsItem(probe, true)) {
-                        continue;
-                    }
-                    int offered = Math.min(Math.min(share, available - moved), link.acceptableCount(probe, handler));
-                    // The receiver's own Amount caps what ONE SEND gives it, as the sender's caps
-                    // what goes out: counted over the send, not per source slot.
-                    offered = Math.min(offered, link.intakeLeft(send));
-                    if (offered <= 0) {
-                        continue;
-                    }
-                    int arrived = hand(sender, source, slot, probe, offered, link, handler);
                     link.took(arrived);
                     moved += arrived;
                 }
@@ -174,6 +205,30 @@ public final class LinkTransfer {
         return carried;
     }
 
+    /** One item of a send and the receivers, by their place in the send's list, that took none of it. */
+    private static final class Refusal {
+        private final ItemStack item;
+        private final boolean[] by;
+        private int count;
+
+        private Refusal(ItemStack item, int receivers) {
+            this.item = item;
+            this.by = new boolean[receivers];
+        }
+
+        /** The refusals of this item so far, or null when nobody has refused it. A send has a handful of items. */
+        @Nullable
+        private static Refusal of(List<Refusal> refusals, ItemStack probe) {
+            for (int index = 0; index < refusals.size(); index++) {
+                Refusal refusal = refusals.get(index);
+                if (ItemStack.isSameItemSameComponents(refusal.item, probe)) {
+                    return refusal;
+                }
+            }
+            return null;
+        }
+    }
+
     /**
      * Moves up to {@code count} of the probed item out of one source slot into one receiver, a
      * destination slot at a time: the slot is asked what it would take, exactly that much comes
@@ -182,7 +237,7 @@ public final class LinkTransfer {
      * any slot into the whole of itself, so every slot in turn has room for the same last ten
      * items, and what was taken out on that word then has nowhere to go.
      *
-     * @return how many arrived
+     * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
      */
     private static int hand(PortChannel sender,
                             IItemHandler source,
@@ -193,11 +248,12 @@ public final class LinkTransfer {
                             IItemHandler handler) {
         int slots = handler.getSlots();
         if (slots <= 0) {
-            return 0;
+            return REFUSED;
         }
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
         int arrived = 0;
+        boolean room = false;
         ItemStack offer = ItemStack.EMPTY;
         for (int step = 0; step < slots && arrived < count; step++) {
             int slot = start + step;
@@ -212,6 +268,7 @@ public final class LinkTransfer {
             if (fits <= 0) {
                 continue;
             }
+            room = true;
             ItemStack taken = source.extractItem(from, fits, false);
             if (taken.isEmpty()) {
                 // The source will not give what it showed. Nothing is in hand, so nothing is owed.
@@ -230,7 +287,7 @@ public final class LinkTransfer {
                 break;
             }
         }
-        return arrived;
+        return room ? arrived : REFUSED;
     }
 
     /**

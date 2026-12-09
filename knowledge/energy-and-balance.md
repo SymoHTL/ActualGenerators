@@ -1,6 +1,6 @@
 ---
 name: energy-and-balance
-description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests and Symo's ladder of where a new machine lands before it is built"
+description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull), the transfer pass that comes forward when the buffer is tight, and Symo's ladder of where a new machine lands before it is built"
 metadata:
   type: project
 ---
@@ -22,17 +22,53 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   the top so a generator reads at its rating. It lands within a tick of the real figure (a 5k FE/t
   charger reads 4,875 over 40 ticks). A new machine adds its own row; one paid in lumps -- the
   dynamo's landings, the injector's per-item toll, a block that only holds power -- logs what it is
-  worth per lump instead of a per-tick lie, and the Tesla Array, which a test box cannot stand high
-  enough to pay, logs its measured zero and the per-tower figure beside it. The assertions are only
-  "still makes" or "still spends": asserting on the numbers would break the build on every
-  deliberate balance change, which is the opposite of the point.
+  worth per lump instead of a per-tick lie. The Tesla Array has two rows, a size 2 under a clear
+  sky and the same array under its own seeded storm (`teslaArrayStormRate`). The assertions are
+  "still makes" or "still spends", never the numbers: asserting on the numbers would break the
+  build on every deliberate balance change, which is the opposite of the point.
+  **A held buffer says what a machine makes and nothing about what leaves it**, so every
+  per-tick row is read a THIRD time (`push` or `pull` in the table) with the buffer left alone:
+  the fitted machine beside a store that never fills or never runs dry
+  (`ForeignInventories.Battery`, under a single block, past the energy hatch of a multiblock),
+  its own door opened the way a player opens it, and the count is what arrived in that store.
+  Gate: the row fails under 90 % of the metered figure, or of the door's own rate
+  (`MachineBlockEntity.ownEnergyRate`) where the door is the smaller. `measure` takes the outlet
+  as a parameter, so a new per-tick row cannot be written without one. Seen red on 2026-12-08:
+  "tesla_array_storm fitted makes 10,240,000 FE/t and only 737,195 FE/t of it arrived by its
+  own push (under 90 %): the transfer pass or the buffer has become the cap". Every other row
+  read 100 % (the photovore 106 %: it is paid in meals). The storm figure had stood in the
+  ladder below for three months as arithmetic.
+  **The meter refuses a reading that sat on the buffer's edge** (`Meter.clipped()`, also the
+  first thing a bench station's `underItsRating` asks): a tick that ended with the buffer at
+  its ceiling, or on its floor for a machine that spends, measured the buffer. The half-full
+  pin is `Meter.Pin.HALF`; a machine that makes more than half its buffer in one tick is held
+  EMPTY instead (`Pin.EMPTY`, the array in a storm: a tick is four fifths of its buffer). On
+  the half pin the largest array "made" 42.6M FE/t of a rating of 68.16M, which was half its
+  buffer a tick and nothing else.
+  **The transfer pass comes forward when the buffer is tight**
+  (`MachineBlockEntity.hurryTransferIfBufferIsTight`, beside `hurryTransferIfSlotsAreTight`):
+  after a tick of work that moved the buffer, a machine whose room (or, for a consumer, whose
+  charge) is less than that tick's step asks for its pass now instead of on the tenth tick. It
+  asks only when it moves energy itself (an auto flag on a face, a formed multiblock with
+  hatches) and only when the step fits through its own door: a bare machine whose face rate is
+  under what it makes is capped by the face at any interval and keeps the interval. Cost: one
+  comparison a worked tick for a machine with room; a pass a tick for a tight one (a cached
+  capability and one transfer call an open face, one block-entity lookup a hatch, items and
+  fluids riding along); nothing for an idle or blocked one. The cause it answers: a generator's
+  `tickWork` stops on a full buffer and the machine backs off `idleRecheckTicks` (20), and
+  nothing wakes it when the pass drains the buffer. NOT seen red: the pull side (no consumer
+  is tight at default config; the charger fitted holds 14 ticks) and the door exclusion.
+  NOT fixed, open in `TODO.md`: a drain by anything else (a pad's send, another mod's pipe)
+  does not wake a generator that stopped on a full buffer either, so a puller that comes less
+  often than every tick can lose up to twenty ticks of output a visit.
   **The ladder (Symo's, 2026-09-07/08) is where a new machine lands BEFORE it is built**, stated
   bare and fitted in its design note: early generators tens to hundreds FE/t bare (hydrostatic
   32, corrosion cell 33, photovore 180, a vanilla spawner 400); mid a few thousand fitted
   (combustor 3,750, photovore 4,120, tap 7,500 at 5x5); late tens of thousands to a few hundred
   thousand (tap 67k at 15x15, a maxed Apotheosis spawner 80k, the furnace 250k on obsidian at
-  3x7x3); endgame millions (the array 56k to 3.4M, x20 in a storm; the furnace 16M at 7x15x7 on
-  obsidian). Consumers: the crusher fully fitted about 1M FE/t at 27 items a tick, the charger
+  3x7x3); endgame millions (the array 56k to 3.4M, x20 in a storm, measured at size 2 as 512k
+  and 10.24M, and at size 5 by the bench world's station as 3.4M and 68M; the furnace 16M at
+  7x15x7 on obsidian). Consumers: the crusher fully fitted about 1M FE/t at 27 items a tick, the charger
   5M; Mekanism ultimate's ~43k FE an item is the reference for a processing machine. Buffers
   hold seconds of the work; hatches and a full energy slot are uncapped. The first table
   (corrosion cell 97 fitted, array 0) cost four messages of corrections.

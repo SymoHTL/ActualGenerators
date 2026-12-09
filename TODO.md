@@ -43,7 +43,7 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
    metal, a block of salt, and the salt is named Rock Salt (`design/ores.md`, with the
    twelve calls made for him).
    - Built 2026-12-08 and green locally on all three runs (284 plain, 284 bare, 317
-     among the pack's mods), the second commit of pull request 2 (its CI run is the gate),
+     among the pack's mods), on pull request 2 as `33ec059` (its CI run is the gate),
      not yet seen in a client: the ores and their worldgen, drops, recipes, tags, blocks,
      the guide page, `OreTests`.
    - Open: no machine recipe asks for lead, nickel, silver or salt yet (that is item 3);
@@ -60,6 +60,27 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
    textures before release"); the README roster matching what is built (the three unbuilt
    generators come off it: "the ones currenlly built are the one we will have"); block ids and
    save formats frozen from the day the pack world is created.
+   - The numbers he asked for ("can we get number for pipez and by Almana21 Logistics
+     Network", "pipe benchmark we need"): measured 2026-12-08, `knowledge/pipe-benchmark.md`.
+   - The test world he asked for ("can you actually programatically build me a test world? so
+     we can debug/test performance in a stable manner?", "i also want the test world"): built
+     2026-12-08, `./gradlew runClient -Pbench`, `knowledge/bench-world.md`. Its server half is
+     gated; no client has run it yet (the click list below).
+   - Open, found 2026-12-08 by measuring the Tesla Array's storm: **a generator that stopped
+     on a full buffer is not woken when something else drains it.** All nine stop on
+     `energy.isFull()` and back off 20 ticks (`idleRecheckTicks`). The machine's own push no
+     longer lets the buffer fill (`hurryTransferIfBufferIsTight`), and a puller that comes
+     every tick never lets it fill either; a puller that comes less often (a pad with a
+     Delay, a pipe that moves in bursts) can lose up to 20 ticks of output a visit, worst
+     where the buffer is 20 to 25 ticks of work (a maxed spawner siphon bare, the furnace on
+     obsidian, the array under a clear sky) or less (the array in rain or a storm). The
+     shape of the fix: an extract that makes room in a full buffer wakes the machine. To
+     weigh first: a machine that only passes energy on and has no work would then retry its
+     work every tick. Needs its own gate (a store that pulls every fifth tick, seen red).
+   - Open: `capacityPerCoil` (25k) is four fifths of ONE storm tick at every size of the
+     array. His call whether the buffer grows (`design/tesla-array.md`, the 2026-12-08 call).
+   - Open: no balance row counts the ITEMS or FLUID a machine hands on by its own pass (the
+     energy reading exists since 2026-12-08; CLAUDE.md lists the gap as a HAZARD).
 5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
    the trial compile and what it found are in `design/release-0.1.md`). The trial copy is a
    local worktree, `ActualGenerators-port`, branch `port/26.1`, never pushed.
@@ -100,6 +121,33 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
+- The bench world (built 2026-12-08; every station is green on the gametest server, the
+  client's half has never run). `./gradlew runClient -Pbench`, the window left in front and
+  nothing touched for eight to nine minutes:
+  - The client goes from the title screen into a new flat level by itself (noon, no mobs).
+  - About five seconds after landing chat says "bench: 16 measurements at 11 stops. Hands
+    off the mouse and keyboard until it says it is over." and the player is flown to eleven
+    stops and held still at each (the rows go to the log and the file, not to chat).
+    Expected at the stops: an empty plain; a hall of barrels with pads (five times,
+    the fifth with a Linking Tool in the hand and the network drawn); tanks and batteries
+    on pads; the largest Annihilation Furnace burning; the tallest Crude Blast Furnace; the
+    15x15 Geothermal Tap; the size 5 Tesla Array, first under a clear sky, then with its
+    storm cloud, rain and bolts over it; a hall of every machine running; a controller with
+    its largest build hologram; the Pipez hall; the Logistics Network hall.
+  - At the end chat reads `[bench] run over: rows=16 ok=… invalid=… not_run=… file=…`.
+    Wanted back: that line; the rows are in `run/bench-client/bench/world-<stamp>.txt`.
+  - Afterwards the player is free; `/bench go <stop>`, `/bench run <stop>`, `/bench tour`.
+  - What can go wrong and has never been tried: the level is not made from the title screen,
+    the flight, rows INVALID because the window lost focus or a screen opened, the hologram
+    or the overlay not drawn.
+- The Tesla Array after 2026-12-08:
+  - Sizes 4 and 5: the hologram shows three of the six satellites one block further in than
+    before, and the built array FORMS at size 5 (it could not before: three coil columns
+    hung beside the deck). An array of size 4 or 5 standing in an old world is unformed
+    until those three satellites are moved to where the hologram shows them.
+  - An array with an energy output hatch set to OUT beside something that takes power (a
+    Surge Bank, another mod's cell): under its seeded storm the hatch hands on twenty times
+    the clear-sky figure, not about one and a half times.
 - The ores (built 2026-12-08, 284 tests green, no client run and no chunk generated in
   a test). In a NEW world, creative first:
   - Spectator under the ground: lead around y 16, nickel and silver around y -16,
@@ -122,8 +170,8 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - The creative tab has all 32 new items.
 - The pads after the 2026-12-08 hardening (311 tests green among the pack's mods, no client
   run; `./gradlew runClient -Pcompat` is the dev client with those mods):
-  - A pad on a chest: replace the chest with stone in one step (a swapping tool, or a piston
-    pushing stone into its place). About a quarter of a second later the pad and what it held
+  - A pad on a chest: replace the chest with stone in one step (`/setblock` on its position,
+    or another mod's swapping tool; a piston does not move a chest). About a quarter of a second later the pad and what it held
     lie on the floor. Replace a chest with a barrel the same way: the pad stays.
   - A pad on a cauldron: fill it with lava and empty it again. The pad stays both times.
   - A pad on a waterlogged block (a chest under water): break the chest. The pad drops; it

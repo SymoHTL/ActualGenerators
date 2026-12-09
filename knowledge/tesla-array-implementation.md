@@ -1,6 +1,6 @@
 ---
 name: tesla-array-implementation
-description: "TeslaShape, sizes and rating, the End bill, cloud seeding, the local storm cell and its renderer; Symo's picks are design/tesla-array.md"
+description: "TeslaShape, sizes and rating, every rod on the deck (the size 5 that could not form), the storm that delivered 7 % past its hatch, the End bill, cloud seeding, the local storm cell and its renderer; Symo's picks are design/tesla-array.md"
 metadata:
   type: project
 ---
@@ -33,6 +33,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   two blocks wider and a third as tall, laid first and overwritten, and **its winding counts as
   the rod's** so the per-rod sky check covers it. Size 1 is that rod alone; from size 2 six
   satellites at the hexagon's corners, two thirds the height.
+  **Every rod stands on the deck** -- gate `TeslaArrayTests.
+  everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every stop, no world: each rod column
+  has decking under it and the shape is its own mirror image east-west and north-south). The
+  six corners are laid by halves and mirrors, never by an angle: `(ring, 0)`, `(ring / 2,
+  rise)` and their mirrors, the half of an odd ring cut toward the middle. Rounded from a cosine,
+  half of an odd ring landed a block further out on three corners than on the fourth; at sizes 4
+  and 5 one diagonal satellite was a block off its mirror image, and at size 5 three coil
+  columns stood past the edge of the deck, in the air. Whatever lays an array from its floor up
+  never laid them, so **the largest array could not form**, and nothing knew: no test had built
+  above size 2 until the bench world's station built size 5 (2026-12-08, "stands minecraft:air
+  where the shape wants special"). Seen red on the old arithmetic ("size 5: 3 rod columns with
+  no decking under them"). The deck, the box, the block counts and the coil count did not
+  change; three satellites at each of sizes 4 and 5 moved one block inward, so an array of
+  those sizes built to the old hologram unforms until those three are moved. A call made
+  without asking, `design/tesla-array.md`.
   Rating = coil with sky x `energyPerCoil` (1,000) x weather, so only the WINDING is
   paid for and a wider rod earns its circumference: 56k / 512k / 960k / 2.56M / 3.4M FE/t at the
   five sizes, x20 in a storm. **Height buys nothing** (`altitudeFactor` and its two config values
@@ -43,7 +58,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   it (`skyClear` walks from the rod's top to the MOTION_BLOCKING heightmap, one lookup per rod,
   seven at the most, re-read on GAME TIME rather than ticks of work: an idle array backs off to
   the idle interval and the sky still moves). No upgrades, no tier; `maxBatch()` = coils, so
-  buffer and hatch rate follow the size. Blocks: 120 / 1,024 / 2,004 / 5,720 / 8,306, of which
+  buffer and hatch rate follow the size.
+  **A storm tick is four fifths of the buffer** (`capacityPerCoil` 25k against 1,000 x 20 a
+  coil, at every size), and for three months "x20 in a storm" was a figure worked out, never
+  measured. Measured on 2026-12-08 (`EnergyBalanceTests.teslaArrayStormRate`, a size 2 under
+  its own seeded storm): the array MADE its 10,240,000 FE/t, and 737,195 FE/t of it, 7 %,
+  arrived past its energy output hatch: the hatch pushed every tenth tick, the buffer was full
+  after two, `tickWork` stops on a full buffer and the machine backed off for twenty ticks.
+  A storm was worth 1.4 times a clear sky to anyone who let the hatch do the pushing. The fix
+  is the framework's (`MachineBlockEntity.hurryTransferIfBufferIsTight`,
+  `energy-and-balance.md`): a machine whose buffer cannot take another tick like the last gets
+  its pass now. What the buffer still decides: something that comes for the power less often
+  than every tick (a pad with a Delay) gets one buffer a visit, which is what an energy hatch's
+  grade is for (it lends 16M to 8,192M FE). The alternative that was not taken, a
+  `capacityPerCoil` of ten storm ticks, is in `design/tesla-array.md`.
+  Blocks: 120 / 1,024 / 2,004 / 5,720 / 8,306, of which
   5..215 are cages -- **the End-tier bill is therefore on the CONTROLLER** (one nether star and
   one bottle of dragon's breath, once), never per cage, and coils and cages are bulk recipes.
   **Cloud seeding is the endgame lever** (Symo: "it's like cloudseeding ... needs a huge amount of
@@ -76,5 +105,3 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   world's own flag: a seeding pays on the tick the storm lands, not a hundred ticks later.
   Gametests need `@GameTest(skyAccess = true)`, or the gametest box's barrier ceiling roofs every
   tower; the two seeding paths live in ONE test because the weather is global and tests run at once.
-  The End-tier gate is per CAGE (a nether star and a bottle of dragon's breath each, Symo's call),
-  so the bill scales with the field; a coil is an echo shard for eight.
