@@ -1,7 +1,25 @@
 {
-  "parent": "minecraft:block/cube_column",
+  "glows": true,
+  "loader": "actualgenerators:connected_casing",
+  "shares": [
+    70,
+    12,
+    10,
+    8
+  ],
   "textures": {
-    "end": "actualgenerators:block/constantan_heating_coil_top_formed",
-    "side": "actualgenerators:block/constantan_heating_coil_formed"
-  }
+    "frame": "actualgenerators:block/constantan_heating_coil_formed",
+    "glow": "actualgenerators:block/constantan_heating_coil_glow",
+    "glow_alone": "actualgenerators:block/constantan_heating_coil_glow_alone",
+    "glow_left_end": "actualgenerators:block/constantan_heating_coil_glow_left_end",
+    "glow_right_end": "actualgenerators:block/constantan_heating_coil_glow_right_end",
+    "panel": "actualgenerators:block/constantan_heating_coil_formed",
+    "particle": "actualgenerators:block/constantan_heating_coil_formed",
+    "top": "actualgenerators:block/constantan_heating_coil_top_formed",
+    "variant_1": "actualgenerators:block/constantan_heating_coil_formed_1",
+    "variant_2": "actualgenerators:block/constantan_heating_coil_formed_2",
+    "variant_3": "actualgenerators:block/constantan_heating_coil_formed_3"
+  },
+  "top_map": "nw",
+  "variants": 3
 }

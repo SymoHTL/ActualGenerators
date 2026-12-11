@@ -61,19 +61,25 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.
    - Electric Blast Furnace: his calls 2026-12-09 ("EBF: 1 A, 2 2, 3 b, 4 Electric Blast
-     Furnace, 5 c, 6 ok, 7 ok, 8 a"); built the same day, green locally, not yet committed,
-     not yet seen in a client (`design/electric-blast-furnace.md` section 8,
+     Furnace, 5 c, 6 ok, 7 ok, 8 a"); built the same day, committed in 432aef3 with CI
+     green, not yet seen in a client (`design/electric-blast-furnace.md` section 8,
      `knowledge/electric-blast-furnace.md`). Defaults taken there for him to overrule: no
      fluid hatch until a recipe has a fluid; the coil names "Copper / Constantan Heating
      Coil"; a build lays copper coils only.
      Built the same day, not yet seen in a client: the furnace in JEI's blast-smelting
      catalysts (the category's heat line was there), the guide page and its three scenes,
-     Jade's heat line. Open: silicon, aluminium and tungsten have no use past the second
+     Jade's heat line (432aef3 shipped it as the raw key `jade.actualgenerators.coil_heat`,
+     its lang file not regenerated; fixed 2026-12-09, not yet committed,
+     `knowledge/datagen-drift.md`). Open: silicon, aluminium and tungsten have no use past the second
      coil until the re-gating.
      Fixed the same day, before any client: a lot over 99 (1,575 steel at stop 3 fitted)
      could not be saved or sent to a player. Every stack now goes through
      `machine/OversizedStacks`, and every machine is saved, synced and loaded mid-work in the
      gametests (`knowledge/oversized-stacks-in-saves.md`).
+   - Refinery and Chemical Reactor: his calls in `design/refinery-and-reactor.md` section 8,
+     next to build. The walls' looks from the same section came first: detail tiles with
+     shares per block kind and the coils' glowing runs, built 2026-12-09 on his "go", green
+     locally, not yet committed; the tray's and the glass's tiles come with the Refinery.
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
    textures before release"); block ids and save formats frozen from the day the pack world
@@ -145,6 +151,16 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
+- The walls' detail tiles and the coils' glow (built 2026-12-09, not yet committed). Build an
+  Electric Blast Furnace at stop 3, copper coils first, then constantan, and walk round it.
+  - Bricks now and then cracked, scorched or with a band tensioner; no sight hole.
+  - Coils now and then with a clamp, a lead or a thermocouple. Coils glow in runs of two to
+    four along a course, never one alone; the glow fades at a run's ends and goes on round
+    a corner; it is the dim glow of the first sheet.
+  - Casing and deck look as they did.
+  - A Tesla Array at its largest: about one tower coil in ten wears a detail.
+  - A tap's plate: vents, an inspection hatch, a brine pipe or salt crust on about a third.
+  - Jade on a coil of a standing furnace: "Heat 2" (or 3), not a raw key.
 - Shift-clicks (fixed 2026-12-09). Fill the inventory but for a few spaces, shift-click a
   Resonance Crusher's input out, and shift-click a second Link Range Upgrade onto a pad that
   holds one. Save and quit, load again: the crusher holds only what stayed in it, the pad

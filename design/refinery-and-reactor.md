@@ -215,5 +215,43 @@ we have like rando mdesigns and stuff"
 10. The re-gating comes as its own short note right after this build.
 
 His second line: the new blocks look bland beside the casing, whose middles are random detail
-tiles by position. Answer: a sheet of variant tiles for the tray, the glass and both heating
-coils, laid by the same position hash, before any of it is built.
+tiles by position. Answer: four detail tiles each for the Refractory Bricks, both Heating
+Coils, the tray and the glass, picked by the casing's own position hash (`ConnectedCasingModel`
+`variants`, 45 % of blocks wear one), on the sheet `art/mockups/candidates/shell_variants.png`
+(`art/mockups/generate_shell_variant_candidates.py`, `check()` and `--selftest`, seven cases
+red). Bricks: sight hole, cracked, scorched, band tensioner. Coils: hot turns, clamp, lead,
+thermocouple. Tray: gauge, handwheel, draw-off nozzle, thermometer. Glass: rising bubbles,
+graduations, two bubbles, sensor port. Waiting on his picks; the machines are built meanwhile.
+
+2026-12-09, his picks on that sheet, verbatim: "1 everything is fine except the sight hole / 2
+everything fine but the hot turns need to groups together / 3 everything but only on the bottom
+most layer otherwise the plain one only / 4 everything fine, sensor port low probability / 5
+add then show me as you did now / 6 yes solid"
+
+1. Bricks: cracked, scorched and band tensioner; the sight hole is out (60 / 15 / 15 / 10).
+2. Coils: clamp, lead and thermocouple (70 / 12 / 10 / 8). The hot turns are no longer a tile
+   of one block: a coil glows in runs along its course, a course cut into cells of 2, 3 or 4
+   blocks by its height, 30 % of cells glowing, the glow fading off where its run ends and
+   running on round a corner.
+3. Tray: the four details on the lowest tray course only (40 / 15 / 15 / 15 / 15); every other
+   course plain.
+4. Glass: the four details, the sensor port rare (55 / 18 / 13 / 12 / 2).
+5. Detail tiles for the Tesla coil (standoff, arc burn, corona, clamp band; 75 / 8 / 7 / 4 / 6,
+   lower than the rest because the tower is forty courses of one block) and the tap's plate
+   (vent slots, inspection hatch, brine pipe, salt crust; 55 / 17 / 12 / 10 / 6), on a second
+   sheet with the Electric Blast Furnace walked round so the runs show. Waiting on his go.
+6. The glass is solid.
+
+2026-12-09, his answers to the second sheet, verbatim: "1 all good but still way to many in the
+preview you show me / 2 good, maybe also a bit less overall / 3 wdym i dont see it / 4 go".
+After the glow was made stronger (the wire three shades up, the pale strand orange and the gap
+between the windings red), verbatim: "now they are too bright go back to the ones sfrom before
+otherwise good".
+
+7. Tesla coil: the four details kept, fewer of them (90 / 3 / 3 / 1 / 3).
+8. The tap's plate: the four details kept, fewer of them (70 / 10 / 8 / 7 / 5).
+9. The coils' glow: the first one, the wire alone two shades up the heat ramp, one where it
+   fades. Everything else on the sheet stands.
+10. Go: the variants go into the game (the model, its shares per block, the coils' runs, the
+    textures from the sheet's script, renamed `art/mockups/generate_shell_variants.py` once it
+    wrote them).

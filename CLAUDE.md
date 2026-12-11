@@ -155,20 +155,24 @@ the hologram's block, its course's block taken, the other three refused) and
 fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
 saved again the same), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
 (every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
-onto one: the block is told, a slot that refuses the item gets none, no item made or lost); the
+onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
+`ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
+every detail tile worn about as often as its share, no coil glowing alone along any course); the
 run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
 and none named by a class that is) and `checkStacksAreSavedOneWay` (no stack read from a save
-anywhere but `machine/OversizedStacks`); outside the game,
+anywhere but `machine/OversizedStacks`); in CI after the build, "Generated resources are
+datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
+`.cache` may differ from the commit); outside the game,
 `art/mockups/generate_tesla_textures.py` `check()` (tiling), `art/mockups/
-generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED) and
-`tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
+generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
+`art/mockups/generate_shell_variants.py` `check()` (the generated models' shares and glow,
+every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
+(fourteen cases, each RED) and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
 
 **HAZARD** (rules below with no gate today, and the cheapest one each):
 
-- *Never hand-edit `src/generated/resources`, datagen everything*: a CI step running `runData`
-  and then `git diff --exit-code src/generated`.
 - *Balance numbers live in server config, never hardcoded*: none; a scan of `generator/`,
   `processing/` and `machine/` for numeric literals fed into FE arithmetic would be the shape.
 - *Multiplayer-safe, no client-only state in game logic*: half a gate, since the gametest
@@ -195,7 +199,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 
 - **Datagen everything**: models, blockstates, recipes, tags, loot tables, lang via DataProviders.
   Handwritten JSON only where datagen can't reach (textures, custom model geometry).
-  Never hand-edit `src/generated/resources`. After adding content: run `runData`.
+  Never hand-edit `src/generated/resources`. After adding content: run `runData` — gate: the
+  CI step "Generated resources are datagen's" (it left the HAZARD list on 2026-12-09, when
+  432aef3's Jade coil line turned out to be a raw key; `knowledge/datagen-drift.md`).
 - **Energy = Forge Energy (FE)** via NeoForge `Capabilities.EnergyStorage`. No custom energy type.
 - **Balance numbers in server config**, never hardcoded: FE/t outputs, capacities, transfer rates, machine speeds.
 - **Energy amounts are `long`, rates stay `int`**: buffers, stored charge and crystal capacity
@@ -582,8 +588,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `_formed` texture, the rim a `_panel` plate where a formed neighbour stands (`JOINED` model
   data from the six neighbours' `FORMED`; no block state, no BE). A block in more than one kind
   of wall names the surfaces it `joins`; the controller joins the wall; the tap's plate is rings
-  of fins (`CoilPiece`, palindromic rows so any laying meets its neighbour); the casing middle is
-  random detail tiles by position hash (`variants`, candidate F).
+  of fins (`CoilPiece`, palindromic rows so any laying meets its neighbour). A wall's middles
+  are detail tiles by position hash, each block kind with its own `shares` (one a tile, above
+  nought, a hundred in all; datagen and the model loader refuse anything else through
+  `ShellPattern.wrongShares`), and heating coils glow in runs along a course, never one alone;
+  both are decided in `ShellPattern` and nowhere else — gate `ShellPatternTests`. A face with
+  nothing to join is one quad. The tiles have ONE script, `art/mockups/
+  generate_shell_variants.py`, whose `check()` holds the generated models and the written PNGs
+  to what it draws.
 - **The side panel shows only the kinds a machine moves** (`MachineMenu.supportsKind/
   sideKinds`, items when `itemsForSide(null)` is not null, fluid when there is a tank, energy
   always; the screen's tabs and `selectedKind()` follow, the menu refuses buttons for the rest;
