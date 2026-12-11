@@ -1,5 +1,12 @@
 {
   "loader": "actualgenerators:connected_casing",
+  "shares": [
+    55,
+    17,
+    12,
+    10,
+    6
+  ],
   "textures": {
     "frame": "actualgenerators:block/polymer_decking_formed",
     "panel": "actualgenerators:block/polymer_decking_panel",

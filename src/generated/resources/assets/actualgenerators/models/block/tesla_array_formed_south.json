@@ -1,6 +1,13 @@
 {
   "front": "south",
   "loader": "actualgenerators:connected_casing",
+  "shares": [
+    55,
+    17,
+    12,
+    10,
+    6
+  ],
   "textures": {
     "frame": "actualgenerators:block/polymer_decking_formed",
     "front": "actualgenerators:block/tesla_array_front_formed",

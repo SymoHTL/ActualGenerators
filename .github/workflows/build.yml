@@ -20,6 +20,20 @@ jobs:
       - name: Build
         run: ./gradlew build
 
+      # What is committed in src/generated is what datagen writes now. A line added to a
+      # provider and never generated shipped as a raw key: the coils' Jade heat line, 432aef3.
+      # The .cache files carry the time of the run, so they are left out.
+      - name: Generated resources are datagen's
+        run: |
+          ./gradlew runData
+          changed=$(git status --porcelain -- src/generated ':(exclude)src/generated/resources/.cache')
+          if [ -n "$changed" ]; then
+            echo "runData changes what is committed in src/generated; run it and commit the result:"
+            echo "$changed"
+            git diff -- src/generated ':(exclude)src/generated/resources/.cache' | head -100
+            exit 1
+          fi
+
       - name: GameTests
         run: ./gradlew runGameTestServer
 
