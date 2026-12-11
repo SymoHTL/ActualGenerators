@@ -168,3 +168,21 @@ Columns: 5
 # --- Spark: the Tesla coil's sparks ---
  40 120 150	Spark 1
  87 199 224	Spark 2
+# --- Polymer: the item the decking is pressed from, the decking's greys plus a highlight ---
+108 114 124	Polymer 1
+150 156 165	Polymer 2
+176 182 190	Polymer 3
+203 208 214	Polymer 4
+232 236 240	Polymer 5
+# --- Lithium: Lithium Carbonate, a cold white with a lavender shade (not the salt's pink) ---
+104 100 128	Lithium 1
+150 146 176	Lithium 2
+194 192 214	Lithium 3
+224 224 238	Lithium 4
+248 248 255	Lithium 5
+# --- PCB: the Circuit Board's solder mask ---
+ 14  40  24	PCB 1
+ 26  70  40	PCB 2
+ 40 104  58	PCB 3
+ 70 142  84	PCB 4
+120 186 120	PCB 5

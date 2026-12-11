@@ -64,3 +64,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   test that names its network with a UUID and looks it up by name never finds it. Find by id.
 - **Other mods' blocks** need a player's placement, a profile cache, a connection and more
   before a test can talk to them: `pack-compat-run.md`.
+- **`GameTestHelper.relativePos` is not the inverse of `absolutePos`.** It turns the rotation
+  by a further 180 degrees before it transforms, so on an unrotated test
+  `relativePos(absolutePos(p))` is `(-p.x, p.y, -p.z)`; `relativeVec` is no better. The
+  showroom's base put every pad on a machine's top through it and they all stood in the air
+  south-west of the room, out of reach, and nothing moved (2026-12-11, four runs to find). Keep
+  the room positions you built from, or take `abs.subtract(helper.absolutePos(BlockPos.ZERO))`.
+- **A chunk's heat pocket is shared with the test next door.** A batch's tests stand in a grid a
+  few blocks apart, so the chunk under one test's tap can be under its neighbour's tap too, and
+  both draw on the one pocket. `aFormedTapDrawsOnItsChunksPocketAndBringsUpBrine` asserted the
+  pocket went down by no more than its tap made; it was green through 144 runs and red in the
+  -Pbare run of 2026-12-11, whose test sat on the last column of a chunk. Exact sums over a
+  pocket go on a chunk no rig reaches (`ChunkPos(100_000, ...)`, the way
+  `aPocketIsDrawnDownAndRegrowsAtATrickle` does); a rig's own pocket is only ever asserted to have
+  gone down. The same holds for anything else kept per chunk or per position. HAZARD: no gate.

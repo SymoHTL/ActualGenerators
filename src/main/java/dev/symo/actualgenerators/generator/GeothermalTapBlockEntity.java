@@ -49,15 +49,17 @@ import org.jetbrains.annotations.Nullable;
  * Geothermal Casing}, five to a configured size on a side and always odd, with a 3×3 cap of
  * Machine Casing centred on top of it and this controller in the middle of one of the cap's
  * sides, facing out. The plate is the bore: every plate block is one more share of the
- * configured FE/t, and the buffer, the hatch rate and the corium tank grow with it. A bigger
+ * configured FE/t, and the buffer and the hatch rate grow with it. A bigger
  * plate drains the pocket that much faster, which is the trade. No upgrades, no tier; a warm-up
  * ramp, like every generator paid by the world. Hatches go in the cap: energy leaves through
- * energy hatches, corium through fluid hatches, and a bucket on the controller takes a bucket's
+ * energy hatches, brine through fluid hatches, and a bucket on the controller takes a bucket's
  * worth.
  *
- * <p>As it works it leaves <b>Corium</b> behind, a millibucket for every configured FE, in the
- * tanks of its fluid output hatches. Nothing puts anything in, and full hatches simply stop
- * collecting.
+ * <p>As it works it brings up <b>Thermal Brine</b>, a millibucket for every configured FE, into
+ * the tanks of its fluid output hatches. Nothing puts anything in, and full hatches simply stop
+ * collecting. Until 2026-12-11 it filled Corium there; Corium is the Chemical Reactor's now, out
+ * of the sludge the Refinery leaves of the brine (Symo's call 5 a, {@code
+ * design/refinery-and-reactor.md}), and a hatch that holds Corium keeps it.
  */
 public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
     private static final String KEY_FEE = "Fee";
@@ -70,7 +72,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** Energy hatches hand this out: the buffer, one way. */
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
-    /** FE made since the last millibucket of corium. */
+    /** FE made since the last millibucket of brine. */
     private long fee;
     /** The pockets under the plate, summed, as of the last tick, for the readouts. */
     private long pocketRemaining;
@@ -204,7 +206,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return hatchEnergy;
     }
 
-    /** FE and corium out, nothing in. */
+    /** FE and brine out, nothing in. */
     @Override
     public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
         return switch (kind) {
@@ -289,14 +291,22 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         if (want <= 0) {
             return false;
         }
-        long drawn = drawShared(pockets, level, chunks, want, now);
+        long drawn = drawFor(pockets, level, chunks, want, energy.room(), now);
         if (drawn <= 0) {
             return false;
         }
         pocketRemaining -= drawn;
         long made = energy.generate(drawn);
-        collectCorium(made);
+        collectBrine(made);
         return made > 0;
+    }
+
+    /**
+     * One tick's draw: the rating out of the pockets under the plate, but never more than the
+     * buffer has room for, so heat that could not be stored stays in the ground.
+     */
+    public static long drawFor(HeatPockets pockets, ServerLevel level, List<ChunkPos> chunks, long rate, long room, long now) {
+        return drawShared(pockets, level, chunks, Math.min(rate, room), now);
     }
 
     /**
@@ -342,16 +352,16 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return List.copyOf(found);
     }
 
-    /** A millibucket of corium for every configured FE made, into the fluid output hatches; what they cannot hold is lost. */
-    private void collectCorium(long made) {
+    /** A millibucket of brine for every configured FE made, into the fluid output hatches; what they cannot hold is lost. */
+    private void collectBrine(long made) {
         fee += made;
-        long perMillibucket = Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_CORIUM_MB, 100_000));
+        long perMillibucket = Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
         if (fee < perMillibucket) {
             return;
         }
         int millibuckets = (int) Math.min(Integer.MAX_VALUE, fee / perMillibucket);
         fee %= perMillibucket;
-        outputTanks().fill(new FluidStack(ModFluids.CORIUM.get(), millibuckets), IFluidHandler.FluidAction.EXECUTE);
+        outputTanks().fill(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), millibuckets), IFluidHandler.FluidAction.EXECUTE);
     }
 
     // ------------------------------------------------------------------ depth and pocket

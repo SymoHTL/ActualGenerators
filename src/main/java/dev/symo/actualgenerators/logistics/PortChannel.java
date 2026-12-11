@@ -33,7 +33,7 @@ public class PortChannel {
     /** Counts are items, millibuckets or FE; the ceilings are what the window can still show. */
     public static final int MAX_ITEMS = 9_999;
     public static final int MAX_MILLIBUCKETS = 999_000;
-    public static final int MAX_ENERGY = 999_000_000;
+    public static final int MAX_ENERGY = Integer.MAX_VALUE;
 
     /** The longest a pad may be told to wait between sends: a minute, which is already a choice. */
     public static final int MAX_DELAY_TICKS = 1200;
@@ -199,7 +199,7 @@ public class PortChannel {
             amount = next >= ceiling ? 0 : next;
         }
         if (delay != 0) {
-            int floor = pad.delayFloor();
+            int floor = pad.delayFloor(kind);
             int next = Math.clamp(delay, floor, MAX_DELAY_TICKS);
             delay = next <= floor ? 0 : next;
         }
@@ -274,7 +274,7 @@ public class PortChannel {
 
     /** Ticks this pad waits between sends. Zero is stored for the pad's tier floor. */
     public int delayTicks() {
-        int floor = pad.delayFloor();
+        int floor = pad.delayFloor(kind);
         return delay <= 0 ? floor : Math.clamp(delay, floor, MAX_DELAY_TICKS);
     }
 
@@ -287,7 +287,7 @@ public class PortChannel {
     }
 
     public void setDelay(long value) {
-        int floor = pad.delayFloor();
+        int floor = pad.delayFloor(kind);
         int next = (int) Math.clamp(value, floor, MAX_DELAY_TICKS);
         delay = next <= floor ? 0 : next;
         pad.changed();
@@ -308,9 +308,9 @@ public class PortChannel {
         setRedstoneMode(redstone.next());
     }
 
-    /** Whether the redstone at the pad's block lets this kind move right now. */
+    /** Whether this kind may move right now: the pad is not paused and the redstone at its block allows. */
     public boolean canRun() {
-        return redstone.canRun(pad.host().isPowered());
+        return !pad.paused() && redstone.canRun(pad.host().isPowered());
     }
 
     // ------------------------------------------------------------------ what a redstone sender reads

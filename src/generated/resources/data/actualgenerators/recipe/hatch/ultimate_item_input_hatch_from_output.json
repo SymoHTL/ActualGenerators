@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "actualgenerators:ultimate_item_output_hatch"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:ultimate_item_input_hatch"
+  }
+}

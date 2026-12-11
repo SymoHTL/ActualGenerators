@@ -862,13 +862,16 @@ public final class PipeBenchmark {
 
         @Override
         public void set(Hall hall, Setting setting) {
-            ItemStack tier = setting == Setting.BARE ? ItemStack.EMPTY : ModItems.NETHERITE_TIER_UPGRADE.toStack();
+            ItemStack tier = setting == Setting.BARE ? ItemStack.EMPTY : ModItems.ULTIMATE_TIER_UPGRADE.toStack();
             for (List<PortFace> pads : List.of(senders, takers)) {
                 for (PortFace pad : pads) {
                     pad.upgradeHandler().setStackInSlot(PortFace.SLOT_TIER, tier.copy());
                     PortChannel link = pad.link(ITEMS, TransferKind.ITEM);
-                    // At or past the ceiling an amount goes back to following the tier.
-                    link.setAmount(setting == Setting.MATCHED && pads == senders ? MATCHED_AMOUNT : Integer.MAX_VALUE);
+                    // At or past the ceiling an amount goes back to following the tier. An item pad
+                    // sends at most every few ticks, so "matched" is the same RATE: a stack a tick
+                    // carried in one send per wait.
+                    link.setAmount(setting == Setting.MATCHED && pads == senders
+                            ? MATCHED_AMOUNT * pad.delayFloor(TransferKind.ITEM) : Integer.MAX_VALUE);
                     link.setDelay(0);
                 }
             }
@@ -878,7 +881,7 @@ public final class PipeBenchmark {
         public String rate(Setting setting) {
             PortChannel link = senders.getFirst().link(ITEMS, TransferKind.ITEM);
             String tier = senders.getFirst().upgradeHandler().getStackInSlot(PortFace.SLOT_TIER).isEmpty()
-                    ? "no tier" : "netherite tier";
+                    ? "no tier" : "ultimate tier";
             // Read off the network: the bench world's station runs this rig in every spread.
             String spread = manager == null ? "?" : manager.channelDistribution(network, ITEMS, TransferKind.ITEM)
                     .name().toLowerCase(Locale.ROOT).replace('_', ' ');

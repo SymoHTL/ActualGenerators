@@ -27,6 +27,8 @@ HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 8
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
+# The ultimate tier, made with a Nether Star: its pale violet glow.
+STAR = [(64, 40, 96), (112, 76, 160), (168, 128, 210), (216, 190, 240), (250, 240, 255)]
 
 SIZE = 16
 TRANSPARENT = (0, 0, 0, 0)
@@ -1643,6 +1645,7 @@ def main():
     tier_upgrade("gold_tier_upgrade", GOLD)
     tier_upgrade("diamond_tier_upgrade", FLUX)
     tier_upgrade("netherite_tier_upgrade", TRIM)
+    tier_upgrade("ultimate_tier_upgrade", STAR)
     config_card()
     linking_tool()
     thermal_probe()

@@ -153,6 +153,7 @@ public final class PadLifecycleTests {
         link.setAmount(1_000);
         link.setDelay(40);
         link.setRedstoneMode(RedstoneMode.WITHOUT_SIGNAL);
+        pad.setPaused(true);
         helper.assertTrue(link.priority() == -5 && link.keepAmount() > 0 && link.delayTicks() == 40,
                 "the rig: the link took its numbers");
 
@@ -173,6 +174,7 @@ public final class PadLifecycleTests {
         helper.assertValueEqual(again.redstoneMode(), RedstoneMode.WITHOUT_SIGNAL, "redstone mode");
         helper.assertValueEqual(back.networkId(), pad.networkId(), "its network");
         helper.assertValueEqual(back.placer(), pad.placer(), "who placed it");
+        helper.assertTrue(back.paused(), "that it is paused");
         helper.assertValueEqual(back.range(), pad.range(), "its reach, the upgrade counted");
         ItemStack filter = back.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM));
         helper.assertTrue(FilterItem.contents(filter).equals(
@@ -183,8 +185,8 @@ public final class PadLifecycleTests {
     }
 
     /**
-     * The network's own record: name, colour, owner, who is invited, what each channel carries
-     * and how it spreads, the labels, and every pad and injector on it.
+     * The network's own record: name, colour, owner, who is invited, what each channel carries,
+     * how it spreads and what it is called, the labels, and every pad and injector on it.
      */
     @GameTest(template = PLATFORM)
     public static void aNetworkComesBackFromItsSaveAsItWas(GameTestHelper helper) {
@@ -207,6 +209,7 @@ public final class PadLifecycleTests {
         manager.setChannelKind(network, 3, TransferKind.ITEM, true);
         manager.setChannelKind(network, 3, TransferKind.ENERGY, true);
         manager.setChannelDistribution(network, 3, TransferKind.ITEM, Distribution.ROUND_ROBIN);
+        manager.setChannelName(network, 3, "Smelter feed");
         manager.setShared(network, owner, true);
         manager.invite(network, owner, UUID.randomUUID(), "save_member");
         manager.relabel(face(helper, SOURCE_PORT), "smelter in", false, owner);
@@ -220,6 +223,7 @@ public final class PadLifecycleTests {
                 "what its fourth channel carries");
         helper.assertTrue(!back.channelCarries(network, 3, TransferKind.FLUID), "and what it does not");
         helper.assertValueEqual(back.channelDistribution(network, 3, TransferKind.ITEM), Distribution.ROUND_ROBIN, "the spread");
+        helper.assertValueEqual(back.channelNames(network).get(3), "Smelter feed", "the channel's name");
         helper.assertTrue(back.labels(network).contains("smelter in"), "its labels, but they are " + back.labels(network));
         helper.assertTrue(back.summaries(owner).stream().anyMatch(summary -> summary.id().equals(network)
                         && summary.name().equals(name) && summary.pads() == 2 && summary.injectors() == 1

@@ -35,9 +35,14 @@ calls by reflection) and run at three settings:
 
 | setting | pads | Pipez | Logistics Network |
 |---|---|---|---|
-| `bare`, as placed | 32 a send every 10 ticks, nearest first | 4 a pull every 20 ticks, round robin | 8 a send every 20 ticks, priority |
-| `matched`, the same job | 64 every tick, nearest first (netherite tier) | 64 every tick, nearest first (Ultimate Upgrade) | 64 every tick, nearest first (upgrade tier 3) |
-| `best` | 512 every tick (netherite tier) | its matched row is its best | 10,000 a send every tick (upgrade tier 4) |
+| `bare`, as placed | 4 a send every 10 ticks, nearest first | 4 a pull every 20 ticks, round robin | 8 a send every 20 ticks, priority |
+| `matched`, the same job | 320 every 5 ticks, nearest first (ultimate tier) | 64 every tick, nearest first (Ultimate Upgrade) | 64 every tick, nearest first (upgrade tier 3) |
+| `best` | 2,048 every 5 ticks (ultimate tier) | its matched row is its best | 10,000 a send every tick (upgrade tier 4) |
+
+Since 2026-12-11 a pad's tier is a RATE (Symo's ladder, `MachineTier.linkRate`) and an item pad
+sends at most every five ticks, so the pads' `matched` row carries the same rate as the others
+in one send per wait. The rows quoted below were measured before that, at 32 a send every 10
+ticks bare and every tick with netherite; a new run replaces them.
 
 The matched job is 3,200 items a tick. The pads' injectors are topped up by the harness every
 tick: what the pads cost in FE is not part of this comparison.

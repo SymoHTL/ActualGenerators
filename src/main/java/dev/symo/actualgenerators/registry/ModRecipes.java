@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
@@ -31,6 +32,20 @@ public final class ModRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, BlastSmeltingRecipe.Serializer> BLAST_SMELTING_SERIALIZER =
             RECIPE_SERIALIZERS.register("blast_smelting", BlastSmeltingRecipe.Serializer::new);
+
+    /** What the Refinery makes: items and fluids either side, no heat. */
+    public static final DeferredHolder<RecipeType<?>, RecipeType<ChemicalRecipe>> REFINING =
+            RECIPE_TYPES.register("refining", RecipeType::simple);
+
+    public static final DeferredHolder<RecipeSerializer<?>, ChemicalRecipe.Serializer> REFINING_SERIALIZER =
+            RECIPE_SERIALIZERS.register("refining", () -> new ChemicalRecipe.Serializer(ChemicalRecipe.Kind.REFINING));
+
+    /** What the Chemical Reactor makes: the same shape, its own list. */
+    public static final DeferredHolder<RecipeType<?>, RecipeType<ChemicalRecipe>> REACTING =
+            RECIPE_TYPES.register("reacting", RecipeType::simple);
+
+    public static final DeferredHolder<RecipeSerializer<?>, ChemicalRecipe.Serializer> REACTING_SERIALIZER =
+            RECIPE_SERIALIZERS.register("reacting", () -> new ChemicalRecipe.Serializer(ChemicalRecipe.Kind.REACTING));
 
     /** Filters copied onto blanks and blanked again, in an ordinary crafting grid. */
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FilterCopyRecipe>> FILTER_COPY =

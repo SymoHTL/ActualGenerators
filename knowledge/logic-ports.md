@@ -9,6 +9,11 @@ metadata:
 
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
 
+- **The network comes after the Chemical Reactor** (Symo's call 1 b, `design/re-gating.md`,
+  2026-12-11): the Linking Tool, the Energy Injector and the pads (four from one board) take a
+  Circuit Board. Before it, energy goes face to face through the chassis' auto push. The Config
+  Card stays paper and redstone.
+
 - Logistics = **Logic Ports**: wireless networks (items/fluids/energy — ALL THREE from v0.1 — and
   a redstone level as a fourth kind),
   flat port pads on machine faces linked via tool. Full config per port: insert/extract, filters,
@@ -49,7 +54,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     injector is the network the injector has to pay for first, so a buffer that waited to be
     pushed into could never be filled at all. Prices are config
     (`LINK_FE_PER_ITEM`, `LINK_FE_PER_BUCKET`, `LINK_FE_PERMILLE_OF_ENERGY`), and every budget is
-    clamped to what the network can afford before anything moves.
+    clamped to what the network can afford before anything moves. A fluid or energy toll is
+    rounded UP (`Math.ceilDiv`), so a send worth less than one FE pays one; it was rounded down
+    and a 50 mB sender moved water free for ever (gates
+    `aSendWorthLessThanOneFeOfTollStillPaysOne`, `anEnergySendWorthLessThanOneFeOfTollStillPaysOne`).
   - **Channels are XNet's, not EnderIO's — widened, then split per kind.** A network has sixteen
     channels (dye colours); each channel carries ANY SET of items, fluids, energy and redstone
     (`ChannelSettings.kinds`, a bitmask, network-wide; Symo: "we should be able to have items,
@@ -59,12 +67,31 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     nothing is shared across kinds ("spread and redstone should also be per type"). The window is
     three levels in three bands: the palette picks a channel (a small glyph per carried kind,
     ▲/▼ for this pad's part, two by two), four TABS pick a kind (chest / drop / bolt / torch,
-    glyphs only since four names do not fit at 38 px, the band under the palette names the open
-    one; filled in the network colour when carried), and the open tab is that one link: a plain
-    ON/OFF "carried" button
-    (network-wide), IN, EX, PU, spread, R, the filter slot and the four numbers. A cycling kind
-    button and a "right click shows this kind's numbers" scheme were both built and sent back.
-    Each link keeps its own send clock; a pass runs every carried kind of every channel.
+    glyphs only since four names do not fit at 38 px; each tab wears a box, ticked in the
+    network colour while the channel carries that kind, a click flips it network-wide), and the
+    open tab is that one link: In, Out and Push, spread, redstone, the filter slot and the four
+    numbers, the rate under them per tick ("3.2 items/t (64/20t)", no "=" and no per-second
+    figure: Symo, "in mc everyone cares about /t"). One click (Symo's pick 3): turning In, Out or
+    Push on for a kind the channel does not carry carries it too (`LinkPortMenu.clickMenuButton`,
+    the fluid-tab block of `thePadWindowButtonsDoWhatTheySay`); turning it off leaves the carry.
+    A cycling kind button and a "right click shows this kind's numbers" scheme were both built
+    and sent back. Each link keeps its own send clock; a pass runs every carried kind of every
+    channel. The window's text and how it is kept inside its boxes: `knowledge/windows-and-ui.md`.
+  - **Pause, reset and channel names** (`design/pad-window.md` picks 2 and the bay). Pause is
+    the pad's own (`PortFace.paused`, saved, never part of a label and never on the clipboard):
+    a paused pad sends, receives, takes pushes and puts out redstone on no channel
+    (`PortChannel.canRun`) and keeps every setting; the bay's pause tab flips it
+    (`BUTTON_PAUSE`). Reset is the bay's last tab and needs two clicks within three seconds (the
+    screen arms it, the second click sends `BUTTON_RESET`): `PortFace.blank` takes off the label
+    and every setting and hands the filters and upgrades back through `PadSnapshot.giveBack`;
+    nothing is published, so a blank pad sets up no other. A channel's NAME is the network's
+    (`ChannelSettings.name`, at most 16, `LinkNetworkManager.setChannelName`, nothing woken):
+    the band over the tabs shows it, a click there types one (`SetChannelNamePayload`), and only
+    a player who may change the network names it; a pad on no network shows none. Gametests:
+    `PadWindowTests.aPausedPadMovesNothingAndKeepsItsSetup`,
+    `aPausedRedstoneReceiverPutsOutNothing`,
+    `theResetTabBlanksThePadAndGivesBackItsFiltersAndUpgrades`,
+    `aChannelNameIsTheNetworksAndOnlyItsPlayersNameIt`.
   - **Redstone is the fourth kind** (`TransferKind.REDSTONE`; machine code walks
     `TransferKind.material()` and never sees it, `SideConfig` stays 3×6). Nothing is moved: a
     channel's level is the max of what its EX pads read off their blocks, and every IN pad puts
@@ -162,9 +189,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     counted over the whole send by `PortChannel.intakeLeft(send)`: it used to be applied per
     source slot, so eight stacks in a chest gave a 32-a-send pad 256 in one send);
     Delay is the ticks between this pad's sends. Both store 0 for "follow the tier": Amount 0 reads
-    as the pad's `amountCeiling(kind)` (config base per kind × tier multiplier), Delay 0 as its
-    `delayFloor()` (tier list), and nudging back to the limit stores 0 again so a tier fitted later
-    is felt at once. Auto values draw MUTED. Energy has no keep, only amount and delay.
+    as the pad's `amountCeiling(kind)`, Delay 0 as its `delayFloor(kind)`, and nudging back to the
+    limit stores 0 again so a tier fitted later is felt at once. **A tier is a RATE per kind**
+    (Symo's ladder, 2026-12-11, `MachineTier.linkRate`, config lists `itemsPerSecond`,
+    `millibucketsPerTick`, `energyPerTick`): items 8 / 32 / 128 / 512 / 2,048 / 8,192 a second,
+    fluids 256 to 262,144 mB a tick and energy 2,048 to 2,147,483,647 FE a tick, each ×4 (energy
+    ×16) a tier, none to ultimate. The floor is `itemDelayTicks` for items (10 untiered, 5 from
+    iron up, so an item send is a lot, never a trickle a tick) and `delayTicks` for the rest
+    (10 / 8 / 5 / 2 / 1 / 1); the ceiling is rate × floor (÷20 for items), so a pad left alone
+    moves exactly its tier's rate. Auto values draw MUTED. Energy has no keep, only amount and delay.
     Counts step by the kind's unit (`unitFor`: an item, a bucket, 1000 FE) up to `ceilingFor`.
     A typed value goes through `SetPadNumberPayload` to `LinkPortMenu.setNumber`, which clamps
     exactly as the arrows do (`setKeep/setAmount/setPriority/setDelay`).
@@ -204,9 +237,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       clock next to a pad would otherwise re-sort three hundred receivers every tick. A pass is
       then its senders' sends and nothing else, and a send asks receivers for a handler as it
       reaches them, never all of them up front (`LinkTransfer`, no sink list). Sorting keys
-      are computed once per pad (`Ranked`), not once per comparison; item inserts start at
-      the receiving link's `slotHint`, the slot that took the last item, so a chest with thirty
-      full slots is not scanned from the top for every item. `threeHundredPadsAndFiftyPushers
+      are computed once per pad (`Ranked`), not once per comparison; an item insert (a send's
+      `hand`, a push's `insert` and its `promise`) first tops up the slots already holding a
+      part-filled stack of that item (`LinkTransfer.topsUp`: one `getStackInSlot` a slot of the
+      receiver, a simulated insert only where such a stack is) and then walks from the receiving
+      link's `slotHint`, the slot that took the last item, so a chest with thirty full slots is
+      not asked slot by slot from the top for every item. The hint alone scattered: it is the
+      slot that took the last item of ANY kind, so two items taking turns into one chest started
+      a new stack each send, and the showroom's product chest held Flux Crystals in twos and
+      threes over a dozen slots (Symo, 2026-12-11: "wtf is this"; gates `ForeignInventoryTests.
+      aSendTopsUpTheStackTheStoreHasBeforeStartingAnother` and `aPushTopsUp...`, both red on the
+      hint walk with copper in four slots; the `[perf]` rows did not move). `threeHundredPadsAndFiftyPushers
       StayCheap` logs cold and warm numbers and guards them. What is left is per INSERT, about
       1.2 µs, and most of that is vanilla: every `setChanged` on a barrel walks its six
       neighbours for a comparator. A send costs its inserts, so even split over hundreds of

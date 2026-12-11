@@ -5,6 +5,12 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.minecraft.tags.ItemTags;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModFluids;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import java.util.List;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -13,6 +19,7 @@ import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
+import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.registry.ModTags;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.HolderLookup;
@@ -89,6 +96,7 @@ public class ModRecipeProvider extends RecipeProvider {
         ores(output);
         crafting(output);
         blastSmelting(output);
+        chemistry(output);
     }
 
     /**
@@ -120,6 +128,50 @@ public class ModRecipeProvider extends RecipeProvider {
         }
     }
 
+    /**
+     * The Refinery's and the Chemical Reactor's (design/refinery-and-reactor.md, section 4): sugar
+     * to ethanol to ethylene to Polymer, the thermal brine split into sludge, salt and lithium, the
+     * sludge made into Corium, and the circuit board. Water by the vanilla fluid tag, so any mod's
+     * water counts; one operation each, the lot multiplies it.
+     */
+    private void chemistry(RecipeOutput output) {
+        FluidStack ethanol125 = new FluidStack(ModFluids.ETHANOL.source().get(), 125);
+        chemical(output, ChemicalRecipe.Kind.REFINING, "ethanol",
+                List.of(SizedIngredient.of(Items.SUGAR, 1)), List.of(SizedFluidIngredient.of(FluidTags.WATER, 250)),
+                List.of(), List.of(ethanol125), 100);
+        chemical(output, ChemicalRecipe.Kind.REFINING, "ethylene",
+                List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.ETHANOL, 250)),
+                List.of(), List.of(new FluidStack(ModFluids.ETHYLENE.source().get(), 125),
+                        new FluidStack(Fluids.WATER, 125)), 100);
+        chemical(output, ChemicalRecipe.Kind.REFINING, "thermal_brine",
+                List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.BRINE, 4000)),
+                List.of(new ItemStack(ModOres.SALT.get(), 4), new ItemStack(ModItems.LITHIUM_CARBONATE.get())),
+                List.of(new FluidStack(ModFluids.THERMAL_SLUDGE.source().get(), 1000)), 400);
+        chemical(output, ChemicalRecipe.Kind.REFINING, "salt_from_water",
+                List.of(), List.of(SizedFluidIngredient.of(FluidTags.WATER, 1000)),
+                List.of(new ItemStack(ModOres.SALT.get())), List.of(), 100);
+
+        chemical(output, ChemicalRecipe.Kind.REACTING, "polymer",
+                List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.ETHYLENE, 250)),
+                List.of(new ItemStack(ModItems.POLYMER.get())), List.of(), 100);
+        chemical(output, ChemicalRecipe.Kind.REACTING, "corium",
+                List.of(), List.of(SizedFluidIngredient.of(ModFluids.THERMAL_SLUDGE.source().get(), 1000)),
+                List.of(), List.of(new FluidStack(ModFluids.CORIUM.get(), 1000)), 400);
+        chemical(output, ChemicalRecipe.Kind.REACTING, "circuit_board",
+                List.of(SizedIngredient.of(ModItems.POLYMER.get(), 1), SizedIngredient.of(Tags.Items.GLASS_PANES, 1),
+                        SizedIngredient.of(Tags.Items.INGOTS_COPPER, 1)), List.of(),
+                List.of(new ItemStack(ModItems.CIRCUIT_BOARD.get())), List.of(), 200);
+    }
+
+    private static void chemical(RecipeOutput output, ChemicalRecipe.Kind kind, String name,
+                                 List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluids,
+                                 List<ItemStack> results, List<FluidStack> fluidResults, int ticks) {
+        output.accept(
+                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, kind.path() + "/" + name),
+                new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks),
+                null);
+    }
+
     private static void blast(RecipeOutput output, String name, List<SizedIngredient> ingredients, ItemStack result,
                               int ticks, int heat) {
         output.accept(
@@ -148,7 +200,23 @@ public class ModRecipeProvider extends RecipeProvider {
     /** One rung of the hatch ladder: four of the metal round the hatch below, the machine tiers' own shape. */
     private static void ladder(RecipeOutput output, HatchKind kind, HatchDirection direction,
                                MachineTier below, MachineTier tier, TagKey<Item> metal) {
-        tier(output, ModItems.hatchItem(kind, direction, tier).get(), metal, ModItems.hatchItem(kind, direction, below).get());
+        tier(output, ModItems.hatchItem(kind, direction, tier).get(), metal, ModItems.hatchItem(kind, direction, below).get(),
+                hatchGate(kind, tier));
+    }
+
+    /**
+     * What a hatch grade takes besides its metal (design/re-gating.md 8): from gold up an energy
+     * hatch a Lithium Carbonate and a fluid hatch a Polymer; an item hatch nothing.
+     */
+    private static @Nullable Ingredient hatchGate(HatchKind kind, MachineTier tier) {
+        if (tier.ordinal() < MachineTier.GOLD.ordinal()) {
+            return null;
+        }
+        return switch (kind) {
+            case ENERGY -> Ingredient.of(ModItems.LITHIUM_CARBONATE.get());
+            case FLUID -> Ingredient.of(ModItems.POLYMER.get());
+            default -> null;
+        };
     }
 
     /**
@@ -363,10 +431,50 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
 
-        // Generators: the frame in the middle, and around it what each one actually works on.
-        machine(output, ModItems.CORROSION_CELL.get(), " C ", "CFC", " G ")
-                .define('C', Tags.Items.INGOTS_COPPER)
+        // The chemical plants: their own wall blocks by the four like the casing (steel round
+        // one bars or one glass), and the controllers a frame with what each one is made of.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DISTILLATION_TRAY.get(), 4)
+                .pattern(" S ")
+                .pattern("SBS")
+                .pattern(" S ")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('B', Items.IRON_BARS)
+                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.REACTOR_GLASS.get(), 4)
+                .pattern(" S ")
+                .pattern("SGS")
+                .pattern(" S ")
+                .define('S', ModTags.Items.INGOTS_STEEL)
                 .define('G', Tags.Items.GLASS_BLOCKS)
+                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
+                .save(output);
+        machine(output, ModItems.REFINERY.get(), " T ", "CFC", " T ")
+                .define('T', ModItems.DISTILLATION_TRAY.get())
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_frame", hasFrame())
+                .save(output);
+        machine(output, ModItems.CHEMICAL_REACTOR.get(), " G ", "KFK", " G ")
+                .define('G', ModItems.REACTOR_GLASS.get())
+                .define('K', Items.CAULDRON)
+                .unlockedBy("has_frame", hasFrame())
+                .save(output);
+        // The Tesla Array's deck: eight Polymer round an empty centre make four (Symo, 2026-09-09).
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.POLYMER_DECKING.get(), 4)
+                .pattern("PPP")
+                .pattern("P P")
+                .pattern("PPP")
+                .define('P', ModItems.POLYMER.get())
+                .unlockedBy("has_polymer", has(ModItems.POLYMER.get()))
+                .save(output);
+
+        // Generators: the frame in the middle, and around it what each one actually works on.
+        // Gold the cathode, copper the anode, salt the sealed cell's electrolyte (Symo's call 5,
+        // design/progression.md section 6).
+        machine(output, ModItems.CORROSION_CELL.get(), " G ", "CFC", " S ")
+                .define('G', Tags.Items.INGOTS_GOLD)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('S', ModOres.SALT_DUSTS)
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
         machine(output, ModItems.HYDROSTATIC_GENERATOR.get(), " G ", "MFM", " G ")
@@ -374,9 +482,10 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('M', ModItems.MAGNET.get())
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
+        // Silicon where the glass was: the Photovore opens with the Electric Blast Furnace (design/re-gating.md 4).
         machine(output, ModItems.PHOTOVORE.get(), " D ", "GFG", " D ")
                 .define('D', Items.GLOWSTONE_DUST)
-                .define('G', Tags.Items.GLASS_BLOCKS)
+                .define('G', ModTags.Items.SILICON)
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
         machine(output, ModItems.IMPACT_DYNAMO.get(), " P ", "IFI", " P ")
@@ -435,6 +544,8 @@ public class ModRecipeProvider extends RecipeProvider {
                 ladder(output, kind, direction, MachineTier.IRON, MachineTier.GOLD, Tags.Items.INGOTS_GOLD);
                 ladder(output, kind, direction, MachineTier.GOLD, MachineTier.DIAMOND, Tags.Items.GEMS_DIAMOND);
                 ladder(output, kind, direction, MachineTier.DIAMOND, MachineTier.NETHERITE, Tags.Items.INGOTS_NETHERITE);
+                ultimate(output, ModItems.hatchItem(kind, direction, MachineTier.ULTIMATE).get(),
+                        ModItems.hatchItem(kind, direction, MachineTier.NETHERITE).get());
             }
         }
         // A rod's winding: copper round an echo shard, eight at a time, because a rod is
@@ -447,14 +558,14 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('E', Items.ECHO_SHARD)
                 .unlockedBy("has_echo_shard", has(Items.ECHO_SHARD))
                 .save(output);
-        // The top load: bars round an amethyst, eight at a time. A big array wears two hundred
-        // of these, so the End-tier bill cannot live here — it is on the controller, of which
-        // there is only ever one.
+        // The top load: aluminium round an amethyst, eight at a time, one ingot a cage. A big array
+        // wears two hundred of these, so the End-tier bill cannot live here — it is on the
+        // controller, of which there is only ever one.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.CAPACITANCE_CAGE.get(), 8)
                 .pattern("BBB")
                 .pattern("BAB")
                 .pattern("BBB")
-                .define('B', Items.IRON_BARS)
+                .define('B', ModOres.BAUXITE.ingots())
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
@@ -468,17 +579,17 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON)
                 .unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
                 .save(output);
-        // Magma for the heat, copper for the pipe: the tap is a mid-game frame recipe.
+        // Magma for the heat, Polymer for the piping: the tap opens with the plants.
         machine(output, ModItems.GEOTHERMAL_TAP.get(), " M ", "CFC", " M ")
                 .define('M', Items.MAGMA_BLOCK)
-                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('C', ModItems.POLYMER.get())
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
-        // A lightning rod over a frame, a nether star and a bottle of dragon's breath either
-        // side of it: the array's one End-tier ingredient, on the one block there is only ever
-        // one of. Every other block of it is bulk, and priced as bulk.
+        // A tungsten block (the spark gap) over a frame, a nether star and a bottle of dragon's
+        // breath either side of it: the array's one End-tier ingredient, on the one block there is
+        // only ever one of. Every other block of it is bulk, and priced as bulk.
         machine(output, ModItems.TESLA_ARRAY.get(), " R ", "NFD", "CCC")
-                .define('R', Items.LIGHTNING_ROD)
+                .define('R', ModOres.WOLFRAMITE.storage())
                 .define('N', Items.NETHER_STAR)
                 .define('D', Items.DRAGON_BREATH)
                 .define('C', ModItems.TESLA_COIL.get())
@@ -491,9 +602,11 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output);
 
         // Storage and processing cost blocks rather than ingots: they are the step up.
-        machine(output, ModItems.SURGE_BANK.get(), " R ", "CFC", " R ")
+        // Lead plates and a Polymer dielectric: the bank waits for the plants.
+        machine(output, ModItems.SURGE_BANK.get(), "PRP", "LFL", "PRP")
+                .define('P', ModItems.POLYMER.get())
                 .define('R', Blocks.REDSTONE_BLOCK)
-                .define('C', Items.COPPER_BLOCK)
+                .define('L', ModOres.LEAD.storage())
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
         machine(output, ModItems.CRYSTAL_CHARGER.get(), " A ", "GFG", " A ")
@@ -531,10 +644,16 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output);
         // Tiers: a plus of the material round the rung below, the frame at the bottom of the
         // ladder, so the metal in an iron tier is never lost when a machine goes up to gold.
-        tier(output, ModItems.IRON_TIER_UPGRADE.get(), Tags.Items.INGOTS_IRON, ModItems.MACHINE_FRAME.get());
-        tier(output, ModItems.GOLD_TIER_UPGRADE.get(), Tags.Items.INGOTS_GOLD, ModItems.IRON_TIER_UPGRADE.get());
-        tier(output, ModItems.DIAMOND_TIER_UPGRADE.get(), Tags.Items.GEMS_DIAMOND, ModItems.GOLD_TIER_UPGRADE.get());
-        tier(output, ModItems.NETHERITE_TIER_UPGRADE.get(), Tags.Items.INGOTS_NETHERITE, ModItems.DIAMOND_TIER_UPGRADE.get());
+        // From gold up each rung also takes the gate item of its stage (design/re-gating.md 7):
+        // Polymer, a circuit board, a tungsten ingot.
+        tier(output, ModItems.IRON_TIER_UPGRADE.get(), Tags.Items.INGOTS_IRON, ModItems.MACHINE_FRAME.get(), null);
+        tier(output, ModItems.GOLD_TIER_UPGRADE.get(), Tags.Items.INGOTS_GOLD, ModItems.IRON_TIER_UPGRADE.get(),
+                Ingredient.of(ModItems.POLYMER.get()));
+        tier(output, ModItems.DIAMOND_TIER_UPGRADE.get(), Tags.Items.GEMS_DIAMOND, ModItems.GOLD_TIER_UPGRADE.get(),
+                Ingredient.of(ModItems.CIRCUIT_BOARD.get()));
+        tier(output, ModItems.NETHERITE_TIER_UPGRADE.get(), Tags.Items.INGOTS_NETHERITE, ModItems.DIAMOND_TIER_UPGRADE.get(),
+                Ingredient.of(ModOres.WOLFRAMITE.ingots()));
+        ultimate(output, ModItems.ULTIMATE_TIER_UPGRADE.get(), ModItems.NETHERITE_TIER_UPGRADE.get());
         row(output, ModItems.CONFIG_CARD.get())
                 .define('O', Items.PAPER)
                 .define('I', Tags.Items.DUSTS_REDSTONE)
@@ -543,13 +662,16 @@ public class ModRecipeProvider extends RecipeProvider {
         guide(output);
 
         // The tool, the filter, and the two items that carry energy around.
+        // The network opens with the Chemical Reactor: a circuit board in the tool, the injector
+        // and every fourth pad (Symo, 2026-12-11, design/re-gating.md 1 b).
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.LINKING_TOOL.get())
                 .pattern("I I")
-                .pattern(" I ")
+                .pattern(" B ")
                 .pattern(" A ")
                 .define('I', Tags.Items.INGOTS_IRON)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
                 .define('A', Tags.Items.GEMS_AMETHYST)
-                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
+                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
                 .save(output);
 
         row(output, ModItems.FILTER.get())
@@ -570,26 +692,29 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
-        machine(output, ModItems.ENERGY_INJECTOR.get(), "ARA", "RFR", "ARA")
+        machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "ARA")
                 .define('A', Tags.Items.GEMS_AMETHYST)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
                 .define('R', Blocks.REDSTONE_BLOCK)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
                 .save(output);
 
-        // Logistics. Ports are made two at a time because a base needs one per machine face,
-        // and a network that costs a machine frame per end would never get built.
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PORT.get(), 2)
+        // Logistics. Ports are made four at a time from one circuit board, because a base needs
+        // one per machine face, and a network that costs a board per end would never get built.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PORT.get(), 4)
                 .pattern(" A ")
-                .pattern("IRI")
+                .pattern("IBI")
+                .pattern(" R ")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('I', Tags.Items.INGOTS_IRON)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
                 .define('R', Tags.Items.DUSTS_REDSTONE)
-                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
+                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
                 .save(output);
 
         row(output, ModItems.LINK_RANGE_UPGRADE.get())
                 .define('O', Items.ENDER_PEARL)
-                .define('I', Tags.Items.INGOTS_GOLD)
+                .define('I', ModOres.SILVER.ingots())
                 .unlockedBy("has_pearl", has(Items.ENDER_PEARL))
                 .save(output);
 
@@ -607,9 +732,10 @@ public class ModRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.FLUX_COUPLER.get())
                 .pattern(" C ")
                 .pattern("IXI")
-                .pattern(" I ")
+                .pattern(" B ")
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .define('I', Tags.Items.INGOTS_IRON)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
                 .define('X', ModItems.FLUX_CRYSTAL.get())
                 .unlockedBy("has_crystal", has(ModItems.FLUX_CRYSTAL.get()))
                 .save(output);
@@ -657,15 +783,30 @@ public class ModRecipeProvider extends RecipeProvider {
                         ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "guide"));
     }
 
-    /** A tier: four of the material round the rung below it. */
-    private static void tier(RecipeOutput output, ItemLike result, TagKey<Item> material, ItemLike core) {
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, result)
-                .pattern(" M ")
+    /**
+     * A tier: four of the material round the rung below it, and from gold up the gate item of its
+     * stage in a corner (null for none).
+     */
+    private static void tier(RecipeOutput output, ItemLike result, TagKey<Item> material, ItemLike core,
+                             @Nullable Ingredient gate) {
+        ShapedRecipeBuilder recipe = ShapedRecipeBuilder.shaped(RecipeCategory.MISC, result)
+                .pattern(gate == null ? " M " : "GM ")
                 .pattern("MCM")
                 .pattern(" M ")
                 .define('M', material)
-                .define('C', core)
-                .unlockedBy("has_core", has(core))
+                .define('C', core);
+        if (gate != null) {
+            recipe.define('G', gate);
+        }
+        recipe.unlockedBy("has_core", has(core)).save(output);
+    }
+
+    /** The rung past netherite: the netherite one and a Nether Star, the first boss's drop. */
+    private static void ultimate(RecipeOutput output, ItemLike result, ItemLike netherite) {
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result)
+                .requires(netherite)
+                .requires(Tags.Items.NETHER_STARS)
+                .unlockedBy("has_netherite_rung", has(netherite))
                 .save(output);
     }
 

@@ -794,6 +794,8 @@ public final class MachineFrameworkTests {
                 ModBlocks.ANNIHILATION_FURNACE,
                 ModBlocks.CRUDE_BLAST_FURNACE,
                 ModBlocks.ELECTRIC_BLAST_FURNACE,
+                ModBlocks.REFINERY,
+                ModBlocks.CHEMICAL_REACTOR,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
@@ -841,10 +843,14 @@ public final class MachineFrameworkTests {
         port.addFace(Direction.DOWN);
         LinkPortMenu portMenu = new LinkPortMenu(1, player.getInventory(), port, Direction.DOWN);
         // Sixteen filter slots share one spot and only the chosen channel's is active, so the
-        // check sees the window as it is drawn.
-        assertNothingOverlaps(helper, "logic_port", LinkPortMenu.chrome(),
-                portMenu.slots.stream().filter(Slot::isActive).toList(),
-                LinkPortMenu.WIDTH + LinkPortMenu.BAY_WIDTH, LinkPortMenu.HEIGHT);
+        // check sees the window as it is drawn; and every tab, since the redstone one trades
+        // Push and the spread for the sources. The tabs are opened the way the player opens them.
+        for (TransferKind kind : TransferKind.all()) {
+            portMenu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + kind.ordinal());
+            assertNothingOverlaps(helper, "logic_port " + kind, LinkPortMenu.chrome(kind),
+                    portMenu.slots.stream().filter(Slot::isActive).toList(),
+                    LinkPortMenu.WIDTH + LinkPortMenu.BAY_WIDTH, LinkPortMenu.HEIGHT);
+        }
 
         // The filter item's window and the tool's picker are windows too.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());

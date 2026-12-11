@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/reactor_glass"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/reactor_glass_formed"
+    }
+  }
+}

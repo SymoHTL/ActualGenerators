@@ -36,6 +36,9 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
      pad; other mods' pipes and cables on our machines' faces; Functional Storage 1.5.8 (the
      run has 1.5.7).
    - Open: FTB Chunks claims against the pads and the autobuild, in a client with the pack.
+   - Pad throughput: Symo's rates are in (2026-12-11, a rate per kind and tier, Ultimate on
+     top); the pipe benchmark's rows in `knowledge/pipe-benchmark.md` are from before and want
+     a new `-Pbench` run.
    - For the pack world, not ours to fix: with Ender IO 8.2.14-beta a capacitor bank on a
      chunk border can take the server down when its chunks unload (upstream
      Team-EnderIO/EnderIO#1512, open; `knowledge/pack-compat-run.md`). Banks off chunk
@@ -76,10 +79,14 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
      could not be saved or sent to a player. Every stack now goes through
      `machine/OversizedStacks`, and every machine is saved, synced and loaded mid-work in the
      gametests (`knowledge/oversized-stacks-in-saves.md`).
-   - Refinery and Chemical Reactor: his calls in `design/refinery-and-reactor.md` section 8,
-     next to build. The walls' looks from the same section came first: detail tiles with
-     shares per block kind and the coils' glowing runs, built 2026-12-09 on his "go", green
-     locally, not yet committed; the tray's and the glass's tiles come with the Refinery.
+   - Refinery and Chemical Reactor: built 2026-12-11 to his calls in
+     `design/refinery-and-reactor.md` section 8, not yet committed, not seen in a client
+     (`knowledge/refinery-and-reactor.md`). The Tap brings up Thermal Brine now and Corium
+     comes out of the Reactor. Defaults he read and let stand (2026-12-11, "everythign else
+     seems ok"): the crafting recipes of the Distillation Tray, the Reactor Glass, both
+     controllers and the Polymer Decking; the brine price, 100,000 FE of tap work a millibucket
+     (so 400,000 a millibucket of Corium). Leftover water turning into salt once the sugar is
+     gone stays (his call 11, 2026-12-11).
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
    textures before release"); block ids and save formats frozen from the day the pack world
@@ -125,14 +132,6 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   Minecraft items and `c:` tags. The research note drives the whole chain below; no material is
   registered until a recipe in that chain needs it.
 - **A blast furnace machine** that makes steel, and whatever alloys the research names.
-- **Corium through a refiner**: the Geothermal Fissure Tap's byproduct becomes a raw output that a
-  refiner turns into Corium, rather than Corium landing straight in the tap's tank.
-- **The Tesla Array needs a byproduct of another machine** that is not built yet, so the endgame
-  sits behind the chain rather than behind a farm.
-- **Polymer**, the new item Polymer Decking is pressed from (Symo, 2026-09-09: the item is called
-  Polymer, icon C of `art/mockups/candidates/polymer.png`, a ring of eight Polymer round an empty
-  centre makes four decking). Which machine makes it is decided by the chain above, so it is built
-  with the chain, not before it.
 - **Order and length**: research first (`design/materials-research.md`, done), then the machines
   and the progression (`design/progression.md`, calls answered), then builds, one design note
   per machine, the basic Blast Furnace first (`design/blast-furnace.md`). Playthrough target:
@@ -151,7 +150,94 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
 
 ## In game, not yet seen
 
-- The walls' detail tiles and the coils' glow (built 2026-12-09, not yet committed). Build an
+- The re-gated recipes (2026-12-11, `design/re-gating.md`). In JEI, look up each and see the new
+  ingredient: Logic Port (a Circuit Board, makes four), Linking Tool and Energy Injector (a
+  board), Flux Coupler (a board at the bottom), Corrosion Cell (gold on top, salt below),
+  Photovore (silicon), Surge Bank (lead blocks, Polymer corners), Geothermal Tap (Polymer),
+  Tesla Array (a tungsten block), Capacitance Cage (aluminium), Link Range Upgrade (silver), the
+  gold / diamond / netherite tier upgrades (Polymer / board / tungsten ingot), and a gold energy
+  and fluid hatch (Lithium Carbonate / Polymer). The guide's Getting started, Ores ("What they
+  are for") and Refinery pages say the same.
+- The Refinery and the Chemical Reactor (built 2026-12-11). In creative:
+  - Both controllers, the Distillation Tray, the Reactor Glass, Polymer, Lithium Carbonate, the
+    Circuit Board and the four new buckets are in the creative tab, each with its texture.
+  - Place a Refinery controller, open it: the hologram at stop 1 (3x7x3), trays on the second
+    and fourth course; Build with the blocks in the inventory lays it; the slider to 3 shows
+    7x11x7 and Resize grows it. The same for the Reactor (glass in the faces, casing on the
+    edges).
+  - Formed: the walls one surface, the trays' details on their lowest course only, the glass's
+    now and then.
+  - Hatches: an energy input, an item and a fluid input, an item and two fluid outputs. Sugar
+    and water in: the window says "Making Ethanol", the bar fills, ethanol lands in the output
+    tank. Ethanol in: ethylene and water in two output hatches. Ethylene into a Reactor:
+    Polymer. Brine from a tap: sludge, salt and Lithium Carbonate; sludge into a Reactor:
+    Corium.
+  - The window's three lines (Batch, the box's size, Making ...) fit, also at stop 3 fitted.
+  - Break a controller mid-lot: the items drop, the fluids are back in their input hatches.
+  - JEI: a Refining and a Reacting page with every recipe; Jade on the controller says what it
+    makes.
+  - The guide: the page "Refinery and Chemical Reactor" with its four scenes; the Generators
+    page says the tap brings up brine.
+
+- The new pad window (built 2026-12-11, `design/pad-window.md`; the mockup's section 2). Open a
+  pad on a network:
+  - 240 tall, no "Inventory" word over your slots; the network line (name, pads, injectors) in
+    that row. Nothing anywhere draws outside its box, also with a 24-letter network name, a
+    24-letter label and a 16-letter channel name.
+  - The palette is one row of 16; the picked colour hangs a little lower; ▲/▼ show this pad's
+    part. The band under it reads "Channel name: none (Red)"; click it, type a name, Enter: every
+    pad of the network shows it.
+  - Four tabs with a box each: click the box, the channel carries that kind (a tick); click again,
+    it stops. On a kind the channel does not carry, one click on In (or Out, or Push) turns the
+    role on AND carries the kind.
+  - Redstone, source and spread are rows of segments, the picked one lit; hover says "In use".
+  - The four numbers have - and + beside them (click 1, shift or right 8, ctrl 64); a click on
+    the value types it, Enter sets, Esc leaves; "2G", "1.5B" on fluid.
+  - The rate line under them per tick, no "=" and no per second; untiered "0.4 items/t
+    (4/10t)", "256 mB/t (2.56B/10t)", "2,048 FE/t (20k/10t)".
+  - The bay on the right: export, import, pause (the pad stops moving and the tab turns
+    red with a play glyph; again runs it), reset (one click arms it for three seconds, the second blanks the
+    pad and hands back its filters and upgrades).
+  - Close and reopen: the window opens on the channel and tab you left.
+  - Jade on a paused pad says "Paused: moves nothing".
+  - The tier upgrade's tooltip gives the pad's items per tick ("0.4 items/t" untiered).
+- The pad rates and the Ultimate tier (built 2026-12-11, Symo's numbers):
+  - The creative tab has the Ultimate Tier Upgrade (violet) and six ultimate hatches; JEI shows
+    each made from the netherite one and a Nether Star.
+  - A tier upgrade's tooltip reads its machine speed and batch, then the pad's items/t, mB/t
+    and FE/t; the ultimate one "2.1G FE/t".
+  - An untiered item pad moves four items every half second; a pad window's Amount reads 4 and
+    Delay 10 ticks, with iron and up Delay 5. An ultimate energy pad's Amount fits its box.
+  - An Energy Injector next to a big generator takes all it is given in a tick.
+  - An ultimate machine and an ultimate hatch: the window shows the grade, and Jade the buffer.
+
+- The showroom, second version (built 2026-12-11, Symo's pick "2 B"). `./gradlew runClient -Pshowroom`:
+  - The client goes from the title screen into a new normal world by itself (creative); the
+    loading screen lasts a few seconds longer than a plain world. The player lands on flat
+    grass looking south at the base; chat says where the base and the tap are, and names
+    anything that could not be built (then the log's `[showroom]` lines are wanted).
+  - The light: no dark patches on the grass or in the base, the glowstone in the tap's room
+    lit, also after walking away and coming back.
+  - Front row: the Crude Blast Furnace, the Electric Blast Furnace, the Annihilation Furnace,
+    the Tesla Array; each formed, its lamp lit within about half a minute. Behind them the
+    supply chests and the product chest; within about a minute steel, aluminium, exposed
+    copper and books arrive in the product chest. Back row: the single machines, each with a
+    pad on top and its supply chest north of it, the Surge Bank filling.
+  - Every pad's window: network "Showroom", in reach; the Linking Tool's overview shows one
+    network.
+  - `/showroom go tap`: the 11x11 Geothermal Tap in a lit room at the bottom of the world, its
+    brine hatch filling, its power going up to the base; a ladder from its walkway reaches the
+    ground. `/showroom go base` flies back.
+  - Quit, launch `-Pshowroom` again: the same ground and ores, the base new, everything the
+    player did gone.
+  - Wanted back: whether the ground round the base looks right, anything that does not run, and
+    whether the controller windows should now be unified (the mockup comes first).
+  - The product chest (Symo's "wtf is this", 2026-12-11, fixed the same day): each product in
+    ONE part-filled stack, the next stack started only when that one is full; Flux Crystals,
+    aluminium, steel, exposed copper and books no longer scattered over many slots. The same
+    for anything a pipe or hopper pushes into a pad.
+
+- The walls' detail tiles and the coils' glow (built 2026-12-09, committed in ede7cfe). Build an
   Electric Blast Furnace at stop 3, copper coils first, then constantan, and walk round it.
   - Bricks now and then cracked, scorched or with a band tensioner; no sight hole.
   - Coils now and then with a clamp, a lead or a thermocouple. Coils glow in runs of two to

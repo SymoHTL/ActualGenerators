@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -914,6 +915,33 @@ public class LinkNetworkManager extends SavedData {
             network.channel(channel).setCarries(kind, on);
             setDirty();
             wake(id);
+        }
+    }
+
+    /** The sixteen channels' names, empty where nobody named one; {@link #noChannelNames} for no network. */
+    public List<String> channelNames(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null) {
+            return noChannelNames();
+        }
+        List<String> names = new ArrayList<>(PortFace.CHANNELS);
+        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            names.add(network.channel(channel).name());
+        }
+        return names;
+    }
+
+    /** Sixteen empty names: what a pad on no network shows. */
+    public static List<String> noChannelNames() {
+        return Collections.nCopies(PortFace.CHANNELS, "");
+    }
+
+    /** Names a channel for every pad on the network; nothing moves, so nothing is woken. */
+    public void setChannelName(@Nullable UUID id, int channel, @Nullable String name) {
+        Network network = id == null ? null : networks.get(id);
+        if (network != null) {
+            network.channel(channel).setName(name);
+            setDirty();
         }
     }
 

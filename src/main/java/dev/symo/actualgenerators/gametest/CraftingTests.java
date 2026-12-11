@@ -3,6 +3,13 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModFluids;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModRecipes;
@@ -29,8 +36,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -48,8 +57,13 @@ import java.util.Set;
  * gives its results -- on a crafting table or in a furnace at once, in the Resonance Crusher
  * once that can be made, in the Crude Blast Furnace once the furnace, its bricks and its two
  * item hatches can, and a hotter one in the Electric Blast Furnace once that, its casing, its
- * bricks, an energy input hatch and the coil the heat asks for can. So an ingot nothing smelts, a lump no ore drops, an ore no biome holds and a
- * recipe that asks for a tag with nothing in it all leave something out of reach, named in the
+ * bricks, an energy input hatch and the coil the heat asks for can, and in the Refinery or the
+ * Chemical Reactor once that, its wall blocks, an energy input hatch and the hatches its recipe
+ * passes through can. Fluids are walked too: water and lava are had, a fluid of ours once a
+ * recipe that makes it can run or, for Thermal Brine, once the Geothermal Tap and its plate and
+ * a fluid output hatch can be had; a fluid had is a bucket of it had, and a recipe that takes a
+ * fluid waits for it. So an ingot nothing smelts, a lump no ore drops, an ore no biome holds and
+ * a recipe that asks for a tag with nothing in it all leave something out of reach, named in the
  * failure with the recipe that would have made it and what that recipe is waiting for.
  */
 @GameTestHolder(ActualGenerators.MODID)
@@ -67,11 +81,6 @@ public final class CraftingTests {
 
         for (var holder : ModItems.ITEMS.getEntries()) {
             Item item = holder.get();
-            if (item == ModItems.POLYMER_DECKING.get()) {
-                // Symo's call, 2026-09-08: uncraftable until there is a plastic to press it from.
-                // Exempt from being reachable, and NOT handed out: a recipe that asks for it is stuck.
-                continue;
-            }
             if (!reach.has(item)) {
                 missing.add(holder.getId() + " (" + reach.why(item) + ")");
             }
@@ -81,10 +90,97 @@ public final class CraftingTests {
         helper.succeed();
     }
 
+    /**
+     * A material of ours that no recipe takes is a dead end in a player's chest: the circuit
+     * board, Lithium Carbonate, salt, tungsten, aluminium, lead and silver all were until the
+     * re-gating (design/re-gating.md). A material is an item of ours with no behaviour of its own
+     * (exactly {@link Item}, so no block, tool, upgrade or bucket). A round trip is not a use:
+     * lead ingot, its dust and its block turn into each other and nothing else, so all three
+     * count as unused until something outside that circle takes one of them. Polymer Decking,
+     * which never comes back apart, is a use of Polymer.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMaterialOfOursIsUsed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Map<Item, Set<Item>> gives = new HashMap<>();
+        Map<Item, Set<Item>> madeFrom = new HashMap<>();
+        List<Set<Item>[]> edges = new ArrayList<>();
+        for (RecipeHolder<?> recipe : level.getRecipeManager().getRecipes()) {
+            Set<Item> in = new HashSet<>();
+            for (Ingredient ingredient : recipe.value().getIngredients()) {
+                for (ItemStack option : ingredient.getItems()) {
+                    in.add(option.getItem());
+                }
+            }
+            Set<Item> out = new HashSet<>();
+            for (ItemStack result : results(level, recipe)) {
+                out.add(result.getItem());
+            }
+            for (Item from : in) {
+                gives.computeIfAbsent(from, k -> new HashSet<>()).addAll(out);
+            }
+            for (Item to : out) {
+                madeFrom.computeIfAbsent(to, k -> new HashSet<>()).addAll(in);
+            }
+            @SuppressWarnings("unchecked")
+            Set<Item>[] edge = new Set[]{in, out};
+            edges.add(edge);
+        }
+        List<String> unused = new ArrayList<>();
+        for (var holder : ModItems.ITEMS.getEntries()) {
+            Item item = holder.get();
+            if (item.getClass() != Item.class) {
+                continue;
+            }
+            // Its circle: what it turns into that turns back into it.
+            Set<Item> circle = reached(item, gives);
+            circle.retainAll(reached(item, madeFrom));
+            boolean used = false;
+            for (Set<Item>[] edge : edges) {
+                if (edge[0].stream().anyMatch(circle::contains) && edge[1].stream().anyMatch(out -> !circle.contains(out))) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) {
+                unused.add(holder.getId().getPath());
+            }
+        }
+        helper.assertTrue(unused.isEmpty(), "no recipe takes " + unused
+                + " into anything that does not turn back into it");
+        helper.succeed();
+    }
+
+    /** Everything the walk along the edges reaches from the item, the item included. */
+    private static Set<Item> reached(Item start, Map<Item, Set<Item>> edges) {
+        Set<Item> seen = new HashSet<>(Set.of(start));
+        java.util.ArrayDeque<Item> queue = new java.util.ArrayDeque<>(List.of(start));
+        while (!queue.isEmpty()) {
+            for (Item next : edges.getOrDefault(queue.poll(), Set.of())) {
+                if (seen.add(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+        return seen;
+    }
+
+    private static List<ItemStack> results(ServerLevel level, RecipeHolder<?> holder) {
+        if (holder.value() instanceof BlastSmeltingRecipe blast) {
+            return blast.results();
+        }
+        if (holder.value() instanceof ChemicalRecipe chemical) {
+            return chemical.results();
+        }
+        ItemStack result = holder.value().getResultItem(level.registryAccess());
+        return result.isEmpty() ? List.of() : List.of(result);
+    }
+
     /** Everything a survival player can come to hold, and for what he cannot, why not. */
     private static final class Reach {
         private final ServerLevel level;
         private final Set<Item> have = new HashSet<>();
+        private final Set<Fluid> fluids = new HashSet<>();
         /** The recipes that make something of ours, of the kinds a player can run without another mod's machine. */
         private final List<RecipeHolder<?>> recipes = new ArrayList<>();
         private final List<ItemStack> pickaxes;
@@ -102,15 +198,19 @@ public final class CraftingTests {
                     have.add(item);
                 }
             }
-            // The tap fills it; a recipe for corium would be a recipe for the furnace's fuel.
-            have.add(ModItems.CORIUM_BUCKET.get());
+            for (Fluid fluid : BuiltInRegistries.FLUID) {
+                if (!ours(BuiltInRegistries.FLUID.getKey(fluid)) && fluid != Fluids.EMPTY) {
+                    fluids.add(fluid);
+                }
+            }
 
             for (RecipeHolder<?> recipe : level.getRecipeManager().getRecipes()) {
                 String kind = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType()).getNamespace();
                 if (!kind.equals("minecraft") && !kind.equals(ActualGenerators.MODID)) {
                     continue;
                 }
-                if (results(recipe).stream().anyMatch(result -> ours(BuiltInRegistries.ITEM.getKey(result.getItem())))) {
+                if (results(recipe).stream().anyMatch(result -> ours(BuiltInRegistries.ITEM.getKey(result.getItem())))
+                        || fluidResults(recipe).stream().anyMatch(result -> ours(BuiltInRegistries.FLUID.getKey(result.getFluid())))) {
                     recipes.add(recipe);
                 }
             }
@@ -137,9 +237,37 @@ public final class CraftingTests {
                         for (ItemStack result : results(recipe)) {
                             grew |= have.add(result.getItem());
                         }
+                        for (FluidStack result : fluidResults(recipe)) {
+                            grew |= fluids.add(result.getFluid());
+                        }
+                    }
+                }
+                if (tapWaitsFor() == null) {
+                    grew |= fluids.add(ModFluids.THERMAL_BRINE.source().get());
+                }
+                // A fluid had fills a bucket; a bucket had is its fluid.
+                for (Fluid fluid : List.copyOf(fluids)) {
+                    Item bucket = fluid.getBucket();
+                    if (bucket != Items.AIR) {
+                        grew |= have.add(bucket);
+                    }
+                }
+                for (Item item : List.copyOf(have)) {
+                    if (item instanceof BucketItem bucket && bucket.content != Fluids.EMPTY) {
+                        grew |= fluids.add(bucket.content);
                     }
                 }
             }
+        }
+
+        /** What stops the Geothermal Tap from standing and filling a hatch, or null when nothing does. */
+        private String tapWaitsFor() {
+            for (ItemLike part : List.of(ModItems.GEOTHERMAL_TAP, ModItems.GEOTHERMAL_CASING, ModItems.FLUID_OUTPUT_HATCH)) {
+                if (!has(part.asItem())) {
+                    return "needs the Geothermal Tap, and " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " cannot be had";
+                }
+            }
+            return null;
         }
 
         boolean has(Item item) {
@@ -154,7 +282,32 @@ public final class CraftingTests {
                     ways.add(recipe.id() + " " + waitingFor(recipe));
                 }
             }
+            if (item instanceof BucketItem bucket && bucket.content != Fluids.EMPTY) {
+                ways.add("its fluid: " + whyFluid(bucket.content));
+            }
             return ways.isEmpty() ? "no recipe makes it and nothing in the ground drops it" : String.join("; ", ways);
+        }
+
+        private String whyFluid(Fluid fluid) {
+            List<String> ways = new ArrayList<>();
+            for (RecipeHolder<?> recipe : recipes) {
+                if (fluidResults(recipe).stream().anyMatch(result -> result.getFluid().isSame(fluid))) {
+                    ways.add(recipe.id() + " " + waitingFor(recipe));
+                }
+            }
+            if (fluid.isSame(ModFluids.THERMAL_BRINE.source().get())) {
+                ways.add("the tap " + tapWaitsFor());
+            }
+            return ways.isEmpty() ? "nothing makes it" : String.join("; ", ways);
+        }
+
+        private boolean hasFluid(SizedFluidIngredient ingredient) {
+            for (FluidStack option : ingredient.getFluids()) {
+                if (fluids.contains(option.getFluid())) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** What stops the recipe from being run with what is had, or null when nothing does. */
@@ -198,8 +351,40 @@ public final class CraftingTests {
                                 + " cannot be had";
                     }
                 }
-                if (recipe instanceof BlastSmeltingRecipe blast && !blast.fluidIngredients().isEmpty()) {
-                    return "takes a fluid, which this walk does not follow yet";
+                if (recipe instanceof BlastSmeltingRecipe blast) {
+                    for (SizedFluidIngredient fluid : blast.fluidIngredients()) {
+                        if (!hasFluid(fluid)) {
+                            return "has no fluid to be had for " + List.of(fluid.getFluids());
+                        }
+                    }
+                }
+            } else if (recipe instanceof ChemicalRecipe chemical) {
+                boolean refining = chemical.kind() == ChemicalRecipe.Kind.REFINING;
+                String plant = refining ? "the Refinery" : "the Chemical Reactor";
+                List<ItemLike> parts = new ArrayList<>(List.of(refining ? ModItems.REFINERY : ModItems.CHEMICAL_REACTOR,
+                        ModItems.MACHINE_CASING, refining ? ModItems.DISTILLATION_TRAY : ModItems.REACTOR_GLASS,
+                        ModItems.ENERGY_INPUT_HATCH));
+                if (!chemical.ingredients().isEmpty()) {
+                    parts.add(ModItems.ITEM_INPUT_HATCH);
+                }
+                if (!chemical.fluidIngredients().isEmpty()) {
+                    parts.add(ModItems.FLUID_INPUT_HATCH);
+                }
+                if (!chemical.results().isEmpty()) {
+                    parts.add(ModItems.ITEM_OUTPUT_HATCH);
+                }
+                if (!chemical.fluidResults().isEmpty()) {
+                    parts.add(ModItems.FLUID_OUTPUT_HATCH);
+                }
+                for (ItemLike part : parts) {
+                    if (!has(part.asItem())) {
+                        return "needs " + plant + ", and " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " cannot be had";
+                    }
+                }
+                for (SizedFluidIngredient fluid : chemical.fluidIngredients()) {
+                    if (!hasFluid(fluid)) {
+                        return "has no fluid to be had for " + List.of(fluid.getFluids());
+                    }
                 }
             } else if (ours(BuiltInRegistries.RECIPE_TYPE.getKey(type))) {
                 return "is of a kind this walk does not know the machine of";
@@ -226,11 +411,17 @@ public final class CraftingTests {
         }
 
         private List<ItemStack> results(RecipeHolder<?> holder) {
+            return CraftingTests.results(level, holder);
+        }
+
+        private static List<FluidStack> fluidResults(RecipeHolder<?> holder) {
             if (holder.value() instanceof BlastSmeltingRecipe blast) {
-                return blast.results();
+                return blast.fluidResults();
             }
-            ItemStack result = holder.value().getResultItem(level.registryAccess());
-            return result.isEmpty() ? List.of() : List.of(result);
+            if (holder.value() instanceof ChemicalRecipe chemical) {
+                return chemical.fluidResults();
+            }
+            return List.of();
         }
 
         private List<ItemStack> drops(Block block) {

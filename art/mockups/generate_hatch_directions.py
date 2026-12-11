@@ -24,7 +24,7 @@ BLOCK = ROOT / "src" / "main" / "resources" / "assets" / "actualgenerators" / "t
 CANDIDATES = ROOT / "art" / "mockups" / "candidates"
 B = 16
 KINDS = ["item", "energy", "fluid"]
-TIERS = ["", "iron_", "gold_", "diamond_", "netherite_"]
+TIERS = ["", "iron_", "gold_", "diamond_", "netherite_", "ultimate_"]
 
 INPUT = (62, 155, 216, 255)
 OUTPUT = (216, 129, 62, 255)

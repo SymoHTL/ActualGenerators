@@ -60,8 +60,8 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         super(ModBlockEntities.ENERGY_INJECTOR.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_CAPACITY, 200_000L),
-                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_TRANSFER, 5_000),
+                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_CAPACITY, 32_000_000L),
+                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_TRANSFER, Integer.MAX_VALUE),
                 defaultSides());
     }
 

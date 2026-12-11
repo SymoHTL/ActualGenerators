@@ -117,6 +117,11 @@ public final class LinkPortTests {
     // Any colour carries anything once told to; these are the ones the rigs here use.
     static final int ITEMS = 0;
     private static final int ENERGY = 4;
+    /**
+     * What a test of the whole path moves: four sends of an untiered item pad, which carries
+     * four a send every ten ticks (eight a second). The path is the point, not the volume.
+     */
+    static final int LOT = 16;
 
     private LinkPortTests() {
     }
@@ -128,7 +133,7 @@ public final class LinkPortTests {
     public static void twoPadsMoveItemsOnceAChannelCarriesThem(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PORT, NEAR_PORT);
                     carry(helper, ITEMS, TransferKind.ITEM);
@@ -137,7 +142,7 @@ public final class LinkPortTests {
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 64,
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT,
                             "the receiving pad takes everything the sending pad has");
                     helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0,
                             "and the source is emptied rather than copied");
@@ -150,7 +155,7 @@ public final class LinkPortTests {
     public static void aFreshNetworkCarriesNothingUntilTold(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PORT, NEAR_PORT);
                     items(helper, SOURCE_PORT).setRole(false, true);
@@ -172,7 +177,7 @@ public final class LinkPortTests {
                             "a kind set through one pad is the kind every pad on the network sees");
                 })
                 .thenIdle(60)
-                .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 64,
+                .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT,
                         "and telling the channel what it carries is all that was missing"))
                 .thenSucceed();
     }
@@ -316,7 +321,7 @@ public final class LinkPortTests {
     public static void aNetworkWithNothingPayingForItMovesNothing(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PORT, NEAR_PORT);
                     carry(helper, ITEMS, TransferKind.ITEM);
@@ -328,15 +333,15 @@ public final class LinkPortTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0,
                             "a flat injector means the pads stop, which is what paying for it means");
-                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 64,
+                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), LOT,
                             "and nothing is lost on the way to not moving");
 
                     injector(helper).energyStorage()
                             .setEnergy(injector(helper).energyStorage().capacity());
                     face(helper, SOURCE_PORT).wakeNetwork();
                 })
-                .thenIdle(40)
-                .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 64,
+                .thenIdle(60)
+                .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT,
                         "and filling it up again starts everything moving"))
                 .thenSucceed();
     }
@@ -482,11 +487,11 @@ public final class LinkPortTests {
                     manager.joinInjector(injector(helper), network);
 
                     if (helper.getBlockEntity(west) instanceof Container barrel) {
-                        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     }
                 })
                 .thenIdle(60)
-                .thenExecute(() -> helper.assertValueEqual(count(helper, east, Items.COBBLESTONE), 64,
+                .thenExecute(() -> helper.assertValueEqual(count(helper, east, Items.COBBLESTONE), LOT,
                         "two pads on one block move things between the blocks either side of it"))
                 .thenSucceed();
     }
@@ -536,7 +541,7 @@ public final class LinkPortTests {
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                     rightClick(helper, player, FROM_PAD, false);
                     LinkPortMenu window = padWindow(helper, player);
-                    window.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY);
+                    window.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
                     window.clickMenuButton(player, LinkPortMenu.BUTTON_EXTRACT);
                     player.closeContainer();
                     rightClick(helper, player, TO_PAD, false);
@@ -545,11 +550,11 @@ public final class LinkPortTests {
 
                     injector(helper).energyStorage().setEnergy(injector(helper).energyStorage().capacity());
                     if (helper.getBlockEntity(FROM) instanceof Container barrel) {
-                        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     }
                 })
                 .thenIdle(80)
-                .thenExecute(() -> helper.assertValueEqual(count(helper, TO, Items.COBBLESTONE), 64,
+                .thenExecute(() -> helper.assertValueEqual(count(helper, TO, Items.COBBLESTONE), LOT,
                         "and then it moves things, with nothing set up behind the scenes"))
                 .thenSucceed();
     }
@@ -583,16 +588,16 @@ public final class LinkPortTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = pad.networkId();
 
-        // The carry button: the open tab's kind on the chosen channel, for the whole network; again off.
+        // A tab's carry box: that kind on the chosen channel, for the whole network; again off.
         helper.assertValueEqual(menu.activeKind(), TransferKind.ITEM, "a fresh window opens on the item tab");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY);
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
         helper.assertTrue(manager.channelCarries(network, 0, TransferKind.ITEM), "ON: white carries items");
         menu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
         helper.assertValueEqual(menu.activeKind(), TransferKind.ENERGY, "a tab click opens that kind");
         helper.assertTrue(!manager.channelCarries(network, 0, TransferKind.ENERGY), "and changes nothing by itself");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY);
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.ENERGY.ordinal());
         helper.assertTrue(manager.channelCarries(network, 0, TransferKind.ITEM) && manager.channelCarries(network, 0, TransferKind.ENERGY),
-                "ON on the energy tab: energy as well, not instead");
+                "the energy box: energy as well, not instead");
         helper.assertTrue(manager.channelCarries(face(helper, NEAR_PORT).networkId(), 0, TransferKind.ENERGY),
                 "and the other pad sees the same kinds");
 
@@ -609,17 +614,29 @@ public final class LinkPortTests {
         menu.clickMenuButton(player, LinkPortMenu.BUTTON_PUSH);
         helper.assertTrue(!whiteEnergy.pushEnabled() && whiteEnergy.extractEnabled(), "PU again: door shut, EX untouched");
 
-        // Spread and redstone are the open tab's too.
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SPREAD);
+        // Spread and redstone are the open tab's too, a segment each, the click picks it.
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SPREAD_BASE + Distribution.ROUND_ROBIN.ordinal());
         helper.assertValueEqual(manager.channelDistribution(network, 0, TransferKind.ENERGY), Distribution.ROUND_ROBIN,
-                "the spread button flips energy to round robin");
+                "the round-robin segment puts energy on round robin");
         helper.assertValueEqual(manager.channelDistribution(network, 0, TransferKind.ITEM), Distribution.NEAREST_FIRST,
                 "and leaves items nearest-first");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_REDSTONE_NEXT);
-        helper.assertValueEqual(whiteEnergy.redstoneMode(), RedstoneMode.WITH_SIGNAL, "left steps the redstone mode on");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_REDSTONE_BASE + RedstoneMode.WITH_SIGNAL.ordinal());
+        helper.assertValueEqual(whiteEnergy.redstoneMode(), RedstoneMode.WITH_SIGNAL, "the with-signal segment picks that mode");
         helper.assertValueEqual(whiteItems.redstoneMode(), RedstoneMode.ALWAYS, "for this kind alone");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_REDSTONE_PREV);
-        helper.assertValueEqual(whiteEnergy.redstoneMode(), RedstoneMode.ALWAYS, "right steps it back");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_REDSTONE_BASE + RedstoneMode.ALWAYS.ordinal());
+        helper.assertValueEqual(whiteEnergy.redstoneMode(), RedstoneMode.ALWAYS, "and the always segment puts it back");
+
+        // A role on a kind the channel does not carry carries it too: one click, not two.
+        PortChannel whiteFluid = pad.link(0, TransferKind.FLUID);
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.FLUID.ordinal());
+        helper.assertTrue(!manager.channelCarries(network, 0, TransferKind.FLUID), "white carries no fluid yet");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_INSERT);
+        helper.assertTrue(whiteFluid.insertEnabled() && manager.channelCarries(network, 0, TransferKind.FLUID),
+                "IN on the fluid tab: receiving on, and white carries fluid for the whole network");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_INSERT);
+        helper.assertTrue(!whiteFluid.insertEnabled() && manager.channelCarries(network, 0, TransferKind.FLUID),
+                "IN again: receiving off, the channel keeps carrying it");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
 
         // The palette picks a channel and nothing else.
         menu.clickMenuButton(player, LinkPortMenu.BUTTON_CHANNEL_BASE + 5);
@@ -641,14 +658,14 @@ public final class LinkPortTests {
         helper.assertTrue(whiteItems.amountIsAuto() && whiteItems.amount() == ceiling,
                 "amount starts at the tier's limit, which is " + ceiling);
         menu.clickMenuButton(player, LinkPortMenu.nudgeButton(LinkPortMenu.FIELD_AMOUNT, 1, false));
-        helper.assertValueEqual(whiteItems.amount(), ceiling - 8, "down eight from the limit");
+        helper.assertValueEqual(whiteItems.amount(), Math.max(1, ceiling - 8), "down eight from the limit, never under one");
         helper.assertTrue(!whiteItems.amountIsAuto(), "and that is a number the player set");
         menu.clickMenuButton(player, LinkPortMenu.nudgeButton(LinkPortMenu.FIELD_AMOUNT, 2, true));
         helper.assertTrue(whiteItems.amountIsAuto(), "up past the limit is the limit again, the tier's to raise");
         menu.clickMenuButton(player, LinkPortMenu.nudgeButton(LinkPortMenu.FIELD_AMOUNT, 2, false));
         menu.clickMenuButton(player, LinkPortMenu.nudgeButton(LinkPortMenu.FIELD_AMOUNT, 2, false));
         helper.assertValueEqual(whiteItems.amount(), 1, "and down past one is one: zero would be nothing");
-        int floor = pad.delayFloor();
+        int floor = pad.delayFloor(TransferKind.ITEM);
         helper.assertTrue(whiteItems.delayIsAuto() && whiteItems.delayTicks() == floor, "delay starts at the tier's floor");
         menu.clickMenuButton(player, LinkPortMenu.nudgeButton(LinkPortMenu.FIELD_DELAY, 1, true));
         helper.assertValueEqual(whiteItems.delayTicks(), floor + 8, "up eight ticks");
@@ -660,8 +677,9 @@ public final class LinkPortTests {
         helper.assertValueEqual(whiteItems.keepAmount(), 640, "keep takes a typed number");
         menu.setNumber(LinkPortMenu.FIELD_PRIORITY, 1_000_000);
         helper.assertValueEqual(whiteItems.priority(), PortChannel.MAX_PRIORITY, "priority stops at its end");
-        menu.setNumber(LinkPortMenu.FIELD_AMOUNT, 12);
-        helper.assertValueEqual(whiteItems.amount(), 12, "amount takes one");
+        int typed = Math.max(1, ceiling - 1);
+        menu.setNumber(LinkPortMenu.FIELD_AMOUNT, typed);
+        helper.assertValueEqual(whiteItems.amount(), typed, "amount takes one");
         menu.setNumber(LinkPortMenu.FIELD_AMOUNT, Long.MAX_VALUE);
         helper.assertTrue(whiteItems.amountIsAuto(), "and past the limit follows the tier again");
         menu.setNumber(LinkPortMenu.FIELD_DELAY, 0);
@@ -709,7 +727,7 @@ public final class LinkPortTests {
     public static void priorityOutranksDistance(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PORT, NEAR_PORT, FAR_PORT);
@@ -723,7 +741,7 @@ public final class LinkPortTests {
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 64,
+                    helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), LOT,
                             "the higher-priority pad gets it all even though it is three times further");
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0,
                             "and the nearer one gets nothing while the other still has room");
@@ -736,7 +754,7 @@ public final class LinkPortTests {
     public static void roundRobinSpreadsALoadAcrossReceivers(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PORT, NEAR_PORT, FAR_PORT);
@@ -753,7 +771,7 @@ public final class LinkPortTests {
                 .thenExecute(() -> {
                     int near = count(helper, NEAR, Items.COBBLESTONE);
                     int far = count(helper, FAR, Items.COBBLESTONE);
-                    helper.assertValueEqual(near + far, 64, "everything still arrives somewhere");
+                    helper.assertValueEqual(near + far, LOT, "everything still arrives somewhere");
                     helper.assertTrue(near > 0 && far > 0,
                             "and round-robin puts some in each, not all in the nearest: "
                                     + near + " near, " + far + " far");
@@ -926,7 +944,8 @@ public final class LinkPortTests {
         manager.join(face(helper, SOURCE_PORT), mine);
         LinkPortMenu window = new LinkPortMenu(1, guest.getInventory(), port(helper, SOURCE_PORT), Direction.NORTH);
         helper.assertTrue(!window.mayChangeNetwork(), "the guest's window says the network is not theirs");
-        helper.assertTrue(!window.clickMenuButton(guest, LinkPortMenu.BUTTON_CARRY), "so carried is refused");
+        helper.assertTrue(!window.clickMenuButton(guest, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal()),
+                "so carried is refused");
         helper.assertTrue(!manager.channelCarries(mine, 0, TransferKind.ITEM), "and nothing changed");
 
         // A click on the pad opens nothing for the guest, bare hand or tool; the owner gets the window.
@@ -969,7 +988,8 @@ public final class LinkPortTests {
         guest.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         rightClick(helper, guest, SOURCE_PORT, false);
         window = padWindow(helper, guest);
-        helper.assertTrue(window.mayChangeNetwork() && window.clickMenuButton(guest, LinkPortMenu.BUTTON_CARRY),
+        helper.assertTrue(window.mayChangeNetwork()
+                        && window.clickMenuButton(guest, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal()),
                 "the pad opens for the guest now, and carried is theirs to switch");
         guest.closeContainer();
         helper.assertTrue(manager.channelCarries(mine, 0, TransferKind.ITEM), "which it did");
@@ -1392,13 +1412,13 @@ public final class LinkPortTests {
         PortFace second = face(helper, NEAR_PORT);
 
         LinkPortMenu menu = new LinkPortMenu(1, player.getInventory(), port(helper, SOURCE_PORT), Direction.NORTH);
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY);
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
         menu.clickMenuButton(player, LinkPortMenu.BUTTON_EXTRACT);
         helper.assertTrue(!first.isLinked(), "no network yet");
         helper.assertTrue(first.carriesLocally(0, TransferKind.ITEM), "but the pad remembers what white carries");
         helper.assertTrue(menu.channelCarries(0, TransferKind.ITEM), "and its window shows it");
-        helper.assertTrue(!menu.clickMenuButton(player, LinkPortMenu.BUTTON_SPREAD),
-                "spread is the network's business, so that button waits for one");
+        helper.assertTrue(!menu.clickMenuButton(player, LinkPortMenu.BUTTON_SPREAD_BASE + Distribution.ROUND_ROBIN.ordinal()),
+                "spread is the network's business, so its segments wait for one");
 
         second.setLocalKind(0, TransferKind.FLUID, true);
         LinkNetworkManager manager = manager(helper);
@@ -1440,7 +1460,7 @@ public final class LinkPortTests {
                     source.invalidateCapabilitiesOnSideChange();
                     source.energyStorage().setEnergy(source.energyStorage().capacity());
                     if (source instanceof ResonanceCrusherBlockEntity crusher) {
-                        crusher.outputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false);
+                        crusher.outputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, LOT), false);
                     }
                     barrel(helper, NEAR);
                     helper.setBlock(FAR, ModBlocks.SURGE_BANK.get());
@@ -1464,7 +1484,7 @@ public final class LinkPortTests {
                 })
                 .thenIdle(80)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 64,
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT,
                             "the items reached the barrel");
                     helper.assertTrue(machine(helper, FAR).energyStorage().stored() > 0,
                             "and the FE reached the bank, on the same channel");
@@ -1582,13 +1602,26 @@ public final class LinkPortTests {
                 .thenSucceed();
     }
 
-    /** A tier in the pad raises what one send carries and lowers how few ticks may pass between sends. */
+    /**
+     * A tier in the pad raises what one send carries and lowers how few ticks may pass between
+     * sends, and at its fastest a pad of every tier moves exactly its tier's rate of every kind:
+     * items a second, millibuckets and FE a tick (Symo's numbers, 2026-12-11).
+     */
     @GameTest(template = PLATFORM)
     public static void aTierRaisesAPadsAmountAndLowersItsDelay(GameTestHelper helper) {
         barrel(helper, SOURCE);
         PortFace pad = face(helper, SOURCE_PORT);
         int base = pad.amountCeiling(TransferKind.ITEM);
-        int floor = pad.delayFloor();
+        int floor = pad.delayFloor(TransferKind.ITEM);
+        for (MachineTier tier : MachineTier.values()) {
+            for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY)) {
+                long perTick = tier.linkAmount(kind) * (kind == TransferKind.ITEM ? 20L : 1L);
+                helper.assertValueEqual(perTick, (long) tier.linkRate(kind) * tier.linkDelayTicks(kind),
+                        tier + " " + kind + ": one send at the shortest wait is the rate, nothing lost to rounding");
+                helper.assertTrue(tier.linkAmount(kind) <= PortChannel.ceilingFor(kind),
+                        tier + " " + kind + ": the window can show and set the whole send");
+            }
+        }
 
         // Installed with the gesture the other upgrades use: a crouch and a click on the pad.
         ServerPlayer player = testPlayer(helper);
@@ -1597,11 +1630,12 @@ public final class LinkPortTests {
 
         helper.assertValueEqual(pad.tier(), MachineTier.NETHERITE, "the click puts the tier in the pad");
         helper.assertTrue(player.getMainHandItem().isEmpty(), "and the item is spent");
-        helper.assertValueEqual(pad.amountCeiling(TransferKind.ITEM),
-                Math.min(PortChannel.MAX_ITEMS, base * MachineTier.NETHERITE.linkAmountMultiplier()),
-                "the amount ceiling is the tier's multiple of the base");
-        helper.assertValueEqual(pad.delayFloor(), MachineTier.NETHERITE.linkDelayTicks(), "and the delay floor is the tier's");
-        helper.assertTrue(pad.delayFloor() < floor, "which is lower than an untiered pad's " + floor);
+        helper.assertValueEqual(pad.amountCeiling(TransferKind.ITEM), (int) MachineTier.NETHERITE.linkAmount(TransferKind.ITEM),
+                "the amount ceiling is the tier's");
+        helper.assertTrue(pad.amountCeiling(TransferKind.ITEM) > base, "which is more than an untiered pad's " + base);
+        helper.assertValueEqual(pad.delayFloor(TransferKind.ITEM), MachineTier.NETHERITE.linkDelayTicks(TransferKind.ITEM),
+                "and the delay floor is the tier's");
+        helper.assertTrue(pad.delayFloor(TransferKind.ITEM) < floor, "which is lower than an untiered pad's " + floor);
         PortChannel untouched = pad.link(ITEMS, TransferKind.ITEM);
         helper.assertTrue(untouched.amountIsAuto() && untouched.amount() == pad.amountCeiling(TransferKind.ITEM),
                 "an untouched channel follows the new limit on its own");
@@ -1614,12 +1648,12 @@ public final class LinkPortTests {
         helper.succeed();
     }
 
-    /** Keep on a sending pad is a stock that never ships: sixty-four in, eight stay behind. */
+    /** Keep on a sending pad is a stock that never ships: twenty-four in, eight stay behind. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aSendingPadLeavesItsKeepBehind(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT + 8));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PORT, NEAR_PORT);
                     carry(helper, ITEMS, TransferKind.ITEM);
@@ -1630,7 +1664,7 @@ public final class LinkPortTests {
                 .thenIdle(60)
                 .thenExecute(() -> {
                     helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 8, "the stock stays");
-                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 56, "and everything above it goes");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT, "and everything above it goes");
                 })
                 .thenSucceed();
     }
@@ -1676,8 +1710,11 @@ public final class LinkPortTests {
     public static void aTypedNumberIsWorkedOutBeforeItIsSet(GameTestHelper helper) {
         helper.assertValueEqual(AmountExpression.parse("400k", TransferKind.ENERGY).getAsLong(), 400_000L, "k is a thousand");
         helper.assertValueEqual(AmountExpression.parse("1.5M", TransferKind.ENERGY).getAsLong(), 1_500_000L, "M a million, whatever the case");
-        helper.assertValueEqual(AmountExpression.parse("2B", TransferKind.ENERGY).getAsLong(), 2_000_000_000L, "B a billion FE");
-        helper.assertValueEqual(AmountExpression.parse("2B", TransferKind.FLUID).getAsLong(), 2_000L, "and two buckets of fluid");
+        helper.assertValueEqual(AmountExpression.parse("2G", TransferKind.ENERGY).getAsLong(), 2_000_000_000L, "G a billion FE");
+        helper.assertValueEqual(AmountExpression.parse("2B", TransferKind.FLUID).getAsLong(), 2_000L, "B two buckets of fluid");
+        helper.assertTrue(AmountExpression.parse("2B", TransferKind.ENERGY).isEmpty(),
+                "and refused on energy, where it could be either");
+        helper.assertTrue(AmountExpression.parse("2B", null).isEmpty(), "or on a plain count");
         helper.assertValueEqual(AmountExpression.parse("64*3", TransferKind.ITEM).getAsLong(), 192L, "a product");
         helper.assertValueEqual(AmountExpression.parse("(2k + 500) / 2", null).getAsLong(), 1_250L, "brackets, spaces and a quotient");
         helper.assertValueEqual(AmountExpression.parse("-3", null).getAsLong(), -3L, "a sign, for priority");
@@ -1976,15 +2013,15 @@ public final class LinkPortTests {
                 "with a filter slot of its own, for the stock source");
         helper.assertTrue(!menu.slots.get(PortFace.filterSlot(0, TransferKind.ITEM)).isActive(),
                 "and the item tab's put away");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY);
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_CARRY_BASE + TransferKind.REDSTONE.ordinal());
         helper.assertTrue(face(helper, SOURCE_PORT).carriesLocally(0, TransferKind.REDSTONE),
-                "ON: white carries redstone, on the pad until it joins something");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SOURCE_NEXT);
-        helper.assertValueEqual(link.signalSource(), SignalSource.COMPARATOR, "left on the source: the comparator reading");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SOURCE_NEXT);
-        helper.assertValueEqual(link.signalSource(), SignalSource.STOCK, "then stock");
-        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SOURCE_PREV);
-        helper.assertValueEqual(link.signalSource(), SignalSource.COMPARATOR, "right: back one");
+                "the box: white carries redstone, on the pad until it joins something");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SOURCE_BASE + SignalSource.COMPARATOR.ordinal());
+        helper.assertValueEqual(link.signalSource(), SignalSource.COMPARATOR, "the comparator segment: that reading");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SOURCE_BASE + SignalSource.STOCK.ordinal());
+        helper.assertValueEqual(link.signalSource(), SignalSource.STOCK, "the stock one: stock");
+        menu.clickMenuButton(player, LinkPortMenu.BUTTON_SOURCE_BASE + SignalSource.COMPARATOR.ordinal());
+        helper.assertValueEqual(link.signalSource(), SignalSource.COMPARATOR, "and back");
         helper.assertTrue(!menu.clickMenuButton(player, LinkPortMenu.BUTTON_PUSH) && !link.pushEnabled(), "a level has no door");
         menu.clickMenuButton(player, LinkPortMenu.nudgeButton(LinkPortMenu.FIELD_KEEP, 1, true));
         helper.assertValueEqual(link.keepAmount(), 8, "Full steps by one item: eight on the middle step");
@@ -2456,7 +2493,7 @@ public final class LinkPortTests {
         manager.joinInjector(injector, network);
     }
 
-    private static EnergyInjectorBlockEntity injector(GameTestHelper helper) {
+    static EnergyInjectorBlockEntity injector(GameTestHelper helper) {
         if (helper.getBlockEntity(INJECTOR) instanceof EnergyInjectorBlockEntity injector) {
             return injector;
         }

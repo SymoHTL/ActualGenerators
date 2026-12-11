@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModOres;
+import dev.symo.actualgenerators.registry.ModFluids;
 import net.minecraft.core.Direction;
 import net.neoforged.neoforge.client.model.generators.MultiPartBlockStateBuilder;
 import net.minecraft.data.PackOutput;
@@ -45,6 +47,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final int[] TESLA_COIL_SHARES = {90, 3, 3, 1, 3};
     /** Vent slots, inspection hatch, brine pipe, salt crust ("maybe also a bit less overall"). */
     private static final int[] PLATE_SHARES = {70, 10, 8, 7, 5};
+    /** Gauge, handwheel, draw-off nozzle, thermometer: on the lowest tray course only ("otherwise the plain one only"). */
+    private static final int[] TRAY_SHARES = {40, 15, 15, 15, 15};
+    /** Rising bubbles, graduations, two bubbles, sensor port ("sensor port low probability"). */
+    private static final int[] GLASS_SHARES = {55, 18, 13, 12, 2};
     private static final int[] NO_DETAILS = {};
 
 
@@ -97,6 +103,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
         // The fluid block is drawn by the fluid renderer; the model only names its particle.
         getVariantBuilder(ModBlocks.CORIUM.get()).partialState().setModels(new ConfiguredModel(
                 models().getBuilder("corium").texture("particle", modLoc("block/corium_still"))));
+        // The chemicals are water in their own colour, so their particle is water's.
+        for (ModFluids.Chemical chemical : ModFluids.CHEMICALS) {
+            getVariantBuilder(chemical.source().get().defaultFluidState().createLegacyBlock().getBlock()).partialState()
+                    .setModels(new ConfiguredModel(models().getBuilder(chemical.name()).texture("particle", mcLoc("block/water_still"))));
+        }
     }
 
     /**
@@ -150,6 +161,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
         casing(ModBlocks.POLYMER_DECKING.get(), "polymer_decking", "polymer_decking", CASING_SHARES);
         // Fire brick: the loose block a plain bond, the formed wall strapped with iron, cracked and scorched here and there.
         casing(ModBlocks.REFRACTORY_BRICKS.get(), "refractory_bricks", "refractory_bricks", BRICK_SHARES);
+        // A tray course comes every second course of the Refinery; only the lowest one wears details.
+        casing(ModBlocks.DISTILLATION_TRAY.get(), "distillation_tray", "distillation_tray", TRAY_SHARES, true);
+        casing(ModBlocks.REACTOR_GLASS.get(), "reactor_glass", "reactor_glass", GLASS_SHARES, false);
         // A hatch stands in a casing wall or in the array's deck, and is rimmed with whichever.
         casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", NO_DETAILS, "polymer_decking", "refractory_bricks");
         for (var hatch : ModBlocks.allHatches()) {
@@ -188,6 +202,16 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/machine_casing"));
         controller(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), "electric_blast_furnace", electricIdle,
                 "electric_blast_furnace_front_formed", "machine_casing", NO_DETAILS);
+        for (Block plant : new Block[]{ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get()}) {
+            String name = BuiltInRegistries.BLOCK.getKey(plant).getPath();
+            ModelFile idle = models().orientableWithBottom(
+                    name,
+                    modLoc("block/machine_casing"),
+                    modLoc("block/" + name + "_front"),
+                    modLoc("block/machine_casing"),
+                    modLoc("block/machine_casing"));
+            controller(plant, name, idle, name + "_front_formed", "machine_casing", NO_DETAILS);
+        }
         // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
         // Formed, its sides wear detail tiles and glow in runs along the course.
         column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil", HEATING_COIL_SHARES, true);
@@ -256,8 +280,14 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * motif. {@code joins} names the other surfaces the block may stand in and be rimmed with.
      */
     private void casing(Block block, String name, String panel, int[] shares, String... joins) {
+        casing(block, name, panel, shares, false, joins);
+    }
+
+    /** The same, for a block whose detail tiles go on the lowest of its courses only ({@code ShellPattern.middleFor}). */
+    private void casing(Block block, String name, String panel, int[] shares, boolean lowestCourseOnly, String... joins) {
         ModelFile loose = models().cubeAll(name, modLoc("block/" + name));
-        ModelFile formed = connected(name + "_formed", name + "_formed", panel + "_panel", null, null, null, null, shares, null, joins);
+        ModelFile formed = connected(name + "_formed", name + "_formed", panel + "_panel", null, null, null, null, shares, null,
+                lowestCourseOnly, joins);
         getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
                 .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
                 .build());
@@ -299,6 +329,13 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                         @Nullable String top, @Nullable String topMap,
                                         @Nullable Direction front, @Nullable String frontTexture,
                                         int[] shares, @Nullable String glow, String... joins) {
+        return connected(model, frame, panel, top, topMap, front, frontTexture, shares, glow, false, joins);
+    }
+
+    private BlockModelBuilder connected(String model, String frame, String panel,
+                                        @Nullable String top, @Nullable String topMap,
+                                        @Nullable Direction front, @Nullable String frontTexture,
+                                        int[] shares, @Nullable String glow, boolean lowestCourseOnly, String... joins) {
         int variants = Math.max(0, shares.length - 1);
         String wrong = shares.length == 0 ? null : ShellPattern.wrongShares(shares, variants);
         if (wrong != null) {
@@ -325,6 +362,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
                         }
                         if (glow != null) {
                             json.addProperty("glows", true);
+                        }
+                        if (lowestCourseOnly) {
+                            json.addProperty("lowest_course_only", true);
                         }
                         if (joins.length > 0) {
                             JsonArray names = new JsonArray();

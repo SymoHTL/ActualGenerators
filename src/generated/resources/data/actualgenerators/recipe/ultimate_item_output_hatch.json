@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "actualgenerators:netherite_item_output_hatch"
+    },
+    {
+      "tag": "c:nether_stars"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:ultimate_item_output_hatch"
+  }
+}

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.data.PackOutput;
@@ -20,6 +21,18 @@ public class ModLanguageProvider extends LanguageProvider {
     /** {@code INPUT} to {@code Input}. */
     private static String title(String word) {
         return word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT);
+    }
+
+    /** {@code thermal_brine} to {@code Thermal Brine}. */
+    private static String words(String id) {
+        StringBuilder name = new StringBuilder();
+        for (String word : id.split("_")) {
+            if (!name.isEmpty()) {
+                name.append(' ');
+            }
+            name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return name.toString();
     }
 
     @Override
@@ -55,6 +68,16 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.COPPER_HEATING_COIL.get(), "Copper Heating Coil");
         add(ModBlocks.CONSTANTAN_HEATING_COIL.get(), "Constantan Heating Coil");
         add(ModBlocks.REFRACTORY_BRICKS.get(), "Refractory Bricks");
+        add(ModBlocks.REFINERY.get(), "Refinery");
+        add(ModBlocks.DISTILLATION_TRAY.get(), "Distillation Tray");
+        add(ModBlocks.CHEMICAL_REACTOR.get(), "Chemical Reactor");
+        add(ModBlocks.REACTOR_GLASS.get(), "Reactor Glass");
+        for (ModFluids.Chemical chemical : ModFluids.CHEMICALS) {
+            String name = words(chemical.name());
+            add("fluid_type.actualgenerators." + chemical.name(), name);
+            add(chemical.source().get().defaultFluidState().createLegacyBlock().getBlock(), name);
+            add(chemical.source().get().getBucket(), name + " Bucket");
+        }
         add(ModBlocks.TESLA_ARRAY.get(), "Tesla Array");
         add(ModBlocks.POLYMER_DECKING.get(), "Polymer Decking");
         add(ModBlocks.TESLA_COIL.get(), "Tesla Coil");
@@ -68,6 +91,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.GOLD_TIER_UPGRADE.get(), "Gold Tier Upgrade");
         add(ModItems.DIAMOND_TIER_UPGRADE.get(), "Diamond Tier Upgrade");
         add(ModItems.NETHERITE_TIER_UPGRADE.get(), "Netherite Tier Upgrade");
+        add(ModItems.ULTIMATE_TIER_UPGRADE.get(), "Ultimate Tier Upgrade");
         add("item.actualgenerators.upgrade.energy", "Raises a machine's FE buffer and its transfer rate.");
         add("item.actualgenerators.upgrade.speed", "Runs a machine faster, up to its ceiling. Power cost rises superlinearly.");
         add("item.actualgenerators.upgrade.overclock", "Lets a working machine ramp past its speed ceiling. Power cost rises superlinearly.");
@@ -76,7 +100,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.upgrade.installed", "Installed %s -- now %s / %s");
         add("item.actualgenerators.upgrade.full", "That machine already holds all it will count");
         add("item.actualgenerators.upgrade.refused", "That machine has no use for this upgrade");
-        add("item.actualgenerators.tier_upgrade.tooltip", "Machine: speed x%s, batch x%s \u00b7 Pad: amount x%s, delay %st");
+        add("item.actualgenerators.tier_upgrade.tooltip", "Machine: speed x%s, batch x%s \u00b7 Pad: %s items/t, %s mB/t, %s FE/t");
         add("item.actualgenerators.tier_upgrade.hint", "Crouch and use on a machine or pad; a higher tier swaps the fitted one out");
         add("item.actualgenerators.tier_upgrade.installed", "Now %s tier");
         add("item.actualgenerators.tier_upgrade.lower", "Already %s tier or better");
@@ -88,6 +112,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.CALCITE_BLEND.get(), "Calcite Blend");
         add(ModItems.STEEL_INGOT.get(), "Steel Ingot");
         add(ModItems.SILICON.get(), "Silicon");
+        add(ModItems.POLYMER.get(), "Polymer");
+        add(ModItems.LITHIUM_CARBONATE.get(), "Lithium Carbonate");
+        add(ModItems.CIRCUIT_BOARD.get(), "Circuit Board");
         add(ModItems.CONSTANTAN_INGOT.get(), "Constantan Ingot");
         add(ModItems.MAGNET.get(), "Magnet");
         add(ModItems.HAMMER.get(), "Hammer");
@@ -204,6 +231,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.blast.fire.lit", "Fire lit");
         add("gui.actualgenerators.ebf.heat", "Heat %s");
         add("gui.actualgenerators.ebf.size", "stop %s");
+        add("gui.actualgenerators.chemical.making", "Making %s");
+        add("jei.actualgenerators.refining", "Refining");
+        add("jei.actualgenerators.reacting", "Reacting");
+        add("jei.actualgenerators.chemical.needs", "%s FE/t \u00b7 %s s");
         add("gui.actualgenerators.ebf.preview.label", "Stop %s \u00b7 %s \u00b7 %s inside");
         add("gui.actualgenerators.blast.fire.out", "No fire");
         add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
@@ -298,6 +329,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.gold", "Gold");
         add("gui.actualgenerators.tier.diamond", "Diamond");
         add("gui.actualgenerators.tier.netherite", "Netherite");
+        add("gui.actualgenerators.tier.ultimate", "Ultimate");
         add("gui.actualgenerators.tier.slot", "Tier: %s");
         add("gui.actualgenerators.tier.speed", "Speed: x%s");
         add("gui.actualgenerators.tier.batch", "Batch: x%s");
@@ -342,28 +374,22 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.UNBOUND_LINK_CARD.get(), "Unbound Link Card");
         add("item.actualgenerators.unbound_link_card.tooltip", "Unlimited reach in one dimension. One per network");
 
-        add("gui.actualgenerators.link.network", "%s \u00b7 %s pads \u00b7 %s injectors");
         add("gui.actualgenerators.link.unlinked", "No network");
         add("gui.actualgenerators.link.out_of_reach", "out of reach");
         add("gui.actualgenerators.link.network.hint", "Left: pick a network \u00b7 Right: leave it");
         add("gui.actualgenerators.link.range", "Reach: %s blocks from the centre");
         add("gui.actualgenerators.link.range.cross", "Reach: %s blocks, any dimension");
         add("gui.actualgenerators.link.range.unbound", "Reach: unlimited, this dimension");
-        add("gui.actualgenerators.link.channel", "%s channel");
         add("gui.actualgenerators.link.channel.hint", "Click: show this channel");
         add("gui.actualgenerators.link.kind.item", "Items");
         add("gui.actualgenerators.link.kind.fluid", "Fluids");
         add("gui.actualgenerators.link.kind.energy", "Energy");
         add("gui.actualgenerators.link.kind.redstone", "Redstone");
         add("gui.actualgenerators.link.kind.none", "Nothing");
-        add("gui.actualgenerators.link.carries", "Carries: %s");
         add("gui.actualgenerators.link.carry.on", "%s: carried on this channel");
         add("gui.actualgenerators.link.carry.off", "%s: not carried on this channel");
-        add("gui.actualgenerators.link.carry.hint", "Click: carry it, for the whole network \u00b7 Again: stop");
         add("gui.actualgenerators.link.tab.hint", "Click: this kind's settings");
-        add("gui.actualgenerators.link.kind_role", "%s: %s");
-        add("gui.actualgenerators.link.value.hint", "Click: type it \u00b7 400k, 1.5M, 2B, 64*3 \u00b7 Enter sets, Esc leaves");
-        add("gui.actualgenerators.link.cycle.hint", "Left: next \u00b7 Right: previous");
+        add("gui.actualgenerators.link.value.hint", "Click: type it \u00b7 400k, 1.5M, 2G, 64*3");
         add("gui.actualgenerators.link.kind.local", "This pad only, until it joins a network");
         add("gui.actualgenerators.link.no_access", "Not yours: the owner has not invited you");
         add("gui.actualgenerators.link.spread.unlinked", "Spread is the network's: join one first");
@@ -377,44 +403,32 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.caption.amount", "Amt");
         add("gui.actualgenerators.link.caption.delay", "Delay");
         add("gui.actualgenerators.link.insert", "Receives: %s");
-        add("gui.actualgenerators.link.insert.hint", "Click: toggle \u00b7 This kind, this channel");
         add("gui.actualgenerators.link.extract", "Sends: %s");
-        add("gui.actualgenerators.link.extract.hint", "Click: toggle \u00b7 This kind, this channel");
         add("gui.actualgenerators.link.push", "Passes on what is pushed in: %s");
-        add("gui.actualgenerators.link.push.hint", "Click: toggle \u00b7 No FE, no Amount, no Delay");
-        add("gui.actualgenerators.link.distribution", "Spread: %s");
-        add("gui.actualgenerators.link.distribution.hint", "Click: next \u00b7 Nearest, round robin, random, even split");
         add("gui.actualgenerators.link.distribution.nearest_first", "Nearest first");
         add("gui.actualgenerators.link.distribution.round_robin", "Round robin");
         add("gui.actualgenerators.link.distribution.random", "Random");
         add("gui.actualgenerators.link.distribution.even_split", "Even split");
-        add("gui.actualgenerators.link.priority", "Priority %s");
-        add("gui.actualgenerators.link.priority.hint", "Higher goes first");
-        add("gui.actualgenerators.link.keep", "Keep %s");
+        add("gui.actualgenerators.link.priority", "Priority %s: higher goes first");
         add("gui.actualgenerators.link.keep.off", "Keep: off");
-        add("gui.actualgenerators.link.keep.hint", "Receiver stops at this many, sender leaves this many");
         add("gui.actualgenerators.link.keep.energy", "Energy has no count");
-        add("gui.actualgenerators.link.amount", "Amount: %s per send");
-        add("gui.actualgenerators.link.amount.auto", "Amount: %s per send, the tier's limit");
-        add("gui.actualgenerators.link.amount.hint", "Most this pad moves in one send, sending or receiving \u00b7 Rate = Amount / Delay");
+        add("gui.actualgenerators.link.amount", "Amount: %s a send");
+        add("gui.actualgenerators.link.amount.auto", "Amount: %s a send, the tier's limit");
         add("gui.actualgenerators.link.delay", "Delay: %s ticks (%ss)");
         add("gui.actualgenerators.link.delay.auto", "Delay: %s ticks (%ss), the tier's floor");
-        add("gui.actualgenerators.link.delay.hint", "Ticks between this pad's sends \u00b7 A tier upgrade in the pad lowers the floor");
         add("gui.actualgenerators.link.stepper.hint", "Left: 1 \u00b7 Shift or right: 8 \u00b7 Ctrl: 64");
         add("gui.actualgenerators.link.filter.slot", "Filter for this kind on this channel");
         add("gui.actualgenerators.link.filter.slot.hint", "Drop a Filter item here");
         add("gui.actualgenerators.link.filter.slot.stock", "Stock filter for this channel");
         add("gui.actualgenerators.link.filter.slot.stock.hint", "The stock source counts what it lets through \u00b7 Drop a Filter item here");
         add("gui.actualgenerators.link.caption.full", "Full");
-        add("gui.actualgenerators.link.full", "Full at %s");
+        add("gui.actualgenerators.link.full", "Full at %s: 15 there, 1 at the first");
         add("gui.actualgenerators.link.full.off", "Full at: any stock at all");
-        add("gui.actualgenerators.link.full.hint", "Stock source: 15 at this many, 1 at the first");
         add("gui.actualgenerators.link.field.redstone", "A level has no such number");
         add("gui.actualgenerators.link.source", "Reads: %s");
         add("gui.actualgenerators.link.source.signal", "the signal the block gives off");
         add("gui.actualgenerators.link.source.comparator", "the block's comparator reading");
         add("gui.actualgenerators.link.source.stock", "the block's stock, against Full");
-        add("gui.actualgenerators.link.source.hint", "Left: next \u00b7 Right: previous \u00b7 Signal, comparator, stock");
         add("gui.actualgenerators.link.overlay.reach", "%s \u00b7 reach %s");
         add("gui.actualgenerators.link.overlay.center", "%s \u00b7 centre");
         add("gui.actualgenerators.link.overlay.options", "Linking Tool overlay");
@@ -422,6 +436,79 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.overlay.lines", "Centres and lines");
         add("gui.actualgenerators.link.overlay.sphere", "Reach spheres");
         add("gui.actualgenerators.link.overlay.through_walls", "Through walls");
+        // The pad window (client/LinkPortScreen, menu/PadWindowText).
+        add("gui.actualgenerators.link.colour.white", "White");
+        add("gui.actualgenerators.link.colour.orange", "Orange");
+        add("gui.actualgenerators.link.colour.magenta", "Magenta");
+        add("gui.actualgenerators.link.colour.light_blue", "Light Blue");
+        add("gui.actualgenerators.link.colour.yellow", "Yellow");
+        add("gui.actualgenerators.link.colour.lime", "Lime");
+        add("gui.actualgenerators.link.colour.pink", "Pink");
+        add("gui.actualgenerators.link.colour.gray", "Gray");
+        add("gui.actualgenerators.link.colour.light_gray", "Light Gray");
+        add("gui.actualgenerators.link.colour.cyan", "Cyan");
+        add("gui.actualgenerators.link.colour.purple", "Purple");
+        add("gui.actualgenerators.link.colour.blue", "Blue");
+        add("gui.actualgenerators.link.colour.brown", "Brown");
+        add("gui.actualgenerators.link.colour.green", "Green");
+        add("gui.actualgenerators.link.colour.red", "Red");
+        add("gui.actualgenerators.link.colour.black", "Black");
+        add("gui.actualgenerators.link.button.in", "In");
+        add("gui.actualgenerators.link.button.out", "Out");
+        add("gui.actualgenerators.link.button.push", "Push");
+        add("gui.actualgenerators.link.value.off", "off");
+        add("gui.actualgenerators.link.value.any", "any");
+        add("gui.actualgenerators.link.rate.none", "Off on this channel");
+        add("gui.actualgenerators.link.rate.uncarried", "Not carried on this channel");
+        add("gui.actualgenerators.link.rate.paused", "Paused: moves nothing");
+        add("gui.actualgenerators.link.rate.signal", "Sends the block's signal");
+        add("gui.actualgenerators.link.rate.comparator", "Sends the comparator level");
+        add("gui.actualgenerators.link.rate.stock", "Sends the stock level");
+        add("gui.actualgenerators.link.rate.gives", "Gives off the channel's level");
+        add("gui.actualgenerators.link.rate.push", "Passes on what is pushed in");
+        add("gui.actualgenerators.link.rate.item", "%s items/t (%s/%st)");
+        add("gui.actualgenerators.link.rate.fluid", "%s mB/t (%s/%st)");
+        add("gui.actualgenerators.link.rate.energy", "%s FE/t (%s/%st)");
+        add("gui.actualgenerators.link.pads", "%s pads");
+        add("gui.actualgenerators.link.pads.one", "1 pad");
+        add("gui.actualgenerators.link.injectors", "%s injectors");
+        add("gui.actualgenerators.link.injectors.one", "1 injector");
+        add("gui.actualgenerators.link.out_of_reach.tip", "This pad is out of its reach");
+        add("gui.actualgenerators.link.label.banner.filters.short", "%s: no filter");
+        add("gui.actualgenerators.link.label.banner.upgrades.short", "%s: no upgrade");
+        add("gui.actualgenerators.link.label.exists.short", "\"%s\" exists:");
+        add("gui.actualgenerators.link.label.none.short", "No labels yet");
+        add("gui.actualgenerators.link.label.nomatch.short", "No label like that");
+        add("gui.actualgenerators.link.carries.nothing", "carries nothing");
+        add("gui.actualgenerators.link.band.named", "Channel name: %s");
+        add("gui.actualgenerators.link.band.unnamed", "Channel name: none (%s)");
+        add("gui.actualgenerators.link.band.hint", "Click: type one, for the whole network");
+        add("gui.actualgenerators.link.band.unlinked", "Join a network to name its channels");
+        add("gui.actualgenerators.link.tab.role", "This pad: %s");
+        add("gui.actualgenerators.link.tab.open", "Open");
+        add("gui.actualgenerators.link.carry.start", "Click: carry it");
+        add("gui.actualgenerators.link.carry.stop", "Click: stop carrying it");
+        add("gui.actualgenerators.link.carry.start.network", "Click: carry it, for the whole network");
+        add("gui.actualgenerators.link.carry.stop.network", "Click: stop carrying it, for the whole network");
+        add("gui.actualgenerators.link.push.free", "No FE, no Amount, no Delay");
+        add("gui.actualgenerators.link.turn.on", "Click: on");
+        add("gui.actualgenerators.link.turn.off", "Click: off");
+        add("gui.actualgenerators.link.role.also_carries", "Click: on, and carry %s on this channel");
+        add("gui.actualgenerators.link.segment.in_use", "In use");
+        add("gui.actualgenerators.link.segment.use", "Click: use this");
+        add("gui.actualgenerators.link.spread.unlinked.hint", "Left on the network line: pick one");
+        add("gui.actualgenerators.link.distribution.network", "Spread: %s, whole network");
+        add("gui.actualgenerators.link.keep.leaves", "Keep %s: sends only what is above it");
+        add("gui.actualgenerators.link.keep.stops", "Keep %s: fills only up to it");
+        add("gui.actualgenerators.link.value.hint.delay", "Click: type it \u00b7 40, 2s, 10*4");
+        add("gui.actualgenerators.link.pause.paused", "Paused: moves nothing, keeps its setup");
+        add("gui.actualgenerators.link.pause.paused.hint", "Click: run again");
+        add("gui.actualgenerators.link.pause.running", "Running");
+        add("gui.actualgenerators.link.pause.running.hint", "Click: pause this pad, keep its setup");
+        add("gui.actualgenerators.link.reset", "Reset this pad");
+        add("gui.actualgenerators.link.reset.hint", "Click twice: blank it, filters and upgrades to you");
+        add("gui.actualgenerators.link.reset.armed", "Reset: armed");
+        add("gui.actualgenerators.link.reset.armed.hint", "Click again: blank this pad, filters and upgrades to you");
         add("gui.actualgenerators.filter.receive", "Receiving");
         add("gui.actualgenerators.filter.send", "Sending");
         add("gui.actualgenerators.filter.whitelist", "Whitelist");
@@ -523,8 +610,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.exists", "\"%s\" is on this network:");
         add("gui.actualgenerators.link.label.none", "No labels on this network yet");
         add("gui.actualgenerators.link.label.nomatch", "No label starts like that");
-        add("gui.actualgenerators.link.label.banner.filters", "%s pads lack a filter");
-        add("gui.actualgenerators.link.label.banner.upgrades", "%s pads lack an upgrade");
+        add("gui.actualgenerators.link.label.banner.filters", "%s pads: no filter");
+        add("gui.actualgenerators.link.label.banner.upgrades", "%s pads: no upgrade");
         add("gui.actualgenerators.link.label.banner.hint", "None in your inventory to give them \u00b7 Click: dismiss");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
@@ -563,6 +650,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");
         add("jade.actualgenerators.link.channel", "  %s: %s %s");
         add("jade.actualgenerators.link.signal", "  Redstone out: %s");
+        add("jade.actualgenerators.link.paused", "  Paused: moves nothing");
 
         add("block.actualgenerators.logic_port.face", "%s pad");
         add("gui.actualgenerators.facing.north", "North");

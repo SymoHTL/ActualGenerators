@@ -75,12 +75,13 @@ public final class LinkTransfer {
                 if (fluids == null) {
                     yield false;
                 }
-                // Priced by the bucket and charged by the millibucket, so a trickle is not free.
+                // Priced by the bucket and charged by the millibucket, rounded up, so a trickle is
+                // not free; never past what was affordable, since carried is at most affordable.
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
                 int budget = clampToInt(Math.min(link.amount(), affordable));
                 int carried = moveFluid(link, distribution, fluids, receivers, channel, budget);
-                power.spend((long) carried * fee / 1000);
+                power.spend(Math.ceilDiv((long) carried * fee, 1000L));
                 yield carried > 0;
             }
             // Redstone is not moved; the network reads and writes it itself, before the fee.
@@ -95,7 +96,8 @@ public final class LinkTransfer {
                 // Moving FE costs a cut of itself, and that cut comes out of the injectors too.
                 long budget = permille <= 0 ? rated : Math.min(rated, power.available() * 1000L / permille);
                 long carried = moveEnergy(distribution, energy, receivers, channel, budget, link.delayTicks());
-                power.spend(carried * permille / 1000);
+                // Rounded up like the fluid toll, and as it, never past what was affordable.
+                power.spend(Math.ceilDiv(carried * permille, 1000L));
                 yield carried > 0;
             }
         };
@@ -237,6 +239,9 @@ public final class LinkTransfer {
      * any slot into the whole of itself, so every slot in turn has room for the same last ten
      * items, and what was taken out on that word then has nowhere to go.
      *
+     * <p>The slots already holding a part-filled stack of the item are asked first
+     * ({@link #topsUp}), then every slot from the hint on.
+     *
      * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
      */
     private static int hand(PortChannel sender,
@@ -255,36 +260,39 @@ public final class LinkTransfer {
         int arrived = 0;
         boolean room = false;
         ItemStack offer = ItemStack.EMPTY;
-        for (int step = 0; step < slots && arrived < count; step++) {
-            int slot = start + step;
-            if (slot >= slots) {
-                slot -= slots;
-            }
-            // A handler never changes the stack it is offered, so one copy serves every slot that refuses it.
-            if (offer.getCount() != count - arrived) {
-                offer = probe.copyWithCount(count - arrived);
-            }
-            int fits = offer.getCount() - handler.insertItem(slot, offer, true).getCount();
-            if (fits <= 0) {
-                continue;
-            }
-            room = true;
-            ItemStack taken = source.extractItem(from, fits, false);
-            if (taken.isEmpty()) {
-                // The source will not give what it showed. Nothing is in hand, so nothing is owed.
-                break;
-            }
-            int inHand = taken.getCount();
-            ItemStack refused = handler.insertItem(slot, taken, false);
-            arrived += inHand - refused.getCount();
-            if (!refused.isEmpty()) {
-                // It promised and then would not take it.
-                giveBack(sender, source, from, refused);
-                break;
-            }
-            receiver.setSlotHint(slot);
-            if (inHand < fits) {
-                break;
+        walk:
+        for (int pass = firstPass(probe); pass < 2; pass++) {
+            for (int step = 0; step < slots && arrived < count; step++) {
+                int slot = slotAt(pass, start, step, slots);
+                if (pass == TOP_UP && !topsUp(handler, slot, probe)) {
+                    continue;
+                }
+                // A handler never changes the stack it is offered, so one copy serves every slot that refuses it.
+                if (offer.getCount() != count - arrived) {
+                    offer = probe.copyWithCount(count - arrived);
+                }
+                int fits = offer.getCount() - handler.insertItem(slot, offer, true).getCount();
+                if (fits <= 0) {
+                    continue;
+                }
+                room = true;
+                ItemStack taken = source.extractItem(from, fits, false);
+                if (taken.isEmpty()) {
+                    // The source will not give what it showed. Nothing is in hand, so nothing is owed.
+                    break walk;
+                }
+                int inHand = taken.getCount();
+                ItemStack refused = handler.insertItem(slot, taken, false);
+                arrived += inHand - refused.getCount();
+                if (!refused.isEmpty()) {
+                    // It promised and then would not take it.
+                    giveBack(sender, source, from, refused);
+                    break walk;
+                }
+                receiver.setSlotHint(slot);
+                if (inHand < fits) {
+                    break walk;
+                }
             }
         }
         return room ? arrived : REFUSED;
@@ -306,10 +314,11 @@ public final class LinkTransfer {
     }
 
     /**
-     * {@link ItemHandlerHelper#insertItem} that starts at the slot that took the last item into
-     * this block and remembers the one that takes this, rather than scanning a chest's thirty
-     * full slots from the top for every item. For a push only, where the stack is the pusher's
-     * and what does not fit is handed back in the same call; a send goes through {@link #hand}.
+     * {@link ItemHandlerHelper#insertItem} that tops up the part-filled stacks of the item first
+     * and then starts at the slot that took the last item into this block, remembering the one
+     * that takes this, rather than asking a chest's thirty full slots from the top for every item.
+     * For a push only, where the stack is the pusher's and what does not fit is handed back in the
+     * same call; a send goes through {@link #hand}.
      */
     static ItemStack insert(PortChannel receiver, IItemHandler handler, ItemStack stack, boolean simulate) {
         int slots = handler.getSlots();
@@ -318,21 +327,53 @@ public final class LinkTransfer {
         }
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
-        for (int step = 0; step < slots; step++) {
-            int slot = start + step;
-            if (slot >= slots) {
-                slot -= slots;
-            }
-            int before = stack.getCount();
-            stack = handler.insertItem(slot, stack, simulate);
-            if (stack.getCount() < before) {
-                receiver.setSlotHint(slot);
-            }
-            if (stack.isEmpty()) {
-                break;
+        for (int pass = firstPass(stack); pass < 2 && !stack.isEmpty(); pass++) {
+            for (int step = 0; step < slots; step++) {
+                int slot = slotAt(pass, start, step, slots);
+                if (pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                    continue;
+                }
+                int before = stack.getCount();
+                stack = handler.insertItem(slot, stack, simulate);
+                if (stack.getCount() < before) {
+                    receiver.setSlotHint(slot);
+                }
+                if (stack.isEmpty()) {
+                    break;
+                }
             }
         }
         return stack;
+    }
+
+    /** The pass of a slot walk that asks only the slots already holding a part-filled stack of the item. */
+    private static final int TOP_UP = 0;
+
+    /**
+     * A receiver keeps ONE part-filled stack of an item. The hint is the slot that took the last
+     * item of ANY kind, so two items taking turns into one chest, walked from the hint alone,
+     * started a new stack each send (the showroom's product chest, Flux Crystals in twos and
+     * threes over a dozen slots). Gates {@code ForeignInventoryTests.aSendTopsUpTheStackTheStore
+     * HasBeforeStartingAnother} and {@code aPushTopsUpTheStackTheStoreHasBeforeStartingAnother}.
+     * The cost is one {@code getStackInSlot} a slot of the receiver a send; only a part-filled
+     * stack of the same item is asked to take anything. An item that does not stack skips it.
+     */
+    private static boolean topsUp(IItemHandler handler, int slot, ItemStack item) {
+        ItemStack there = handler.getStackInSlot(slot);
+        return !there.isEmpty() && there.getCount() < there.getMaxStackSize() && ItemStack.isSameItemSameComponents(there, item);
+    }
+
+    private static int firstPass(ItemStack item) {
+        return item.isStackable() ? TOP_UP : TOP_UP + 1;
+    }
+
+    /** The slot a walk asks at this step: in order on the top-up pass, from the hint round on the other. */
+    private static int slotAt(int pass, int start, int step, int slots) {
+        if (pass == TOP_UP) {
+            return step;
+        }
+        int slot = start + step;
+        return slot >= slots ? slot - slots : slot;
     }
 
     // ------------------------------------------------------------------ fluid
@@ -592,21 +633,24 @@ public final class LinkTransfer {
      * between them: a store that answers for the whole of itself on every slot has room for the
      * same ten items thirty times. Too small a promise costs the pusher a second call; too big a
      * one costs it the items, since most pipes send what they were promised and never look at what
-     * comes back.
+     * comes back. A part-filled stack of the item is that slot when there is one ({@link #topsUp}):
+     * the push that follows starts where the promise set the hint.
      */
     private static ItemStack promise(PortChannel receiver, IItemHandler handler, ItemStack stack) {
         int slots = handler.getSlots();
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
-        for (int step = 0; step < slots; step++) {
-            int slot = start + step;
-            if (slot >= slots) {
-                slot -= slots;
-            }
-            ItemStack left = handler.insertItem(slot, stack, true);
-            if (left.getCount() < stack.getCount()) {
-                receiver.setSlotHint(slot);
-                return left;
+        for (int pass = firstPass(stack); pass < 2; pass++) {
+            for (int step = 0; step < slots; step++) {
+                int slot = slotAt(pass, start, step, slots);
+                if (pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                    continue;
+                }
+                ItemStack left = handler.insertItem(slot, stack, true);
+                if (left.getCount() < stack.getCount()) {
+                    receiver.setSlotHint(slot);
+                    return left;
+                }
             }
         }
         return stack;

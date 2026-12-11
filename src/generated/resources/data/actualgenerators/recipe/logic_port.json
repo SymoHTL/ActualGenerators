@@ -5,6 +5,9 @@
     "A": {
       "tag": "c:gems/amethyst"
     },
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
     "I": {
       "tag": "c:ingots/iron"
     },
@@ -14,10 +17,11 @@
   },
   "pattern": [
     " A ",
-    "IRI"
+    "IBI",
+    " R "
   ],
   "result": {
-    "count": 2,
+    "count": 4,
     "id": "actualgenerators:logic_port"
   }
 }

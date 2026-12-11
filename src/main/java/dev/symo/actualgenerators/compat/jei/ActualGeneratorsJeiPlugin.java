@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.menu.MachineLayout;
 
 import dev.symo.actualgenerators.ActualGenerators;
@@ -44,6 +45,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new CrushingCategory(registration.getJeiHelpers().getGuiHelper()));
         registration.addRecipeCategories(new BlastSmeltingCategory(registration.getJeiHelpers().getGuiHelper()));
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            registration.addRecipeCategories(new ChemicalCategory(registration.getJeiHelpers().getGuiHelper(), kind));
+        }
     }
 
     /**
@@ -92,6 +96,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()));
         registration.addRecipes(BlastSmeltingCategory.TYPE,
                 level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()));
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()));
+        }
 
         // The items whose point is not obvious from a recipe.
         registration.addItemStackInfo(ModItems.FLUX_CRYSTAL.get().getDefaultInstance(),
@@ -108,5 +115,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
         // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.
         registration.addRecipeCatalyst(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
+        registration.addRecipeCatalyst(ModBlocks.REFINERY.get(), ChemicalCategory.REFINING);
+        registration.addRecipeCatalyst(ModBlocks.CHEMICAL_REACTOR.get(), ChemicalCategory.REACTING);
     }
 }

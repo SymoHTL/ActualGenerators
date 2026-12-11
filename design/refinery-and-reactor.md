@@ -255,3 +255,9 @@ otherwise good".
 10. Go: the variants go into the game (the model, its shares per block, the coils' runs, the
     textures from the sheet's script, renamed `art/mockups/generate_shell_variants.py` once it
     wrote them).
+
+2026-12-11, asked whether a Refinery should turn its leftover water into salt once its sugar
+runs out (the plant starts whichever recipe its hatches can pay for, the most kinds of input
+first), verbatim: "huh no keep as is, not my problem the player doesnt have enough sugar".
+
+11. Water to salt stays in the Refinery as it is; no recipe selector, no second machine.

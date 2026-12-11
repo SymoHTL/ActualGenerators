@@ -53,10 +53,11 @@ he said and what was built); the rules stand in CLAUDE.md beside their gates.
   The bug this answers, found while writing the test (2026-12-09): spilling `pending` always
   would have sold a 1,575-steel lot for one tick of FE.
 
-## Upgrades: the one controller with slots
+## Upgrades: the first controller with slots
 
-- `acceptsUpgrade` is true for all four on this controller and false on every other one; no
-  controller takes a tier. Gate: `ElectricBlastFurnaceTests.theElectricBlastFurnaceIsTheOneControllerThatTakesUpgrades`
+- `acceptsUpgrade` is true for all four on this controller and on the Refinery and the Chemical
+  Reactor (`ChemicalPlantBlockEntity`), false on every other one; no controller takes a tier.
+  Gate: `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`
   (walks every registered `MultiblockControllerBlock`).
 - The slots sit where every controller's preview row sits (`MULTIBLOCK_ROW`), so they are only
   THERE once the box stands: `MachineMenu.upgradeSlotsShown()` (true on a chassis,

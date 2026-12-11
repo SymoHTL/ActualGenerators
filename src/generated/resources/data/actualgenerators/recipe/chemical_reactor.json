@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": {
+      "item": "actualgenerators:machine_frame"
+    },
+    "G": {
+      "item": "actualgenerators:reactor_glass"
+    },
+    "K": {
+      "item": "minecraft:cauldron"
+    }
+  },
+  "pattern": [
+    " G ",
+    "KFK",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:chemical_reactor"
+  }
+}

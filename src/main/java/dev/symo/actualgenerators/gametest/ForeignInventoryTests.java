@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
 import dev.symo.actualgenerators.gametest.ForeignInventories.DeepSlots;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Pooled;
@@ -13,6 +14,7 @@ import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -61,6 +63,9 @@ import static dev.symo.actualgenerators.gametest.LinkPortTests.linkAll;
 public final class ForeignInventoryTests {
     private static final String PLATFORM = "platform";
     private static final Logger LOGGER = LogUtils.getLogger();
+    /** What a top-tier item pad carries in one send, and what an untiered one does. */
+    private static final int SEND = (int) MachineTier.ULTIMATE.linkAmount(TransferKind.ITEM);
+    private static final int UNTIERED_SEND = (int) MachineTier.NONE.linkAmount(TransferKind.ITEM);
 
     private ForeignInventoryTests() {
     }
@@ -111,8 +116,8 @@ public final class ForeignInventoryTests {
     }
 
     /**
-     * One deep slot behind a netherite pad: 512 a send, a send a tick. A slot that hands out a
-     * stack a call was asked once per send and gave sixty-four of them.
+     * One deep slot behind a top-tier pad: 2,048 a send, a send every five ticks. A slot that
+     * hands out a stack a call was asked once per send and gave sixty-four of them.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aDeepSlotGivesAWholeSendEverySend(GameTestHelper helper) {
@@ -120,15 +125,16 @@ public final class ForeignInventoryTests {
         DeepSlots bin = behindAPad(helper, NEAR, new DeepSlots(1, 1_000_000, false));
         helper.startSequence()
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
-                    helper.assertValueEqual(items(helper, SOURCE_PORT).amount(), 512, "a netherite pad sends 512 at a time");
+                    helper.assertValueEqual(items(helper, SOURCE_PORT).amount(), SEND, "a top-tier pad sends " + SEND + " at a time");
+                    helper.assertValueEqual(items(helper, SOURCE_PORT).delayTicks(), 5, "every five ticks");
                 })
-                .thenIdle(20)
+                .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertTrue(bin.total() >= 10 * 512,
-                            "twenty ticks are twenty sends of 512, give or take the first few, but only " + bin.total() + " arrived");
+                    helper.assertTrue(bin.total() >= 6L * SEND,
+                            "forty ticks are eight sends of " + SEND + ", give or take the first few, but only " + bin.total() + " arrived");
                     helper.assertValueEqual(drawer.total() + bin.total(), 100_000L, "and none went missing on the way");
                 })
                 .thenSucceed();
@@ -144,8 +150,8 @@ public final class ForeignInventoryTests {
         Container barrel = LinkPortTests.barrel(helper, NEAR);
         helper.startSequence()
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(20)
@@ -175,15 +181,15 @@ public final class ForeignInventoryTests {
         LinkPortTests.barrel(helper, NEAR);
         helper.startSequence()
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
+                    topTier(helper, SOURCE_PORT);
                     send(helper, TransferKind.ITEM);
                     // One send inside the wait below, and the next long after it.
                     items(helper, SOURCE_PORT).setDelay(100);
-                    helper.assertValueEqual(items(helper, NEAR_PORT).amount(), 32, "an untiered pad takes 32 a send");
+                    helper.assertValueEqual(items(helper, NEAR_PORT).amount(), UNTIERED_SEND, "an untiered pad takes " + UNTIERED_SEND + " a send");
                 })
                 .thenIdle(30)
-                .thenExecute(() -> helper.assertValueEqual(LinkPortTests.count(helper, NEAR, Items.COBBLESTONE), 32,
-                        "one send of 512 into a pad that takes 32 a send leaves 32 there"))
+                .thenExecute(() -> helper.assertValueEqual(LinkPortTests.count(helper, NEAR, Items.COBBLESTONE), UNTIERED_SEND,
+                        "one send of 512 into a pad that takes " + UNTIERED_SEND + " a send leaves that much there"))
                 .thenSucceed();
     }
 
@@ -213,6 +219,48 @@ public final class ForeignInventoryTests {
                     helper.assertValueEqual(machine.amountOf(Fluids.LAVA) + tank.amountOf(Fluids.LAVA), 4_000,
                             "with every millibucket of lava at one end or the other");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * A trickle pays. The toll is priced by the bucket and by the thousand FE, and what a send
+     * owes is rounded UP: it was rounded down, so a sender of fifty millibuckets, or of forty FE,
+     * at a time moved them for nothing for ever.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aSendWorthLessThanOneFeOfTollStillPaysOne(GameTestHelper helper) {
+        int perBucket = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
+        behindAPad(helper, SOURCE, new Tanks(8_000, new FluidStack(Fluids.WATER, 50)));
+        Tanks tank = behindAPad(helper, NEAR, new Tanks(8_000, FluidStack.EMPTY));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.assertTrue(perBucket > 0 && 50L * perBucket < 1_000,
+                            "the rig: fifty millibuckets owe less than one FE on this server");
+                    send(helper, TransferKind.FLUID);
+                    LinkPortTests.injector(helper).energyStorage().setEnergy(1_000);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(tank.amountOf(Fluids.WATER), 50, "the fifty millibuckets arrive"))
+                .thenExecute(() -> helper.assertValueEqual(LinkPortTests.injector(helper).energyStorage().stored(), 999L,
+                        "and they cost one FE, not nothing"))
+                .thenSucceed();
+    }
+
+    /** The same for energy: forty FE owe less than one FE of toll at the shipped cut, and pay one. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void anEnergySendWorthLessThanOneFeOfTollStillPaysOne(GameTestHelper helper) {
+        int permille = ServerConfig.valueOr(ServerConfig.LINK_FE_PERMILLE_OF_ENERGY, 20);
+        behindAPad(helper, SOURCE, new Battery(1_000, 40, 1_000));
+        Battery cell = behindAPad(helper, NEAR, new Battery(1_000, 0, 1_000));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.assertTrue(permille > 0 && 40L * permille < 1_000,
+                            "the rig: forty FE owe less than one FE of toll on this server");
+                    send(helper, TransferKind.ENERGY);
+                    LinkPortTests.injector(helper).energyStorage().setEnergy(1_000);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(cell.stored(), 40L, "the forty FE arrive"))
+                .thenExecute(() -> helper.assertValueEqual(LinkPortTests.injector(helper).energyStorage().stored(), 999L,
+                        "and they cost one FE, not nothing"))
                 .thenSucceed();
     }
 
@@ -327,6 +375,56 @@ public final class ForeignInventoryTests {
                 .thenSucceed();
     }
 
+    /**
+     * A store keeps one part-filled stack per item, in whatever order the items come. A pad put
+     * every item into the first slot with room after the slot that took the LAST item, of any
+     * kind, so two items taking turns into one chest started a new stack each time: the
+     * showroom's product chest held Flux Crystals in twos and threes over a dozen slots
+     * (Symo, 2026-12-11: "wtf is this"). Seen red on that code: copper in four slots.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aSendTopsUpTheStackTheStoreHasBeforeStartingAnother(GameTestHelper helper) {
+        Container source = LinkPortTests.barrel(helper, SOURCE);
+        for (int slot = 0; slot < 8; slot++) {
+            source.setItem(slot, new ItemStack(slot % 2 == 0 ? Items.COPPER_INGOT : Items.IRON_INGOT, 3));
+        }
+        Container store = LinkPortTests.barrel(helper, NEAR);
+        helper.startSequence()
+                .thenExecute(() -> send(helper, TransferKind.ITEM))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(LinkPortTests.count(helper, NEAR, Items.COPPER_INGOT), 12, "all the copper arrived");
+                    helper.assertValueEqual(LinkPortTests.count(helper, NEAR, Items.IRON_INGOT), 12, "all the iron arrived");
+                    helper.assertValueEqual(slotsHolding(store, Items.COPPER_INGOT), 1, "slots of the store holding copper");
+                    helper.assertValueEqual(slotsHolding(store, Items.IRON_INGOT), 1, "slots of the store holding iron");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The same through a pad's door, as a pipe pushes into it: asked what it may hand over, then
+     * handing that. The promise moved the slot hint onto an empty slot and the push followed it.
+     * Seen red on that code: copper in four slots.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPushTopsUpTheStackTheStoreHasBeforeStartingAnother(GameTestHelper helper) {
+        Container store = LinkPortTests.barrel(helper, NEAR);
+        LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
+        send(helper, TransferKind.ITEM);
+        face(helper, SOURCE_PORT).link(ITEMS, TransferKind.ITEM).setRole(false, false);
+        face(helper, SOURCE_PORT).link(ITEMS, TransferKind.ITEM).setPush(true);
+        PortFace door = face(helper, SOURCE_PORT);
+        for (int turn = 0; turn < 8; turn++) {
+            ItemStack offered = new ItemStack(turn % 2 == 0 ? Items.COPPER_INGOT : Items.IRON_INGOT, 3);
+            int promised = offered.getCount() - door.pushItems(offered, true).getCount();
+            helper.assertValueEqual(promised, 3, "a barrel with room is promised all three");
+            helper.assertTrue(door.pushItems(offered.copyWithCount(promised), false).isEmpty(), "and takes them");
+        }
+        helper.assertValueEqual(slotsHolding(store, Items.COPPER_INGOT), 1, "slots of the store holding copper");
+        helper.assertValueEqual(slotsHolding(store, Items.IRON_INGOT), 1, "slots of the store holding iron");
+        helper.succeed();
+    }
+
     /** Two slots of a billion and a half: the count is three billion, not an int gone negative. */
     @GameTest(template = PLATFORM)
     public static void aKeepCountsPastTwoBillion(GameTestHelper helper) {
@@ -354,6 +452,9 @@ public final class ForeignInventoryTests {
         behindAPad(helper, NEAR, new DeepSlots(1, Integer.MAX_VALUE, true));
         // No network: the mover is called by hand, and a pad left sending would walk the store for the rest of the run.
         PortChannel sender = items(helper, SOURCE_PORT);
+        // Top-tier pads, so neither end's own Amount is the cap on the 32 asked for.
+        topTier(helper, SOURCE_PORT);
+        topTier(helper, NEAR_PORT);
         List<PortFace> receivers = List.of(face(helper, NEAR_PORT));
         ItemStack cobble = new ItemStack(Items.COBBLESTONE);
         long best = Long.MAX_VALUE;
@@ -398,6 +499,9 @@ public final class ForeignInventoryTests {
         full.with(slots - 1, iron, 1);
         // No network: the mover is called by hand, as one send of the source pad.
         PortChannel sender = items(helper, SOURCE_PORT);
+        // Top-tier pads, so neither end's own Amount is the cap on the 32 asked for.
+        topTier(helper, SOURCE_PORT);
+        topTier(helper, NEAR_PORT);
         List<PortFace> receivers = List.of(face(helper, NEAR_PORT));
         int moved = LinkTransfer.moveItems(sender, Distribution.NEAREST_FIRST, source, receivers, ITEMS, 32);
         helper.assertValueEqual(moved, 32, "the iron behind twenty stacks it has no room for still goes");
@@ -411,6 +515,16 @@ public final class ForeignInventoryTests {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static int slotsHolding(Container container, Item item) {
+        int slots = 0;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (container.getItem(slot).is(item)) {
+                slots++;
+            }
+        }
+        return slots;
+    }
 
     /** The stand-in at {@code pos} with this handler behind it and a pad on its south face, as every pad rig is laid. */
     static <T> T behindAPad(GameTestHelper helper, BlockPos pos, T handler) {
@@ -427,9 +541,10 @@ public final class ForeignInventoryTests {
         face(helper, NEAR_PORT).link(ITEMS, kind).setRole(true, false);
     }
 
-    static void netherite(GameTestHelper helper, BlockPos pad) {
+    /** The top tier, ultimate: an item pad sends 2,048 every five ticks. */
+    static void topTier(GameTestHelper helper, BlockPos pad) {
         ItemStack left = face(helper, pad).upgradeHandler()
-                .insertItem(PortFace.SLOT_TIER, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
+                .insertItem(PortFace.SLOT_TIER, ModItems.ULTIMATE_TIER_UPGRADE.toStack(), false);
         helper.assertTrue(left.isEmpty(), "the tier goes into the pad");
     }
 

@@ -45,8 +45,16 @@ public final class ModTags {
         public static final TagKey<Fluid> ANNIHILATION_HEAT_STRONG = tag("annihilation_heat/strong");
         /** Poor heat: lava. Enough to run, not enough to run well. */
         public static final TagKey<Fluid> ANNIHILATION_HEAT_WEAK = tag("annihilation_heat/weak");
+        /** The chemicals under the common names other mods use, so their ethanol runs our Refinery and ours their machines. */
+        public static final TagKey<Fluid> ETHANOL = common("ethanol");
+        public static final TagKey<Fluid> ETHYLENE = common("ethylene");
+        public static final TagKey<Fluid> BRINE = common("brine");
 
         private Fluids() {
+        }
+
+        private static TagKey<Fluid> common(String name) {
+            return FluidTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
         }
 
         private static TagKey<Fluid> tag(String name) {

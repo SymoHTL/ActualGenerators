@@ -37,7 +37,11 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // `./gradlew runGameTestServer -Pcompat` runs every gametest among them plus gametest/CompatTests,
 // `./gradlew runClient -Pcompat` is a dev client with them in. Their own game directories, so a
 // world with another mod's blocks in it is never opened without that mod.
-def compat = providers.gradleProperty('compat').isPresent()
+// `./gradlew runClient -Pshowroom` is that client opening the showroom (bench/Showroom): a normal
+// world of its own, made the first time, with every machine of the mod standing in it, set up and
+// running, laid new on every launch. It brings `-Pcompat` with it.
+def showroom = providers.gradleProperty('showroom').isPresent()
+def compat = providers.gradleProperty('compat').isPresent() || showroom
 // `-Pbare` leaves JEI, Jade, GuideME and spark off the run: `./gradlew runGameTestServer -Pbare`
 // is a server with our jar alone, which is what "never a hard dependency" has to survive.
 def bare = providers.gradleProperty('bare').isPresent()
@@ -73,6 +77,10 @@ neoForge {
             if (compat || bench) {
                 // Names the pack's mods leave out, which Jade refuses in a dev run (bench/DevPackFixes).
                 systemProperty 'actualgenerators.devresources', file('src/devrun/resources').absolutePath
+            }
+            if (showroom && !bench) {
+                // bench/Showroom and bench/ShowroomClient do nothing without this.
+                systemProperty 'actualgenerators.showroom', 'true'
             }
             if (bench) {
                 gameDirectory = file('run/bench-client')
@@ -220,6 +228,68 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
     }
 }
 tasks.named('check') { dependsOn checkStacksAreSavedOneWay }
+
+// The pad window draws no text but through Chrome.drawLine, so every line it draws is one of the
+// menu's PadWindowText lines, with its box, and PadWindowTests.everyLineOfThePadWindowFits
+// measures what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
+// is drawn in a BOX"; knowledge/windows-and-ui.md).
+def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
+    def screen = file('src/main/java/dev/symo/actualgenerators/client/LinkPortScreen.java')
+    inputs.file(screen)
+    doLast {
+        def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
+        def offenders = []
+        def lines = screen.exists() ? screen.readLines('UTF-8') : []
+        lines.eachWithIndex { line, i ->
+            if (line =~ pattern) {
+                offenders << "client/LinkPortScreen.java:${i + 1}: ${line.trim()}"
+            }
+        }
+        if (lines.isEmpty()) {
+            throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPadWindowTextIsFitted: the pad window draws text past Chrome.drawLine, "
+                    + "where no test measures it:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPadWindowTextIsFitted: ${lines.size()} lines of the pad window, every string through Chrome.drawLine")
+    }
+}
+tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
+
+// Every item of ours is named in some guide page's item_ids (CLAUDE.md, "Integrations": every
+// feature gets a page), and every structure a page imports is one runData wrote. The list of
+// items is datagen's item models, since every item we register gets one.
+def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') {
+    def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
+    def pages = fileTree("src/main/resources/${guide}") { include '*.md' }
+    def models = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
+    def written = file("src/generated/resources/${guide}")
+    inputs.files(pages, models)
+    doLast {
+        def named = [] as Set
+        def imported = [] as Set
+        pages.each { page ->
+            def text = page.getText('UTF-8')
+            def front = text.startsWith('---') ? text.split('---', 3)[1] : ''
+            (front =~ /actualgenerators:([a-z0-9_]+)/).each { named << it[1] }
+            (text =~ /ImportStructure src="([^"]+)"/).each { imported << it[1] }
+        }
+        def items = models.files.collect { it.name - '.json' }
+        if (pages.isEmpty() || items.isEmpty()) {
+            throw new GradleException("checkTheGuideNamesEveryItem: ${pages.files.size()} pages and ${items.size()} item models found; nothing was checked")
+        }
+        def unnamed = items.findAll { !named.contains(it) }.sort()
+        def missing = imported.findAll { !new File(written, it).exists() }.sort()
+        if (!unnamed.isEmpty() || !missing.isEmpty()) {
+            throw new GradleException("checkTheGuideNamesEveryItem:"
+                    + (unnamed ? "\n  no guide page names these items in its item_ids: " + unnamed.join(', ') : '')
+                    + (missing ? "\n  a page imports a structure runData did not write: " + missing.join(', ') : ''))
+        }
+        logger.lifecycle("checkTheGuideNamesEveryItem: ${items.size()} items, each named by one of ${pages.files.size()} pages; ${imported.size()} structures imported, each written")
+    }
+}
+tasks.named('check') { dependsOn checkTheGuideNamesEveryItem }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }

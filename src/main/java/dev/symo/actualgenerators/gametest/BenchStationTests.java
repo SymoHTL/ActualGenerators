@@ -52,6 +52,16 @@ public final class BenchStationTests {
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestRefineryRefinesAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "refinery");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestChemicalReactorReactsAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "chemical_reactor");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
     public static void theLargestGeothermalTapTapsAtItsStation(GameTestHelper helper) {
         BenchStations.prove(helper, "geothermal_tap");
     }
@@ -71,5 +81,21 @@ public final class BenchStationTests {
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
     public static void theHologramStationAsksForTheLargestPreview(GameTestHelper helper) {
         BenchStations.prove(helper, "hologram");
+    }
+
+    /**
+     * The showroom's base and tap, built and then left alone: every multiblock formed with a
+     * hatch of every kind it takes, steel, aluminium, oxidised copper and stripped books in the
+     * product chest, every generator drawn from, every redstone hatch's lamp lit.
+     */
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 2600)
+    public static void theShowroomRunsOnItsOwn(GameTestHelper helper) {
+        ShowroomStations.prove(helper);
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH)
+    public static void noShowroomStationIsFedByCode(GameTestHelper helper) {
+        ShowroomStations.assertNothingIsFedByCode();
+        helper.succeed();
     }
 }

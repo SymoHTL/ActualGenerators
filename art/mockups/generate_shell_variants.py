@@ -79,7 +79,7 @@ from generate_ebf_candidates import INK, MUTED, REFRACTORY, courses
 from generate_ebf_textures import COILS
 from generate_item_mockups import CASING, COPPER, HEAT, TRIM
 from generate_ore_textures import CONSTANTAN, SALT, palette
-from generate_refinery_reactor_candidates import ETHANOL, GLASS, column, framed_pane, sight_glass, vessel
+from generate_refinery_reactor_candidates import ETHANOL, GLASS, column, vessel
 
 ROOT = Path(__file__).resolve().parents[2]
 BLOCKS = ROOT / "src/main/resources/assets/actualgenerators/textures/block"
@@ -472,11 +472,13 @@ BLOCKS_WITH_DETAILS = [
           ("Constantan",) + COIL_RAMPS, coil_details(COILS["constantan"]), shares=(70, 12, 10, 8),
           metal=COILS["constantan"], texture="constantan_heating_coil_formed", glow="constantan_heating_coil",
           model="constantan_heating_coil_formed"),
-    Block("Distillation Tray", lambda: sight_glass(True).img.convert("RGBA"),
+    Block("Distillation Tray", lambda: load("distillation_tray_panel"),
           ("Casing", "Glass", "Ethanol", "Trim", "Steel", "Heat", "Copper"), TRAY,
-          shares=(40, 15, 15, 15, 15), lowest_every=2),
-    Block("Reactor Glass", lambda: framed_pane(True).img.convert("RGBA"),
-          ("Glass", "Steel", "Casing"), GLASS_DETAILS, shares=(55, 18, 13, 12, 2)),
+          shares=(40, 15, 15, 15, 15), lowest_every=2,
+          texture="distillation_tray_panel", model="distillation_tray_formed"),
+    Block("Reactor Glass", lambda: load("reactor_glass_panel"),
+          ("Glass", "Steel", "Casing"), GLASS_DETAILS, shares=(55, 18, 13, 12, 2),
+          texture="reactor_glass_panel", model="reactor_glass_formed"),
     Block("Tesla Coil", lambda: load("tesla_coil_formed"),
           ("Tesla", "Spark", "Refractory", "Steel", "Glass"), TESLA_DETAILS, shares=(90, 3, 3, 1, 3),
           texture="tesla_coil_formed", model="tesla_coil_formed"),

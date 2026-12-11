@@ -30,17 +30,22 @@ exactly one: the slot refuses a second card outright rather than taking it and q
 
 ## Tier
 
-A [tier upgrade](tiers.md) in the third slot raises the most one send may carry and lowers the
-fewest ticks the pad may wait between sends. Crouch and use the tier on the pad, or drop it in the
+A [tier upgrade](tiers.md) in the third slot raises how much the pad moves at its fastest, of
+every kind. Crouch and use the tier on the pad, or drop it in the
 slot; a higher tier swaps in and hands the fitted one back.
 
-| Tier | Amount | Delay floor |
-|------|--------|-------------|
-| none | x1 | 10 ticks |
-| iron | x2 | 8 ticks |
-| gold | x4 | 5 ticks |
-| diamond | x8 | 2 ticks |
-| netherite | x16 | 1 tick |
+| Tier | Items | Fluids | Energy |
+|------|-------|--------|--------|
+| none | 8 /s | 256 mB/t | 2,048 FE/t |
+| iron | 32 /s | 1,024 mB/t | 32,768 FE/t |
+| gold | 128 /s | 4,096 mB/t | 524,288 FE/t |
+| diamond | 512 /s | 16,384 mB/t | 8,388,608 FE/t |
+| netherite | 2,048 /s | 65,536 mB/t | 134,217,728 FE/t |
+| ultimate | 8,192 /s | 262,144 mB/t | 2,147,483,647 FE/t |
+
+Items go in lots: one send every ten ticks on an untiered pad and every five from iron up, so
+four items a send untiered and 2,048 on ultimate. Fluids and energy go every ten, eight, five,
+two, one and one ticks. Those waits are each tier's Delay floor.
 
 A pad whose Amount and Delay were left alone follows its tier on its own; see
 [the four numbers](pad-numbers.md).

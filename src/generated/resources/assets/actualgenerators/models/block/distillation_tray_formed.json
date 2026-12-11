@@ -1,0 +1,21 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "lowest_course_only": true,
+  "shares": [
+    40,
+    15,
+    15,
+    15,
+    15
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/distillation_tray_formed",
+    "panel": "actualgenerators:block/distillation_tray_panel",
+    "particle": "actualgenerators:block/distillation_tray_formed",
+    "variant_1": "actualgenerators:block/distillation_tray_panel_1",
+    "variant_2": "actualgenerators:block/distillation_tray_panel_2",
+    "variant_3": "actualgenerators:block/distillation_tray_panel_3",
+    "variant_4": "actualgenerators:block/distillation_tray_panel_4"
+  },
+  "variants": 4
+}

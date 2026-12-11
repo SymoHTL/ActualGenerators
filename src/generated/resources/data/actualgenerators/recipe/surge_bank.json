@@ -2,20 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": {
-      "item": "minecraft:copper_block"
-    },
     "F": {
       "item": "actualgenerators:machine_frame"
+    },
+    "L": {
+      "tag": "c:storage_blocks/lead"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
     },
     "R": {
       "item": "minecraft:redstone_block"
     }
   },
   "pattern": [
-    " R ",
-    "CFC",
-    " R "
+    "PRP",
+    "LFL",
+    "PRP"
   ],
   "result": {
     "count": 1,

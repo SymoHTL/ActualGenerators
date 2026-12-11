@@ -2,9 +2,11 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -75,6 +77,43 @@ public final class ShellPatternTests {
         });
         GLOWS.forEach((pos, glows) -> helper.assertTrue(ShellPattern.glows(pos) == glows,
                 "a coil at " + pos.toShortString() + (glows ? " is dark where the sheet's rule lights it" : " glows where the sheet's rule leaves it dark")));
+        helper.succeed();
+    }
+
+    /**
+     * The Distillation Tray wears its detail tiles in the lowest of its courses only (Symo,
+     * 2026-12-09: "everything but only on the bottom most layer otherwise the plain one only"):
+     * in nine columns of a tray, a casing and a tray, the lower tray wears its rolled tile and the
+     * upper one the plain tile, where a block without the flag would wear its roll. Shares of
+     * one and 99 make the roll almost never the plain tile, so the upper trays' plain tile is
+     * the flag's doing; at least one column is checked where it is not the roll's.
+     */
+    @GameTest(template = EMPTY)
+    public static void aTrayWearsItsDetailsOnItsLowestCourseOnly(GameTestHelper helper) {
+        int[] shares = {1, 99};
+        BlockState tray = ModBlocks.DISTILLATION_TRAY.get().defaultBlockState();
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), tray);
+                helper.setBlock(new BlockPos(x, 1, z), ModBlocks.MACHINE_CASING.get());
+                helper.setBlock(new BlockPos(x, 2, z), tray);
+            }
+        }
+        int telling = 0;
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                BlockPos lower = helper.absolutePos(new BlockPos(x, 0, z));
+                BlockPos upper = helper.absolutePos(new BlockPos(x, 2, z));
+                helper.assertValueEqual(ShellPattern.middleFor(helper.getLevel(), lower, tray, shares, true),
+                        ShellPattern.middleFor(lower, shares), "the lowest tray at " + lower.toShortString() + " wears its roll");
+                helper.assertValueEqual(ShellPattern.middleFor(helper.getLevel(), upper, tray, shares, true), 0,
+                        "the tray above it at " + upper.toShortString() + " wears the plain tile");
+                helper.assertValueEqual(ShellPattern.middleFor(helper.getLevel(), upper, tray, shares, false),
+                        ShellPattern.middleFor(upper, shares), "and without the flag would wear its roll");
+                telling += ShellPattern.middleFor(upper, shares) != 0 ? 1 : 0;
+            }
+        }
+        helper.assertTrue(telling > 0, "some upper tray's roll is not the plain tile, so the flag was seen at work");
         helper.succeed();
     }
 

@@ -176,7 +176,11 @@ public final class TextWidth {
                 index++;
             }
         } else {
-            out.append(component.getString());
+            // The contents only: getString() would bring the siblings along, and they follow below.
+            component.getContents().visit(text -> {
+                out.append(text);
+                return java.util.Optional.empty();
+            });
         }
         for (Component sibling : component.getSiblings()) {
             append(sibling, lang, out, widest);

@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,12 +26,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A tier of the block itself: iron, gold, diamond, netherite. One goes into a machine or a pad and
- * the block is a better block, Mekanism's installer by another name.
+ * A tier of the block itself: iron, gold, diamond, netherite, ultimate. One goes into a machine or
+ * a pad and the block is a better block, Mekanism's installer by another name.
  *
  * <p>In a machine it multiplies speed and batch at the same FE per operation, which is exactly
- * what a speed upgrade does not do. In a pad it multiplies what one send carries and lowers how
- * few ticks may pass between sends. The numbers are config, read through {@link MachineTier}.
+ * what a speed upgrade does not do. In a pad it is the rate per kind (items a second in the config,
+ * shown a tick like mB and FE). The numbers are config, read through {@link MachineTier}.
  *
  * <p>Crouch and use it on the block, the way the other upgrades go in: a higher tier swaps in and
  * hands the fitted one back, a lower or equal one is refused. Generators refuse every tier, since
@@ -121,7 +123,10 @@ public class TierUpgradeItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip",
                 multiplier(tier.speedMultiplier()), tier.batchMultiplier(),
-                tier.linkAmountMultiplier(), tier.linkDelayTicks()).withStyle(ChatFormatting.GRAY));
+                // Per tick, as the pad window's rate line says it (Symo: "in mc everyone cares about /t").
+                PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0),
+                PadWindowText.compact(tier.linkRate(TransferKind.FLUID)),
+                PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

@@ -164,13 +164,17 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
     private final boolean glows;
     /** The other surfaces this block is rimmed with when it stands in them, by name. */
     private final List<String> joins;
+    /** Detail tiles on the lowest of the block's courses only ({@link ShellPattern#middleFor(net.minecraft.world.level.BlockGetter, BlockPos, BlockState, int[], boolean)}). */
+    private final boolean lowestCourseOnly;
 
-    private ConnectedCasingModel(@Nullable TopMap topMap, @Nullable Direction front, int[] shares, boolean glows, List<String> joins) {
+    private ConnectedCasingModel(@Nullable TopMap topMap, @Nullable Direction front, int[] shares, boolean glows, List<String> joins,
+                                 boolean lowestCourseOnly) {
         this.topMap = topMap;
         this.front = front;
         this.shares = shares;
         this.glows = glows;
         this.joins = joins;
+        this.lowestCourseOnly = lowestCourseOnly;
     }
 
     private static ConnectedCasingModel read(JsonObject json, JsonDeserializationContext context) {
@@ -183,7 +187,7 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             }
         }
         return new ConnectedCasingModel(topMap, front, ShellPattern.shares(json), GsonHelper.getAsBoolean(json, "glows", false),
-                List.copyOf(joins));
+                List.copyOf(joins), GsonHelper.getAsBoolean(json, "lowest_course_only", false));
     }
 
     @Override
@@ -224,7 +228,7 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         boolean seamless = joins.isEmpty() && frontSprite == null
                 && frame.contents().name().equals(panels[0].contents().name());
         return new Baked(frame, panels, joins, middles, shares, glowTiles, seamless, top, topMap == null ? TopMap.NW : topMap,
-                frontSprite == null ? null : front, frontSprite, markers, context.useAmbientOcclusion());
+                frontSprite == null ? null : front, frontSprite, markers, context.useAmbientOcclusion(), lowestCourseOnly);
     }
 
     static final class Baked implements IDynamicBakedModel {
@@ -249,13 +253,15 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final List<List<BakedQuad>> markerQuads = new ArrayList<>(Direction.values().length * 4);
         /** Per horizontal face (by its 2D value) and per glowing tile, the quad; null for a block that never glows. */
         private final @Nullable List<List<BakedQuad>> glowQuads;
+        private final boolean lowestCourseOnly;
 
         Baked(TextureAtlasSprite frame, TextureAtlasSprite[] panels, List<String> joins, TextureAtlasSprite[] middleTiles,
               int[] shares, @Nullable TextureAtlasSprite[] glowTiles, boolean seamless,
               @Nullable TextureAtlasSprite top, TopMap topMap,
               @Nullable Direction front, @Nullable TextureAtlasSprite frontSprite,
-              TextureAtlasSprite[] markers, boolean ambientOcclusion) {
+              TextureAtlasSprite[] markers, boolean ambientOcclusion, boolean lowestCourseOnly) {
             this.frame = frame;
+            this.lowestCourseOnly = lowestCourseOnly;
             this.ambientOcclusion = ambientOcclusion;
             this.middles = middleTiles.length;
             this.shares = shares;
@@ -402,7 +408,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                     markers |= hatch.mode(direction).ordinal() << (direction.ordinal() * 2);
                 }
             }
-            return data.derive().with(JOINED, joined).with(MARKERS, markers).with(MIDDLE, ShellPattern.middleFor(pos, shares))
+            return data.derive().with(JOINED, joined).with(MARKERS, markers)
+                    .with(MIDDLE, ShellPattern.middleFor(level, pos, state, shares, lowestCourseOnly))
                     .with(GLOW, glow).build();
         }
 
