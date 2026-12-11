@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:gold_tier_upgrade"
     },
+    "G": {
+      "item": "actualgenerators:circuit_board"
+    },
     "M": {
       "tag": "c:gems/diamond"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

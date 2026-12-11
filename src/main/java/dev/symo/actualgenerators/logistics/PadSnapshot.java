@@ -343,9 +343,14 @@ public record PadSnapshot(CompoundTag tag) {
         return taken;
     }
 
-    private static void giveBack(Player player, ItemStack stack) {
+    /**
+     * Into the player's inventory, or at their feet when it is full. No slot packet of its own:
+     * the player's open window sends what changed on its next broadcast, and a player with no
+     * connection (a gametest's) would otherwise throw.
+     */
+    public static void giveBack(Player player, ItemStack stack) {
         if (!stack.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(stack);
+            player.getInventory().placeItemBackInInventory(stack, false);
         }
     }
 }

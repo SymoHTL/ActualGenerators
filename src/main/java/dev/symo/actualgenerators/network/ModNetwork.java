@@ -25,5 +25,7 @@ public final class ModNetwork {
         registrar.playToServer(ImportPadConfigPayload.TYPE, ImportPadConfigPayload.STREAM_CODEC, ImportPadConfigPayload::handle);
         registrar.playToServer(ApplyPadConfigPayload.TYPE, ApplyPadConfigPayload.STREAM_CODEC, ApplyPadConfigPayload::handle);
         registrar.playToClient(ClipboardPayload.TYPE, ClipboardPayload.STREAM_CODEC, ClipboardPayload::handle);
+        registrar.playToServer(SetChannelNamePayload.TYPE, SetChannelNamePayload.STREAM_CODEC, SetChannelNamePayload::handle);
+        registrar.playToClient(ChannelNamesPayload.TYPE, ChannelNamesPayload.STREAM_CODEC, ChannelNamesPayload::handle);
     }
 }

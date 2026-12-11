@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -345,7 +346,7 @@ public final class ElectricBlastFurnaceTests {
     /**
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void theElectricBlastFurnaceIsTheOneControllerThatTakesUpgrades(GameTestHelper helper) {
+    public static void onlyTheElectricControllersTakeUpgrades(GameTestHelper helper) {
         BlockPos spot = new BlockPos(8, 1, 8);
         int controllers = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
@@ -356,16 +357,17 @@ public final class ElectricBlastFurnaceTests {
             if (!(helper.getBlockEntity(spot) instanceof MultiblockControllerBlockEntity controller)) {
                 throw new GameTestAssertException(entry.getId() + " has no controller block entity");
             }
-            boolean furnace = controller instanceof ElectricBlastFurnaceBlockEntity;
+            boolean electric = controller instanceof ElectricBlastFurnaceBlockEntity
+                    || controller instanceof ChemicalPlantBlockEntity;
             for (UpgradeType type : UpgradeType.all()) {
-                helper.assertTrue(controller.acceptsUpgrade(type) == furnace, entry.getId() + (furnace
-                        ? " takes every upgrade" : " refuses upgrades, only the Electric Blast Furnace takes them")
-                        + ": " + type);
+                helper.assertTrue(controller.acceptsUpgrade(type) == electric, entry.getId() + (electric
+                        ? " takes every upgrade" : " refuses upgrades, only the Electric Blast Furnace and the "
+                        + "chemical plants take them") + ": " + type);
             }
             helper.assertTrue(!controller.acceptsTier(), entry.getId() + " takes no tier");
             controllers++;
         }
-        helper.assertTrue(controllers >= 5, "every controller was looked at, " + controllers);
+        helper.assertTrue(controllers >= 7, "every controller was looked at, " + controllers);
         helper.setBlock(spot, Blocks.AIR);
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);

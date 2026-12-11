@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "actualgenerators:netherite_fluid_input_hatch"
+    },
+    {
+      "tag": "c:nether_stars"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:ultimate_fluid_input_hatch"
+  }
+}

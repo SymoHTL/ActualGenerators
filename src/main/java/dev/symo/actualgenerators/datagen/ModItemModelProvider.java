@@ -26,6 +26,7 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.GOLD_TIER_UPGRADE.get());
         basicItem(ModItems.DIAMOND_TIER_UPGRADE.get());
         basicItem(ModItems.NETHERITE_TIER_UPGRADE.get());
+        basicItem(ModItems.ULTIMATE_TIER_UPGRADE.get());
         basicItem(ModItems.MACHINE_FRAME.get());
         basicItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.COAL_DUST.get());
@@ -33,6 +34,9 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.CALCITE_BLEND.get());
         basicItem(ModItems.STEEL_INGOT.get());
         basicItem(ModItems.SILICON.get());
+        basicItem(ModItems.POLYMER.get());
+        basicItem(ModItems.LITHIUM_CARBONATE.get());
+        basicItem(ModItems.CIRCUIT_BOARD.get());
         basicItem(ModItems.CONSTANTAN_INGOT.get());
         basicItem(ModItems.MAGNET.get());
         basicItem(ModItems.HAMMER.get());
@@ -58,5 +62,13 @@ public class ModItemModelProvider extends ItemModelProvider {
                 .customLoader(DynamicFluidContainerModelBuilder::begin)
                 .fluid(ModFluids.CORIUM.get())
                 .end();
+        // The chemicals are water in their own colour: the tint is the fluid's, through the bucket's colour handler.
+        for (ModFluids.Chemical chemical : ModFluids.CHEMICALS) {
+            withExistingParent(chemical.name() + "_bucket", ResourceLocation.fromNamespaceAndPath("neoforge", "item/bucket"))
+                    .customLoader(DynamicFluidContainerModelBuilder::begin)
+                    .fluid(chemical.source().get())
+                    .applyTint(true)
+                    .end();
+        }
     }
 }

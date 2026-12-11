@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
+import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
 import dev.symo.actualgenerators.menu.ElectricBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
@@ -72,6 +73,15 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<ElectricBlastFurnaceMenu>> ELECTRIC_BLAST_FURNACE =
             MENUS.register("electric_blast_furnace", () -> IMenuTypeExtension.create(ElectricBlastFurnaceMenu::new));
+
+    /** One window for both: the type says which machine it is. */
+    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> REFINERY =
+            MENUS.register("refinery", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.REFINERY.get(), id, inventory, data)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> CHEMICAL_REACTOR =
+            MENUS.register("chemical_reactor", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.CHEMICAL_REACTOR.get(), id, inventory, data)));
 
     public static final DeferredHolder<MenuType<?>, MenuType<EnergyInjectorMenu>> ENERGY_INJECTOR =
             MENUS.register("energy_injector",

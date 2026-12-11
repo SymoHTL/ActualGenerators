@@ -2,7 +2,9 @@ package dev.symo.actualgenerators.registry;
 
 import java.util.stream.Stream;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
@@ -97,6 +99,12 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ElectricBlastFurnaceBlockEntity>>
             ELECTRIC_BLAST_FURNACE = registerMachine(
                     "electric_blast_furnace", ElectricBlastFurnaceBlockEntity::new, ModBlocks.ELECTRIC_BLAST_FURNACE);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RefineryBlockEntity>>
+            REFINERY = registerMachine("refinery", RefineryBlockEntity::new, ModBlocks.REFINERY);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChemicalReactorBlockEntity>>
+            CHEMICAL_REACTOR = registerMachine("chemical_reactor", ChemicalReactorBlockEntity::new, ModBlocks.CHEMICAL_REACTOR);
 
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>

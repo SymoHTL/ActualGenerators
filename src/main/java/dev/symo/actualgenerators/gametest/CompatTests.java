@@ -76,7 +76,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
-import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.netherite;
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.onTheFloor;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.send;
 import static dev.symo.actualgenerators.gametest.LinkPortTests.ITEMS;
@@ -573,8 +573,8 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, "ae2:interface", Direction.SOUTH))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(40)
@@ -613,8 +613,8 @@ public final class CompatTests {
                 })
                 .thenIdle(80)
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(60)
@@ -648,8 +648,8 @@ public final class CompatTests {
                 .thenExecute(() -> place(helper, BESIDE_NEAR, "refinedstorage:1k_storage_block", Direction.SOUTH))
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(60)
@@ -672,8 +672,8 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, "refinedstorage:interface", Direction.SOUTH))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(40)
@@ -813,8 +813,8 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, id, Direction.SOUTH))
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(30)
@@ -832,7 +832,7 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
-    /** A netherite pad on a real deep slot: twenty ticks are twenty sends of 512, so all of it is across. */
+    /** A top-tier pad on a real deep slot: twenty ticks are four sends of 2,048, so all of it is across. */
     private static void aDeepSlotGives(GameTestHelper helper, String id, int count) {
         DeepSlots bin = behindAPad(helper, NEAR, new DeepSlots(1, 1_000_000, false));
         helper.startSequence()
@@ -840,8 +840,8 @@ public final class CompatTests {
                 .thenIdle(5)
                 .thenExecute(() -> {
                     fill(helper, SOURCE, Items.COBBLESTONE, count);
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(20)
@@ -858,8 +858,8 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, id, Direction.SOUTH))
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    netherite(helper, SOURCE_PORT);
-                    netherite(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(20)

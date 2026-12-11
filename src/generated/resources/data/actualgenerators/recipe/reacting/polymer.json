@@ -1,0 +1,15 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "c:ethylene"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:polymer"
+    }
+  ]
+}

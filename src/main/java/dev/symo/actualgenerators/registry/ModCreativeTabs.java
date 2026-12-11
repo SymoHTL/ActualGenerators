@@ -35,6 +35,14 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ELECTRIC_BLAST_FURNACE.get());
                         output.accept(ModItems.COPPER_HEATING_COIL.get());
                         output.accept(ModItems.CONSTANTAN_HEATING_COIL.get());
+                        output.accept(ModItems.REFINERY.get());
+                        output.accept(ModItems.DISTILLATION_TRAY.get());
+                        output.accept(ModItems.CHEMICAL_REACTOR.get());
+                        output.accept(ModItems.REACTOR_GLASS.get());
+                        output.accept(ModItems.ETHANOL_BUCKET.get());
+                        output.accept(ModItems.ETHYLENE_BUCKET.get());
+                        output.accept(ModItems.THERMAL_BRINE_BUCKET.get());
+                        output.accept(ModItems.THERMAL_SLUDGE_BUCKET.get());
                         output.accept(ModItems.TESLA_ARRAY.get());
                         output.accept(ModItems.MACHINE_CASING.get());
                         output.accept(ModItems.POLYMER_DECKING.get());
@@ -58,6 +66,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CALCITE_BLEND.get());
                         output.accept(ModItems.STEEL_INGOT.get());
                         output.accept(ModItems.SILICON.get());
+                        output.accept(ModItems.POLYMER.get());
+                        output.accept(ModItems.LITHIUM_CARBONATE.get());
+                        output.accept(ModItems.CIRCUIT_BOARD.get());
                         output.accept(ModItems.CONSTANTAN_INGOT.get());
                         output.accept(ModItems.MAGNET.get());
                         output.accept(ModItems.HAMMER.get());
@@ -81,6 +92,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.GOLD_TIER_UPGRADE.get());
                         output.accept(ModItems.DIAMOND_TIER_UPGRADE.get());
                         output.accept(ModItems.NETHERITE_TIER_UPGRADE.get());
+                        output.accept(ModItems.ULTIMATE_TIER_UPGRADE.get());
                     })
                     .build());
 

@@ -105,6 +105,17 @@ Block of Salt.
 
 <RecipesFor id="actualgenerators:salt" />
 
+## What they are for
+
+- **Lead**: two blocks of it in the [Surge Bank](energy-storage.md).
+- **Nickel**: with copper into constantan, the hotter heating coil of the
+  [Electric Blast Furnace](electric-blast-furnace.md).
+- **Silver**: the Link Range Upgrade of a pad.
+- **Tungsten**: the netherite [tier](tiers.md) upgrade, and a block of it in the Tesla Array's
+  controller.
+- **Aluminium**: the Tesla Array's Capacitance Cages.
+- **Salt**: the Corrosion Cell.
+
 ## Other mods and packs
 
 Everything here is under the common tags (`c:ores/lead`, `c:raw_materials/lead`,

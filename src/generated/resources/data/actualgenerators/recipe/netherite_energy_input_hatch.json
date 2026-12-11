@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:diamond_energy_input_hatch"
     },
+    "G": {
+      "item": "actualgenerators:lithium_carbonate"
+    },
     "M": {
       "tag": "c:ingots/netherite"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

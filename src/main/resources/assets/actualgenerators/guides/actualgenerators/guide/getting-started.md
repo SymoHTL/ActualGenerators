@@ -13,13 +13,15 @@ Everything routes through one part: the **Machine Frame**. Iron, copper and a li
 
 <RecipeFor id="actualgenerators:machine_frame" />
 
-A machine is a frame plus the two things that say what it does. That is the whole recipe
-scheme: rebalancing a tier of machines means editing one recipe, not nine.
+A machine is a frame plus the things that say what it does: two for the first machines, and for
+the later ones what a furnace or a plant makes (a lead block, Polymer, a Circuit Board). The frame
+is the part every machine shares, so the cost of a whole tier moves with one recipe.
 
 ## A first generator
 
 The **Corrosion Cell** is the early one. It eats copper and gives FE while the copper turns green;
-it needs nothing but the copper.
+it needs nothing but the copper. The salt it is built with comes from [Rock Salt](ores.md), which
+any pickaxe takes.
 
 <RecipeFor id="actualgenerators:corrosion_cell" />
 
@@ -32,6 +34,10 @@ Nothing in this mod is a cable. Energy, items and fluids all travel through [Log
 flat pads stuck onto a face, put on a named network with the Linking Tool. A working link is two
 pads, one Energy Injector, and two clicks in the pad window. The pages under Logic Ports walk
 through it, and the Linking Tool draws the whole network in the world while you hold it.
+
+The pads, the injector and the tool are made with **Circuit Boards** from the
+[Chemical Reactor](refinery-and-reactor.md). Until then, a machine set to push on a face hands its
+energy to the block beside it (see [the machine chassis](machines.md)).
 
 ## What to read next
 

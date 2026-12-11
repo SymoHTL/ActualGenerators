@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:gold_fluid_input_hatch"
     },
+    "G": {
+      "item": "actualgenerators:polymer"
+    },
     "M": {
       "tag": "c:gems/diamond"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

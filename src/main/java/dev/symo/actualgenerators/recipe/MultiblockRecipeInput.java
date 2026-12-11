@@ -65,11 +65,16 @@ public record MultiblockRecipeInput(List<ItemStack> items, List<FluidStack> flui
      * that both accept the same item count it twice; no recipe of ours asks that.
      */
     public int coverage(BlastSmeltingRecipe recipe) {
+        return coverage(recipe.ingredients(), recipe.fluidIngredients());
+    }
+
+    /** The same over any recipe's two lists: the blast furnaces', the Refinery's and the Reactor's. */
+    public int coverage(List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluidIngredients) {
         int times = Integer.MAX_VALUE;
-        for (SizedIngredient ingredient : recipe.ingredients()) {
+        for (SizedIngredient ingredient : ingredients) {
             times = Math.min(times, count(ingredient) / Math.max(1, ingredient.count()));
         }
-        for (SizedFluidIngredient ingredient : recipe.fluidIngredients()) {
+        for (SizedFluidIngredient ingredient : fluidIngredients) {
             times = Math.min(times, amount(ingredient) / Math.max(1, ingredient.amount()));
         }
         return times == Integer.MAX_VALUE ? 0 : times;

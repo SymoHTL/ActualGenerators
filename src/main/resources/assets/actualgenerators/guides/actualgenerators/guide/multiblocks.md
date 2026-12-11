@@ -37,6 +37,12 @@ item_ids:
   - actualgenerators:netherite_energy_output_hatch
   - actualgenerators:netherite_fluid_input_hatch
   - actualgenerators:netherite_fluid_output_hatch
+  - actualgenerators:ultimate_item_input_hatch
+  - actualgenerators:ultimate_item_output_hatch
+  - actualgenerators:ultimate_energy_input_hatch
+  - actualgenerators:ultimate_energy_output_hatch
+  - actualgenerators:ultimate_fluid_input_hatch
+  - actualgenerators:ultimate_fluid_output_hatch
   - actualgenerators:annihilation_furnace
   - actualgenerators:polymer_decking
   - actualgenerators:tesla_coil
@@ -154,15 +160,18 @@ open on every face and moves nothing itself. An item input hatch on IN beside a 
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
 old block back; hold one and every spot it may go is framed green.
 
-Hatches come in grades. An **Iron**, **Gold**, **Diamond** or **Netherite** hatch is the same
-door with more behind it: an energy hatch lends the structure's buffer FE (a netherite one eight
-billion, and every energy hatch in the wall adds its share), an item hatch has more slots that
-hold more each (four of a stack on a plain one, twelve of 1,024 on netherite), a fluid hatch a
-bigger tank (eight buckets on a plain one, 1,024 on netherite). A structure that makes more in
+Hatches come in grades. An **Iron**, **Gold**, **Diamond**, **Netherite** or **Ultimate** hatch
+is the same door with more behind it: an energy hatch lends the structure's buffer FE (a netherite
+one eight billion, an ultimate one sixty-five billion, and every energy hatch in the wall adds its
+share), an item hatch has more slots that hold more each (four of a stack on a plain one, twelve
+of 1,024 on netherite, twelve of 2,048 on ultimate), a fluid hatch a bigger tank (eight buckets on
+a plain one, 1,024 on netherite, 4,096 on ultimate). A structure that makes more in
 a tick than it can hold wants graded energy hatches, and the biggest Tesla Array in a storm
 makes tens of millions.
 Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
-tiers climb. What the buffer holds is the controller's and stays: take a graded hatch out, or take
+tiers climb; the ultimate one is the netherite hatch and a Nether Star. From gold up, an energy
+hatch's grade also takes a Lithium Carbonate and a fluid hatch's a Polymer; item hatches take
+the metal alone. What the buffer holds is the controller's and stays: take a graded hatch out, or take
 the whole structure down to rebuild it, and nothing is lost, the buffer only refuses more until
 it has been spent down.
 
@@ -178,10 +187,10 @@ it has been spent down.
   Click either for its slots; an output hatch's only give, an input hatch's take and give.
 - **Energy Input Hatch** and **Energy Output Hatch**: the controller's FE buffer. A generator
   takes only output hatches; each hands out up to the controller's rate, so more hatches drain a
-  big box faster. Input hatches are for the electric machines to come. Click one and its window
-  shows the buffer.
-- **Fluid Input Hatch** and **Fluid Output Hatch**: a tank of their own: the tap's corium lands
-  in its output hatches, the array's water is poured into its input hatches, with a bucket on
+  big box faster. Input hatches feed the electric ones: the Electric Blast Furnace, the Refinery
+  and the Chemical Reactor. Click one and its window shows the buffer.
+- **Fluid Input Hatch** and **Fluid Output Hatch**: a tank of their own: the tap's brine lands
+  in its output hatches, the Refinery and the Chemical Reactor take and give through them, the array's water is poured into its input hatches, with a bucket on
   the hatch or on the tank in its window.
 - **Redstone Hatch**: a signal in, or a reading out. Click it for its own window, six rows:
   - **Control**: a signal reaching the hatch counts as a signal at the controller, for its
@@ -230,7 +239,8 @@ box: **Corium**, one bucket per floor block, is full heat, and lava is a poor se
 forty percent. The floor's heat is the average over it, so a 5×7×5 wants nine buckets on its
 nine floor blocks; one bucket in the middle spreads, but only the source block counts.
 
-Corium comes out of a [Geothermal Fissure Tap](generators.md) as it works. You never have to open
+Corium comes out of a [Chemical Reactor](refinery-and-reactor.md), made from the brine a
+Geothermal Fissure Tap brings up. You never have to open
 the box: a bucket of corium or lava used on the controller goes on to the floor, and an empty
 bucket used on it takes one back. Corium placed on the floor stays; it does not cool.
 

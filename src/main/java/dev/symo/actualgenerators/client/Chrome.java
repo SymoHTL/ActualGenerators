@@ -14,6 +14,10 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -122,6 +126,29 @@ final class Chrome {
         graphics.drawString(font, text, left + box.x(), top + box.y(), colour, false);
     }
 
+    /**
+     * A line of the pad window, in the form that fits its box, at its alignment, in its tone.
+     * The form is picked by the font that draws it; should a language the test never measured
+     * still overflow, the run is cut at the box rather than drawn past it. Returns where the run
+     * starts on screen, for the picture a line with a lead draws before its text.
+     */
+    static int drawLine(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line) {
+        Component text = line.fit(font::width);
+        int width = font.width(text);
+        FormattedCharSequence run;
+        if (width > line.room()) {
+            run = Language.getInstance().getVisualOrder(FormattedText.composite(
+                    font.substrByWidth(text, line.room() - font.width(PadWindowText.CUT)),
+                    FormattedText.of(PadWindowText.CUT)));
+            width = line.room();
+        } else {
+            run = text.getVisualOrderText();
+        }
+        int x = left + line.x(width);
+        graphics.drawString(font, run, x + line.lead(), top + line.box().y(), line.tone().colour, line.tone().shadow);
+        return x;
+    }
+
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {
         return mouseX >= left + box.x() && mouseX < left + box.x() + box.width()
                 && mouseY >= top + box.y() && mouseY < top + box.y() + box.height();
@@ -153,8 +180,9 @@ final class Chrome {
         return 0xFF000000 | DyeColor.byId(channel).getTextureDiffuseColor();
     }
 
+    /** A channel's dye, in the pad window's own words, so every language we ship names all sixteen. */
     static Component channelName(int channel) {
-        return Component.translatable("color.minecraft." + DyeColor.byId(channel).getName());
+        return PadWindowText.colourName(channel);
     }
 
     /** A network's colour as the manager hands it down (RGB), made opaque for drawing. */

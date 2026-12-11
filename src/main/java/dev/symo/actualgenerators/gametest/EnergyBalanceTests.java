@@ -1,7 +1,14 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModFluids;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -1135,7 +1142,7 @@ public final class EnergyBalanceTests {
                     : new ItemStack(ModItems.upgradeItem(type).get(), max));
         }
         machine.tierSlot().setStackInSlot(0, everything && machine.acceptsTier()
-                ? ModItems.NETHERITE_TIER_UPGRADE.toStack()
+                ? ModItems.ULTIMATE_TIER_UPGRADE.toStack()
                 : ItemStack.EMPTY);
     }
 
@@ -1276,6 +1283,70 @@ public final class EnergyBalanceTests {
                 .thenSucceed();
     }
 
+    /**
+     * The Refinery at its smallest, ethanol out of sugar and water: bare, then with every upgrade
+     * it takes. Its energy input hatch in the back wall pulls from a store behind it for the
+     * third reading.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void refineryRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "refinery", ChemicalRecipe.Kind.REFINING, ChemicalPlantBlockEntity.MIN_STOP);
+    }
+
+    /** The same at its largest stop, a lot of 225. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void refineryLargestRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "refinery_largest", ChemicalRecipe.Kind.REFINING, ChemicalPlantBlockEntity.MAX_STOP);
+    }
+
+    /** The Chemical Reactor at its smallest, Polymer out of ethylene, a lot of one. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void chemicalReactorRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "chemical_reactor", ChemicalRecipe.Kind.REACTING, ChemicalPlantBlockEntity.MIN_STOP);
+    }
+
+    /** The same at its largest stop, a lot of 125. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void chemicalReactorLargestRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "reactor_largest", ChemicalRecipe.Kind.REACTING, ChemicalPlantBlockEntity.MAX_STOP);
+    }
+
+    private static void chemicalPlantRow(GameTestHelper helper, String name, ChemicalRecipe.Kind kind, int stop) {
+        Rig rig = chemicalPlant(helper, CORNER, kind, stop);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, MultiblockRigs.plantSide(kind, stop));
+        Supplier<ChemicalPlantBlockEntity> plant = () -> at(helper, controller, ChemicalPlantBlockEntity.class);
+        Outlet outlet = pastHatch(helper, MultiblockRigs.PlantHatches.of(CORNER, kind, stop).power(), Direction.SOUTH);
+        ChemicalRecipe recipe = plantRecipe(helper, kind);
+        measure(helper, helper.startSequence().thenExecute(rig.surround()),
+                name, WINDOW, plant, rig.place(), rig.upkeep(),
+                rate -> {
+                    ChemicalPlantBlockEntity box = plant.get();
+                    // The recipe's own ticks, through the plant's one sum.
+                    int ticks = box.ticksForOperation(recipe.ticks());
+                    return "stop " + box.stop() + ", " + (recipe.results().isEmpty()
+                            ? "ethanol, " + perBucket(rate, box.maxBatch() * recipe.fluidResults().get(0).getAmount(), ticks)
+                            : "polymer, " + perItem(rate, box.maxBatch(), ticks));
+                },
+                Expect.SPENDS, outlet)
+                .thenSucceed();
+    }
+
+    /** The recipe a plant's rig runs: the first step of the loop each makes. */
+    private static ChemicalRecipe plantRecipe(GameTestHelper helper, ChemicalRecipe.Kind kind) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
+                kind == ChemicalRecipe.Kind.REFINING ? "refining/ethanol" : "reacting/polymer");
+        return helper.getLevel().getRecipeManager().byKey(id)
+                .map(holder -> (ChemicalRecipe) holder.value())
+                .orElseThrow(() -> new IllegalStateException("no recipe " + id));
+    }
+
+    /** Throughput and price per bucket, for a machine whose product is a fluid. */
+    private static String perBucket(double perTick, int millibuckets, int ticksPerOperation) {
+        double perTickMb = millibuckets / (double) Math.max(1, ticksPerOperation);
+        return String.format(Locale.ROOT, "%,d mB in %d ticks = %.1f mB/t, %,.0f FE a bucket",
+                millibuckets, ticksPerOperation, perTickMb, Math.abs(perTick) / perTickMb * 1000);
+    }
+
     /** A face with a full slot of energy upgrades behind it has no rate to print. */
     private static String rate(int perTick) {
         return perTick == Integer.MAX_VALUE ? "uncapped" : String.format(Locale.ROOT, "%,d", perTick);
@@ -1332,6 +1403,52 @@ public final class EnergyBalanceTests {
                         }
                     }
                     empty(at(helper, outlet, HatchBlockEntity.class).items());
+                });
+    }
+
+    /**
+     * A chemical plant at a stop from {@code corner}, running the first step of the loop it
+     * makes: the Refinery ethanol out of sugar and water, the Reactor Polymer out of ethylene.
+     * Netherite hatches where {@link MultiblockRigs.PlantHatches} puts them, the inputs kept full
+     * and the outputs emptied, and an energy input hatch in the back wall. Placing puts the
+     * controller and the hatches down fresh.
+     */
+    static Rig chemicalPlant(GameTestHelper helper, BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
+        BlockPos controller = MultiblockRigs.controllerPos(corner, MultiblockRigs.plantSide(kind, stop));
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, kind, stop);
+        boolean refinery = kind == ChemicalRecipe.Kind.REFINING;
+        List<BlockPos> fresh = refinery
+                ? List.of(controller, hatches.itemIn(), hatches.fluidIn(), hatches.fluidOut(), hatches.power())
+                : List.of(controller, hatches.fluidIn(), hatches.itemOut(), hatches.power());
+        return new Rig(() -> at(helper, controller, ChemicalPlantBlockEntity.class), NOTHING,
+                () -> {
+                    for (BlockPos pos : fresh) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    MultiblockRigs.buildPlant(helper, corner, kind, stop, pos -> true);
+                    helper.setBlock(hatches.fluidIn(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                    if (refinery) {
+                        helper.setBlock(hatches.itemIn(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                        helper.setBlock(hatches.fluidOut(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    } else {
+                        helper.setBlock(hatches.itemOut(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    }
+                    helper.setBlock(hatches.power(), ModBlocks.ENERGY_INPUT_HATCH.get());
+                },
+                () -> {
+                    FluidTank in = at(helper, hatches.fluidIn(), HatchBlockEntity.class).tank();
+                    int room = in.getCapacity() - in.getFluidAmount();
+                    if (room > 0) {
+                        in.fill(new FluidStack(refinery ? Fluids.WATER : ModFluids.ETHYLENE.source().get(), room),
+                                IFluidHandler.FluidAction.EXECUTE);
+                    }
+                    if (refinery) {
+                        fill(at(helper, hatches.itemIn(), HatchBlockEntity.class).items(), Items.SUGAR);
+                        FluidTank out = at(helper, hatches.fluidOut(), HatchBlockEntity.class).tank();
+                        out.drain(out.getFluidAmount(), IFluidHandler.FluidAction.EXECUTE);
+                    } else {
+                        empty(at(helper, hatches.itemOut(), HatchBlockEntity.class).items());
+                    }
                 });
     }
 
@@ -1506,7 +1623,7 @@ public final class EnergyBalanceTests {
         spawner.loadWithComponents(tag, registries);
     }
 
-    private static ItemStack book(GameTestHelper helper, ResourceKey<Enchantment> enchantment, int level) {
+    static ItemStack book(GameTestHelper helper, ResourceKey<Enchantment> enchantment, int level) {
         Holder<Enchantment> holder = helper.getLevel().registryAccess()
                 .registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(enchantment);
         ItemStack stack = new ItemStack(Items.ENCHANTED_BOOK);

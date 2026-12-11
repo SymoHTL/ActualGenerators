@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:diamond_fluid_output_hatch"
     },
+    "G": {
+      "item": "actualgenerators:polymer"
+    },
     "M": {
       "tag": "c:ingots/netherite"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

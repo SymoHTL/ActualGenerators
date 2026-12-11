@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:iron_energy_output_hatch"
     },
+    "G": {
+      "item": "actualgenerators:lithium_carbonate"
+    },
     "M": {
       "tag": "c:ingots/gold"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

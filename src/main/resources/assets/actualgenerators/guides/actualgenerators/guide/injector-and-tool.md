@@ -76,6 +76,8 @@ same two clicks as a pad. Every send is paid for out of the injectors on the net
 item, per bucket, and a cut in permille of any FE moved. Every budget is clamped to what the network
 can afford before anything moves, so a network with no injector, or with flat ones, moves nothing.
 
+It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
+
 The injector is the one block in the mod that **auto-pulls energy by default**. The network that
 would carry FE to an injector is the network the injector has to pay for first, so a buffer that
 waited to be pushed into could never fill.

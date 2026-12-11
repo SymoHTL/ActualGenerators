@@ -43,7 +43,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  *
  * <p>What matters: nothing happens without the plate and the cap; a formed tap makes its rating
  * only where there is heat under it and only near the world floor; the pocket goes down by what
- * the tap took; the corium comes out as a by-product into a fluid output hatch's tank, from
+ * the tap took; Thermal Brine comes up with it into a fluid output hatch's tank, from
  * where a bucket on the hatch or on its window takes it; a bigger plate is a bigger bore; and
  * the probe says what is under a chunk before anything is built.
  */
@@ -177,13 +177,13 @@ public final class GeothermalTapTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void aFormedTapDrawsOnItsChunksPocketAndLeavesCoriumBehind(GameTestHelper helper) {
+    public static void aFormedTapDrawsOnItsChunksPocketAndBringsUpBrine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
         ServerPlayer player = LinkPortTests.testPlayer(helper);
-        long perMillibucket = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_CORIUM_MB, 100_000);
+        long perMillibucket = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000);
         long[] storedAtStart = new long[1];
 
         helper.startSequence()
@@ -215,16 +215,19 @@ public final class GeothermalTapTests {
                     helper.assertTrue(made > 0, "a hundred ticks over a pocket made something");
                     long remaining = HeatPockets.get(level).remaining(level, chunk, level.getGameTime());
                     helper.assertTrue(remaining < POCKET, "and the pocket is down by it");
-                    helper.assertTrue(POCKET - remaining <= stored, "never by more than what was made, regrowth aside");
+                    // Not "down by no more than was made": a neighbouring test's tap can stand over the
+                    // same chunk and draw on the same pocket. aTapDrawsNoMoreThanItsBufferHasRoomFor
+                    // checks that on a chunk no rig reaches.
 
                     HatchBlockEntity outlet = hatch(helper, hatch);
                     int had = outlet.tank().getFluidAmount();
-                    helper.assertTrue(outlet.tank().getFluid().getFluid() == ModFluids.CORIUM.get(), "corium came, into the output hatch");
+                    helper.assertTrue(outlet.tank().getFluid().getFluid() == ModFluids.THERMAL_BRINE.source().get(),
+                            "brine came, into the output hatch, not " + outlet.tank().getFluid().getFluid());
                     helper.assertValueEqual((long) had, (perMillibucket - 1 + made) / perMillibucket,
                             "a millibucket for every " + perMillibucket + " FE made, the fee carried over");
                     helper.assertTrue(had >= 1, "at least the one the fee was short of");
                     helper.assertValueEqual(outlet.tank().getCapacity(), HATCH_TANK, "a plain hatch's tank is the plain size");
-                    helper.assertValueEqual(entity.outputTanks().getTankCapacity(0), HATCH_TANK, "which is what the tap has to put corium in");
+                    helper.assertValueEqual(entity.outputTanks().getTankCapacity(0), HATCH_TANK, "which is what the tap has to put brine in");
                     helper.assertValueEqual(entity.energyStorage().capacity(), CAPACITY_PER_PLATE * 25, "twenty-five plates: twenty-five plates' buffer");
 
                     helper.assertTrue(level.getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(tap), Direction.NORTH) == null,
@@ -232,10 +235,10 @@ public final class GeothermalTapTests {
                     IFluidHandler door = level.getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(hatch), Direction.EAST);
                     helper.assertTrue(door != null, "the fluid hatch is the door");
                     helper.assertValueEqual(door.getTankCapacity(0), HATCH_TANK, "and shows its own tank");
-                    helper.assertValueEqual(door.fill(new FluidStack(ModFluids.CORIUM.get(), 1_000), IFluidHandler.FluidAction.EXECUTE),
+                    helper.assertValueEqual(door.fill(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1_000), IFluidHandler.FluidAction.EXECUTE),
                             0, "but nothing goes in through an output hatch's face");
-                    FluidStack drained = door.drain(new FluidStack(ModFluids.CORIUM.get(), 1), IFluidHandler.FluidAction.EXECUTE);
-                    helper.assertValueEqual(drained.getAmount(), 1, "and the corium comes out");
+                    FluidStack drained = door.drain(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1), IFluidHandler.FluidAction.EXECUTE);
+                    helper.assertValueEqual(drained.getAmount(), 1, "and the brine comes out");
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), had - 1, "out of the hatch's tank");
 
                     // An empty bucket that finds less than a bucket's worth falls through to the window.
@@ -273,7 +276,7 @@ public final class GeothermalTapTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void aBucketOnTheHatchesWindowTankOrOnTheHatchTakesCorium(GameTestHelper helper) {
+    public static void aBucketOnTheHatchesWindowTankOrOnTheHatchTakesBrine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
@@ -290,7 +293,7 @@ public final class GeothermalTapTests {
                     // Two and a half buckets in the hatch, as if the tap had run for an hour.
                     helper.assertTrue(tap(helper, tap).isFormed(), "the tap stands");
                     HatchBlockEntity outlet = hatch(helper, hatch);
-                    outlet.tank().fill(new FluidStack(ModFluids.CORIUM.get(), 2_500), IFluidHandler.FluidAction.EXECUTE);
+                    outlet.tank().fill(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 2_500), IFluidHandler.FluidAction.EXECUTE);
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), 2_500, "the hatch holds what it was given");
                 })
                 .thenExecuteAfter(5, () -> {
@@ -306,8 +309,8 @@ public final class GeothermalTapTests {
                     helper.assertTrue(menu.hasTank(), "with the tank in it");
                     menu.setCarried(new ItemStack(Items.BUCKET));
                     helper.assertTrue(menu.clickMenuButton(player, MachineMenu.BUTTON_TANK), "the tank takes the click");
-                    helper.assertTrue(menu.getCarried().is(ModItems.CORIUM_BUCKET.get()),
-                            "and the cursor holds a corium bucket, not " + menu.getCarried());
+                    helper.assertTrue(menu.getCarried().is(ModItems.THERMAL_BRINE_BUCKET.get()),
+                            "and the cursor holds a brine bucket, not " + menu.getCarried());
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), had - 1_000, "a bucket's worth left the tank");
                     // The mock player has no connection to hand the cursor back over, so empty it first.
                     menu.setCarried(ItemStack.EMPTY);
@@ -316,7 +319,7 @@ public final class GeothermalTapTests {
                     // The block: a bucket on the hatch, before any window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
                     LinkPortTests.rightClick(helper, player, hatch, false);
-                    helper.assertTrue(player.getMainHandItem().is(ModItems.CORIUM_BUCKET.get()),
+                    helper.assertTrue(player.getMainHandItem().is(ModItems.THERMAL_BRINE_BUCKET.get()),
                             "a bucket on the hatch comes back full, not " + player.getMainHandItem());
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), had - 2_000, "and another bucket's worth is gone");
 
@@ -328,6 +331,23 @@ public final class GeothermalTapTests {
                     player.closeContainer();
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = ARENA)
+    public static void aTapDrawsNoMoreThanItsBufferHasRoomFor(GameTestHelper helper) {
+        // Far from every test structure, so no tap shares it: a chunk's pocket is one store for every tap over it.
+        ServerLevel level = helper.getLevel();
+        HeatPockets pockets = HeatPockets.get(level);
+        long now = level.getGameTime();
+        ChunkPos chunk = new ChunkPos(100_020, 100_000);
+        pockets.set(chunk, 1_000_000, 1_000_000, now);
+        helper.assertValueEqual(GeothermalTapBlockEntity.drawFor(pockets, level, List.of(chunk), 7_500, 1_000_000, now), 7_500L,
+                "with room, a tick draws the rating");
+        helper.assertValueEqual(GeothermalTapBlockEntity.drawFor(pockets, level, List.of(chunk), 7_500, 1_000, now), 1_000L,
+                "a buffer with room for a thousand draws a thousand");
+        helper.assertValueEqual(pockets.remaining(level, chunk, now), 1_000_000L - 7_500 - 1_000,
+                "and the pocket is down by what was stored, no more");
+        helper.succeed();
     }
 
     @GameTest(template = ARENA)

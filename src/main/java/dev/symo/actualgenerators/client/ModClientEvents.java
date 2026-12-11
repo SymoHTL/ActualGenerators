@@ -1,6 +1,12 @@
 package dev.symo.actualgenerators.client;
 
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.level.ItemLike;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +38,8 @@ public final class ModClientEvents {
         event.register(ModMenus.ANNIHILATION_FURNACE.get(), AnnihilationFurnaceScreen::new);
         event.register(ModMenus.CRUDE_BLAST_FURNACE.get(), CrudeBlastFurnaceScreen::new);
         event.register(ModMenus.ELECTRIC_BLAST_FURNACE.get(), ElectricBlastFurnaceScreen::new);
+        event.register(ModMenus.REFINERY.get(), ChemicalPlantScreen::new);
+        event.register(ModMenus.CHEMICAL_REACTOR.get(), ChemicalPlantScreen::new);
         event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
         event.register(ModMenus.SURGE_BANK.get(), SurgeBankScreen::new);
@@ -44,7 +52,7 @@ public final class ModClientEvents {
         event.register(ModMenus.NETWORK_OVERVIEW.get(), NetworkOverviewScreen::new);
     }
 
-    /** Corium's look: its own still and flowing sprites, untinted. */
+    /** Corium's look: its own still and flowing sprites, untinted. The chemicals: water's, tinted. */
     @SubscribeEvent
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
         event.registerFluidType(new IClientFluidTypeExtensions() {
@@ -63,6 +71,54 @@ public final class ModClientEvents {
                 return FLOW;
             }
         }, ModFluids.CORIUM_TYPE.get());
+        for (ModFluids.Chemical chemical : ModFluids.CHEMICALS) {
+            event.registerFluidType(new IClientFluidTypeExtensions() {
+                @Override
+                public ResourceLocation getStillTexture() {
+                    return WATER_STILL;
+                }
+
+                @Override
+                public ResourceLocation getFlowingTexture() {
+                    return WATER_FLOW;
+                }
+
+                @Override
+                public ResourceLocation getOverlayTexture() {
+                    return WATER_OVERLAY;
+                }
+
+                @Override
+                public int getTintColor() {
+                    return chemical.colour();
+                }
+            }, chemical.type().get());
+        }
+    }
+
+    /**
+     * The four chemicals are the game's water in their own colour (the rule for a piece the game
+     * already has), so they are drawn see-through as water is.
+     */
+    private static final ResourceLocation WATER_STILL = ResourceLocation.withDefaultNamespace("block/water_still");
+    private static final ResourceLocation WATER_FLOW = ResourceLocation.withDefaultNamespace("block/water_flow");
+    private static final ResourceLocation WATER_OVERLAY = ResourceLocation.withDefaultNamespace("block/water_overlay");
+
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            for (ModFluids.Chemical chemical : ModFluids.CHEMICALS) {
+                ItemBlockRenderTypes.setRenderLayer(chemical.source().get(), RenderType.translucent());
+                ItemBlockRenderTypes.setRenderLayer(chemical.flowing().get(), RenderType.translucent());
+            }
+        });
+    }
+
+    /** A chemical's bucket shows its fluid in the fluid's colour. */
+    @SubscribeEvent
+    public static void onItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register(new DynamicFluidContainerModel.Colors(),
+                ModFluids.CHEMICALS.stream().map(chemical -> chemical.source().get().getBucket()).toArray(ItemLike[]::new));
     }
 
     @SubscribeEvent

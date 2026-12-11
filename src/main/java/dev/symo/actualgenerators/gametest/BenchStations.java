@@ -30,7 +30,9 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -90,10 +92,10 @@ public final class BenchStations {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Where the gate builds: far from every test of the suite, a station's slot apart. */
-    private static final int FAR_Z = 100_000;
-    private static final int FAR_STEP = 256;
+    static final int FAR_Z = 100_000;
+    static final int FAR_STEP = 256;
     /** Chunks kept loaded round a station while it is proved, in blocks. */
-    private static final int MARGIN = 16;
+    static final int MARGIN = 16;
     /** The first block of anything that stands ON the ground rather than in its top layer. */
     private static final BlockPos CORNER = new BlockPos(2, 2, 2);
 
@@ -113,6 +115,8 @@ public final class BenchStations {
                 new Furnace(),
                 new BlastFurnace(),
                 new ElectricFurnace(),
+                new ChemicalPlant(ChemicalRecipe.Kind.REFINING),
+                new ChemicalPlant(ChemicalRecipe.Kind.REACTING),
                 new Tap(),
                 new Array(),
                 new MachineHall(),
@@ -1134,6 +1138,72 @@ public final class BenchStations {
             }
             if (furnace.stop() != ElectricBlastFurnaceBlockEntity.MAX_STOP) {
                 return "its stop is " + furnace.stop() + ", the largest is " + ElectricBlastFurnaceBlockEntity.MAX_STOP;
+            }
+            String clipped = meter.clipped();
+            if (clipped != null) {
+                return clipped;
+            }
+            return meter.perTick() < 0 ? null : "it spent no power";
+        }
+    }
+
+    /**
+     * A chemical plant at its largest stop with every upgrade in, its inputs kept full and its
+     * outputs emptied every tick, its buffer held at half: the Refinery making ethanol in lots of
+     * 2,025, the Reactor Polymer in lots of 1,125.
+     */
+    private static final class ChemicalPlant extends Station {
+        private final EnergyBalanceTests.Meter meter = new EnergyBalanceTests.Meter();
+        private final ChemicalRecipe.Kind kind;
+        private @Nullable EnergyBalanceTests.Rig rig;
+
+        ChemicalPlant(ChemicalRecipe.Kind kind) {
+            super(kind == ChemicalRecipe.Kind.REFINING ? "refinery" : "chemical_reactor",
+                    kind == ChemicalRecipe.Kind.REFINING ? "refining" : "reacting");
+            this.kind = kind;
+        }
+
+        @Override
+        public Vec3i claim() {
+            int across = MultiblockRigs.plantSide(kind, ChemicalPlantBlockEntity.MAX_STOP);
+            return new Vec3i(across + 4, MultiblockRigs.plantTall(kind, ChemicalPlantBlockEntity.MAX_STOP) + 2, across + 4);
+        }
+
+        @Override
+        void raise(GameTestHelper helper) {
+            rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, ChemicalPlantBlockEntity.MAX_STOP);
+            rig.surround().run();
+            EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+        }
+
+        private ChemicalPlantBlockEntity plant() {
+            return (ChemicalPlantBlockEntity) java.util.Objects.requireNonNull(rig).machine().get();
+        }
+
+        @Override
+        void opened() {
+            meter.reset();
+        }
+
+        @Override
+        void tick() {
+            EnergyBalanceTests.run(plant(), java.util.Objects.requireNonNull(rig).upkeep(), meter);
+        }
+
+        @Override
+        String report() {
+            return String.format(Locale.ROOT, "%,.0f FE/t, a lot of %d, busy %d %%",
+                    -meter.perTick(), plant().maxBatch(), meter.dutyPercent());
+        }
+
+        @Override
+        @Nullable String fault() {
+            ChemicalPlantBlockEntity plant = plant();
+            if (!plant.isFormed()) {
+                return "the plant is not formed";
+            }
+            if (plant.stop() != ChemicalPlantBlockEntity.MAX_STOP) {
+                return "its stop is " + plant.stop() + ", the largest is " + ChemicalPlantBlockEntity.MAX_STOP;
             }
             String clipped = meter.clipped();
             if (clipped != null) {

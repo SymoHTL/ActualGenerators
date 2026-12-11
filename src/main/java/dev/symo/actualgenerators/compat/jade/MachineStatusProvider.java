@@ -6,7 +6,9 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -59,6 +61,9 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     private static final String KEY_HEAT = "Heat";
     /** The Electric Blast Furnace's heat: its worst coil, the number that decides what it can make. */
     private static final String KEY_COIL_HEAT = "CoilHeat";
+    /** What a chemical plant's running lot is for, by registry id, and whether that id is a fluid's. */
+    private static final String KEY_MAKING = "Making";
+    private static final String KEY_MAKING_FLUID = "MakingFluid";
 
     // Read off the GUI sheet rather than picked: the arrow's copper and the ramp bar's violet, with
     // the next shade down the same palette ramp as the gradient. A tooltip that recoloured what the
@@ -118,6 +123,10 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
                 if (controller instanceof ElectricBlastFurnaceBlockEntity furnace) {
                     data.putInt(KEY_COIL_HEAT, furnace.heat());
                 }
+                if (controller instanceof ChemicalPlantBlockEntity plant && plant.making() != null) {
+                    data.putString(KEY_MAKING, plant.making().toString());
+                    data.putBoolean(KEY_MAKING_FLUID, plant.makingFluid());
+                }
                 if (controller instanceof AnnihilationFurnaceBlockEntity furnace) {
                     data.putInt(KEY_EFFICIENCY, (furnace.efficiencyPermille() + 5) / 10);
                     data.putInt(KEY_HEAT, (furnace.heatPermille() + 5) / 10);
@@ -161,6 +170,16 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         }
         if (data.contains(KEY_COIL_HEAT)) {
             tooltip.add(Component.translatable("jade.actualgenerators.coil_heat", data.getInt(KEY_COIL_HEAT)));
+        }
+        if (data.contains(KEY_MAKING)) {
+            // The window's own line: a lot of 225 refines one thing, and which is not on the block.
+            ResourceLocation id = ResourceLocation.tryParse(data.getString(KEY_MAKING));
+            if (id != null) {
+                Component name = data.getBoolean(KEY_MAKING_FLUID)
+                        ? BuiltInRegistries.FLUID.get(id).getFluidType().getDescription()
+                        : BuiltInRegistries.ITEM.get(id).getDescription();
+                tooltip.add(Component.translatable("gui.actualgenerators.chemical.making", name));
+            }
         }
         if (data.contains(KEY_EFFICIENCY)) {
             int efficiency = data.getInt(KEY_EFFICIENCY);

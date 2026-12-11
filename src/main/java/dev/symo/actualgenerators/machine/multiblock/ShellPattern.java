@@ -6,6 +6,8 @@ import com.google.gson.JsonParseException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Arrays;
 
@@ -54,6 +56,18 @@ public final class ShellPattern {
             }
         }
         return 0;
+    }
+
+    /**
+     * The middle tile of a block whose details belong to the lowest of its courses only: the
+     * plain tile wherever the same block stands two below, since its courses come every second
+     * one (the Distillation Tray); on the lowest course, {@link #middleFor(BlockPos, int[])}.
+     */
+    public static int middleFor(BlockGetter level, BlockPos pos, BlockState state, int[] shares, boolean lowestCourseOnly) {
+        if (lowestCourseOnly && level.getBlockState(pos.below(2)).is(state.getBlock())) {
+            return 0;
+        }
+        return middleFor(pos, shares);
     }
 
     /**
