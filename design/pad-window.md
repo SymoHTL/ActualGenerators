@@ -58,3 +58,8 @@ pads' earlier picks (labels, the card, export and import) are `design/pad-config
    crouch-use), and a crouch-use on a pad says where they go. The tier stays the pad's.
 10. **The rate line is per tick, with no "="**: "0.4 items/t (4/10t)", "256 mB/t", "2,048 FE/t".
     No per-second figure anywhere in the window.
+11. **The filter window has a Reset tab** (2026-12-12, his question "do we have a reset button in
+    the filter UI?"; there was none, only crafting a set filter alone). Built as the pad window's
+    Reset, the pattern the mod already has: one tab in a bay on the window's right edge, the
+    first click arms it for three seconds, the second takes every entry off. The filter stays in
+    the hand, blank, and stacks with blanks again.

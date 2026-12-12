@@ -208,6 +208,10 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 - *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
   hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
   `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
+- *A server-config key whose meaning or unit changes after 0.1.0 gets a new name*: none. An
+  existing toml keeps every value it can read, so the old number is read with the new meaning
+  (`maxRangeUpgrades` 4, 2026-12-12, `knowledge/stale-server-config.md`). A build check against
+  a checked-in list of keys with their meaning would be the gate.
 - *A compat rig breaks a block whose mod ticks it after its chunk is gone* (Ender IO's
   capacitor bank; `CompatTests.OUTLIVES_ITS_CHUNK`, `nothingOutlivesItsBatch`): none; the
   crash it avoids is a race in the other mod and showed in one run of four

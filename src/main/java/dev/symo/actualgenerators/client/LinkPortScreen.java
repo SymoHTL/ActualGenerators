@@ -138,14 +138,6 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             ".###...",
             ".##....",
             ".#....."};
-    private static final String[] RESET_GLYPH = {
-            "..###.#",
-            ".#...##",
-            "#...###",
-            "#......",
-            "#.....#",
-            ".#...#.",
-            "..###.."};
     private static final String[] CHECK_GLYPH = {
             "....#",
             "...#.",
@@ -209,8 +201,6 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     private static final int NA_INK = 0xFFA8A8A8;
     private static final int UNPICKED_ICON = 0xFF9A9A9A;
     private static final int PENCIL_INK = 0xFFA0A0A0;
-    /** How long the Reset tab stays armed for its second click. */
-    private static final long RESET_ARMED_MILLIS = 3000;
     /** The chosen palette cell stands this much taller than the rest, down into the band. */
     private static final int SELECTED_DROP = 3;
 
@@ -410,22 +400,11 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         bayTab(graphics, LinkPortMenu.IMPORT_TAB, IMPORT_GLYPH, 0, mouseX, mouseY);
         boolean paused = menu.paused();
         bayTab(graphics, LinkPortMenu.PAUSE_TAB, paused ? PLAY_GLYPH : PAUSE_GLYPH, paused ? Chrome.WARN : 0, mouseX, mouseY);
-        bayTab(graphics, LinkPortMenu.RESET_TAB, RESET_GLYPH, resetArmed() ? Chrome.WARN : 0, mouseX, mouseY);
+        bayTab(graphics, LinkPortMenu.RESET_TAB, Chrome.RESET_GLYPH, resetArmed() ? Chrome.WARN : 0, mouseX, mouseY);
     }
 
-    /** One tab of the bay: a small panel hanging off the window's right edge with a glyph in the middle, lit when {@code fill} is not zero. */
     private void bayTab(GuiGraphics graphics, MachineLayout.Box tab, String[] glyph, int fill, int mouseX, int mouseY) {
-        int x = leftPos + tab.x() - 4;
-        int y = topPos + tab.y();
-        Chrome.panel(graphics, x, y, tab.width() + 4, tab.height());
-        if (fill != 0) {
-            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, fill);
-        }
-        Chrome.glyph(graphics, glyph, leftPos + tab.x() + (tab.width() - 7) / 2, y + (tab.height() - 7) / 2,
-                fill != 0 ? Chrome.inkFor(fill) : Chrome.INK_DARK);
-        if (over(mouseX, mouseY, tab)) {
-            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, Chrome.HOVER);
-        }
+        Chrome.bayTab(graphics, leftPos, topPos, tab, glyph, fill, over(mouseX, mouseY, tab));
     }
 
     private boolean resetArmed() {
@@ -1235,7 +1214,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
                 resetArmedUntil = 0;
                 press(LinkPortMenu.BUTTON_RESET);
             } else {
-                resetArmedUntil = Util.getMillis() + RESET_ARMED_MILLIS;
+                resetArmedUntil = Util.getMillis() + Chrome.RESET_ARMED_MILLIS;
             }
             return true;
         }

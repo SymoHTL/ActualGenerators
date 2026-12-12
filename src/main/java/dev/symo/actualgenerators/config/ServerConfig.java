@@ -861,6 +861,15 @@ public final class ServerConfig {
 
     public static void invalidate() {
         cachedTuning = null;
+        generation++;
+    }
+
+    /** Counts the loads and reloads of this config; a value worked out from it is kept with the count it was worked out at. */
+    private static volatile int generation;
+
+    /** Which load of the config is in force: a cached answer stamped with an older one is stale. Never negative. */
+    public static int generation() {
+        return generation & Integer.MAX_VALUE;
     }
 
     private static MachineTuning read() {

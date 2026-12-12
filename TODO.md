@@ -231,6 +231,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
   window on another channel's filter, close it, and that filter is the one copied. On a pad with
   no filter: "This pad holds no set filter". Hold three blanks: one set filter comes off into
   the inventory, two blanks stay in hand.
+- The filter window's Reset tab (built 2026-12-12): open a set filter; the arrow tab hangs off
+  the window's right edge, JEI's list stays clear of it. One click turns it red ("Reset: armed");
+  wait three seconds and it goes back. Two clicks: the list reads "No entries: anything passes", and the
+  filter in hand stacks with a blank one. On an entry's page the tab is not drawn.
 - JEI onto the pad window's filter slot (built 2026-12-11, C6): with a Filter in the open slot,
   drag cobblestone out of JEI onto it; the slot lights up as a target while dragging, and the
   filter's window afterwards lists cobblestone once (a second drop adds nothing). On the fluids

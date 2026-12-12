@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
@@ -109,6 +110,13 @@ public class PortFace {
     private int networkColour;
     /** How far the network's injectors let its pads reach, as of the manager's last word. */
     private LinkReach networkReach = LinkReach.NONE;
+    /**
+     * {@link #inReach()} as last worked out, and the {@link ServerConfig#generation()} it was
+     * worked out at (-1: not since the network's home, centre or reach changed). A pass asks it of
+     * every pad once for every sender, and it changes only with those three or the config.
+     */
+    private boolean inReachAnswer;
+    private int inReachWorkedOutAt = -1;
     /**
      * What each channel carries as far as this pad knows: what a player set before the pad was on
      * any network, or a copy of the last network's kinds after it left one. The first network the
@@ -768,6 +776,7 @@ public class PortFace {
             networkReach = LinkReach.NONE;
             setSignalOut(0);
         }
+        inReachWorkedOutAt = -1;
         host.setChanged();
         host.syncToClients();
     }
@@ -783,6 +792,7 @@ public class PortFace {
         networkHome = home;
         networkCenter = center;
         networkReach = reach;
+        inReachWorkedOutAt = -1;
         host.setChanged();
         host.syncToClients();
     }
@@ -859,7 +869,12 @@ public class PortFace {
         if (networkId == null || networkHome == null || level == null) {
             return false;
         }
-        return networkReach.reaches(level.dimension(), Vec3.atCenterOf(hostPos()), networkHome, networkCenter);
+        int generation = ServerConfig.generation();
+        if (inReachWorkedOutAt != generation) {
+            inReachAnswer = networkReach.reaches(level.dimension(), Vec3.atCenterOf(hostPos()), networkHome, networkCenter);
+            inReachWorkedOutAt = generation;
+        }
+        return inReachAnswer;
     }
 
     /** What the upgrade slots will take: a tier in the tier slot, and nothing in the two retired ones. */
@@ -942,6 +957,7 @@ public class PortFace {
         networkCenter = new Vec3(tag.getDouble(KEY_NETWORK_X), tag.getDouble(KEY_NETWORK_Y), tag.getDouble(KEY_NETWORK_Z));
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         networkReach = new LinkReach(tag.getInt(KEY_NETWORK_REACH), tag.getBoolean(KEY_NETWORK_UNBOUND));
+        inReachWorkedOutAt = -1;
         byte[] masks = tag.getByteArray(KEY_KIND_MASKS);
         byte[] legacy = tag.getByteArray(KEY_KINDS);
         for (int channel = 0; channel < CHANNELS; channel++) {

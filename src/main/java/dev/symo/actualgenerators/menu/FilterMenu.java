@@ -34,6 +34,8 @@ import java.util.List;
  * is locked so the window cannot be left pointing at whatever landed there next.
  */
 public class FilterMenu extends AbstractContainerMenu {
+    /** Takes every entry off at once; the list page's bay tab, armed by its first click. */
+    public static final int BUTTON_RESET = 1;
     /** Per entry, five buttons. The id carries the entry's index. */
     public static final int BUTTON_ENTRY_BASE = 8;
     public static final int ENTRY_BUTTONS = 5;
@@ -60,6 +62,8 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box ADD_ITEM_BUTTON = new MachineLayout.Box("add item", 8, 18, 79, 14);
     public static final MachineLayout.Box ADD_TAG_BUTTON = new MachineLayout.Box("add tag", 89, 18, 79, 14);
     public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 168, ROW_Y, 4, ROWS * ROW_HEIGHT);
+    /** The pad window's Reset tab, the same in the same place: in the bay off the right edge, the list page only. */
+    public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 6, MachineLayout.BAY_WIDTH, 22);
 
     private static final int SLOT = 18;
     private static final int PLAYER_INVENTORY_X = 8;
@@ -134,6 +138,7 @@ public class FilterMenu extends AbstractContainerMenu {
         boxes.add(TITLE);
         boxes.addAll(top);
         boxes.add(SCROLLBAR);
+        boxes.add(RESET_TAB);
         for (int row = 0; row < ROWS; row++) {
             boxes.add(rowIcon(row));
             boxes.add(rowLabel(row));
@@ -211,10 +216,20 @@ public class FilterMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int id) {
         ItemStack filter = filter();
-        if (filter.isEmpty() || id < BUTTON_ENTRY_BASE) {
+        if (filter.isEmpty()) {
             return false;
         }
         FilterContents contents = contents();
+        if (id == BUTTON_RESET) {
+            if (contents.size() == 0) {
+                return false;
+            }
+            FilterItem.setContents(filter, FilterContents.EMPTY);
+            return true;
+        }
+        if (id < BUTTON_ENTRY_BASE) {
+            return false;
+        }
         int index = (id - BUTTON_ENTRY_BASE) / ENTRY_BUTTONS;
         int which = (id - BUTTON_ENTRY_BASE) % ENTRY_BUTTONS;
         FilterContents.Entry entry = contents.entry(index);

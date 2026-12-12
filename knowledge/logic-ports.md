@@ -153,6 +153,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     data box or the tag rows, Back and Remove). Never a second screen: `FilterEntryScreen` was
     built and thrown out. Rows: `rowIcon/rowLabel/rowMarks/rowRemove`, buttons `entryButton(index,
     which)` with the ABSOLUTE index (the scroll offset is the screen's), `MAX_ENTRIES` 64. The
+    list page's bay has one tab, **Reset** (`FilterMenu.RESET_TAB`, `BUTTON_RESET`; Symo,
+    2026-12-12: "do we have a reset button in the filter UI?"): armed by the first click for
+    three seconds and sent by the second, the pad window's gesture (`Chrome.bayTab`,
+    `RESET_GLYPH`, `RESET_ARMED_MILLIS` are shared), it takes every entry off and leaves the
+    filter as crafted, so it stacks with blanks again; JEI keeps the bay clear. Gate
+    `FilterTests.theResetTabTakesEveryEntryOffAndLeavesTheFilterAsCrafted`. The
     entry slot is drawn by the client and is not a menu slot: a click reads `menu.getCarried()`
     (left the item, right the fluid inside it) and sends `SetFilterPayload`; JEI drops through
     `FilterGhostHandler` onto the Add button, a row's picture or the entry slot
@@ -420,7 +426,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`,
       `aNetworkTakesOnlyOneUnboundCard`, `rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
       `breakingAnInjectorDropsItsReachAndTheNetworkLosesIt`, and the reach line of
-      `aNetworkComesBackFromItsSaveAsItWas`.
+      `aNetworkComesBackFromItsSaveAsItWas`. A pad works out whether it is in reach ONCE and
+      keeps the answer (`PortFace.inReach`, asked by every mover for every pad on every pass)
+      until something it is worked out from changes: `setNetworkInfo` (the reach and the centre
+      arrive together, on a refit and on every join and leave), `setNetworkId`, `load`, and a
+      config reload (`ServerConfig.generation`, since `baseRange` and `maxRangeUpgrades` are
+      config). Gate `aPadsReachFollowsTheInjectorAndTheCentreTheMomentEitherMoves` (a far pad on
+      the FIELD template out, in with one upgrade, out without it, in when a corner pad leaves,
+      out when it joins again; red with the invalidation in `setNetworkInfo` taken out).
     - **A held tool shows the network in the world** (`LinkOverlayRenderer`,
       `RenderLevelStageEvent.AFTER_TRANSLUCENT_BLOCKS`, see-through line render type in
       `ModRenderTypes`): a box round every loaded pad AND injector through walls, its network

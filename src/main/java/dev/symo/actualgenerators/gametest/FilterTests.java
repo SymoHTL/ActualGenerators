@@ -221,6 +221,31 @@ public final class FilterTests {
         helper.succeed();
     }
 
+    /**
+     * The Reset tab in the list page's bay takes every entry off at once, pressed through the menu
+     * as the window presses it (Symo, 2026-12-12: "do we have a reset button in the filter UI?"),
+     * and leaves the filter as the crafting table makes it, so the two stack again. An empty filter
+     * has nothing to reset.
+     */
+    @GameTest(template = EMPTY)
+    public static void theResetTabTakesEveryEntryOffAndLeavesTheFilterAsCrafted(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ItemStack filter = ModItems.FILTER.toStack();
+        FilterItem.setContents(filter, FilterContents.EMPTY
+                .add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)))
+                .add(FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1000)))
+                .add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)).withBlacklist(true)));
+        player.getInventory().setItem(0, filter);
+        FilterMenu menu = new FilterMenu(1, player.getInventory(), 0);
+
+        helper.assertTrue(menu.clickMenuButton(player, FilterMenu.BUTTON_RESET), "Reset is a button");
+        helper.assertValueEqual(menu.contents().size(), 0, "every entry is off");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(menu.filter(), ModItems.FILTER.toStack()),
+                "and the filter is the one the crafting table makes, so the two stack");
+        helper.assertTrue(!menu.clickMenuButton(player, FilterMenu.BUTTON_RESET), "an empty filter has nothing to reset");
+        helper.succeed();
+    }
+
     /** The five buttons of a row, by absolute index, through the menu as the window presses them. */
     @GameTest(template = EMPTY)
     public static void theWindowsButtonsFlipAnEntrysSwitchesAndRemoveIt(GameTestHelper helper) {

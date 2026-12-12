@@ -67,6 +67,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 new PadFilterGhostHandler());
         bay(registration, dev.symo.actualgenerators.client.MachineScreen.class);
         bay(registration, dev.symo.actualgenerators.client.LinkPortScreen.class);
+        bay(registration, dev.symo.actualgenerators.client.FilterScreen.class);
     }
 
     private static <T extends AbstractContainerScreen<?>> void bay(

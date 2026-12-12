@@ -854,8 +854,10 @@ public final class MachineFrameworkTests {
         // The filter item's window and the tool's picker are windows too.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         FilterMenu filter = new FilterMenu(1, player.getInventory(), 0);
-        assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_tag_entry", FilterMenu.tagEntryChrome(), filter.slots,
