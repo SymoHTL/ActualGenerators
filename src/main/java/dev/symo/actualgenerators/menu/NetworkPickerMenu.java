@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
@@ -45,6 +46,11 @@ import java.util.UUID;
  * packet. A choice is checked against the live record when it arrives, and an owner's action
  * sends a fresh snapshot down rather than opening the window again: a reopened window puts the
  * cursor back in the middle of the screen.
+ *
+ * <p>The network the Linking Tool in the viewer's hands last put a block on comes first in the list
+ * and is the snapshot's {@code remembered}, when the viewer may still use it and the block is not on
+ * it already; the screen frames that row and Enter picks it (Symo's pick 5). Every pick and every
+ * new network is remembered by the tool in hand.
  */
 public class NetworkPickerMenu extends AbstractContainerMenu {
     public static final int BUTTON_LEAVE = 0;
@@ -154,26 +160,39 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /**
      * Everything the window shows, as of the last time the server looked: the networks the viewer
-     * may use, the one the block is on, whether the viewer owns that one, and who is invited to it.
+     * may use, the one the block is on, whether the viewer owns that one, who is invited to it, and
+     * the one the viewer's Linking Tool remembers, first in {@code choices} when there is one.
      */
     public record Snapshot(List<LinkNetworkManager.Summary> choices,
                            Optional<UUID> current,
                            boolean owns,
-                           List<LinkNetworkManager.Member> members) {
-        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of());
+                           List<LinkNetworkManager.Member> members,
+                           Optional<UUID> remembered) {
+        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of(), Optional.empty());
 
         public static final StreamCodec<ByteBuf, Snapshot> STREAM_CODEC = StreamCodec.composite(
                 LinkNetworkManager.Summary.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::choices,
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Snapshot::current,
                 ByteBufCodecs.BOOL, Snapshot::owns,
                 LinkNetworkManager.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::members,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Snapshot::remembered,
                 Snapshot::new);
 
         static Snapshot of(LinkNetworkManager manager, ServerPlayer player, ServerLevel level, BlockPos pos,
                            @Nullable Direction face) {
             UUID current = currentNetwork(level, pos, face);
-            return new Snapshot(manager.summaries(player), Optional.ofNullable(current),
-                    current != null && manager.isOwner(current, player), manager.members(current));
+            List<LinkNetworkManager.Summary> choices = manager.summaries(player);
+            UUID last = LinkingToolItem.remembered(player);
+            Optional<UUID> remembered = Optional.empty();
+            for (int index = 0; last != null && !last.equals(current) && index < choices.size(); index++) {
+                if (choices.get(index).id().equals(last)) {
+                    choices.addFirst(choices.remove(index));
+                    remembered = Optional.of(last);
+                    break;
+                }
+            }
+            return new Snapshot(choices, Optional.ofNullable(current),
+                    current != null && manager.isOwner(current, player), manager.members(current), remembered);
         }
     }
 
@@ -249,6 +268,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     public @Nullable UUID current() {
         return snapshot.current().orElse(null);
+    }
+
+    /** The network the viewer's Linking Tool remembers, first in {@link #choices()}; null without one. */
+    public @Nullable UUID remembered() {
+        return snapshot.remembered().orElse(null);
     }
 
     public boolean isInjector() {
@@ -356,6 +380,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
                 return false;
             }
             join(manager, level, chosen);
+            LinkingToolItem.remember(player, chosen);
             finish(player);
             return true;
         }
@@ -366,7 +391,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public void create(Player player, String name) {
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
-            join(manager, level, manager.create(name, level.dimension(), player));
+            UUID made = manager.create(name, level.dimension(), player);
+            join(manager, level, made);
+            LinkingToolItem.remember(player, made);
         }
         finish(player);
     }

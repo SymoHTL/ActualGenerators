@@ -41,7 +41,9 @@ import java.util.Set;
  * placed. A pad's ({@link PadSnapshot}) is everything the pad is: links, kinds, filters, upgrades,
  * label and network. Used on a pad, the card asks ({@link dev.symo.actualgenerators.client.PadApplyScreen})
  * whether it means this pad or this pad and every neighbour with a pad on the same face, neighbour
- * to neighbour and never diagonally; {@link #applyPad} is the answer.
+ * to neighbour and never diagonally; {@link #applyPad} is the answer. A card holding a pad in the
+ * OFF hand while a pad is placed is applied to the new pad at once ({@link #applyOnPlacing}, Symo's
+ * pick 6), filters and upgrades out of the inventory as with every apply.
  */
 public class ConfigCardItem extends Item {
     /** How many port blocks one paste may walk out to: a wall of pads, not a whole base. */
@@ -168,6 +170,9 @@ public class ConfigCardItem extends Item {
             }
             if (pad.networkId() == null || manager.canAccess(pad.networkId(), player)) {
                 applied = applied.plus(snapshot.applyTo(pad, player, true));
+                if (applied.locked()) {
+                    break;
+                }
             } else {
                 refused++;
             }
@@ -181,6 +186,27 @@ public class ConfigCardItem extends Item {
                 }
             }
         }
+        player.displayClientMessage(pasted(applied, refused), true);
+    }
+
+    /**
+     * A pad was just placed by {@code player}: a card holding a pad in their off hand is applied to
+     * it, network included, and the action bar says so as a paste does. A card off a network
+     * they may not use puts nothing on it ({@link PadSnapshot#mayBeUsedBy}).
+     */
+    public static void applyOnPlacing(ServerPlayer player, PortFace face) {
+        ItemStack card = player.getOffhandItem();
+        PadSnapshot snapshot = card.getItem() instanceof ConfigCardItem ? card.get(ModDataComponents.PAD_CONFIG.get()) : null;
+        if (snapshot == null) {
+            return;
+        }
+        player.displayClientMessage(pasted(snapshot.applyTo(face, player, true), 0), true);
+    }
+
+    private static MutableComponent pasted(PadSnapshot.Applied applied, int refused) {
+        if (applied.locked()) {
+            return Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED);
+        }
         MutableComponent message = Component.translatable("item.actualgenerators.config_card.pad.pasted", applied.pads());
         if (applied.lacksAnything()) {
             message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.missing",
@@ -189,7 +215,7 @@ public class ConfigCardItem extends Item {
         if (refused > 0) {
             message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.refused", refused));
         }
-        player.displayClientMessage(message, true);
+        return message;
     }
 
     @Override

@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.network.ChannelNamesPayload;
 import dev.symo.actualgenerators.network.ClipboardPayload;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
@@ -16,6 +17,7 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
@@ -565,7 +567,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings. */
+    /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings, or not the player's to use. */
     public void importText(String text) {
         PortFace face = face();
         if (face == null || !mayUse(face, viewer)) {
@@ -576,7 +578,10 @@ public class LinkPortMenu extends AbstractContainerMenu {
             viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.bad"), true);
             return;
         }
-        snapshot.get().applyTo(face, viewer, true);
+        if (snapshot.get().applyTo(face, viewer, true).locked()) {
+            viewer.displayClientMessage(Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED), true);
+            return;
+        }
         viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.done"), true);
         afterChange();
     }
@@ -615,6 +620,34 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     // ------------------------------------------------------------------ slots
+
+    /** The filter slot of the open tab on the open channel, or null on the energy tab, which has none. */
+    public @Nullable Slot openFilterSlot() {
+        int index = PortFace.filterSlot(activeChannel(), activeKind());
+        return index < 0 ? null : slots.get(index);
+    }
+
+    /**
+     * An entry dropped out of JEI onto the open filter slot (Symo's C6, {@code design/pad-window.md}):
+     * it goes on the end of the Filter in the slot, once, and a labelled pad hands the change on as
+     * a drop into the slot does. Nothing for an empty slot, a full list or a player the network is
+     * not shared with.
+     */
+    public void addToOpenFilter(FilterContents.Entry entry) {
+        PortFace face = face();
+        Slot slot = openFilterSlot();
+        if (face == null || slot == null || entry.isEmpty() || !mayUse(face, viewer)
+                || !(slot.getItem().getItem() instanceof FilterItem)) {
+            return;
+        }
+        FilterContents contents = FilterItem.contents(slot.getItem());
+        if (contents.entries().contains(entry) || contents.size() >= FilterContents.MAX_ENTRIES) {
+            return;
+        }
+        ItemStack written = slot.getItem().copy();
+        FilterItem.setContents(written, contents.add(entry));
+        slot.set(written);
+    }
 
     /** The Filter item for one kind on one channel. All sit in the same place; only the open one shows. */
     public class FilterSlot extends BlockSlot {

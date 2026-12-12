@@ -301,7 +301,8 @@ NBT as text to edit with Match or Ignore beside it (Pipez's rule: matching means
 the stack carries what the entry carries and may carry more), IN and EX for
 which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
-Block entries always win. Craft a set filter with a blank one to copy it, alone
+Block entries always win. Crouch-use a filter on a chest or a machine to put
+every item in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
 
 Redstone crosses the network too, and for free: on the fourth tab a sending
@@ -322,8 +323,10 @@ and a pushed lot costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.
 
 A network has a name, a colour and a centre. Clicking an unlinked pad with the
-Linking Tool offers the networks that exist, or a name box for a new one; a
-linked pad opens its own window, whose network line does the same and can leave.
+Linking Tool offers the networks that exist, or a name box for a new one; the
+tool remembers the last network it put a pad on, lists it first, framed, and
+Enter puts the pad on it. A linked pad opens its own window, whose network line
+does the same and can leave.
 An eye on every row of that list opens the network's overview: its channels,
 every pad with its reach and its links, every injector and what it holds.
 A network is its maker's, private until shared: only the owner and the players
@@ -348,8 +351,9 @@ inventory; a red banner counts the pads that went without when you had none to
 give. Taking a label the network knows asks which way round: take its settings,
 or push this pad's onto it. The **config card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
-touching pad on the same face, neighbour to neighbour and never diagonally; used
-at nothing it is blank again. Tabs off the window's right edge **export** the
+touching pad on the same face, neighbour to neighbour and never diagonally; held
+in the off hand it sets up every pad placed with the other; used at nothing it
+is blank again. Settings copied off a network you may not use go on nowhere. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and
@@ -364,6 +368,8 @@ Range is upgraded **per pad**: tiered range upgrades, cross-dimension at the
 top, plus the *unbound card* — unlimited reach inside one dimension, and a
 network tolerates exactly one of them. A tier upgrade in the pad's third slot
 raises what one send carries and lowers how few ticks it waits between sends.
+Each goes in by hand into its slot or by crouch-using it on the pad, and on a
+labelled pad it reaches every pad wearing the label.
 
 Three rules decide how it is built, and all three are about not costing
 anything when nothing is happening:
@@ -490,7 +496,8 @@ mod's own logic — install what you like.
 - **JEI** — a Resonance Crusher page for every crushing recipe, showing the
   frequency the material rings at, a Blast Smelting page for every furnace recipe
   with its heat and time, plus notes on the Flux Crystal, the Linking
-  Tool and the Filter. Ingredients drag out of JEI straight into a Filter.
+  Tool and the Filter. Ingredients drag out of JEI straight into a Filter, or
+  onto the filter slot of a pad's window to put them on the Filter there.
 - **Jade** — machine progress and, for the Crusher, whether it has calibrated
   what it is holding. The energy bar comes from Jade's own reading of the Forge
   Energy capability, which every machine here exposes.

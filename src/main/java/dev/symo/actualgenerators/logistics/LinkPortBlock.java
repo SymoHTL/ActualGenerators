@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.menu.LinkPortMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -35,6 +36,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import java.util.EnumMap;
@@ -160,12 +163,21 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
             return;
         }
         UUID placedBy = placer instanceof Player player ? player.getUUID() : null;
+        List<PortFace> added = new ArrayList<>(1);
         for (Direction direction : Direction.values()) {
             if (hasFace(state, direction) && !port.hasFace(direction)) {
-                port.addFace(direction).setPlacer(placedBy);
+                PortFace face = port.addFace(direction);
+                face.setPlacer(placedBy);
+                added.add(face);
             }
         }
         port.setPowered(port.readPower(level));
+        // A Config Card in the other hand sets the new pad up as it goes on (Symo's pick 6).
+        if (placer instanceof ServerPlayer player) {
+            for (PortFace face : added) {
+                ConfigCardItem.applyOnPlacing(player, face);
+            }
+        }
     }
 
     /**

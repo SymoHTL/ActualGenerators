@@ -312,6 +312,62 @@ public final class LinkPortTests {
     }
 
     /**
+     * The tool remembers the network it last put a pad on, and its picker offers that one first,
+     * for Enter (Symo's pick 5): a pick and a new network are both remembered; a network the holder
+     * may not use, or the one the pad is on already, is not offered first. The screen frames row 0
+     * and Enter presses its pick button, which is what the test presses. Seen red with the list
+     * left in name order (the remembered network was not first), with a new network not remembered,
+     * and with the pad's own network offered too.
+     */
+    @GameTest(template = PLATFORM)
+    public static void theToolRemembersItsLastNetworkAndOffersItFirst(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer player = testPlayer(helper, "remember_tool_user");
+        ServerPlayer stranger = testPlayer(helper, "remember_tool_stranger");
+        UUID first = manager.create("aa Not the tool's", helper.getLevel().dimension(), player);
+        UUID theirs = manager.create("zz Someone else's", helper.getLevel().dimension(), stranger);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINKING_TOOL.toStack());
+
+        rightClick(helper, player, SOURCE_PORT, false);
+        helper.assertTrue(picker(helper, player).remembered() == null, "a new tool remembers nothing");
+        picker(helper, player).create(player, "zz The tool's");
+        UUID made = face(helper, SOURCE_PORT).networkId();
+        helper.assertTrue(made.equals(player.getMainHandItem().get(ModDataComponents.LAST_NETWORK.get())),
+                "the tool remembers the network it made");
+
+        rightClick(helper, player, NEAR_PORT, false);
+        NetworkPickerMenu picker = picker(helper, player);
+        helper.assertValueEqual(picker.remembered(), made, "the next pad's picker knows it");
+        helper.assertValueEqual(picker.choices().getFirst().id(), made,
+                "and lists it first, though by name it comes after " + manager.networkName(first));
+        picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_PICK_BASE);
+        helper.assertValueEqual(face(helper, NEAR_PORT).networkId(), made, "Enter's button puts the pad on it");
+
+        rightClick(helper, player, FAR_PORT, false);
+        pick(helper, player, "aa Not the tool's");
+        helper.assertTrue(first.equals(player.getMainHandItem().get(ModDataComponents.LAST_NETWORK.get())),
+                "a pick is remembered too");
+
+        player.getMainHandItem().set(ModDataComponents.LAST_NETWORK.get(), made);
+        rightClick(helper, player, SOURCE_PORT, false);
+        padWindow(helper, player).clickMenuButton(player, LinkPortMenu.BUTTON_NETWORK_PICK);
+        helper.assertTrue(picker(helper, player).remembered() == null,
+                "the network the pad is on already is not offered first");
+        player.closeContainer();
+
+        player.getMainHandItem().set(ModDataComponents.LAST_NETWORK.get(), theirs);
+        rightClick(helper, player, SOURCE_PORT, false);
+        padWindow(helper, player).clickMenuButton(player, LinkPortMenu.BUTTON_NETWORK_PICK);
+        helper.assertTrue(picker(helper, player).remembered() == null
+                        && picker(helper, player).choices().stream().noneMatch(choice -> choice.id().equals(theirs)),
+                "nor one the holder may not use, a tool handed over by its owner");
+        helper.succeed();
+    }
+
+    /**
      * Wireless is not free, and a network nothing is paying for is not a network.
      *
      * <p>This is the whole reason the Energy Injector exists, so it is checked from the empty side:
@@ -933,7 +989,7 @@ public final class LinkPortTests {
         barrel(helper, SOURCE);
         List<LinkNetworkManager.Summary> theirs = manager.summaries(owner);
         NetworkPickerMenu forged = new NetworkPickerMenu(1, guest.getInventory(), helper.absolutePos(SOURCE_PORT),
-                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of()), false);
+                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty()), false);
         for (int index = 0; index < theirs.size(); index++) {
             if (theirs.get(index).id().equals(mine)) {
                 helper.assertTrue(!forged.clickMenuButton(guest, NetworkPickerMenu.BUTTON_PICK_BASE + index),
@@ -2197,6 +2253,119 @@ public final class LinkPortTests {
         player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE).setBaseValue(0.5);
         ModItems.CONFIG_CARD.get().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(!card.has(ModDataComponents.PAD_CONFIG.get()), "used in the air, the card is blank again");
+        helper.succeed();
+    }
+
+    /**
+     * A card holding a pad in the OFF hand sets a pad up as it is placed (Symo's pick 6): links,
+     * label, network, a filter out of the inventory. Without a card the pad goes on blank, and a
+     * card copied off a network the placer may not use gives the settings and not the network.
+     * Seen red with the call in {@code LinkPortBlock.setPlacedBy} gone, with the card read from the
+     * main hand (where the pads are), and with {@code PadSnapshot.applyTo}'s access check gone (the
+     * stranger's network was joined; no other test went red with it).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aCardInTheOffHandSetsUpAPadAsItIsPlaced(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, FAR);
+        linkAll(helper, SOURCE_PORT);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        UUID network = face(helper, SOURCE_PORT).networkId();
+        items(helper, SOURCE_PORT).setRole(false, true);
+        items(helper, SOURCE_PORT).setKeep(7);
+        face(helper, SOURCE_PORT).setLabel("placed");
+        ItemStack setFilter = ModItems.FILTER.toStack();
+        FilterItem.setContents(setFilter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE))));
+        face(helper, SOURCE_PORT).filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM), setFilter);
+
+        ServerPlayer player = testPlayer(helper, "card_in_off_hand");
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        rightClick(helper, player, SOURCE_PORT, true);
+        helper.assertTrue(card.has(ModDataComponents.PAD_CONFIG.get()), "the rig: the card holds the pad");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+        // Placed a layer up: the platform's floor is at y=1, and a pad is placed into air.
+        helper.setBlock(SOURCE.above(), Blocks.BARREL);
+        placePad(helper, player, SOURCE.above(), Direction.SOUTH);
+        PortFace bare = face(helper, SOURCE_PORT.above());
+        helper.assertTrue(!bare.isLinked() && !bare.link(ITEMS, TransferKind.ITEM).extractEnabled(),
+                "with nothing in the off hand a pad goes on blank");
+
+        player.setItemInHand(InteractionHand.OFF_HAND, card);
+        player.getInventory().setItem(9, ModItems.FILTER.toStack());
+        helper.setBlock(NEAR.above(), Blocks.BARREL);
+        placePad(helper, player, NEAR.above(), Direction.SOUTH);
+        PortFace placed = face(helper, NEAR_PORT.above());
+        helper.assertTrue(network.equals(placed.networkId()), "with the card in the off hand the pad goes onto the card's network");
+        helper.assertTrue(placed.link(ITEMS, TransferKind.ITEM).extractEnabled()
+                && placed.link(ITEMS, TransferKind.ITEM).keepAmount() == 7, "set up like the pad the card was copied off");
+        helper.assertValueEqual(placed.label(), "placed", "wearing its label");
+        helper.assertTrue(FilterItem.contents(placed.filter(ITEMS, TransferKind.ITEM)).equals(FilterItem.contents(setFilter))
+                && player.getInventory().getItem(9).isEmpty(), "and its filter, on the blank out of the inventory");
+
+        ServerPlayer stranger = testPlayer(helper, "card_stranger");
+        UUID theirs = manager(helper).create("Card stranger's", helper.getLevel().dimension(), stranger);
+        manager(helper).join(face(helper, FAR_PORT), theirs);
+        face(helper, FAR_PORT).link(ITEMS, TransferKind.ITEM).setKeep(3);
+        ItemStack theirCard = ModItems.CONFIG_CARD.toStack();
+        theirCard.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, FAR_PORT)));
+        player.setItemInHand(InteractionHand.OFF_HAND, theirCard);
+        helper.setBlock(FAR.above(), Blocks.BARREL);
+        placePad(helper, player, FAR.above(), Direction.SOUTH);
+        PortFace refused = face(helper, FAR_PORT.above());
+        helper.assertTrue(!refused.isLinked(), "a card off a network the placer may not use does not put the pad on it");
+        helper.assertTrue(refused.link(ITEMS, TransferKind.ITEM).keepAmount() == 0 && refused.label().isEmpty(),
+                "nor any of its settings: the pad goes on blank");
+        helper.succeed();
+    }
+
+    /**
+     * Settings off a network the player may not use go on nowhere (Symo, 2026-12-12: "no you cant
+     * steal other players settings if you dont have access to their network"): a card pasted onto
+     * the player's own pads and the same pad's text imported in a window change nothing, and both
+     * go on once the owner invites the player. The off-hand gesture is
+     * {@link #aCardInTheOffHandSetsUpAPadAsItIsPlaced}.
+     */
+    @GameTest(template = PLATFORM)
+    public static void settingsOffANetworkThePlayerMayNotUseGoOnNowhere(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        ServerPlayer stranger = testPlayer(helper, "locked_stranger");
+        UUID theirs = manager(helper).create("Locked stranger's", helper.getLevel().dimension(), stranger);
+        manager(helper).join(face(helper, FAR_PORT), theirs);
+        items(helper, FAR_PORT).setRole(false, true);
+        items(helper, FAR_PORT).setKeep(3);
+        face(helper, FAR_PORT).setLabel("theirs");
+        PadSnapshot snapshot = PadSnapshot.of(face(helper, FAR_PORT));
+
+        ServerPlayer player = testPlayer(helper, "locked_player");
+        player.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.PAD_CONFIG.get(), snapshot);
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        ConfigCardItem.applyPad(player, helper.absolutePos(SOURCE_PORT), Direction.NORTH, true);
+        for (BlockPos pos : List.of(SOURCE_PORT, NEAR_PORT)) {
+            helper.assertTrue(!face(helper, pos).isLinked() && !items(helper, pos).extractEnabled()
+                    && items(helper, pos).keepAmount() == 0 && face(helper, pos).label().isEmpty(),
+                    "a card off a network the player may not use, pasted, changes nothing at " + pos);
+        }
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        rightClick(helper, player, SOURCE_PORT, false);
+        padWindow(helper, player).importText(snapshot.toText());
+        helper.assertTrue(!face(helper, SOURCE_PORT).isLinked() && !items(helper, SOURCE_PORT).extractEnabled()
+                && face(helper, SOURCE_PORT).label().isEmpty(), "nor does its text, imported");
+
+        helper.assertTrue(manager(helper).invite(theirs, stranger, player.getUUID(), player.getGameProfile().getName()),
+                "the rig: the owner invites the player");
+        padWindow(helper, player).importText(snapshot.toText());
+        helper.assertTrue(theirs.equals(face(helper, SOURCE_PORT).networkId()) && items(helper, SOURCE_PORT).keepAmount() == 3,
+                "invited, the same text goes on, network and all");
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        ConfigCardItem.applyPad(player, helper.absolutePos(NEAR_PORT), Direction.NORTH, false);
+        helper.assertValueEqual(face(helper, NEAR_PORT).label(), "theirs", "and so does the card");
         helper.succeed();
     }
 

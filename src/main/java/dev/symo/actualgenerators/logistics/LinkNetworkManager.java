@@ -827,6 +827,26 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * A pad changed by hand outside its window, an upgrade crouch-used onto it: the same
+     * {@link #publish} the window's slots make, so the other pads wearing its label follow, and
+     * what they could not be given said after {@code done} on the action bar, since no window is
+     * open to carry the banner.
+     *
+     * @return {@code done}, with the shortfall after it when there was one
+     */
+    public static Component changedByHand(PortFace face, ServerPlayer player, Component done) {
+        if (face.label().isEmpty()) {
+            return done;
+        }
+        PadSnapshot.Applied applied = get(player.serverLevel().getServer()).publish(face, player);
+        if (applied.missingUpgrades() <= 0) {
+            return done;
+        }
+        return Component.empty().append(done).append(" · ").append(Component.translatable(
+                "gui.actualgenerators.link.label.banner.upgrades", applied.missingUpgrades()).withStyle(ChatFormatting.RED));
+    }
+
+    /**
      * A labelled pad was changed by hand: its settings become the label's, and every other loaded
      * pad on the network wearing the label takes them, filters and upgrades out of the player's
      * inventory. Unloaded ones take them when their chunk comes back ({@link #refresh}). What the

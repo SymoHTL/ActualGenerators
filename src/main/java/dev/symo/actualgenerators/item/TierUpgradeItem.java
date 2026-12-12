@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -10,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -59,17 +61,17 @@ public class TierUpgradeItem extends Item {
         return value == Math.rint(value) ? String.valueOf((long) value) : String.format(Locale.ROOT, "%.1f", value);
     }
 
-    /** Where a tier goes in a block: the handler and the slot in it. */
-    private record TierSlot(IItemHandler handler, int slot) {
+    /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */
+    private record TierSlot(IItemHandler handler, int slot, @Nullable PortFace pad) {
     }
 
     private static @Nullable TierSlot tierSlotAt(Level level, BlockPos pos, Direction clickedFace) {
         if (level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
-            return machine.acceptsTier() ? new TierSlot(machine.tierSlot(), 0) : null;
+            return machine.acceptsTier() ? new TierSlot(machine.tierSlot(), 0, null) : null;
         }
         if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
             PortFace face = port.faceFor(clickedFace);
-            return face == null ? null : new TierSlot(face.upgradeHandler(), PortFace.SLOT_TIER);
+            return face == null ? null : new TierSlot(face.upgradeHandler(), PortFace.SLOT_TIER, face);
         }
         return null;
     }
@@ -93,6 +95,11 @@ public class TierUpgradeItem extends Item {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        // A pad on a network is its players' alone, as its window is.
+        ServerPlayer serverPlayer = player instanceof ServerPlayer server ? server : null;
+        if (target.pad() != null && (serverPlayer == null || !LinkNetworkManager.admits(serverPlayer, target.pad().networkId()))) {
+            return InteractionResult.CONSUME;
+        }
 
         ItemStack held = context.getItemInHand();
         ItemStack fitted = target.handler().getStackInSlot(target.slot());
@@ -114,8 +121,10 @@ public class TierUpgradeItem extends Item {
             player.getInventory().placeItemBackInInventory(old);
         }
         level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
-        player.displayClientMessage(Component.translatable("item.actualgenerators.tier_upgrade.installed",
-                tier.displayName()), true);
+        Component installed = Component.translatable("item.actualgenerators.tier_upgrade.installed", tier.displayName());
+        // A labelled pad hands its new tier on to every pad wearing the label, as the window's slot does.
+        player.displayClientMessage(target.pad() == null || serverPlayer == null ? installed
+                : LinkNetworkManager.changedByHand(target.pad(), serverPlayer, installed), true);
         return InteractionResult.CONSUME;
     }
 

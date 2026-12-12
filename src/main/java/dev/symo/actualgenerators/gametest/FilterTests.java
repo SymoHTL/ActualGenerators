@@ -3,12 +3,17 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.Holder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -20,7 +25,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
@@ -28,12 +36,17 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The Filter item on its own: one list, each entry on the lists it is switched onto and letting
@@ -44,6 +57,7 @@ import java.util.List;
 @PrefixGameTestTemplate(false)
 public final class FilterTests {
     private static final String EMPTY = "empty";
+    private static final String PLATFORM = "platform";
 
     private FilterTests() {
     }
@@ -388,6 +402,147 @@ public final class FilterTests {
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         FilterContents back = FilterContents.CODEC.parse(ops, FilterContents.CODEC.encodeStart(ops, list).getOrThrow()).getOrThrow();
         helper.assertTrue(!back.entry(0).isEmpty() && back.entry(0).tag().equals(nothing.tag()), "and it comes back from a save as it went");
+        helper.succeed();
+    }
+
+    /**
+     * Crouch and use a filter on a chest or a machine: every item in it goes on the list as an
+     * exact entry on both lists, after what was there, each once and none an exact entry already
+     * lets through, until the sixty-fourth (Symo's pick 8, {@code design/pad-window.md}). Through
+     * the gesture, the filter in the hand.
+     *
+     * <p>Seen red (2026-12-11) before the filter had a crouch-use (the list stayed as it was), and with
+     * each of: no check for an entry already there, no stop at the cap, and the clicked face's
+     * capability read instead of the whole block's (the furnace gave its input only).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aFilterUsedOnAChestOrAMachineTakesEveryItemInIt(GameTestHelper helper) {
+        BlockPos chestPos = new BlockPos(1, 1, 1);
+        helper.setBlock(chestPos, Blocks.BARREL);
+        Container chest = (Container) helper.getBlockEntity(chestPos);
+        chest.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        chest.setItem(5, new ItemStack(Items.COBBLESTONE, 3));
+        chest.setItem(9, new ItemStack(Items.IRON_INGOT));
+        chest.setItem(20, new ItemStack(Items.DIRT));
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ItemStack filter = ModItems.FILTER.toStack();
+        FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT))));
+        player.setItemInHand(InteractionHand.MAIN_HAND, filter);
+
+        LinkPortTests.rightClick(helper, player, chestPos, true);
+        FilterContents taken = FilterItem.contents(player.getMainHandItem());
+        helper.assertValueEqual(taken.entries().stream().map(entry -> entry.item().getItem()).toList(),
+                List.of(Items.DIRT, Items.COBBLESTONE, Items.IRON_INGOT),
+                "every item in the chest is on the list once, after what was there");
+        helper.assertTrue(taken.entries().stream().allMatch(entry -> entry.kind() == FilterContents.Kind.EXACT
+                        && entry.receive() && entry.send() && !entry.blacklist()),
+                "each an exact entry on both lists, letting it through");
+        LinkPortTests.rightClick(helper, player, chestPos, true);
+        helper.assertTrue(FilterItem.contents(player.getMainHandItem()).equals(taken), "used again, nothing new goes on");
+
+        FilterContents nearlyFull = FilterContents.EMPTY;
+        for (Item item : BuiltInRegistries.ITEM) {
+            ItemStack other = new ItemStack(item);
+            if (nearlyFull.size() == FilterContents.MAX_ENTRIES - 1) {
+                break;
+            }
+            if (!other.isEmpty() && !other.is(Items.COBBLESTONE) && !other.is(Items.IRON_INGOT) && !other.is(Items.DIRT)) {
+                nearlyFull = nearlyFull.add(FilterContents.Entry.ofItem(other));
+            }
+        }
+        FilterItem.setContents(player.getMainHandItem(), nearlyFull);
+        LinkPortTests.rightClick(helper, player, chestPos, true);
+        helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).size(), FilterContents.MAX_ENTRIES,
+                "a list one short of full takes one more and stops");
+
+        BlockPos crusherPos = new BlockPos(3, 1, 1);
+        helper.setBlock(crusherPos, ModBlocks.RESONANCE_CRUSHER.get());
+        IItemHandler machine = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(crusherPos), null);
+        helper.assertTrue(machine != null && ItemHandlerHelper.insertItem(machine, new ItemStack(Items.CALCITE, 5), false).isEmpty(),
+                "the rig: calcite goes into the crusher");
+        FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY);
+        LinkPortTests.rightClick(helper, player, crusherPos, true);
+        helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).entries().stream()
+                .map(entry -> entry.item().getItem()).toList(), List.of(Items.CALCITE), "a machine's items go on the same way");
+
+        // A furnace shows its top face only the input slot; the filter reads the whole of it.
+        BlockPos furnacePos = new BlockPos(1, 1, 3);
+        helper.setBlock(furnacePos, Blocks.FURNACE);
+        Container furnace = (Container) helper.getBlockEntity(furnacePos);
+        furnace.setItem(0, new ItemStack(Items.RAW_IRON, 4));
+        furnace.setItem(1, new ItemStack(Items.COAL, 2));
+        FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY);
+        LinkPortTests.rightClick(helper, player, furnacePos, true);
+        helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).entries().stream()
+                .map(entry -> entry.item().getItem()).toList(), List.of(Items.RAW_IRON, Items.COAL),
+                "every slot of the block, not only those of the face clicked");
+        helper.succeed();
+    }
+
+    /**
+     * Crouch and use a filter on a tank: every fluid in it goes on the list as an exact fluid
+     * entry after what was there. On a pad, the pad's filter goes on the end of the held one,
+     * never over it: the one under the view the pad's window last showed, else its first set one,
+     * and only for a player who may use the pad (Symo, 2026-12-12: "it should copy the filter from
+     * the pad right? ... also fluids should also get listed/copied"). A stack of filters gives one
+     * off and keeps the rest as they were.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aFilterUsedOnATankOrAPadTakesItsFluidsOrThePadsFilter(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper, "filter_on_a_pad");
+        BlockPos cauldronPos = new BlockPos(3, 1, 3);
+        helper.setBlock(cauldronPos, Blocks.LAVA_CAULDRON);
+        helper.assertTrue(helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(cauldronPos), null) != null,
+                "the rig: a cauldron is a tank");
+        ItemStack filter = ModItems.FILTER.toStack();
+        FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT))));
+        player.setItemInHand(InteractionHand.MAIN_HAND, filter);
+        LinkPortTests.rightClick(helper, player, cauldronPos, true);
+        FilterContents fromTank = FilterItem.contents(player.getMainHandItem());
+        helper.assertTrue(fromTank.size() == 2 && fromTank.entry(1).isFluid() && fromTank.entry(1).fluid().is(Fluids.LAVA)
+                        && fromTank.entry(1).kind() == FilterContents.Kind.EXACT,
+                "a tank's fluid goes on after what was there, as an exact fluid entry");
+        LinkPortTests.rightClick(helper, player, cauldronPos, true);
+        helper.assertTrue(FilterItem.contents(player.getMainHandItem()).equals(fromTank), "used again, nothing new goes on");
+
+        // The barrel at SOURCE wears a pad on its south side (LinkPortTests.barrel).
+        LinkPortTests.barrel(helper, LinkPortTests.SOURCE);
+        PortFace pad = LinkPortTests.face(helper, LinkPortTests.SOURCE_PORT);
+        ItemStack itemFilter = ModItems.FILTER.toStack();
+        FilterItem.setContents(itemFilter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)))
+                .add(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))));
+        pad.filterHandler().setStackInSlot(PortFace.filterSlot(0, TransferKind.ITEM), itemFilter);
+        ItemStack fluidFilter = ModItems.FILTER.toStack();
+        FilterItem.setContents(fluidFilter, FilterContents.EMPTY.add(FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1000))));
+        pad.filterHandler().setStackInSlot(PortFace.filterSlot(2, TransferKind.FLUID), fluidFilter);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
+        LinkPortTests.rightClick(helper, player, LinkPortTests.SOURCE_PORT, true);
+        helper.assertTrue(FilterItem.contents(player.getMainHandItem()).equals(FilterItem.contents(itemFilter)),
+                "a blank one used on a pad becomes a copy of its first filter");
+        pad.rememberView(2, TransferKind.FLUID);
+        FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT))));
+        LinkPortTests.rightClick(helper, player, LinkPortTests.SOURCE_PORT, true);
+        FilterContents appended = FilterItem.contents(player.getMainHandItem());
+        helper.assertTrue(appended.size() == 2 && appended.entry(0).item().is(Items.DIRT) && appended.entry(1).fluid().is(Fluids.WATER),
+                "a set one keeps its list and takes the filter under the view the pad's window last showed on the end");
+
+        ServerPlayer owner = LinkPortTests.testPlayer(helper, "filter_pad_owner");
+        UUID theirs = LinkPortTests.manager(helper).create("Filter pad owner's", helper.getLevel().dimension(), owner);
+        LinkPortTests.manager(helper).join(pad, theirs);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
+        LinkPortTests.rightClick(helper, player, LinkPortTests.SOURCE_PORT, true);
+        helper.assertTrue(!FilterItem.isConfigured(player.getMainHandItem()), "a pad on a network the player may not use gives nothing");
+
+        ItemStack three = ModItems.FILTER.toStack();
+        three.setCount(3);
+        player.setItemInHand(InteractionHand.MAIN_HAND, three);
+        LinkPortTests.rightClick(helper, player, cauldronPos, true);
+        helper.assertTrue(player.getMainHandItem().getCount() == 2 && !FilterItem.isConfigured(player.getMainHandItem()),
+                "a stack of blanks gives one off and stays blank");
+        helper.assertTrue(player.getInventory().items.stream().anyMatch(stack -> stack.getCount() == 1
+                        && FilterItem.contents(stack).entry(0).fluid().is(Fluids.LAVA)),
+                "and the one given off carries the list, in the inventory");
         helper.succeed();
     }
 

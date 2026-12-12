@@ -127,7 +127,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (`PortFace.filterSlot`, forty-eight slots at one spot, only the open tab's shown; energy has
     none). Crafting a set filter with a blank one gives two
     set ones; a set filter alone comes out blank (`FilterCopyRecipe`); a blank carries no component
-    so blanks stack.
+    so blanks stack. Crouch-used on a chest, a tank or a machine (`FilterItem.useOn`, Symo's pick
+    8) it lists every item and fluid in it as an EXACT entry through `FilterContents.withItemsOf`
+    and `withFluidsOf` (each once, none an exact entry already lets through, to the cap), reading
+    the block's capabilities for NO side first: a furnace's top face shows only its input slot.
+    On a pad (2026-12-12, "it should copy the filter from the pad right?") it appends the pad's
+    filter through `withEntriesOf`, never over what is set: `FilterItem.filterOn` takes the one
+    under the pad's remembered view, else the first set one; `admits`-gated like the card's copy.
+    A held stack gives ONE filter off (`split(1)`, `PadSnapshot.giveBack`), the rest untouched.
+    Gametests `FilterTests.aFilterUsedOnAChestOrAMachineTakesEveryItemInIt` and
+    `aFilterUsedOnATankOrAPadTakesItsFluidsOrThePadsFilter`.
   - **A filter is ONE LIST, and each entry carries its own three switches** (`FilterContents.entries`,
     `Entry.receive/send/blacklist`): IN and EX for which of the pad's two jobs it counts in (a
     fresh entry is on both) and Allow or Block. Matching (`allowsItem/allowsFluid`): a Block
@@ -148,7 +157,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     entry slot is drawn by the client and is not a menu slot: a click reads `menu.getCarried()`
     (left the item, right the fluid inside it) and sends `SetFilterPayload`; JEI drops through
     `FilterGhostHandler` onto the Add button, a row's picture or the entry slot
-    (`FilterScreen.acceptPicture`). An entry is an item OR a fluid; the channel's kind decides
+    (`FilterScreen.acceptPicture`). JEI drops onto the PAD window's filter slot too
+    (`PadFilterGhostHandler`, Symo's C6): only while the open slot holds a Filter, the same
+    payload with the index unused, `LinkPortMenu.addToOpenFilter` puts the entry on the end
+    once, refused to a player the network is not shared with, and `slot.set` so the label's
+    pads follow (gate `PadWindowTests.anEntryDroppedOnThePadsFilterSlotGoesOnTheFilterInIt`);
+    on the fluids tab an item holding a fluid lands as the fluid. An entry is an item OR a fluid; the channel's kind decides
     which entries the pad reads. Never "an entry speaks for both kinds".
   - **NBT is per entry, Pipez's way** (`Entry.matchComponents`, the Match/Ignore button on the
     item page): off by default, the item is the item; on, a stack must carry every component the
@@ -266,7 +280,13 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       ARE the schedule.
     - **A network is a named, coloured thing a player makes.** The Linking Tool (`LinkingToolItem`,
       `onItemUseFirst`) on an UNLINKED pad or injector opens `NetworkPickerMenu`: type a name and
-      Create, or pick one from the list. On a linked one it opens the block's own window, whose
+      Create, or pick one from the list. The tool remembers the network it last put a block on
+      (`ModDataComponents.LAST_NETWORK`, written by every pick and every Create through
+      `LinkingToolItem.remember`); `Snapshot.of` moves that one to the top of the list and names
+      it `remembered`, unless the block is on it already or the holder may not use it, the screen
+      frames its row white and Enter picks it while the name box still holds its suggestion (a
+      typed name makes Enter create, as before); gate
+      `LinkPortTests.theToolRemembersItsLastNetworkAndOffersItFirst`. On a linked one it opens the block's own window, whose
       network line (pad: `NETWORK_BUTTON`; injector: `EnergyInjectorMenu.NETWORK_BUTTON`) picks
       (left) or leaves (right). The picker also has a row of sixteen dye cells that paint the
       current network (`LinkNetworkManager.setColour`, default `defaultColour(id)` from the hash);
@@ -341,18 +361,31 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `take`), never minted: what could not be given is counted (`PadSnapshot.Applied`, synced as
       `DATA_MISSING_FILTERS/UPGRADES`) and the label box shows a red banner until clicked
       (Symo: "otherwise show a banner in the title bar that X Ports dont have filters ... this
-      should also apply to all upgrades").
+      should also apply to all upgrades"). A change by hand OUTSIDE the window, an upgrade
+      crouch-used onto the pad (`LinkUpgradeItem`, `TierUpgradeItem`, Symo's pick 9), goes
+      through `LinkNetworkManager.changedByHand`: the same `publish`, the shortfall appended to
+      the action-bar line since no window carries the banner, and `admits` first, as the window
+      asks. Until 2026-12-11 the tier's crouch-use reached only the pad it was used on, and a
+      guest could swap a tier into a private network's pad. Gametest
+      `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
     - **One snapshot for the label, the card and the clipboard** (`PadSnapshot`, a `CompoundTag`:
       Label, Network, KindMasks, Channels as `PortChannel.save()`, Filters as encoded
       `FilterContents` per slot, Upgrades as saved stacks per slot). `applyTo` resets every link
       (`PortChannel.reset`, quiet), loads, then `sanitize`s (every number clamped as the arrows
       clamp; off the clipboard any number is anyone's), rewrites filters and upgrades, sets the
-      label, joins the network when asked and allowed, and `changed()`s once. The config card
+      label, joins the network when asked, and `changed()`s once. FIRST it asks
+      `mayBeUsedBy(source)`: a snapshot naming an existing network the source may not use writes
+      NOTHING and returns `Applied.LOCKED` (Symo, 2026-12-12: "no you cant steal other players
+      settings if you dont have access to their network"); the card's paste, the off hand and
+      Import all go through it and say `PadSnapshot.LOCKED_MESSAGE`. Gates
+      `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere` and the off-hand test. The config card
       holds it as `ModDataComponents.PAD_CONFIG` (crouch-use on a pad copies, `onItemUseFirst`,
       admits-gated); a plain use with one on the card asks on the client (`PadApplyScreen`, vanilla
       widgets) and `ApplyPadConfigPayload` → `ConfigCardItem.applyPad` does this pad, or a BFS over
       the six neighbours of port blocks that have a pad on the SAME FACE (Symo: "only the same
-      face direction is good"), cap 256, refused networks counted; use at nothing (`use`,
+      face direction is good"), cap 256, refused networks counted; a card in the OFF hand is
+      applied to every pad `LinkPortBlock.setPlacedBy` adds (`ConfigCardItem.applyOnPlacing`,
+      pick 6; gate `LinkPortTests.aCardInTheOffHandSetsUpAPadAsItIsPlaced`); use at nothing (`use`,
       `getPlayerPOVHitResult` MISS) blanks the card (Symo: "clearable when clicked in the air").
       Export/Import are a BAY off the window's right edge, Mekanism's way (`EXPORT_TAB`/
       `IMPORT_TAB`, `BAY_WIDTH` 24, in `chrome()`, the layout test's width is `WIDTH + BAY_WIDTH`):

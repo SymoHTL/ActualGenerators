@@ -44,6 +44,12 @@ click. A block with no pad on that side ends the walk there. Pads on networks th
 are skipped and counted. Filters and upgrades come out of your inventory as with labels; the card
 puts the pads on the copied pad's network when you may use it.
 
+Hold the card in your **off hand** while you place pads and every pad you place is set up from it as
+it goes on, filters and upgrades out of your inventory the same way.
+
+A card copied off a network you may not use sets up nothing, not even without the network; the same
+goes for imported text.
+
 Use the card at nothing (at the sky) to blank it.
 
 <RecipeFor id="actualgenerators:config_card" />

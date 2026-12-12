@@ -1,12 +1,20 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,17 +22,24 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * A filter: two rows that pass and two rows that never do, on an item a pad holds.
  *
  * <p>Use it to open it. A left click with something on the cursor writes that item into a slot, a
- * right click writes the fluid inside it, an empty hand clears the slot. Craft a set one with a
- * blank one to copy it onto both; craft a set one on its own to blank it.
+ * right click writes the fluid inside it, an empty hand clears the slot. Crouch and use it on a
+ * chest, a tank or a machine to put every item and fluid in it on the list, or on a pad to put the
+ * pad's filter on the end of it. Craft a set one with a blank one to copy it onto both; craft a set
+ * one on its own to blank it.
  */
 public class FilterItem extends Item {
 
@@ -69,6 +84,118 @@ public class FilterItem extends Item {
                     buffer -> buffer.writeVarInt(slot));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    /**
+     * Crouch and use on a chest, a tank or a machine: every item and every fluid in it goes on
+     * the list as an exact entry, each once and none the list already lets through by an exact
+     * entry, up to {@link FilterContents#MAX_ENTRIES} (Symo's pick 8, {@code design/pad-window.md}).
+     * The block is read through its item and fluid capabilities, the whole of it where it has one
+     * for no side. On a pad, the pad's filter goes on the end ({@link #filterOn}), for a player who
+     * may use the pad (Symo, 2026-12-12: "it should copy the filter from the pad right? ... also
+     * fluids should also get listed/copied"). The list grows and is never written over; held as a
+     * stack, one filter comes off it with the list and the rest stay as they were.
+     */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        if (player == null || !player.isSecondaryUseActive()) {
+            return InteractionResult.PASS;
+        }
+        ItemStack held = context.getItemInHand();
+        FilterContents before = contents(held);
+        FilterContents after;
+        boolean empty;
+        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
+            PortFace face = port.faceFor(context.getClickedFace());
+            if (face == null) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, face.networkId())) {
+                return InteractionResult.CONSUME;
+            }
+            ItemStack onPad = filterOn(face);
+            empty = onPad.isEmpty();
+            after = before.withEntriesOf(contents(onPad));
+        } else {
+            IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
+            if (items == null) {
+                items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, context.getClickedFace());
+            }
+            IFluidHandler fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, null);
+            if (fluids == null) {
+                fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, context.getClickedFace());
+            }
+            if (items == null && fluids == null) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            List<ItemStack> inside = new ArrayList<>();
+            for (int slot = 0; items != null && slot < items.getSlots(); slot++) {
+                ItemStack stack = items.getStackInSlot(slot);
+                if (!stack.isEmpty()) {
+                    inside.add(stack);
+                }
+            }
+            List<FluidStack> tanks = new ArrayList<>();
+            for (int tank = 0; fluids != null && tank < fluids.getTanks(); tank++) {
+                FluidStack fluid = fluids.getFluidInTank(tank);
+                if (!fluid.isEmpty()) {
+                    tanks.add(fluid);
+                }
+            }
+            empty = inside.isEmpty() && tanks.isEmpty();
+            after = before.withItemsOf(inside).withFluidsOf(tanks);
+        }
+
+        int added = after.size() - before.size();
+        if (added > 0) {
+            if (held.getCount() > 1) {
+                ItemStack one = held.split(1);
+                setContents(one, after);
+                PadSnapshot.giveBack(player, one);
+            } else {
+                setContents(held, after);
+            }
+        }
+        Component said;
+        if (added > 0) {
+            said = Component.translatable("item.actualgenerators.filter.took", added, after.size(), FilterContents.MAX_ENTRIES);
+            level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6F, 1.4F);
+        } else if (empty) {
+            said = Component.translatable(level.getBlockEntity(pos) instanceof LinkPortBlockEntity
+                    ? "item.actualgenerators.filter.pad_has_none"
+                    : "item.actualgenerators.filter.took_nothing").withStyle(ChatFormatting.RED);
+        } else if (after.size() >= FilterContents.MAX_ENTRIES) {
+            said = Component.translatable("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES).withStyle(ChatFormatting.RED);
+        } else {
+            said = Component.translatable("item.actualgenerators.filter.has_all");
+        }
+        player.displayClientMessage(said, true);
+        return InteractionResult.CONSUME;
+    }
+
+    /**
+     * The filter a crouch-used filter reads off a pad: the one under the channel and kind the
+     * pad's window last showed, else the pad's first set one in channel order, else nothing.
+     */
+    private static ItemStack filterOn(PortFace face) {
+        if (face.lastChannel() >= 0 && face.lastKind() != null && isConfigured(face.filter(face.lastChannel(), face.lastKind()))) {
+            return face.filter(face.lastChannel(), face.lastKind());
+        }
+        for (int slot = 0; slot < face.filterHandler().getSlots(); slot++) {
+            if (isConfigured(face.filterHandler().getStackInSlot(slot))) {
+                return face.filterHandler().getStackInSlot(slot);
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     @Override

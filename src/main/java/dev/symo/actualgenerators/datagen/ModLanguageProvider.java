@@ -144,7 +144,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.FILTER.get(), "Filter");
         add("item.actualgenerators.filter.blank", "Blank: anything passes");
         add("item.actualgenerators.filter.summary", "Receiving: %s \u00b7 Sending: %s");
-        add("item.actualgenerators.filter.hint", "Use to edit. Craft with a blank one to copy, alone to clear");
+        add("item.actualgenerators.filter.hint", "Use to edit, crouch-use on a chest, tank or pad to list what it holds; craft to copy or clear");
+        add("item.actualgenerators.filter.took", "Listed %s -- now %s / %s");
+        add("item.actualgenerators.filter.took_nothing", "Nothing in it to list");
+        add("item.actualgenerators.filter.pad_has_none", "This pad holds no set filter");
+        add("item.actualgenerators.filter.full", "The filter is full: %s entries");
+        add("item.actualgenerators.filter.has_all", "Everything in it is on the list already");
         add(ModItems.CONFIG_CARD.get(), "Config Card");
         add(ModItems.FLUX_CRYSTAL.get(), "Flux Crystal");
         add(ModItems.FLUX_COUPLER.get(), "Flux Coupler");
@@ -373,6 +378,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.link_range_upgrade.tooltip", "More reach. A full slot also reaches other dimensions");
         add(ModItems.UNBOUND_LINK_CARD.get(), "Unbound Link Card");
         add("item.actualgenerators.unbound_link_card.tooltip", "Unlimited reach in one dimension. One per network");
+        add("item.actualgenerators.unbound_link_card.taken", "This network already has one");
+        add("item.actualgenerators.link_upgrade.install_hint", "Crouch and use on a pad to slot it in");
+        add("item.actualgenerators.link_upgrade.full", "That pad already holds all it will count");
 
         add("gui.actualgenerators.link.unlinked", "No network");
         add("gui.actualgenerators.link.out_of_reach", "out of reach");
@@ -576,6 +584,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.colour", "Colour: %s");
         add("gui.actualgenerators.picker.colour.hint", "Paints the network this block is on");
         add("gui.actualgenerators.picker.row.hint", "Click: put this block on it");
+        add("gui.actualgenerators.picker.remembered", "This tool's last network");
+        add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: put this block on it");
         add("gui.actualgenerators.picker.view", "Overview");
         add("gui.actualgenerators.picker.view.hint", "Click: every pad, injector and channel \u00b7 Joins nothing");
         add("gui.actualgenerators.picker.delete", "Delete this network");
@@ -620,6 +630,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.export.done", "Pad setup copied to the clipboard");
         add("gui.actualgenerators.link.import.bad", "The clipboard does not hold a pad setup");
         add("gui.actualgenerators.link.import.done", "Pad setup applied");
+        add("gui.actualgenerators.link.settings_locked", "Settings from a network that is not yours: nothing changed");
         add("gui.actualgenerators.facing.short.north", "N");
         add("gui.actualgenerators.facing.short.south", "S");
         add("gui.actualgenerators.facing.short.east", "E");

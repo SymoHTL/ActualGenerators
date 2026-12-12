@@ -17,6 +17,11 @@ pads' earlier picks (labels, the card, export and import) are `design/pad-config
 - Later the same day: "1 thing in the new pad UI remove the "=" at the calculation and the per
   second figure, in mc everyone cares about /t"
 - On the report that asked P4 again, 2026-12-11: "1 keep it out, 2 commit, then continue"
+- On the report of P5, P6, P8 and C6 and the P7 question, 2026-12-12: "P7 a, hmm, i think we
+  discard this feature i think it required too much brain for the avg minecraft player" /
+  "P8 it should copy the filter from the pad right? thats the copy button? also fluids should
+  also get listed/copied" / "P6 no you cant steal other players settings if you dont have access
+  to their network"
 
 ## The picks
 
@@ -31,11 +36,17 @@ pads' earlier picks (labels, the card, export and import) are `design/pad-config
 5. The Linking Tool remembers the last network: the picker shows it first, framed, and **Enter
    joins** it.
 6. A **Config Card in the off hand** while a pad is placed applies its snapshot to the new pad
-   (filters and upgrades out of the inventory, as every apply).
-7. **Area link on the Config Card**: crouch-use one corner, then the other; a popover asks "Join N
-   pads to <network>?".
-8. **Crouch-use a Filter on a chest or machine** adds every item in it as an EXACT entry, up to
-   the filter's 64.
+   (filters and upgrades out of the inventory, as every apply). Settings off a network the
+   player may not use go on **nowhere**, network or not, and that holds for every way settings
+   go on (the off hand, the card's paste, Import): 2026-12-12, "no you cant steal other players
+   settings if you dont have access to their network".
+7. ~~Area link on the Config Card~~: **discarded** 2026-12-12 ("it required too much brain for
+   the avg minecraft player"). Not to be built.
+8. **Crouch-use a Filter on a chest, a tank or a machine** adds every item and fluid in it as an
+   EXACT entry, up to the filter's 64. **On a pad** it adds the pad's filter to the end of the
+   held one (the filter under the view the pad's window last showed, else the pad's first set
+   one; refused on a network the player may not use), never writing over what is set. Held as a
+   stack, one filter comes off with the list (2026-12-12).
 9. **Using a Link Range or tier upgrade on a pad** fits it into that face's slot; a full slot says
    so.
 10. **The rate line is per tick, with no "="**: "0.4 items/t (4/10t)", "256 mB/t", "2,048 FE/t".

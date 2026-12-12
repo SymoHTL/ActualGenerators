@@ -201,6 +201,41 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - Close and reopen: the window opens on the channel and tab you left.
   - Jade on a paused pad says "Paused: moves nothing".
   - The tier upgrade's tooltip gives the pad's items per tick ("0.4 items/t" untiered).
+- Upgrades by crouch-use on a pad (built 2026-12-11, pick 9):
+  - Crouch and use a stack of Link Range Upgrades on a pad: the slot fills to the full count,
+    the action bar says "Installed 4 -- now 4 / 4"; again: "That pad already holds all it will
+    count". The tooltip's second line says to crouch and use it on a pad.
+  - An Unbound Link Card the same way: it goes in; on a second pad of that network the action
+    bar says "This network already has one" and the card stays in hand.
+  - Two pads wearing one label: crouch-use a range upgrade or a tier on one, and the other has
+    it too, taken from your inventory; with none left the action bar ends "1 pads: no upgrade".
+  - The guide's Pad upgrades page reads items per tick (0.4 /t untiered).
+- A Filter crouch-used on a chest (built 2026-12-11, pick 8): every item in it goes on the list
+  as an item entry, the action bar says "Listed 3 -- now 3 / 64"; again: "Everything in it is
+  on the list already"; on an empty chest "Nothing in it to list". On a furnace's top the fuel
+  and the result go on too.
+- The same on a tank and on a pad (built 2026-12-12): crouch-use a blank filter on a lava
+  cauldron or a machine's tank: the fluid goes on ("Listed 1"). On a pad with a filter, a blank
+  one becomes its copy, and a set one keeps its list with the pad's on the end; open the pad's
+  window on another channel's filter, close it, and that filter is the one copied. On a pad with
+  no filter: "This pad holds no set filter". Hold three blanks: one set filter comes off into
+  the inventory, two blanks stay in hand.
+- JEI onto the pad window's filter slot (built 2026-12-11, C6): with a Filter in the open slot,
+  drag cobblestone out of JEI onto it; the slot lights up as a target while dragging, and the
+  filter's window afterwards lists cobblestone once (a second drop adds nothing). On the fluids
+  tab drag a water bucket: it goes on as water. An empty slot, and the energy tab, take no drop.
+- The Linking Tool remembers its last network (built 2026-12-11, pick 5): make a network with the
+  tool on one pad, use the tool on a second unlinked pad; that network is the first row, framed
+  white, its tooltip says "This tool's last network"; Enter puts the pad on it and closes the
+  picker. Type a name first and Enter makes a new network instead.
+- A Config Card in the off hand while placing pads (built 2026-12-11, pick 6): copy a set-up pad
+  with the card (crouch-use), put the card in the off hand, place pads with the main hand; each
+  goes on already on the network, labelled and set up, the action bar says "Applied to 1 pads",
+  a blank filter leaves the inventory for each filter. Without a card the pads go on blank.
+  With a second player: a card copied off their private network (hand it over) sets up
+  nothing, placed with it in the off hand or used on a pad of yours; the action bar says
+  "Settings from a network that is not yours: nothing changed". Export their pad's text and
+  Import it on yours: the same (built 2026-12-12).
 - The pad rates and the Ultimate tier (built 2026-12-11, Symo's numbers):
   - The creative tab has the Ultimate Tier Upgrade (violet) and six ultimate hatches; JEI shows
     each made from the netherite one and a Nether Star.

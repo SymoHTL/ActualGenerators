@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.logistics.SignalSource;
@@ -22,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -54,6 +56,7 @@ import static dev.symo.actualgenerators.gametest.LinkPortTests.items;
 import static dev.symo.actualgenerators.gametest.LinkPortTests.linkAll;
 import static dev.symo.actualgenerators.gametest.LinkPortTests.manager;
 import static dev.symo.actualgenerators.gametest.LinkPortTests.pad;
+import static dev.symo.actualgenerators.gametest.LinkPortTests.rightClick;
 import static dev.symo.actualgenerators.gametest.LinkPortTests.testPlayer;
 
 /**
@@ -496,6 +499,128 @@ public final class PadWindowTests {
         return inner.x() >= outer.x() && inner.y() >= outer.y()
                 && inner.x() + inner.width() <= outer.x() + outer.width()
                 && inner.y() + inner.height() <= outer.y() + outer.height();
+    }
+
+    // ------------------------------------------------------------------ upgrades by hand
+
+    /**
+     * A pad upgrade goes in the way a machine upgrade does: crouch and use it on the pad (Symo's
+     * pick 9, {@code design/pad-window.md}). Range upgrades fill their slot up to what a pad
+     * counts and a full slot takes no more; the Unbound Link Card goes into one pad of a network
+     * and is refused by the next; a player the network is not shared with fits nothing. On a
+     * labelled pad the upgrade reaches every other pad wearing the label, out of the player's
+     * inventory, as a drop into the window's slot does.
+     *
+     * <p>Seen red (2026-12-11) before the range upgrade and the card had a crouch-use, and with
+     * the tier's pad branch as it was: the peer kept no tier and the guest's gold went in.
+     */
+    @GameTest(template = PLATFORM)
+    public static void anUpgradeUsedOnAPadGoesInAndReachesItsLabel(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "fit_owner_by_hand");
+        ServerPlayer guest = testPlayer(helper, "fit_guest_by_hand");
+        UUID network = manager.create("Fitted by hand", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PORT), network);
+        manager.join(face(helper, NEAR_PORT), network);
+        manager.join(face(helper, FAR_PORT), network);
+        window(helper, owner, SOURCE_PORT).setLabel("feed", true);
+        window(helper, owner, NEAR_PORT).setLabel("feed", false);
+        owner.containerMenu = owner.inventoryMenu;
+
+        int max = PortFace.maxRangeUpgrades();
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack(max * 2 + 1));
+        rightClick(helper, owner, SOURCE_PORT, true);
+        helper.assertValueEqual(face(helper, SOURCE_PORT).rangeUpgrades(), max, "a crouch-use fills the pad's range slot");
+        helper.assertValueEqual(face(helper, NEAR_PORT).rangeUpgrades(), max, "and the pad wearing its label gets as many");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "both out of the stack in hand");
+        rightClick(helper, owner, SOURCE_PORT, true);
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "a full slot takes no more");
+
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack(2));
+        rightClick(helper, owner, SOURCE_PORT, true);
+        helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON, "a tier goes in the same way");
+        helper.assertValueEqual(face(helper, NEAR_PORT).tier(), MachineTier.IRON, "and reaches the label too");
+        helper.assertTrue(owner.getMainHandItem().isEmpty(), "both out of the stack in hand");
+
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.UNBOUND_LINK_CARD.toStack(2));
+        rightClick(helper, owner, FAR_PORT, true);
+        helper.assertTrue(face(helper, FAR_PORT).isUnbound(), "the card goes into a pad");
+        rightClick(helper, owner, SOURCE_PORT, true);
+        helper.assertTrue(!face(helper, SOURCE_PORT).isUnbound(), "and into no second pad of the network");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "the one refused stays in hand");
+
+        guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.GOLD_TIER_UPGRADE.toStack());
+        rightClick(helper, guest, SOURCE_PORT, true);
+        helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON,
+                "a player the network is not shared with fits nothing");
+        helper.assertValueEqual(guest.getMainHandItem().getCount(), 1, "and keeps what they held");
+        guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack());
+        rightClick(helper, guest, FAR_PORT, true);
+        helper.assertValueEqual(face(helper, FAR_PORT).rangeUpgrades(), 0, "not even a range upgrade");
+        helper.succeed();
+    }
+
+    /**
+     * An ingredient dragged out of JEI onto the pad window's filter slot goes on the Filter in that
+     * slot (Symo's C6): JEI's drop sends {@code SetFilterPayload}, whose handler calls
+     * {@link LinkPortMenu#addToOpenFilter}, so the test calls that. Once a list, a pad wearing the
+     * same label follows, the energy tab has no filter to add to, and a player the network is not
+     * shared with adds nothing. Seen red with the entry written onto the filter in place instead of
+     * set back into the slot (the label's pad kept a blank filter), and with the access check gone
+     * (the guest's dirt went on).
+     */
+    @GameTest(template = PLATFORM)
+    public static void anEntryDroppedOnThePadsFilterSlotGoesOnTheFilterInIt(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "drop_owner_on_filter");
+        ServerPlayer guest = testPlayer(helper, "drop_guest_on_filter");
+        UUID network = manager.create("Dropped on", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PORT), network);
+        manager.join(face(helper, NEAR_PORT), network);
+        window(helper, owner, SOURCE_PORT).setLabel("sorted", true);
+        window(helper, owner, NEAR_PORT).setLabel("sorted", false);
+        int slot = PortFace.filterSlot(ITEMS, TransferKind.ITEM);
+
+        LinkPortMenu menu = window(helper, owner, SOURCE_PORT);
+        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_CHANNEL_BASE + ITEMS);
+        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+        helper.assertTrue(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot).isEmpty(),
+                "an empty slot has no filter to add to");
+        owner.getInventory().add(ModItems.FILTER.toStack());
+        menu.setCarried(ModItems.FILTER.toStack());
+        menu.clicked(menu.openFilterSlot().index, 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        helper.assertTrue(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot).is(ModItems.FILTER.get()),
+                "the rig: a click puts the filter into the open slot");
+
+        menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+        menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+        menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT)));
+        List<FilterContents.Entry> wanted = List.of(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)),
+                FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT)));
+        helper.assertValueEqual(FilterItem.contents(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot))
+                .entries(), wanted, "each drop goes on the filter once, in order");
+        helper.assertValueEqual(FilterItem.contents(face(helper, NEAR_PORT).filterHandler().getStackInSlot(slot))
+                .entries(), wanted, "and the pad wearing the label follows");
+
+        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
+        helper.assertTrue(menu.openFilterSlot() == null, "the energy tab has no filter slot");
+        menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)));
+
+        // The pad remembers the view it was left on and opens on it; a guest's own clicks are refused.
+        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        LinkPortMenu theirs = window(helper, guest, SOURCE_PORT);
+        helper.assertTrue(theirs.openFilterSlot() != null && theirs.openFilterSlot().getItem().is(ModItems.FILTER.get()),
+                "the rig: the guest's window opens on the filter");
+        theirs.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)));
+        helper.assertValueEqual(FilterItem.contents(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot))
+                .entries(), wanted, "nothing from the energy tab, and nothing from a player the network is not shared with");
+        helper.succeed();
     }
 
     // ------------------------------------------------------------------ helpers

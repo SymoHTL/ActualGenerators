@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import com.mojang.serialization.Codec;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -49,16 +50,25 @@ public final class ModDataComponents {
                     .persistent(Codec.BOOL)
                     .networkSynchronized(ByteBufCodecs.BOOL));
 
-    /** The two lists a Filter item holds. A blank filter carries none, so blank ones stack. */
     /** A whole pad on a config card: links, kinds, filters, upgrades, label and network. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PadSnapshot>> PAD_CONFIG =
             DATA_COMPONENTS.registerComponentType("pad_config",
                     builder -> builder.persistent(PadSnapshot.CODEC).networkSynchronized(PadSnapshot.STREAM_CODEC));
 
+    /** The two lists a Filter item holds. A blank filter carries none, so blank ones stack. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<FilterContents>> FILTER =
             DATA_COMPONENTS.registerComponentType("filter", builder -> builder
                     .persistent(FilterContents.CODEC)
                     .networkSynchronized(FilterContents.STREAM_CODEC));
+
+    /**
+     * The network a Linking Tool last put a block on, which its picker offers first (Symo's pick 5,
+     * {@code design/pad-window.md}). The tool stacks to one, so this never splits a stack.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> LAST_NETWORK =
+            DATA_COMPONENTS.registerComponentType("last_network", builder -> builder
+                    .persistent(UUIDUtil.CODEC)
+                    .networkSynchronized(UUIDUtil.STREAM_CODEC));
 
     private ModDataComponents() {
     }

@@ -465,6 +465,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     breaking is never refused. The overview is read-only and rides the opening packet.
   - Same label, same network, same settings; ONE `PadSnapshot` for the label, the config card and
     the clipboard; filters and upgrades come out of the player's inventory, never minted.
+    Settings off a network the player may not use go on NOWHERE, network or not
+    (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
+    `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
+    `aCardInTheOffHandSetsUpAPadAsItIsPlaced`. A pad
+    changed by hand outside its window (an upgrade crouch-used on it) asks `admits` and publishes
+    through `LinkNetworkManager.changedByHand` — gate
+    `PadWindowTests.anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
   - Reach is measured from the network's centre; a held tool draws the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
