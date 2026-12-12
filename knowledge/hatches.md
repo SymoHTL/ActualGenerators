@@ -71,7 +71,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   ticks. The movers are static in
   `machine/Movers` (items as the chassis always did them, energy one capped call per tick
   covered, fluids whole through `FluidUtil.tryFluidTransfer`); the energy budget is
-  `hatchEnergyRate(push)`, the chassis rate. Jade shows the face you look at
+  `hatchEnergyRate(push)`, the chassis rate. **An item input hatch's own pull takes only what
+  its controller uses** (2026-12-12, `machine/multiblock/HatchIntake`, asked through
+  `MultiblockControllerBlockEntity.hatchIntake`, built by each controller's `buildIntake` and
+  kept until the recipes reload or the heat changes): one recipe a pass, the one whose
+  ingredients the store offers most kinds of, topped up to the largest whole multiple of it
+  that the store hands over and the hatch has room for; one empty slot kept for every
+  ingredient nobody has brought yet (and for the Crude Blast Furnace's coal while the hatch
+  holds none, coal going into one slot at most); the Annihilation Furnace's hatches take what
+  it burns into every slot. Before, beside one chest of dust and blend the hatch filled every
+  slot with whichever came first and the lot never started. Pipes, pads and hands still put
+  anything in. Gates `HatchIntakeTests` (a test a controller, the walker
+  `everyControllerWithAnItemInputHatchHasAnIntakeTest`); the picks in
+  `design/hatch-directions-and-windows.md`. Jade shows the face you look at
   (`HatchStatusProvider`). **A hatch's tank leaves with it** (2026-12-12): mined, swapped or
   taken down by a Resize, its item carries the fluid in `ModDataComponents.FLUIDS`
   (`collectImplicitComponents`; the loot table copies it), the tooltip says what it holds, and

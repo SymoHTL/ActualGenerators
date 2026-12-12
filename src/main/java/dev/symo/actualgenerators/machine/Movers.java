@@ -25,7 +25,7 @@ public final class Movers {
      * items of a 64-stack, nine passes' worth of what the hungriest hatch eats, and 25 a tick of
      * a stack of one. One side of every call is ours and finite, so the loop ends without it too.
      */
-    static final int ASKS_PER_SLOT = 256;
+    public static final int ASKS_PER_SLOT = 256;
 
     private Movers() {
     }

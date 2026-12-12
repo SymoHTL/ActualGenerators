@@ -428,7 +428,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
                     if (theirs == null) {
                         continue;
                     }
-                    if (pullHere && Movers.pullItems(items, theirs)) {
+                    if (pullHere && controller.hatchIntake(level).pull(items, theirs)) {
                         controller.wake();
                     }
                     if (pushHere) {

@@ -229,18 +229,29 @@ silver, tungsten, aluminum, steel, constantan among them; salt is not);
 `recipe_viewer_hiding: true`, `loot_unification: false`, `world_gen_unification: true`. What
 that does to us in his world, as far as reading tells:
 
-- Every recipe RESULT in one of those tags becomes the dominant mod's item: Immersive
-  Engineering's lead, nickel, silver, aluminium, constantan and steel, Modern
-  Industrialization's tungsten. Our machines take tags, so they run on those.
+- Every recipe RESULT in one of those tags becomes the dominant mod's item. AllTheOres 3.2.0
+  is in the pack (`mods/`, CurseForge 405593) and third in the list after minecraft and
+  kubejs, so that is AllTheOres' lead, nickel, silver, aluminium, constantan and steel, and
+  Modern Industrialization's tungsten (AllTheOres has none). Our machines take tags (the
+  generated recipes read: `c:raw_materials/aluminum` and `/tungsten`, `c:dusts/iron`,
+  `c:storage_blocks/tungsten`, `c:ingots/tungsten`, `c:ingots/aluminum`), so they run on those.
 - Our items of those tags are hidden in JEI.
 - AU's world-gen unifier (`unification/worldgen/WorldGenUnifier.handleTargetState`) removes
   every ore target whose block is not its tag's dominant one, and a feature left with no
-  target. Our lead, nickel, silver, wolframite (`c:ores/tungsten`, MI's tungsten ore) and
-  bauxite (`c:ores/aluminum`, IE's) veins would not be laid; Rock Salt would.
+  target. Our lead, nickel, silver, wolframite (`c:ores/tungsten`) and bauxite
+  (`c:ores/aluminum`) veins would not be laid; Rock Salt would (salt is not in
+  `placeholders.json`).
+- The metals are still in his world: AllTheOres lays its lead, nickel, silver and aluminium
+  ores by biome modifier in the overworld, the nether and the end; Modern Industrialization
+  lays its tungsten ore in the overworld (`neoforge/biome_modifier/ore_generator_tungsten`
+  and `deepslate_...`, nothing in the pack turns them off); the pack's mining dimension
+  (`kubejs/server_scripts/atm/mining_dimension_generation.js`) lays Allthemodium's tungsten
+  ore where MI's would be. So every recipe of ours can be fed, and only our metal ore blocks
+  never exist there.
 - Loot is not unified, so our ores' drops (where an ore of ours already stands) stay ours.
-- Adding `actualgenerators` to `mod_priorities` before `immersiveengineering` in his world's
-  config turns it round: ours are kept and IE's are the ones removed. That is the pack's
-  config, not the mod's, and is his call before the world is made.
+- Adding `actualgenerators` to `mod_priorities` before `alltheores` in his world's config
+  would turn it round. His pick, 2026-12-12: "Pack as shipped" (`design/ores.md`, "In
+  Infinity Legacy II").
 
 ## What another mod's block needs before a test can talk to it
 

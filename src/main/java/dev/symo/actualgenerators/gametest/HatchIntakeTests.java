@@ -1,0 +1,404 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * What an item input hatch pulls by itself (Symo, 2026-12-12: "Its own pull takes only items a
+ * recipe of its controller uses. It never fills its last empty slot with an item it already holds
+ * while the store has another ingredient. [...] if a 2x2 drawer is attacked and it contains 2
+ * ingredients of an recepie it pulls the max multiple of that recepie it can, and pulls nothing
+ * else"; {@code design/hatch-directions-and-windows.md}). Every controller that takes an item
+ * input hatch has a test here: its hatch beside ONE store holding what one of its recipes takes
+ * and things it does not, read every tick, and the controller has to work off what came in.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class HatchIntakeTests {
+    private static final String PLATFORM = "platform";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
+    private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    private static final String SUFFIX = "PullsOnlyWhatItUses";
+    private static final long DEEP = 1_000_000L;
+    private static final int TANK = 2_000_000_000;
+
+    private HatchIntakeTests() {
+    }
+
+    /**
+     * Every controller that takes an item input hatch says what its hatches pull (not
+     * {@link HatchIntake#ANYTHING}) and has its test here, named {@code <its id in camel case>
+     * PullsOnlyWhatItUses}.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyControllerWithAnItemInputHatchHasAnIntakeTest(GameTestHelper helper) {
+        List<String> tests = new ArrayList<>();
+        for (Method method : HatchIntakeTests.class.getDeclaredMethods()) {
+            if (method.isAnnotationPresent(GameTest.class)) {
+                tests.add(method.getName());
+            }
+        }
+        int found = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof MachineBlock)) {
+                continue;
+            }
+            helper.setBlock(MACHINE, entry.get());
+            BlockEntity entity = helper.getBlockEntity(MACHINE);
+            boolean takes = entity instanceof MultiblockControllerBlockEntity controller
+                    && controller.acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT);
+            HatchIntake intake = takes ? ((MultiblockControllerBlockEntity) entity).hatchIntake(helper.getLevel()) : null;
+            helper.setBlock(MACHINE, Blocks.AIR);
+            if (!takes) {
+                continue;
+            }
+            found++;
+            if (intake == HatchIntake.ANYTHING) {
+                throw new GameTestAssertException(entry.getId() + " takes an item input hatch and does not say what "
+                        + "its hatches pull: override buildIntake (HatchIntake)");
+            }
+            String name = MachineFrameworkTests.camel(entry.getId().getPath()) + SUFFIX;
+            if (!tests.contains(name)) {
+                throw new GameTestAssertException(entry.getId() + " takes an item input hatch and has no intake test: add "
+                        + name + " to HatchIntakeTests");
+            }
+        }
+        helper.assertTrue(found >= 5, "the walk found the controllers that take an item input hatch: " + found);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ one a controller
+
+    /**
+     * The smallest box with the smallest hatch, four slots, beside a 2x2 drawer of dirt, iron
+     * dust, calcite blend and coal: dust and blend come in two to one, coal into one slot, the
+     * dirt never, and the furnace makes steel of it.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void crudeBlastFurnacePullsOnlyWhatItUses(GameTestHelper helper) {
+        BlockPos inlet = CORNER.offset(0, 1, 1);
+        BlockPos outlet = CORNER.offset(2, 1, 1);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(ModItems.IRON_DUST.get()),
+                new ItemStack(ModItems.CALCITE_BLEND.get()), new ItemStack(Items.COAL));
+        pulls(helper, "crude_blast_furnace", () -> EnergyBalanceTests.at(helper,
+                        MultiblockRigs.controllerPos(CORNER, 3), MachineBlockEntity.class),
+                () -> crudeBox(helper, inlet, outlet),
+                inlet, inlet.west(), drawer, List.of(new Door(outlet, outlet.east(), sink())),
+                held -> ratio(held, ModItems.IRON_DUST.get(), 2, ModItems.CALCITE_BLEND.get(), 1, "crude_blast_furnace"),
+                400);
+    }
+
+    /**
+     * On copper coils, where raw bauxite is an ingredient too (with coal dust, which the drawer
+     * does not hold): the steel's two come in two to one, and neither the bauxite nor the dirt.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void electricBlastFurnacePullsOnlyWhatItUses(GameTestHelper helper) {
+        int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop,
+                ModBlocks.COPPER_HEATING_COIL.get());
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, stop);
+        BlockPos outlet = MultiblockRigs.furnaceOutlet(CORNER, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(item("raw_bauxite")),
+                new ItemStack(ModItems.IRON_DUST.get()), new ItemStack(ModItems.CALCITE_BLEND.get()));
+        pulls(helper, "electric_blast_furnace", rig.machine(), rig.place(),
+                inlet, inlet.west(), drawer, List.of(new Door(outlet, outlet.east(), sink())),
+                held -> {
+                    String wrong = only(held, "electric_blast_furnace", ModItems.IRON_DUST.get(), ModItems.CALCITE_BLEND.get());
+                    return wrong != null ? wrong
+                            : ratio(held, ModItems.IRON_DUST.get(), 2, ModItems.CALCITE_BLEND.get(), 1, "electric_blast_furnace");
+                },
+                300);
+    }
+
+    /** Sugar beside a copper ingot (the Reactor's), a glass pane and dirt: only the sugar comes in. */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void refineryPullsOnlyWhatItUses(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REFINING;
+        int stop = ChemicalPlantBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(Items.COPPER_INGOT),
+                new ItemStack(Items.GLASS_PANE), new ItemStack(Items.SUGAR));
+        pulls(helper, "refinery", rig.machine(), rig.place(),
+                hatches.itemIn(), hatches.itemIn().west(), drawer,
+                List.of(new Door(hatches.fluidIn(), hatches.fluidIn().west(),
+                                new ForeignInventories.Tanks(TANK, new FluidStack(Fluids.WATER, TANK))),
+                        new Door(hatches.fluidOut(), hatches.fluidOut().east(), drain())),
+                held -> only(held, "refinery", Items.SUGAR),
+                200);
+    }
+
+    /**
+     * An item input hatch on the Reactor beside Polymer, a glass pane, a copper ingot and dirt:
+     * the three come in one to one to one, the dirt never, and it makes circuit boards.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void chemicalReactorPullsOnlyWhatItUses(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REACTING;
+        int stop = ChemicalPlantBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(ModItems.POLYMER.get()),
+                new ItemStack(Items.GLASS_PANE), new ItemStack(Items.COPPER_INGOT));
+        pulls(helper, "chemical_reactor", rig.machine(),
+                () -> {
+                    rig.place().run();
+                    helper.setBlock(hatches.itemIn(),
+                            ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                },
+                hatches.itemIn(), hatches.itemIn().west(), drawer,
+                List.of(new Door(hatches.itemOut(), hatches.itemOut().east(), sink())),
+                held -> {
+                    String wrong = only(held, "chemical_reactor", ModItems.POLYMER.get(), Items.GLASS_PANE, Items.COPPER_INGOT);
+                    if (wrong != null) {
+                        return wrong;
+                    }
+                    int polymer = count(held, ModItems.POLYMER.get());
+                    int panes = count(held, Items.GLASS_PANE);
+                    int copper = count(held, Items.COPPER_INGOT);
+                    return polymer == panes && panes == copper ? null : String.format(Locale.ROOT,
+                            "chemical_reactor's hatch held %d Polymer, %d glass panes and %d copper ingots: its own "
+                                    + "pull broke the circuit board's one to one to one (HatchIntake)", polymer, panes, copper);
+                },
+                300);
+    }
+
+    /** Stone beside sticks: it burns blocks, so the sticks stay in the drawer. */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void annihilationFurnacePullsOnlyWhatItUses(GameTestHelper helper) {
+        BlockPos inlet = CORNER.offset(0, 4, 1);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Items.STICK), new ItemStack(Items.STONE));
+        pulls(helper, "annihilation_furnace", () -> EnergyBalanceTests.at(helper,
+                        MultiblockRigs.controllerPos(CORNER, 3), MachineBlockEntity.class),
+                () -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
+                },
+                inlet, inlet.west(), drawer, List.of(),
+                held -> only(held, "annihilation_furnace", Items.STONE),
+                200);
+    }
+
+    // ------------------------------------------------------------------ the kept slot
+
+    /**
+     * The drawer has the iron dust and the coal first and the blend only later: the hatch keeps a
+     * slot for the blend while it waits, so the steel starts once the blend is there. Taking
+     * whatever came first filled all four slots with dust and the furnace never ran.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void aHatchThatMetOneIngredientFirstStillTakesTheOther(GameTestHelper helper) {
+        BlockPos inlet = CORNER.offset(0, 1, 1);
+        BlockPos outlet = CORNER.offset(2, 1, 1);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
+        ForeignInventories.DeepSlots drawer = new ForeignInventories.DeepSlots(4, Long.MAX_VALUE / 4, true);
+        drawer.with(0, new ItemStack(ModItems.IRON_DUST.get()), DEEP).with(1, new ItemStack(Items.COAL), DEEP);
+        drawer.givesOnly = true;
+        int[] workedAt = {-1};
+        int[] tick = {0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, inlet.west(), drawer);
+                    ForeignInventories.install(helper, outlet.east(), sink());
+                    crudeBox(helper, inlet, outlet);
+                })
+                .thenExecuteAfter(10, () -> {
+                    MultiblockControllerBlockEntity furnace = EnergyBalanceTests.at(helper, controller,
+                            MultiblockControllerBlockEntity.class);
+                    helper.assertTrue(furnace.structure() != null, "the rig: the furnace did not form");
+                    EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).setAuto(true);
+                    EnergyBalanceTests.at(helper, outlet, HatchBlockEntity.class).setAuto(true);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    IItemHandler held = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items();
+                    helper.assertTrue(count(held, ModItems.IRON_DUST.get()) > 0, "the hatch took no iron dust: "
+                            + contents(held));
+                    helper.assertTrue(empty(held) > 0, "the hatch filled its last slot before the blend was there: "
+                            + contents(held) + " (HatchIntake keeps one for an ingredient nobody brought yet)");
+                    drawer.with(2, new ItemStack(ModItems.CALCITE_BLEND.get()), DEEP);
+                })
+                .thenExecuteFor(150, () -> {
+                    tick[0]++;
+                    if (workedAt[0] < 0 && EnergyBalanceTests.at(helper, controller, MachineBlockEntity.class).isWorking()) {
+                        workedAt[0] = tick[0];
+                    }
+                })
+                .thenExecute(() -> helper.assertTrue(workedAt[0] >= 0, "the furnace never started once the blend was "
+                        + "in the drawer: " + contents(EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items())))
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the rig
+
+    private record Door(BlockPos hatch, BlockPos past, Object store) {
+    }
+
+    /**
+     * The controller built, the drawer past {@code hatch} and every other door's store past it,
+     * every door pulling or pushing by itself; for {@code window} ticks {@code wrong} reads what
+     * the hatch holds (a sentence when it is wrong), and the controller has to have worked.
+     */
+    private static void pulls(GameTestHelper helper, String name, Supplier<? extends MachineBlockEntity> machine,
+                              Runnable build, BlockPos hatch, BlockPos past, ForeignInventories.DeepSlots drawer,
+                              List<Door> others, Function<IItemHandler, String> wrong, int window) {
+        String[] first = {null};
+        boolean[] worked = {false};
+        long stocked = drawer.total();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, past, drawer);
+                    for (Door door : others) {
+                        ForeignInventories.install(helper, door.past(), door.store());
+                    }
+                    build.run();
+                })
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(((MultiblockControllerBlockEntity) machine.get()).structure() != null,
+                            "the rig: " + name + " did not form");
+                    EnergyBalanceTests.at(helper, hatch, HatchBlockEntity.class).setAuto(true);
+                    for (Door door : others) {
+                        EnergyBalanceTests.at(helper, door.hatch(), HatchBlockEntity.class).setAuto(true);
+                    }
+                })
+                .thenExecuteFor(window, () -> {
+                    MachineBlockEntity controller = machine.get();
+                    controller.energyStorage().setEnergy(controller.energyStorage().capacity() / 2);
+                    worked[0] |= controller.isWorking();
+                    if (first[0] == null) {
+                        first[0] = wrong.apply(EnergyBalanceTests.at(helper, hatch, HatchBlockEntity.class).items());
+                    }
+                })
+                .thenExecute(() -> {
+                    if (first[0] != null) {
+                        throw new GameTestAssertException(first[0]);
+                    }
+                    helper.assertTrue(drawer.total() < stocked, name + "'s hatch took nothing out of the drawer by itself");
+                    helper.assertTrue(worked[0], name + " never worked off what its hatch pulled: "
+                            + contents(EnergyBalanceTests.at(helper, hatch, HatchBlockEntity.class).items()));
+                })
+                .thenSucceed();
+    }
+
+    private static void crudeBox(GameTestHelper helper, BlockPos inlet, BlockPos outlet) {
+        MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(),
+                ModBlocks.REFRACTORY_BRICKS.get(), 3, 4, 3, pos -> true);
+        helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+        helper.setBlock(outlet, ModBlocks.ITEM_OUTPUT_HATCH.get());
+    }
+
+    /** A drawer of as many slots as kinds, deep, a stack a call, that takes nothing back. */
+    private static ForeignInventories.DeepSlots drawer(ItemStack... kinds) {
+        ForeignInventories.DeepSlots store = new ForeignInventories.DeepSlots(kinds.length, Long.MAX_VALUE / 4, true);
+        for (int slot = 0; slot < kinds.length; slot++) {
+            store.with(slot, kinds[slot], DEEP);
+        }
+        store.givesOnly = true;
+        return store;
+    }
+
+    private static ForeignInventories.DeepSlots sink() {
+        return new ForeignInventories.DeepSlots(27, Long.MAX_VALUE / 4, false);
+    }
+
+    private static ForeignInventories.Tanks drain() {
+        return new ForeignInventories.Tanks(TANK, FluidStack.EMPTY, FluidStack.EMPTY, FluidStack.EMPTY);
+    }
+
+    private static Item item(String path) {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, path));
+    }
+
+    /** A sentence when the hatch holds anything but {@code allowed}, else null. */
+    private static String only(IItemHandler held, String name, Item... allowed) {
+        for (int slot = 0; slot < held.getSlots(); slot++) {
+            ItemStack stack = held.getStackInSlot(slot);
+            if (!stack.isEmpty() && !List.of(allowed).contains(stack.getItem())) {
+                return String.format(Locale.ROOT, "%s's hatch pulled %s, which no recipe of it takes now: %s (HatchIntake)",
+                        name, BuiltInRegistries.ITEM.getKey(stack.getItem()), contents(held));
+            }
+        }
+        return null;
+    }
+
+    /** A sentence when the hatch holds anything but the two, or not {@code a : b} of them, else null. */
+    private static String ratio(IItemHandler held, Item first, int a, Item second, int b, String name) {
+        String wrong = only(held, name, first, second, Items.COAL);
+        if (wrong != null) {
+            return wrong;
+        }
+        int one = count(held, first);
+        int two = count(held, second);
+        return one * b == two * a ? null : String.format(Locale.ROOT,
+                "%s's hatch held %d %s and %d %s: its own pull broke the recipe's %d to %d (HatchIntake): %s",
+                name, one, BuiltInRegistries.ITEM.getKey(first), two, BuiltInRegistries.ITEM.getKey(second), a, b,
+                contents(held));
+    }
+
+    private static int count(IItemHandler held, Item item) {
+        int count = 0;
+        for (int slot = 0; slot < held.getSlots(); slot++) {
+            ItemStack stack = held.getStackInSlot(slot);
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static int empty(IItemHandler held) {
+        int empty = 0;
+        for (int slot = 0; slot < held.getSlots(); slot++) {
+            empty += held.getStackInSlot(slot).isEmpty() ? 1 : 0;
+        }
+        return empty;
+    }
+
+    private static String contents(IItemHandler held) {
+        List<String> slots = new ArrayList<>();
+        for (int slot = 0; slot < held.getSlots(); slot++) {
+            ItemStack stack = held.getStackInSlot(slot);
+            slots.add(stack.isEmpty() ? "-" : stack.getCount() + " " + BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+        }
+        return "[" + String.join(", ", slots) + "]";
+    }
+}

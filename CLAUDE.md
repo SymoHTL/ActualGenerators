@@ -186,7 +186,11 @@ moves on by no more than a tick at its new speed when they go in or come out, an
 fitted then bare is paid each share at its own rate), `OwnPassTests` (every machine that moves
 items or fluids, found by a walk over the registry, fed out of a drawer that hands out a stack a
 call and emptied by nothing but its own pass, works nine ticks in ten and a multiblock runs nine
-tenths of its batch), `ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
+tenths of its batch), `HatchIntakeTests` (every controller that takes an item input hatch,
+found by a walk over the registry, its hatch beside one store holding what a recipe takes and
+what none does: the hatch's own pull takes one recipe's ingredients in that recipe's ratio and
+nothing else, keeps a slot for an ingredient not there yet, and the controller works),
+`ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
 every detail tile worn about as often as its share, no coil glowing alone along any course, a
 tray's details on its lowest course only), `ChemicalPlantTests` (every position of every stop
 of both plants takes its block and refuses the wrong one, every recipe through the hatches
@@ -348,6 +352,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   past it waits and is answered, never dropped — gate `AnnihilationFurnaceTests.
   aPressThatWalksTheBoxIsAnsweredAtTheControllersPace`. A multiblock's largest size is never under
   its smallest whatever the config says (`maxSize` is final, `max(minSize, longestSize)`).
+- **An item input hatch's own pull takes only what a recipe of its controller uses**
+  (`machine/multiblock/HatchIntake`, which each controller builds in `buildIntake`): one
+  recipe a pass, topped up to the largest whole multiple of it that the store hands over and
+  the hatch holds, one empty slot kept for every ingredient nobody has brought yet. A pull
+  that took anything filled every slot with the item a store listed first, and beside one
+  chest of dust and blend the lot never started (Symo's pick, 2026-12-12). Pipes, pads and
+  hands still put in anything — gate `HatchIntakeTests` and its walker
+  `everyControllerWithAnItemInputHatchHasAnIntakeTest` (a controller taking item input hatches
+  that keeps `HatchIntake.ANYTHING`, or has no test there, is red).
 - **A window's slot over a block's items is a `menu/BlockSlot`, never a bare
   `SlotItemHandler`**: vanilla's shift-click shrinks and grows a slot's stack in place and calls
   `Slot.setChanged`, which a `SlotItemHandler` hands to nobody, so a partial shift-click out of

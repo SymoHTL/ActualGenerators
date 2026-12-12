@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import net.minecraft.world.item.ItemStack;
 
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.RecipeManager;
 
 import net.minecraft.sounds.SoundSource;
 
@@ -303,6 +304,40 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** Whether the preview shows the floor wanting a fluid poured on it. */
     public boolean floorTakesFluid() {
         return false;
+    }
+
+    private @Nullable HatchIntake intake;
+    private @Nullable RecipeManager intakeRecipes;
+    private int intakeBuiltFor;
+
+    /**
+     * What an item input hatch of this controller pulls of its own accord ({@link HatchIntake}):
+     * worked out once, and again only when the recipes are reloaded or {@link #intakeKey()}
+     * changes. Pipes, pads and hands put anything in whatever this says.
+     */
+    public final HatchIntake hatchIntake(ServerLevel level) {
+        RecipeManager recipes = level.getRecipeManager();
+        int key = intakeKey();
+        if (intake == null || intakeRecipes != recipes || intakeBuiltFor != key) {
+            intake = buildIntake(level);
+            intakeRecipes = recipes;
+            intakeBuiltFor = key;
+        }
+        return intake;
+    }
+
+    /**
+     * What this controller's item input hatches take: by default anything, which is right only
+     * for a controller that takes no item input hatch (gate: {@code HatchIntakeTests.
+     * everyControllerWithAnItemInputHatchHasAnIntakeTest}).
+     */
+    protected HatchIntake buildIntake(ServerLevel level) {
+        return HatchIntake.ANYTHING;
+    }
+
+    /** What {@link #buildIntake} depends on besides the recipes: a furnace's heat. */
+    protected int intakeKey() {
+        return 0;
     }
 
     /** What a position inside a structure's bounding box has to hold. */

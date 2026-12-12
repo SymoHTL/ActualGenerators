@@ -166,6 +166,17 @@ Nothing about an ore ticks.
     then every recipe whose ingredients are had. The Corium bucket is handed out and Polymer
     Decking is exempt, as before.
 
+## In Infinity Legacy II
+
+Almost Unified there (`knowledge/pack-compat-run.md`, "Almost Unified in Infinity Legacy
+II") makes AllTheOres' metals and MI's tungsten the dominant ones and takes our five metal
+veins out of new chunks; Rock Salt stays. Asked whether to put `actualgenerators` first in
+his world's config, Symo, 2026-12-12: "Pack as shipped". Then: "ahh fuck true how will i get
+the stuff for the items, hmm". The answer, read from the pack's files: AllTheOres lays lead,
+nickel, silver and aluminium, MI lays tungsten in the overworld and the mining dimension
+lays Allthemodium's, and every recipe of ours takes the `c:` tag, so all of it feeds our
+machines. Only our metal ore blocks never exist there.
+
 ## What can go wrong for a player
 
 - Chunks generated before the mod was added have no ores of ours. There is no retrogen.

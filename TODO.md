@@ -46,7 +46,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      Foregoing's machines; Almost Unified (read from the pack's config, not run); a whole AE2
      crafting job (CPU and request) through a provider on a pad; other mods' pipes and cables on our
      machines' faces beyond Pipez (Pipez item, energy and fluid pipes on a Resonance Crusher
-     and two fluid hatches ran 2026-12-12); Functional Storage 1.5.8 (the run has 1.5.7).
+     and two fluid hatches ran 2026-12-12). Functional Storage is the pack's 1.5.7 in the run
+     (read off the instance's mods folder 2026-12-12).
    - FTB Chunks claims, run on the server among FTB Chunks 2026-12-12 with his world's
      settings (`fake_players: "check"`, `def_fake_player_ids: true`), not yet seen in a
      client: a stranger's config card, Photovore and Build change nothing in a claim and the
@@ -80,10 +81,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      Blast Furnace there (tags over items, as CLAUDE.md wants it).
    - Almost Unified in Infinity Legacy II, read from its config and classes, not run
      (`knowledge/pack-compat-run.md`): `actualgenerators` is not in its `mod_priorities`, so
-     recipes give IE's and MI's lead, nickel, silver, aluminium, tungsten, steel and constantan
-     instead of ours, ours are hidden in JEI, and its worldgen pass takes our five metal veins
-     out (Rock Salt stays). His call before the world is made: add `actualgenerators` before
-     `immersiveengineering` there, or leave the pack as shipped.
+     recipes give AllTheOres' lead, nickel, silver, aluminium, steel and constantan and MI's
+     tungsten instead of ours, ours are hidden in JEI, and its worldgen pass takes our five
+     metal veins out (Rock Salt stays); AllTheOres and MI lay those metals instead, and every
+     recipe of ours takes the tag. Decided 2026-12-12, Symo: "Pack as shipped"
+     (`design/ores.md`). Not seen in his world yet.
    - A recipe over a shared tag can win over ours: in the compat run Oritech's uncrafting of
      `c:storage_blocks/raw_nickel` gives Oritech's raw nickel for our raw nickel block.
      `OreTests` now holds our own recipes to 9 of ours and the game's pick to 9 of the tag,
@@ -154,17 +156,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      neighbour gets the same FE. What is lost is what the generator could have made while
      everything downstream was full, which is a surplus nobody could take. Waking it sooner
      would need a listener on another mod's buffer.
-   - Open, a call for Symo: an item input hatch that pulls from ONE store holding two
-     ingredients (a drawer controller or a chest with iron dust and calcite blend beside the
-     Electric or Crude Blast Furnace's hatch) fills its slots with whichever item the store
-     lists first; once every slot holds dust the blend never gets in, the lot never starts and
-     nothing is used up again. A plain hatch (4 × 64) beside a chest with 256 dust before the
-     blend did that before 2026-12-12; since the pass asks a deep slot again (`Movers`,
-     `OwnPassTests`) a drawer of dust fills even a netherite hatch in one pass. A hatch per
-     ingredient, each fed from its own store, never stalls (the own-pass readings run that way).
-     Options: (a) leave it, the guide and the hatch tooltip say one ingredient a store;
-     (b) a hatch's own pull never fills its last empty slot with an item it already holds;
-     (c) slots a player locks to an item in the hatch's window.
+   - Built 2026-12-12 on Symo's pick ("Ingredients + free slot", `design/hatch-directions-and-windows.md`),
+     not yet seen in a client: an item input hatch's own pull takes only what a recipe of its
+     controller uses, in that recipe's ratio, a slot kept free per ingredient nobody has
+     brought yet (`HatchIntake`, gate `HatchIntakeTests`). Before, beside one store holding
+     iron dust and calcite blend it filled every slot with whichever came first and the lot
+     never started.
    - Fixed 2026-12-12, not yet seen in a client: a machine face or a hatch pulling out of a
      store whose slot hands out a stack a call (a drawer, a stack-upgraded chest, most of the
      pack's storage) got 64 items a pass from it, so the largest Electric Blast Furnace ran
@@ -230,6 +227,13 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 
 ## In game, not yet seen
 
+- An item input hatch's own pull (2026-12-12, `design/hatch-directions-and-windows.md`): a
+  Crude Blast Furnace with ONE item input hatch set to IN, a chest beside it holding dirt, iron
+  dust, calcite blend and coal. The hatch takes dust and blend two to one, coal into one slot,
+  never the dirt, and the furnace makes steel. Take the blend out of the chest and empty the
+  hatch: it takes dust and coal and leaves a slot empty; put the blend back and it goes into
+  that slot. On an Electric Blast Furnace a chest of raw bauxite, iron dust and blend: only
+  the dust and the blend. A pipe or a pad into the same hatch still puts in anything.
 - The review's fixes (2026-12-12, `knowledge/review-2026-12-12.md`). In survival unless it says:
   - A fluid input hatch with a bucket of water in it: mine it with a pickaxe; the item's tooltip
     says "Holds 1,000 mB of Water"; place it, and its window shows the water again. Crouch-click
