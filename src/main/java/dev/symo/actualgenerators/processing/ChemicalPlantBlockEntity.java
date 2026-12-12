@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchFluidView;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
@@ -254,6 +255,13 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     @Override
     public @Nullable IEnergyStorage hatchEnergy() {
         return hatchEnergy;
+    }
+
+    /** Its item input hatches pull what its recipes take, in their ratio. */
+    @Override
+    protected HatchIntake buildIntake(ServerLevel level) {
+        return HatchIntake.recipes(HatchIntake.ingredientsOf(level, recipeKind().type(), recipe -> true,
+                ChemicalRecipe::ingredients));
     }
 
     @Override

@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.ElectricBlastFurnaceMenu;
@@ -288,6 +289,19 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     @Override
     public int maxBatch() {
         return Math.max(1, interiorVolume()) * tuning().maxBatch(stackUpgrades());
+    }
+
+    /** Its hatches pull what the recipes at the worst coil's heat take, in their ratio. */
+    @Override
+    protected HatchIntake buildIntake(ServerLevel level) {
+        int heat = heat();
+        return HatchIntake.recipes(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
+                recipe -> runs(recipe, heat), BlastSmeltingRecipe::ingredients));
+    }
+
+    @Override
+    protected int intakeKey() {
+        return heat();
     }
 
     // ------------------------------------------------------------------ heat

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -152,6 +153,12 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     public @Nullable IEnergyStorage hatchEnergy() {
         return hatchEnergy;
+    }
+
+    /** Its input hatches pull only what it burns, into every slot. */
+    @Override
+    protected HatchIntake buildIntake(ServerLevel level) {
+        return HatchIntake.anyOf(stack -> energyFor(stack) > 0);
     }
 
     /** Blocks in, FE out: an item output hatch or an energy input hatch would be a door to nothing. */

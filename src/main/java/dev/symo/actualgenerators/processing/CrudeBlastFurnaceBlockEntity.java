@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
@@ -124,6 +125,19 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
         return kind == HatchKind.ITEM || kind == HatchKind.REDSTONE;
+    }
+
+    /** Its hatches pull what the recipes at its heat take, in their ratio, and coal into one slot. */
+    @Override
+    protected HatchIntake buildIntake(ServerLevel level) {
+        int heat = heat();
+        return HatchIntake.recipesAndFuel(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
+                recipe -> runs(recipe, heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
+    }
+
+    @Override
+    protected int intakeKey() {
+        return heat();
     }
 
     /** Operations at a time: one per block of interior. */
