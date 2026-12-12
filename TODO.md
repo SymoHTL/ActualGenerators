@@ -12,11 +12,16 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 33 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 47 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
-       Powah, Ender IO and Pipez; `knowledge/pack-compat-run.md`), an AE2 pattern provider
-       pushing into a pad among them (his question: "did you test with ae2 pattern provider
-       pushing into it?");
+       Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
+       Power at Infinity Legacy II's versions since 2026-12-12; `knowledge/pack-compat-run.md`),
+       an AE2 pattern provider pushing into a pad among them (his question: "did you test with
+       ae2 pattern provider pushing into it?");
+     - Open: Infinity Legacy II's mods that are on CurseForge only (FTB Chunks, Flux Networks,
+       Dank Storage, ProjectE, LaserIO, Just Dire Things) are not in the run, nor Oritech,
+       Super Factory Manager, Integrated Dynamics, Draconic Evolution, Entangled; they are
+       met in his world first;
      - a pad on a host swapped for another block (his "3 make it drop"; the rule and the two
        calls made for him in `knowledge/pad-breaking-and-drops.md`);
      - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
@@ -58,8 +63,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      wolframite and bauxite have no use until the Electric Blast Furnace, and the guide
      page's section on them is rewritten when it exists; a world made before the ores has
      none in its old chunks (no retrogen).
-   - Not checked: that Mekanism's salt is under the same `c:` tags; that ATM10 has another
-     mod's aluminium for our bauxite tag to meet; the guide page in a client (GuideME does
+   - Not checked: that Mekanism's salt is under the same `c:` tags; that Infinity Legacy II's
+     aluminium (Immersive Engineering's and Modern Industrialization's are in its jars) meets
+     our bauxite tag; the guide page in a client (GuideME does
      not load on the gametest server).
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.

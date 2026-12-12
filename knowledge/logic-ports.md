@@ -275,7 +275,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       simulate-then-move shape stays: two calls fewer per item is not worth losing items on a
       source that refuses a put-back. A 5,000-slot store with its goods in the last slot costs
       a send about 30 to 50 µs to walk (`aSendOutOfFiveThousandSlotsStaysCheap`), so a source
-      slot hint was measured and not built.
+      slot hint was measured and not built. **One run of these rows says nothing about a
+      change**: the nearest-first pass, best of twenty, read 262 to 419 µs across one day's runs
+      of unchanged code. On 2026-12-12 eight runs in a row after the reach rework read 420 to
+      468 µs and looked like a 35 % regression; the commit before it and the commit after,
+      run alternately in two checkouts (two each), read 382 and 279 against 382 and 364, and
+      the other three spreads overlapped as much. A change in these rows is claimed only from
+      such an A/B (a worktree at the old commit, runs interleaved), never from two sessions'
+      numbers side by side.
     - **Ports never tick; the NETWORK ticks** (`LinkNetworkManager`, one `ServerTickEvent.Post`
       for the whole server). A network with under two loaded ports does nothing. A pass runs the
       senders whose Delay is up (`PortChannel.dueAt/sentAt`; an attempt restarts the clock whether

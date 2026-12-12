@@ -41,16 +41,24 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
@@ -1051,7 +1059,7 @@ public final class LinkPortTests {
     }
 
     /** An injector set down where a player would put one, full of power. */
-    private static EnergyInjectorBlockEntity injectorAt(GameTestHelper helper, BlockPos pos) {
+    static EnergyInjectorBlockEntity injectorAt(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
             throw new IllegalStateException("no energy injector at " + pos);
@@ -2575,6 +2583,94 @@ public final class LinkPortTests {
     }
 
     /**
+     * Every button of the picker presses the row it is drawn on, however long the lists are. Its
+     * rows are button ids counted from a base, and two of its lists grow with the world: the
+     * networks a player may use and the players a network lets on. Each base once sat a few dozen
+     * ids past the one before, so with more than 64 networks the eye on row 64 was the delete of
+     * row 0, the pick on row 63 painted a colour, and with more than 46 members the hand-over to
+     * the first was the removal of the 47th. Found by the overview test's eye in a compat run,
+     * whose four hundred tests leave that many networks behind. This one makes 300 networks of a
+     * player's own and 50 members on one, and presses the rows past every old edge.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer player = withAConnection(helper, testPlayer(helper, "many_networks"));
+        List<UUID> made = new ArrayList<>();
+        for (int n = 0; n < 300; n++) {
+            // "!" sorts before every name another test gives, so these are the picker's first rows.
+            made.add(manager.create(String.format(java.util.Locale.ROOT, "!rows %03d", n), helper.getLevel().dimension(), player));
+        }
+        barrel(helper, SOURCE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINKING_TOOL.toStack());
+        rightClick(helper, player, SOURCE_PORT, false);
+        NetworkPickerMenu picker = picker(helper, player);
+
+        // The eye on row 100: under the old ids that was the delete of row 36.
+        int eye = rowOf(picker, made.get(100));
+        helper.assertTrue(eye >= 65 && made.contains(picker.choices().get(eye - 64).id()),
+                "the rig: the eye's row is past 64, and the row 64 above it is one of the player's own, empty networks");
+        UUID above = picker.choices().get(eye - 64).id();
+        String aboveName = manager.networkName(above);
+        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_VIEW_BASE + eye), "the eye on row " + eye + " is a button");
+        helper.assertTrue(manager.exists(above), "and deletes nothing, but " + aboveName + " on row " + (eye - 64) + " is gone");
+        helper.assertTrue(player.containerMenu instanceof NetworkOverviewMenu shown && shown.overview().id().equals(made.get(100)),
+                "it opens the overview of the network on its row, but " + player.containerMenu.getClass().getSimpleName());
+        player.containerMenu.clickMenuButton(player, NetworkOverviewMenu.BUTTON_BACK);
+        picker = picker(helper, player);
+
+        // The delete on row 200, and only that network goes.
+        int delete = rowOf(picker, made.get(200));
+        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_DELETE_BASE + delete), "the delete on row " + delete + " is a button");
+        helper.assertTrue(!manager.exists(made.get(200)) && manager.exists(made.get(199)) && manager.exists(made.get(201)),
+                "it forgets the network on its row and no other");
+
+        // The pick on row 63: under the old ids that was the first colour.
+        int pick = rowOf(picker, made.get(63));
+        helper.assertValueEqual(pick, 63, "the rig: the player's networks are the first rows");
+        int colour = manager.colour(made.get(63));
+        picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_PICK_BASE + pick);
+        helper.assertValueEqual(face(helper, SOURCE_PORT).networkId(), made.get(63), "the pick on row 63 puts the pad on that network");
+        helper.assertValueEqual(manager.colour(made.get(63)), colour, "and paints nothing");
+
+        // Fifty members, the first a player who can take the network; the hand-over to the first.
+        ServerPlayer heir = testPlayer(helper, "many_networks_heir");
+        UUID network = made.get(63);
+        helper.assertTrue(manager.invite(network, player, heir.getUUID(), heir.getGameProfile().getName()), "the heir is let on first");
+        for (int n = 1; n < 50; n++) {
+            manager.invite(network, player, UUID.randomUUID(), "member_" + n);
+        }
+        rightClick(helper, player, SOURCE_PORT, false);
+        padWindow(helper, player).clickMenuButton(player, LinkPortMenu.BUTTON_NETWORK_PICK);
+        picker = picker(helper, player);
+        helper.assertValueEqual(picker.members().size(), 50, "the picker lists the fifty");
+        helper.assertValueEqual(picker.members().getFirst().id(), heir.getUUID(), "the heir first");
+        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_TRANSFER_BASE), "the hand-over on member 0 is a button");
+        helper.assertTrue(manager.isOwner(network, heir) && !manager.isOwner(network, player),
+                "it hands the network to the first member");
+        helper.assertValueEqual(manager.members(network).size(), 50, "and takes nobody off it: the old owner is let on in the heir's place");
+
+        manager.leave(face(helper, SOURCE_PORT));
+        helper.assertTrue(manager.delete(network, heir), "cleanup: the heir forgets the network");
+        for (UUID id : made) {
+            if (manager.exists(id)) {
+                helper.assertTrue(manager.delete(id, player), "cleanup: " + manager.networkName(id) + " is forgotten");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Where a network is in the picker's list; a rig failure when it is not there. */
+    private static int rowOf(NetworkPickerMenu picker, UUID network) {
+        for (int at = 0; at < picker.choices().size(); at++) {
+            if (picker.choices().get(at).id().equals(network)) {
+                return at;
+            }
+        }
+        throw new GameTestAssertException("the picker does not list " + network);
+    }
+
+    /**
      * A server player with no connection behind it, which is what a click needs and nothing more.
      *
      * <p>{@code makeMockServerPlayerInLevel} runs the whole join, and a mod's greeting payload
@@ -2631,6 +2727,31 @@ public final class LinkPortTests {
                 doCloseContainer();
             }
         };
+    }
+
+    /**
+     * Gives a test player a connection that sends nowhere, for a click whose answer is a packet
+     * (the picker sends its list again after a delete or a hand-over). A real player always has
+     * one; {@link #testPlayer} has none, and a payload sent to it is a null.
+     */
+    static ServerPlayer withAConnection(GameTestHelper helper, ServerPlayer player) {
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        // The listener makes itself the player's connection in its constructor.
+        new ServerGamePacketListenerImpl(helper.getLevel().getServer(), connection, player,
+                CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+            @Override
+            public void send(Packet<?> packet) {
+            }
+
+            @Override
+            public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
+            }
+        };
+        if (player.connection == null) {
+            throw new GameTestAssertException("the rig: the test player has no connection");
+        }
+        return player;
     }
 
     /** Right-clicks the top of a block with whatever is in the main hand, as the game would. */

@@ -11,7 +11,8 @@ LIVING: when `CompatTests` or `compat_mods` changes, this file changes in the sa
 The first half of the story (stand-ins, no other mod loaded) is `pads-and-foreign-inventories.md`.
 
 `./gradlew runGameTestServer -Pcompat` puts the mods named in `compat_mods` (gradle.properties,
-Modrinth `slug:version`, at the versions ATM10 8.7 ships) on the run as `localRuntime`, never on
+Modrinth `slug:version`, at the versions Infinity Legacy II 4.3 ships; ATM10 8.7's until
+2026-12-12, when Symo made that pack the test pack) on the run as `localRuntime`, never on
 the compile classpath, and sets the system property that registers `gametest/CompatTests`. The
 class has no `@GameTestHolder`: a plain run does not carry it, and where it is registered
 `everyModOfThePackIsInTheRoom` fails for every expected mod that is missing. Its game directory
@@ -20,11 +21,24 @@ is `run/gametest-compat`; `./gradlew runClient -Pcompat` is a dev client with th
 fetched by registry id, placed by a player's click and spoken to through the capabilities a
 pad uses.
 
-In the run today: Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism,
-Create, Powah, Ender IO, Pipez, Logistics Network (and the libraries they need). 2026-12-09:
-330 required tests green, the 295 of the plain run among those mods plus 35 of `CompatTests`.
+In the run today: Sophisticated Storage, Functional Storage, Industrial Foregoing, AE2,
+Refined Storage, Mekanism, Create, Powah, Ender IO, Immersive Engineering, Modern
+Industrialization, RFTools Power, Pipez, Logistics Network (and the libraries they need).
+2026-12-12, at Infinity Legacy II's versions: 397 required tests green, the 350 of the plain
+run among those mods plus 47 of `CompatTests`.
 
-## What the 35 tests do
+The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
+asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
+barrel's and our own deep-slot "gives" red, but not Modern Industrialization's barrels, which
+hand a whole send in one call; capping a send at 64 items turned every barrel and bin rig red,
+MI's included; asking a source for one FE more than the budget turned the Immersive creative
+capacitor red only once a second Energy Injector stood on the network (one injector's 32 M FE
+keeps the budget under `Integer.MAX_VALUE`, so the pad never asked the top tier). The same run
+turned up a picker bug of ours: with the four hundred tests' networks left behind, the overview
+test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
+buttons have their ids to themselves").
+
+## What the 47 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -48,6 +62,15 @@ Create, Powah, Ender IO, Pipez, Logistics Network (and the libraries they need).
   by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
   `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
   pattern into the pad".
+- Infinity Legacy II's others (2026-12-12): an Immersive crate and a Modern Industrialization
+  configurable chest take a send and give it back; MI's bronze barrel (2,048 a slot) and
+  quantum barrel (one slot of `Integer.MAX_VALUE`) give and take a whole send every send; MI's
+  bronze tank and nine-tank configurable tank take fluid and give it back; an Immersive barrel
+  takes through a pad on its lid and gives through a pad underneath; an Immersive capacitor
+  takes charge on its top; an RFTools cell takes charge on a face its Smart Wrench set to
+  input (`wrench`, a standing click with the other mod's own wrench); an Immersive creative
+  capacitor fills a receiver at the ultimate tier, `Integer.MAX_VALUE` asked and answered,
+  with nothing in the sum overflowing.
 - The other movers' stations of the bench world do the matched job
   (`pipezDoesTheMatchedJobAtItsStation`, `logisticsNetworkDoesTheMatchedJobAtItsStation`):
   the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
@@ -69,6 +92,18 @@ is the first thing to read when a compat test turns red. What the rows said that
   Storage storage block, importer, exporter and external storage, Pipez pipes, Mekanism's
   entangloporter, Sophisticated Storage's IO block. Both storage controllers show 0 slots
   with nothing linked.
+- Immersive Engineering's barrels hand their tank to the top and the bottom and to no side,
+  and as placed the top only takes and the bottom only gives (its `IOSideConfig`; a hammer
+  changes it). Its capacitors take on the top only and give on no face until a hammer says
+  so; the creative capacitor gives on every face.
+- The table's `in` and `out` are `canReceive()` and `canExtract()`, which a block may answer
+  without meaning it: an RFTools cell reads `in` on all six faces and, as placed, takes on
+  none (every face NONE until its Smart Wrench sets one). gt98 was red on exactly that.
+- Modern Industrialization's `lv_storage_unit` shows nothing on any face as placed; not looked
+  into, no rig.
+- Industrial Foregoing 3.6.38, the 1.21 line, registers no black hole unit, tank or
+  controller: the lang and the models ship, the blocks do not. Five of its machines are in the
+  table instead (items, one or two tanks and a 10,000 FE buffer on every face); no rig of them.
 - Depth: an oak drawer 2,048 a slot, a compacting drawer 41,472, an ultimate bin 262,144, an
   XP obelisk's tank `Integer.MAX_VALUE`; an AE2 or RS interface is nine slots and nine tanks.
 
@@ -102,7 +137,8 @@ passed on the next run. No pad is in that stack, and no cache of ours can throw 
 ours are made with the four-argument `BlockCapabilityCache.create`, whose owner is always
 valid.
 
-What happens, read in Ender IO 8.2.14-beta's bytecode and NeoForge 21.1.249's source: a
+What happens, read in Ender IO 8.2.14-beta's bytecode (the run is on the pack's 8.2.11-beta
+since 2026-12-12, which was not read: treat it as having the same) and NeoForge 21.1.249's source: a
 capacitor bank joins a level-wide network of banks and leaves it only when the BLOCK is broken
 (`CapacitorBankBlock.onRemove`). Its block entity does nothing on `setRemoved` or on a chunk
 unload, so a bank whose chunk unloads is still ticked by that network. Each bank keeps six
@@ -135,8 +171,8 @@ IO fixes it, banks stand off chunk borders (F3+G shows them) or in loaded chunks
 
 Logistics Network 1.21.1-1.16.2 (Modrinth `logisticsnetwork`, mod id `logisticsnetworks`) is in
 `compat_mods` since 2026-12-08, on Symo's word ("2 pull it"), for the comparison run
-(`pipe-benchmark.md`). Whether ATM10 ships it was NOT checked: it is here because he asked for
-its numbers, not because the pack has it. Its licence is all rights reserved: the jar is a
+(`pipe-benchmark.md`). Infinity Legacy II does not ship it, nor Refined Storage: both stay
+for the comparison and for packs that have them. Its licence is all rights reserved: the jar is a
 local dev runtime download and is never redistributed or copied from.
 
 `CompatTests` has no rig of it against a PAD and needs none: its node is an ENTITY that sits
@@ -152,15 +188,31 @@ comes from `NetworkRegistry.get(overworld).createNetwork`, a channel carries not
 is enabled, a source is a channel on EXPORT, and a new channel is batch 8, delay 20, PRIORITY
 (16 is the cap of an un-upgraded node, not what it is set to).
 
+## The pack's NeoForge: 21.1.236
+
+The dev build is on NeoForge 21.1.249; Infinity Legacy II 4.3 runs 21.1.236. A run on the
+pack's NeoForge needs no edit of `gradle.properties`: `-Pneo_version=21.1.236` overrides it for
+that one call. On its own that run dies in mod loading, before its first test, because the dev
+JEI (19.51) asks for 21.1.238 or later; the `doLast` of `runGameTestServer` reports it as "never
+got as far as its tests" instead of a pass. With the pack's own versions beside it,
+`-Pneo_version=21.1.236 -Pjei_version=19.27.0.346 "-Pjade_version=15.10.5+neoforge"
+-Pguideme_version=21.1.17`, the mod compiles against them and all 349 gametests passed on
+2026-12-12, as they did with `-Pbare` on 21.1.236. `neo_version_range` stays `[21.1.0,)`:
+nothing below 21.1.236 was run.
+
 ## NOT covered
 
-- Mods of the pack that are not in `compat_mods`: Flux Networks, FTB Chunks, Storage Drawers,
-  LaserIO, Just Dire Things (not on Modrinth, where the run gets its jars), and Industrial
-  Foregoing, Modern Industrialization, Oritech, Apothic Spawners (not added).
+- Mods of Infinity Legacy II that are not in `compat_mods`: FTB Chunks, Flux Networks, Dank
+  Storage, ProjectE, LaserIO, Just Dire Things (not on Modrinth, where the run gets its jars;
+  the pack's CurseForge ids are in its `minecraftinstance.json`), DimStorage (not checked), and
+  Oritech, Super Factory Manager, Integrated Dynamics and Tunnels, Draconic Evolution,
+  Entangled, Apothic Spawners (on Modrinth, not added).
+- Industrial Foregoing's machines: table rows only.
+- The compat mods on the pack's NeoForge 21.1.236: the compat run is on 21.1.249; on .236 only
+  the plain and the bare run were (the section above).
 - Extraction OUT of an AE2 or Refined Storage network through a configured interface.
 - A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
   `pushPattern` themselves.
 - Other mods' pipes and cables on OUR machines' faces.
-- Functional Storage is 1.5.7 here, one patch behind the pack's 1.5.8.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.

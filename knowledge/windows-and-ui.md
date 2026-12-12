@@ -64,6 +64,20 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   clash). A concrete window numbers its own buttons from `SUBCLASS_BUTTON_START`; the chassis
   buttons in `MachineMenu` may be reused deliberately (the coupler's on/off IS the mode button)
   and nothing else may be. Two hours went into the packet layer before the constants were read.
+- **A list's buttons have their ids to themselves** (`NetworkPickerMenu.LIST_ROOM`, 65,536 a
+  list). A row's button is `BASE + row`, and the walker above sees only the bases, never how far a
+  range runs. The picker's bases were 1, 82, 128, 192 and 256, a few dozen apart, over lists the
+  world grows: once a player could use 65 networks the eye on row 64 was the DELETE of row 0, the
+  pick on row 63 painted the first colour, and past 46 members the hand-over to the first was the
+  removal of the 47th. No player saw it; the compat run did (2026-12-12): its four hundred tests
+  leave that many networks behind, and the overview test's eye, past row 64 in that order, came
+  back "the eye is a button" false. Each list now starts at a multiple of `LIST_ROOM` and its
+  dispatch reads only rows under it (`NetworkPickerMenu.row`); a button id is a var-int on the
+  wire (`ServerboundContainerButtonClickPacket`), so the wide ids cost nothing. Gate
+  `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (300 networks, 50
+  members, the rows past every old edge; red with the old bases on the eye deleting row 36).
+  Ranges over a fixed set (the pad window's enums and channels, the filter's 64 entries, the
+  chassis' sides) sit a fixed width apart and nothing measures that width.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
   `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LinkPortScreen`): JEI knows
   only the rectangle it can read off `AbstractContainerScreen`, and lays its item list from

@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.gametest;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
-import io.netty.channel.embedded.EmbeddedChannel;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
 import dev.symo.actualgenerators.gametest.ForeignInventories.DeepSlots;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
@@ -24,17 +23,11 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.Connection;
-import net.minecraft.network.PacketSendListener;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.GameProfileCache;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -107,7 +100,8 @@ public final class CompatTests {
 
     /** Every mod the run is expected to carry; the sentinel below fails for each one that is missing. */
     private static final List<String> MODS = List.of("sophisticatedstorage", "functionalstorage", "ae2",
-            "refinedstorage", "mekanism", "create", "powah", "enderio", "pipez", "logisticsnetworks");
+            "refinedstorage", "mekanism", "create", "powah", "enderio", "pipez", "logisticsnetworks",
+            "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -118,6 +112,8 @@ public final class CompatTests {
      */
     private static final BlockPos APART = new BlockPos(3, 1, 1);
     private static final BlockPos APART_PORT = APART.south();
+    /** Where a rig whose network needs more than one injector puts its second. */
+    private static final BlockPos SECOND_INJECTOR = new BlockPos(0, 2, 4);
     /**
      * Blocks whose mod goes on running them after their chunk is gone, so a rig breaks them
      * before its batch ends. Ender IO 8.2.14 takes a capacitor bank out of its level-wide network
@@ -213,7 +209,18 @@ public final class CompatTests {
                 "refinedstorage:creative_storage_block", "refinedstorage:64b_fluid_storage_block",
                 "refinedstorage:importer", "refinedstorage:exporter", "refinedstorage:external_storage",
                 "refinedstorage:disk_interface",
-                "pipez:item_pipe", "pipez:universal_pipe");
+                "pipez:item_pipe", "pipez:universal_pipe",
+                "industrialforegoing:dissolution_chamber", "industrialforegoing:fluid_extractor",
+                "industrialforegoing:resourceful_furnace", "industrialforegoing:material_stonework_factory",
+                "industrialforegoing:biofuel_generator",
+                "immersiveengineering:crate", "immersiveengineering:reinforced_crate",
+                "immersiveengineering:wooden_barrel", "immersiveengineering:metal_barrel",
+                "immersiveengineering:capacitor_lv", "immersiveengineering:capacitor_hv",
+                "immersiveengineering:capacitor_creative",
+                "modern_industrialization:bronze_barrel", "modern_industrialization:quantum_barrel",
+                "modern_industrialization:bronze_tank", "modern_industrialization:configurable_chest",
+                "modern_industrialization:configurable_tank", "modern_industrialization:lv_storage_unit",
+                "rftoolspower:cell1", "rftoolspower:cell3");
         List<String> wrong = new ArrayList<>();
         int tick = 1;
         for (String id : ids) {
@@ -801,7 +808,160 @@ public final class CompatTests {
         BenchStations.prove(helper, "logistics_network");
     }
 
+    // ------------------------------------------------------------------ Infinity Legacy II's other mods
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void anImmersiveCrateTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "immersiveengineering:crate");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aModernIndustrializationChestTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "modern_industrialization:configurable_chest");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aModernIndustrializationBarrelGivesAWholeSendEverySend(GameTestHelper helper) {
+        aDeepSlotGives(helper, "modern_industrialization:bronze_barrel", 2_048);
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aModernIndustrializationBarrelTakesAWholeSendEverySend(GameTestHelper helper) {
+        aDeepSlotTakes(helper, "modern_industrialization:bronze_barrel", 2_048);
+    }
+
+    /** A slot of {@code Integer.MAX_VALUE}: the room a send works out must not overflow. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aQuantumBarrelTakesAWholeSendEverySend(GameTestHelper helper) {
+        aDeepSlotTakes(helper, "modern_industrialization:quantum_barrel", 4_096);
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aQuantumBarrelGivesAWholeSendEverySend(GameTestHelper helper) {
+        aDeepSlotGives(helper, "modern_industrialization:quantum_barrel", 4_096);
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aModernIndustrializationTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "modern_industrialization:bronze_tank");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aModernIndustrializationNineTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "modern_industrialization:configurable_tank");
+    }
+
+    /**
+     * Immersive Engineering's barrels hand their tank to the top and the bottom and to no side,
+     * and as placed the top only takes and the bottom only gives: a send goes in through a pad on
+     * the lid and comes back through a pad underneath.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anImmersiveBarrelTakesThroughItsLidAndGivesThroughItsFoot(GameTestHelper helper) {
+        Tanks ours = behindAPad(helper, SOURCE, new Tanks(16_000, new FluidStack(Fluids.WATER, 4_000)));
+        PortFace[] lid = new PortFace[1];
+        PortFace[] foot = new PortFace[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    place(helper, NEAR, "immersiveengineering:metal_barrel", Direction.SOUTH);
+                    lid[0] = padOn(helper, NEAR, Direction.UP);
+                    foot[0] = padOn(helper, NEAR, Direction.DOWN);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> sendTo(helper, TransferKind.FLUID, lid[0]))
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(fluidInside(helper, NEAR, Fluids.WATER), 4_000L, "all of it arrives in the barrel");
+                    helper.assertValueEqual(ours.amountOf(Fluids.WATER), 0, "and none stays behind");
+                    lid[0].link(ITEMS, TransferKind.FLUID).setRole(false, false);
+                    LinkPortTests.manager(helper).join(foot[0], face(helper, SOURCE_PORT).networkId());
+                    turnRound(helper, TransferKind.FLUID, foot[0]);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(ours.amountOf(Fluids.WATER), 4_000, "all of it comes back");
+                    helper.assertValueEqual(fluidInside(helper, NEAR, Fluids.WATER), 0L, "out of the barrel");
+                })
+                .thenSucceed();
+    }
+
+    /** An Immersive capacitor as placed takes on its top and gives on no face until a hammer says so. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anImmersiveCapacitorTakesChargeThroughItsTop(GameTestHelper helper) {
+        energyGoesIn(helper, "immersiveengineering:capacitor_lv", Direction.UP);
+    }
+
+    /**
+     * An RFTools cell as placed takes on no face (every face NONE, though {@code canReceive()}
+     * answers true on all six): a click with its Smart Wrench sets a face to input, and charge
+     * goes in there.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anRfToolsCellTakesChargeOnAFaceItsWrenchSetToInput(GameTestHelper helper) {
+        energyGoesIn(helper, "rftoolspower:cell1", Direction.SOUTH, "rftoolsbase:smartwrench");
+    }
+
+    /**
+     * A source that never runs dry behind an ultimate pad whose network can pay the toll on
+     * {@code Integer.MAX_VALUE} FE, so the pad asks for all of that in one call and the
+     * capacitor answers it in full: the receiver fills to its brim and nothing in the sum
+     * overflows. Two injectors, because one full one pays the toll on less than that at the
+     * shipped config, and a pad never asks for more than its network can pay for.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void anImmersiveCreativeCapacitorFillsAReceiverAtTheTopTier(GameTestHelper helper) {
+        Battery ours = behindAPad(helper, SOURCE, new Battery(1_000_000, 0, Integer.MAX_VALUE));
+        helper.startSequence()
+                .thenExecute(() -> store(helper, APART, "immersiveengineering:capacitor_creative", Direction.SOUTH))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    sendTo(helper, TransferKind.ENERGY, APART_PORT);
+                    LinkPortTests.manager(helper).joinInjector(LinkPortTests.injectorAt(helper, SECOND_INJECTOR),
+                            face(helper, SOURCE_PORT).networkId());
+                    turnRound(helper, TransferKind.ENERGY, APART_PORT);
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, APART_PORT);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(ours.stored(), 1_000_000L, "the receiver is full");
+                    helper.assertValueEqual(energyHeld(helper, APART), (long) Integer.MAX_VALUE, "and the capacitor still answers in full");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ the rigs
+
+    /** Charge into a block whose faces only take, as placed: it arrives and none goes missing. */
+    private static void energyGoesIn(GameTestHelper helper, String id, Direction side) {
+        energyGoesIn(helper, id, side, null);
+    }
+
+    /** @param wrenchId a wrench the player first clicks that face with, standing, or null */
+    private static void energyGoesIn(GameTestHelper helper, String id, Direction side, @Nullable String wrenchId) {
+        Battery ours = behindAPad(helper, SOURCE, new Battery(10_000_000, 1_000_000, 100_000));
+        PortFace[] pad = new PortFace[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    place(helper, APART, id, Direction.SOUTH);
+                    if (wrenchId != null) {
+                        wrench(helper, APART, side, wrenchId);
+                        IEnergyStorage there = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(APART), side);
+                        helper.assertTrue(there != null && there.receiveEnergy(1_000, true) > 0,
+                                "the rig: after a click with " + wrenchId + " the " + side + " face of the " + id + " takes charge");
+                    }
+                    pad[0] = padOn(helper, APART, side);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> sendTo(helper, TransferKind.ENERGY, pad[0]))
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    long arrived = energyHeld(helper, APART);
+                    helper.assertTrue(arrived > 0, "charge arrives in the " + id + " through its " + side + " face");
+                    helper.assertValueEqual(ours.stored() + arrived, 1_000_000L, "and every FE is at one end or the other");
+                })
+                .thenSucceed();
+    }
 
     /** Three stacks out of a barrel into the store and, the roles turned round, back again. */
     private static void itemsThereAndBack(GameTestHelper helper, String id) {
@@ -1045,24 +1205,7 @@ public final class CompatTests {
      * something. This one has a connection, and what is sent down it goes nowhere.
      */
     static ServerPlayer aPlayerWhoCanBeToldThings(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper, "compat");
-        Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        // The listener makes itself the player's connection in its constructor.
-        new ServerGamePacketListenerImpl(helper.getLevel().getServer(), connection, player,
-                CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
-            @Override
-            public void send(Packet<?> packet) {
-            }
-
-            @Override
-            public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
-            }
-        };
-        if (player.connection == null) {
-            throw new GameTestAssertException("the rig: the test player has no connection");
-        }
-        return player;
+        return LinkPortTests.withAConnection(helper, LinkPortTests.testPlayer(helper, "compat"));
     }
 
     /**
@@ -1250,6 +1393,21 @@ public final class CompatTests {
         LinkPortTests.pad(helper, pos.south(), Direction.NORTH);
     }
 
+    /** A standing right-click on that face of a block with another mod's wrench, as a player sets a side. */
+    private static void wrench(GameTestHelper helper, BlockPos pos, Direction face, String wrenchId) {
+        Item tool = BuiltInRegistries.ITEM.get(ResourceLocation.parse(wrenchId));
+        if (tool == Items.AIR) {
+            throw new GameTestAssertException("the rig: no item " + wrenchId);
+        }
+        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+        ItemStack stack = new ItemStack(tool);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        player.setShiftKeyDown(false);
+        BlockPos world = helper.absolutePos(pos);
+        BlockHitResult hit = new BlockHitResult(world.getCenter().relative(face, 0.5), face, world, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), stack, InteractionHand.MAIN_HAND, hit);
+    }
+
     /** A pad on that side of a block, looking at it. */
     private static PortFace padOn(GameTestHelper helper, BlockPos host, Direction side) {
         BlockPos at = host.relative(side);
@@ -1277,6 +1435,20 @@ public final class CompatTests {
         LinkPortTests.carry(helper, ITEMS, kind);
         face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(false, true);
         face(helper, receiver).link(ITEMS, kind).setRole(true, false);
+    }
+
+    /** {@code send}, to a pad on any face of any block. */
+    private static void sendTo(GameTestHelper helper, TransferKind kind, PortFace receiver) {
+        LinkPortTests.linkAll(helper, SOURCE_PORT);
+        LinkPortTests.manager(helper).join(receiver, face(helper, SOURCE_PORT).networkId());
+        LinkPortTests.carry(helper, ITEMS, kind);
+        face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(false, true);
+        receiver.link(ITEMS, kind).setRole(true, false);
+    }
+
+    private static void turnRound(GameTestHelper helper, TransferKind kind, PortFace other) {
+        face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(true, false);
+        other.link(ITEMS, kind).setRole(false, true);
     }
 
     /** What a pad on the south face is given, which is what every rig here has. */
@@ -1310,6 +1482,22 @@ public final class CompatTests {
 
     private static long fluidHeld(GameTestHelper helper, BlockPos pos, Fluid fluid) {
         IFluidHandler handler = fluidOf(helper, pos);
+        long found = 0;
+        for (int tank = 0; tank < handler.getTanks(); tank++) {
+            FluidStack stack = handler.getFluidInTank(tank);
+            if (stack.is(fluid)) {
+                found += stack.getAmount();
+            }
+        }
+        return found;
+    }
+
+    /** Read with no side, for a block that hands its tank to no side face. */
+    private static long fluidInside(GameTestHelper helper, BlockPos pos, Fluid fluid) {
+        IFluidHandler handler = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(pos), null);
+        if (handler == null) {
+            throw new GameTestAssertException("nothing at " + pos + " holds fluid: " + helper.getBlockState(pos));
+        }
         long found = 0;
         for (int tank = 0; tank < handler.getTanks(); tank++) {
             FluidStack stack = handler.getFluidInTank(tank);

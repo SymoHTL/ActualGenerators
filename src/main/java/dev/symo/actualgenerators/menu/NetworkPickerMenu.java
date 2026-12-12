@@ -53,23 +53,32 @@ import java.util.UUID;
  * new network is remembered by the tool in hand.
  */
 public class NetworkPickerMenu extends AbstractContainerMenu {
+    /**
+     * The ids each list's buttons have to themselves. The networks a player may use and the
+     * players a network lets on grow with the world, so a list's rows start at a multiple of this
+     * and a row at or past it is no row: no list reaches it, and none runs into the next. The
+     * bases were once a few dozen apart, and with 65 networks the eye on row 64 was the delete of
+     * row 0 (gate {@code LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre}).
+     * A button id travels as a var-int, so the wide ids cost nothing.
+     */
+    public static final int LIST_ROOM = 1 << 16;
     public static final int BUTTON_LEAVE = 0;
-    /** {@code BUTTON_PICK_BASE + n} joins the n-th network in the list. */
-    public static final int BUTTON_PICK_BASE = 1;
     /** {@code BUTTON_COLOUR_BASE + dye} paints the current network a dye's colour. */
     public static final int BUTTON_COLOUR_BASE = 64;
     /** Opens the current network to everyone, or closes it again. */
     public static final int BUTTON_SHARED = 80;
     /** Makes a network nobody owns the player's. */
     public static final int BUTTON_CLAIM = 81;
+    /** {@code BUTTON_PICK_BASE + n} joins the n-th network in the list. */
+    public static final int BUTTON_PICK_BASE = LIST_ROOM;
     /** {@code BUTTON_MEMBER_BASE + n} takes the n-th invited player off the current network. */
-    public static final int BUTTON_MEMBER_BASE = 82;
+    public static final int BUTTON_MEMBER_BASE = 2 * LIST_ROOM;
     /** {@code BUTTON_TRANSFER_BASE + n} hands the network to the n-th invited player. */
-    public static final int BUTTON_TRANSFER_BASE = 128;
+    public static final int BUTTON_TRANSFER_BASE = 3 * LIST_ROOM;
     /** {@code BUTTON_VIEW_BASE + n} opens the n-th network's overview, without joining it. */
-    public static final int BUTTON_VIEW_BASE = 192;
+    public static final int BUTTON_VIEW_BASE = 4 * LIST_ROOM;
     /** {@code BUTTON_DELETE_BASE + n} forgets the n-th network: its owner's call, and only while nothing is on it. */
-    public static final int BUTTON_DELETE_BASE = 256;
+    public static final int BUTTON_DELETE_BASE = 5 * LIST_ROOM;
 
     public static final int WIDTH = MachineLayout.WIDTH;
     public static final int HEIGHT = 234;
@@ -341,30 +350,34 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             return true;
         }
         List<LinkNetworkManager.Member> members = members();
-        if (id >= BUTTON_MEMBER_BASE && id < BUTTON_MEMBER_BASE + members.size()) {
-            if (current == null || !manager.removeMember(current, player, members.get(id - BUTTON_MEMBER_BASE).id())) {
+        int member = row(id, BUTTON_MEMBER_BASE, members.size());
+        if (member >= 0) {
+            if (current == null || !manager.removeMember(current, player, members.get(member).id())) {
                 return false;
             }
             resend(player, level);
             return true;
         }
-        if (id >= BUTTON_TRANSFER_BASE && id < BUTTON_TRANSFER_BASE + members.size()) {
-            if (current == null || !manager.transfer(current, player, members.get(id - BUTTON_TRANSFER_BASE).id())) {
+        int heir = row(id, BUTTON_TRANSFER_BASE, members.size());
+        if (heir >= 0) {
+            if (current == null || !manager.transfer(current, player, members.get(heir).id())) {
                 return false;
             }
             resend(player, level);
             return true;
         }
         List<LinkNetworkManager.Summary> choices = choices();
-        if (id >= BUTTON_DELETE_BASE && id < BUTTON_DELETE_BASE + choices.size()) {
-            if (!manager.delete(choices.get(id - BUTTON_DELETE_BASE).id(), player)) {
+        int forgotten = row(id, BUTTON_DELETE_BASE, choices.size());
+        if (forgotten >= 0) {
+            if (!manager.delete(choices.get(forgotten).id(), player)) {
                 return false;
             }
             resend(player, level);
             return true;
         }
-        if (id >= BUTTON_VIEW_BASE && id < BUTTON_VIEW_BASE + choices.size()) {
-            UUID chosen = choices.get(id - BUTTON_VIEW_BASE).id();
+        int viewed = row(id, BUTTON_VIEW_BASE, choices.size());
+        if (viewed >= 0) {
+            UUID chosen = choices.get(viewed).id();
             NetworkOverview overview = manager.canAccess(chosen, player) ? manager.overview(chosen) : null;
             if (overview == null || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
@@ -372,8 +385,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             NetworkOverviewMenu.open(serverPlayer, pos, face, returnToBlock, overview);
             return true;
         }
-        int index = id - BUTTON_PICK_BASE;
-        if (index >= 0 && index < choices.size()) {
+        int index = row(id, BUTTON_PICK_BASE, choices.size());
+        if (index >= 0) {
             UUID chosen = choices.get(index).id();
             // The list is a snapshot; the network is asked again now, in case it closed meanwhile.
             if (!manager.canAccess(chosen, player)) {
@@ -385,6 +398,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             return true;
         }
         return false;
+    }
+
+    /** The row of a list a button id presses, or -1 when the id is not one of that list's rows. */
+    private static int row(int id, int base, int size) {
+        int at = id - base;
+        return at >= 0 && at < Math.min(size, LIST_ROOM) ? at : -1;
     }
 
     /** Makes a new network with the given name, owned by the player, and puts the block on it. */

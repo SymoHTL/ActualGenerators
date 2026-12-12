@@ -138,7 +138,9 @@ window's text in every shipped language at worst-case numbers), `everyMenuButton
 shipped language, over swept numbers, the widest names a player can type and every tab of the
 real window, each inside its box),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
-`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`, `ForeignInventoryTests` (the pads
+`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
+`LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
+past every other range, with 300 networks and 50 members), `ForeignInventoryTests` (the pads
 against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
@@ -208,6 +210,9 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 - *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
   hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
   `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
+- *A button range over a fixed set stays narrower than the gap to the next id*: none; the
+  walker `everyMenuButtonHasItsOwnId` sees the bases only. A range constant that names its
+  width, read by that walker, would be the gate (`knowledge/windows-and-ui.md`).
 - *A server-config key whose meaning or unit changes after 0.1.0 gets a new name*: none. An
   existing toml keeps every value it can read, so the old number is read with the new meaning
   (`maxRangeUpgrades` 4, 2026-12-12, `knowledge/stale-server-config.md`). A build check against
@@ -314,7 +319,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **A button id belongs to ONE window in the chain** — gate `everyMenuButtonHasItsOwnId`
   (reflects every `BUTTON_*` of every menu class). A concrete window numbers its own from
   `SUBCLASS_BUTTON_START` (600); only the chassis buttons in `MachineMenu` may be reused, and
-  deliberately.
+  deliberately. **A range over a list the world grows** (networks, members) starts at a multiple
+  of `NetworkPickerMenu.LIST_ROOM` and its dispatch reads only rows under it: the picker's bases
+  were a few dozen apart and the eye on row 64 deleted row 0 — gate
+  `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre`.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
   `getGuiExtraAreas`): anything drawn outside the window's own rectangle declares itself.
 - **Every press answers**: `startBuild` says what it started, what is in the way or that there
