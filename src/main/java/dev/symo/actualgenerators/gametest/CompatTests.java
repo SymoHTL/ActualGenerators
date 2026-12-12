@@ -1017,6 +1017,48 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    /**
+     * And out of Refined Storage: the network above takes the barrel's cobblestone through the
+     * interface, a player sets the interface's first export slot to 64 cobblestone in its window,
+     * and the pad on the interface, turned round, sends every item of it back into the barrel.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 2400)
+    public static void aRefinedStorageInterfaceSetToExportHandsTheNetworksGoodsToAPad(GameTestHelper helper) {
+        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
+        helper.startSequence()
+                .thenExecute(() -> store(helper, NEAR, "refinedstorage:interface", Direction.SOUTH))
+                .thenIdle(10)
+                .thenExecute(() -> place(helper, BEHIND_NEAR, "refinedstorage:creative_controller", Direction.SOUTH))
+                .thenIdle(10)
+                .thenExecute(() -> place(helper, BESIDE_NEAR, "refinedstorage:1k_storage_block", Direction.SOUTH))
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 0,
+                            "the rig: the barrel's cobblestone goes into the network");
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L,
+                            "the rig: the interface hands the cobblestone on into its network");
+                })
+                .thenExecute(() -> {
+                    exportFromARefinedStorageInterface(helper, NEAR, new ItemStack(Items.COBBLESTONE, 64));
+                    turnRound(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                        "every item comes out of the network through the interface into the barrel"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "and none is left in the interface");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
     /** And without a network: what the interface does not take stays in the barrel. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 300)
     public static void aRefinedStorageInterfaceWithNoNetworkLosesNothing(GameTestHelper helper) {
@@ -1943,6 +1985,30 @@ public final class CompatTests {
      * half is {@code AEBaseMenu.doAction}; a config slot keeps a copy and the cursor keeps the stack.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
+    /**
+     * Sets a Refined Storage interface's first export slot the way a player does: an empty hand
+     * opens its window, and a click on the slot with the stack on the cursor (the server half of
+     * RS's own slot packet, {@code handleResourceSlotChange}) sets it to that item and count.
+     */
+    private static void exportFromARefinedStorageInterface(GameTestHelper helper, BlockPos pos, ItemStack wanted) {
+        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+        click(helper, player, ItemStack.EMPTY, pos, Direction.UP, false);
+        AbstractContainerMenu menu = player.containerMenu;
+        helper.assertTrue(menu.getClass().getName().equals(RS_INTERFACE_MENU),
+                "the rig: an empty hand on the interface opens its window, but the player has " + menu.getClass().getName());
+        menu.setCarried(wanted.copy());
+        call(RS_RESOURCE_MENU, menu, "handleResourceSlotChange", 0, false);
+        menu.setCarried(ItemStack.EMPTY);
+        player.closeContainer();
+        String saved = saved(helper, pos);
+        helper.assertTrue(saved.contains(BuiltInRegistries.ITEM.getKey(wanted.getItem()).toString()),
+                "the rig: the interface's export slot holds " + wanted + ", but it saves as " + saved);
+    }
+
+    private static final String RS_INTERFACE_MENU = "com.refinedmods.refinedstorage.common.iface.InterfaceContainerMenu";
+    private static final String RS_RESOURCE_MENU =
+            "com.refinedmods.refinedstorage.common.support.containermenu.AbstractResourceContainerMenu";
+
     private static void stockAnAe2Interface(GameTestHelper helper, BlockPos pos, ItemStack wanted) {
         ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
         click(helper, player, ItemStack.EMPTY, pos, Direction.UP, false);

@@ -12,7 +12,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 65 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 66 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
        Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
@@ -22,7 +22,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        Storage in the table only;
        `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
        (his question: "did you test with ae2 pattern provider pushing into it?"), and an AE2
-       interface set to stock 64 cobblestone handing the network's goods to a pad;
+       interface set to stock and a Refined Storage interface set to export handing their
+       network's goods to a pad;
      - found by that run 2026-12-12 and fixed, not yet seen in a client: a dank docked under a
        pad that was already on the dock was never seen by the pad (the dock changes what it
        hands out without telling NeoForge); a pad now asks again after a block update at its
@@ -42,9 +43,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - NOT RUN against the pads: Flux Networks, LaserIO and Just Dire Things in a rig (table
      rows only), Super Factory Manager, Integrated Tunnels and XNet as movers, RFTools modular
      storage (it needs a module put in through its window), Storage Drawers, Industrial
-     Foregoing's machines; taking goods OUT of a Refined Storage network through a configured
-     interface; Almost Unified (read from the pack's config, not run); a whole AE2 crafting job
-     (CPU and request) through a provider on a pad; other mods' pipes and cables on our
+     Foregoing's machines; Almost Unified (read from the pack's config, not run); a whole AE2
+     crafting job (CPU and request) through a provider on a pad; other mods' pipes and cables on our
      machines' faces beyond Pipez (Pipez item, energy and fluid pipes on a Resonance Crusher
      and two fluid hatches ran 2026-12-12); Functional Storage 1.5.8 (the run has 1.5.7).
    - FTB Chunks claims, run on the server among FTB Chunks 2026-12-12 with his world's

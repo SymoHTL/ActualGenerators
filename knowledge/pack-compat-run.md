@@ -34,8 +34,8 @@ Tunnels (Cyclops Core, Common Capabilities), Oritech (GeckoLib, Athena), RFTools
 XNet. Every one of those jars was checked by sha1 against the jar in the
 pack's own instance; a file id that is not the pack's is a different mod for this run's
 purpose. The libraries the Modrinth mods need come with them.
-2026-12-12, at Infinity Legacy II's versions: 459 required tests green, the 394 of the plain
-run among those mods plus 61 of `CompatTests` and 4 of `FtbChunksClaimTests`.
+2026-12-12, at Infinity Legacy II's versions: 460 required tests green, the 394 of the plain
+run among those mods plus 62 of `CompatTests` and 4 of `FtbChunksClaimTests`.
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -48,7 +48,7 @@ turned up a picker bug of ours: with the four hundred tests' networks left behin
 test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
 buttons have their ids to themselves").
 
-## What the 65 tests do
+## What the 66 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -81,7 +81,12 @@ buttons have their ids to themselves").
   all 192 the rig put into the network come out into the barrel, none left in the interface.
   Green on its first run, and a send of one item a pass did not turn it red (192 sends fit
   its time); with the config click taken out it was red with "every item comes out of the
-  network through the interface into the barrel", 0 of 192, and restored.
+  network through the interface into the barrel", 0 of 192, and restored. The same out of
+  Refined Storage (`aRefinedStorageInterfaceSetToExportHandsTheNetworksGoodsToAPad`): the
+  barrel's 192 go into the network through the interface, the player's click sets its first
+  export slot to 64 cobblestone (the server half of RS's slot packet,
+  `handleResourceSlotChange`), and the pad turned round sends all 192 back. Green on its
+  first run; with the click taken out, red with the same message, 0 of 192, and restored.
 - An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
   with ae2 pattern provider pushing into it?"). One `pushPattern` of 100 cobblestone and 3
   iron ingot arrives whole at the receiver behind the network. With one free slot in the
@@ -370,8 +375,6 @@ nothing below 21.1.236 was run.
 - Industrial Foregoing's machines: table rows only.
 - The compat mods on the pack's NeoForge 21.1.236: the compat run is on 21.1.249; on .236 only
   the plain and the bare run were (the section above).
-- Extraction OUT of a Refined Storage network through a configured interface (AE2's is
-  covered: `anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`).
 - A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
   `pushPattern` themselves.
 - Other mods' pipes and cables on OUR machines' faces beyond Pipez: Mekanism's transporters
