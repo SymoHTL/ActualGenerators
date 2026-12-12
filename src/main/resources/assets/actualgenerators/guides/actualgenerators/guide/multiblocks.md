@@ -140,7 +140,7 @@ with a door in it, set anywhere the structure's shell goes (the walls of a box, 
 the deck of an array). Item, energy and fluid hatches each come as an **input hatch** and an
 **output hatch**: the opening behind the glyph is blue with an arrow in for input, rust with an
 arrow out for output, so a wall of hatches reads from across the room, and one is crafted into
-the other in a crafting grid, grade and all. A structure takes as many of each as you like, but
+the other in a crafting grid, grade, contents and all. A structure takes as many of each as you like, but
 only the ones it has something for: an energy input hatch in a generator's wall, or a fluid hatch
 in a furnace's, is a foreign block, the hologram marks it red and the box will not form round it.
 

@@ -301,6 +301,8 @@ minecraft:menu actualgenerators:tesla_array
 minecraft:recipe_serializer actualgenerators:blast_smelting
 minecraft:recipe_serializer actualgenerators:crushing
 minecraft:recipe_serializer actualgenerators:filter_copy
+minecraft:recipe_serializer actualgenerators:hatch_shaped
+minecraft:recipe_serializer actualgenerators:hatch_shapeless
 minecraft:recipe_serializer actualgenerators:reacting
 minecraft:recipe_serializer actualgenerators:refining
 minecraft:recipe_type actualgenerators:blast_smelting

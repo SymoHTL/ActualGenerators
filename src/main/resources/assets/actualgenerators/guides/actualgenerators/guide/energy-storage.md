@@ -25,8 +25,8 @@ idle. Fill it before the load comes, not instead of a generator.
 
 A **Flux Crystal** is a battery item with a fixed capacity, exposing the ordinary Forge Energy item
 capability, so any mod's battery slot or charger works with it. A full one and an empty one are
-otherwise identical items, so each stacks. Recipes that need energy consume a full crystal and
-hand the empty one back, the way a milk bucket hands back a bucket.
+otherwise identical items, so each stacks. A crystal in a crafting recipe is used up with
+whatever charge it holds, so craft with an empty one.
 
 The crystal's own transfer rate is the base speed of everything that draws on it, so a better
 crystal is a faster one wherever you use it.
