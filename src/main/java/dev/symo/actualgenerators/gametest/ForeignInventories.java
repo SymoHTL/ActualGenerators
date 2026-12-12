@@ -314,6 +314,14 @@ public final class ForeignInventories {
             this.tanks = contents;
         }
 
+        long total() {
+            long held = 0;
+            for (FluidStack tank : tanks) {
+                held += tank.getAmount();
+            }
+            return held;
+        }
+
         int amountOf(Fluid fluid) {
             int held = 0;
             for (FluidStack tank : tanks) {
