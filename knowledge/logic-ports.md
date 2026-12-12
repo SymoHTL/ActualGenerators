@@ -18,9 +18,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   a redstone level as a fourth kind),
   flat port pads on machine faces linked via tool. Full config per port: insert/extract, filters,
   channels, priorities, round-robin/nearest-first, redstone modes. No cable/pipe blocks — don't
-  port old pipe code. Range upgrades apply PER PORT: tiered range, cross-dim at top tier, plus
-  special trade-off upgrades (big power, hard constraint — e.g. infinite in-dim range but only
-  one such sender per network).
+  port old pipe code. Reach is the NETWORK'S, fitted in its Energy Injector (since 2026-12-12;
+  per pad before that, see "Reach" below).
   - **Wireless pads is settled** — no cable blocks, and not for a lack of considering them.
   - Four requirements, each one a gap in a mod every kitchen-sink pack already ships. They are
     the reason Logic Ports exist at all, so none of them is optional:
@@ -361,8 +360,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `take`), never minted: what could not be given is counted (`PadSnapshot.Applied`, synced as
       `DATA_MISSING_FILTERS/UPGRADES`) and the label box shows a red banner until clicked
       (Symo: "otherwise show a banner in the title bar that X Ports dont have filters ... this
-      should also apply to all upgrades"). A change by hand OUTSIDE the window, an upgrade
-      crouch-used onto the pad (`LinkUpgradeItem`, `TierUpgradeItem`, Symo's pick 9), goes
+      should also apply to all upgrades"). A change by hand OUTSIDE the window, a tier
+      crouch-used onto the pad (`TierUpgradeItem`, Symo's pick 9), goes
       through `LinkNetworkManager.changedByHand`: the same `publish`, the shortfall appended to
       the action-bar line since no window carries the banner, and `admits` first, as the window
       asks. Until 2026-12-11 the tier's crouch-use reached only the pad it was used on, and a
@@ -401,14 +400,33 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **Reach is measured from the network's CENTRE**: the mean of its pads' block centres in its
       home dimension (the one with most pads), recomputed on every join and leave
       (`computeCenter`); every pad carries a copy (`PortFace.networkCenter`) and a pad is in reach
-      when `withinReach(pad, centre, range)`. A pad in another dimension needs the top range tier.
-      Range upgrades and the unbound card stay per pad.
+      when `LinkReach.reaches` says so. **Reach is the network's, fitted in its Energy Injector**
+      (Symo, 2026-12-12: "the energy injector doesnt have to be in range the range is from all the
+      pad's center, also we should make it so one can put in waay more upgrades, how many powers
+      of 2 for in the same dimension infinite range? the unbound card should now be the across
+      dimensions and infinite range one yes in the injector"). `logistics/LinkReach(upgrades,
+      unbound)` is the one definition: `baseRange` (16) doubled once per range upgrade, a full slot
+      (`maxRangeUpgrades`, 21: 16 << 21 is past the world border) the whole home dimension, the
+      Unbound Link Card every dimension and every distance, one card a network
+      (`hasOtherCard`). The injector holds the two slots (`EnergyInjectorBlockEntity.linkUpgrades`,
+      shown in its window beside the energy upgrade, crouch-use goes in through
+      `LinkUpgradeItem`); the network keeps each injector's fitting in its save (`fittings`, keys
+      `Range`/`Unbound` in the injector entry), so an unloaded injector still counts, and the best
+      of them is its reach (`LinkReach.best`), sent to every pad through `setNetworkInfo`. An
+      injector never pulls on the centre and needs no reach itself. A pad's upgrade slots 0 and 1
+      are retired: they take nothing and are not shown, and what an older pad still holds there
+      drops with it (`aPadGivesBackTheRangeUpgradesItHeldBeforeReachWasTheNetworks`); the tier
+      stays slot 2 so a save keeps it. Gates `anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
+      `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`,
+      `aNetworkTakesOnlyOneUnboundCard`, `rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
+      `breakingAnInjectorDropsItsReachAndTheNetworkLosesIt`, and the reach line of
+      `aNetworkComesBackFromItsSaveAsItWas`.
     - **A held tool shows the network in the world** (`LinkOverlayRenderer`,
       `RenderLevelStageEvent.AFTER_TRANSLUCENT_BLOCKS`, see-through line render type in
       `ModRenderTypes`): a box round every loaded pad AND injector through walls, its network
       name, the centre and a line from it to each pad (injectors get a box and a name, never a
       line: they are not part of the reach), and for every distinct `range()` among the pads
-      seen a globe of lines round the centre (six meridians, five parallels, `sphere`) with a
+      seen whose network does not reach its whole dimension a globe of lines round the centre (six meridians, five parallels, `sphere`) with a
       reach label at the top: the sphere a pad has to stand inside (Symo: "we also need to render
       the maxrange of the Ports"). **The globe is always depth-tested** (`RenderType.lines()`,
       ended before the depth test goes off; its text through `SOLID_TEXT`, a buffer source of its

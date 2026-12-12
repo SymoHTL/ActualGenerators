@@ -33,6 +33,12 @@ the playthrough: "idk atm 10 maybe?". ATM10 is Minecraft 1.21.1 on NeoForge (pac
 that day; 8.1 named NeoForge 21.1.249, the build this mod compiles against), so it is the test
 target until he names another.
 
+He named another on 2026-12-12: "i have a big world in Infinity Legacy II 4.3 (MC 1.21.1,
+NeoForge 21.1.236), i could test there?", and asked whether it takes ATM10's place as the test
+pack (the 2 h session and the mods the compat run adds): "yes". It runs NeoForge 21.1.236, older
+than the 21.1.249 the mod compiles against, so the build and the gametests are run against .236
+before a jar goes into that world, and the world is backed up first.
+
 ## What the port will be, measured that day
 
 A trial compile of the unchanged sources against NeoForge 26.1.2.130 (Gradle 9.2.1,

@@ -159,9 +159,8 @@ public class LinkPortMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box PAUSE_TAB = new MachineLayout.Box("pause tab", WIDTH, 54, BAY_WIDTH, 22);
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 78, BAY_WIDTH, 22);
     private static final int UPGRADE_SLOT_Y = 5;
-    private static final int TIER_SLOT_X = 117;
-    private static final int RANGE_SLOT_X = 135;
-    private static final int CARD_SLOT_X = 153;
+    /** The top right corner: the tier is the one thing a pad is fitted with since reach went to the injector. */
+    private static final int TIER_SLOT_X = 153;
 
     /** The palette: one row of sixteen narrow cells. */
     private static final int PALETTE_X = 8;
@@ -221,11 +220,9 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /**
      * Slot indices: a Filter slot per channel and filterable kind, all in one place and one shown,
-     * in the pad's own slot order so a menu index is the handler index; then the three upgrades.
+     * in the pad's own slot order so a menu index is the handler index; then the tier.
      */
-    private static final int SLOT_RANGE = PortFace.FILTER_SLOTS;
-    private static final int SLOT_CARD = SLOT_RANGE + 1;
-    private static final int SLOT_TIER = SLOT_CARD + 1;
+    private static final int SLOT_TIER = PortFace.FILTER_SLOTS;
     private static final int PORT_SLOTS = SLOT_TIER + 1;
 
     /** Where one channel's cell on the palette is. */
@@ -428,8 +425,6 @@ public class LinkPortMenu extends AbstractContainerMenu {
             addSlot(new FilterSlot(filters, index, TransferKind.REDSTONE, FILTER_SLOT_X, FILTER_SLOT_Y));
         }
         IItemHandler upgrades = face != null ? face.upgradeHandler() : new ItemStackHandler(PortFace.UPGRADE_SLOTS);
-        addSlot(new UpgradeSlot(upgrades, PortFace.SLOT_RANGE, RANGE_SLOT_X, UPGRADE_SLOT_Y));
-        addSlot(new UpgradeSlot(upgrades, PortFace.SLOT_CARD, CARD_SLOT_X, UPGRADE_SLOT_Y));
         addSlot(new UpgradeSlot(upgrades, PortFace.SLOT_TIER, TIER_SLOT_X, UPGRADE_SLOT_Y));
         addPlayerInventory(playerInventory);
         addDataSlots(data);
@@ -1096,7 +1091,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
             int filter = PortFace.filterSlot(activeChannel(), activeKind());
             boolean moved = filter >= 0 && stack.getItem() instanceof FilterItem
                     && moveItemStackTo(stack, filter, filter + 1, false);
-            if (!moved && !moveItemStackTo(stack, SLOT_RANGE, PORT_SLOTS, false)) {
+            if (!moved && !moveItemStackTo(stack, SLOT_TIER, PORT_SLOTS, false)) {
                 return ItemStack.EMPTY;
             }
         }

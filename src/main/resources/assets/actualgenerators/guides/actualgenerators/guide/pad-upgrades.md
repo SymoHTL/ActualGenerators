@@ -3,38 +3,23 @@ navigation:
   title: Pad upgrades
   parent: logic-ports.md
   position: 50
-item_ids:
-  - actualgenerators:link_range_upgrade
-  - actualgenerators:unbound_link_card
 ---
 
 # Pad upgrades
 
-Three slots along the top of the pad window, each with a faded picture of what it takes. Upgrades
-are **per pad**: a pad in a gap with a second pad on its other face upgrades each separately.
+A pad has one upgrade slot, with a faded picture of what it takes: a [tier upgrade](tiers.md). It
+is **per pad**: a pad in a gap with a second pad on its other face upgrades each separately.
 
-Drop an upgrade in its slot, or crouch and use it on the pad: range upgrades go in up to the full
-count, and a full slot says so. On a pad wearing a [label](labels-and-cards.md), the upgrade reaches every
-pad wearing the label, each taking its own out of your inventory.
+How far a pad may stand from its network's centre is not the pad's to upgrade. Reach belongs to
+the network and is fitted in its Energy Injector; see [the injector and the tool](injector-and-tool.md).
 
-## Range Upgrade
-
-<RecipeFor id="actualgenerators:link_range_upgrade" />
-
-Each one adds a configured number of blocks to how far from the network's centre this pad may
-sit. A pad holding the full count also reaches across dimensions, which is the only way a pad in
-the Nether joins a network centred in the Overworld.
-
-## Unbound Link Card
-
-<RecipeFor id="actualgenerators:unbound_link_card" />
-
-Unlimited reach inside one dimension, the centre's, and never out of it. A network tolerates
-exactly one: the slot refuses a second card outright rather than taking it and quietly ignoring it.
+Drop the tier upgrade in its slot, or crouch and use it on the pad. On a pad wearing a
+[label](labels-and-cards.md), the upgrade reaches every pad wearing the label, each taking its own
+out of your inventory.
 
 ## Tier
 
-A [tier upgrade](tiers.md) in the third slot raises how much the pad moves at its fastest, of
+A [tier upgrade](tiers.md) in the slot raises how much the pad moves at its fastest, of
 every kind. A higher tier swaps in and hands the fitted one back.
 
 | Tier | Items | Fluids | Energy |

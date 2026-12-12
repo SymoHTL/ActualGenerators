@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -22,15 +22,15 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import java.util.List;
 
 /**
- * An upgrade that goes in a Logic Port rather than in a machine: the Link Range Upgrade and the
- * Unbound Link Card.
+ * What a network's reach is made of: the Link Range Upgrade and the Unbound Link Card, which go in
+ * an Energy Injector and count for every pad on its network ({@code logistics/LinkReach}; Symo,
+ * 2026-12-12, "the unbound card should now be the across dimensions and infinite range one yes in
+ * the injector").
  *
- * <p>Separate from {@link UpgradeItem} on purpose: a port has no speed, no batch and no buffer, so
- * the four machine upgrades mean nothing in one, and a slot that accepted them and did nothing
- * would be a lie. It goes in the way a machine upgrade does, crouch and use it on the pad (Symo's
- * pick 9, {@code design/pad-window.md}): range upgrades fill their slot up to what a pad counts,
- * the card goes in once a network, and a labelled pad hands the change on to every pad wearing
- * the label, as a drop into the window's slot does.
+ * <p>Separate from {@link UpgradeItem} on purpose: the four machine upgrades change how a machine
+ * works, these change how far a network reaches. It goes in the way a machine upgrade does, crouch
+ * and use it on the injector: range upgrades fill their slot up to what an injector counts, the
+ * card goes in once a network. Used on a pad it says where it goes instead.
  */
 public class LinkUpgradeItem extends Item {
 
@@ -39,34 +39,41 @@ public class LinkUpgradeItem extends Item {
     }
 
     /**
-     * Crouch and use on a pad to fit it. Never plain use: a pad opens its window on a plain click,
-     * so the item is only ever asked on a crouch.
+     * Crouch and use on an injector to fit it. Never plain use: an injector opens its window on a
+     * plain click, so the item is only ever asked on a crouch.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        if (player == null || !player.isSecondaryUseActive()
-                || !(level.getBlockEntity(pos) instanceof LinkPortBlockEntity port)) {
+        if (player == null || !player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }
-        PortFace face = port.faceFor(context.getClickedFace());
-        if (face == null) {
+        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity) {
+            // Reach is the network's now; a player who fitted pads before is told where it went.
+            if (!level.isClientSide) {
+                player.displayClientMessage(Component.translatable("item.actualgenerators.link_upgrade.on_pad")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (!(level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, face.networkId())) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, injector.networkId())) {
             return InteractionResult.CONSUME;
         }
 
         ItemStack held = context.getItemInHand();
-        int slot = held.is(ModItems.UNBOUND_LINK_CARD.get()) ? PortFace.SLOT_CARD : PortFace.SLOT_RANGE;
-        ItemStackHandler upgrades = face.upgradeHandler();
+        int slot = held.is(ModItems.UNBOUND_LINK_CARD.get()) ? EnergyInjectorBlockEntity.SLOT_CARD
+                : EnergyInjectorBlockEntity.SLOT_RANGE;
+        ItemStackHandler upgrades = injector.linkUpgrades();
         if (!upgrades.isItemValid(slot, held)) {
-            // Only the card is ever refused: its network already has one.
+            // Only the card is ever refused: another injector on the network already has one.
             player.displayClientMessage(Component.translatable("item.actualgenerators.unbound_link_card.taken")
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
@@ -77,12 +84,10 @@ public class LinkUpgradeItem extends Item {
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
-        // Out of the hand before the label is published, so the other pads take theirs from what is left.
         held.shrink(moved);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.7F, 1.4F);
-        Component installed = Component.translatable("item.actualgenerators.upgrade.installed",
-                moved, upgrades.getStackInSlot(slot).getCount(), upgrades.getSlotLimit(slot));
-        player.displayClientMessage(LinkNetworkManager.changedByHand(face, serverPlayer, installed), true);
+        player.displayClientMessage(Component.translatable("item.actualgenerators.upgrade.installed",
+                moved, upgrades.getStackInSlot(slot).getCount(), upgrades.getSlotLimit(slot)), true);
         return InteractionResult.CONSUME;
     }
 

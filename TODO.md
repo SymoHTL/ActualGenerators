@@ -5,7 +5,7 @@ number gets a design note and a go before it is built (CLAUDE.md, "Design before
 
 ## The first release (Symo, 2026-12-08; his words and answers in `design/release-0.1.md`)
 
-In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) by about
+In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoForge 21.1.236, his world, his "yes" of 2026-12-12) by about
 2026-12-18, then public on GitHub, Modrinth and CurseForge.
 
 1. **The pads against other mods.**
@@ -201,14 +201,25 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - Close and reopen: the window opens on the channel and tab you left.
   - Jade on a paused pad says "Paused: moves nothing".
   - The tier upgrade's tooltip gives the pad's items per tick ("0.4 items/t" untiered).
+- Reach is the network's, in the Energy Injector (built 2026-12-12):
+  - The injector's window: two new slots after the energy upgrade's, a faded range upgrade and
+    a faded card in them while empty, and a line "Reach: 16 blocks" over the slot row.
+  - Crouch and use a stack of Link Range Upgrades on the injector: the slot fills to 21, the
+    action bar says "Installed 21 -- now 21 / 21"; again: "That injector already holds all it
+    will count". The line reads "Reach: the whole dimension"; with 3 in, "Reach: 128 blocks".
+  - Every pad's network tooltip in the pad window says the same reach; a held Linking Tool
+    draws no globe while the network reaches its whole dimension.
+  - An Unbound Link Card into the injector: "Reach: every dimension"; a pad in the Nether on
+    the network sends. A second injector on that network refuses a second card ("This network
+    already has one").
+  - Crouch-use a range upgrade on a pad: red "Reach goes in the network's Energy Injector",
+    and it stays in hand. The tooltips say "Doubles the network's reach..." and to crouch-use
+    it on an Energy Injector.
+  - Break the injector: the range upgrades and the card lie on the floor and the pads' reach
+    is 16 again.
 - Upgrades by crouch-use on a pad (built 2026-12-11, pick 9):
-  - Crouch and use a stack of Link Range Upgrades on a pad: the slot fills to the full count,
-    the action bar says "Installed 4 -- now 4 / 4"; again: "That pad already holds all it will
-    count". The tooltip's second line says to crouch and use it on a pad.
-  - An Unbound Link Card the same way: it goes in; on a second pad of that network the action
-    bar says "This network already has one" and the card stays in hand.
-  - Two pads wearing one label: crouch-use a range upgrade or a tier on one, and the other has
-    it too, taken from your inventory; with none left the action bar ends "1 pads: no upgrade".
+  - Two pads wearing one label: crouch-use a tier on one, and the other has it too, taken
+    from your inventory; with none left the action bar ends "1 pads: no upgrade".
   - The guide's Pad upgrades page reads items per tick (0.4 /t untiered).
 - A Filter crouch-used on a chest (built 2026-12-11, pick 8): every item in it goes on the list
   as an item entry, the action bar says "Listed 3 -- now 3 / 64"; again: "Everything in it is
@@ -283,9 +294,9 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - A tap's plate: vents, an inspection hatch, a brine pipe or salt crust on about a third.
   - Jade on a coil of a standing furnace: "Heat 2" (or 3), not a raw key.
 - Shift-clicks (fixed 2026-12-09). Fill the inventory but for a few spaces, shift-click a
-  Resonance Crusher's input out, and shift-click a second Link Range Upgrade onto a pad that
-  holds one. Save and quit, load again: the crusher holds only what stayed in it, the pad
-  holds both upgrades. Shift-click dust from the inventory onto the crusher's result slot
+  Resonance Crusher's input out, and shift-click a second Link Range Upgrade into an Energy
+  Injector that holds one. Save and quit, load again: the crusher holds only what stayed in
+  it, the injector holds both upgrades. Shift-click dust from the inventory onto the crusher's result slot
   holding the same dust: nothing goes in.
 - The Electric Blast Furnace (built 2026-12-09). Wanted back: what looked wrong, and the
   window at each step.
@@ -383,7 +394,7 @@ In his order. Target: playable in a 1.21.1 pack (ATM10 until he names another) b
   - An AE2 pattern provider facing a pad whose channel has PU on, a processing pattern in it,
     and a craft requested: the ingredients arrive in the machine at the other end of the
     network; when that machine is full the rest waits in the provider and follows.
-  - Break a machine that has a pad with a filter and a range upgrade on it: the pad, the
+  - Break a machine that has a pad with a filter and a tier upgrade on it: the pad, the
     filter and the upgrade lie on the floor.
   - A port block between two machines with a pad on each: break one machine, that pad and
     what it held drop, the other pad stays and keeps sending. Break the port block itself:

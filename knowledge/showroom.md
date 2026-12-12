@@ -54,8 +54,8 @@ joins:
 - One pad network, "Showroom": power on channel 0, one item route a channel after that (raw
   iron to the crusher, its dust with the coal and calcite to the Crude furnace, coal dust with
   the bauxite to the Electric one, cobblestone to the Annihilation Furnace, every product to the
-  product chest). The energy pads carry a diamond tier, every pad two range upgrades; the
-  machines are bare.
+  product chest). The energy pads carry a diamond tier and the injector the Unbound Link Card
+  (the tap is at the bottom of the world); the machines are bare.
 - The Geothermal Tap (`ShowroomStations.Tap`, an 11x11 plate, 36,300 FE a tick, the widest
   that stays in the one pocket chunk: two in from the chunk's corner it runs from four to
   fourteen) at the bottom of the world in the nearest chunk with a heat pocket (within eight

@@ -1,13 +1,11 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
-import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -63,9 +61,13 @@ public class PortFace {
     /** Sixteen channels because there are sixteen dyes, and a colour is quicker to read than a number. */
     public static final int CHANNELS = 16;
 
+    /**
+     * The tier upgrade is the one thing a pad is fitted with, in the last of three slots. The first
+     * two held the range upgrades and the Unbound Link Card until reach became the network's and
+     * both moved into the Energy Injector (Symo, 2026-12-12; {@link LinkReach}): they take nothing
+     * now and are not shown, and whatever a pad saved before that still holds there drops with it.
+     */
     public static final int UPGRADE_SLOTS = 3;
-    public static final int SLOT_RANGE = 0;
-    public static final int SLOT_CARD = 1;
     public static final int SLOT_TIER = 2;
 
     /** A Filter slot per channel for items, one for fluids and one for the redstone tab's stock; energy has none. */
@@ -80,6 +82,8 @@ public class PortFace {
     private static final String KEY_NETWORK_Y = "NetworkY";
     private static final String KEY_NETWORK_Z = "NetworkZ";
     private static final String KEY_NETWORK_COLOUR = "NetworkColour";
+    private static final String KEY_NETWORK_REACH = "NetworkReach";
+    private static final String KEY_NETWORK_UNBOUND = "NetworkUnbound";
     /** The shape before a channel carried more than one kind: an ordinal per channel, -1 for none. */
     private static final String KEY_KINDS = "Kinds";
     private static final String KEY_KIND_MASKS = "KindMasks";
@@ -103,6 +107,8 @@ public class PortFace {
     private @Nullable ResourceKey<Level> networkHome;
     private Vec3 networkCenter = Vec3.ZERO;
     private int networkColour;
+    /** How far the network's injectors let its pads reach, as of the manager's last word. */
+    private LinkReach networkReach = LinkReach.NONE;
     /**
      * What each channel carries as far as this pad knows: what a player set before the pad was on
      * any network, or a copy of the last network's kinds after it left one. The first network the
@@ -132,7 +138,7 @@ public class PortFace {
 
         @Override
         public int getSlotLimit(int slot) {
-            return slot == SLOT_RANGE ? maxRangeUpgrades() : 1;
+            return 1;
         }
 
         @Override
@@ -759,22 +765,24 @@ public class PortFace {
             networkHome = null;
             networkCenter = Vec3.ZERO;
             networkColour = 0;
+            networkReach = LinkReach.NONE;
             setSignalOut(0);
         }
         host.setChanged();
         host.syncToClients();
     }
 
-    /** The manager's word on the network, written whenever a pad joins or leaves it. */
-    void setNetworkInfo(String name, int colour, ResourceKey<Level> home, Vec3 center) {
+    /** The manager's word on the network, written whenever a pad joins or leaves it or its injectors are refitted. */
+    void setNetworkInfo(String name, int colour, ResourceKey<Level> home, Vec3 center, LinkReach reach) {
         if (name.equals(networkName) && colour == networkColour && home.equals(networkHome)
-                && center.equals(networkCenter)) {
+                && center.equals(networkCenter) && reach.equals(networkReach)) {
             return;
         }
         networkName = name;
         networkColour = colour;
         networkHome = home;
         networkCenter = center;
+        networkReach = reach;
         host.setChanged();
         host.syncToClients();
     }
@@ -808,17 +816,9 @@ public class PortFace {
 
     // ------------------------------------------------------------------ reach
 
-    public static int maxRangeUpgrades() {
-        return ServerConfig.valueOr(ServerConfig.LINK_MAX_RANGE_UPGRADES, 4);
-    }
-
-    public int rangeUpgrades() {
-        return upgrades.getStackInSlot(SLOT_RANGE).getCount();
-    }
-
-    /** True while the pad holds the card that trades a hard constraint for unlimited reach. */
-    public boolean isUnbound() {
-        return !upgrades.getStackInSlot(SLOT_CARD).isEmpty();
+    /** How far the network's injectors let its pads reach: the same for every pad on it. */
+    public LinkReach reach() {
+        return networkReach;
     }
 
     // ------------------------------------------------------------------ tier
@@ -842,59 +842,29 @@ public class PortFace {
         return tier().linkDelayTicks(kind);
     }
 
+    /** Blocks from the network's centre this pad may stand, short of a whole dimension ({@link LinkReach#range}). */
     public int range() {
-        return ServerConfig.valueOr(ServerConfig.LINK_BASE_RANGE, 16)
-                + rangeUpgrades() * ServerConfig.valueOr(ServerConfig.LINK_RANGE_PER_UPGRADE, 16);
-    }
-
-    public boolean reachesOtherDimensions() {
-        return rangeUpgrades() >= maxRangeUpgrades();
+        return networkReach.range();
     }
 
     /**
      * Whether this pad is close enough to its network's centre to take part.
      *
      * <p>Reach is measured from the centre of all the pads, not pad to pad: the centre moves as
-     * pads join and leave, and every pad is judged against the same point. A pad in another
-     * dimension than the centre needs the top range tier; the unbound card reaches anywhere in
-     * the centre's dimension and never out of it.
+     * pads join and leave, and every pad is judged against the same point, by the same reach,
+     * the network's ({@link LinkReach#reaches}).
      */
     public boolean inReach() {
-        if (networkId == null || networkHome == null) {
-            return false;
-        }
         Level level = level();
-        boolean home = level != null && level.dimension().equals(networkHome);
-        if (isUnbound()) {
-            return home;
-        }
-        if (!home) {
-            return reachesOtherDimensions();
-        }
-        return withinReach(Vec3.atCenterOf(hostPos()), networkCenter, range());
-    }
-
-    /** The one line of geometry behind {@link #inReach()}, on its own so a test can pin it down. */
-    public static boolean withinReach(Vec3 pad, Vec3 center, int range) {
-        return pad.distanceToSqr(center) <= (double) range * range;
-    }
-
-    /**
-     * What the upgrade slots will take. The card is refused outright when the network already has
-     * one, rather than accepted and quietly ignored.
-     */
-    private boolean isUpgradeValid(int slot, ItemStack stack) {
-        if (slot == SLOT_RANGE) {
-            return stack.is(ModItems.LINK_RANGE_UPGRADE.get());
-        }
-        if (slot == SLOT_TIER) {
-            return stack.getItem() instanceof TierUpgradeItem;
-        }
-        if (!stack.is(ModItems.UNBOUND_LINK_CARD.get())) {
+        if (networkId == null || networkHome == null || level == null) {
             return false;
         }
-        return !(level() instanceof ServerLevel serverLevel) || networkId == null
-                || LinkNetworkManager.get(serverLevel.getServer()).unboundPortCount(networkId, ref()) == 0;
+        return networkReach.reaches(level.dimension(), Vec3.atCenterOf(hostPos()), networkHome, networkCenter);
+    }
+
+    /** What the upgrade slots will take: a tier in the tier slot, and nothing in the two retired ones. */
+    private boolean isUpgradeValid(int slot, ItemStack stack) {
+        return slot == SLOT_TIER && stack.getItem() instanceof TierUpgradeItem;
     }
 
     // ------------------------------------------------------------------ persistence
@@ -930,6 +900,8 @@ public class PortFace {
             tag.putDouble(KEY_NETWORK_Y, networkCenter.y);
             tag.putDouble(KEY_NETWORK_Z, networkCenter.z);
             tag.putInt(KEY_NETWORK_COLOUR, networkColour);
+            tag.putInt(KEY_NETWORK_REACH, networkReach.upgrades());
+            tag.putBoolean(KEY_NETWORK_UNBOUND, networkReach.unbound());
         }
         byte[] kinds = new byte[CHANNELS];
         for (int channel = 0; channel < CHANNELS; channel++) {
@@ -969,6 +941,7 @@ public class PortFace {
         networkHome = home == null ? null : ResourceKey.create(Registries.DIMENSION, home);
         networkCenter = new Vec3(tag.getDouble(KEY_NETWORK_X), tag.getDouble(KEY_NETWORK_Y), tag.getDouble(KEY_NETWORK_Z));
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
+        networkReach = new LinkReach(tag.getInt(KEY_NETWORK_REACH), tag.getBoolean(KEY_NETWORK_UNBOUND));
         byte[] masks = tag.getByteArray(KEY_KIND_MASKS);
         byte[] legacy = tag.getByteArray(KEY_KINDS);
         for (int channel = 0; channel < CHANNELS; channel++) {

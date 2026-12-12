@@ -131,11 +131,11 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         } else if (pad.inReach()) {
             dot = IN_REACH;
             colour = Chrome.LABEL;
-            tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.reach", pad.range()).withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.reach", pad.reach().extent()).withStyle(ChatFormatting.GREEN));
         } else {
             dot = OUT_OF_REACH;
             colour = Chrome.LABEL;
-            tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.out", pad.range()).withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.out", pad.reach().extent()).withStyle(ChatFormatting.RED));
         }
         if (pad.loaded() && pad.links().isEmpty()) {
             tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.idle").withStyle(ChatFormatting.GRAY));

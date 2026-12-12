@@ -48,6 +48,13 @@ pads' earlier picks (labels, the card, export and import) are `design/pad-config
    one; refused on a network the player may not use), never writing over what is set. Held as a
    stack, one filter comes off with the list (2026-12-12).
 9. **Using a Link Range or tier upgrade on a pad** fits it into that face's slot; a full slot says
-   so.
+   so. **Reach moved to the Energy Injector** on 2026-12-12, verbatim: "a, but the energy
+   injector doesnt have to be in range the range is from all the pad's center, also we should
+   make it so one can put in waay more upgrades, how many powers of 2 for in the same dimension
+   infinite range? the unbound card should now be the across dimensions and infinite range one
+   yes in the injector, idc about existing upgrades since we have no release yet". Built: every
+   range upgrade doubles the network's reach from 16, a full slot of 21 is the whole dimension,
+   the card is every dimension, one a network; both go in the injector (its window or a
+   crouch-use), and a crouch-use on a pad says where they go. The tier stays the pad's.
 10. **The rate line is per tick, with no "="**: "0.4 items/t (4/10t)", "256 mB/t", "2,048 FE/t".
     No per-second figure anywhere in the window.

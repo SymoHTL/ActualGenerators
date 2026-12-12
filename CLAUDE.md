@@ -472,7 +472,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     changed by hand outside its window (an upgrade crouch-used on it) asks `admits` and publishes
     through `LinkNetworkManager.changedByHand` — gate
     `PadWindowTests.anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
-  - Reach is measured from the network's centre; a held tool draws the network in the world
+  - Reach is measured from the network's centre and is the NETWORK'S, never a pad's: it is
+    fitted in its Energy Injectors and worked out in `logistics/LinkReach` alone (16 doubled
+    per range upgrade, a full slot the whole dimension, the Unbound Link Card every dimension,
+    one a network, the best injector counts, kept in the network's save) — gates
+    `LinkPortTests.anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
+    `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`,
+    `aNetworkTakesOnlyOneUnboundCard`,
+    `PadWindowTests.rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
+    `PadLifecycleTests.breakingAnInjectorDropsItsReachAndTheNetworkLosesIt`. A held tool draws
+    the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
   - A port holds no inventory; four spreads (nearest-first default, round robin, random, even

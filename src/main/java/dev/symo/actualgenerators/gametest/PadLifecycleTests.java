@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortChannel;
@@ -83,6 +84,53 @@ public final class PadLifecycleTests {
     // ------------------------------------------------------------------ broken
 
     /**
+     * An Energy Injector holds its network's reach: broken, its range upgrades and card come out
+     * with it, and its network reaches what a bare one does.
+     */
+    @GameTest(template = PLATFORM)
+    public static void breakingAnInjectorDropsItsReachAndTheNetworkLosesIt(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = manager.join(face(helper, SOURCE_PORT), null);
+        BlockPos injectorAt = new BlockPos(2, 2, 4);
+        helper.setBlock(injectorAt, ModBlocks.ENERGY_INJECTOR.get());
+        if (!(helper.getBlockEntity(injectorAt) instanceof EnergyInjectorBlockEntity injector)) {
+            throw new IllegalStateException("no injector at " + injectorAt);
+        }
+        manager.joinInjector(injector, network);
+        injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(3), false);
+        injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_CARD, ModItems.UNBOUND_LINK_CARD.toStack(), false);
+        helper.assertTrue(face(helper, SOURCE_PORT).reach().unbound(), "the rig: the pad is unbound through the injector");
+        helper.getLevel().destroyBlock(helper.absolutePos(injectorAt), false);
+        helper.runAfterDelay(2, () -> {
+            helper.assertValueEqual(dropped(helper, ModItems.LINK_RANGE_UPGRADE.get()), 3, "the three range upgrades lie on the floor");
+            helper.assertValueEqual(dropped(helper, ModItems.UNBOUND_LINK_CARD.get()), 1, "and the card");
+            helper.assertValueEqual(face(helper, SOURCE_PORT).reach(), LinkReach.NONE, "and the network reaches what a bare one does");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Range upgrades went in a pad until reach became the network's (2026-12-12); a pad that still
+     * holds some in its retired slots gives them back when it comes off, card and all.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadGivesBackTheRangeUpgradesItHeldBeforeReachWasTheNetworks(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        PortFace pad = face(helper, SOURCE_PORT);
+        // Straight into the handler: no gesture puts them there any more, an old save does.
+        pad.upgradeHandler().setStackInSlot(0, ModItems.LINK_RANGE_UPGRADE.toStack(5));
+        pad.upgradeHandler().setStackInSlot(1, ModItems.UNBOUND_LINK_CARD.toStack());
+        helper.assertTrue(!pad.reach().unbound() && pad.reach().upgrades() == 0, "what a pad holds is not its reach");
+        helper.getLevel().destroyBlock(helper.absolutePos(SOURCE), false);
+        helper.runAfterDelay(2, () -> {
+            helper.assertValueEqual(dropped(helper, ModItems.LINK_RANGE_UPGRADE.get()), 5, "the five range upgrades lie on the floor");
+            helper.assertValueEqual(dropped(helper, ModItems.UNBOUND_LINK_CARD.get()), 1, "and the card");
+            helper.succeed();
+        });
+    }
+
+    /**
      * Breaking a machine is the commonest thing a player does to a pad: the pad comes off with
      * it, and its filter and its upgrade come off with the pad.
      */
@@ -93,7 +141,7 @@ public final class PadLifecycleTests {
         helper.getLevel().destroyBlock(helper.absolutePos(SOURCE), false);
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(), "the pad goes with its block");
-            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -114,7 +162,7 @@ public final class PadLifecycleTests {
                     "the pad on the other block stays");
             helper.assertTrue(!kept.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
                     "with its filter still in it");
-            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -125,7 +173,7 @@ public final class PadLifecycleTests {
         inAGap(helper);
         helper.getLevel().destroyBlock(helper.absolutePos(GAP), true);
         helper.runAfterDelay(2, () -> {
-            helper.assertValueEqual(onTheFloor(helper), "2 pad, 2 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(onTheFloor(helper), "2 pad, 2 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -186,7 +234,8 @@ public final class PadLifecycleTests {
 
     /**
      * The network's own record: name, colour, owner, who is invited, what each channel carries,
-     * how it spreads and what it is called, the labels, and every pad and injector on it.
+     * how it spreads and what it is called, the labels, every pad and injector on it, and the reach
+     * its injector is fitted with, which counts while that injector's chunk is not loaded.
      */
     @GameTest(template = PLATFORM)
     public static void aNetworkComesBackFromItsSaveAsItWas(GameTestHelper helper) {
@@ -205,6 +254,9 @@ public final class PadLifecycleTests {
             throw new IllegalStateException("no injector at " + injectorAt);
         }
         manager.joinInjector(injector, network);
+        injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(4), false);
+        injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_CARD, ModItems.UNBOUND_LINK_CARD.toStack(), false);
+        helper.assertValueEqual(manager.reach(network), new LinkReach(4, true), "the rig: the injector's fitting is the network's reach");
         manager.setColour(network, 0x123456);
         manager.setChannelKind(network, 3, TransferKind.ITEM, true);
         manager.setChannelKind(network, 3, TransferKind.ENERGY, true);
@@ -219,6 +271,7 @@ public final class PadLifecycleTests {
         LinkNetworkManager back = LinkNetworkManager.load(saved, registries);
 
         helper.assertValueEqual(back.colour(network), 0x123456, "its colour");
+        helper.assertValueEqual(back.reach(network), new LinkReach(4, true), "its reach, with no injector loaded to ask");
         helper.assertTrue(back.channelCarries(network, 3, TransferKind.ITEM) && back.channelCarries(network, 3, TransferKind.ENERGY),
                 "what its fourth channel carries");
         helper.assertTrue(!back.channelCarries(network, 3, TransferKind.FLUID), "and what it does not");
@@ -355,7 +408,7 @@ public final class PadLifecycleTests {
         helper.runAfterDelay(SWAP_SETTLED, () -> {
             helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(),
                     "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PORT));
-            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -374,7 +427,7 @@ public final class PadLifecycleTests {
                     "the pad on the other block stays");
             helper.assertTrue(!kept.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
                     "with its filter still in it");
-            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -399,7 +452,7 @@ public final class PadLifecycleTests {
             String floor = onTheFloor(helper);
             helper.setBlock(SOURCE, Blocks.AIR);
             helper.assertTrue(pad.isAir(), "the pad goes with its block, but on the water there is " + pad);
-            helper.assertValueEqual(floor, "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(floor, "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -423,7 +476,7 @@ public final class PadLifecycleTests {
         helper.runAfterDelay(SWAP_SETTLED, () -> {
             helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(),
                     "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PORT));
-            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 range upgrade", "what lies on the floor");
+            helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
@@ -533,16 +586,16 @@ public final class PadLifecycleTests {
                 "the pad stands after " + after + ", but there is " + state);
         helper.assertTrue(!face(helper, SOURCE_PORT).filterHandler()
                 .getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(), "with its filter in it after " + after);
-        helper.assertValueEqual(onTheFloor(helper), "0 pad, 0 filter, 0 range upgrade", "what lies on the floor after " + after);
+        helper.assertValueEqual(onTheFloor(helper), "0 pad, 0 filter, 0 tier upgrade", "what lies on the floor after " + after);
     }
 
     // ------------------------------------------------------------------ helpers
 
-    /** A filter that lets cobblestone through on the first channel, and one range upgrade. */
+    /** A filter that lets cobblestone through on the first channel, and an iron tier. */
     private static void fit(GameTestHelper helper, PortFace pad) {
         pad.filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM), cobblestoneFilter());
-        ItemStack left = pad.upgradeHandler().insertItem(PortFace.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(), false);
-        helper.assertTrue(left.isEmpty(), "the rig: the range upgrade goes into the pad");
+        ItemStack left = pad.upgradeHandler().insertItem(PortFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false);
+        helper.assertTrue(left.isEmpty(), "the rig: the tier upgrade goes into the pad");
     }
 
     private static ItemStack cobblestoneFilter() {
@@ -553,7 +606,7 @@ public final class PadLifecycleTests {
 
     /**
      * A port block between two barrels with a pad on each: the north one fitted with a filter
-     * and a range upgrade, the south one with a filter.
+     * and a tier upgrade, the south one with a filter.
      */
     private static void inAGap(GameTestHelper helper) {
         barrel(helper, NORTH_OF_GAP);
@@ -571,10 +624,10 @@ public final class PadLifecycleTests {
         throw new IllegalStateException("no logic port at " + pos);
     }
 
-    /** Pads, filters and range upgrades lying in and under this test's platform, as one line. */
+    /** Pads, filters and tier upgrades lying in and under this test's platform, as one line. */
     private static String onTheFloor(GameTestHelper helper) {
         return dropped(helper, ModItems.LOGIC_PORT.get()) + " pad, " + dropped(helper, ModItems.FILTER.get()) + " filter, "
-                + dropped(helper, ModItems.LINK_RANGE_UPGRADE.get()) + " range upgrade";
+                + dropped(helper, ModItems.IRON_TIER_UPGRADE.get()) + " tier upgrade";
     }
 
     private static int dropped(GameTestHelper helper, Item item) {

@@ -133,7 +133,9 @@ public record PadSnapshot(CompoundTag tag) {
         ItemStackHandler upgradeSlots = face.upgradeHandler();
         for (int slot = 0; slot < upgradeSlots.getSlots(); slot++) {
             ItemStack stack = upgradeSlots.getStackInSlot(slot);
-            if (stack.isEmpty() || registries == null) {
+            // A retired slot's leftovers (range upgrades from before reach was the network's) are
+            // not a setting: a pad set up from this one hands its own back and asks for none.
+            if (stack.isEmpty() || registries == null || !upgradeSlots.isItemValid(slot, stack)) {
                 continue;
             }
             CompoundTag entry = new CompoundTag();

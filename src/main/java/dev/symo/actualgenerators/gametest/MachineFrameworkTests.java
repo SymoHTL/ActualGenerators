@@ -23,7 +23,6 @@ import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -906,9 +905,6 @@ public final class MachineFrameworkTests {
                 chrome.add(line.box());
             }
         }
-        if (menu instanceof EnergyInjectorMenu) {
-            chrome.add(EnergyInjectorMenu.NETWORK_BUTTON);
-        }
         int width = MachineLayout.WIDTH;
         if (menu instanceof MultiblockControllerMenu) {
             // A controller's Build tab hangs off the right edge, so its window is that much wider.
@@ -1245,6 +1241,29 @@ public final class MachineFrameworkTests {
     private static void assertNear(GameTestHelper helper, double expected, double actual, String message) {
         helper.assertTrue(Math.abs(expected - actual) < EPSILON,
                 message + " (expected " + expected + ", got " + actual + ")");
+    }
+
+    /**
+     * Every rate a player reads is per tick (Symo, 2026-12-12: "in mc everyone cares about /t",
+     * then "yes FE/t" for the Surge Bank's leak, the last figure shown per second). Walks every
+     * string of every shipped language for a rate over a second.
+     */
+    @GameTest(template = EMPTY)
+    public static void noRateIsShownPerSecond(GameTestHelper helper) {
+        java.util.regex.Pattern perSecond = java.util.regex.Pattern.compile(
+                "(?i)(FE|RF|mB|items?|ops?|operations?)\\s*/\\s*(s|sec|second)\\b|\\bper second\\b");
+        List<String> found = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            for (Map.Entry<String, String> entry : language.getValue().entrySet()) {
+                if (perSecond.matcher(entry.getValue()).find()) {
+                    found.add(language.getKey() + " " + entry.getKey() + " = \"" + entry.getValue() + "\"");
+                }
+            }
+        }
+        if (!found.isEmpty()) {
+            helper.fail("rates shown per second, not per tick: " + String.join("; ", found));
+        }
+        helper.succeed();
     }
 
     /**

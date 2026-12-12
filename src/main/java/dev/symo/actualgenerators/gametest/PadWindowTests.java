@@ -8,6 +8,8 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -16,6 +18,7 @@ import dev.symo.actualgenerators.menu.LinkPortMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -188,8 +191,8 @@ public final class PadWindowTests {
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE))));
         source.filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM), filter);
-        helper.assertTrue(source.upgradeHandler().insertItem(PortFace.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(), false)
-                .isEmpty(), "the rig: the range upgrade goes in");
+        helper.assertTrue(source.upgradeHandler().insertItem(PortFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false)
+                .isEmpty(), "the rig: the tier upgrade goes in");
         manager(helper).relabel(source, "smelter in", false, player);
         source.setPaused(true);
         helper.assertValueEqual(source.label(), "smelter in", "the rig: the pad wears a label");
@@ -205,9 +208,9 @@ public final class PadWindowTests {
         helper.assertValueEqual(source.label(), "", "the label is off");
         helper.assertTrue(!source.paused(), "and the pause");
         helper.assertTrue(source.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty()
-                && source.upgradeHandler().getStackInSlot(PortFace.SLOT_RANGE).isEmpty(), "the slots are empty");
+                && source.upgradeHandler().getStackInSlot(PortFace.SLOT_TIER).isEmpty(), "the slots are empty");
         helper.assertValueEqual(held(player.getInventory(), ModItems.FILTER.get()), 1, "the filter is the player's again");
-        helper.assertValueEqual(held(player.getInventory(), ModItems.LINK_RANGE_UPGRADE.get()), 1, "and the upgrade");
+        helper.assertValueEqual(held(player.getInventory(), ModItems.IRON_TIER_UPGRADE.get()), 1, "and the upgrade");
         helper.assertValueEqual(source.networkId(), network, "the pad stays on its network");
         helper.assertTrue(manager(helper).channelCarries(network, ITEMS, TransferKind.ITEM),
                 "and the network still carries what it did on the channel");
@@ -505,11 +508,10 @@ public final class PadWindowTests {
 
     /**
      * A pad upgrade goes in the way a machine upgrade does: crouch and use it on the pad (Symo's
-     * pick 9, {@code design/pad-window.md}). Range upgrades fill their slot up to what a pad
-     * counts and a full slot takes no more; the Unbound Link Card goes into one pad of a network
-     * and is refused by the next; a player the network is not shared with fits nothing. On a
-     * labelled pad the upgrade reaches every other pad wearing the label, out of the player's
-     * inventory, as a drop into the window's slot does.
+     * pick 9, {@code design/pad-window.md}); a player the network is not shared with fits nothing.
+     * On a labelled pad the tier reaches every other pad wearing the label, out of the player's
+     * inventory, as a drop into the window's slot does. Reach is no longer a pad's: that is
+     * {@link #rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand}.
      *
      * <p>Seen red (2026-12-11) before the range upgrade and the card had a crouch-use, and with
      * the tier's pad branch as it was: the peer kept no tier and the guest's gold went in.
@@ -530,37 +532,80 @@ public final class PadWindowTests {
         window(helper, owner, NEAR_PORT).setLabel("feed", false);
         owner.containerMenu = owner.inventoryMenu;
 
-        int max = PortFace.maxRangeUpgrades();
-        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack(max * 2 + 1));
-        rightClick(helper, owner, SOURCE_PORT, true);
-        helper.assertValueEqual(face(helper, SOURCE_PORT).rangeUpgrades(), max, "a crouch-use fills the pad's range slot");
-        helper.assertValueEqual(face(helper, NEAR_PORT).rangeUpgrades(), max, "and the pad wearing its label gets as many");
-        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "both out of the stack in hand");
-        rightClick(helper, owner, SOURCE_PORT, true);
-        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "a full slot takes no more");
-
         owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack(2));
         rightClick(helper, owner, SOURCE_PORT, true);
-        helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON, "a tier goes in the same way");
+        helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON, "a crouch-use fits the tier");
         helper.assertValueEqual(face(helper, NEAR_PORT).tier(), MachineTier.IRON, "and reaches the label too");
         helper.assertTrue(owner.getMainHandItem().isEmpty(), "both out of the stack in hand");
-
-        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.UNBOUND_LINK_CARD.toStack(2));
-        rightClick(helper, owner, FAR_PORT, true);
-        helper.assertTrue(face(helper, FAR_PORT).isUnbound(), "the card goes into a pad");
-        rightClick(helper, owner, SOURCE_PORT, true);
-        helper.assertTrue(!face(helper, SOURCE_PORT).isUnbound(), "and into no second pad of the network");
-        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "the one refused stays in hand");
 
         guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.GOLD_TIER_UPGRADE.toStack());
         rightClick(helper, guest, SOURCE_PORT, true);
         helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON,
                 "a player the network is not shared with fits nothing");
         helper.assertValueEqual(guest.getMainHandItem().getCount(), 1, "and keeps what they held");
-        guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack());
-        rightClick(helper, guest, FAR_PORT, true);
-        helper.assertValueEqual(face(helper, FAR_PORT).rangeUpgrades(), 0, "not even a range upgrade");
         helper.succeed();
+    }
+
+    /**
+     * Reach is the network's (Symo, 2026-12-12): range upgrades and the Unbound Link Card go in by a
+     * crouch-use on its Energy Injector. Range upgrades fill the slot up to what an injector counts,
+     * which is the whole dimension for every pad of the network, and a full slot takes no more; the
+     * card goes into one injector of a network and is refused by the next; a crouch-use on a pad
+     * puts neither in; a player the network is not shared with fits nothing.
+     */
+    @GameTest(template = PLATFORM)
+    public static void rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "reach_owner_by_hand");
+        ServerPlayer guest = testPlayer(helper, "reach_guest_by_hand");
+        UUID network = manager.create("Reach by hand", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PORT), network);
+        manager.join(face(helper, NEAR_PORT), network);
+        BlockPos firstAt = new BlockPos(2, 2, 4);
+        BlockPos secondAt = new BlockPos(4, 2, 4);
+        EnergyInjectorBlockEntity first = injectorOn(helper, firstAt, network);
+        EnergyInjectorBlockEntity second = injectorOn(helper, secondAt, network);
+        owner.containerMenu = owner.inventoryMenu;
+
+        int max = LinkReach.maxUpgrades();
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack(max + 1));
+        rightClick(helper, owner, SOURCE_PORT, true);
+        helper.assertValueEqual(face(helper, SOURCE_PORT).reach().upgrades(), 0, "a crouch-use on a pad puts no range upgrade in");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), max + 1, "and the stack stays in hand");
+        rightClick(helper, owner, firstAt, true);
+        helper.assertValueEqual(first.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_RANGE).getCount(), max,
+                "a crouch-use on the injector fills its range slot");
+        helper.assertTrue(face(helper, SOURCE_PORT).reach().wholeDimension() && face(helper, NEAR_PORT).reach().wholeDimension(),
+                "and every pad of the network reaches the whole dimension");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "out of the stack in hand");
+        rightClick(helper, owner, firstAt, true);
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "a full slot takes no more");
+
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.UNBOUND_LINK_CARD.toStack(2));
+        rightClick(helper, owner, firstAt, true);
+        helper.assertTrue(face(helper, NEAR_PORT).reach().unbound(), "the card goes into the injector and the network is unbound");
+        rightClick(helper, owner, secondAt, true);
+        helper.assertTrue(second.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_CARD).isEmpty(),
+                "and into no second injector of the network");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "the one refused stays in hand");
+
+        guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack());
+        rightClick(helper, guest, secondAt, true);
+        helper.assertTrue(second.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_RANGE).isEmpty(),
+                "a player the network is not shared with fits nothing");
+        helper.assertValueEqual(guest.getMainHandItem().getCount(), 1, "and keeps what they held");
+        helper.succeed();
+    }
+
+    private static EnergyInjectorBlockEntity injectorOn(GameTestHelper helper, BlockPos pos, UUID network) {
+        helper.setBlock(pos, ModBlocks.ENERGY_INJECTOR.get());
+        if (!(helper.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
+            throw new IllegalStateException("no energy injector at " + pos);
+        }
+        manager(helper).joinInjector(injector, network);
+        return injector;
     }
 
     /**

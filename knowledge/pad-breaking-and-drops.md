@@ -14,6 +14,10 @@ block it is on, saving and loading, a chunk going away and coming back, and wate
 
 ## What breaking did
 
+(The rigs fitted a range upgrade until reach became the network's on 2026-12-12; they fit an
+iron tier now, and the floor lines read "tier upgrade". A pad that still holds range upgrades
+from before gives them back: `aPadGivesBackTheRangeUpgradesItHeldBeforeReachWasTheNetworks`.)
+
 Tests written first and seen red against the code as it was (`PadLifecycleTests`):
 
 | What the player does | What should lie on the floor | What lay there |
@@ -102,7 +106,7 @@ claims to guard, all at once in one run. Eight turned red:
 | `anIdleNetworkPicksUpWhatArrivesLater` | the idle interval times a hundred | "to be 8, but was 0" |
 | `onePadTakesOnOneChannelAndGivesOnAnother` | the middle pad's onward role left out of the rig | "to be 16, but was 0" |
 | `aFluidKeepHoldsBackAtBothEnds` | a receiver's fluid keep is ignored | "to be 2000, but was 6000" |
-| `aRangeUpgradeWidensOnePadsReachAndNobodyElses` | a range upgrade buys nothing | "16 against 16" |
+| `aRangeUpgradeWidensOnePadsReachAndNobodyElses` (since 2026-12-12 `anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`: reach is the network's) | a range upgrade buys nothing | "16 against 16" |
 
 `waterNeverWashesAPadOff` stayed GREEN with the pad made washable. Its rig put a bucket of
 water into the pad's block between a floor and glass: enclosed water does not flow, no

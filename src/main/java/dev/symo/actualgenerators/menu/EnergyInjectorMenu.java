@@ -5,7 +5,9 @@ import java.util.List;
 
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -15,16 +17,28 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.items.IItemHandler;
+
+import java.util.ArrayList;
 
 /**
- * A buffer with a network attached: how much it holds, how many pads it is paying for, and the
- * network line that picks or leaves a network, same as on a pad.
+ * A buffer with a network attached: how much it holds, how many pads it is paying for, the
+ * network line that picks or leaves a network, same as on a pad, and the network's reach with
+ * the two slots that make it (range upgrades, the Unbound Link Card), beside the energy upgrade.
  */
 public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_LINKED = BASE_DATA_SIZE;
     public static final int DATA_PORTS = BASE_DATA_SIZE + 1;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 2;
+    /** The reach of the network the injector is on, or of its own slots while it is on none. */
+    public static final int DATA_REACH_UPGRADES = BASE_DATA_SIZE + 2;
+    public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 4;
+
+    /** The range upgrades and the card, in the bottom row after the energy upgrade's slot. */
+    public static final int RANGE_SLOT_X = UPGRADE_SLOT_X + 18;
+    public static final int CARD_SLOT_X = UPGRADE_SLOT_X + 36;
 
     /** Well clear of the machine menu's own button ids. */
     public static final int BUTTON_NETWORK_PICK = 300;
@@ -32,6 +46,9 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     /** The network line, in the readout area where a machine with slots would have none. */
     public static final MachineLayout.Box NETWORK_BUTTON = new MachineLayout.Box("network button", 12, 38, 116, 12);
+    /** The reach, under the readout's third line and over the slot row. */
+    public static final MachineLayout.Box REACH_LINE = new MachineLayout.Box("reach line", MachineLayout.TEXT_X, 65,
+            MachineLayout.ENERGY_FILL.x() - 1 - MachineLayout.TEXT_X, MachineLayout.LINE_HEIGHT);
 
     /** Server side: reads live values straight off the injector. */
     public EnergyInjectorMenu(int containerId, Inventory playerInventory, EnergyInjectorBlockEntity machine) {
@@ -60,12 +77,30 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        // Nothing goes in and nothing comes out; it holds power, not items.
+        // Nothing to convert; the two slots are what the network's reach is made of.
+        addSlot(new LinkUpgradeSlot(machine.linkUpgrades(), EnergyInjectorBlockEntity.SLOT_RANGE,
+                RANGE_SLOT_X, UPGRADE_SLOT_Y, new ItemStack(ModItems.LINK_RANGE_UPGRADE.get())));
+        addSlot(new LinkUpgradeSlot(machine.linkUpgrades(), EnergyInjectorBlockEntity.SLOT_CARD,
+                CARD_SLOT_X, UPGRADE_SLOT_Y, new ItemStack(ModItems.UNBOUND_LINK_CARD.get())));
     }
 
     @Override
     protected int machineSlotCount() {
-        return 0;
+        return 2;
+    }
+
+    /** A reach slot, with the item that belongs there for the screen to hint while it is empty. */
+    public static class LinkUpgradeSlot extends BlockSlot {
+        private final ItemStack hint;
+
+        public LinkUpgradeSlot(IItemHandler handler, int index, int x, int y, ItemStack hint) {
+            super(handler, index, x, y);
+            this.hint = hint;
+        }
+
+        public ItemStack hint() {
+            return hint;
+        }
     }
 
     @Override
@@ -86,6 +121,11 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     /** Pads on the network this injector is paying for. */
     public int servedPorts() {
         return data.get(DATA_PORTS);
+    }
+
+    /** How far the network reaches: the best of its injectors, this one's own while it is on none. */
+    public LinkReach reach() {
+        return new LinkReach(data.get(DATA_REACH_UPGRADES), data.get(DATA_REACH_UNBOUND) != 0);
     }
 
     @Override
@@ -130,8 +170,16 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
             return switch (index) {
                 case DATA_LINKED -> machine.isLinked() ? 1 : 0;
                 case DATA_PORTS -> machine.servedPorts();
+                case DATA_REACH_UPGRADES -> reach().upgrades();
+                case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
                 default -> 0;
             };
+        }
+
+        private LinkReach reach() {
+            return machine.isLinked() && machine.getLevel() instanceof ServerLevel level
+                    ? LinkNetworkManager.get(level.getServer()).reach(machine.networkId())
+                    : machine.fitting();
         }
     }
 
@@ -143,5 +191,17 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 isLinked()
                         ? Component.translatable("gui.actualgenerators.injector.serving", servedPorts())
                         : Component.empty());
+    }
+
+    @Override
+    public List<MachineLayout.Box> extraChrome() {
+        return List.of(NETWORK_BUTTON, REACH_LINE);
+    }
+
+    @Override
+    public List<TextLine> textLines() {
+        List<TextLine> lines = new ArrayList<>(super.textLines());
+        lines.add(new TextLine(REACH_LINE, reach().describe()));
+        return lines;
     }
 }

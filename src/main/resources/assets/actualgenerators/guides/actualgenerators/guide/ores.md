@@ -110,7 +110,7 @@ Block of Salt.
 - **Lead**: two blocks of it in the [Surge Bank](energy-storage.md).
 - **Nickel**: with copper into constantan, the hotter heating coil of the
   [Electric Blast Furnace](electric-blast-furnace.md).
-- **Silver**: the Link Range Upgrade of a pad.
+- **Silver**: the Link Range Upgrade, the reach of a pad network.
 - **Tungsten**: the netherite [tier](tiers.md) upgrade, and a block of it in the Tesla Array's
   controller.
 - **Aluminium**: the Tesla Array's Capacitance Cages.

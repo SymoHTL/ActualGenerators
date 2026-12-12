@@ -37,7 +37,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * on: it takes energy upgrades only, which is exactly what a battery wants anyway.
  */
 public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProvider {
-    /** A second of game time; the leak and the rate readout are both per-second figures. */
+    /** A second of game time: the bank leaks once a second, and its window shows the leak per tick. */
     private static final int SECOND = 20;
 
     /** The charge as it was last looked at, so the bank can tell movement from its own leak. */
@@ -170,6 +170,15 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
             return 0;
         }
         return Math.max(1, stored / 1000L * permille + stored % 1000L * permille / 1000L);
+    }
+
+    /**
+     * The leak as the window shows it: FE a tick, rounded up so a bank that leaks at all never
+     * reads 0. The bank loses it in one lump a second ({@link #leakPerSecond}); the window
+     * speaks per tick like every other figure in the mod.
+     */
+    public long leakPerTick() {
+        return (leakPerSecond() + SECOND - 1) / SECOND;
     }
 
     /** Whether it is actually bleeding right now, rather than merely capable of it. */

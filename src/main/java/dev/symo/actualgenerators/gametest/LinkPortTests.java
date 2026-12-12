@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
@@ -47,6 +48,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -57,6 +59,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -490,21 +493,62 @@ public final class LinkPortTests {
                 .thenSucceed();
     }
 
-    /** A range upgrade is the pad's own: that pad reaches further, the pad beside it does not. */
+    /**
+     * Reach is the network's (Symo, 2026-12-12): range upgrades go in its Energy Injector, each one
+     * doubles the reach of every pad on the network, a pad on another network keeps its own, and
+     * taking them out takes the reach back.
+     */
     @GameTest(template = PLATFORM)
-    public static void aRangeUpgradeWidensOnePadsReachAndNobodyElses(GameTestHelper helper) {
+    public static void anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
-        PortFace fitted = face(helper, SOURCE_PORT);
-        PortFace plain = face(helper, NEAR_PORT);
-        int bare = fitted.range();
-        helper.assertValueEqual(plain.range(), bare, "the rig: two bare pads reach the same");
-        ItemStack left = fitted.upgradeHandler().insertItem(PortFace.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(), false);
-        helper.assertTrue(left.isEmpty(), "the upgrade goes into the pad");
-        helper.assertTrue(fitted.range() > bare, "the fitted pad reaches further, " + fitted.range() + " against " + bare);
-        helper.assertValueEqual(plain.range(), bare, "the pad beside it reaches what it did");
-        fitted.upgradeHandler().extractItem(PortFace.SLOT_RANGE, 1, false);
-        helper.assertValueEqual(fitted.range(), bare, "and taking it out takes the reach back");
+        barrel(helper, FAR);
+        linkAll(helper, SOURCE_PORT, NEAR_PORT);
+        manager(helper).join(face(helper, FAR_PORT), null);
+        PortFace one = face(helper, SOURCE_PORT);
+        PortFace other = face(helper, NEAR_PORT);
+        PortFace elsewhere = face(helper, FAR_PORT);
+        int bare = LinkReach.rangeFor(0);
+        helper.assertValueEqual(one.range(), bare, "the rig: a network with a bare injector reaches the base range");
+
+        ItemStack left = injector(helper).linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE,
+                new ItemStack(ModItems.LINK_RANGE_UPGRADE.get(), 3), false);
+        helper.assertTrue(left.isEmpty(), "three range upgrades go into the injector");
+        helper.assertValueEqual(one.range(), bare * 8, "three doublings are eight times the reach");
+        helper.assertValueEqual(other.range(), bare * 8, "on every pad of the network, not only one");
+        helper.assertValueEqual(elsewhere.range(), bare, "and a pad on another network reaches what it did");
+
+        injector(helper).linkUpgrades().extractItem(EnergyInjectorBlockEntity.SLOT_RANGE, 3, false);
+        helper.assertValueEqual(one.range(), bare, "taking them out takes the reach back");
+        helper.succeed();
+    }
+
+    /**
+     * The ladder: every range upgrade doubles the reach from the base, a full slot reaches the
+     * whole home dimension however far, and only the Unbound Link Card reaches another one.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension(GameTestHelper helper) {
+        int max = LinkReach.maxUpgrades();
+        int base = ServerConfig.valueOr(ServerConfig.LINK_BASE_RANGE, 16);
+        for (int upgrades = 0; upgrades < max; upgrades++) {
+            LinkReach reach = new LinkReach(upgrades, false);
+            long expected = Math.min(Integer.MAX_VALUE, (long) base << upgrades);
+            helper.assertValueEqual((long) reach.range(), expected, upgrades + " range upgrades");
+            helper.assertTrue(!reach.wholeDimension(), upgrades + " range upgrades are not yet the whole dimension");
+        }
+        ResourceKey<Level> home = Level.OVERWORLD;
+        Vec3 far = new Vec3(29_000_000, 0, 29_000_000);
+        LinkReach full = new LinkReach(max, false);
+        helper.assertTrue(full.wholeDimension() && full.reaches(home, far, home, Vec3.ZERO),
+                "a full slot reaches the far corner of the home dimension");
+        helper.assertTrue(!full.reaches(Level.NETHER, Vec3.ZERO, home, Vec3.ZERO),
+                "but not the centre's own spot in another dimension");
+        LinkReach card = new LinkReach(0, true);
+        helper.assertTrue(card.reaches(Level.NETHER, far, home, Vec3.ZERO) && card.reaches(home, far, home, Vec3.ZERO),
+                "the card reaches every dimension, however far, with no range upgrade beside it");
+        helper.assertValueEqual(new LinkReach(3, false).best(new LinkReach(1, true)), new LinkReach(3, true),
+                "two injectors: the most range upgrades and the card if either has it");
         helper.succeed();
     }
 
@@ -881,9 +925,9 @@ public final class LinkPortTests {
 
         // The geometry on its own: the range is a radius round the centre.
         int range = ServerConfig.valueOr(ServerConfig.LINK_BASE_RANGE, 16);
-        helper.assertTrue(PortFace.withinReach(new Vec3(range, 0, 0), Vec3.ZERO, range),
+        helper.assertTrue(LinkReach.withinReach(new Vec3(range, 0, 0), Vec3.ZERO, range),
                 "a pad exactly one range from the centre is in reach");
-        helper.assertTrue(!PortFace.withinReach(new Vec3(range + 1, 0, 0), Vec3.ZERO, range),
+        helper.assertTrue(!LinkReach.withinReach(new Vec3(range + 1, 0, 0), Vec3.ZERO, range),
                 "and one block further is not");
 
         helper.succeed();
@@ -934,24 +978,50 @@ public final class LinkPortTests {
     }
 
     /**
-     * The card's hard constraint is one per network, and an upgrade that would do nothing is
-     * refused at the slot rather than accepted and ignored.
+     * The card's hard constraint is one per network, and a card that would do nothing is refused
+     * at the slot rather than accepted and ignored: a second injector on the same network hands
+     * it back, one on another network takes it.
      */
     @GameTest(template = PLATFORM)
     public static void aNetworkTakesOnlyOneUnboundCard(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PORT, NEAR_PORT);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, SOURCE_PORT).networkId();
+        EnergyInjectorBlockEntity second = injectorAt(helper, new BlockPos(4, 2, 4));
+        manager.joinInjector(second, network);
+        EnergyInjectorBlockEntity stranger = injectorAt(helper, new BlockPos(0, 2, 4));
+        manager.joinInjector(stranger, manager.create("Another network", helper.getLevel().dimension()));
 
         ItemStack card = new ItemStack(ModItems.UNBOUND_LINK_CARD.get());
-        helper.assertTrue(face(helper, SOURCE_PORT).upgradeHandler()
-                        .insertItem(PortFace.SLOT_CARD, card.copy(), false).isEmpty(),
+        helper.assertTrue(injector(helper).linkUpgrades()
+                        .insertItem(EnergyInjectorBlockEntity.SLOT_CARD, card.copy(), false).isEmpty(),
                 "the first card goes in");
-        helper.assertTrue(!face(helper, NEAR_PORT).upgradeHandler()
-                        .insertItem(PortFace.SLOT_CARD, card.copy(), false).isEmpty(),
-                "and the second is handed back, because the network already has one");
+        helper.assertTrue(face(helper, NEAR_PORT).reach().unbound(), "and every pad of the network is unbound");
+        helper.assertTrue(!second.linkUpgrades()
+                        .insertItem(EnergyInjectorBlockEntity.SLOT_CARD, card.copy(), false).isEmpty(),
+                "a second injector on the network hands the second back");
+        helper.assertTrue(stranger.linkUpgrades()
+                        .insertItem(EnergyInjectorBlockEntity.SLOT_CARD, card.copy(), false).isEmpty(),
+                "an injector on another network takes one of its own");
 
+        injector(helper).linkUpgrades().extractItem(EnergyInjectorBlockEntity.SLOT_CARD, 1, false);
+        helper.assertTrue(!face(helper, NEAR_PORT).reach().unbound(), "the card out, the network is bound again");
+        helper.assertTrue(second.linkUpgrades()
+                        .insertItem(EnergyInjectorBlockEntity.SLOT_CARD, card.copy(), false).isEmpty(),
+                "and the second injector takes the card now");
         helper.succeed();
+    }
+
+    /** An injector set down where a player would put one, full of power. */
+    private static EnergyInjectorBlockEntity injectorAt(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos, ModBlocks.ENERGY_INJECTOR.get());
+        if (!(helper.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
+            throw new IllegalStateException("no energy injector at " + pos);
+        }
+        injector.energyStorage().setEnergy(injector.energyStorage().capacity());
+        return injector;
     }
 
     // ------------------------------------------------------------------ whose network it is
@@ -2428,7 +2498,7 @@ public final class LinkPortTests {
         helper.assertTrue(source.at().pos().equals(helper.absolutePos(SOURCE_PORT)) && source.face() == Direction.NORTH,
                 "a pad is its position and its face");
         helper.assertValueEqual(source.label(), "in", "and its label");
-        helper.assertTrue(source.loaded() && source.inReach() && source.range() > 0, "loaded, in reach, with a reach");
+        helper.assertTrue(source.loaded() && source.inReach() && source.reach().range() > 0, "loaded, in reach, with a reach");
         helper.assertValueEqual(source.links().size(), 1, "one link switched on");
         NetworkOverview.Link link = source.links().get(0);
         helper.assertTrue(link.channel() == ITEMS && link.kind() == TransferKind.ITEM && link.send() && !link.receive() && !link.push(),

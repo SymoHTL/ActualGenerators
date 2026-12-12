@@ -285,12 +285,8 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             if (slot.isActive() && !slot.hasItem()) {
                 if (slot instanceof LinkPortMenu.FilterSlot) {
                     hint(graphics, slot, ModItems.FILTER.toStack());
-                } else if (slot instanceof LinkPortMenu.UpgradeSlot upgrade) {
-                    hint(graphics, slot, switch (upgrade.getSlotIndex()) {
-                        case PortFace.SLOT_RANGE -> ModItems.LINK_RANGE_UPGRADE.toStack();
-                        case PortFace.SLOT_TIER -> ModItems.IRON_TIER_UPGRADE.toStack();
-                        default -> ModItems.UNBOUND_LINK_CARD.toStack();
-                    });
+                } else if (slot instanceof LinkPortMenu.UpgradeSlot) {
+                    hint(graphics, slot, ModItems.IRON_TIER_UPGRADE.toStack());
                 }
             }
         }
@@ -1155,10 +1151,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     }
 
     private static MutableComponent reachText(PortFace pad) {
-        if (pad.isUnbound()) {
-            return tr("range.unbound");
-        }
-        return tr(pad.reachesOtherDimensions() ? "range.cross" : "range", pad.range());
+        return pad.reach().describe().copy();
     }
 
     private static MutableComponent tr(String key, Object... args) {
