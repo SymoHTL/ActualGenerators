@@ -1,6 +1,6 @@
 ---
 name: generators-and-machines
-description: "Resonance Crusher, Surge Bank, Crystal Charger, Field Projector, Flux Crystals and the Coupler, the item-hosted-menu trap, and the per-generator implementation notes"
+description: "Resonance Crusher, Surge Bank, Crystal Charger, Flux Crystals and the Coupler, the item-hosted-menu trap, and the per-generator implementation notes"
 metadata:
   type: project
 ---
@@ -11,7 +11,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
 
 - Machine concepts stay novel too: Resonance Crusher (frequency-tuned ore processing, tune 1×/ore,
   rides config card), Surge Bank (burst multiblock storage, idle leak) vs Crystal Charger
-  (FE⇄Flux Crystal items; craftable-ingredient energy), Field Projector (holographic work zones, no machine rows).
+  (FE⇄Flux Crystal items; craftable-ingredient energy). The Field Projector of the early README
+  (holographic farm zones) was never built and came out on 2026-12-12 (Symo: "remove it idk what it
+  even supposed to be").
   - Flux Crystals = ONE item exposing standard FE ITEM capability (fixed capacity) → any mod's
     battery slot/charger works with them; never a proprietary cell. Capability active only at
     stack size 1 (battery-item convention); full & empty states have identical components so each

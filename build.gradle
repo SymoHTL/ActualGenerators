@@ -161,6 +161,19 @@ tasks.named('runGameTestServer') {
     }
 }
 
+// Every dev client and the dev server start on the code's server config. NeoForge keeps every value
+// it can read from a file that exists, so a default changed in code never reached a dev run: the
+// clients ran on tier lists from before the Ultimate tier and an injector a hundred and sixty times
+// too small (knowledge/stale-server-config.md; Symo, 2026-12-12, "3 yes"). The client config, which
+// holds the player's own choices, stays.
+def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' : 'run'
+[runClient: clientDirectory, runServer: 'run'].each { task, directory ->
+    tasks.named(task) {
+        def stale = layout.projectDirectory.file("${directory}/config/actualgenerators-server.toml").asFile
+        doFirst { stale.delete() }
+    }
+}
+
 // The bench world (package bench) builds in a world without asking anybody. It is a dev tool: it
 // is not in the jar, and nothing that is in the jar may name a class of it.
 def benchPackage = 'dev/symo/actualgenerators/bench/'
@@ -236,6 +249,94 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
     }
 }
 tasks.named('check') { dependsOn checkStacksAreSavedOneWay }
+
+// What a world keeps of a block, a network or an item besides its id is its save keys: the KEY_
+// constants every save of ours is written and read through, the field names of every codec of
+// ours (data components, and the recipe types a datapack writes) and the names of our SavedData.
+// From the pack world's first day they freeze with the ids (frozen-ids.txt): a key whose value is
+// renamed in code is data every world has under the old name and nothing reads any more.
+// frozen-save-keys.txt lists them; a line that is gone is red, and so is a key with no line. A key
+// this scan cannot see is red too: a tag is written and read through a KEY_ constant, never a
+// string literal or a constant named otherwise (vanilla's spawner keys excepted, read only).
+// -Pwriteids writes the list and fails, as the gametest run does for frozen-ids.txt.
+def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
+    def sources = fileTree('src/main/java') {
+        include '**/*.java'
+        exclude '**/gametest/**', '**/bench/**', '**/datagen/**', '**/compat/**'
+    }
+    def list = file('frozen-save-keys.txt')
+    def root = projectDir.toPath()
+    def write = writeIds
+    inputs.files(sources)
+    inputs.files(list)
+    doLast {
+        def keyConstant = ~/static\s+final\s+String\s+(KEY_\w+)\s*=\s*"([^"]*)"/
+        def codecField = ~/(?:optionalFieldOf|fieldOf)\(\s*"([^"]+)"/
+        def savedData = ~/static\s+final\s+String\s+NAME\s*=\s*ActualGenerators\.MODID\s*\+\s*"([^"]+)"/
+        def stringConstant = ~/static\s+final\s+String\s+([A-Z][A-Z0-9_]*)\s*=/
+        def tagCall = ~/\.(?:put|get)(?:Int|Long|String|Boolean|Byte|Short|Float|Double|IntArray|LongArray|ByteArray|List|Compound|UUID)\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*[,)]|\.put\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*,|\.contains\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*,/
+        def allowed = ['SpawnerSiphonBlockEntity.SPAWNER_', 'SparkAutoProfiler.OFF']
+        def lines = new TreeSet<String>()
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def text = file.getText('UTF-8')
+            def owner = file.name - '.java'
+            (text =~ keyConstant).each { match -> lines << "key ${owner} ${match[2]}" }
+            (text =~ codecField).each { match -> lines << "field ${owner} ${match[1]}" }
+            if (text.contains('extends SavedData')) {
+                (text =~ savedData).each { match -> lines << "saveddata actualgenerators${match[1]}" }
+            }
+            def strings = (text =~ stringConstant).collect { it[1] } as Set
+            file.readLines('UTF-8').eachWithIndex { line, i ->
+                (line =~ tagCall).each { match ->
+                    def key = match[1] ?: match[2] ?: match[3]
+                    def named = "${owner}.${key}"
+                    def literal = key.startsWith('"')
+                    if (literal || (strings.contains(key) && !key.startsWith('KEY_') && !allowed.any { named.startsWith(it) })) {
+                        offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
+                    }
+                }
+            }
+        }
+        if (files == 0 || lines.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: ${files} sources and ${lines.size()} keys found; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: a save key that is not a KEY_ constant, which this "
+                    + "check cannot see:\n  " + offenders.join('\n  '))
+        }
+        if (write) {
+            list.write('# Every save key of Actual Generators a world keeps: "key <class> <value>" a KEY_ constant,\n'
+                    + '# "field <class> <name>" a codec field (data components, recipe json), "saveddata <name>" a SavedData file.\n'
+                    + '# Checked by checkSaveKeysAreFrozen in ./gradlew build; written by ./gradlew build -Pwriteids (which fails).\n'
+                    + '# From the day the pack world is made a line here is never deleted: the key stays written and read.\n'
+                    + lines.join('\n') + '\n', 'UTF-8')
+            throw new GradleException("checkSaveKeysAreFrozen: wrote ${lines.size()} lines to ${list.name}; a run that writes the list checks nothing")
+        }
+        def frozen = list.exists() ? list.readLines('UTF-8').collect { it.trim() }.findAll { it && !it.startsWith('#') } as Set : [] as Set
+        if (frozen.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: ${list.name} lists nothing, so nothing was checked")
+        }
+        def gone = frozen - lines
+        def unlisted = lines - frozen
+        def wrong = []
+        if (!gone.isEmpty()) {
+            wrong << ("${gone.size()} save keys of the frozen list are no longer in the code, and a world that has them loses what "
+                    + "they held:\n  " + gone.sort().join('\n  '))
+        }
+        if (!unlisted.isEmpty()) {
+            wrong << ("${unlisted.size()} save keys are in the code but not in ${list.name}; add them in the same commit:\n  "
+                    + unlisted.sort().join('\n  '))
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: " + wrong.join('\n'))
+        }
+        logger.lifecycle("checkSaveKeysAreFrozen: ${files} sources, ${lines.size()} save keys, every one in ${list.name}")
+    }
+}
+tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 
 // The pad window draws no text but through Chrome.drawLine, so every line it draws is one of the
 // menu's PadWindowText lines, with its box, and PadWindowTests.everyLineOfThePadWindowFits

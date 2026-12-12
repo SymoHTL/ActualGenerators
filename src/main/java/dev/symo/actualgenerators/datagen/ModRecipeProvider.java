@@ -718,13 +718,15 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_pearl", has(Items.ENDER_PEARL))
                 .save(output);
 
-        // The trade-off upgrade costs what a trade-off upgrade should: this is not one more tier.
+        // The card is more than a full slot of range upgrades (every dimension, no limit), so it
+        // costs more than 21 of them: a Nether Star and the End's shells (Symo, 2026-12-12: "raise").
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.UNBOUND_LINK_CARD.get())
-                .pattern(" E ")
-                .pattern("ARA")
-                .pattern(" E ")
+                .pattern("ESE")
+                .pattern("RNR")
+                .pattern("ESE")
                 .define('E', Items.ENDER_EYE)
-                .define('A', Blocks.AMETHYST_BLOCK)
+                .define('S', Items.SHULKER_SHELL)
+                .define('N', Items.NETHER_STAR)
                 .define('R', ModItems.LINK_RANGE_UPGRADE.get())
                 .unlockedBy("has_range_upgrade", has(ModItems.LINK_RANGE_UPGRADE.get()))
                 .save(output);

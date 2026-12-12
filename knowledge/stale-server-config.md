@@ -23,9 +23,15 @@ only a hand-launched client reads the old file, and what it shows looks like a b
 The files were moved aside as `actualgenerators-server.toml.stale-2026-12-12`; the next launch
 writes the current defaults.
 
+Since the same day every dev client and `runServer` delete their `actualgenerators-server.toml`
+before they start (`build.gradle`, the `doFirst` beside the run configurations; Symo: "3 yes"), so
+a dev run always reads the code's defaults. The client config (the player's own choices) stays.
+Seen working on 2026-12-12: the stale file put back in `run/config` read `maxRangeUpgrades = 4`,
+and after `./gradlew runServer` it read 21 and `injectorCapacity = 32000000`.
+
 ## What follows from it
 
-- Before release this costs nothing more than moving the dev files aside after a default changes.
+- Before release this costs nothing: the dev runs wipe the file themselves.
 - After 0.1.0 every player's world is such a file. A default changed in code reaches nobody who
   has played; a changed default that matters goes into the changelog with the line to edit.
 - A key whose MEANING or UNIT changes after 0.1.0 gets a new name, so an old value is dropped

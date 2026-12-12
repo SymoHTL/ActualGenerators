@@ -76,7 +76,11 @@ and both item hatches are. What it does not do:
   down from its origin, so the box is 15x13x15 and the origin its middle; a smaller box drops
   the blocks that would touch air and the count wobbles.
 - **The tests place configured features and read biome settings; no chunk is generated.**
-  That the ores are in a new world is on the click list, not in a test.
+  That the ores are in a new world is on the click list, not in a test. Looked at once by hand
+  on 2026-12-12: a dedicated dev server (`./gradlew runServer`) made a new world, and the 49
+  spawn chunks it saved, read back out of their region files, held all eleven ore blocks (lead
+  and bauxite in all 49, Rock Salt in 47, silver in stone in 18, wolframite in stone in 6 and
+  in deepslate in all 49). The Nether and the End made no chunks without a player.
   `Biome.getGenerationSettings()` is the settings AFTER biome modifiers, which is what makes
   the biome test see ours.
 - **`anOreGivesItsLump...` uses the connection-less test player.** NeoForge touches

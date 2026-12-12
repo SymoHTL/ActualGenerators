@@ -21,11 +21,27 @@ writes the list from what is registered; that run fails on purpose, since it che
 Seen red on 2026-12-12 with `steel_ingot` deleted from the list and a `field_projector` item
 added to it: both named in one message.
 
-Not covered, each a way to lose a world that the list does not see:
+## The save keys (2026-12-12)
 
-- deleting a line together with its id: the test is green. A CI step that fails when the diff
-  against main deletes a line would be the gate, once the freeze day has come.
-- the keys a block entity writes into its save and the names of `SavedData` files (the pad
-  networks, the heat pockets): a renamed key loads as empty.
+`frozen-save-keys.txt` lists what a world keeps by name INSIDE a save: every `KEY_` constant of
+production code as `key <class> <value>` (162 on 2026-12-12), every codec field name as
+`field <class> <name>` (32: the filter's and the config card's data components, and the three
+recipe types a datapack writes), and every `SavedData` file as `saveddata <name>` (the pad
+networks, the heat pockets). Gate: `checkSaveKeysAreFrozen` in `./gradlew build`, which reads the
+source, not a running game: every save of ours writes and reads its keys through `KEY_`
+constants (there was not one literal key in production code on 2026-12-12), and the check makes
+that a rule, so a key it cannot see is red too. Jade's providers (`compat/`) send their keys to
+the client and are not saved, so they are left out. `./gradlew build -Pwriteids` writes the
+list and fails. Seen red on 2026-12-12: `PortFace.KEY_NETWORK_NAME` renamed to `NetName` (both
+lines named), and a `putInt("Oops", ...)` beside a `putInt(DEFAULT_NAME, ...)` (both lines
+named).
+
+Not covered, each a way to lose a world that the lists do not see:
+
+- deleting a line together with its id: the test is green. Since 2026-12-12 the CI step
+  "Frozen lists only grow" refuses it, once `frozen_since` in `gradle.properties` holds the
+  freeze day; until then it says NOT ACTIVE as a warning.
+- the TYPE of a save key (an int read back as a long loads as 0), and a data component whose
+  codec is a bare value with no field names: frozen by its id only.
 - datapack registries (worldgen features, biome modifiers): a missing one costs new chunks
   their ores, not what is already built.

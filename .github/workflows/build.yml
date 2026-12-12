@@ -34,6 +34,31 @@ jobs:
             exit 1
           fi
 
+      # From the freeze day on (frozen_since in gradle.properties) a line of frozen-ids.txt or
+      # frozen-save-keys.txt is never deleted. The gametest and the build check stay green when an id
+      # or a key goes together with its line, so the deletion is read here, against the commit the
+      # push or the pull request starts from.
+      - name: Frozen lists only grow
+        run: |
+          since=$(sed -n 's/^frozen_since=//p' gradle.properties | tr -d '[:space:]')
+          if [ -z "$since" ]; then
+            echo "::warning::NOT ACTIVE: frozen_since is empty in gradle.properties, so a line of the frozen lists may still be deleted"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            git fetch --depth=1 origin main && base=FETCH_HEAD
+          else
+            git fetch --depth=1 origin "$base"
+          fi
+          deleted=$(git diff "$base" HEAD -- frozen-ids.txt frozen-save-keys.txt | grep -E '^-[^-#]' || true)
+          if [ -n "$deleted" ]; then
+            echo "Frozen since $since, and this deletes lines a world keeps by name:"
+            echo "$deleted"
+            exit 1
+          fi
+          echo "frozen since $since: no line of the frozen lists deleted against $base"
+
       - name: GameTests
         run: ./gradlew runGameTestServer
 

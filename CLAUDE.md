@@ -185,10 +185,12 @@ in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package
 and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
 `Chrome.text`, `centred` or `button` in `client/LinkPortScreen`: its text goes through
-`Chrome.drawLine`) and `checkTheGuideNamesEveryItem` (every item model
-named in some guide page's `item_ids`, every structure a page imports written by `runData`); in CI after the build, "Generated resources are
+`Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
+named in some guide page's `item_ids`, every structure a page imports written by `runData`) and
+`checkSaveKeysAreFrozen` (every save key against `frozen-save-keys.txt`); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
-`.cache` may differ from the commit); outside the game,
+`.cache` may differ from the commit) and "Frozen lists only grow" (from `frozen_since` on, no
+line of either frozen list deleted against the commit a push starts from); outside the game,
 `art/mockups/generate_tesla_textures.py` `check()` (tiling), `art/mockups/
 generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
 `art/mockups/generate_shell_variants.py` `check()` (the generated models' shares and glow,
@@ -212,9 +214,10 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 - *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
   hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
   `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
-- *A line of `frozen-ids.txt` is never deleted after the freeze day*: none; deleting the id
-  and its line together is green. A CI step that fails when the diff against main deletes a
-  line would be the gate. Save keys and `SavedData` names are not in the list at all.
+- *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
+  int after it was written as a long loads as 0. A data component whose codec is a bare type
+  (no field names) is frozen by its id alone. A save of every block entity read back with the
+  old jar would be the gate.
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
   walker `everyMenuButtonHasItsOwnId` sees the bases only. A range constant that names its
   width, read by that walker, would be the gate (`knowledge/windows-and-ui.md`).
@@ -261,7 +264,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   value of every block state property is a line of `frozen-ids.txt`, and from the day the pack
   world is made a line is never deleted — gate `FrozenIdTests.
   everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (red for a line no longer registered
-  and for an id with no line; `-Pwriteids` rewrites the list and fails). `knowledge/frozen-ids.md`.
+  and for an id with no line; `-Pwriteids` rewrites the list and fails). **And so does every save
+  key**: a tag is written and read through a `KEY_` constant, never a literal, and every `KEY_`
+  value, codec field name and `SavedData` name of ours is a line of `frozen-save-keys.txt` —
+  gate `checkSaveKeysAreFrozen` in `./gradlew build` (red for a line gone, a key unlisted, a
+  literal key or a key constant named otherwise; `build -Pwriteids` rewrites it and fails). From
+  `frozen_since` in `gradle.properties` on, the CI step "Frozen lists only grow" refuses a commit
+  that deletes a line of either list. `knowledge/frozen-ids.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
   (a walk, not "has a recipe": an item counts once a survival player can reach it from the
   ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the
@@ -565,7 +574,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   lives on the block entity; Jade shows the same bars the window does.
 - Machine concepts stay novel too (`knowledge/generators-and-machines.md`): Resonance Crusher
   (frequency derived from the recipe id, the first run calibrates, bonus yield is config), Surge
-  Bank, Crystal Charger (one crystal at a time, ENERGY upgrades only), Field Projector. Flux
+  Bank, Crystal Charger (one crystal at a time, ENERGY upgrades only). Flux
   Crystals are ONE item with the standard FE item capability at stack size 1, optional always and
   never a required medium; the Flux Coupler has NO internal buffer and draws straight from the
   working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
