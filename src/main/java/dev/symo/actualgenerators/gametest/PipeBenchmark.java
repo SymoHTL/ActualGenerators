@@ -19,7 +19,6 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -30,8 +29,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -782,26 +779,6 @@ public final class PipeBenchmark {
         void remove(Hall hall);
     }
 
-    /** A click of a player's main hand on one face of a block. */
-    private static void click(GameTestHelper helper, ServerPlayer player, ItemStack stack, BlockPos on, Direction face,
-                              boolean crouching) {
-        ServerLevel level = helper.getLevel();
-        BlockPos clicked = helper.absolutePos(on);
-        Vec3 stance = Vec3.atBottomCenterOf(clicked).relative(face, 2);
-        player.moveTo(stance.x, stance.y, stance.z, face.getOpposite().toYRot(), 0);
-        player.setShiftKeyDown(crouching);
-        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(clicked).relative(face, 0.5), face, clicked, false);
-        try {
-            player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hit);
-        } catch (RuntimeException thrown) {
-            // As in CompatTests.place: a click that dies leaves the level collecting block snapshots.
-            level.captureBlockSnapshots = false;
-            level.capturedBlockSnapshots.clear();
-            throw new GameTestAssertException("a click with " + stack.getItem() + " on " + on + " threw " + thrown);
-        }
-    }
-
     /**
      * Ours: a port block on the line with a pad on each barrel beside it, one network, items on
      * channel 0, sources only give and receivers only take. Placed and linked through the calls
@@ -963,7 +940,7 @@ public final class PipeBenchmark {
             pipes.sort((a, b) -> Integer.compare(a.getY(), b.getY()));
             for (BlockPos spot : pipes) {
                 // On the floor, or on the pipe below it; crouching, or a pipe that is clicked opens.
-                click(helper, player, new ItemStack(pipe), spot.below(), Direction.UP, true);
+                CompatTests.click(helper, player, new ItemStack(pipe), spot.below(), Direction.UP, true);
                 if (!helper.getBlockState(spot).is(pipe)) {
                     throw new GameTestAssertException("the rig: no pipe at " + spot + ", there is " + helper.getBlockState(spot));
                 }
@@ -1078,7 +1055,7 @@ public final class PipeBenchmark {
             CompatTests.aProfileCacheAsOnARealServer(level.getServer());
             ServerPlayer player = CompatTests.aPlayerWhoCanBeToldThings(helper);
             for (Store store : hall.stores) {
-                click(helper, player, new ItemStack(nodeItem), store.at(), store.toStore().getOpposite(), true);
+                CompatTests.click(helper, player, new ItemStack(nodeItem), store.at(), store.toStore().getOpposite(), true);
                 BlockPos at = helper.absolutePos(store.at());
                 List<Entity> here = level.getEntities((Entity) null, new AABB(at).inflate(0.5),
                         entity -> nodeType.isInstance(entity) && at.equals(CompatTests.call(NODE, entity, "getAttachedPos")));
