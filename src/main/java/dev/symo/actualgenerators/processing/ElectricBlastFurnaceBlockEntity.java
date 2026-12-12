@@ -363,7 +363,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
 
     @Override
     public double progressFraction() {
-        return lot > 0 ? Math.min(1.0, progress / (double) ticksForOperation(lotTicks)) : 0;
+        return lot > 0 ? shareDone(progress) : 0;
     }
 
     @Override
@@ -379,14 +379,14 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
         if (lot == 0 && !commit(level)) {
             return false;
         }
-        int duration = ticksForOperation(lotTicks);
-        if (progress < duration) {
+        // A share of the lot at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
+        if (progress < WHOLE_OPERATION) {
             if (!pay(currentEnergyPerTick(lot))) {
                 return false;
             }
-            progress++;
+            progress += tickOf(lotTicks);
         }
-        if (progress >= duration) {
+        if (progress >= WHOLE_OPERATION) {
             // The work is paid for: from here what the lot owes is its products.
             charge.clear();
             deliver();

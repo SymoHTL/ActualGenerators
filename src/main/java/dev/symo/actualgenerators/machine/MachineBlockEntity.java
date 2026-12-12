@@ -349,6 +349,33 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return tuning().ticksForOperation(baseTicks, totalSpeedMultiplier());
     }
 
+    /**
+     * One operation, in the parts its progress is counted in. Progress is a share of the
+     * operation, never a count of ticks: a tick moves it on by {@link #tickOf} the operation at
+     * the speed the machine runs THEN, and pays or charges that tick's rate, so every share of
+     * the work is paid at the speed it ran at. Counted in ticks against a length read again each
+     * tick, a speed upgrade swapped in or out mid-way was paid both ways: a burn started fitted
+     * and finished bare paid about a quarter over its item, and a lot run bare to the fitted
+     * length finished at once at the bare price when the upgrades went in (the review of
+     * 2026-12-12).
+     */
+    public static final int WHOLE_OPERATION = 100_000_000;
+
+    /**
+     * The share of {@link #WHOLE_OPERATION} one tick does of an operation {@code baseTicks} long
+     * before upgrades, at the speed the machine runs now; rounded up, so an operation of N ticks
+     * at a steady speed still takes N.
+     */
+    public int tickOf(int baseTicks) {
+        long ticks = Math.max(1, ticksForOperation(baseTicks));
+        return (int) Math.max(1, (WHOLE_OPERATION + ticks - 1) / ticks);
+    }
+
+    /** How far along an operation counted in {@link #WHOLE_OPERATION} parts is, from 0 to 1. */
+    protected static double shareDone(int progress) {
+        return Math.clamp(progress / (double) WHOLE_OPERATION, 0.0, 1.0);
+    }
+
     public MachineEnergyStorage energyStorage() {
         return energy;
     }

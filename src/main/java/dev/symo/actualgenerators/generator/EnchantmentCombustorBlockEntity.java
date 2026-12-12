@@ -149,11 +149,9 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
-        int duration = ticksForOperation(baseTicksPerItem());
-
         // A stripped item with nowhere to go blocks the combustor: it must not be paid for a
         // second time, and it must not evaporate, so nothing else happens until there is room.
-        if (!processing.isEmpty() && progress >= duration) {
+        if (!processing.isEmpty() && progress >= WHOLE_OPERATION) {
             return deliver();
         }
         // A full buffer means the burn has nowhere to go; idle rather than waste an enchantment.
@@ -164,10 +162,11 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
             return false;
         }
 
+        // Each tick burns its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         energy.generate(generatedEnergyPerTick());
-        progress++;
+        progress += tickOf(baseTicksPerItem());
         setChanged();
-        if (progress >= duration) {
+        if (progress >= WHOLE_OPERATION) {
             deliver();
         }
         return true;
@@ -273,6 +272,11 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
 
     public int progress() {
         return progress;
+    }
+
+    @Override
+    public double progressFraction() {
+        return processing.isEmpty() ? 0 : shareDone(progress);
     }
 
     /** Levels left in whatever is being burned, for the screen. */

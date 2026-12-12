@@ -212,9 +212,10 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         if (!pay(currentEnergyPerTick(batch))) {
             return false;
         }
-        progress++;
+        // A share of the operation at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
+        progress += tickOf(baseTicksFor(holder, known));
         setChanged();
-        if (progress >= ticksForOperation(baseTicksFor(holder, known))) {
+        if (progress >= WHOLE_OPERATION) {
             finish(level, holder, batch, known);
         }
         return true;
@@ -319,7 +320,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     @Override
     public double progressFraction() {
-        return progress / (double) Math.max(1, ticksForOperation(baseTicksPerOperation()));
+        return shareDone(progress);
     }
 
     /** Recipes this crusher has calibrated. Exposed so a config card can copy them. */

@@ -114,8 +114,7 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
         @Override
         protected int extra(int index) {
             return switch (index) {
-                case DATA_PROGRESS_PERMILLE -> permille(
-                        machine.progress() / (double) machine.ticksForOperation(machine.baseTicksPerItem()));
+                case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_LEVELS -> machine.loadedLevels();
                 default -> 0;
             };
