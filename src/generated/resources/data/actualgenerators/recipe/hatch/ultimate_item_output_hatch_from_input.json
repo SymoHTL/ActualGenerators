@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "actualgenerators:hatch_shapeless",
   "category": "redstone",
   "ingredients": [
     {

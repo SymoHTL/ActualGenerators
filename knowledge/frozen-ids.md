@@ -9,9 +9,9 @@ save formats freeze from the day the pack world is made.
 `frozen-ids.txt` in the project root lists, one line each, every id of ours in every registry
 `BuiltInRegistries.REGISTRY` holds (NeoForge's fluid types and attachment types are in it too)
 as `<registry> <id>`, and every value of every state property of our blocks as
-`state <block> <property>=<value>`. 734 lines on 2026-12-12: 92 blocks, 141 items, 19 block
-entity types, 24 menus, 10 fluids and 5 fluid types, 7 data components, 4 recipe types and 5
-serializers, a creative tab, 426 state values.
+`state <block> <property>=<value>`. 737 lines on 2026-12-12: 92 blocks, 141 items, 19 block
+entity types, 24 menus, 10 fluids and 5 fluid types, 8 data components, 4 recipe types and 7
+serializers (the two hatch recipes' that evening), a creative tab, 426 state values.
 
 Gate: `FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered`, on every gametest
 run (plain, `-Pbare`, `-Pcompat`, CI). Red both ways: a line that is no longer registered, and a

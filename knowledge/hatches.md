@@ -36,7 +36,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   the way a hopper feeds a chest from above and draws from below; every grade converts to the
   other direction shapelessly
   (`hatch/<id>_from_<direction>`), and the crafting ladder (`tier`, four of the metal round
-  the rung below) runs for both. Old worlds lose their hatches (pre-release, Symo's call).
+  the rung below) runs for both. A hatch made out of a hatch by either keeps everything the
+  one that went in carried, its fluid above all (`recipe/HatchRecipe`, 2026-12-12; gate
+  `CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries`). Old worlds lose their hatches (pre-release, Symo's call).
   Gametests: `AutoIoTests`.
   **A hatch is a machine face and is set up in the machine's own side panel** (`HatchBlock.
   FACING` set on placement like a machine's, `HatchBlockEntity.sides` a `SideConfig`, every face

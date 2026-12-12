@@ -77,25 +77,6 @@ public final class CrystalChargerTests {
         helper.succeed();
     }
 
-    /**
-     * Spending a crystal in a recipe hands the vessel back, the way a milk bucket does. An empty
-     * one has nothing to spend, so it must not — that would be a duplication glitch.
-     */
-    @GameTest(template = EMPTY)
-    public static void aSpentCrystalComesBackEmpty(GameTestHelper helper) {
-        ItemStack full = FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity());
-
-        helper.assertTrue(full.hasCraftingRemainingItem(), "a charged crystal leaves its shell behind");
-        helper.assertValueEqual(FluxCrystalItem.energyOf(full.getCraftingRemainingItem()), 0L,
-                "and the shell comes back empty");
-
-        ItemStack drained = ModItems.FLUX_CRYSTAL.toStack();
-        helper.assertTrue(!drained.hasCraftingRemainingItem(),
-                "an empty crystal has nothing to spend, so it must not hand anything back");
-
-        helper.succeed();
-    }
-
     /** Energy upgrades only: there is no conversion here to run faster, just a transfer. */
     @GameTest(template = PLATFORM)
     public static void theChargerTakesEnergyUpgradesAndNothingElse(GameTestHelper helper) {

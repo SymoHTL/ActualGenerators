@@ -129,7 +129,11 @@ The laws this repo runs on, sized for one mod and one dev:
 what a survival player can get: the ores the overworld lays, their drops, every recipe whose
 ingredients are had, a fluid once a recipe that makes it can run, its bucket with it; nothing
 exempt), `CraftingTests.everyMaterialOfOursIsUsed` (every plain item of ours goes into a recipe
-whose result does not turn back into it, so a block of nine is no use), `OreTests` (every
+whose result does not turn back into it, so a block of nine is no use),
+`CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool` (every crafting recipe of ours
+laid as a player lays it, its energy items charged: nothing of ours stays in the grid but a
+tool one use older) and `aHatchCraftedIntoAnotherKeepsWhatItCarries` (every recipe that makes a
+hatch out of a hatch: what comes out carries the fluid and the name), `OreTests` (every
 ore in every overworld biome and no other, a vein lays its own ore in stone and deepslate, the
 right pickaxe gets the lump and a lesser one nothing, lump, ore and dust smelt, nine make a
 block and back, nothing of ours smelts wolframite or bauxite),
@@ -284,11 +288,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `knowledge/oversized-stacks-in-saves.md`.
 - **A block's fluid leaves on its item** (`ModDataComponents.FLUIDS`, written by
   `HatchBlockEntity.collectImplicitComponents` and `MachineBlock.getDrops` from
-  `MachineBlockEntity.fluidsLeavingWithTheBlock`; placing the item fills the block again): a
-  fluid has no floor to land on. A pickaxe, a crouch-click swap and a Resize all gave a full hatch
-  back empty, and a plant controller broken mid-lot voided what its input hatches had no room for
-  — gates `MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack` and
-  `ChemicalPlantTests.aLotsFluidWithNowhereToGoLeavesOnTheControllerBrokenByHand` / `...ByTheWorld`.
+  `MachineBlockEntity.fluidsLeavingWithTheBlock`; placing the item fills the block again, and a
+  hatch crafted into another keeps it, `recipe/HatchRecipe`): a fluid has no floor to land on. A
+  pickaxe, a crouch-click swap and a Resize all gave a full hatch back empty, a plant controller
+  broken mid-lot voided what its input hatches had no room for, and every hatch recipe made a
+  fresh hatch — gates `MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack`,
+  `ChemicalPlantTests.aLotsFluidWithNowhereToGoLeavesOnTheControllerBrokenByHand` / `...ByTheWorld`
+  and `CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries`.
   `knowledge/review-2026-12-12.md`.
 - **What a client sends is checked as if it were a click**: every payload a client sends finds
   its window through `ModNetwork.openWindow` (the id, `stillValid`, no spectator), never by reading

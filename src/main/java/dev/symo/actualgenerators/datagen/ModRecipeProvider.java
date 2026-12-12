@@ -17,6 +17,13 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
+import dev.symo.actualgenerators.recipe.HatchRecipe;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.neoforged.neoforge.common.conditions.ICondition;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import org.jetbrains.annotations.Nullable;
@@ -198,6 +205,30 @@ public class ModRecipeProvider extends RecipeProvider {
     }
 
     /** One rung of the hatch ladder: four of the metal round the hatch below, the machine tiers' own shape. */
+    /**
+     * The hatch recipes as {@link HatchRecipe}s: the same shaped or shapeless recipe, written under
+     * a type whose result carries everything the hatch that went in carried.
+     */
+    private static RecipeOutput keepingWhatAHatchCarries(RecipeOutput output) {
+        return new RecipeOutput() {
+            @Override
+            public Advancement.Builder advancement() {
+                return output.advancement();
+            }
+
+            @Override
+            public void accept(ResourceLocation id, Recipe<?> recipe, @Nullable AdvancementHolder advancement,
+                               ICondition... conditions) {
+                Recipe<?> keeping = switch (recipe) {
+                    case ShapedRecipe shaped -> new HatchRecipe.Shaped(shaped);
+                    case ShapelessRecipe shapeless -> new HatchRecipe.Shapeless(shapeless);
+                    default -> throw new IllegalStateException(id + " is neither shaped nor shapeless");
+                };
+                output.accept(id, keeping, advancement, conditions);
+            }
+        };
+    }
+
     private static void ladder(RecipeOutput output, HatchKind kind, HatchDirection direction,
                                MachineTier below, MachineTier tier, TagKey<Item> metal) {
         tier(output, ModItems.hatchItem(kind, direction, tier).get(), metal, ModItems.hatchItem(kind, direction, below).get(),
@@ -523,6 +554,8 @@ public class ModRecipeProvider extends RecipeProvider {
         hatches(output, HatchKind.ENERGY, Tags.Items.STORAGE_BLOCKS_REDSTONE);
         hatches(output, HatchKind.FLUID, Items.BUCKET);
         hatch(output, ModItems.REDSTONE_HATCH.get(), Items.REDSTONE_TORCH);
+        // A hatch made out of a hatch keeps what that one carried, a fluid hatch's fluid above all.
+        RecipeOutput kept = keepingWhatAHatchCarries(output);
         // One hatch is the other with a shapeless craft, the grade kept (Symo: "craftable to the other variant shapelessly").
         for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
             for (MachineTier tier : MachineTier.values()) {
@@ -532,7 +565,7 @@ public class ModRecipeProvider extends RecipeProvider {
                     ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, to)
                             .requires(from)
                             .unlockedBy("has_hatch", has(from))
-                            .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
+                            .save(kept, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
                                     "hatch/" + ModBlocks.hatchId(kind, direction.other(), tier) + "_from_" + direction.id()));
                 }
             }
@@ -540,11 +573,11 @@ public class ModRecipeProvider extends RecipeProvider {
         // The graded hatches climb the machine tiers' own ladder: four of the metal round the rung below, both directions.
         for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
             for (HatchDirection direction : HatchDirection.values()) {
-                ladder(output, kind, direction, MachineTier.NONE, MachineTier.IRON, Tags.Items.INGOTS_IRON);
-                ladder(output, kind, direction, MachineTier.IRON, MachineTier.GOLD, Tags.Items.INGOTS_GOLD);
-                ladder(output, kind, direction, MachineTier.GOLD, MachineTier.DIAMOND, Tags.Items.GEMS_DIAMOND);
-                ladder(output, kind, direction, MachineTier.DIAMOND, MachineTier.NETHERITE, Tags.Items.INGOTS_NETHERITE);
-                ultimate(output, ModItems.hatchItem(kind, direction, MachineTier.ULTIMATE).get(),
+                ladder(kept, kind, direction, MachineTier.NONE, MachineTier.IRON, Tags.Items.INGOTS_IRON);
+                ladder(kept, kind, direction, MachineTier.IRON, MachineTier.GOLD, Tags.Items.INGOTS_GOLD);
+                ladder(kept, kind, direction, MachineTier.GOLD, MachineTier.DIAMOND, Tags.Items.GEMS_DIAMOND);
+                ladder(kept, kind, direction, MachineTier.DIAMOND, MachineTier.NETHERITE, Tags.Items.INGOTS_NETHERITE);
+                ultimate(kept, ModItems.hatchItem(kind, direction, MachineTier.ULTIMATE).get(),
                         ModItems.hatchItem(kind, direction, MachineTier.NETHERITE).get());
             }
         }

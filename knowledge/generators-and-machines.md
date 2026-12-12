@@ -17,7 +17,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - Flux Crystals = ONE item exposing standard FE ITEM capability (fixed capacity) → any mod's
     battery slot/charger works with them; never a proprietary cell. Capability active only at
     stack size 1 (battery-item convention); full & empty states have identical components so each
-    stacks. Recipes consume full crystal, return empty via crafting remainder (milk-bucket style).
+    stacks. A crystal in a crafting grid is used up, charged or not: the milk-bucket remainder (a
+    charged one handed back empty) went on 2026-12-12, since no recipe spends charge and it made
+    the Flux Coupler's crystal free when charged (gate
+    `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`).
     Crystal Charger = charge/discharge + accepts partials to normalize them.
     AE2 works natively: export bus feeds it furnace-style, processing pattern empty→full =
     autocraftable energy. NO AE2 integration code.

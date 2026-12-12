@@ -139,7 +139,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Fixed the same evening, not yet seen in a client: speed upgrades swapped in or out in the
      middle of an operation (seven machines take them) no longer jump its progress; a book half
      burnt fitted and finished bare paid about 40 % extra. Progress is now a share of the whole
-     (`MachineBlockEntity.WHOLE_OPERATION`, gate `SpeedSwapTests`).
+     (`MachineBlockEntity.WHOLE_OPERATION`, gate `SpeedSwapTests`). A charged Flux Crystal
+     in the Flux Coupler's recipe no longer comes back empty (gate
+     `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`), and a hatch crafted into
+     another keeps its fluid (gate `aHatchCraftedIntoAnotherKeepsWhatItCarries`).
    - Open from that review, each with its reason:
      - the Tesla Array's seeding cooldown starts again when the controller is broken and
        placed back (it lives on the block entity; keeping it would need a save on the item or
@@ -220,6 +223,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
     upgrades out. The arrow stays at half and then crawls; put them back and it runs again from
     where it was. The same on a Resonance Crusher, a Photovore's graze bar and an Electric Blast
     Furnace mid-lot. Hovering the arrow gives the percentage.
+  - A Flux Coupler crafted with a charged crystal: nothing stays in the grid, and JEI shows the
+    recipe as before.
+  - A fluid input hatch holding a bucket of water, crafted into an output hatch, and an iron one
+    with water crafted up to gold: the new hatch's tooltip still says it holds the water, and
+    placed, its window shows it. JEI shows the hatch recipes as before (shaped and shapeless).
 
 - The re-gated recipes (2026-12-11, `design/re-gating.md`). In JEI, look up each and see the new
   ingredient: Logic Port (a Circuit Board, makes four), Linking Tool and Energy Injector (a

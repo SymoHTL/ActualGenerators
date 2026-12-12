@@ -35,12 +35,27 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * The mod has to be playable without the creative menu.
@@ -149,6 +164,138 @@ public final class CraftingTests {
         helper.assertTrue(unused.isEmpty(), "no recipe takes " + unused
                 + " into anything that does not turn back into it");
         helper.succeed();
+    }
+
+    /**
+     * A recipe of ours uses up what it takes. Every crafting recipe of ours is laid in a grid the
+     * way a player lays it, each ingredient an item of ours where it can be one and charged where
+     * it holds energy, and what stays in the grid after the craft is looked at: nothing of ours
+     * may stay but a tool one use older (the Hammer). A charged Flux Crystal came back empty out
+     * of the Flux Coupler's recipe while an empty one was used up, so the dearer crystal was the
+     * one that cost nothing.
+     */
+    @GameTest(template = EMPTY)
+    public static void aRecipeOfOursGivesNothingOfOursBackButAWornTool(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<String> wrong = new ArrayList<>();
+        int looked = 0;
+        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (!Reach.ours(holder.id())) {
+                continue;
+            }
+            CraftingInput grid = gridFor(holder.value(), CraftingTests::charged);
+            if (grid == null) {
+                continue;
+            }
+            helper.assertTrue(holder.value().matches(grid, level),
+                    holder.id() + " does not take the grid laid for it: " + grid.items());
+            looked++;
+            NonNullList<ItemStack> back = holder.value().getRemainingItems(grid);
+            for (int i = 0; i < back.size(); i++) {
+                ItemStack in = grid.getItem(i);
+                ItemStack out = back.get(i);
+                if (out.isEmpty() || !Reach.ours(BuiltInRegistries.ITEM.getKey(out.getItem()))) {
+                    continue;
+                }
+                boolean worn = out.is(in.getItem()) && out.isDamageableItem()
+                        && out.getDamageValue() > in.getDamageValue();
+                if (!worn) {
+                    wrong.add(holder.id() + " leaves " + described(out) + " where " + described(in) + " went in");
+                }
+            }
+        }
+        helper.assertTrue(looked > 0, "no crafting recipe of ours was laid in a grid");
+        helper.assertTrue(wrong.isEmpty(), "a recipe gives back what it took: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * A hatch crafted into another hatch (the other direction, or the grade above) keeps what it
+     * carries: a fluid hatch broken full carries its fluid on the item, and the crafts made a
+     * fresh hatch and the fluid was gone. Every crafting recipe of ours that takes a hatch and
+     * makes one is laid with that hatch named and holding a bucket of water; what comes out must
+     * carry both.
+     */
+    @GameTest(template = EMPTY)
+    public static void aHatchCraftedIntoAnotherKeepsWhatItCarries(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<SimpleFluidContent> water = List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, 1000)));
+        Component name = Component.literal("Kept");
+        List<String> wrong = new ArrayList<>();
+        int looked = 0;
+        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (!Reach.ours(holder.id())
+                    || !(holder.value().getResultItem(level.registryAccess()).getItem() instanceof HatchBlockItem)) {
+                continue;
+            }
+            CraftingInput grid = gridFor(holder.value(), stack -> {
+                if (stack.getItem() instanceof HatchBlockItem) {
+                    stack.set(DataComponents.CUSTOM_NAME, name);
+                    stack.set(ModDataComponents.FLUIDS.get(), water);
+                }
+                return stack;
+            });
+            if (grid == null || grid.items().stream().noneMatch(stack -> stack.getItem() instanceof HatchBlockItem)) {
+                continue;
+            }
+            helper.assertTrue(holder.value().matches(grid, level),
+                    holder.id() + " does not take the grid laid for it: " + grid.items());
+            looked++;
+            ItemStack made = holder.value().assemble(grid, level.registryAccess());
+            if (!water.equals(made.get(ModDataComponents.FLUIDS.get())) || !name.equals(made.get(DataComponents.CUSTOM_NAME))) {
+                wrong.add(holder.id() + " made " + made + " carrying " + made.getComponentsPatch());
+            }
+        }
+        helper.assertTrue(looked > 0, "no recipe of ours makes a hatch out of a hatch");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + looked
+                + " hatch recipes lose what the hatch carried: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * The grid a player lays for a recipe, or null for one no grid shows (a special recipe such
+     * as the filter copy, or one with an ingredient that matches nothing): a shaped recipe as
+     * drawn, a shapeless one in a row, each ingredient its first item of ours where it has one
+     * and else its first item, made into what {@code ready} makes of it.
+     */
+    private static @Nullable CraftingInput gridFor(CraftingRecipe recipe, UnaryOperator<ItemStack> ready) {
+        if (recipe.isSpecial() || recipe.getIngredients().isEmpty()) {
+            return null;
+        }
+        List<ItemStack> items = new ArrayList<>();
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            ItemStack[] options = ingredient.getItems();
+            if (options.length == 0) {
+                if (recipe instanceof ShapedRecipe) {
+                    items.add(ItemStack.EMPTY);
+                    continue;
+                }
+                return null;
+            }
+            ItemStack pick = Arrays.stream(options)
+                    .filter(option -> Reach.ours(BuiltInRegistries.ITEM.getKey(option.getItem())))
+                    .findFirst().orElse(options[0]);
+            items.add(ready.apply(pick.copyWithCount(1)));
+        }
+        if (recipe instanceof ShapedRecipe shaped) {
+            return CraftingInput.of(shaped.getWidth(), shaped.getHeight(), items);
+        }
+        return CraftingInput.of(items.size(), 1, items);
+    }
+
+    /** The stack with some energy in it, where it holds energy at all. */
+    private static ItemStack charged(ItemStack stack) {
+        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (energy != null) {
+            energy.receiveEnergy(Integer.MAX_VALUE, false);
+        }
+        return stack;
+    }
+
+    private static String described(ItemStack stack) {
+        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        return BuiltInRegistries.ITEM.getKey(stack.getItem())
+                + (energy == null ? "" : " holding " + energy.getEnergyStored() + " FE");
     }
 
     /** Everything the walk along the edges reaches from the item, the item included. */
