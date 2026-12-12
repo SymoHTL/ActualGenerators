@@ -250,6 +250,110 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
 }
 tasks.named('check') { dependsOn checkStacksAreSavedOneWay }
 
+// A number a player reads is written in Locale.ROOT: a German client's default locale wrote
+// 1,000 FE as "1.000" and 1.5 as "1,5". Grouped digits go through Numbers.grouped and nowhere
+// else, and every String.format / formatted in the code a player sees names Locale.ROOT first.
+def checkNumbersAreWrittenOneWay = tasks.register('checkNumbersAreWrittenOneWay') {
+    def sources = fileTree('src/main/java') {
+        include '**/*.java'
+        exclude '**/gametest/**', '**/bench/**', '**/datagen/**'
+    }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def home = 'Numbers.java'
+        def grouped = ~/%,d/
+        def format = ~/String\.format\s*\(\s*(?!(java\.util\.)?Locale\.ROOT\b)|\.formatted\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            file.readLines('UTF-8').eachWithIndex { line, i ->
+                if ((file.name != home && line =~ grouped) || line =~ format) {
+                    offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkNumbersAreWrittenOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNumbersAreWrittenOneWay: a number written in the player's locale, or grouped "
+                    + "past Numbers.grouped:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNumbersAreWrittenOneWay: ${files} sources, every number in Locale.ROOT")
+    }
+}
+tasks.named('check') { dependsOn checkNumbersAreWrittenOneWay }
+
+// An empty text splits into no lines, and font.split(...).get(0) on it threw in the middle of a
+// frame (a filter entry whose item has an empty name). The first line of a split goes through
+// Chrome.firstLine and nowhere else.
+def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def pattern = ~/\.split\s*\((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*\)\s*\.get\s*\(\s*0\s*\)/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def matcher = code =~ pattern
+            while (matcher.find()) {
+                offenders << "${root.relativize(file.toPath())}: ${matcher.group().replaceAll(~/\s+/, ' ')}"
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkNoFirstLineOfASplit: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNoFirstLineOfASplit: the first line of a split taken past Chrome.firstLine "
+                    + "(an empty text has none):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNoFirstLineOfASplit: ${files} sources, no first line of a split taken by hand")
+    }
+}
+tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
+
+// A payload a client sends is not a click: vanilla asks a window's stillValid (and refuses a
+// spectator) before it hands it a button, and nothing asks for a payload. A picker left open by a
+// guest the owner had taken off the network took a new name and moved the owner's pad (2026-12-12).
+// Every payload ModNetwork registers playToServer finds its window through ModNetwork.openWindow,
+// never by reading the player's containerMenu itself.
+def checkPayloadsFindTheirWindowThroughModNetwork = tasks.register('checkPayloadsFindTheirWindowThroughModNetwork') {
+    def network = file('src/main/java/dev/symo/actualgenerators/network')
+    inputs.dir(network)
+    doLast {
+        def registry = new File(network, 'ModNetwork.java').getText('UTF-8')
+        def toServer = (registry =~ /playToServer\(\s*(\w+)\.TYPE/).collect { it[1] }
+        if (toServer.isEmpty()) {
+            throw new GradleException("checkPayloadsFindTheirWindowThroughModNetwork: ModNetwork registers no "
+                    + "playToServer payload; nothing was checked")
+        }
+        def offenders = []
+        toServer.each { name ->
+            def source = new File(network, "${name}.java")
+            if (!source.exists()) {
+                offenders << "${name}: registered, but network/${name}.java is not there to be read"
+                return
+            }
+            def code = source.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            if (code.contains('containerMenu')) {
+                offenders << "${name}: reads the player's containerMenu itself"
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPayloadsFindTheirWindowThroughModNetwork: a client's payload that skips "
+                    + "ModNetwork.openWindow (stillValid, the id, no spectator):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPayloadsFindTheirWindowThroughModNetwork: ${toServer.size()} payloads a client sends, "
+                + "each through ModNetwork.openWindow")
+    }
+}
+tasks.named('check') { dependsOn checkPayloadsFindTheirWindowThroughModNetwork }
+
 // What a world keeps of a block, a network or an item besides its id is its save keys: the KEY_
 // constants every save of ours is written and read through, the field names of every codec of
 // ours (data components, and the recipe types a datapack writes) and the names of our SavedData.

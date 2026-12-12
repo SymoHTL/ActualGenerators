@@ -70,7 +70,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `machine/Movers` (items as the chassis always did them, energy one capped call per tick
   covered, fluids whole through `FluidUtil.tryFluidTransfer`); the energy budget is
   `hatchEnergyRate(push)`, the chassis rate. Jade shows the face you look at
-  (`HatchStatusProvider`). **A held hatch swaps into a wall on a CROUCH-click** (`HatchBlockItem.onItemUseFirst`
+  (`HatchStatusProvider`). **A hatch's tank leaves with it** (2026-12-12): mined, swapped or
+  taken down by a Resize, its item carries the fluid in `ModDataComponents.FLUIDS`
+  (`collectImplicitComponents`; the loot table copies it), the tooltip says what it holds, and
+  placing it fills the tank again (`everyBlockOfOursThatHoldsAFluidGivesItBack`). Before, every
+  one of the three gave a full hatch back empty. **A swap is a break and a place by the player**:
+  `CommonHooks.fireBlockBreak` first (a refusal leaves the wall as it was), then
+  `EventHooks.onBlockPlace` (a refusal lets the old hatch off as a pickaxe takes it and keeps the
+  held one), so a claim hears both (`HatchTierTests.aHatchSwapTheClaimRefuses...`).
+  **A held hatch swaps into a wall on a CROUCH-click** (`HatchBlockItem.onItemUseFirst`
   on a casing or a hatch of another kind, Symo 2026-09-08: a plain click places it against the
   casing like any other block, and taking the clicked block's place is the other way round: the old block comes back to the player; Symo: "when i
   have a hatch in my hand there should be a green outline where i could place it, even if there

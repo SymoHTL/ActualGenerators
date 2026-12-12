@@ -21,6 +21,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (`makeMockServerPlayerInLevel` runs the whole join, and Jade's greeting payload kills it). It
     also overrides `openMenu` to set `containerMenu` without a packet, so a click that opens a
     window (the tool's picker, the pad's window) can be followed by `clickMenuButton` calls.
+    A click whose answer is a packet needs `LinkPortTests.withAConnection` around it, and a
+    refused break is one: `CommonHooks.fireBlockBreak` sends the block back to the client when
+    a listener cancels it. The claim tests of the hatch swap were green under their mutation
+    (the swap asked nothing, so nothing was refused) and red unmutated on that null
+    (2026-12-12): the unmutated run is the one that finds a rig like this.
   - This shipped a linking tool that could only ever UNLINK, past 124 green tests.
 - **Build the rig the way a player builds it.** A gametest that calls `setBlock` and the manager
   proves the arithmetic and nothing else; `aPlayerCanBuildAWorkingLinkWithNothingButTheItems`
@@ -78,3 +83,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   pocket go on a chunk no rig reaches (`ChunkPos(100_000, ...)`, the way
   `aPocketIsDrawnDownAndRegrowsAtATrickle` does); a rig's own pocket is only ever asserted to have
   gone down. The same holds for anything else kept per chunk or per position. HAZARD: no gate.
+- **Three helper calls that do less than their names say** (2026-12-12, three new tests red with
+  none of their code broken, so they had never been green):
+  - `GameTestHelper.destroyBlock` is `level.destroyBlock(pos, false, null)`: it drops NOTHING. A
+    test of what a block leaves behind when the world breaks it (an explosion, another mod's
+    block breaker) calls `helper.getLevel().destroyBlock(helper.absolutePos(pos), true)`.
+  - `helper.setBlock` with the block that already stands there keeps its block entity: vanilla
+    only removes one when the block changes. A rig that sets a hatch over the hatch it just placed
+    and fills it again holds twice what it filled (`everyBlockOfOursThatHoldsAFluidGivesItBack`
+    read 2000 mB as a dupe). Set air first.
+  - The templates' floor is at relative y 1 (the template's y 0 sits one above the structure
+    block), and the world under it is air. A rig whose bottom course replaces the floor has air
+    under it, and `LinkPortTests.rightClick` on that air places INTO it, one lower: the
+    controller put back under the plant's front wall missed its gap. Click the side of a
+    neighbour crouching, the way a player puts a block into a gap in a wall.
+  HAZARD: no gate; each showed as a red run with nothing broken, which is why a new test runs
+  once before its mutation run.

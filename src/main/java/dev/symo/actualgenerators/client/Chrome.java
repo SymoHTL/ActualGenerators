@@ -327,6 +327,16 @@ final class Chrome {
     }
 
     /** What an entry stands for, in a few words: the thing's name, or the group it stands for. */
+    /**
+     * The part of a text that fits the width, the rest cut off. Never {@code font.split(...).get(0)}:
+     * an empty text splits into no lines at all and that throws in the middle of a frame (a filter
+     * entry whose item has an empty name). Gate {@code checkNoFirstLineOfASplit} in {@code ./gradlew build}.
+     */
+    static FormattedCharSequence firstLine(Font font, FormattedText text, int width) {
+        java.util.List<FormattedCharSequence> lines = font.split(text, Math.max(1, width));
+        return lines.isEmpty() ? FormattedCharSequence.EMPTY : lines.get(0);
+    }
+
     static Component entryLabel(FilterContents.Entry entry) {
         return switch (entry.kind()) {
             case EXACT -> entry.matchComponents()

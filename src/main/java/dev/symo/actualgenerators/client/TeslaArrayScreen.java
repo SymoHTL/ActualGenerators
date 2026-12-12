@@ -107,7 +107,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
 
     private String weatherText() {
         int permille = menu.weatherPermille();
-        return permille % 1000 == 0 ? String.valueOf(permille / 1000) : String.format("%.1f", permille / 1000.0);
+        return permille % 1000 == 0 ? String.valueOf(permille / 1000) : String.format(java.util.Locale.ROOT, "%.1f", permille / 1000.0);
     }
 
     private static int percentOf(int permille) {
@@ -182,7 +182,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
     /** Ticks as minutes and seconds, the way a cooldown is read. */
     private static String formatTicks(int ticks) {
         int seconds = ticks / 20;
-        return String.format("%d:%02d", seconds / 60, seconds % 60);
+        return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
     private static List<FormattedCharSequence> lines(Component... lines) {

@@ -97,7 +97,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
 
     /** Odd on a side, so the cap sits centred; an even config value rounds down. */
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         if (extent == Extent.HEIGHT) {
             return HEIGHT;
         }

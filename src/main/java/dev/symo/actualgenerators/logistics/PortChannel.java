@@ -370,12 +370,27 @@ public class PortChannel {
 
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - countOf(stack, target), 0, Integer.MAX_VALUE);
+        return keep <= 0 ? Integer.MAX_VALUE : acceptableCount(countOf(stack, target));
+    }
+
+    /** How many more of an item a receiving pad may put into a block that holds {@code held} of it. */
+    int acceptableCount(long held) {
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - held, 0, Integer.MAX_VALUE);
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(countOf(stack, source) - keep, 0, Integer.MAX_VALUE);
+        return keep <= 0 ? Integer.MAX_VALUE : surplusCount(countOf(stack, source));
+    }
+
+    /** How many of an item a sending pad may still take out of a block that holds {@code held} of it. */
+    int surplusCount(long held) {
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(held - keep, 0, Integer.MAX_VALUE);
+    }
+
+    /** Whether this pad keeps a stock: only then is its block counted. */
+    boolean keepsAStock() {
+        return keep > 0;
     }
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */

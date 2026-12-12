@@ -24,7 +24,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -140,11 +143,14 @@ public class ConfigCardItem extends Item {
      * The card's question answered, on the server: the pad on {@code face} of the block at
      * {@code pos}, and with {@code flood} every port block reachable from it face to face that has
      * a pad on the same side. A block with no pad on that side ends the walk there, a pad on a
-     * network the player may not use is skipped and counted, and the card has to be in a hand.
+     * network the player may not use or where the player may not right-click is skipped and
+     * counted, and the card has to be in a hand.
      */
     public static void applyPad(ServerPlayer player, BlockPos pos, Direction face, boolean flood) {
+        InteractionHand hand = InteractionHand.MAIN_HAND;
         PadSnapshot snapshot = player.getMainHandItem().get(ModDataComponents.PAD_CONFIG.get());
         if (snapshot == null) {
+            hand = InteractionHand.OFF_HAND;
             snapshot = player.getOffhandItem().get(ModDataComponents.PAD_CONFIG.get());
         }
         if (snapshot == null || !player.canInteractWithBlock(pos, 4.0)) {
@@ -168,7 +174,8 @@ public class ConfigCardItem extends Item {
             if (pad == null) {
                 continue;
             }
-            if (pad.networkId() == null || manager.canAccess(pad.networkId(), player)) {
+            if (mayTouch(player, hand, at, face)
+                    && (pad.networkId() == null || manager.canAccess(pad.networkId(), player))) {
                 applied = applied.plus(snapshot.applyTo(pad, player, true));
                 if (applied.locked()) {
                     break;
@@ -187,6 +194,21 @@ public class ConfigCardItem extends Item {
             }
         }
         player.displayClientMessage(pasted(applied, refused), true);
+    }
+
+    /**
+     * Whether the player may use the pad at {@code at} the way a right-click on it would: spawn
+     * protection and the world border ({@code mayInteract}), and whatever a claim mod answers to
+     * a right-click there (FTB Chunks and Open Parties and Claims both cancel
+     * {@code RightClickBlock}). Asked of every pad, the clicked one too: the flood reaches pads
+     * the player never clicked, and the payload names a position its client chose.
+     */
+    private static boolean mayTouch(ServerPlayer player, InteractionHand hand, BlockPos at, Direction face) {
+        if (!player.mayInteract(player.level(), at)) {
+            return false;
+        }
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(at), face, at, false);
+        return !CommonHooks.onRightClickBlock(player, hand, at, hit).isCanceled();
     }
 
     /**

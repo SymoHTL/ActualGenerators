@@ -249,7 +249,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             MachineLayout.Box icon = FilterMenu.rowIcon(row);
             Chrome.drawEntry(graphics, entry, leftPos + icon.x() + 1, topPos + icon.y() + 1);
             MachineLayout.Box label = FilterMenu.rowLabel(row);
-            graphics.drawString(font, font.split(Chrome.entryLabel(entry), label.width()).get(0),
+            graphics.drawString(font, Chrome.firstLine(font, Chrome.entryLabel(entry), label.width()),
                     leftPos + label.x(), topPos + label.y(), Chrome.TEXT, false);
             MachineLayout.Box marks = FilterMenu.rowMarks(row);
             int x = leftPos + marks.x();
@@ -311,7 +311,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                     Component.translatable("gui.actualgenerators.filter.entry.data.apply"), mouseX, mouseY);
             if (!dataStatus.getString().isEmpty()) {
                 MachineLayout.Box status = FilterMenu.ENTRY_DATA_STATUS;
-                graphics.drawString(font, font.split(dataStatus, status.width()).get(0),
+                graphics.drawString(font, Chrome.firstLine(font, dataStatus, status.width()),
                         leftPos + status.x(), topPos + status.y(), dataStatusColour, false);
             }
         } else {
@@ -342,7 +342,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             MachineLayout.Box box = FilterMenu.entryRow(row);
             Chrome.box(graphics, leftPos, topPos, box, chosen ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
                     chosen ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
-            graphics.drawString(font, font.split(Component.literal("#" + tag), box.width() - 6).get(0),
+            graphics.drawString(font, Chrome.firstLine(font, Component.literal("#" + tag), box.width() - 6),
                     leftPos + box.x() + 3, topPos + box.y() + 1, Chrome.LABEL, false);
         }
     }

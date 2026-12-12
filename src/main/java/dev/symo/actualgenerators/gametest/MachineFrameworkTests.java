@@ -22,6 +22,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
@@ -1368,6 +1369,119 @@ public final class MachineFrameworkTests {
         }
         helper.assertTrue(checked > 20, "the walk found the blocks with block entities: " + checked);
         helper.succeed();
+    }
+
+    /**
+     * Every block of ours that holds a fluid gives it back when it comes off. Broken by a player
+     * with a pickaxe, its item carries the fluid ({@code ModDataComponents.FLUIDS}) and placing
+     * that item fills it again; swapped out of a wall by a crouch-click with another hatch, the
+     * item handed back carries it the same. A fluid has no floor to go to: the first version gave
+     * a fluid hatch back empty all three ways.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyBlockOfOursThatHoldsAFluidGivesItBack(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 2, 1);
+        BlockPos at = helper.absolutePos(spot);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        helper.setBlock(spot.below(), Blocks.STONE);
+        List<String> wrong = new ArrayList<>();
+        List<String> checked = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            net.minecraft.world.level.block.Block block = entry.get();
+            if (!block.defaultBlockState().hasBlockEntity() || block.asItem() == Items.AIR) {
+                continue;
+            }
+            helper.setBlock(spot, block.defaultBlockState());
+            int filled = fillWithWater(helper, spot);
+            if (filled == 0) {
+                helper.setBlock(spot, Blocks.AIR);
+                continue;
+            }
+            checked.add(entry.getId().getPath());
+
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+            player.gameMode.destroyBlock(at);
+            ItemStack dropped = ItemStack.EMPTY;
+            for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2))) {
+                if (entity.getItem().is(block.asItem())) {
+                    dropped = entity.getItem().copy();
+                }
+                entity.discard();
+            }
+            String carried = describeFluids(dropped);
+            if (!carried.equals(filled + " mB of minecraft:water")) {
+                wrong.add(entry.getId() + " broken with a pickaxe dropped an item carrying " + carried + ", not " + filled + " mB of water");
+            }
+            if (!dropped.isEmpty()) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, dropped);
+                LinkPortTests.rightClick(helper, player, spot.below(), false);
+                String held = describeTank(helper, spot);
+                if (!held.equals(filled + " mB of minecraft:water")) {
+                    wrong.add(entry.getId() + " placed back from that item holds " + held + ", not " + filled + " mB of water");
+                }
+            }
+
+            if (block instanceof dev.symo.actualgenerators.machine.multiblock.HatchBlock) {
+                // Through air first: the same block set over the one placed back above keeps its
+                // block entity and the water it already holds.
+                helper.setBlock(spot, Blocks.AIR);
+                helper.setBlock(spot, block.defaultBlockState());
+                int refilled = fillWithWater(helper, spot);
+                net.minecraft.world.level.block.Block other = ModBlocks.allHatches().stream().map(hatch -> (net.minecraft.world.level.block.Block) hatch.get())
+                        .filter(hatch -> hatch != block).findFirst().orElseThrow();
+                player.getInventory().clearContent();
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(other));
+                LinkPortTests.rightClick(helper, player, spot, true);
+                player.setShiftKeyDown(false);
+                if (!helper.getBlockState(spot).is(other)) {
+                    wrong.add(entry.getId() + " was not swapped for " + BuiltInRegistries.BLOCK.getKey(other) + " by a crouch-click");
+                } else {
+                    ItemStack back = ItemStack.EMPTY;
+                    for (ItemStack stack : player.getInventory().items) {
+                        if (stack.is(block.asItem())) {
+                            back = stack;
+                        }
+                    }
+                    String swapped = describeFluids(back);
+                    if (!swapped.equals(refilled + " mB of minecraft:water")) {
+                        wrong.add(entry.getId() + " swapped out of a wall came back carrying " + swapped + ", not " + refilled + " mB of water");
+                    }
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(checked.size() >= 2, "the walk found the blocks that hold a fluid: " + checked);
+        helper.assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+        helper.succeed();
+    }
+
+    /** Water into the block's own tank, as much as one fill takes up to a bucket; 0 for a block with none. */
+    private static int fillWithWater(GameTestHelper helper, BlockPos spot) {
+        net.neoforged.neoforge.fluids.capability.IFluidHandler tank =
+                helper.getBlockEntity(spot) instanceof MachineBlockEntity machine ? machine.fluidsForSide(null) : null;
+        return tank == null ? 0 : tank.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1_000),
+                net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+    }
+
+    private static String describeTank(GameTestHelper helper, BlockPos spot) {
+        net.neoforged.neoforge.fluids.capability.IFluidHandler tank =
+                helper.getBlockEntity(spot) instanceof MachineBlockEntity machine ? machine.fluidsForSide(null) : null;
+        if (tank == null) {
+            return "no tank";
+        }
+        net.neoforged.neoforge.fluids.FluidStack fluid = tank.getFluidInTank(0);
+        return fluid.isEmpty() ? "nothing" : fluid.getAmount() + " mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid());
+    }
+
+    private static String describeFluids(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return "no item at all";
+        }
+        List<net.neoforged.neoforge.fluids.SimpleFluidContent> fluids =
+                stack.getOrDefault(dev.symo.actualgenerators.registry.ModDataComponents.FLUIDS.get(), List.of());
+        return fluids.isEmpty() ? "nothing" : String.join(", ", fluids.stream()
+                .map(fluid -> fluid.getAmount() + " mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid())).toList());
     }
 
     /**

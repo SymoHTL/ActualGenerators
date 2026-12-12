@@ -628,7 +628,8 @@ public class LinkPortMenu extends AbstractContainerMenu {
      * a drop into the slot does. Nothing for an empty slot, a full list or a player the network is
      * not shared with.
      */
-    public void addToOpenFilter(FilterContents.Entry entry) {
+    public void addToOpenFilter(FilterContents.Entry sent) {
+        FilterContents.Entry entry = sent.asSentByAClient(viewer.registryAccess());
         PortFace face = face();
         Slot slot = openFilterSlot();
         if (face == null || slot == null || entry.isEmpty() || !mayUse(face, viewer)

@@ -65,7 +65,14 @@ was built). The rules stand in CLAUDE.md beside their gates.
     `super`). The block calls `onRemovedFromWorld` first, and the multiblock's `detach` in
     `super` lets go of the hatches. The first version filled the tanks in `dropContents` and
     poured 1,250 mB of water into nothing.
-  - Gate: `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`.
+  - What no hatch has room for leaves on the controller's item (`ModDataComponents.FLUIDS`,
+    `MachineBlockEntity.fluidsLeavingWithTheBlock`, the same whether a pickaxe or the world
+    breaks it), and the controller placed back puts it into its output hatches
+    (`handBackFluids`, `fillAndKeepTheRest`). The version before filled what fitted and voided
+    the rest: input hatches topped up by pads, or a shell block broken first so the hatch
+    lists were empty (2026-12-12, `knowledge/review-2026-12-12.md`).
+  - Gates: `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`,
+    `aLotsFluidWithNowhereToGoLeavesOnTheControllerBrokenByHand` and `...BrokenByTheWorld`.
 
 ## The chain
 

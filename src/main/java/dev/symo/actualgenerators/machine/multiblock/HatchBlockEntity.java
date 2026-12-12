@@ -14,6 +14,10 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import net.minecraft.core.component.DataComponentMap;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -530,13 +534,43 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
                 : new HatchMenu(containerId, playerInventory, this);
     }
 
-    /** What is in the slots, on the floor; the tank's contents go with the block. */
+    /** What is in the slots, on the floor; the tank's contents go with the block (below). */
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
         for (int slot = 0; slot < items.getSlots(); slot++) {
             spill(level, pos, items.getStackInSlot(slot));
         }
+    }
+
+    /**
+     * The tank rides on the hatch's item: the loot table copies this off the block entity
+     * ({@code copy_components}), and a swap or a Resize hands back the same through
+     * {@link MultiblockControllerBlockEntity#asItem}. Gate
+     * {@code MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack}.
+     */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (!tank.isEmpty()) {
+            components.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(tank.getFluid())));
+        }
+    }
+
+    /** A hatch placed from an item that carries a tank holds it again, past its capacity if the config shrank. */
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        List<SimpleFluidContent> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+        if (!held.isEmpty() && kind() == HatchKind.FLUID) {
+            tank.setFluid(held.get(0).copy());
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_TANK);
     }
 
     // ------------------------------------------------------------------ persistence and sync

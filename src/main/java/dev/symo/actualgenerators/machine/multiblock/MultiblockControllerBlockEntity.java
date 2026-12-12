@@ -41,6 +41,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -116,6 +117,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private int planUp;
     private int planBlocked;
 
+    /**
+     * A press that walks the box (Build, Rebuild, the rebuild plan) spends one of
+     * {@link #WALKS_AT_ONCE}, and they come back one every {@link #TICKS_PER_WALK}. A press with
+     * none left waits, the last one kept (a plan never displaces a build), and is answered on the
+     * tick one comes back: a client sending the button every tick costs a walk every quarter
+     * second, never one a packet. At the biggest Tesla Array a walk is tens of thousands of
+     * positions (review, 2026-12-12).
+     */
+    public static final int WALKS_AT_ONCE = 8;
+    public static final int TICKS_PER_WALK = 5;
+    private int walksLeft = WALKS_AT_ONCE;
+    private long walksCountedAt;
+    private @Nullable Waiting waiting;
+
+    private enum Walk { BUILD, REBUILD, PLAN }
+
+    private record Waiting(Walk walk, ServerPlayer player) {
+    }
+
     private @Nullable Structure structure;
     private boolean revalidate;
     /** Never saved: a build that is interrupted is pressed again, and the walk is cheap enough once. */
@@ -163,8 +183,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     // ------------------------------------------------------------------ subclass contract
 
-    /** The longest a box may be along one extent, outer casing to outer casing. */
-    public abstract int maxSize(Extent extent);
+    /**
+     * The longest a box may be along one extent, outer casing to outer casing: what the machine
+     * allows, never under its shortest. A server config whose maximum is set under its minimum
+     * would otherwise make a machine nobody can build (a Crude Blast Furnace, and with it steel).
+     */
+    public final int maxSize(Extent extent) {
+        return Math.max(minSize(extent), longestSize(extent));
+    }
+
+    /** The longest the machine allows along one extent; {@link #maxSize} holds it to {@link #minSize}. */
+    protected abstract int longestSize(Extent extent);
 
     /** The shortest, never under three: a wall, something inside, a wall. */
     public int minSize(Extent extent) {
@@ -517,6 +546,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (building != null) {
             buildTick(level);
         }
+        if (waiting != null) {
+            answerTheWaitingPress(level);
+        }
         super.serverTick(level, pos, state);
         refreshSignals();
     }
@@ -552,6 +584,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             player.displayClientMessage(Component.translatable(rebuildWanted()
                     ? "message.actualgenerators.build.standing"
                     : "message.actualgenerators.build.nothing"), true);
+            return;
+        }
+        if (!mayWalk(server, Walk.BUILD, player)) {
             return;
         }
         BlockPos[] corners = bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT),
@@ -634,6 +669,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
+        if (!mayWalk(server, Walk.REBUILD, player)) {
+            return;
+        }
         Rebuild plan = rebuildPlan(server, player);
         if (plan == null) {
             startBuild(player);
@@ -669,9 +707,51 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * blocks in the way and just started building"). One walk per ask, never per tick.
      */
     public void planRebuild(ServerPlayer player) {
-        if (level instanceof ServerLevel server) {
+        if (level instanceof ServerLevel server && mayWalk(server, Walk.PLAN, player)) {
             remember(rebuildPlan(server, player));
             setChanged();
+        }
+    }
+
+    /** Spends a walk if one is left; otherwise keeps the press to answer once one comes back. */
+    private boolean mayWalk(ServerLevel server, Walk walk, ServerPlayer player) {
+        countWalksBack(server.getGameTime());
+        if (walksLeft > 0) {
+            walksLeft--;
+            return true;
+        }
+        if (waiting == null || walk != Walk.PLAN || waiting.walk() == Walk.PLAN) {
+            waiting = new Waiting(walk, player);
+        }
+        return false;
+    }
+
+    private void countWalksBack(long now) {
+        if (walksLeft >= WALKS_AT_ONCE) {
+            walksCountedAt = now;
+            return;
+        }
+        long back = (now - walksCountedAt) / TICKS_PER_WALK;
+        if (back > 0) {
+            walksLeft = (int) Math.min(WALKS_AT_ONCE, walksLeft + back);
+            walksCountedAt += back * TICKS_PER_WALK;
+        }
+    }
+
+    private void answerTheWaitingPress(ServerLevel server) {
+        countWalksBack(server.getGameTime());
+        if (walksLeft <= 0) {
+            return;
+        }
+        Waiting press = waiting;
+        waiting = null;
+        if (press.player().hasDisconnected()) {
+            return;
+        }
+        switch (press.walk()) {
+            case BUILD -> startBuild(press.player());
+            case REBUILD -> startRebuild(press.player());
+            case PLAN -> planRebuild(press.player());
         }
     }
 
@@ -928,12 +1008,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             refused(chunk);
             return false;
         }
-        ItemStack back = new ItemStack(there.getBlock());
+        ItemStack back = asItem(there, level.getBlockEntity(pos));
         level.removeBlock(pos, false);
         if (!player.isCreative() && !player.getInventory().add(back)) {
             Block.popResource(level, worldPosition.above(), back);
         }
         return true;
+    }
+
+    /**
+     * The item a player gets back for a block of a structure that a Resize took down or a held
+     * hatch swapped out: the block, with what its block entity carries on its item (a fluid
+     * hatch's tank), the same as its loot table gives a pickaxe. Read before the block goes.
+     */
+    public static ItemStack asItem(BlockState state, @Nullable BlockEntity entity) {
+        ItemStack stack = new ItemStack(state.getBlock());
+        if (entity != null && !stack.isEmpty()) {
+            stack.applyComponents(entity.collectComponents());
+        }
+        return stack;
     }
 
     /** Whether the player still has one of that block to give. */

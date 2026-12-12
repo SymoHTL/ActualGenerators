@@ -41,6 +41,11 @@ public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
 
     public static final int DEFAULT_TICKS = 400;
 
+    /** Whether nothing in it is a fluid: the only recipes a furnace with no fluid hatch runs. */
+    public boolean itemsOnly() {
+        return fluidIngredients.isEmpty() && fluidResults.isEmpty();
+    }
+
     /** Whether the lot covers one operation. Fluids too, once a furnace has tanks. */
     @Override
     public boolean matches(MultiblockRecipeInput input, Level level) {

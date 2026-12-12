@@ -47,7 +47,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `slot < contents.getSlots()`.
 - Generator implementation notes:
   - Spawner Siphon reads generic `BaseSpawner` stats (delays, counts) — never hardcode vanilla
-    values, so Apothic Spawners upgrades raise FE output for free.
+    values, so Apothic Spawners upgrades raise FE output for free. Siphons on one spawner share
+    it: each is paid the spawner's worth divided by the siphons on it (six were each paid in
+    full until 2026-12-12).
+  - The Photovore eats as its placer (`KEY_PLACER`): a fake player standing in for the placer
+    must be allowed to break the light (`mayInteract`, the break event), so a claim keeps its
+    torches. The Impact Dynamo salvages nothing vanilla would not drop
+    (`FallingBlockEntity.cancelDrop`: suspicious sand and gravel, an anvil that broke) and saves
+    its warm window. The Tesla Array is paid weather only where its dimension has weather.
   - Photovore eats light-source blocks (event-clean); NO light-engine modification/darkness aura.
   - Hydrostatic Generator counts only *still* water above it (sources incl. waterlogged blocks),
     capped by config; measured on a game-time interval + immediately on neighbour change, never
@@ -69,6 +76,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     recipe id*, never stored, so a pack's new recipe has one for free. The first run on an
     unknown recipe is a calibration — `calibrationMultiplier` times as long, no bonus — and then
     the recipe id joins the machine's `learned()` list, which `MachineConfigSnapshot` copies.
+    An operation's lot is fixed when it starts (`KEY_LOT`): a slot filled near the end used to
+    finish the whole batch for what one ore paid.
     Bonus yield is a config permille, never a recipe field: recipes say what a material *is*,
     config says what it is *worth*. Batch room must reserve the bonus too (`result + 1` per item)
     or a full slot loses items. Progress is keyed to the recipe id — swapping the input resets it,

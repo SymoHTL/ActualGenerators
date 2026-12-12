@@ -39,8 +39,10 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -271,6 +273,10 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             this.combos = seamless ? 1 : base * base * base * base;
             this.quads = new ArrayList<>(Math.max(middles, 1) * Direction.values().length * combos);
             FaceBakery bakery = new FaceBakery();
+            // A cell of a face is one of a handful of sprites, and every way the edges can be
+            // draws from those: baked once a cell and sprite and shared, where every combination
+            // baking its own nine came to some 500k quads over the hatches (review, 2026-12-12).
+            Map<Cell, BakedQuad> cells = new HashMap<>();
             for (int middle = 0; middle < Math.max(middles, 1); middle++) {
                 for (Direction face : Direction.values()) {
                     TextureAtlasSprite own = face == front && frontSprite != null ? frontSprite : frame;
@@ -281,7 +287,7 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                     for (int combo = 0; combo < combos; combo++) {
                         quads.add(laid != null ? laid
                                 : seamless ? List.of(whole(bakery, face, centre, 0.0F))
-                                : bake(bakery, face, combo, base, panels, own, centre));
+                                : bake(bakery, cells, face, combo, base, panels, own, centre));
                     }
                 }
             }
@@ -308,8 +314,9 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
          * v-max, each a digit in {@code base}): the block's own rim along an edge with nothing
          * formed past it, the plate of what stands past it otherwise, a corner taking its u edge's.
          */
-        private static List<BakedQuad> bake(FaceBakery bakery, Direction face, int combo, int base,
-                                            TextureAtlasSprite[] panels, TextureAtlasSprite own, TextureAtlasSprite centre) {
+        private static List<BakedQuad> bake(FaceBakery bakery, Map<Cell, BakedQuad> cells, Direction face, int combo,
+                                            int base, TextureAtlasSprite[] panels, TextureAtlasSprite own,
+                                            TextureAtlasSprite centre) {
             int[] edge = new int[4];
             for (int i = 0; i < 4; i++) {
                 edge[i] = combo % base;
@@ -323,16 +330,24 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                     TextureAtlasSprite sprite = alongU == 0 || alongV == 0 ? own
                             : alongU < 0 && alongV < 0 ? centre
                             : panels[(alongU > 0 ? alongU : alongV) - 1];
-                    float u0 = BANDS[bu];
-                    float u1 = BANDS[bu + 1];
-                    float v0 = BANDS[bv];
-                    float v1 = BANDS[bv + 1];
-                    Vector3f[] box = box(face, u0, u1, v0, v1);
-                    BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{u0, v0, u1, v1}, 0));
-                    list.add(bakery.bakeQuad(box[0], box[1], element, sprite, face, BlockModelRotation.X0_Y0, null, true));
+                    int u = bu;
+                    int v = bv;
+                    list.add(cells.computeIfAbsent(new Cell(face, bu, bv, sprite), cell -> {
+                        float u0 = BANDS[u];
+                        float u1 = BANDS[u + 1];
+                        float v0 = BANDS[v];
+                        float v1 = BANDS[v + 1];
+                        Vector3f[] box = box(face, u0, u1, v0, v1);
+                        BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{u0, v0, u1, v1}, 0));
+                        return bakery.bakeQuad(box[0], box[1], element, sprite, face, BlockModelRotation.X0_Y0, null, true);
+                    }));
                 }
             }
             return List.copyOf(list);
+        }
+
+        /** A ninth of a face drawn with one sprite: the key its quad is baked under once. */
+        private record Cell(Direction face, int u, int v, TextureAtlasSprite sprite) {
         }
 
         /** One quad across a top or bottom face, its texture laid from the block's corners as {@code map} says. */

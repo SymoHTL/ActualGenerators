@@ -11,7 +11,10 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.world.InteractionHand;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +36,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -312,6 +316,91 @@ public final class ChemicalPlantTests {
                             "and the water, into the hatch it came from");
                     helper.assertValueEqual(tank(helper, hatches.fluidOut()).getFluidAmount(), 0,
                             "and no ethanol, which no FE has paid for");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A lot's fluid that no hatch has room for when the controller comes off leaves on the
+     * controller's item, broken by a player with a pickaxe or by the world; placed back, the
+     * controller puts it into its output hatch. The first version filled what fit and forgot the
+     * rest: here the input hatch holds lava, so all 1,250 mB of water would have gone.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aLotsFluidWithNowhereToGoLeavesOnTheControllerBrokenByHand(GameTestHelper helper) {
+        lotsFluidLeavesOnTheController(helper, true);
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aLotsFluidWithNowhereToGoLeavesOnTheControllerBrokenByTheWorld(GameTestHelper helper) {
+        lotsFluidLeavesOnTheController(helper, false);
+    }
+
+    private static void lotsFluidLeavesOnTheController(GameTestHelper helper, boolean byHand) {
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, REFINING, MIN_STOP);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, MultiblockRigs.plantSide(REFINING, MIN_STOP));
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        String how = byHand ? "broken by hand" : "broken by the world";
+        ItemStack[] carried = new ItemStack[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clear(helper);
+                    MultiblockRigs.buildRefinery(helper, CORNER, MIN_STOP, pos -> true);
+                    helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+                    helper.setBlock(hatches.fluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    plant(helper, REFINING, MIN_STOP).energyStorage().setEnergy(0);
+                    put(helper, hatches.itemIn(), Items.SUGAR, 5);
+                    tank(helper, hatches.fluidIn()).fill(new FluidStack(Fluids.WATER, 1_250), IFluidHandler.FluidAction.EXECUTE);
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(plant(helper, REFINING, MIN_STOP).lot(), 5, "the lot of five is taken");
+                    tank(helper, hatches.fluidIn()).fill(new FluidStack(Fluids.LAVA, 1_000), IFluidHandler.FluidAction.EXECUTE);
+                    helper.assertTrue(tank(helper, hatches.fluidIn()).getFluid().is(Fluids.LAVA), "lava stands where the water was");
+                    if (byHand) {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+                        player.gameMode.destroyBlock(helper.absolutePos(controller));
+                    } else {
+                        // What an explosion or another mod's block breaker does; the helper's
+                        // destroyBlock drops nothing.
+                        helper.getLevel().destroyBlock(helper.absolutePos(controller), true);
+                    }
+                })
+                .thenExecuteAfter(1, () -> {
+                    helper.assertValueEqual(dropped(helper, controller, Items.SUGAR), 5, how + ": the sugar on the floor");
+                    for (ItemEntity entity : helper.getEntities(EntityType.ITEM, controller, 3)) {
+                        if (entity.getItem().is(ModItems.REFINERY.get())) {
+                            carried[0] = entity.getItem().copy();
+                        }
+                        entity.discard();
+                    }
+                    helper.assertTrue(carried[0] != null, how + ": the controller dropped itself");
+                    List<SimpleFluidContent> fluids = carried[0].getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+                    helper.assertTrue(fluids.size() == 1 && fluids.get(0).is(Fluids.WATER) && fluids.get(0).getAmount() == 1_250,
+                            how + ": the controller carries the 1,250 mB of water no hatch had room for, not " + fluids.stream()
+                                    .map(fluid -> fluid.getAmount() + " mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid())).toList());
+                    helper.assertValueEqual(tank(helper, hatches.fluidOut()).getFluidAmount(), 0, how + ": and no ethanol, which no FE paid for");
+                    // Back into its gap in the bottom course the way a player puts it there: a
+                    // crouch-click on the side of the shell block beside it (under the bottom
+                    // course is the template's air, and a click on air places into it).
+                    player.setYRot(0);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, carried[0]);
+                    player.setShiftKeyDown(true);
+                    BlockPos beside = helper.absolutePos(controller.west());
+                    player.gameMode.useItemOn(player, helper.getLevel(), carried[0], InteractionHand.MAIN_HAND,
+                            new BlockHitResult(beside.getCenter().relative(Direction.EAST, 0.5), Direction.EAST, beside, false));
+                    player.setShiftKeyDown(false);
+                    helper.assertTrue(helper.getBlockEntity(controller) instanceof ChemicalPlantBlockEntity,
+                            how + ": the controller goes back where it stood");
+                })
+                .thenExecuteAfter(40, () -> {
+                    FluidStack out = tank(helper, hatches.fluidOut()).getFluid();
+                    helper.assertTrue(out.is(Fluids.WATER) && out.getAmount() == 1_250,
+                            how + ": placed back, it puts the water into its output hatch, not " + out.getAmount() + " mB of "
+                                    + BuiltInRegistries.FLUID.getKey(out.getFluid()));
+                    helper.assertValueEqual(plant(helper, REFINING, MIN_STOP).lot(), 0, how + ": and is idle again");
                 })
                 .thenSucceed();
     }

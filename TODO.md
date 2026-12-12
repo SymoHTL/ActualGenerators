@@ -126,6 +126,33 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      neighbour again only at its interval pass, up to ten ticks late.
    - Open: no balance row counts the ITEMS or FLUID a machine hands on by its own pass (the
      energy reading exists since 2026-12-08; CLAUDE.md lists the gap as a HAZARD).
+   - The review before the freeze (his "6 yes but we need to review everything before that"):
+     four read-only reviewers on 2026-12-12, about thirty findings. Fixed the same day, each with
+     its test seen red, not yet seen in a client: fluids that had nowhere to go, the crusher's
+     growing batch, overlapping ingredients counted twice, the Flux Coupler's stale charge, six
+     siphons on one spawner, the array's weather in the End, the dynamo's suspicious sand, three
+     gestures that asked no claim (the Photovore, the card's flood, the hatch swap), a filter
+     entry a modified client could send, a picker left open by a removed guest, an empty item
+     name that crashed the filter window, numbers in a German client, the Resize popover's
+     walks, Keep counting a store for every slot. The story, and which test guards each, is in
+     `knowledge/review-2026-12-12.md`; the click list below has what to look at.
+   - Open from that review, each with its reason:
+     - the Tesla Array's seeding cooldown starts again when the controller is broken and
+       placed back (it lives on the block entity; keeping it would need a save on the item or
+       per chunk; a player gains one early storm for a rebuild of the controller);
+     - swapping speed upgrades out in the middle of a burn (Enchantment Combustor, Corrosion
+       Cell) pays about 25 % extra for that one item (the duration is worked out again from the
+       new speed; fixing it means fixing the burn's length when it starts, as the crusher's lot
+       now is);
+     - a hatch looked up with `getBlockEntity` without `isLoaded` on every auto-I/O pass and every
+       redstone refresh (PLAUSIBLE only: `detach` checks `isLoaded`, so the lists probably never
+       hold a hatch in an unloaded chunk);
+     - the picker's opening packet with thousands of networks (an op opens every network;
+       NeoForge sends the open data unbounded, so a very large server could exceed the packet
+       limit; HAZARD, not seen);
+     - the hologram's GPU buffers and the storm's slabs live until the next world's first frame
+       after a quit to the title screen (bounded by what was on screen), and the ghosts can keep
+       an old sprite after F3+T until the set of missing blocks changes (PLAUSIBLE).
 5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
    the trial compile and what it found are in `design/release-0.1.md`). The trial copy is a
    local worktree, `ActualGenerators-port`, branch `port/26.1`, never pushed.
@@ -157,6 +184,38 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
   from a brine-only intermediate or renamed; tiers take two of the tier below plus a gate item.
 
 ## In game, not yet seen
+
+- The review's fixes (2026-12-12, `knowledge/review-2026-12-12.md`). In survival unless it says:
+  - A fluid input hatch with a bucket of water in it: mine it with a pickaxe; the item's tooltip
+    says "Holds 1,000 mB of Water"; place it, and its window shows the water again. Crouch-click
+    a gold fluid hatch onto a full iron one in a wall: the iron one comes back carrying its
+    water. Resize a box smaller so a full fluid hatch comes down: the same.
+  - A Refinery mid-lot (sugar and water in, no power), its input hatch then filled with lava:
+    break the controller. The sugar drops, the controller's tooltip holds the water; place it back
+    in its gap and the water goes into the output hatch.
+  - The Flux Coupler with a charged crystal, working: click around in its window and close it;
+    the crystal's charge only goes down.
+  - A network picker open on a guest's screen while the owner removes them: the guest's
+    Leave and rows do nothing any more.
+  - The config card used on a pad whose flood reaches pads inside an FTB Chunks claim of
+    another player (in the pack world): those pads are left as they were.
+  - Two Spawner Siphons on one spawner: each shows half of what one alone makes.
+  - The Resonance Crusher: one ore in, let it run, fill the slot just before the end: that
+    operation gives one ore's worth; the next one takes the full batch.
+  - A Photovore placed beside another player's claim with torches inside: the torches stay.
+  - A Crude Blast Furnace whose output hatch is full: it shows it waits (no flicker, no work).
+  - Suspicious sand dropped onto an Impact Dynamo: nothing in its output slots; normal sand:
+    sand in them. Quit and rejoin within the warm window: the rate stays up.
+  - The Resize popover: step a slider quickly ten times; the plan follows within a second, and
+    every press shows its answer.
+  - The formed casings and hatches look exactly as before (the model now shares its quads); the
+    hologram over a standing structure, an eye switched on and something other than a hatch
+    in hand: no hitch (read it off the session's spark profile against the last one).
+  - A crouch-click with a hatch on another player's hatch inside their claim: nothing happens.
+  - A pad with Keep set on a big drawer or barrel wall: it still keeps the number, and the
+    spark profile shows less of `LinkTransfer` than before.
+  - The numbers in every window read 1,000 FE and 1.5, also on a Windows whose region format is
+    German (Java takes its locale from there, not from the game's language).
 
 - The re-gated recipes (2026-12-11, `design/re-gating.md`). In JEI, look up each and see the new
   ingredient: Logic Port (a Circuit Board, makes four), Linking Tool and Energy Injector (a

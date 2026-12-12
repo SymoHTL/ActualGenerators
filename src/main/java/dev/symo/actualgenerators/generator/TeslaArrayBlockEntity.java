@@ -143,7 +143,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     }
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         TeslaShape.Layout biggest = TeslaShape.layout(TeslaShape.MAX_SIZE);
         return extent == Extent.HEIGHT ? biggest.height() : biggest.across();
     }
@@ -416,15 +416,25 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
      * is the interpolated level a client draws and climbs over about a hundred ticks. A player who
      * has just spent sixty-four buckets and ten million FE on a seeding should be paid for it on
      * the tick the storm lands, and everything else here reads the flags too.
+     *
+     * <p>The world's weather counts only under a sky that has weather: the Nether's and the End's
+     * level data is the overworld's, so a storm over the overworld paid an array in the Nether
+     * twenty times its rating.
      */
     public double weatherFactor() {
         if (level == null) {
             return 1.0;
         }
-        if (hasLocalStorm() || level.getLevelData().isThundering()) {
+        return weatherFactor(hasLocalStorm(), level.dimensionType().hasSkyLight(),
+                level.getLevelData().isThundering(), level.getLevelData().isRaining());
+    }
+
+    /** {@link #weatherFactor()} from what it reads, for the test that walks every dimension. */
+    public static double weatherFactor(boolean ownStorm, boolean skyHasWeather, boolean thundering, boolean raining) {
+        if (ownStorm || skyHasWeather && thundering) {
             return ServerConfig.valueOr(ServerConfig.TESLA_STORM_PERMILLE, 20_000) / 1000.0;
         }
-        if (level.getLevelData().isRaining()) {
+        if (skyHasWeather && raining) {
             return ServerConfig.valueOr(ServerConfig.TESLA_RAIN_PERMILLE, 2_000) / 1000.0;
         }
         return 1.0;
@@ -549,7 +559,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         return level != null
                 && isFormed()
                 && size() >= seedSize()
-                && !level.getLevelData().isThundering()
+                && !(level.dimensionType().hasSkyLight() && level.getLevelData().isThundering())
                 && !hasLocalStorm()
                 && seedCooldownLeft() <= 0
                 && waterHeld() >= seedWater()

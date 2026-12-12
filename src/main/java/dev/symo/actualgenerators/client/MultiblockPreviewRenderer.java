@@ -148,6 +148,7 @@ public final class MultiblockPreviewRenderer {
         Map<BlockPos, MultiblockPreview.Size> shown = MultiblockPreview.all();
         forget(shown);
         if (shown.isEmpty() && !hatchInHand) {
+            SHELLS.clear();
             return;
         }
         Camera camera = event.getCamera();
@@ -200,7 +201,10 @@ public final class MultiblockPreviewRenderer {
                 shellOf(controller, box).collect(cam, hatchSpots);
             }
         } else if (!SHELLS.isEmpty()) {
-            SHELLS.clear();
+            // Only the shells no preview reads: a picture over a standing structure asks for its
+            // shell on every re-read, and clearing them all re-walked the whole box (some 57k
+            // positions at the biggest array) twice a second (review, 2026-12-12).
+            SHELLS.keySet().retainAll(shown.keySet());
         }
         if (!hatchSpots.isEmpty()) {
             // Fetched after the tiles: the shared buffer source ends one render type's buffer when

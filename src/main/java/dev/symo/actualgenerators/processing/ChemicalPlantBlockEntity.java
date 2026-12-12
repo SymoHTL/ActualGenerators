@@ -32,6 +32,8 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -153,7 +155,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     }
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         return extent == Extent.HEIGHT ? tallAt(MAX_STOP) : sideAt(MAX_STOP);
     }
 
@@ -496,12 +498,69 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
      */
     @Override
     public void onRemovedFromWorld(Level level, BlockPos pos) {
-        boolean done = charge.isEmpty() && chargeFluids.isEmpty();
-        HatchFluidView tanks = done ? outputTanks() : inputTanks();
-        for (FluidStack stack : done ? pendingFluids : chargeFluids) {
-            tanks.fill(stack.copy(), IFluidHandler.FluidAction.EXECUTE);
-        }
+        handBackFluids();
         super.onRemovedFromWorld(level, pos);
+    }
+
+    /**
+     * The lot's fluids into the hatches, as far as they hold them; what does not fit stays in the
+     * lists for {@link #fluidsLeavingWithTheBlock} (the first version filled and forgot the rest).
+     * A lot not yet done is called off: its charge goes back to the input hatches and the
+     * products it was to make are struck, so a second call, after the hatches have been let go,
+     * cannot find them and hand them out as if they had been made. Twice is the same as once.
+     */
+    private void handBackFluids() {
+        if (!charge.isEmpty() || !chargeFluids.isEmpty()) {
+            pending.clear();
+            pendingFluids.clear();
+            fillAndKeepTheRest(inputTanks(), chargeFluids);
+        } else {
+            fillAndKeepTheRest(outputTanks(), pendingFluids);
+        }
+    }
+
+    private static void fillAndKeepTheRest(HatchFluidView tanks, List<FluidStack> fluids) {
+        for (FluidStack stack : fluids) {
+            stack.shrink(tanks.fill(stack.copy(), IFluidHandler.FluidAction.EXECUTE));
+        }
+        fluids.removeIf(FluidStack::isEmpty);
+    }
+
+    @Override
+    public List<FluidStack> fluidsLeavingWithTheBlock() {
+        handBackFluids();
+        List<FluidStack> rest = new ArrayList<>();
+        chargeFluids.forEach(stack -> rest.add(stack.copy()));
+        pendingFluids.forEach(stack -> rest.add(stack.copy()));
+        chargeFluids.clear();
+        pendingFluids.clear();
+        setChanged();
+        return rest;
+    }
+
+    /**
+     * A controller placed from an item that carries fluids starts with them as a finished lot:
+     * they go into its output hatches once the box stands, and wait there for room like any
+     * product. A lot called off carried its CHARGE; it comes back out of the outputs too, since
+     * the inputs are where a recipe would take it again.
+     */
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        List<SimpleFluidContent> carried = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+        if (carried.isEmpty()) {
+            return;
+        }
+        pending.clear();
+        charge.clear();
+        chargeFluids.clear();
+        pendingFluids.clear();
+        carried.forEach(content -> pendingFluids.add(content.copy()));
+        lot = 1;
+        lotTicks = 0;
+        progress = 1;
+        making = null;
+        makingFluid = false;
     }
 
     /** The item half of the lot: its charge while the work is not done, its products once it is, on the floor. */

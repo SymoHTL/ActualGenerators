@@ -246,6 +246,41 @@ public final class FilterTests {
         helper.succeed();
     }
 
+    /**
+     * An entry a client sends is one the save can write. The window's own entries are one of an
+     * item; a modified client sent an item of 100, it went into a pad, and every time that chunk
+     * was sent to a player the save threw and the server stopped. Through the menu, as the
+     * payload hands it over: the count comes down to one, a fluid to a bucket, and an entry no
+     * save could write (a component past its codec's range) is refused without taking the place
+     * of the entry it was sent for.
+     */
+    @GameTest(template = EMPTY)
+    public static void anEntryAClientSendsIsOneTheSaveCanWrite(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        player.getInventory().setItem(0, ModItems.FILTER.toStack());
+        FilterMenu menu = new FilterMenu(1, player.getInventory(), 0);
+        ItemStack unsaveable = new ItemStack(Items.DIRT);
+        unsaveable.set(DataComponents.MAX_STACK_SIZE, 500);
+
+        menu.setEntry(0, sent(new ItemStack(Items.COBBLESTONE, 100), FluidStack.EMPTY));
+        menu.setEntry(1, sent(ItemStack.EMPTY, new FluidStack(Fluids.WATER, 1_000_000)));
+        menu.setEntry(0, sent(unsaveable, FluidStack.EMPTY));
+        menu.setEntry(2, sent(unsaveable, FluidStack.EMPTY));
+
+        RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var saved = ItemStack.OPTIONAL_CODEC.encodeStart(ops, menu.filter());
+        helper.assertTrue(saved.result().isPresent(), "the filter saves: " + saved.error().map(Object::toString).orElse(""));
+        List<FilterContents.Entry> entries = menu.contents().entries();
+        helper.assertValueEqual(entries.size(), 2, "the cobblestone and the water are on it, the dirt no save could write is not");
+        helper.assertValueEqual(entries.get(0).item().getCount(), 1, "one cobblestone, not the hundred sent");
+        helper.assertValueEqual(entries.get(1).fluid().getAmount(), 1000, "a bucket of water, not the thousand sent");
+        helper.succeed();
+    }
+
+    private static FilterContents.Entry sent(ItemStack item, FluidStack fluid) {
+        return new FilterContents.Entry(item, fluid, FilterContents.Kind.EXACT, java.util.Optional.empty(), false, true, true, false);
+    }
+
     /** The five buttons of a row, by absolute index, through the menu as the window presses them. */
     @GameTest(template = EMPTY)
     public static void theWindowsButtonsFlipAnEntrysSwitchesAndRemoveIt(GameTestHelper helper) {

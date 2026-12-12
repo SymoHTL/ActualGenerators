@@ -10,7 +10,9 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.component.ItemContainerContents;
+import java.util.List;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -69,6 +71,18 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("last_network", builder -> builder
                     .persistent(UUIDUtil.CODEC)
                     .networkSynchronized(UUIDUtil.STREAM_CODEC));
+
+    /**
+     * The fluid a block of ours held when it came off, on its item: a fluid hatch's tank, or the
+     * lot a Refinery or Reactor had taken that no hatch had room for. Placing the item puts it
+     * back. A fluid has no floor to fall on, so the block carries it (the hatch's tank was lost
+     * to every pickaxe until 2026-12-12). {@code SimpleFluidContent}, not {@code FluidStack}: a
+     * component is compared when stacks merge, and only the first has an {@code equals}.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<SimpleFluidContent>>> FLUIDS =
+            DATA_COMPONENTS.registerComponentType("fluids", builder -> builder
+                    .persistent(SimpleFluidContent.CODEC.listOf())
+                    .networkSynchronized(SimpleFluidContent.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
     private ModDataComponents() {
     }

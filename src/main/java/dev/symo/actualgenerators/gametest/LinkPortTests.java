@@ -37,6 +37,7 @@ import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LinkPortMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.network.ModNetwork;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -80,6 +81,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -1173,6 +1176,43 @@ public final class LinkPortTests {
         helper.assertTrue(manager.setShared(mine, owner, true) && manager.canAccess(mine, guest), "shared, the guest is in again");
         helper.assertTrue(manager.summaries(guest).stream().anyMatch(summary -> summary.id().equals(mine) && summary.access().shared()),
                 "and the picker says so");
+        helper.succeed();
+    }
+
+    /**
+     * A window outlives nothing it was opened on. A guest the owner takes off the network while
+     * the picker over the owner's pad is open may not take the pad off, put it on another
+     * network or reach the window through a payload, and the overview's Back opens no picker
+     * over it. Before, the picker asked only the distance, and Leave took the owner's pad off.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        guest.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
+        LinkNetworkManager manager = manager(helper);
+        UUID mine = manager.create("Private " + UUID.randomUUID(), helper.getLevel().dimension(), owner);
+        helper.assertTrue(manager.invite(mine, owner, guest.getUUID(), "ag-guest"), "the guest is invited");
+        barrel(helper, SOURCE);
+        manager.join(face(helper, SOURCE_PORT), mine);
+        BlockPos pad = helper.absolutePos(SOURCE_PORT);
+
+        NetworkPickerMenu.open(guest, helper.getLevel(), pad, Direction.NORTH, false);
+        helper.assertTrue(guest.containerMenu instanceof NetworkPickerMenu, "the invited guest opens the picker");
+        NetworkPickerMenu picker = (NetworkPickerMenu) guest.containerMenu;
+        helper.assertTrue(picker.stillValid(guest), "and it is theirs while they are invited");
+
+        helper.assertTrue(manager.removeMember(mine, owner, guest.getUUID()), "the owner takes the guest off");
+        helper.assertTrue(!picker.stillValid(guest), "and the window is no longer the guest's");
+        helper.assertTrue(ModNetwork.openWindow(guest, picker.containerId, NetworkPickerMenu.class) == null,
+                "so no payload reaches it");
+        helper.assertTrue(!picker.clickMenuButton(guest, NetworkPickerMenu.BUTTON_LEAVE), "Leave is refused");
+        picker.create(guest, "Taken " + UUID.randomUUID());
+        helper.assertValueEqual(face(helper, SOURCE_PORT).networkId(), mine, "and the pad stays on the owner's network");
+
+        guest.closeContainer();
+        NetworkPickerMenu.open(guest, helper.getLevel(), pad, Direction.NORTH, false);
+        helper.assertTrue(!(guest.containerMenu instanceof NetworkPickerMenu), "the overview's Back opens no picker over it");
         helper.succeed();
     }
 
@@ -2367,6 +2407,50 @@ public final class LinkPortTests {
         player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE).setBaseValue(0.5);
         ModItems.CONFIG_CARD.get().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(!card.has(ModDataComponents.PAD_CONFIG.get()), "used in the air, the card is blank again");
+        helper.succeed();
+    }
+
+    /**
+     * The card's flood asks every pad it reaches what a right-click there would be told: a pad in
+     * somebody's claim (a claim mod cancels {@code RightClickBlock}) is skipped and counted like
+     * a pad on a network the player may not use, and so is the clicked one when the payload
+     * names a pad there. Before, the walk asked only the networks, and a flood or a made-up
+     * position set up and linked pads inside any claim within reach of a port block.
+     */
+    @GameTest(template = PLATFORM)
+    public static void theCardsFloodAsksTheClaimOfEveryPadItReaches(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        items(helper, SOURCE_PORT).setRole(false, true);
+        items(helper, SOURCE_PORT).setKeep(5);
+
+        ServerPlayer player = testPlayer(helper);
+        player.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        rightClick(helper, player, SOURCE_PORT, true);
+        helper.assertTrue(card.has(ModDataComponents.PAD_CONFIG.get()), "the card copied the pad");
+        items(helper, SOURCE_PORT).setKeep(0);
+
+        BlockPos claimed = helper.absolutePos(NEAR_PORT);
+        Consumer<PlayerInteractEvent.RightClickBlock> claim = event -> {
+            if (event.getPos().equals(claimed)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(claim);
+        try {
+            ConfigCardItem.applyPad(player, helper.absolutePos(SOURCE_PORT), Direction.NORTH, true);
+            helper.assertValueEqual(items(helper, SOURCE_PORT).keepAmount(), 5, "the clicked pad is set up");
+            helper.assertTrue(!items(helper, NEAR_PORT).extractEnabled() && items(helper, NEAR_PORT).keepAmount() == 0,
+                    "the touching pad in the claim is left alone");
+            ConfigCardItem.applyPad(player, claimed, Direction.NORTH, false);
+            helper.assertTrue(!items(helper, NEAR_PORT).extractEnabled(), "and so it is when the payload names it");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        ConfigCardItem.applyPad(player, claimed, Direction.NORTH, false);
+        helper.assertTrue(items(helper, NEAR_PORT).extractEnabled(), "outside the claim the same paste goes on");
         helper.succeed();
     }
 

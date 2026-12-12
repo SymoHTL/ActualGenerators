@@ -71,6 +71,35 @@ public final class TeslaArrayTests {
     }
 
     /**
+     * The world's weather pays only where the sky has weather, in every dimension the server
+     * has: the Nether's and the End's level data is the overworld's, and an array in the Nether
+     * was paid the storm rate whenever the overworld stormed. Its own seeded cell pays anywhere.
+     */
+    @GameTest(template = ARENA)
+    public static void theWorldsWeatherPaysOnlyWhereTheSkyHasWeather(GameTestHelper helper) {
+        double storm = TeslaArrayBlockEntity.weatherFactor(true, true, false, false);
+        helper.assertTrue(storm > 1.0, "a storm pays more than a clear sky");
+        int walked = 0;
+        for (ServerLevel level : helper.getLevel().getServer().getAllLevels()) {
+            boolean sky = level.dimensionType().hasSkyLight();
+            double natural = TeslaArrayBlockEntity.weatherFactor(false, sky, true, true);
+            String name = level.dimension().location().toString();
+            if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+                helper.assertValueEqual(natural, storm, name + ": the overworld's storm pays");
+            }
+            if (level.dimension() == net.minecraft.world.level.Level.NETHER
+                    || level.dimension() == net.minecraft.world.level.Level.END) {
+                helper.assertValueEqual(natural, 1.0, name + ": the overworld's storm pays nothing here");
+            }
+            helper.assertValueEqual(TeslaArrayBlockEntity.weatherFactor(true, sky, false, false), storm,
+                    name + ": the array's own cell pays wherever it stands");
+            walked++;
+        }
+        helper.assertTrue(walked >= 3, "the overworld, the Nether and the End were walked, not " + walked);
+        helper.succeed();
+    }
+
+    /**
      * The shape the one slider draws, with no world involved: every stop is its own width, so a
      * formed array can be told which stop it is from its floor alone, and a rod is a winding round
      * a core rather than a solid post.

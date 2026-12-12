@@ -120,6 +120,26 @@ What it does NOT say: anything about a client, about energy or fluids, about a n
 chunks or dimensions, about inventories other than a 27-slot barrel, about more than one kind
 of item. One machine, one JVM, one hall. Whether ATM10 ships Logistics Network was not checked.
 
+## 2026-12-12, run 5, after the reach move and the picker fix (µs a tick above baseline)
+
+| row | pads | Pipez | Logistics Network |
+|---|---|---|---|
+| matched flowing, 3,200 items a tick | 159.0 (noise 20.4) | 1,323.9 (0.4) | 3,089.5 (12.5) |
+| the same per 1,000 items | 49.7 | 413.7 | 965.5 |
+| allocated a tick, KB | 209 | 582 | 2,430 |
+| matched half, still 3,200 a tick | 281.3 | 5,680.9 | 10,605.1 |
+| matched blocked | 122.9 | 19,170.2 | 3,744.8 |
+| blocked: median / max tick | 266 / 9,413 | 18,176 / 32,245 | 359 / 166,424 |
+| blocked: ticks over 50 ms of 400 | 0 | 0 | 10 |
+| matched dry | -41.3 (noise 23.1) | 2,514.2 | 154.5 (noise 1.4) |
+| best | 466.2 at 17,280 a tick | as matched | 4,920.3 at 86,400 a tick |
+| bare | 69.6 at 20 a tick | 135.5 at 10 a tick | 209.0 at 20 a tick |
+
+Every row inside run 4's spread or below it; drawn equals arrived on every flowing row. The
+pads' `best` and `bare` rows carry a different nominal rate from run 4's (17,280 and 20 a tick
+against 25,600 and 160): the bench's pad settings changed with aca999a (the Ultimate tier,
+2026-12-11, after run 4), so those two rows are not compared across the runs.
+
 ## What the benchmark found
 
 **A 100 ms pass behind full stores (ours).** Run 2's blocked row for the pads: mean 2,543 µs,

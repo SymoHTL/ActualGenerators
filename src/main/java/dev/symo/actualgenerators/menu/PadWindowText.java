@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.network.chat.Component;
@@ -150,7 +151,7 @@ public final class PadWindowText {
      */
     public static String compact(long value) {
         if (Math.abs(value) < 10_000) {
-            return String.format(Locale.ROOT, "%,d", value);
+            return Numbers.grouped(value);
         }
         String[] units = {"k", "M", "G", "T"};
         double scaled = value;
@@ -218,7 +219,7 @@ public final class PadWindowText {
 
     /** A count of pads or the like, grouped: "32,767". */
     public static String count(long value) {
-        return String.format(Locale.ROOT, "%,d", value);
+        return Numbers.grouped(value);
     }
 
     // ------------------------------------------------------------------ the label box and its popover

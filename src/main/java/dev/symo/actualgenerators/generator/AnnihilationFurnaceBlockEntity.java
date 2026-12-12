@@ -114,7 +114,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     // ------------------------------------------------------------------ the structure's say
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         return extent == Extent.HEIGHT
                 ? ServerConfig.valueOr(ServerConfig.ANNIHILATION_MAX_HEIGHT, 15)
                 : ServerConfig.valueOr(ServerConfig.ANNIHILATION_MAX_SIZE, 7);

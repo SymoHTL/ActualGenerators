@@ -825,6 +825,46 @@ public final class AnnihilationFurnaceTests {
      * it gone the old side and back walls come back to the player, the new walls go up out of
      * the inventory, and the bigger box stands. Every press is the window's own button.
      */
+    /**
+     * A press that walks the box cannot be sent faster than the controller answers it: a client
+     * sending the plan button every packet walked the whole old box and the new shape each time
+     * (tens of thousands of positions at the biggest array; review, 2026-12-12). Past the budget
+     * a press waits, and the last one is still answered once a walk comes back.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aPressThatWalksTheBoxIsAnsweredAtTheControllersPace(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        BlockPos stone = CORNER.offset(1, 2, 3);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), WIDTH, HEIGHT, DEPTH, pos -> true);
+                    helper.setBlock(stone, Blocks.STONE);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the small box stands");
+                    machine.setPreviewSize(Extent.WIDTH, 5);
+                    machine.setPreviewSize(Extent.DEPTH, 5);
+                    for (int press = 0; press < 10 * MultiblockControllerBlockEntity.WALKS_AT_ONCE; press++) {
+                        press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    }
+                    helper.assertValueEqual(machine.planBlocked(), 1, "the plan counts the stone");
+                    helper.setBlock(stone, Blocks.AIR);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    helper.assertValueEqual(machine.planBlocked(), 1,
+                            "past the budget a press waits: the plan still counts the stone it walked last");
+                })
+                .thenExecuteAfter(MultiblockControllerBlockEntity.TICKS_PER_WALK + 1, () ->
+                        helper.assertValueEqual(furnace(helper, controller).planBlocked(), 0,
+                                "and the press that waited is answered once a walk comes back"))
+                .thenSucceed();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest(GameTestHelper helper) {
         ServerPlayer player = LinkPortTests.testPlayer(helper);

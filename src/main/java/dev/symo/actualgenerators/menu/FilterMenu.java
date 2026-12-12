@@ -261,9 +261,10 @@ public class FilterMenu extends AbstractContainerMenu {
     }
 
     /** Writes one entry onto the filter: in place for an index on the list, at the end for any other. */
-    public void setEntry(int index, FilterContents.Entry entry) {
+    public void setEntry(int index, FilterContents.Entry sent) {
         ItemStack filter = filter();
-        if (filter.isEmpty()) {
+        FilterContents.Entry entry = sent.asSentByAClient(playerInventory.player.registryAccess());
+        if (filter.isEmpty() || (entry.isEmpty() && !sent.isEmpty())) {
             return;
         }
         FilterItem.setContents(filter, contents().set(index, entry));

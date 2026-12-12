@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
@@ -311,7 +312,7 @@ public class FluxCouplerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         boolean active = isActive(stack);
-        tooltip.add(Component.translatable("gui.actualgenerators.stored", String.format("%,d", chargeHeld(stack)))
+        tooltip.add(Component.translatable("gui.actualgenerators.stored", Numbers.grouped(chargeHeld(stack)))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.flux_coupler." + (active ? "on" : "off"))
                 .withStyle(active ? ChatFormatting.GREEN : ChatFormatting.RED));

@@ -118,6 +118,7 @@ minecraft:creative_mode_tab actualgenerators:main
 minecraft:data_component_type actualgenerators:active
 minecraft:data_component_type actualgenerators:energy
 minecraft:data_component_type actualgenerators:filter
+minecraft:data_component_type actualgenerators:fluids
 minecraft:data_component_type actualgenerators:last_network
 minecraft:data_component_type actualgenerators:machine_config
 minecraft:data_component_type actualgenerators:pad_config

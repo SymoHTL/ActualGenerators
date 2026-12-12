@@ -99,6 +99,7 @@ key HydrostaticGeneratorBlockEntity Column
 key ImpactDynamoBlockEntity LastFallDistance
 key ImpactDynamoBlockEntity LastImpactEnergy
 key ImpactDynamoBlockEntity Output
+key ImpactDynamoBlockEntity WarmTicks
 key LinkNetworkManager Channels
 key LinkNetworkManager Colour
 key LinkNetworkManager Dim
@@ -149,6 +150,7 @@ key PadSnapshot Label
 key PadSnapshot Network
 key PadSnapshot Slot
 key PadSnapshot Upgrades
+key PhotovoreBlockEntity Placer
 key PhotovoreBlockEntity Progress
 key PortChannel Amount
 key PortChannel Amounts
@@ -185,6 +187,7 @@ key PortFace Served
 key PortFace SignalOut
 key PortFace Upgrades
 key ResonanceCrusherBlockEntity Input
+key ResonanceCrusherBlockEntity Lot
 key ResonanceCrusherBlockEntity Output
 key ResonanceCrusherBlockEntity Progress
 key ResonanceCrusherBlockEntity Tuned

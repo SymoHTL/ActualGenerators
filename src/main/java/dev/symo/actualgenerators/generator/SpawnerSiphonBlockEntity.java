@@ -183,7 +183,9 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
         int max = tag.getShort(SPAWNER_MAX_DELAY);
         int average = Math.max(1, (min + max) / 2);
 
-        int rate = rateFor(count, average);
+        // Six siphons round one spawner each read the whole spawner and each held it shut, so a
+        // spawner paid six times over. They share it: each takes its part of one spawner's worth.
+        int rate = rateFor(count, average) / siphonsOn(level, spawner.getBlockPos());
         if (rate != ratePerTick || count != spawnCount || average != averageDelay) {
             ratePerTick = rate;
             spawnCount = count;
@@ -206,6 +208,23 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
         }
         long total = (long) energyPerSpawn() * count;
         return (int) Math.min(Integer.MAX_VALUE, (total + averageDelay - 1) / averageDelay);
+    }
+
+    /**
+     * Siphons working this spawner, this one included: the ones beside it whose last reading
+     * found it. One that has not read yet counts from its first reading on, an interval later.
+     */
+    private int siphonsOn(BlockGetter level, BlockPos spawnerPos) {
+        int found = 0;
+        for (Direction side : Direction.values()) {
+            BlockPos at = spawnerPos.relative(side);
+            if (at.equals(worldPosition)
+                    || level.getBlockEntity(at) instanceof SpawnerSiphonBlockEntity other && other.spawnerSide != null
+                    && at.relative(other.spawnerSide).equals(spawnerPos)) {
+                found++;
+            }
+        }
+        return Math.max(1, found);
     }
 
     /**

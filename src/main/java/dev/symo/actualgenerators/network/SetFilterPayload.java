@@ -40,12 +40,12 @@ public record SetFilterPayload(int containerId, int index, FilterContents.Entry 
     /** Applied on the server, and only to the filter or pad window the player actually has open. */
     public static void handle(SetFilterPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player().containerMenu instanceof FilterMenu menu
-                    && menu.containerId == payload.containerId()) {
-                menu.setEntry(payload.index(), payload.entry());
-            } else if (context.player().containerMenu instanceof LinkPortMenu menu
-                    && menu.containerId == payload.containerId()) {
-                menu.addToOpenFilter(payload.entry());
+            FilterMenu filter = ModNetwork.openWindow(context.player(), payload.containerId(), FilterMenu.class);
+            LinkPortMenu pad = ModNetwork.openWindow(context.player(), payload.containerId(), LinkPortMenu.class);
+            if (filter != null) {
+                filter.setEntry(payload.index(), payload.entry());
+            } else if (pad != null) {
+                pad.addToOpenFilter(payload.entry());
             }
         });
     }

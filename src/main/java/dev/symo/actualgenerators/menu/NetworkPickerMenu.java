@@ -242,6 +242,10 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
      */
     public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, @Nullable Direction face,
                             boolean returnToBlock) {
+        // Every way in asks (the overview's Back too): the block's network as it is now.
+        if (!LinkNetworkManager.admits(player, currentNetwork(level, pos, face))) {
+            return;
+        }
         Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, pos, face);
         Component title = face == null
                 ? Component.translatable("gui.actualgenerators.picker.title.injector")
@@ -319,6 +323,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (!(player.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        if (!mayChange(player)) {
             return false;
         }
         LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
@@ -408,6 +415,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /** Makes a new network with the given name, owned by the player, and puts the block on it. */
     public void create(Player player, String name) {
+        if (!mayChange(player)) {
+            return;
+        }
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
             UUID made = manager.create(name, level.dimension(), player);
@@ -420,7 +430,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Invites a player by name onto the current network; the owner's call. */
     public void invite(Player player, String name) {
         UUID current = current();
-        if (current != null && player.level() instanceof ServerLevel level
+        if (current != null && mayChange(player) && player.level() instanceof ServerLevel level
                 && LinkNetworkManager.get(level.getServer()).invite(current, player, name)) {
             resend(player, level);
         }
@@ -483,6 +493,20 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.canInteractWithBlock(pos, 4.0);
+        return player.canInteractWithBlock(pos, 4.0) && mayChange(player);
+    }
+
+    /**
+     * Whether the player may still take the block off its network or put it on another: asked of
+     * the block's network as it is NOW, never of the snapshot the window opened with. A guest
+     * the owner took off the network while this window was open had Leave and every row still
+     * working, and took the owner's pad with them.
+     */
+    private boolean mayChange(Player player) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        UUID now = currentNetwork(level, pos, face);
+        return now == null || LinkNetworkManager.get(level.getServer()).canAccess(now, player);
     }
 }

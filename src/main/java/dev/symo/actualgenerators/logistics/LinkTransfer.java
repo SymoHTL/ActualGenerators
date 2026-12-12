@@ -2,9 +2,11 @@ package dev.symo.actualgenerators.logistics;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -131,6 +133,12 @@ public final class LinkTransfer {
         // of cobblestone are one question to a full chest, not thirty. Fifty senders behind 250
         // full barrels were 9 million slot questions a pass without it.
         List<Refusal> refusals = null;
+        // A pad that keeps a stock counts its block ONCE a send, every item at once, and the
+        // count follows what the send moves: counted afresh for every source slot it was the
+        // block's slots times the block's slots, a million slot reads a send on a drawer
+        // controller (review, 2026-12-12).
+        Stock sourceStock = sender.keepsAStock() ? Stock.of(source) : null;
+        Stock[] targetStock = null;
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
@@ -146,7 +154,8 @@ public final class LinkTransfer {
                 }
                 // A sending pad that keeps a stock leaves that much of this item behind, counted
                 // across the whole block rather than this one slot.
-                int available = Math.min(Math.min(budget, probe.getCount()), sender.surplusCount(probe, source));
+                int available = Math.min(Math.min(budget, probe.getCount()),
+                        sourceStock == null ? Integer.MAX_VALUE : sender.surplusCount(sourceStock.of(probe)));
                 if (available <= 0) {
                     break;
                 }
@@ -170,9 +179,19 @@ public final class LinkTransfer {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // The receiver's own Amount caps what ONE SEND gives it, as the sender's
                         // caps what goes out: counted over the send, not per source slot.
-                        int room = link.allowsItem(probe, true)
-                                ? Math.min(link.acceptableCount(probe, handler), link.intakeLeft(send))
-                                : 0;
+                        int room = 0;
+                        if (link.allowsItem(probe, true)) {
+                            room = link.intakeLeft(send);
+                            if (link.keepsAStock()) {
+                                if (targetStock == null) {
+                                    targetStock = new Stock[receivers.size()];
+                                }
+                                if (targetStock[index] == null) {
+                                    targetStock[index] = Stock.of(handler);
+                                }
+                                room = Math.min(room, link.acceptableCount(targetStock[index].of(probe)));
+                            }
+                        }
                         if (room > 0) {
                             int offered = Math.min(Math.min(share, available - moved), room);
                             if (offered <= 0) {
@@ -195,6 +214,12 @@ public final class LinkTransfer {
                     }
                     link.took(arrived);
                     moved += arrived;
+                    if (targetStock != null && targetStock[index] != null) {
+                        targetStock[index].add(probe, arrived);
+                    }
+                }
+                if (sourceStock != null) {
+                    sourceStock.add(probe, -moved);
                 }
                 budget -= moved;
                 carried += moved;
@@ -205,6 +230,39 @@ public final class LinkTransfer {
             }
         }
         return carried;
+    }
+
+    /**
+     * What a block held of every item when a send first counted it, kept current with what the
+     * send moved in or out: one walk of the block a send.
+     */
+    private static final class Stock {
+        private final Object2LongOpenCustomHashMap<ItemStack> held =
+                new Object2LongOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
+
+        static Stock of(IItemHandler handler) {
+            Stock stock = new Stock();
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack inSlot = handler.getStackInSlot(slot);
+                if (!inSlot.isEmpty()) {
+                    stock.add(inSlot, inSlot.getCount());
+                }
+            }
+            return stock;
+        }
+
+        long of(ItemStack item) {
+            return held.getLong(item);
+        }
+
+        void add(ItemStack item, long count) {
+            if (held.containsKey(item)) {
+                held.addTo(item, count);
+            } else {
+                // A copy: the key must not change when the slot's stack does.
+                held.put(item.copyWithCount(1), count);
+            }
+        }
     }
 
     /** One item of a send and the receivers, by their place in the send's list, that took none of it. */

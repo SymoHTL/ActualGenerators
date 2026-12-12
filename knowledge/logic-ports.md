@@ -41,7 +41,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       no round-robin).
     - **"Keep N in target" is a stock port mode** — insert until the destination holds N, then
       stop. That is what makes catalyst loops work (a rune used but not consumed); XNet can do it
-      only as an emergent trick, and slowly.
+      only as an emergent trick, and slowly. A send counts each block with Keep ONCE, for every
+      item, and keeps the count as items move (`LinkTransfer.Stock`, keyed by item and
+      components); it used to count the whole store again for every slot it offered, 10,100
+      looks at a 100-slot store in one send (`aPadThatKeepsAStockCountsItsBlockOnceASend`,
+      2026-12-12).
   - **A pad is a FACE, not a block** (`PortFace`): one `LinkPortBlockEntity` carries up to six,
     each with its own network, filters, upgrades and switches, so one block in a gap serves the
     machines on both sides. The network addresses `PortRef(GlobalPos, Direction)`, never a bare

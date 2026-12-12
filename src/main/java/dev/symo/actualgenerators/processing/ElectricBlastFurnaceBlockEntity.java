@@ -155,7 +155,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     }
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         return extent == Extent.HEIGHT ? tall(MAX_STOP) : side(MAX_STOP);
     }
 
@@ -411,7 +411,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
-            if (recipe.heat() > heat || !recipe.fluidIngredients().isEmpty() || !recipe.fluidResults().isEmpty()) {
+            if (!runs(recipe, heat)) {
                 continue;
             }
             int batch = Math.min(maxBatch(), input.coverage(recipe));
@@ -434,6 +434,11 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             return true;
         }
         return false;
+    }
+
+    /** At or under the furnace's heat, and items only until a recipe takes a fluid and the furnace a fluid hatch. */
+    public static boolean runs(BlastSmeltingRecipe recipe, int heat) {
+        return recipe.heat() <= heat && recipe.itemsOnly();
     }
 
     /** Puts the finished lot in the output hatches. Room was reserved when it was taken; what still does not fit waits. */

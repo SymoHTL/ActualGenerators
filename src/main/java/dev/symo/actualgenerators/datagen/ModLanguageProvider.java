@@ -138,6 +138,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.LINKING_TOOL.get(), "Linking Tool");
         add("item.actualgenerators.linking_tool.hint", "Use on a pad or injector to pick its network");
         add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket under this chunk");
+        add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
         add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch-use: what it shows");

@@ -26,6 +26,8 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
@@ -928,6 +930,18 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * and the change is meant to be permanent.
      */
     public void onRemovedFromWorld(Level level, BlockPos pos) {
+    }
+
+    /**
+     * The fluid this machine holds that has nowhere to go when its block comes off, handed over
+     * ONCE: whatever asks for it owns it, and the machine forgets it. The block puts it on its
+     * own item ({@code MachineBlock.getDrops}); placing that item gives it back. A machine whose
+     * fluid all fits somewhere else (a plant's lot into its hatches) hands that over first.
+     * Called before {@link #onRemovedFromWorld} or after it, depending on how the block came
+     * off, so both orders must give it out once. None by default.
+     */
+    public List<FluidStack> fluidsLeavingWithTheBlock() {
+        return List.of();
     }
 
     /** Drops the upgrade slots and the tier when the machine is broken. */

@@ -3,7 +3,9 @@ package dev.symo.actualgenerators.logistics;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -207,6 +209,22 @@ public record FilterContents(List<Entry> entries) {
                 return entry.withMod(legacyMod.get());
             }
             return entry;
+        }
+
+        /**
+         * An entry as a client sent it, made into one the server keeps: one of the item, a
+         * bucket of the fluid, and {@link #EMPTY} for anything the save could not write (a count
+         * past 99, a component value its codec refuses). An honest window sends {@link #ofItem}'s
+         * one; a modified client sent 100, which went into a pad and threw every time its chunk was
+         * sent to a player, and the server stopped. Every entry that comes over the wire passes
+         * here before anything keeps it. Gate {@code FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite}.
+         */
+        public Entry asSentByAClient(HolderLookup.Provider registries) {
+            Entry entry = new Entry(item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1),
+                    fluid.isEmpty() ? FluidStack.EMPTY : fluid.copyWithAmount(1000),
+                    kind, key, matchComponents, receive, send, blacklist);
+            return CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), entry).result().isPresent()
+                    ? entry : EMPTY;
         }
 
         /** An item entry, on both lists, letting exactly the item through. */

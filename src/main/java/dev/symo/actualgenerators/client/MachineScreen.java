@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -476,7 +477,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     /** Grouped digits, because six-figure FE numbers are unreadable without them. */
     protected static String formatNumber(long value) {
-        return String.format(java.util.Locale.ROOT, "%,d", value);
+        return Numbers.grouped(value);
     }
 
     protected static String formatMultiplier(double value) {
