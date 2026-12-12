@@ -1,6 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ClientConfig;
+import dev.symo.actualgenerators.config.ServerConfig;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -9,6 +12,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -18,6 +22,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
@@ -32,7 +38,8 @@ public final class FrozenIdTests {
     private static final int SHOWN = 25;
     private static final String HEADER = """
             # Every id of Actual Generators a world keeps by name: one line a registered id
-            # ("<registry> <id>") and one a value of a block state property ("state <block> <property>=<value>").
+            # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
+            # and one a config key with its type ("config <server|client> <path> <type>").
             # Checked by gametest/FrozenIdTests on every gametest run; written by
             # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
             # From the day the pack world is made a line here is never deleted: the id stays registered.
@@ -78,11 +85,11 @@ public final class FrozenIdTests {
         unlisted.removeAll(frozen);
         List<String> wrong = new ArrayList<>();
         if (!gone.isEmpty()) {
-            wrong.add(gone.size() + " ids of the frozen list are no longer registered, and a world that has them loses"
-                    + " them: " + shown(gone));
+            wrong.add(gone.size() + " lines of the frozen list are no longer registered or defined, and a world that"
+                    + " has them loses them: " + shown(gone));
         }
         if (!unlisted.isEmpty()) {
-            wrong.add(unlisted.size() + " ids are registered but not in frozen-ids.txt; add them in the same commit: "
+            wrong.add(unlisted.size() + " lines are registered or defined but not in frozen-ids.txt; add them in the same commit: "
                     + shown(unlisted));
         }
         if (!wrong.isEmpty()) {
@@ -111,7 +118,33 @@ public final class FrozenIdTests {
                 values(lines, "state " + id + " ", property);
             }
         }
+        configKeys(lines, "config server ", ServerConfig.SPEC.getSpec());
+        configKeys(lines, "config client ", ClientConfig.SPEC.getSpec());
         return lines;
+    }
+
+    /** Every key under {@code level}, by its dotted path, with the type of its default. */
+    private static void configKeys(SortedSet<String> lines, String prefix, UnmodifiableConfig level) {
+        for (Map.Entry<String, Object> entry : level.valueMap().entrySet()) {
+            if (entry.getValue() instanceof ModConfigSpec.ValueSpec spec) {
+                lines.add(prefix + entry.getKey() + " " + typeOf(spec.getDefault()));
+            } else if (entry.getValue() instanceof UnmodifiableConfig section) {
+                configKeys(lines, prefix + entry.getKey() + ".", section);
+            }
+        }
+    }
+
+    private static String typeOf(Object value) {
+        return switch (value) {
+            case Integer ignored -> "int";
+            case Long ignored -> "long";
+            case Double ignored -> "double";
+            case Boolean ignored -> "boolean";
+            case String ignored -> "string";
+            case List<?> ignored -> "list";
+            case Enum<?> constant -> "enum " + constant.getDeclaringClass().getSimpleName();
+            default -> value.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        };
     }
 
     private static <T extends Comparable<T>> void values(SortedSet<String> lines, String prefix, Property<T> property) {
