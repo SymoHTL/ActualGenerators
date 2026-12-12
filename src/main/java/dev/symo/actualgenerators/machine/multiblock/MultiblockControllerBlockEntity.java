@@ -409,7 +409,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         for (BlockPos pos : structure.hatches()) {
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            // A hatch in a chunk that is not loaded is passed over: getBlockEntity would load it.
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                 hatch.autoTransfer(level, this, ticks);
             }
         }
@@ -472,7 +473,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (structure != null) {
             for (BlockPos pos : structure.redstoneHatches()) {
-                if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch
+                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch
                         && hatch.mode() == HatchSignal.CONTROL
                         && signalAround(level, pos) > 0) {
                     return true;
@@ -522,7 +523,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         for (BlockPos pos : structure.redstoneHatches()) {
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                 hatch.emit(report(hatch.mode()));
             }
         }
