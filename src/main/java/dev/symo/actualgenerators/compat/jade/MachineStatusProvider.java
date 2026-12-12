@@ -38,8 +38,9 @@ import net.minecraft.ChatFormatting;
  * what a machine syncs to clients on its own, and a tooltip lagging seconds behind the bar in the
  * window would be worse than no tooltip at all.
  *
- * <p>Energy is deliberately absent. Machines expose the ordinary Forge Energy capability and Jade's
- * own universal provider already draws a bar for anything that does.
+ * <p>Energy is deliberately absent here. Jade draws its own bar, fed with our numbers by
+ * {@link MachineEnergyView} (registered in {@link ActualGeneratorsJadePlugin}), because a
+ * structure's buffer can pass what the int Forge Energy capability can say.
  */
 public class MachineStatusProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
     public static final MachineStatusProvider INSTANCE = new MachineStatusProvider();

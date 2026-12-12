@@ -51,3 +51,28 @@ annotation is gone (1.21.5); NeoForge's block state and item model providers are
 rendering was rewritten in 1.21.5, 1.21.6, 1.21.9, 1.21.11 and 26.1, which reaches every
 window, both world renderers and the connected casing model. JEI, Jade, GuideME and spark all
 have 26.1.2 builds.
+
+## Getting it played (moved out of the README on 2026-12-12)
+
+The README's section, kept as it stood: it is strategy, not store-page text.
+
+Being good is not the same as being installed, and the things that decide the
+second are mostly not code:
+
+- **Publish on CurseForge and Modrinth**, even at 0.1. Kitchen-sink packs pull
+  from CurseForge; a mod that is not there does not exist to them.
+- **EMI** alongside the JEI and Jade support that already ships. Pack authors
+  read a missing recipe viewer as a bug, not a gap.
+- **A smaller pack first.** Inclusion in the big kitchen-sink packs follows
+  people asking for a mod, and people ask for what they have already played.
+- **A showcase clip of the generators**, because novelty is the whole pitch and
+  it does not survive a screenshot of a GUI.
+
+An honest read of the pitch itself: the generators are the case — a Spawner
+Siphon, an Enchantment Combustor and a Photovore are things the big packs have
+no equivalent of, while ore processing is a crowded room the Crusher enters
+with a novel mechanic and a lot of competition. The sleeper is the Flux
+Crystal: packs are AE2-heavy, and a processing pattern that turns an empty
+crystal into a full one is autocraftable energy with no integration code behind
+it. Logic Ports are the weakest card competitively — the gaps above are real,
+but the room is full — so they mostly have to be fast, obvious and not lag.

@@ -4,10 +4,10 @@ Novel energy generators, machines and item logistics for Minecraft — NeoForge 
 
 A ground-up rewrite of the 1.19.4 Forge mod
 ([ActualGeneratorsOLD](https://github.com/SymoHTL/ActualGeneratorsOLD), archived).
-The concepts survive — item pipes, machines, the Tesla Coil — but every system is
-being redesigned from scratch.
+The concepts survive (moving items, the machines, the Tesla Coil), but every system
+was redesigned from scratch.
 
-> **Status: before the first release.** Nine generators, the Resonance Crusher,
+> **Status: 0.1.0.** Nine generators, the Resonance Crusher,
 > the Crystal Charger, the Surge Bank and the Flux Coupler run on one machine
 > framework. The Crude Blast Furnace makes the steel everything else is built
 > from, and the Electric Blast Furnace the metals after it. Lead, nickel, silver,
@@ -15,16 +15,18 @@ being redesigned from scratch.
 > items, fluids, energy and a redstone signal between machines without a cable.
 > The Refinery and the Chemical Reactor turn sugar, water and geothermal brine
 > into Polymer, Corium and Circuit Boards. Everything has a recipe and is covered
-> by gametests, and the textures are placeholders until the release.
+> by gametests. The textures are placeholders until they are redrawn by hand.
 
 ## Design pillars
 
 - **Generators nobody has done before.** No coal generator clones, no solar panel
   number 500. Every generator has a mechanic you haven't seen: it reacts to the
   world, carries risk, or feeds on gameplay itself.
-- **A full progression.** Early, mid, late and endgame tiers, capped by the
-  Tesla Array reactor. Tiers gate by material cost — rush if you can afford
-  it — except the endgame, which asks for one End-tier trophy.
+- **A full progression.** Early, mid, late and endgame, capped by the Tesla
+  Array reactor. Each stage is gated by what the machine before it makes: steel
+  from the Crude Blast Furnace, tungsten and aluminium from the Electric Blast
+  Furnace, Polymer and Circuit Boards from the Chemical Reactor. The Tesla Array
+  asks for a nether star and a bottle of dragon's breath besides.
 - **Performance is a feature.** Full feature set, minimal cost: event-driven
   logic instead of per-tick world scans, no ticking cable networks, idle
   machines sleep, and visuals stay renderer-cheap. Server TPS and client FPS
@@ -68,9 +70,9 @@ Every machine in the mod ships with the same chassis:
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to.
-- **Redstone modes** — ignore / high / low / pulse.
-- **Copy & paste** — the entire machine configuration (sides, redstone,
-  filters) copies to a tool and pastes onto any other machine.
+- **Redstone modes** — ignored, needs a signal, needs no signal, off.
+- **Copy & paste** — the machine's sides and redstone mode, and on a crusher
+  what it has calibrated, copy to a config card and paste onto any other machine.
 - **Four upgrades** —
   **Energy** (more FE I/O and capacity),
   **Speed** (raises base speed up to a ceiling),
@@ -78,16 +80,19 @@ Every machine in the mod ships with the same chassis:
   **Stack** (processes more items per operation).
   Machines take the upgrades they can actually use and refuse the rest, rather
   than accepting one and quietly ignoring it. A generator with no fuel to trade
-  away — one paid by depth, weather or sunlight — takes energy upgrades only.
+  away (the Hydrostatic Generator, the Impact Dynamo, the Spawner Siphon) takes
+  energy upgrades only; the generator structures take none.
   Each type has its own slot, a machine only shows the slots it will accept, and
   a slot stops at the number the machine actually counts — no dropping a stack of
   sixty-four in to have sixty do nothing.
-- **Tiers** — iron, gold, diamond, netherite, one per block, upgrading the block
+- **Tiers** — iron, gold, diamond, netherite and ultimate, one per block, upgrading the block
   itself: speed and batch go up at the same FE per operation, so FE/t rises
   linearly with the tier the way it does with batching, never the way it does
   with speed upgrades. Processing machines only; a generator has no fuel to
   trade for it. A higher tier crouch-used on the block swaps in and hands the
-  old one back. Each rung is four of its material round the rung below.
+  old one back. Each rung up to netherite is four of its material round the rung
+  below, plus a gate item from gold up; ultimate is a netherite tier and a nether
+  star.
 - **Persistent overclock** — the overclock ramps up while the machine works and
   does **not** reset between recipes; it only decays when the machine runs out
   of work or power. Keep the supply chain fed and the machine stays hot.
@@ -110,10 +115,11 @@ Every machine in the mod ships with the same chassis:
 
 ### Multiblocks
 
-The late-game generators are structures, not blocks, built the way Modern Industrialization and
-Extreme Reactors build theirs: **Machine Casing** with one controller set into it facing out,
-in a shape of the machine's own. The furnace is a hollow box, three to seven wide and deep and
-seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
+Seven machines are structures, not blocks, built the way Modern Industrialization and
+Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical Reactor, the
+Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
+a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
+is a hollow box of **Machine Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
 Polymer Decking with one huge coil rod standing on it. Place the last block and it forms on the
 next tick, every casing and hatch lighting its seams; break one and it all goes dark the same
@@ -127,8 +133,9 @@ tick.
   it takes down only its own blocks, hands them back, and lays the new shape. The buffer keeps
   what it held. Eight thousand blocks is what the biggest Tesla Array asks for; placing those by hand is
   not a design.
-- **The size is the grade.** No upgrade slots, no tier: every block of air inside the furnace
-  is one more item per operation, every block in the tap's plate one more share of the rating,
+- **The size is the grade.** No tier, and no upgrades on the generators (the Electric Blast
+  Furnace and the two plants take the four upgrades as well): every block of air inside the
+  Annihilation Furnace is one more item per operation, every block in the tap's plate one more share of the rating,
   every tower of the array another share again, and the buffer and the hatch rate grow with
   it. Want more, build bigger.
 - **The shape is the controller's.** The framework walks a hollow box by default; a controller
@@ -137,7 +144,7 @@ tick.
 - **Hatches are the only doors, and every hatch goes one way.** The controller's own faces
   move nothing. Item, energy and fluid hatches each come as an **input hatch** (navy opening,
   arrow in) and an **output hatch** (rust opening, arrow out), plus the **Redstone Hatch**; one
-  is crafted into the other on its own, grade kept. They go anywhere the shell goes, as many as
+  is crafted into the other on its own, grade and contents kept. They go anywhere the shell goes, as many as
   you like, but only where the controller has something for them: a generator takes no energy
   input hatch, and the hologram frames green only where the hatch in your hand fits. A hatch
   holds what goes through it, slots or a tank of its own, and never ticks: the controller
@@ -147,17 +154,19 @@ tick.
   when a casing, hatch or controller is placed or broken within reach, when something inside
   the box changes, or when a chunk its box reaches into loads. Casings cannot be pushed by
   pistons, so a sealed box stays sealed.
-- **A preview before a single casing.** The controller's window has an eye and three steppers:
+- **A preview before a single casing.** The controller's window has an eye and a stepper for
+  each size the shape has:
   press the eye and a hologram of the structure stands round the controller, a ghost of every
   block still to place drawn as itself, orange where a floor wants a fluid, red through walls
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
-  hatch used on a casing takes its place. The sizes stick with the controller. The guide shows
+  hatch crouch-used on a casing takes its place. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
-- **Hatches come in grades.** Iron, gold, diamond and netherite item, energy and fluid hatches,
-  four of the metal round the rung below: an energy hatch lends the buffer FE (a netherite one
+- **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
+  fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch and a
+  nether star): an energy hatch lends the buffer FE (a netherite one
   8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
   hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
-  a bigger tank (eight buckets to 1,024). The buffer is the controller's and is never clamped
+  a bigger tank (eight buckets to 4,096). The buffer is the controller's and is never clamped
   away: a rebuild or a lost hatch loses nothing.
 - **A hatch is a machine and is set up like one.** Click it and its own window opens: its slots
   or its tank, the structure's buffer on an energy hatch, and the same side panel every
@@ -172,7 +181,7 @@ tick.
   centre, every second block from the outside in.
 - **Tanks take a click.** A block with a tank draws it in its window; a bucket or any fluid
   container on the cursor, clicked on the tank, fills from it or empties into it, and a bucket
-  on the block does the same before the window opens. The tap's corium and the array's water
+  on the block does the same before the window opens. The tap's brine and the array's water
   live in fluid hatches, so that is where the bucket goes.
 - **Every hatch has a window.** An item hatch opens on its slots, an output hatch's take-only,
   a fluid hatch on its tank,
@@ -191,9 +200,10 @@ tick.
 
 - **Crude Blast Furnace** — **Built.** The first machine, and the one every other
   machine is built from: a coal-fired 3×3 box of Refractory Bricks, three or four
-  tall, that makes steel from iron dust and calcite blend. Everything structural
-  is crafted from that steel: the Machine Frame, Machine Casing, the graded
-  hatches. No FE anywhere in it. The controller has no slots: coal, dust and flux
+  tall, that makes steel from iron dust and calcite blend. The Machine Frame and
+  Machine Casing are crafted from that steel; the plain hatches are bricks, iron
+  and a hopper, so the first furnace stands before there is any steel. No FE
+  anywhere in it. The controller has no slots: coal, dust and flux
   sit in the item input hatches, the steel lands in the item output hatches, and
   an energy or fluid hatch in its wall is a foreign block. The block inside is
   the batch and the height is the draft — the 4-tall does two at a time a third
@@ -212,8 +222,8 @@ tick.
 - **Refinery** and **Chemical Reactor** — **Built.** The fluid plants, on FE, one
   slider of three stops each. The Refinery is a column of Machine Casing with
   courses of Distillation Trays (3×7×3 to 7×11×7) and splits things: sugar and
-  water into ethanol, ethanol into ethylene, the tap's Thermal Brine into salt,
-  Lithium Carbonate and Thermal Sludge. The Chemical Reactor is a cube of casing
+  water into ethanol, ethanol into ethylene, water alone into salt, the tap's
+  Thermal Brine into salt, Lithium Carbonate and Thermal Sludge. The Chemical Reactor is a cube of casing
   edges and Reactor Glass (3×3×3 to 7×7×7) and puts things together: ethylene
   into Polymer, sludge into Corium, Polymer with glass and copper into Circuit
   Boards. Everything passes through the hatches, the box is the lot, and both
@@ -226,9 +236,10 @@ tick.
   that the frequency is written down — the material runs at full speed and the
   crusher shakes a bonus loose on top. Calibration is one-time per material, it
   survives being mined up, and the standard config card copies it to the next
-  crusher, so the work is never done twice. Ores double (iron, copper, gold,
-  coal, redstone, lapis, diamond, emerald, quartz) through the common `c:ores/*`
-  tags, so another mod's ore crushes like vanilla's; cobble and gravel run the
+  crusher, so the work is never done twice. Ores and raw lumps double into
+  dust, vanilla's and our lead, nickel, silver, wolframite and bauxite, through
+  the common `c:ores/*` and `c:raw_materials/*` tags, so another mod's ore
+  crushes like vanilla's; Rock Salt gives salt, calcite gives calcite dust; cobble and gravel run the
   gravel cycle for anyone who just wants sand. Recipes are a datapack type
   (`actualgenerators:crushing`), so packs add their own.
 - **Surge Bank** (energy storage) — **Built.** A capacitor bank with monstrous
@@ -246,9 +257,7 @@ tick.
   item automation moves them. Full and empty crystals stack (chests, AE2
   cells); the Crystal Charger is just the fast path plus the AE2
   hook — an export bus feeds it like coal feeds a generator, and a processing
-  pattern (empty → full) lets AE2 autocraft energy on demand. High-tier
-  recipes consume a full crystal and return the empty one as a crafting
-  remainder (milk-bucket style), so the vessel loop survives crafting. Dense
+  pattern (empty → full) lets AE2 autocraft energy on demand. Dense
   and lossless while solid — the opposite pole from the Surge Bank. Strictly
   optional: energy *transport* runs through Logic Ports — crystals are the big
   dumb battery, never a toll gate. It takes one crystal at a time out of whatever
@@ -291,15 +300,16 @@ carries) and delay (ticks between sends) — the rate under them is amount over
 delay, per tick, and both follow the pad's tier until you set them. Every number is typeable, sums and
 suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). Spread and redstone
 are per link too, and so is the **Filter** item in the link's slot. A Filter is set
-up in its own window: one list of entries and one button, Add, which offers an
-item-or-fluid entry or a tag entry. An entry's page is a slot (click with an
+up in its own window: one list of entries, an Add button, which offers an
+item-or-fluid entry or a tag entry, and a Reset tab that clears the list on a
+second click. An entry's page is a slot (click with an
 item for the item, right click for the fluid inside it, or drag from JEI), its
 NBT as text to edit with Match or Ignore beside it (Pipez's rule: matching means
 the stack carries what the entry carries and may carry more), IN and EX for
 which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
-Block entries always win. Crouch-use a filter on a chest or a machine to put
-every item in it on the list. Craft a set filter with a blank one to copy it, alone
+Block entries always win. Crouch-use a filter on a chest, a tank or a machine to
+put every item and fluid in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
 
 Redstone crosses the network too, and for free: on the fourth tab a sending
@@ -314,7 +324,7 @@ choose what it draws.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
-the pad has PU on, filtered, prioritised and spread like a send, and whatever
+the pad has Push on, filtered, prioritised and spread like a send, and whatever
 nobody takes comes back in the same call. The pad holds nothing in between,
 and a pushed lot costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.
@@ -358,8 +368,9 @@ upgrades back to you. A channel can be **named** in the band over the tabs, for
 the whole network, by anyone who may change it.
 
 Wireless is not free. An **Energy Injector** is linked onto a network the same
-way a pad is, and pays FE for everything that network moves; a network with
-nothing powering it moves nothing at all.
+way a pad is, and pays FE for every send the network makes; redstone and what
+a block pushes into a pad are free. A network with nothing powering it sends
+nothing at all.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**
@@ -385,7 +396,7 @@ anything when nothing is happening:
   player set is the rate a player gets, and the server works exactly as often
   as the pads asked.
 - **Nothing is configured for the player.** A fresh network carries nothing
-  until a channel is told what, and a pad does nothing until IN or EX is on —
+  until a channel is told what, and a pad does nothing until In or Out is on —
   so two pads never shuffle a chest back and forth for ever, and a pad can be
   set up completely before it is on any network.
 
@@ -402,10 +413,9 @@ already ships, and each one is a requirement here rather than an ambition:
 - **Pipez** cannot do input and output on a single face. A port configures
   insert and extract independently on the same face — the machine framework
   already models faces that way, so this costs nothing.
-- **LaserIO** is configuration before it is function. A port that has just been
-  linked and had nothing else done to it must already move things. Filters,
-  channels and priorities live behind a second tab and never stand in front of
-  the default case.
+- **LaserIO** is configuration before it is function. Here a linked pad moves
+  things after one click, In or Out on a kind; priority, keep-N, the filter and
+  the rest sit beside it and can be left alone.
 - **EnderIO conduits** move fluid on a five-tick interval and have no
   round-robin. Throughput here is never expressed as an interval: the rate is
   what the player is promised, and the interval is an implementation detail that
@@ -428,7 +438,9 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: crouch to copy, use to paste, use at nothing to blank it.
+card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
+crouch-clicked on a hatch, flips its IN or OUT toggle. The **Hammer** makes the
+first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket.
 
 ### Crafting
 
@@ -444,49 +456,20 @@ into the Geothermal Tap and the Surge Bank, Lithium Carbonate into the graded
 energy hatches. Upgrades are single-row recipes because they are made by the
 handful; a tier is four of its material round the rung below it, iron round a
 frame, and from gold up one gate item besides (Polymer, a Circuit Board, a
-tungsten ingot). Ingredients come from `c:` common tags wherever a tag exists, so
+tungsten ingot), and ultimate a nether star. Ingredients come from `c:` common tags wherever a tag exists, so
 another mod's copper is the same as vanilla's.
 A gametest fails the build if anything the mod registers cannot be made from
 the ground up, and another if a material of ours goes into no recipe.
 
 ### Materials
 
-A lean, need-driven set of the usual modpack staples — nickel, lead, silver
-and machine-made alloys, each added only once a recipe actually calls for it —
+A lean, need-driven set, each added only once a recipe actually calls for it:
+lead, nickel, silver, wolframite (tungsten), bauxite (aluminium) and Rock Salt
+are in the ground; steel, constantan and silicon come out of the furnaces,
+Polymer, Lithium Carbonate and Circuit Boards out of the plants. All of it is
 registered under `c:` common tags. Recipes are tag-based, so any other mod's
 nickel works, and ore generation can be disabled per-datapack for packs that
 already have them.
-
-### Roadmap to 0.1
-
-The first playable release is a vertical slice: machine framework, two or
-three early generators, the Resonance Crusher, and basic Logic Ports (items,
-fluids, energy). Every core system present, content thin. Framework,
-generators, the Crusher, crafting recipes, the JEI/Jade integrations and Link
-Ports are all in. **What is left is play-testing it as a whole.**
-
-### After 0.1: getting it played
-
-Being good is not the same as being installed, and the things that decide the
-second are mostly not code:
-
-- **Publish on CurseForge and Modrinth**, even at 0.1. Kitchen-sink packs pull
-  from CurseForge; a mod that is not there does not exist to them.
-- **EMI** alongside the JEI and Jade support that already ships. Pack authors
-  read a missing recipe viewer as a bug, not a gap.
-- **A smaller pack first.** Inclusion in the big kitchen-sink packs follows
-  people asking for a mod, and people ask for what they have already played.
-- **A showcase clip of the generators**, because novelty is the whole pitch and
-  it does not survive a screenshot of a GUI.
-
-An honest read of the pitch itself: the generators are the case — a Spawner
-Siphon, an Enchantment Combustor and a Photovore are things the big packs have
-no equivalent of, while ore processing is a crowded room the Crusher enters
-with a novel mechanic and a lot of competition. The sleeper is the Flux
-Crystal: packs are AE2-heavy, and a processing pattern that turns an empty
-crystal into a full one is autocraftable energy with no integration code behind
-it. Logic Ports are the weakest card competitively — the gaps above are real,
-but the room is full — so they mostly have to be fast, obvious and not lag.
 
 ## Integrations
 
@@ -495,12 +478,15 @@ mod's own logic — install what you like.
 
 - **JEI** — a Resonance Crusher page for every crushing recipe, showing the
   frequency the material rings at, a Blast Smelting page for every furnace recipe
-  with its heat and time, plus notes on the Flux Crystal, the Linking
+  with its heat and time, a Refining and a Reacting page for the plants, plus
+  notes on the Flux Crystal, the Linking
   Tool and the Filter. Ingredients drag out of JEI straight into a Filter, or
   onto the filter slot of a pad's window to put them on the Filter there.
-- **Jade** — machine progress and, for the Crusher, whether it has calibrated
-  what it is holding. The energy bar comes from Jade's own reading of the Forge
-  Energy capability, which every machine here exposes.
+- **Jade** — progress and the ramp, whether a structure stands, the furnace's
+  heat, what a plant makes, the Annihilation Furnace's efficiency and the
+  Crusher's calibration; hatches and pads say what their face does. The energy
+  bar is Jade's own, fed with the mod's numbers, since a structure's buffer can
+  pass two billion FE.
 - **GuideME** — an in-game guide with a page for everything: the chassis,
   upgrades and tiers, every generator, the Crusher, storage, and the whole of
   Logic Ports. Craft it from a book and a copper ingot; the recipe only exists
@@ -509,9 +495,8 @@ mod's own logic — install what you like.
 
 ## Downloads
 
-Releases will be published on **Modrinth**, **CurseForge** and
-[GitHub Releases](https://github.com/SymoHTL/ActualGenerators/releases) once
-there is something worth playing.
+Releases are published on **Modrinth**, **CurseForge** and
+[GitHub Releases](https://github.com/SymoHTL/ActualGenerators/releases).
 
 ## Development
 
@@ -549,14 +534,21 @@ src/main/java/dev/symo/actualgenerators/
   machine/                  the machine framework -- chassis, energy, sides, upgrades
   machine/multiblock/       casing, hatches, and the controller a box of casing forms round
   generator/                the generators
+  processing/               the crusher, the furnaces and the plants
   storage/                  energy storage
+  logistics/                Logic Ports: pads, networks, reach, the movers
+  network/                  the payloads a client sends and receives
+  recipe/                   the datapack recipe types
+  worldgen/                 the ores' veins, written by runData
   menu/                     containers and the GUI layout the screens read
   client/                   screens and other client-only code
-  item/                     upgrades and the config card
+  item/                     upgrades, tools, the config card, the filter and the crystal
+  compat/                   JEI, Jade and the rest, never a hard dependency
   registry/                 DeferredRegisters
   datagen/                  data providers; run with ./gradlew runData
   gametest/                 gametests; run with ./gradlew runGameTestServer
-src/main/resources/assets/actualgenerators/     textures (hand-authored)
+  bench/                    the bench world and the showroom (dev only, not in the jar)
+src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), the guide's pages
 src/generated/resources/                        everything datagen owns -- never hand-edit
 src/main/templates/META-INF/neoforge.mods.toml  mod metadata template
 tools/sparkreport.py                            reads and diffs the dev client's spark profiles
