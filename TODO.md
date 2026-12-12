@@ -12,7 +12,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 57 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 59 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
        Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
@@ -43,7 +43,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      rows only), Storage Drawers, Industrial Foregoing's machines, Oritech; taking goods OUT of
      an AE2 or Refined Storage network through a configured interface; a whole AE2 crafting job
      (CPU and request) through a provider on a pad; other mods' pipes and cables on our
-     machines' faces; Functional Storage 1.5.8 (the run has 1.5.7).
+     machines' faces beyond Pipez (Pipez item, energy and fluid pipes on a Resonance Crusher
+     and two fluid hatches ran 2026-12-12); Functional Storage 1.5.8 (the run has 1.5.7).
    - FTB Chunks claims, run on the server among FTB Chunks 2026-12-12 with his world's
      settings (`fake_players: "check"`, `def_fake_player_ids: true`), not yet seen in a
      client: a stranger's config card, Photovore and Build change nothing in a claim and the

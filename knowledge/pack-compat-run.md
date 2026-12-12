@@ -31,8 +31,8 @@ Just Dire Things, Entangled (with SuperMartijn642's Core Lib and Config Lib) and
 Spawners (with Placebo). Every one of those jars was checked by sha1 against the jar in the
 pack's own instance; a file id that is not the pack's is a different mod for this run's
 purpose. The libraries the Modrinth mods need come with them.
-2026-12-12, at Infinity Legacy II's versions: 451 required tests green, the 394 of the plain
-run among those mods plus 53 of `CompatTests` and 4 of `FtbChunksClaimTests`.
+2026-12-12, at Infinity Legacy II's versions: 453 required tests green, the 394 of the plain
+run among those mods plus 55 of `CompatTests` and 4 of `FtbChunksClaimTests`.
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -45,7 +45,7 @@ turned up a picker bug of ours: with the four hundred tests' networks left behin
 test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
 buttons have their ids to themselves").
 
-## What the 57 tests do
+## What the 59 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -59,6 +59,17 @@ buttons have their ids to themselves").
   its front and takes on its back.
 - The door: a Powah cell and a Mekanism cube push their charge through a pad on their own.
 - A machine: a Mekanism smelter fed and emptied through pads on its faces.
+- Another mod's pipes on OUR faces, laid by a player's clicks, nothing of ours set to move on
+  its own: a Resonance Crusher between a Pipez item pipe pulling out of a barrel of raw iron
+  above it and one pulling out of its bottom into a barrel below, powered by a Pipez energy
+  pipe pulling out of a creative Powah cell; the dust arrives below, no ore is pulled out of
+  the bottom face, nothing lands on the floor. And a Pipez fluid pipe pulling out of one of our
+  fluid output hatches, placed carrying four buckets of water, into a fluid input hatch: every
+  millibucket arrives. Broken on purpose 2026-12-12 and restored: a face of ours that hands out
+  no item (`SidedItemHandler.extractItem`) and none of its fluid (`SidedFluidHandler.drain`)
+  turned each red with its own message ("iron dust arrives in the barrel under the crusher",
+  "all the water arrives", 0 of 4,000). The energy pipe was not broken on its own: without
+  power the crusher test fails at the same line as without the item face.
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost.
 - An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
@@ -308,7 +319,8 @@ nothing below 21.1.236 was run.
 - Extraction OUT of an AE2 or Refined Storage network through a configured interface.
 - A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
   `pushPattern` themselves.
-- Other mods' pipes and cables on OUR machines' faces.
+- Other mods' pipes and cables on OUR machines' faces beyond Pipez: Mekanism's transporters
+  and cables, XNet, Super Factory Manager, Integrated Tunnels, Oritech's pipes, Create's funnels.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.
 - The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted

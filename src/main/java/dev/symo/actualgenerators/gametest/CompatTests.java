@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -55,6 +56,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -102,6 +104,7 @@ public final class CompatTests {
     /** Set by the {@code -Pcompat} run in build.gradle. */
     static final String SWITCH = "actualgenerators.compat";
     private static final String PLATFORM = "platform";
+    private static final String TOWER = "tower";
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /** Every mod the run is expected to carry; the sentinel below fails for each one that is missing. */
@@ -707,6 +710,135 @@ public final class CompatTests {
                             "none of it on the floor");
                 })
                 .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ other mods' pipes on our faces
+
+    /**
+     * Another mod's pipes on our machine, laid as a player lays them: a barrel, a Pipez item pipe,
+     * a Resonance Crusher, a pipe and a barrel of raw iron, stacked, and beside the crusher an
+     * energy pipe to a creative Powah cell. Each pipe pulls out of the block above it (the wrench's
+     * setting); the crusher keeps its faces as it ships (items in on top, out at the bottom, power
+     * on every side) and nothing of ours moves on its own. The dust arrives in the bottom barrel,
+     * no ore is carried past the machine and nothing lands on the floor.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 900)
+    public static void aCrusherIsFedPoweredAndEmptiedByPipezPipesOnItsFaces(GameTestHelper helper) {
+        BlockPos out = new BlockPos(2, 1, 2);
+        BlockPos below = out.above();
+        BlockPos crusher = below.above();
+        BlockPos above = crusher.above();
+        BlockPos in = above.above();
+        BlockPos power = crusher.east();
+        BlockPos cell = power.east();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block itemPipe = block("pipez:item_pipe");
+                    Block energyPipe = block("pipez:energy_pipe");
+                    Block creative = block("powah:energy_cell_creative");
+                    helper.setBlock(out, Blocks.BARREL);
+                    click(helper, player, new ItemStack(itemPipe), out, Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
+                    click(helper, player, new ItemStack(itemPipe), crusher, Direction.UP, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
+                    click(helper, player, new ItemStack(energyPipe), crusher, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), power, Direction.EAST, true);
+                    assertStands(helper, below, itemPipe);
+                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    assertStands(helper, above, itemPipe);
+                    assertStands(helper, in, Blocks.BARREL);
+                    assertStands(helper, power, energyPipe);
+                    assertStands(helper, cell, creative);
+                    pipezPullsFrom(helper, below, Direction.UP, Direction.DOWN);
+                    pipezPullsFrom(helper, above, Direction.UP, Direction.DOWN);
+                    pipezPullsFrom(helper, power, Direction.EAST, Direction.WEST);
+                    if (!(helper.getBlockEntity(in) instanceof Container ore)) {
+                        throw new GameTestAssertException("the rig: no barrel at " + in);
+                    }
+                    ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(LinkPortTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
+                        "iron dust arrives in the barrel under the crusher"))
+                .thenExecute(() -> {
+                    int oreLeft = LinkPortTests.count(helper, in, Items.RAW_IRON);
+                    int dust = LinkPortTests.count(helper, out, ModItems.IRON_DUST.get());
+                    LOGGER.info("[compat] pipez on the crusher: {} ore left above, {} dust below", oreLeft, dust);
+                    helper.assertTrue(oreLeft < 64, "the top pipe took ore out of its barrel");
+                    helper.assertValueEqual(LinkPortTests.count(helper, out, Items.RAW_IRON), 0,
+                            "no ore is pulled out of the crusher's bottom");
+                    helper.assertValueEqual(LinkPortTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
+                            "and no dust goes up");
+                    helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
+                            "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Pipez fluid pipe between two of our hatches standing on their own: one that gives, placed
+     * carrying four buckets of water as it left the world, and one that takes. The pipe pulls out
+     * of the giving hatch's face and fills the taking one, and every millibucket arrives.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aPipezFluidPipeEmptiesOneOfOurHatchesIntoAnother(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(1, 1, 2);
+        BlockPos giving = floor.above();
+        BlockPos pipe = giving.east();
+        BlockPos taking = pipe.east();
+        int water = 4_000;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block fluidPipe = block("pipez:fluid_pipe");
+                    ItemStack full = new ItemStack(ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    full.set(ModDataComponents.FLUIDS.get(),
+                            List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, water))));
+                    click(helper, player, full, floor, Direction.UP, true);
+                    click(helper, player, new ItemStack(fluidPipe), giving, Direction.EAST, true);
+                    click(helper, player, new ItemStack(ModBlocks.FLUID_INPUT_HATCH.get()), pipe, Direction.EAST, true);
+                    assertStands(helper, giving, ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    assertStands(helper, pipe, fluidPipe);
+                    assertStands(helper, taking, ModBlocks.FLUID_INPUT_HATCH.get());
+                    helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), (long) water,
+                            "the rig: the hatch is placed holding the water its item carried");
+                    pipezPullsFrom(helper, pipe, Direction.WEST, Direction.EAST);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(fluidInside(helper, taking, Fluids.WATER), (long) water,
+                        "all the water arrives in the hatch that takes"))
+                .thenExecute(() -> helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), 0L,
+                        "and the hatch that gives is empty"))
+                .thenSucceed();
+    }
+
+    private static void assertStands(GameTestHelper helper, BlockPos pos, Block block) {
+        if (!helper.getBlockState(pos).is(block)) {
+            throw new GameTestAssertException("the rig: no " + block + " at " + pos + ", there is " + helper.getBlockState(pos));
+        }
+    }
+
+    /**
+     * Sets the Pipez pipe at {@code pipe} to pull out of the block on {@code from}, through the
+     * block's own setter (in the game, the wrench), and checks that it is joined to that block
+     * and to the one on {@code to}.
+     */
+    private static void pipezPullsFrom(GameTestHelper helper, BlockPos pipe, Direction from, Direction to) {
+        String type = "de.maxhenkel.pipez.blocks.PipeBlock";
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(pipe);
+        Block block = helper.getBlockState(pipe).getBlock();
+        call(type, block, "setExtracting", level, at, from, true);
+        if (!Boolean.TRUE.equals(call(type, block, "isExtracting", level, at, from))) {
+            throw new GameTestAssertException("the rig: the pipe at " + pipe + " does not pull from " + from);
+        }
+        for (Direction side : List.of(from, to)) {
+            if (!Boolean.TRUE.equals(call(type, block, "isConnected", level, at, side))) {
+                throw new GameTestAssertException("the pipe at " + pipe + " does not join the " + helper.getBlockState(pipe.relative(side))
+                        + " on its " + side + " side");
+            }
+        }
     }
 
     // ------------------------------------------------------------------ networks
@@ -1486,6 +1618,29 @@ public final class CompatTests {
         }
         if (OUTLIVES_ITS_CHUNK.contains(id)) {
             STANDING.add(helper.absolutePos(pos).immutable());
+        }
+    }
+
+    /**
+     * A click of a player's main hand on one face of a block, standing two blocks off that face.
+     * Crouching, it lays the held block against one that opens a window when clicked.
+     */
+    static void click(GameTestHelper helper, ServerPlayer player, ItemStack stack, BlockPos on, Direction face,
+                      boolean crouching) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clicked = helper.absolutePos(on);
+        Vec3 stance = Vec3.atBottomCenterOf(clicked).relative(face, 2);
+        player.moveTo(stance.x, stance.y, stance.z, face.getOpposite().toYRot(), 0);
+        player.setShiftKeyDown(crouching);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(clicked).relative(face, 0.5), face, clicked, false);
+        try {
+            player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hit);
+        } catch (RuntimeException thrown) {
+            // As in place: a click that dies leaves the level collecting block snapshots.
+            level.captureBlockSnapshots = false;
+            level.capturedBlockSnapshots.clear();
+            throw new GameTestAssertException("a click with " + stack.getItem() + " on " + on + " threw " + thrown);
         }
     }
 
