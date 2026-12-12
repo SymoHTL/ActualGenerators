@@ -133,8 +133,23 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      neighbour gets the same FE. What is lost is what the generator could have made while
      everything downstream was full, which is a surplus nobody could take. Waking it sooner
      would need a listener on another mod's buffer.
-   - Open: no balance row counts the ITEMS or FLUID a machine hands on by its own pass (the
-     energy reading exists since 2026-12-08; CLAUDE.md lists the gap as a HAZARD).
+   - Open, a call for Symo: an item input hatch that pulls from ONE store holding two
+     ingredients (a drawer controller or a chest with iron dust and calcite blend beside the
+     Electric or Crude Blast Furnace's hatch) fills its slots with whichever item the store
+     lists first; once every slot holds dust the blend never gets in, the lot never starts and
+     nothing is used up again. A plain hatch (4 × 64) beside a chest with 256 dust before the
+     blend did that before 2026-12-12; since the pass asks a deep slot again (`Movers`,
+     `OwnPassTests`) a drawer of dust fills even a netherite hatch in one pass. A hatch per
+     ingredient, each fed from its own store, never stalls (the own-pass readings run that way).
+     Options: (a) leave it, the guide and the hatch tooltip say one ingredient a store;
+     (b) a hatch's own pull never fills its last empty slot with an item it already holds;
+     (c) slots a player locks to an item in the hatch's window.
+   - Fixed 2026-12-12, not yet seen in a client: a machine face or a hatch pulling out of a
+     store whose slot hands out a stack a call (a drawer, a stack-upgraded chest, most of the
+     pack's storage) got 64 items a pass from it, so the largest Electric Blast Furnace ran
+     lots of 44 where it takes 1,575 and the largest Refinery 69 of 2,025. The pass now asks a
+     slot again while the other side takes all it gave (`machine/Movers`, gate `OwnPassTests`,
+     which also reads what every machine hands on by its own pass and its lot).
    - The review before the freeze (his "6 yes but we need to review everything before that"):
      four read-only reviewers on 2026-12-12, about thirty findings. Fixed the same day, each with
      its test seen red, not yet seen in a client: fluids that had nowhere to go, the crusher's
@@ -228,6 +243,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
     spark profile shows less of `LinkTransfer` than before.
   - The numbers in every window read 1,000 FE and 1.5, also on a Windows whose region format is
     German (Java takes its locale from there, not from the game's language).
+- The own pass out of a drawer (2026-12-12, `knowledge/machine-framework.md`), in the pack world:
+  an Electric Blast Furnace at its largest, fitted, a netherite item input hatch with IN on
+  beside a Functional Storage or Storage Drawers drawer of iron dust, a second beside a drawer
+  of calcite blend, the output hatch with OUT on beside a chest: Jade or the window shows lots
+  of 1,575 (not a few dozen), and the drawers go down by thousands a minute. A Resonance Crusher
+  with its bottom face pulling from a drawer of ore: it never stops for want of ore.
   - An Enchantment Combustor with four speed upgrades, a Sharpness V book half burnt: take the
     upgrades out. The arrow stays at half and then crawls; put them back and it runs again from
     where it was. The same on a Resonance Crusher, a Photovore's graze bar and an Electric Blast

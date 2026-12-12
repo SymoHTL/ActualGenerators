@@ -37,7 +37,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   "tesla_array_storm fitted makes 10,240,000 FE/t and only 737,195 FE/t of it arrived by its
   own push (under 90 %): the transfer pass or the buffer has become the cap". Every other row
   read 100 % (the photovore 106 %: it is paid in meals). The storm figure had stood in the
-  ladder below for three months as arithmetic.
+  ladder below for three months as arithmetic. The same reading for ITEMS and FLUIDS is
+  `OwnPassTests` (the `own` rows), written up in `machine-framework.md`.
   **The meter refuses a reading that sat on the buffer's edge** (`Meter.clipped()`, also the
   first thing a bench station's `underItsRating` asks): a tick that ended with the buffer at
   its ceiling, or on its floor for a machine that spends, measured the buffer. The half-full

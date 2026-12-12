@@ -182,7 +182,10 @@ saved again the same), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShift
 onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
 moves on by no more than a tick at its new speed when they go in or come out, and a burn
-fitted then bare is paid each share at its own rate), `ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
+fitted then bare is paid each share at its own rate), `OwnPassTests` (every machine that moves
+items or fluids, found by a walk over the registry, fed out of a drawer that hands out a stack a
+call and emptied by nothing but its own pass, works nine ticks in ten and a multiblock runs nine
+tenths of its batch), `ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
 every detail tile worn about as often as its share, no coil glowing alone along any course, a
 tray's details on its lowest course only), `ChemicalPlantTests` (every position of every stop
 of both plants takes its block and refuses the wrong one, every recipe through the hatches
@@ -537,15 +540,18 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   add slots for throughput), and nothing oversized leaves through the world or a hand
   (`MachineBlockEntity.spill`, `MachineMenu.MachineSlot`). Auto-transfer runs in bulk on an
   interval that must never become the real cap: energy as ONE capability call per tick covered,
+  a source slot asked again while the other side takes all it gave (`Movers`; most handlers hand
+  out a stack a call, and a drawer fed the largest Electric Blast Furnace lots of 44 of 1,575),
   an item pass brought forward when a slot can no longer cover one more batch, the whole pass
   brought forward when the buffer cannot take (or give) another tick like the last
   (`hurryTransferIfBufferIsTight`); neighbour lookups through `BlockCapabilityCache` — gate
   for energy: the `push` / `pull` reading of every per-tick `EnergyBalanceTests` row (a Tesla
   Array in a storm delivered 7 % of what it made, `knowledge/energy-and-balance.md`), and for
   the hurry itself the tight half of the `edge` reading (no buffer the config ships with is
-  tight any more, so the push reading alone stays green with the hurry gone). HAZARD:
-  the same reading for items and fluids does not exist; a balance row that counts what
-  reaches a chest beside the machine would be it.
+  tight any more, so the push reading alone stays green with the hurry gone); for items and
+  fluids `OwnPassTests` (every machine that moves them, found by a walk over the registry, fed
+  out of a drawer and emptied into a store by nothing but its own pass: it works nine ticks in
+  ten, and a multiblock runs nine tenths of its batch; `knowledge/machine-framework.md`).
 - **A machine that stopped on a full buffer wakes when room is made in it**, whoever made
   it (its own pass, a hatch, a pad, another mod's cable): `MachineEnergyStorage.lower` on
   the edge from full to not full, `MachineBlockEntity.onBufferHasRoom`. Never a poll, never

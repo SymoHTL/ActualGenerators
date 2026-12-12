@@ -1,6 +1,6 @@
 ---
 name: machine-framework
-description: "The chassis every machine shares: sides and auto flags, upgrades and tiers, one operation a tick, slot sizing and spills, bulk auto-transfer, and what shipped wrong on the way"
+description: "The chassis every machine shares: sides and auto flags, upgrades and tiers, one operation a tick, slot sizing and spills, bulk auto-transfer (a source slot asked again while the other side takes all it gave), the own-pass reading of what a machine hands on (OwnPassTests), and what shipped wrong on the way"
 metadata:
   type: project
 ---
@@ -100,3 +100,35 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `< maxBatch()`. A machine batching a stack a tick therefore gets a pass a tick (it has to);
     an unupgraded one keeps to the interval. Item and energy neighbour lookups both go through
     `BlockCapabilityCache`, so a per-tick pass stays cheap.
+  - **A source slot is asked again while the other side took all it gave** (`machine/Movers`,
+    2026-12-12, the same rule the pads have had since 2026-12-08). Most handlers hand out a
+    stack a call (`ItemStackHandler`, a drawer, a stack-upgraded chest), so one ask a slot a
+    pass took 64 items a pass out of a drawer. A face machine hid it: its slot hurry asks for a
+    pass every tick, and 64 a tick feeds even the fitted crusher's 54. A hatch has no slot
+    hurry, and out of a drawer the largest Electric Blast Furnace ran lots of 44 where it takes
+    1,575, the largest Refinery 69 of 2,025. `ASKS_PER_SLOT` (256) bounds a pass for an item
+    that stacks to one; one side of every call is ours and finite, so the loop ends without it
+    too. Cost: one more simulated extract a slot a pass for a chest; for a drawer, one ask per
+    stack the other side had room for.
+  - **What a machine hands on by its own pass is read like its energy** (`gametest/OwnPassTests`,
+    the item and fluid half of the `push` / `pull` reading in `energy-and-balance.md`): every
+    machine that moves items or fluids, fitted, fed out of ONE deep slot that hands out a stack
+    a call and emptied into a store that never fills, nothing but its own faces or its hatches'
+    own pass moving anything, the buffer held at half. Red under nine worked ticks in ten, for a
+    multiblock under nine tenths of `maxBatch()` as its average lot, and for a store that gave
+    or got nothing. `everyMachineThatMovesThingsHasAnOwnPassTest` walks the registry: a machine
+    with an item face, or a controller that takes an item or fluid hatch, needs
+    `<id>RunsOnItsOwnPass`; the Tesla Array is the one exemption (its only such door is the
+    seeding water, once a cooldown), and the walker is red when it gains another. The rows are
+    `[balance] <id> own` in the table. The reading's own trap: the tick a lot is delivered has
+    worked and holds no lot, and averaged in it read every full lot as 92 % (19 lots of exactly
+    1,125 Polymer read "1,035 of 1,125"); the lot is averaged over the ticks one runs.
+    Seen red on 2026-12-12 with the old one-ask mover: "electric_blast_furnace fitted ran lots of
+    44 on average where it takes 1575, fed by nothing but its hatches' own pull (under 90 %)",
+    and the Refinery's 69 of 2,025. Mutations the same day, each red with its own message:
+    `requestAutoIo()` out of `hurryTransferIfSlotsAreTight` ("resonance_crusher fitted worked
+    on 160 of 200 ticks"); the hatch's item and fluid pull off (all five controllers, "the
+    store past the hatch ... gave nothing by the hatch's own pass"); the push off at the faces
+    and in the hatches (ten readings, "handed nothing" / "got nothing", the dynamo 0 of 100);
+    a reading renamed (the walker: "impact_dynamo moves items and has no own-pass test"). With
+    the push dead at every face and hatch, nothing else among the 393 tests went red.

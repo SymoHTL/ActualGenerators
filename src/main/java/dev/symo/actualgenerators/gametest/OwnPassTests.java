@@ -1,0 +1,524 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.generator.HeatPockets;
+import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.SideConfig;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+
+/**
+ * What a machine eats and makes moves by its OWN pass, at the rate it works: fed by nothing but
+ * its own pull out of a store beside it and emptied by nothing but its own push into another,
+ * a fitted machine must have worked on nine ticks in ten ({@link PipeBenchmark#HELD}).
+ *
+ * <p>The energy half of this is the {@code push} / {@code pull} reading of every balance row
+ * ({@code EnergyBalanceTests}); until 2026-12-12 nothing read the same for items and fluids, and
+ * {@code MachineBlockEntity.hurryTransferIfSlotsAreTight} had no test at all. A fitted Resonance
+ * Crusher eats 54 ore a tick out of slots that hold eight ticks of it: a pass every tenth tick
+ * alone would leave it waiting two ticks in ten.
+ *
+ * <p>The stores are the stand-ins of {@link ForeignInventories}, deep enough that they never run
+ * dry or fill. A source is ONE deep slot that hands out a stack a call, as a drawer or a
+ * stack-upgraded chest does: the shape that asks the most of a pass. The buffer is held at half
+ * every tick, so neither power nor room for it is ever what stops a machine here, and nothing
+ * wakes a machine but its own pass. A multiblock moves through its hatches, each set to go out
+ * by itself ({@link HatchBlockEntity#setAuto}), and its reading counts the LOT as well: a
+ * furnace that works every tick on a quarter of its batch is a quarter of a furnace.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class OwnPassTests {
+    private static final String PLATFORM = "platform";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final String TOWER = "tower";
+    private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
+    private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    private static final String SUFFIX = "RunsOnItsOwnPass";
+    /** Long enough to form a structure and fill the slots for the first time. */
+    private static final int SETTLE = 40;
+    private static final int WINDOW = 200;
+    /** Of every item in every slot of a source: more than any reading here takes. */
+    private static final long DEEP = 1_000_000_000L;
+    private static final int TANK = 2_000_000_000;
+
+    private OwnPassTests() {
+    }
+
+    /**
+     * Every machine of ours that moves items, or a multiblock with an item or fluid hatch, has
+     * its test in this class, named {@code <its id in camel case>RunsOnItsOwnPass}. A hatch is a
+     * door, read in its controller's test. The Tesla Array is the one exemption: its only such
+     * door is the fluid input that takes a seeding's water, once a cooldown, not a stream.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyMachineThatMovesThingsHasAnOwnPassTest(GameTestHelper helper) {
+        List<String> tests = new ArrayList<>();
+        for (Method method : OwnPassTests.class.getDeclaredMethods()) {
+            if (method.isAnnotationPresent(GameTest.class)) {
+                tests.add(method.getName());
+            }
+        }
+        int found = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof MachineBlock)) {
+                continue;
+            }
+            helper.setBlock(MACHINE, entry.get());
+            BlockEntity entity = helper.getBlockEntity(MACHINE);
+            String doors = doors(entity);
+            helper.setBlock(MACHINE, Blocks.AIR);
+            if (doors.isEmpty()) {
+                continue;
+            }
+            if (entity instanceof TeslaArrayBlockEntity) {
+                if (!doors.equals("fluid in")) {
+                    throw new GameTestAssertException(entry.getId() + " is exempt for its seeding water alone and now has "
+                            + doors + ": give it a test in OwnPassTests");
+                }
+                continue;
+            }
+            found++;
+            String name = MachineFrameworkTests.camel(entry.getId().getPath()) + SUFFIX;
+            if (!tests.contains(name)) {
+                throw new GameTestAssertException(entry.getId() + " moves " + doors + " and has no own-pass test: add "
+                        + name + " to OwnPassTests");
+            }
+        }
+        helper.assertTrue(found >= 11, "the walk found the machines that move items or fluids: " + found);
+        helper.succeed();
+    }
+
+    /** What a machine moves by its own pass, in words; empty for one that moves no items or fluids. */
+    private static String doors(BlockEntity entity) {
+        if (entity instanceof HatchBlockEntity || !(entity instanceof MachineBlockEntity machine)) {
+            return "";
+        }
+        if (machine instanceof MultiblockControllerBlockEntity controller) {
+            List<String> doors = new ArrayList<>();
+            for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.FLUID)) {
+                for (HatchDirection direction : HatchDirection.values()) {
+                    if (controller.acceptsHatch(kind, direction)) {
+                        doors.add(kind.name().toLowerCase(Locale.ROOT) + " "
+                                + (direction == HatchDirection.INPUT ? "in" : "out"));
+                    }
+                }
+            }
+            return String.join(", ", doors);
+        }
+        return machine.itemsForSide(null) != null ? "items" : "";
+    }
+
+    // ------------------------------------------------------------------ machines with faces
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void resonanceCrusherRunsOnItsOwnPass(GameTestHelper helper) {
+        faceMachine(helper, "resonance_crusher", EnergyBalanceTests.resonanceCrusher(helper, MACHINE),
+                new ItemStack(Items.IRON_ORE));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void corrosionCellRunsOnItsOwnPass(GameTestHelper helper) {
+        faceMachine(helper, "corrosion_cell", EnergyBalanceTests.corrosionCell(helper, MACHINE),
+                new ItemStack(Items.COPPER_BLOCK));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void enchantmentCombustorRunsOnItsOwnPass(GameTestHelper helper) {
+        faceMachine(helper, "enchantment_combustor", EnergyBalanceTests.enchantmentCombustor(helper, MACHINE),
+                EnergyBalanceTests.book(helper, Enchantments.SHARPNESS, 5));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void crystalChargerRunsOnItsOwnPass(GameTestHelper helper) {
+        faceMachine(helper, "crystal_charger", EnergyBalanceTests.crystalCharger(helper, MACHINE),
+                new ItemStack(ModItems.FLUX_CRYSTAL.get()));
+    }
+
+    /**
+     * Fitted, a store under it giving {@code input} and an empty one over it, the bottom face
+     * set to take items and the top to give them, both auto flags on: nothing else feeds it.
+     */
+    private static void faceMachine(GameTestHelper helper, String name, EnergyBalanceTests.Rig rig, ItemStack input) {
+        ForeignInventories.DeepSlots[] stores = new ForeignInventories.DeepSlots[2];
+        long[] stocked = new long[1];
+        Busy busy = new Busy();
+        helper.startSequence()
+                .thenExecute(rig.surround())
+                .thenExecute(() -> {
+                    stores[0] = ForeignInventories.install(helper, MACHINE.below(), source(input));
+                    stores[1] = ForeignInventories.install(helper, MACHINE.above(), sink());
+                    stocked[0] = stores[0].total();
+                    EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+                    MachineBlockEntity machine = rig.machine().get();
+                    SideConfig sides = machine.sideConfig();
+                    sides.setAll(TransferKind.ITEM, IoMode.DISABLED);
+                    sides.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.INPUT);
+                    sides.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.OUTPUT);
+                    sides.setAuto(TransferKind.ITEM, false, true);
+                    sides.setAuto(TransferKind.ITEM, true, true);
+                    machine.invalidateCapabilitiesOnSideChange();
+                })
+                .thenExecuteFor(SETTLE, () -> hold(rig.machine().get()))
+                .thenExecute(() -> EnergyBalanceTests.prime(rig.machine().get()))
+                .thenExecuteFor(WINDOW, () -> {
+                    hold(rig.machine().get());
+                    busy.tick(rig.machine().get());
+                })
+                .thenExecute(() -> {
+                    long drawn = stocked[0] - stores[0].total();
+                    long handed = stores[1].total();
+                    verdict(helper, name, busy, String.format(Locale.ROOT,
+                            "fitted, %,d drawn from the store below and %,d handed to the store above in %d ticks",
+                            drawn, handed, SETTLE + 1 + WINDOW), drawn, handed, "items");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The dynamo is paid by landings, not by a clock, so its reading is what it caught: every
+     * block that landed on it left by its own push into the store below, none was refused for a
+     * full slot, and none was left lying on the lid.
+     */
+    @GameTest(template = TOWER, timeoutTicks = 500)
+    public static void impactDynamoRunsOnItsOwnPass(GameTestHelper helper) {
+        BlockPos dropFrom = MACHINE.above(11);
+        // More than a slot holds: without its own push the dynamo refuses the rest and they land.
+        int drops = 100;
+        ForeignInventories.DeepSlots[] below = new ForeignInventories.DeepSlots[1];
+        int[] dropped = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    below[0] = ForeignInventories.install(helper, MACHINE.below(), sink());
+                    helper.setBlock(MACHINE, ModBlocks.IMPACT_DYNAMO.get());
+                    ImpactDynamoBlockEntity dynamo = EnergyBalanceTests.at(helper, MACHINE, ImpactDynamoBlockEntity.class);
+                    dynamo.sideConfig().setAuto(TransferKind.ITEM, true, true);
+                    dynamo.invalidateCapabilitiesOnSideChange();
+                })
+                .thenExecuteFor(drops * 2, () -> {
+                    EnergyBalanceTests.at(helper, MACHINE, ImpactDynamoBlockEntity.class).energyStorage().setEnergy(0);
+                    if (helper.getLevel().getGameTime() % 2 == 0 && dropped[0] < drops
+                            && helper.getBlockState(dropFrom).isAir()) {
+                        helper.setBlock(dropFrom, Blocks.SAND);
+                        dropped[0]++;
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    long handed = below[0].total();
+                    ActualGenerators.LOGGER.info(String.format(Locale.ROOT,
+                            "[balance] %-22s %-4s %d blocks dropped, %d handed to the store below by its own push",
+                            "impact_dynamo", "own", dropped[0], handed));
+                    helper.assertTrue(dropped[0] > drops / 2, "the rig: only " + dropped[0] + " blocks were dropped");
+                    helper.assertBlockPresent(Blocks.AIR, MACHINE.above());
+                    helper.assertValueEqual(handed, (long) dropped[0], "impact_dynamo: every block that landed should "
+                            + "have left by its own push into the store below (MachineBlockEntity.autoIoItems)");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ multiblocks
+
+    /**
+     * The largest box on constantan, fitted: iron dust from one store into its own input hatch
+     * and calcite blend from another into a second, the steel out of the output hatch.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 900)
+    public static void electricBlastFurnaceRunsOnItsOwnPass(GameTestHelper helper) {
+        int stop = ElectricBlastFurnaceBlockEntity.MAX_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop,
+                ModBlocks.CONSTANTAN_HEATING_COIL.get());
+        BlockPos dust = MultiblockRigs.furnaceInlet(CORNER, stop);
+        BlockPos blend = dust.north(2);
+        BlockPos outlet = MultiblockRigs.furnaceOutlet(CORNER, stop);
+        Supplier<ElectricBlastFurnaceBlockEntity> furnace = () -> (ElectricBlastFurnaceBlockEntity) rig.machine().get();
+        multiblock(helper, "electric_blast_furnace", rig.machine(),
+                () -> {
+                    rig.place().run();
+                    helper.setBlock(blend, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                },
+                List.of(new Door(dust, dust.west(), source(new ItemStack(ModItems.IRON_DUST.get()))),
+                        new Door(blend, blend.west(), source(new ItemStack(ModItems.CALCITE_BLEND.get()))),
+                        new Door(outlet, outlet.east(), sink())),
+                () -> furnace.get().lot(), () -> furnace.get().maxBatch(), WINDOW);
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void refineryRunsOnItsOwnPass(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REFINING;
+        int stop = ChemicalPlantBlockEntity.MAX_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
+        multiblock(helper, "refinery", rig.machine(), rig.place(),
+                List.of(new Door(hatches.itemIn(), hatches.itemIn().west(), source(new ItemStack(Items.SUGAR))),
+                        new Door(hatches.fluidIn(), hatches.fluidIn().west(), tank(Fluids.WATER)),
+                        new Door(hatches.fluidOut(), hatches.fluidOut().east(), drain())),
+                () -> plant.get().lot(), () -> plant.get().maxBatch(), WINDOW);
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void chemicalReactorRunsOnItsOwnPass(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REACTING;
+        int stop = ChemicalPlantBlockEntity.MAX_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
+        multiblock(helper, "chemical_reactor", rig.machine(), rig.place(),
+                List.of(new Door(hatches.fluidIn(), hatches.fluidIn().west(), tank(ModFluids.ETHYLENE.source().get())),
+                        new Door(hatches.itemOut(), hatches.itemOut().east(), sink())),
+                () -> plant.get().lot(), () -> plant.get().maxBatch(), WINDOW);
+    }
+
+    /**
+     * The tall box, coal, iron dust and blend each from a store of its own into a hatch of its
+     * own, the steel out of a fourth. An operation is 300 ticks there, so the window is longer.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 900)
+    public static void crudeBlastFurnaceRunsOnItsOwnPass(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
+        BlockPos coal = CORNER.offset(0, 1, 1);
+        BlockPos dust = CORNER.offset(1, 1, 2);
+        BlockPos blend = CORNER.offset(1, 3, 1);
+        BlockPos outlet = CORNER.offset(2, 1, 1);
+        multiblock(helper, "crude_blast_furnace",
+                () -> EnergyBalanceTests.at(helper, controller, MachineBlockEntity.class),
+                () -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(),
+                            ModBlocks.REFRACTORY_BRICKS.get(), 3, 4, 3, pos -> true);
+                    for (BlockPos inlet : List.of(coal, dust, blend)) {
+                        helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    }
+                    helper.setBlock(outlet, ModBlocks.ITEM_OUTPUT_HATCH.get());
+                },
+                List.of(new Door(coal, coal.west(), source(new ItemStack(Items.COAL))),
+                        new Door(dust, dust.south(), source(new ItemStack(ModItems.IRON_DUST.get()))),
+                        new Door(blend, blend.above(), source(new ItemStack(ModItems.CALCITE_BLEND.get()))),
+                        new Door(outlet, outlet.east(), sink())),
+                null, null, 400);
+    }
+
+    /** Stone from a store into its item input hatch; it makes power, so nothing comes back out. */
+    @GameTest(template = ARENA, timeoutTicks = 900)
+    public static void annihilationFurnaceRunsOnItsOwnPass(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
+        BlockPos inlet = CORNER.offset(0, 4, 1);
+        multiblock(helper, "annihilation_furnace",
+                () -> EnergyBalanceTests.at(helper, controller, MachineBlockEntity.class),
+                () -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
+                },
+                List.of(new Door(inlet, inlet.west(), source(new ItemStack(Items.STONE)))),
+                null, null, WINDOW);
+    }
+
+    /**
+     * Its brine is a by-product, a millibucket a configured hundred thousand FE, and what the
+     * hatches cannot hold is lost by design; what the reading asks is that the output hatch hands
+     * it on by its own push as it comes.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 900)
+    public static void geothermalTapRunsOnItsOwnPass(GameTestHelper helper) {
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
+        BlockPos door = MultiblockRigs.capCentre(CORNER, 5, 5).east();
+        multiblock(helper, "geothermal_tap",
+                () -> EnergyBalanceTests.at(helper, tap, MachineBlockEntity.class),
+                () -> {
+                    HeatPockets.get(helper.getLevel()).set(new ChunkPos(helper.absolutePos(tap)),
+                            EnergyBalanceTests.POCKET, EnergyBalanceTests.POCKET, helper.getLevel().getGameTime());
+                    MultiblockRigs.buildTap(helper, CORNER, 5, 5, pos -> !pos.equals(door));
+                    helper.setBlock(door, ModBlocks.FLUID_OUTPUT_HATCH.get());
+                },
+                List.of(new Door(door, door.east(), drain())),
+                null, null, 400);
+    }
+
+    /** A hatch, the block past its open face and the store that stands there. */
+    private record Door(BlockPos hatch, BlockPos past, Object store) {
+        long held() {
+            return switch (store) {
+                case ForeignInventories.DeepSlots slots -> slots.total();
+                case ForeignInventories.Tanks tanks -> tanks.total();
+                default -> throw new IllegalStateException("no store " + store);
+            };
+        }
+
+        boolean gives() {
+            return store instanceof ForeignInventories.DeepSlots slots ? slots.givesOnly : ((ForeignInventories.Tanks) store).total() > 0;
+        }
+    }
+
+    /**
+     * The fitted multiblock with every door's store standing past it and every door set to go
+     * out by itself; the lot it runs, where it has one, is written beside the reading.
+     */
+    private static void multiblock(GameTestHelper helper, String name, Supplier<? extends MachineBlockEntity> machine,
+                                   Runnable build, List<Door> doors, IntSupplier lot, IntSupplier maxBatch, int window) {
+        long[] stocked = new long[doors.size()];
+        boolean[] source = new boolean[doors.size()];
+        long[] lots = new long[2];
+        Busy busy = new Busy();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (int i = 0; i < doors.size(); i++) {
+                        Door door = doors.get(i);
+                        ForeignInventories.install(helper, door.past(), door.store());
+                        stocked[i] = door.held();
+                        source[i] = door.gives();
+                    }
+                    EnergyBalanceTests.start(machine, build, true);
+                    for (Door door : doors) {
+                        EnergyBalanceTests.at(helper, door.hatch(), HatchBlockEntity.class).setAuto(true);
+                    }
+                })
+                .thenExecuteFor(SETTLE, () -> hold(machine.get()))
+                .thenExecute(() -> {
+                    helper.assertTrue(((MultiblockControllerBlockEntity) machine.get()).structure() != null,
+                            "the rig: " + name + " did not form");
+                    EnergyBalanceTests.prime(machine.get());
+                })
+                .thenExecuteFor(window, () -> {
+                    hold(machine.get());
+                    busy.tick(machine.get());
+                    // Over the ticks a lot runs: the tick that delivers one has worked and holds none,
+                    // and counted as a lot of nought it read every full lot as 92 %.
+                    int running = lot == null ? 0 : lot.getAsInt();
+                    if (running > 0) {
+                        lots[0] += running;
+                        lots[1]++;
+                    }
+                })
+                .thenExecute(() -> {
+                    long drawn = 0;
+                    long handed = 0;
+                    List<String> moved = new ArrayList<>();
+                    for (int i = 0; i < doors.size(); i++) {
+                        long change = doors.get(i).held() - stocked[i];
+                        moved.add((source[i] ? "drew " + -change : "got " + change) + " past "
+                                + EnergyBalanceTests.at(helper, doors.get(i).hatch(), HatchBlockEntity.class)
+                                .getBlockState().getBlock().getName().getString());
+                        helper.assertTrue(source[i] ? change < 0 : change > 0, String.format(Locale.ROOT,
+                                "%s: the store past the hatch at %s %s by the hatch's own pass", name,
+                                doors.get(i).hatch(), source[i] ? "gave nothing" : "got nothing"));
+                        if (source[i]) {
+                            drawn -= change;
+                        } else {
+                            handed += change;
+                        }
+                    }
+                    double average = lots[1] == 0 ? 0 : lots[0] / (double) lots[1];
+                    String lotNote = lot == null ? "" : String.format(Locale.ROOT,
+                            ", lots of %.0f on average of %d", average, maxBatch.getAsInt());
+                    verdict(helper, name, busy, "fitted, largest, " + String.join(", ", moved) + " in "
+                            + (SETTLE + 1 + window) + " ticks" + lotNote, drawn, handed, "");
+                    if (lot != null) {
+                        helper.assertTrue(average >= PipeBenchmark.HELD * maxBatch.getAsInt(), String.format(Locale.ROOT,
+                                "%s fitted ran lots of %.0f on average where it takes %d, fed by nothing but its "
+                                        + "hatches' own pull (under %.0f %%): the pass has become the cap "
+                                        + "(Movers.pullItems, HatchBlockEntity.autoTransfer)",
+                                name, average, maxBatch.getAsInt(), PipeBenchmark.HELD * 100));
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void verdict(GameTestHelper helper, String name, Busy busy, String text,
+                                long drawn, long handed, String what) {
+        int interval = Math.max(1, ServerConfig.autoIoIntervalTicks());
+        ActualGenerators.LOGGER.info(String.format(Locale.ROOT,
+                "[balance] %-22s %-4s busy %3d%%   %s, a pass every %d ticks", name, "own",
+                busy.percent(), text, interval));
+        if (!what.isEmpty()) {
+            helper.assertTrue(drawn > 0, name + " drew nothing from the store below it by its own pull");
+            helper.assertTrue(handed > 0, name + " handed nothing to the store above it by its own push");
+        }
+        helper.assertTrue(busy.worked >= PipeBenchmark.HELD * busy.ticks, String.format(Locale.ROOT,
+                "%s fitted worked on %d of %d ticks fed and emptied by nothing but its own pass (under %.0f %%): "
+                        + "the pass has become the cap (MachineBlockEntity.hurryTransferIfSlotsAreTight, "
+                        + "HatchBlockEntity.autoTransfer)",
+                name, busy.worked, busy.ticks, PipeBenchmark.HELD * 100));
+    }
+
+    /** Half full, every tick: neither power nor room for it is what a reading here waits on. */
+    private static void hold(MachineBlockEntity machine) {
+        machine.energyStorage().setEnergy(machine.energyStorage().capacity() / 2);
+    }
+
+    /** A drawer: one slot, deeper than any reading takes, a stack a call. */
+    private static ForeignInventories.DeepSlots source(ItemStack item) {
+        ForeignInventories.DeepSlots store = new ForeignInventories.DeepSlots(1, Long.MAX_VALUE / 4, true);
+        store.with(0, item, DEEP);
+        store.givesOnly = true;
+        return store;
+    }
+
+    private static ForeignInventories.DeepSlots sink() {
+        return new ForeignInventories.DeepSlots(27, Long.MAX_VALUE / 4, false);
+    }
+
+    private static ForeignInventories.Tanks tank(Fluid fluid) {
+        return new ForeignInventories.Tanks(TANK, new FluidStack(fluid, TANK));
+    }
+
+    private static ForeignInventories.Tanks drain() {
+        return new ForeignInventories.Tanks(TANK, FluidStack.EMPTY, FluidStack.EMPTY, FluidStack.EMPTY);
+    }
+
+    /** Ticks read and ticks the machine said it worked on. */
+    private static final class Busy {
+        int ticks;
+        int worked;
+
+        void tick(MachineBlockEntity machine) {
+            ticks++;
+            if (machine.isWorking()) {
+                worked++;
+            }
+        }
+
+        int percent() {
+            return ticks == 0 ? 0 : 100 * worked / ticks;
+        }
+    }
+}
