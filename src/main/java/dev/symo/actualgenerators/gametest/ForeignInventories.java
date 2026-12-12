@@ -69,6 +69,18 @@ public final class ForeignInventories {
     }
 
     /**
+     * Puts another handler behind the stand-in the way a block that changes its state does it
+     * without telling the capability system: a block update to its neighbours and no
+     * {@code invalidateCapabilities}. Dank Storage's dock is one (a dank put in or taken out).
+     */
+    static <T> T swapQuietly(GameTestHelper helper, BlockPos pos, T handler) {
+        BlockPos absolute = helper.absolutePos(pos);
+        INSTALLED.put(GlobalPos.of(helper.getLevel().dimension(), absolute), handler);
+        helper.getLevel().updateNeighborsAt(absolute, STAND_IN);
+        return handler;
+    }
+
+    /**
      * Slots that hold far more than a stack, as a drawer, a bin or a stack-upgraded chest does.
      * With {@code stackAtATime} an extract call gives one stack at most, the vanilla-shaped kind
      * ({@code ItemStackHandler}, and our own machine slots); without it a call gives whatever was

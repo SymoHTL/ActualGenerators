@@ -28,8 +28,8 @@ import java.util.function.Consumer;
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class PhotovoreTests {
-    private static final String TOWER = "tower";
-    private static final BlockPos PHOTOVORE = new BlockPos(2, 1, 2);
+    static final String TOWER = "tower";
+    static final BlockPos PHOTOVORE = new BlockPos(2, 1, 2);
 
     /** Matches the config default. */
     private static final int FE_PER_LIGHT = 600;

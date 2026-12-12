@@ -1,6 +1,6 @@
 ---
 name: pack-compat-run
-description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it), how to read the [compat] table, the six things another mod's block needs before a test can talk to it, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
+description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it, FTB Chunks claims, a dank in its dock), how to read the [compat] table, what another mod's block needs before a test can talk to it, the Dank dock that changes its inventory without telling the capability system, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
 metadata:
   type: project
 ---
@@ -21,11 +21,18 @@ is `run/gametest-compat`; `./gradlew runClient -Pcompat` is a dev client with th
 fetched by registry id, placed by a player's click and spoken to through the capabilities a
 pad uses.
 
-In the run today: Sophisticated Storage, Functional Storage, Industrial Foregoing, AE2,
-Refined Storage, Mekanism, Create, Powah, Ender IO, Immersive Engineering, Modern
-Industrialization, RFTools Power, Pipez, Logistics Network (and the libraries they need).
-2026-12-12, at Infinity Legacy II's versions: 397 required tests green, the 350 of the plain
-run among those mods plus 47 of `CompatTests`.
+In the run today, from Modrinth (`compat_mods`): Sophisticated Storage, Functional Storage,
+Industrial Foregoing, AE2, Refined Storage, Mekanism, Create, Powah, Ender IO, Immersive
+Engineering, Modern Industrialization, RFTools Power, Pipez, Logistics Network. From
+CurseForge through cursemaven (`compat_curse_mods`, `curse.maven:<slug>-<project id>:<file
+id>`, since 2026-12-12), the pack's mods that are not on Modrinth and two that are: FTB Chunks
+(with FTB Library, FTB Teams and Architectury), Flux Networks, Dank Storage, ProjectE, LaserIO,
+Just Dire Things, Entangled (with SuperMartijn642's Core Lib and Config Lib) and Apothic
+Spawners (with Placebo). Every one of those jars was checked by sha1 against the jar in the
+pack's own instance; a file id that is not the pack's is a different mod for this run's
+purpose. The libraries the Modrinth mods need come with them.
+2026-12-12, at Infinity Legacy II's versions: 450 required tests green, the 394 of the plain
+run among those mods plus 52 of `CompatTests` and 4 of `FtbChunksClaimTests`.
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -38,7 +45,7 @@ turned up a picker bug of ours: with the four hundred tests' networks left behin
 test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
 buttons have their ids to themselves").
 
-## What the 47 tests do
+## What the 56 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -71,6 +78,20 @@ buttons have their ids to themselves").
   input (`wrench`, a standing click with the other mod's own wrench); an Immersive creative
   capacitor fills a receiver at the ultimate tier, `Integer.MAX_VALUE` asked and answered,
   with nothing in the sum overflowing.
+- FTB Chunks' claims (`FtbChunksClaimTests`, each in a batch of its own whose `@AfterBatch`
+  gives every claim back): a stranger's config card sets up no pad in the owner's claim and the
+  owner's does; a stranger's Photovore eats no light in the owner's claim and the owner's own
+  Photovore does; a stranger's Build lays nothing in a claim whose blocks everyone may use (so
+  the window opens) and the owner's lays the box. Broken on purpose 2026-12-12, each red with
+  its own message: the card's claim check answering yes (`ConfigCardItem.mayTouch`), the
+  Photovore asking `mayInteract` only, the build skipping the place event, and the Photovore's
+  stand-in made the game's own fake player instead of one with its placer's id (red for the
+  owner's Photovore and for `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`).
+- Stores of the pack's CurseForge mods there and back: a ProjectE alchemical chest; a dank in
+  its dock; an Entangled block bound to a barrel, the send landing in the barrel.
+- Apothic Spawners: the Spawner Siphon reads a spawner a player raised with a fermented
+  spider eye (more than vanilla's four a spawn) and is rated by it; a spawner a nether star
+  made run without a player near it spawns nothing while a siphon stands beside it.
 - The other movers' stations of the bench world do the matched job
   (`pipezDoesTheMatchedJobAtItsStation`, `logisticsNetworkDoesTheMatchedJobAtItsStation`):
   the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
@@ -104,6 +125,20 @@ is the first thing to read when a compat test turns red. What the rows said that
 - Industrial Foregoing 3.6.38, the 1.21 line, registers no black hole unit, tank or
   controller: the lang and the models ship, the blocks do not. Five of its machines are in the
   table instead (items, one or two tanks and a 10,000 FE buffer on every face); no rig of them.
+- Flux Networks' plug and point show 0 of 800,000 FE on every face with no network; its
+  storage and controller show nothing. No rig: a plug moves nothing until it is on a network
+  made in Flux's own window.
+- Dank Storage's dock shows 0 slots until a dank is in it, and a dank that was never opened
+  has no frequency and so no store: the rig opens it once (a right-click in the air), then
+  docks it with a plain click.
+- LaserIO's laser node shows its 25 card slots (8 each) on every face: a pad set to take from a
+  node takes its cards, as a hopper under it would. Its connector shows nothing.
+- ProjectE: the alchemical chest 104 slots, the condenser 91; collectors, relays and the dark
+  matter furnace show fewer slots to each side than to no side; the transmutation table shows
+  nothing.
+- Just Dire Things: the experience holder one tank of `Integer.MAX_VALUE`, the inventory
+  holder 41 slots, its generators 1,000,000 and 5,000,000 FE that only give.
+- An Entangled block shows nothing until it is bound, then what its bound block shows.
 - Depth: an oak drawer 2,048 a slot, a compacting drawer 41,472, an ultimate bin 262,144, an
   XP obelisk's tank `Integer.MAX_VALUE`; an AE2 or RS interface is nine slots and nine tanks.
 
@@ -124,9 +159,38 @@ Each of these was a red or crashed run:
   energy rig stands apart from the source (`APART`) or its charge is back before it is counted.
 - **The floor.** Helper-relative y 1 is the platform's floor layer and below it is air: a rig
   that pours anything closes the block underneath.
+- **A player of exactly `ServerPlayer`, logged into FTB Teams, for a claim.** Architectury,
+  which FTB Chunks asks, counts every subclass of `ServerPlayer` as a fake player, and the
+  pack's `fake_players: "check"` then judges the test player as a fake one. The FTB tests make
+  exact `ServerPlayer`s, give them a connection and log them into FTB Teams
+  (`TeamManagerImpl.playerLoggedIn`) before they claim or act.
+- **The other mod's own gesture first.** FTB Chunks cancels a stranger's crouch-click with a
+  hatch on a claimed wall at the right-click itself (a hatch is a block item), before our swap
+  runs; so the swap's claim check is tested through the events (`HatchTierTests`), not under
+  FTB. The config card's paste never reaches FTB at all: it is a payload
+  (`ApplyPadConfigPayload`), so `ConfigCardItem.mayTouch` is the only check it meets.
 
 `powah:reactor_starter` was in the table once and could not be placed by one click; it was
 taken out, the cause not looked into.
+
+## A block that changes its inventory without telling: the Dank dock
+
+The dock rig was red on its first two runs with 0 of 192 arrived, and the dank's frequency was
+fine. A dock hands out an empty store until a dank is in it and the dank's store once it is,
+and it says so only by changing its own block state (`setBlockAndUpdate`, its tier), never by
+`invalidateCapabilities`. NeoForge invalidates a position's capabilities when the block or
+its block entity changes, not when the state of the same block does; a pad's
+`BlockCapabilityCache` made before the dank went in kept the empty store for good. In a world
+that is a pad on a dock that never moves anything, with nothing to say why.
+
+Since 2026-12-12 a block update at the block behind a pad drops that face's caches
+(`LinkPortBlock.neighborChanged` → `LinkPortBlockEntity.blockBehindChanged`), and the next pass
+asks the block again. A block that changes its capability with no block update at all is
+still read as cached; nothing short of a poll would see it. The class test is
+`ForeignInventoryTests.aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`: a stand-in
+swaps its store with only a block update (`ForeignInventories.swapQuietly`), the send has to
+arrive in the new store, and once the stand-in offers nothing again nothing more may go into
+the old one. Seen red before the fix: "Expected ... 192, but was 0".
 
 ## A block that outlives its chunk: the Ender IO capacitor bank
 
@@ -202,11 +266,9 @@ nothing below 21.1.236 was run.
 
 ## NOT covered
 
-- Mods of Infinity Legacy II that are not in `compat_mods`: FTB Chunks, Flux Networks, Dank
-  Storage, ProjectE, LaserIO, Just Dire Things (not on Modrinth, where the run gets its jars;
-  the pack's CurseForge ids are in its `minecraftinstance.json`), DimStorage (not checked), and
-  Oritech, Super Factory Manager, Integrated Dynamics and Tunnels, Draconic Evolution,
-  Entangled, Apothic Spawners (on Modrinth, not added).
+- Mods of Infinity Legacy II not in the run: DimStorage (not checked), Oritech, Super Factory
+  Manager, Integrated Dynamics and Tunnels, Draconic Evolution, RFTools Storage, XNet.
+- Flux Networks, LaserIO and Just Dire Things: table rows only, no rig.
 - Industrial Foregoing's machines: table rows only.
 - The compat mods on the pack's NeoForge 21.1.236: the compat run is on 21.1.249; on .236 only
   the plain and the bare run were (the section above).

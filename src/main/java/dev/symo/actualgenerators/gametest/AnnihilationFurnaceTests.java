@@ -70,15 +70,15 @@ import java.util.function.Predicate;
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class AnnihilationFurnaceTests {
-    private static final String ARENA = "arena";
+    static final String ARENA = "arena";
 
     /** The box's near corner; the arena's floor is y=1 and the shell's bottom layer replaces it. */
-    private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    static final BlockPos CORNER = new BlockPos(1, 1, 1);
 
     /** The smallest furnace: one column of five over one floor block. */
-    private static final int WIDTH = 3;
-    private static final int HEIGHT = 7;
-    private static final int DEPTH = 3;
+    static final int WIDTH = 3;
+    static final int HEIGHT = 7;
+    static final int DEPTH = 3;
     private static final int TALL_BATCH = 5;
     /** The one floor block of a 3x7x3. */
     private static final BlockPos FLOOR = CORNER.offset(1, 1, 1);
@@ -601,7 +601,7 @@ public final class AnnihilationFurnaceTests {
         player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
     }
 
-    private static AnnihilationFurnaceBlockEntity furnace(GameTestHelper helper, BlockPos pos) {
+    static AnnihilationFurnaceBlockEntity furnace(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof AnnihilationFurnaceBlockEntity furnace) {
             return furnace;
         }
@@ -732,7 +732,7 @@ public final class AnnihilationFurnaceTests {
      * stands in the box's bottom layer, and a build skips what is in the way rather than breaking
      * it.
      */
-    private static void clearBox(GameTestHelper helper) {
+    static void clearBox(GameTestHelper helper) {
         for (int x = 0; x < WIDTH; x++) {
             for (int y = 0; y < HEIGHT; y++) {
                 for (int z = 0; z < DEPTH; z++) {

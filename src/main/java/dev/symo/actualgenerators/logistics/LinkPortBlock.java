@@ -325,6 +325,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
             port.setPowered(port.readPower(level));
+            port.blockBehindChanged(neighbourPos);
             // Something next door changed, which is exactly when a sleeping network is worth
             // waking: a hopper filled a chest, a machine finished, a lever moved.
             port.wakeNetworks();

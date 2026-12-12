@@ -12,16 +12,21 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 47 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 56 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
        Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
-       Power at Infinity Legacy II's versions since 2026-12-12; `knowledge/pack-compat-run.md`),
-       an AE2 pattern provider pushing into a pad among them (his question: "did you test with
-       ae2 pattern provider pushing into it?");
-     - Open: Infinity Legacy II's mods that are on CurseForge only (FTB Chunks, Flux Networks,
-       Dank Storage, ProjectE, LaserIO, Just Dire Things) are not in the run, nor Oritech,
-       Super Factory Manager, Integrated Dynamics, Draconic Evolution, Entangled; they are
-       met in his world first;
+       Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
+       CurseForge mods: FTB Chunks, Dank Storage, ProjectE, Entangled and Apothic Spawners in
+       rigs, Flux Networks, LaserIO and Just Dire Things in the table only;
+       `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
+       (his question: "did you test with ae2 pattern provider pushing into it?");
+     - found by that run 2026-12-12 and fixed, not yet seen in a client: a dank docked under a
+       pad that was already on the dock was never seen by the pad (the dock changes what it
+       hands out without telling NeoForge); a pad now asks again after a block update at its
+       block (`knowledge/pack-compat-run.md`, "the Dank dock");
+     - Open: Oritech, Super Factory Manager, Integrated Dynamics, Draconic Evolution,
+       DimStorage, RFTools Storage and XNet are not in the run; they are met in his world
+       first;
      - a pad on a host swapped for another block (his "3 make it drop"; the rule and the two
        calls made for him in `knowledge/pad-breaking-and-drops.md`);
      - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
@@ -34,20 +39,17 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      stack already in it never told the block, so after a reload the block had the items
      back; and a shift-click topped up slots that refuse the item, result slots among them
      (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
-   - NOT RUN against the pads: Flux Networks, FTB Chunks, Storage Drawers, LaserIO, Just Dire
-     Things (not on Modrinth, so a jar by hand), Industrial Foregoing, Modern Industrialization,
-     Oritech, Apothic Spawners; taking goods OUT of an AE2 or Refined Storage network through a
-     configured interface; a whole AE2 crafting job (CPU and request) through a provider on a
-     pad; other mods' pipes and cables on our machines' faces; Functional Storage 1.5.8 (the
-     run has 1.5.7).
-   - Open: FTB Chunks claims against the pads and the autobuild, in a client with the pack.
-     Read, not run (2026-12-12, his world's `config/ftbchunks-world.snbt`): `fake_players:
-     "check"` and `def_fake_player_ids: true`, so a fake player is let in where its UUID is.
-     The Photovore's stand-in carries its placer's UUID (`FakePlayerFactory.get` with the
-     placer's id), so it should eat inside its placer's own claim and nowhere else; a
-     Photovore with no placer (one placed before `KEY_PLACER` existed, or by a machine) is
-     `FakePlayerFactory.getMinecraft` and eats in no claim. The autobuild and the card's
-     flood ask as the real player, so a claim treats them as that player.
+   - NOT RUN against the pads: Flux Networks, LaserIO and Just Dire Things in a rig (table
+     rows only), Storage Drawers, Industrial Foregoing's machines, Oritech; taking goods OUT of
+     an AE2 or Refined Storage network through a configured interface; a whole AE2 crafting job
+     (CPU and request) through a provider on a pad; other mods' pipes and cables on our
+     machines' faces; Functional Storage 1.5.8 (the run has 1.5.7).
+   - FTB Chunks claims, run on the server among FTB Chunks 2026-12-12 with his world's
+     settings (`fake_players: "check"`, `def_fake_player_ids: true`), not yet seen in a
+     client: a stranger's config card, Photovore and Build change nothing in a claim and the
+     owner's do (`FtbChunksClaimTests`). A Photovore with no placer (one placed before
+     `KEY_PLACER` existed, or by a machine) is `FakePlayerFactory.getMinecraft` and eats in no
+     claim. A stranger's crouch-click hatch swap is refused by FTB itself at the click.
    - For the pack world, not ours to fix: with Ender IO 8.2.14-beta a capacitor bank on a
      chunk border can take the server down when its chunks unload (upstream
      Team-EnderIO/EnderIO#1512, open; `knowledge/pack-compat-run.md`). Banks off chunk
@@ -239,6 +241,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
     hologram over a standing structure, an eye switched on and something other than a hatch
     in hand: no hitch (read it off the session's spark profile against the last one).
   - A crouch-click with a hatch on another player's hatch inside their claim: nothing happens.
+  - A Dank Storage dock with a pad on it set to receive items, the dank opened once and then
+    put into the dock: a send from another pad lands in the dank; take the dank out and the
+    pad sends nothing more there (2026-12-12, the pad asks again on a block update).
   - A pad with Keep set on a big drawer or barrel wall: it still keeps the number, and the
     spark profile shows less of `LinkTransfer` than before.
   - The numbers in every window read 1,000 FE and 1.5, also on a Windows whose region format is

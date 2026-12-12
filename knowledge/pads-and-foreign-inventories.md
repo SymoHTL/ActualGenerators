@@ -64,7 +64,10 @@ gametests are enabled and answer only for an installed position), and a test tha
 conservation: what left the source is at the receiver, in the source or on the floor. The
 stand-ins today: `Pooled` (answers for its whole store on every slot), `DeepSlots` (a slot far
 deeper than a stack), `Tanks` (several tanks behind one face), `Battery` (an energy cell with
-its own rate in and out).
+its own rate in and out). `ForeignInventories.swapQuietly` puts another handler behind a
+stand-in with a block update and no `invalidateCapabilities`, the way Dank Storage's dock does
+when a dank goes in: the eighth defect, a pad that read such a block before kept what it read
+for good, found by the pack run on 2026-12-12 (`pack-compat-run.md`, "the Dank dock").
 
 The stand-ins are a model of other mods, not the mods. The run against the pack's real jars is
 the second half: `pack-compat-run.md`.

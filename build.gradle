@@ -24,6 +24,11 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
+    // The pack's mods that only CurseForge carries, for the compat run alone (compat_curse_mods)
+    maven {
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
 }
 
 base {
@@ -534,6 +539,11 @@ dependencies {
     // The pack's mods: never compiled against, and on no classpath without -Pcompat or -Pbench.
     if (compat || bench) {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
+    }
+    // The pack's CurseForge-only mods: the compat run and its client, never the bench, whose
+    // rows are compared run to run with the room as it was.
+    if (compat && !bench) {
+        project.compat_curse_mods.split(',').each { localRuntime "curse.maven:${it.trim()}" }
     }
 }
 

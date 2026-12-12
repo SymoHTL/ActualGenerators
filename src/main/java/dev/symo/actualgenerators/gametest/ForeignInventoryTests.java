@@ -556,6 +556,52 @@ public final class ForeignInventoryTests {
         helper.succeed();
     }
 
+    /**
+     * A block that hands out another inventory when its state changes and tells the world only by
+     * the block update that change sends, never by {@code invalidateCapabilities}: Dank Storage's
+     * dock hands out nothing until a dank is put in, and the dank's store once it is. A pad that
+     * read the block before keeps what it read for as long as nothing invalidates it, so a dank
+     * docked under a pad that was already there took nothing. A block update at the block behind
+     * a pad makes the pad ask again: the send arrives, and once the block offers nothing again,
+     * nothing more goes into the store it handed out before.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain(GameTestHelper helper) {
+        Container source = LinkPortTests.barrel(helper, SOURCE);
+        for (int slot = 0; slot < 3; slot++) {
+            source.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        behindAPad(helper, NEAR, new DeepSlots(0, 64, false));
+        DeepSlots dank = new DeepSlots(4, 1_000_000, false);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                            "the rig: nothing goes into a block that offers no slots");
+                    ForeignInventories.swapQuietly(helper, NEAR, dank);
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(dank.total(), 192L,
+                            "a pad asks again after a block update at its block: all of it is in the store the block offers now");
+                    source.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                    ForeignInventories.swapQuietly(helper, NEAR, new DeepSlots(0, 64, false));
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(dank.total(), 192L,
+                            "and once the block offers nothing again, nothing more goes into the store it offered before");
+                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 64,
+                            "the sixty-four stay where they are");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static int slotsHolding(Container container, Item item) {

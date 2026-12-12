@@ -232,8 +232,19 @@ public class LinkPortBlockEntity extends BlockEntity {
         }
     }
 
-    public void invalidateTargets() {
-        faces.values().forEach(PortFace::invalidateTargets);
+    /**
+     * The block behind a pad sent a block update, so what it hands out is asked for again on the
+     * next pass instead of read out of the cache. A block that hands out another inventory when
+     * its state changes and never calls {@code invalidateCapabilities} (Dank Storage's dock, a
+     * dank put in or taken out) is otherwise read as it was when the pad first looked, for good.
+     * Only the face whose block it was; a new cache is made when that face is next used.
+     */
+    void blockBehindChanged(BlockPos neighbour) {
+        for (PortFace face : faces.values()) {
+            if (face.targetPos().equals(neighbour)) {
+                face.invalidateTargets();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ contents

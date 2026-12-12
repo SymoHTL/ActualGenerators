@@ -154,7 +154,8 @@ against what other mods put behind a face: nothing a pad carries is ever destroy
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
 takes none of an item is asked about it once a send, a store keeps one part-filled stack per
-item whether it is sent to or pushed into, a send worth less than one FE of toll pays one),
+item whether it is sent to or pushed into, a send worth less than one FE of toll pays one,
+a block that offers another store after a block update is asked again),
 `PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
 pad and a network come back from a save as they were; a pad whose chunk went and came back
 sends again; running water never takes a pad; a host swapped for a block with nothing behind
@@ -195,7 +196,8 @@ the lot back, items to the floor and fluids to their hatches),
 tank, filled, broken by a pickaxe, placed back and swapped by a crouch-click: the fluid travels
 on the item), the claim tests (`PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
 `LinkPortTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
-aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas` and `...RefusesToPlaceGivesTheOldHatchBack`);
+aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas` and `...RefusesToPlaceGivesTheOldHatchBack`;
+under FTB Chunks itself `FtbChunksClaimTests`, `-Pcompat` only);
 the
 run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
@@ -233,9 +235,10 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 - *Tooltips are one line of fact and one line of hint, upgrade tooltips numbers only*: none; a
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
-- *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
-  hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
-  `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
+- *The pads work against the pack's real mods*: `CompatTests` and `FtbChunksClaimTests` (the
+  claims under FTB Chunks itself) run only with `-Pcompat`, by hand, before a release and after
+  a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
+  downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
   int after it was written as a long loads as 0. A data component whose codec is a bare type
   (no field names) is frozen by its id alone. A save of every block entity read back with the
@@ -315,7 +318,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   card's flood asks for every pad it reaches (`ConfigCardItem.mayTouch`), and a hatch swap is a
   break and then a place — gates `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
   `LinkPortTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
-  aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`, `...RefusesToPlaceGivesTheOldHatchBack`.
+  aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`, `...RefusesToPlaceGivesTheOldHatchBack`,
+  and among FTB Chunks itself (`-Pcompat` only) `FtbChunksClaimTests`: a stranger's card, Photovore
+  and Build change nothing in a claim, the owner's do. The test players there are exactly
+  `ServerPlayer` (Architectury counts any subclass as a fake player); `knowledge/pack-compat-run.md`.
 - **A number a player reads is written in `Locale.ROOT`**, and grouped digits go through
   `Numbers.grouped` (a German client wrote 1,000 FE as "1.000") — gate
   `checkNumbersAreWrittenOneWay`. **The first line of a split goes through `Chrome.firstLine`**
@@ -627,8 +633,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     `aSendTopsUpTheStackTheStoreHasBeforeStartingAnother` and
     `aPushTopsUpTheStackTheStoreHasBeforeStartingAnother`); a pad with Keep counts each block
     ONCE a send and keeps the count as it moves (`LinkTransfer.Stock`; 10,100 looks at a
-    100-slot store in one send before) — gate `aPadThatKeepsAStockCountsItsBlockOnceASend`.
-    `knowledge/pads-and-foreign-inventories.md`.
+    100-slot store in one send before) — gate `aPadThatKeepsAStockCountsItsBlockOnceASend`; a
+    block update at the block behind a pad drops that face's capability caches
+    (`LinkPortBlockEntity.blockBehindChanged`): Dank Storage's dock hands out the docked dank's
+    store by a state change and never invalidates, and a pad there before the dank kept the empty
+    store for good — gate `aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`.
+    `knowledge/pads-and-foreign-inventories.md`, `knowledge/pack-compat-run.md`.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression

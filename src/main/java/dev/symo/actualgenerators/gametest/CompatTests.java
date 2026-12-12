@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
 import dev.symo.actualgenerators.gametest.ForeignInventories.DeepSlots;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
+import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,6 +25,7 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
@@ -31,12 +34,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.GameProfileCache;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -101,7 +107,9 @@ public final class CompatTests {
     /** Every mod the run is expected to carry; the sentinel below fails for each one that is missing. */
     private static final List<String> MODS = List.of("sophisticatedstorage", "functionalstorage", "ae2",
             "refinedstorage", "mekanism", "create", "powah", "enderio", "pipez", "logisticsnetworks",
-            "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower");
+            "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower",
+            "ftbchunks", "fluxnetworks", "dankstorage", "projecte", "laserio", "justdirethings", "entangled",
+            "apothic_spawners");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -113,6 +121,9 @@ public final class CompatTests {
     private static final BlockPos APART = new BlockPos(3, 1, 1);
     private static final BlockPos APART_PORT = APART.south();
     /** Where a rig whose network needs more than one injector puts its second. */
+    /** {@code SpawnerSiphonTests}' rig: the siphon and the spawner side by side on the platform. */
+    private static final BlockPos SIPHON = new BlockPos(2, 1, 2);
+    private static final BlockPos SPAWNER = new BlockPos(3, 1, 2);
     private static final BlockPos SECOND_INJECTOR = new BlockPos(0, 2, 4);
     /**
      * Blocks whose mod goes on running them after their chunk is gone, so a rig breaks them
@@ -136,6 +147,7 @@ public final class CompatTests {
     public static void register(RegisterGameTestsEvent event) {
         if (Boolean.getBoolean(SWITCH)) {
             event.register(CompatTests.class);
+            event.register(FtbChunksClaimTests.class);
         }
     }
 
@@ -220,7 +232,17 @@ public final class CompatTests {
                 "modern_industrialization:bronze_barrel", "modern_industrialization:quantum_barrel",
                 "modern_industrialization:bronze_tank", "modern_industrialization:configurable_chest",
                 "modern_industrialization:configurable_tank", "modern_industrialization:lv_storage_unit",
-                "rftoolspower:cell1", "rftoolspower:cell3");
+                "rftoolspower:cell1", "rftoolspower:cell3",
+                "fluxnetworks:basic_flux_storage", "fluxnetworks:flux_plug", "fluxnetworks:flux_point",
+                "fluxnetworks:flux_controller",
+                "dankstorage:dock",
+                "projecte:alchemical_chest", "projecte:condenser_mk1", "projecte:collector_mk1",
+                "projecte:relay_mk1", "projecte:dm_furnace", "projecte:transmutation_table",
+                "laserio:laser_node", "laserio:laser_connector",
+                "justdirethings:inventory_holder", "justdirethings:generatort1", "justdirethings:generatorfluidt1",
+                "justdirethings:fluidcollectort1", "justdirethings:itemcollector", "justdirethings:blockbreakert1",
+                "justdirethings:energytransmitter", "justdirethings:experienceholder", "justdirethings:droppert1",
+                "entangled:block");
         List<String> wrong = new ArrayList<>();
         int tick = 1;
         for (String id : ids) {
@@ -930,6 +952,123 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ the FTB pack's CurseForge mods
+
+    /** A chest of 104 slots, each a stack. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aProjectEAlchemicalChestTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "projecte:alchemical_chest");
+    }
+
+    /**
+     * A dock holds nothing of its own and hands out the dank put into it. A dank has no
+     * inventory until it is first opened (a right-click in the air gives it its frequency), so
+     * the player opens it, closes it and puts it in with a plain right-click on the dock; then a
+     * send goes into the dank and comes back. A dank never opened offers the dock nothing.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aDankInItsDockTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "dankstorage:dock", () -> {
+            ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+            ItemStack dank = new ItemStack(item("dankstorage:dank_1"));
+            player.setItemInHand(InteractionHand.MAIN_HAND, dank);
+            player.setShiftKeyDown(false);
+            player.gameMode.useItem(player, helper.getLevel(), dank, InteractionHand.MAIN_HAND);
+            player.closeContainer();
+            helper.assertTrue(((Number) call("tfar.dankstorage.item.DankItem", null, "getFrequency", dank)).intValue() >= 0,
+                    "the rig: the dank opened once has a frequency");
+            LinkPortTests.rightClick(helper, player, NEAR, false);
+            helper.assertTrue(player.getMainHandItem().isEmpty(), "the rig: the dank went into the dock");
+        });
+    }
+
+    /**
+     * An entangled block hands out the block it is bound to. A player binds it the way the mod
+     * says: a crouching click with the binder on a barrel apart from it, then a click on the
+     * entangled block. A send to the entangled block lands in that barrel and comes back.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void anEntangledBlockPassesASendToItsBarrelAndBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "entangled:block", () -> {
+            helper.setBlock(APART, Blocks.BARREL);
+            ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item("entangled:item")));
+            LinkPortTests.rightClick(helper, player, APART, true);
+            LinkPortTests.rightClick(helper, player, NEAR, false);
+            helper.assertTrue(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(NEAR), Direction.SOUTH) != null,
+                    "the rig: the entangled block is bound to the barrel and hands it out");
+        });
+    }
+
+    /**
+     * An Apothic spawner a player has raised with a fermented spider eye pays the siphon for
+     * the mobs it now releases: the siphon reads the spawner, never a table of its own.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 300)
+    public static void aSiphonReadsAnApothicSpawnerAPlayerRaised(GameTestHelper helper) {
+        int[] count = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPAWNER, Blocks.SPAWNER);
+                    helper.assertTrue(foreign("dev.shadowsoffire.apothic_spawners.block.ApothSpawnerTile").isInstance(helper.getBlockEntity(SPAWNER)),
+                            "the rig: Apothic Spawners has the spawner block");
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FERMENTED_SPIDER_EYE));
+                    LinkPortTests.rightClick(helper, player, SPAWNER, false);
+                    count[0] = spawnerTag(helper).getShort("SpawnCount");
+                    helper.assertTrue(count[0] > 4, "the rig: the eye raised the spawner's count, which is " + count[0]);
+                    helper.setBlock(SIPHON, ModBlocks.SPAWNER_SIPHON.get());
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    SpawnerSiphonBlockEntity siphon = (SpawnerSiphonBlockEntity) helper.getBlockEntity(SIPHON);
+                    helper.assertValueEqual(siphon.spawnCount(), count[0], "the siphon reads the count the player gave the spawner");
+                    int average = siphon.averageDelay();
+                    helper.assertValueEqual(siphon.ratedEnergyPerTick(),
+                            (int) ((siphon.energyPerSpawn() * (long) count[0] + average - 1) / average),
+                            "and is paid for every mob of it");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * An Apothic spawner that ignores players and spawns every second or two, first left alone so
+     * the rig is seen to spawn, then with a siphon beside it: it spawns nothing more. Apothic runs
+     * its own spawner logic, and the countdown the siphon writes has to reach it.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aSiphonHoldsAnApothicSpawnerShut(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPAWNER, Blocks.SPAWNER);
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHER_STAR));
+                    LinkPortTests.rightClick(helper, player, SPAWNER, false);
+                    helper.assertTrue(player.getMainHandItem().isEmpty(), "the rig: the nether star went into the spawner");
+                    SpawnerBlockEntity spawner = (SpawnerBlockEntity) helper.getBlockEntity(SPAWNER);
+                    spawner.setEntityId(EntityType.ARMOR_STAND, helper.getLevel().getRandom());
+                    CompoundTag tag = spawnerTag(helper);
+                    tag.putShort("MinSpawnDelay", (short) 20);
+                    tag.putShort("MaxSpawnDelay", (short) 40);
+                    tag.putShort("Delay", (short) 20);
+                    spawner.getSpawner().load(helper.getLevel(), spawner.getBlockPos(), tag);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(armorStands(helper) > 0, "the rig: the spawner spawns with no siphon beside it"))
+                .thenExecute(() -> {
+                    killArmorStands(helper);
+                    helper.setBlock(SIPHON, ModBlocks.SPAWNER_SIPHON.get());
+                })
+                .thenIdle(15)
+                .thenExecute(() -> killArmorStands(helper))
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    int spawned = armorStands(helper);
+                    killArmorStands(helper);
+                    helper.assertValueEqual(spawned, 0, "armor stands the spawner spawned with the siphon beside it");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ the rigs
 
     /** Charge into a block whose faces only take, as placed: it arrives and none goes missing. */
@@ -965,12 +1104,21 @@ public final class CompatTests {
 
     /** Three stacks out of a barrel into the store and, the roles turned round, back again. */
     private static void itemsThereAndBack(GameTestHelper helper, String id) {
+        itemsThereAndBack(helper, id, () -> {
+        });
+    }
+
+    /** The same, with what a player does to the store once it is placed. */
+    private static void itemsThereAndBack(GameTestHelper helper, String id, Runnable thenAPlayer) {
         Container barrel = LinkPortTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
         helper.startSequence()
-                .thenExecute(() -> store(helper, NEAR, id, Direction.SOUTH))
+                .thenExecute(() -> {
+                    store(helper, NEAR, id, Direction.SOUTH);
+                    thenAPlayer.run();
+                })
                 .thenIdle(5)
                 .thenExecute(() -> {
                     topTier(helper, SOURCE_PORT);
@@ -1123,6 +1271,25 @@ public final class CompatTests {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static CompoundTag spawnerTag(GameTestHelper helper) {
+        if (!(helper.getBlockEntity(SPAWNER) instanceof SpawnerBlockEntity spawner)) {
+            throw new GameTestAssertException("the rig: no spawner at " + SPAWNER);
+        }
+        return spawner.getSpawner().save(new CompoundTag());
+    }
+
+    private static List<ArmorStand> armorStandList(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(ArmorStand.class, helper.getBounds().inflate(8));
+    }
+
+    private static int armorStands(GameTestHelper helper) {
+        return armorStandList(helper).size();
+    }
+
+    private static void killArmorStands(GameTestHelper helper) {
+        armorStandList(helper).forEach(stand -> stand.discard());
+    }
 
     /** The block of that id, from a mod that has to be here: a missing mod fails the test that wanted it. */
     static Block block(String id) {

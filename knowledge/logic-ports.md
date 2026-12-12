@@ -467,7 +467,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       a wall, and it took a client run to see it.
     - A port holds no inventory, tank or buffer — it reads and writes the target through that
       block's own sided capability via `BlockCapabilityCache`, so a machine's face rules still
-      apply and a pad never routes around them.
+      apply and a pad never routes around them. A block update at that block drops the face's
+      caches (`LinkPortBlockEntity.blockBehindChanged`), so a block that changes what it hands
+      out with its state and never invalidates (Dank Storage's dock) is asked again
+      (`pack-compat-run.md`, "the Dank dock").
     - **Four spreads** (`Distribution`, per channel per kind, a cycling button of four, which is
       the cap): nearest-first (default), round robin (each send whole to the next in line),
       random (whole to one it rolled) and even split (a share to every receiver, the only one
