@@ -11,6 +11,15 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": [
+                "actualgenerators:fluids"
+              ],
+              "source": "block_entity"
+            }
+          ],
           "name": "actualgenerators:iron_item_input_hatch"
         }
       ],

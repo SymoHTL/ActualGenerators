@@ -27,6 +27,12 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -147,6 +153,29 @@ public abstract class MachineBlock extends BaseEntityBlock {
             // Event driven rather than polled: redstone state is only read when something changes.
             machine.onNeighbourChanged(level.hasNeighborSignal(pos));
         }
+    }
+
+    /**
+     * The block's own item carries the fluid the machine could not hand to anything else
+     * ({@link MachineBlockEntity#fluidsLeavingWithTheBlock}). A drop roll that leaves the block
+     * itself out (an explosion) loses that fluid with the block. Gate
+     * {@code ChemicalPlantTests.aLotsFluidsWithNowhereToGoLeaveOnTheController}.
+     */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof MachineBlockEntity machine) {
+            List<FluidStack> leaving = machine.fluidsLeavingWithTheBlock();
+            if (!leaving.isEmpty()) {
+                for (ItemStack drop : drops) {
+                    if (drop.is(asItem())) {
+                        drop.set(ModDataComponents.FLUIDS.get(), leaving.stream().map(SimpleFluidContent::copyOf).toList());
+                        break;
+                    }
+                }
+            }
+        }
+        return drops;
     }
 
     @Override

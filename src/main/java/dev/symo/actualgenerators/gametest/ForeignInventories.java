@@ -85,6 +85,8 @@ public final class ForeignInventories {
         boolean breaksItsPromise;
         /** How often a slot of it was offered something, simulated or not. */
         int asked;
+        /** How often a slot of it was looked at. */
+        int looked;
 
         DeepSlots(int slots, long capacity, boolean stackAtATime) {
             this.kinds = new ItemStack[slots];
@@ -115,6 +117,7 @@ public final class ForeignInventories {
 
         @Override
         public ItemStack getStackInSlot(int slot) {
+            looked++;
             return counts[slot] <= 0
                     ? ItemStack.EMPTY
                     : kinds[slot].copyWithCount((int) Math.min(counts[slot], Integer.MAX_VALUE));

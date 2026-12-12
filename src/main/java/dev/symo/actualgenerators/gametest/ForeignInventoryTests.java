@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
@@ -511,6 +512,47 @@ public final class ForeignInventoryTests {
         int once = 3 * slots + 1;
         helper.assertTrue(full.asked <= once, "a full store of " + slots + " slots was asked " + full.asked
                 + " times in one send of three items; once through its slots for each is " + once);
+        helper.succeed();
+    }
+
+    /**
+     * A pad that keeps a stock counts its block once a send, every item at once, sending or
+     * receiving. It counted the whole block afresh for every source slot it looked at, so a
+     * drawer controller's thousand slots were a million slot reads a send (review, 2026-12-12).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadThatKeepsAStockCountsItsBlockOnceASend(GameTestHelper helper) {
+        int slots = 100;
+        DeepSlots source = behindAPad(helper, SOURCE, new DeepSlots(slots, 64, true));
+        for (int slot = 0; slot < slots; slot++) {
+            source.with(slot, new ItemStack(Items.COBBLESTONE), 64);
+        }
+        DeepSlots target = behindAPad(helper, NEAR, new DeepSlots(slots, 64, true));
+        topTier(helper, SOURCE_PORT);
+        topTier(helper, NEAR_PORT);
+        PortChannel sender = items(helper, SOURCE_PORT);
+        List<PortFace> receivers = List.of(face(helper, NEAR_PORT));
+
+        sender.setKeep(slots * 64L);
+        int moved = LinkTransfer.moveItems(sender, Distribution.NEAREST_FIRST, source, receivers, ITEMS, 64);
+        helper.assertValueEqual(moved, 0, "a store at its Keep sends nothing");
+        helper.assertTrue(source.looked <= slots, "a sending store of " + slots + " slots was looked at "
+                + source.looked + " times in one send; once through is " + slots);
+
+        // Twenty kinds offered to a receiver that already holds its Keep of each.
+        sender.setKeep(0);
+        List<Item> kinds = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR).limit(20).toList();
+        DeepSlots offered = new DeepSlots(kinds.size(), 64, true);
+        for (int kind = 0; kind < kinds.size(); kind++) {
+            offered.with(kind, new ItemStack(kinds.get(kind)), 64);
+            target.with(kind, new ItemStack(kinds.get(kind)), 1);
+        }
+        items(helper, NEAR_PORT).setKeep(1);
+        target.looked = 0;
+        moved = LinkTransfer.moveItems(sender, Distribution.NEAREST_FIRST, offered, receivers, ITEMS, 64);
+        helper.assertValueEqual(moved, 0, "a receiver holding its Keep of every kind takes none");
+        helper.assertTrue(target.looked <= slots, "a receiving store of " + slots + " slots was looked at "
+                + target.looked + " times in one send of " + kinds.size() + " kinds; once through is " + slots);
         helper.succeed();
     }
 

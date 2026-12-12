@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
@@ -124,6 +125,6 @@ public class FluxCrystalItem extends Item {
     }
 
     private static String formatNumber(long value) {
-        return String.format("%,d", value);
+        return Numbers.grouped(value);
     }
 }

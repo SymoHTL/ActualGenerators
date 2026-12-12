@@ -236,6 +236,47 @@ public final class ResonanceCrusherTests {
     }
 
     /**
+     * The batch is what the operation started with. Sized afresh every tick, an operation begun
+     * on one ore paid one ore's power for all but its last tick and then crushed the whole batch
+     * a pad had just topped the slot up to: the batch could grow and the bill could not.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void anOperationCrushesTheBatchItStartedWith(GameTestHelper helper) {
+        int[] batch = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
+                    crusher.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
+                    crusher.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(),
+                            new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
+                    batch[0] = crusher.maxBatch();
+                    helper.assertTrue(batch[0] > 1, "a fitted crusher runs a real batch, got " + batch[0]);
+                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
+                })
+                .thenExecuteFor(3, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
+                    helper.assertTrue(crusher.progress() > 0 && crusher.currentBatch() == 1,
+                            "one ore is under way as a batch of one");
+                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, batch[0] - 1), false);
+                    helper.assertValueEqual(crusher.currentBatch(), 1, "and a top-up does not join it");
+                })
+                .thenWaitUntil(() -> {
+                    keepPowered(helper, MACHINE);
+                    helper.assertTrue(!crusher(helper, MACHINE).outputHandler().getStackInSlot(0).isEmpty(),
+                            "the operation has not finished yet");
+                })
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
+                    helper.assertValueEqual(crusher.outputHandler().getStackInSlot(0).getCount(), 2,
+                            "the operation gave one ore's raw iron (a calibration, so no bonus)");
+                    helper.assertValueEqual(crusher.inputHandler().getStackInSlot(0).getCount(), batch[0] - 1,
+                            "and the top-up waits for the next one");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Progress belongs to the material it was earned on.
      *
      * <p>Otherwise a player could nearly finish a cheap crush, swap in something expensive, and

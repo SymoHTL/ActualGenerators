@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -60,6 +61,46 @@ public final class FluxCouplerTests {
                 FluxCrystalItem.energyOf(FluxCouplerItem.slots(coupler).getStackInSlot(FluxCouplerItem.SLOT_WORKING)),
                 FluxCrystalItem.capacity() - expected,
                 "with the part-charged crystal still in hand rather than back in the pile");
+
+        helper.succeed();
+    }
+
+    /**
+     * The coupler works while its window is open, and its pass runs in the player's tick after
+     * the window's own. A click or a close that came between the two wrote the window's view,
+     * one pass old, back over the item: the crystal got its charge back and the gear kept it.
+     * Either way the FE on the coupler, on the cursor and on the gear may never add up to more
+     * than it was.
+     */
+    @GameTest(template = EMPTY)
+    public static void aClickOrACloseAfterAPassDoesNotGiveTheCrystalItsChargeBack(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Inventory inventory = player.getInventory();
+        ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
+        FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT,
+                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity()));
+        inventory.setItem(0, coupler);
+        ItemStack gear = ModItems.FLUX_CRYSTAL.toStack();
+        long start = FluxCrystalItem.capacity();
+
+        // A click on the input slot, which the pass has just emptied into the working slot.
+        FluxCouplerMenu clickedOn = new FluxCouplerMenu(1, inventory, 0);
+        FluxCouplerItem.run(inventory.getItem(0), List.of(gear));
+        clickedOn.clicked(FluxCouplerItem.SLOT_INPUT, 0, ClickType.PICKUP, player);
+        long afterClick = FluxCouplerItem.chargeHeld(inventory.getItem(0))
+                + FluxCrystalItem.energyOf(clickedOn.getCarried()) * clickedOn.getCarried().getCount()
+                + FluxCrystalItem.energyOf(gear);
+        helper.assertTrue(afterClick <= start, "a click after a pass made FE: " + start + " became " + afterClick);
+        clickedOn.removed(player);
+
+        // A close after a pass.
+        FluxCouplerMenu closed = new FluxCouplerMenu(2, inventory, 0);
+        FluxCouplerItem.run(inventory.getItem(0), List.of(gear));
+        closed.removed(player);
+        long afterClose = FluxCouplerItem.chargeHeld(inventory.getItem(0)) + FluxCrystalItem.energyOf(gear)
+                + crystalEnergyIn(inventory);
+        helper.assertTrue(afterClose <= start, "a close after a pass made FE: " + start + " became " + afterClose);
+        helper.assertTrue(FluxCrystalItem.energyOf(gear) > 0, "and the passes did charge the gear");
 
         helper.succeed();
     }
@@ -234,6 +275,16 @@ public final class FluxCouplerTests {
                 "so the slot has to hold that many");
 
         helper.succeed();
+    }
+
+    /** FE on the crystals in the player's inventory, the coupler's own slots not counted. */
+    private static long crystalEnergyIn(Inventory inventory) {
+        long found = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            found += FluxCrystalItem.energyOf(stack) * stack.getCount();
+        }
+        return found;
     }
 
     /** Every crystal the player and the coupler are holding between them. */

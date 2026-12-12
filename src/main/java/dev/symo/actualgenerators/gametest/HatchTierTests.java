@@ -9,13 +9,26 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * A graded hatch is a bigger door: an energy hatch lends the controller behind it a bigger
@@ -140,6 +153,77 @@ public class HatchTierTests {
 
     private static GeothermalTapBlockEntity tap(GameTestHelper helper, BlockPos pos) {
         return helper.getBlockEntity(pos);
+    }
+
+    /**
+     * A hatch crouch-clicked into another's place is a break and a place by that player, and a
+     * claim mod hears both. A refused break leaves the hatch standing, tank and all, and the held
+     * hatch in hand; a refused place lets the old hatch come off the way a pickaxe takes it (its
+     * item carrying its water) and keeps the held one. The first version asked only spawn
+     * protection: a crouch-click took another player's hatch out of a claimed wall.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas(GameTestHelper helper) {
+        swapInAClaim(helper, true);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aHatchSwapTheClaimRefusesToPlaceGivesTheOldHatchBack(GameTestHelper helper) {
+        swapInAClaim(helper, false);
+    }
+
+    private static void swapInAClaim(GameTestHelper helper, boolean refuseTheBreak) {
+        BlockPos spot = new BlockPos(2, 2, 2);
+        BlockPos at = helper.absolutePos(spot);
+        // A connection, because NeoForge answers a refused break with a packet that puts the
+        // block back on the client (CommonHooks.fireBlockBreak).
+        ServerPlayer player = LinkPortTests.withAConnection(helper,
+                LinkPortTests.testPlayer(helper, refuseTheBreak ? "hatch-breaker" : "hatch-placer"));
+        Consumer<BlockEvent.BreakEvent> breaks = event -> {
+            if (refuseTheBreak && event.getPos().equals(at) && event.getPlayer() == player) {
+                event.setCanceled(true);
+            }
+        };
+        Consumer<BlockEvent.EntityPlaceEvent> places = event -> {
+            if (!refuseTheBreak && event.getPos().equals(at) && event.getEntity() == player) {
+                event.setCanceled(true);
+            }
+        };
+        helper.setBlock(spot, ModBlocks.FLUID_INPUT_HATCH.get());
+        hatch(helper, spot).tank().fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE);
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.ITEM_INPUT_HATCH.get()));
+        NeoForge.EVENT_BUS.addListener(breaks);
+        NeoForge.EVENT_BUS.addListener(places);
+        try {
+            LinkPortTests.rightClick(helper, player, spot, true);
+            player.setShiftKeyDown(false);
+            if (refuseTheBreak) {
+                helper.assertBlockPresent(ModBlocks.FLUID_INPUT_HATCH.get(), spot);
+                helper.assertValueEqual(hatch(helper, spot).tank().getFluidAmount(), 1_000, "a refused break: the tank stays full");
+                helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "and the held hatch stays in hand");
+                helper.assertValueEqual(player.getInventory().countItem(ModBlocks.FLUID_INPUT_HATCH.get().asItem()), 0,
+                        "and nothing came off the wall");
+                helper.succeed();
+                return;
+            }
+            helper.assertBlockPresent(Blocks.AIR, spot);
+            helper.assertTrue(player.getMainHandItem().is(ModBlocks.ITEM_INPUT_HATCH.get().asItem())
+                    && player.getMainHandItem().getCount() == 1, "a refused place: the held hatch stays in hand");
+            ItemStack back = ItemStack.EMPTY;
+            for (ItemStack stack : player.getInventory().items) {
+                if (stack.is(ModBlocks.FLUID_INPUT_HATCH.get().asItem())) {
+                    back = stack;
+                }
+            }
+            List<SimpleFluidContent> carried = back.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+            helper.assertTrue(carried.size() == 1 && carried.get(0).is(Fluids.WATER) && carried.get(0).getAmount() == 1_000,
+                    "and the old hatch came off as a pickaxe takes it, carrying its 1,000 mB of water");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(breaks);
+            NeoForge.EVENT_BUS.unregister(places);
+        }
+        helper.succeed();
     }
 
     private static HatchBlockEntity hatch(GameTestHelper helper, BlockPos pos) {

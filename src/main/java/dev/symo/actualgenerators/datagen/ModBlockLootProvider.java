@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.advancements.critereon.StatePropertiesPredicate;
 import net.minecraft.core.Direction;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.CopyComponentsFunction;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePropertyCondition;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
@@ -46,7 +48,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
         dropSelf(ModBlocks.REDSTONE_HATCH.get());
         for (var hatch : ModBlocks.allHatches()) {
-            dropSelf(hatch.get());
+            add(hatch.get(), this::itselfWithItsFluid);
         }
         dropSelf(ModBlocks.ANNIHILATION_FURNACE.get());
         dropSelf(ModBlocks.CRUDE_BLAST_FURNACE.get());
@@ -63,6 +65,18 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.TESLA_COIL.get());
         dropSelf(ModBlocks.CAPACITANCE_CAGE.get());
         ores();
+    }
+
+    /**
+     * A hatch drops itself with its tank on the item ({@code FLUIDS}, which only a fluid hatch's
+     * block entity sets), the way a shulker box keeps its name: a fluid has no floor to go to.
+     */
+    private LootTable.Builder itselfWithItsFluid(Block block) {
+        return LootTable.lootTable().withPool(applyExplosionCondition(block, LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1))
+                .add(LootItem.lootTableItem(block)
+                        .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
+                                .include(ModDataComponents.FLUIDS.get())))));
     }
 
     /**

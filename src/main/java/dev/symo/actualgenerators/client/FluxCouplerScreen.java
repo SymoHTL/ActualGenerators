@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
@@ -79,7 +80,7 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
         drawButton(graphics, leftPos + TOGGLE_X, topPos + TOGGLE_Y, toggleColour(), mouseX, mouseY);
 
         graphics.drawString(font, Component.translatable("gui.actualgenerators.output",
-                        String.format(Locale.ROOT, "%,d", menu.ratePerTick())),
+                        Numbers.grouped(menu.ratePerTick())),
                 leftPos + 12, topPos + 60, READOUT_COLOUR, false);
     }
 
@@ -165,15 +166,15 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
                 Component.translatable("gui.actualgenerators.coupler.progress",
                         Math.round(menu.progress() * 100)).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.coupler.left",
-                                String.format(Locale.ROOT, "%,d", menu.chargeInHand()))
+                                Numbers.grouped(menu.chargeInHand()))
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText());
     }
 
     private List<FormattedCharSequence> chargeTooltip() {
         return List.of(
                 Component.translatable("gui.actualgenerators.energy",
-                        String.format(Locale.ROOT, "%,d", menu.chargeHeld()),
-                        String.format(Locale.ROOT, "%,d", menu.chargeCapacity())).getVisualOrderText(),
+                        Numbers.grouped(menu.chargeHeld()),
+                        Numbers.grouped(menu.chargeCapacity())).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.coupler.crystals")
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText());
     }
@@ -184,7 +185,7 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
                                 menu.installedUpgrades(), FluxCouplerMenu.maxUpgrades())
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.upgrade.transfer",
-                                String.format(Locale.ROOT, "%,d", menu.ratePerTick()), "")
+                                Numbers.grouped(menu.ratePerTick()), "")
                         .withStyle(ChatFormatting.GREEN).getVisualOrderText());
     }
 

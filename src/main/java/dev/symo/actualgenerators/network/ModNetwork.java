@@ -1,16 +1,34 @@
 package dev.symo.actualgenerators.network;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import org.jetbrains.annotations.Nullable;
 
 /** The mod's packets: each is a window telling the server something a click cannot carry. */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class ModNetwork {
 
     private ModNetwork() {
+    }
+
+    /**
+     * The window a payload from a client acts through: the one the player has open, with the id
+     * the payload names, and only while it is still theirs. Vanilla asks {@code stillValid} before
+     * it hands a button click to a window and refuses a spectator; a payload is not a click, and a
+     * picker left open by a guest the owner had just taken off the network still took a new
+     * network's name and moved the owner's pad onto it. Every payload a client sends finds its
+     * window here (gate: {@code checkPayloadsFindTheirWindowThroughModNetwork} in the build).
+     */
+    @Nullable
+    public static <T extends AbstractContainerMenu> T openWindow(Player player, int containerId, Class<T> type) {
+        AbstractContainerMenu open = player.containerMenu;
+        return type.isInstance(open) && open.containerId == containerId && !player.isSpectator()
+                && open.stillValid(player) ? type.cast(open) : null;
     }
 
     @SubscribeEvent

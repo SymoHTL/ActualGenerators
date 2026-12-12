@@ -613,6 +613,7 @@
   "item.actualgenerators.gold_dust": "Gold Dust",
   "item.actualgenerators.gold_tier_upgrade": "Gold Tier Upgrade",
   "item.actualgenerators.hammer": "Hammer",
+  "item.actualgenerators.holds_fluid": "Holds %s mB of %s",
   "item.actualgenerators.iron_dust": "Iron Dust",
   "item.actualgenerators.iron_tier_upgrade": "Iron Tier Upgrade",
   "item.actualgenerators.lead_dust": "Lead Dust",

@@ -49,6 +49,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     private static final String KEY_OUTPUT = "Output";
     private static final String KEY_LAST_ENERGY = "LastImpactEnergy";
     private static final String KEY_LAST_DISTANCE = "LastFallDistance";
+    private static final String KEY_WARM_TICKS = "WarmTicks";
 
     /** Enough room that a mixed sand-and-gravel shaft does not jam on the first stray block. */
     public static final int OUTPUT_SLOTS = 3;
@@ -170,9 +171,15 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
 
     /**
      * The item a landed block leaves behind. Blocks with no item form — falling block entities
-     * carrying something exotic — are still worth their impact, they just leave nothing.
+     * carrying something exotic — are still worth their impact, they just leave nothing. So is a
+     * block vanilla would never have dropped or placed ({@code cancelDrop}: suspicious sand and
+     * gravel, whose loot is in the block entity the fall left behind, an anvil that broke, any
+     * falling block another mod marked so): handing that back as an item would mint one.
      */
     private static ItemStack salvageOf(FallingBlockEntity falling) {
+        if (falling.cancelDrop) {
+            return ItemStack.EMPTY;
+        }
         return new ItemStack(falling.getBlockState().getBlock());
     }
 
@@ -186,6 +193,11 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     /** How far the last catch had fallen, after the cap. */
     public int lastFallDistance() {
         return lastFallDistance;
+    }
+
+    /** Ticks the last catch still holds the ramp open for. */
+    public int warmTicksLeft() {
+        return warmTicks;
     }
 
     // ------------------------------------------------------------------ inventory access
@@ -230,6 +242,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         tag.put(KEY_OUTPUT, outputs.serializeNBT(registries));
         tag.putInt(KEY_LAST_ENERGY, lastImpactEnergy);
         tag.putInt(KEY_LAST_DISTANCE, lastFallDistance);
+        tag.putInt(KEY_WARM_TICKS, warmTicks);
     }
 
     @Override
@@ -240,5 +253,6 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         }
         lastImpactEnergy = tag.getInt(KEY_LAST_ENERGY);
         lastFallDistance = tag.getInt(KEY_LAST_DISTANCE);
+        warmTicks = tag.getInt(KEY_WARM_TICKS);
     }
 }

@@ -28,8 +28,8 @@ public record SetChannelNamePayload(int containerId, int channel, String name) i
     /** Applied on the server, and only through the pad window the player actually has open. */
     public static void handle(SetChannelNamePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player().containerMenu instanceof LinkPortMenu menu
-                    && menu.containerId == payload.containerId()) {
+            LinkPortMenu menu = ModNetwork.openWindow(context.player(), payload.containerId(), LinkPortMenu.class);
+            if (menu != null) {
                 menu.setChannelName(payload.channel(), payload.name());
             }
         });

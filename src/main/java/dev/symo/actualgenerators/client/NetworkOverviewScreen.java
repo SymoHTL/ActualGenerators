@@ -225,7 +225,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         graphics.fill(x, y, x + 8, y + 8, Chrome.networkColour(overview.colour()));
         Component heading = Component.literal(overview.name()).append(SEPARATOR)
                 .append(Component.translatable("gui.actualgenerators.picker.row", overview.pads().size(), overview.injectors().size()));
-        graphics.drawString(font, font.split(heading, titleBox.width() - 11).get(0), x + 11, y, Chrome.TEXT, false);
+        graphics.drawString(font, Chrome.firstLine(font, heading, titleBox.width() - 11), x + 11, y, Chrome.TEXT, false);
 
         LinkNetworkManager.Access access = overview.access();
         Component owner = access.ownerName().isEmpty()
@@ -239,7 +239,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
                 .append(Component.translatable("gui.actualgenerators.overview.centre",
                         Mth.floor(overview.center().x), Mth.floor(overview.center().y), Mth.floor(overview.center().z)));
         MachineLayout.Box subtitleBox = NetworkOverviewMenu.SUBTITLE;
-        graphics.drawString(font, font.split(subtitle, subtitleBox.width()).get(0),
+        graphics.drawString(font, Chrome.firstLine(font, subtitle, subtitleBox.width()),
                 left + subtitleBox.x(), top + subtitleBox.y(), Chrome.MUTED, false);
 
         for (int index = 0; index < NetworkOverviewMenu.ROWS && scroll + index < lines.size(); index++) {
@@ -261,7 +261,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
                 graphics.fill(rowX + 2, rowY + 3, rowX + 8, rowY + 9, flashing ? red : line.dot());
                 textX = rowX + 11;
             }
-            graphics.drawString(font, font.split(line.text(), row.width() - (textX - rowX) - 2).get(0),
+            graphics.drawString(font, Chrome.firstLine(font, line.text(), row.width() - (textX - rowX) - 2),
                     textX, rowY + 2, line.colour(), line.colour() == Chrome.LABEL);
         }
         if (lines.size() > NetworkOverviewMenu.ROWS) {

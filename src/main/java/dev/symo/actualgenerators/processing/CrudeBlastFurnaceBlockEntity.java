@@ -100,7 +100,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     // ------------------------------------------------------------------ the structure's say
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         return extent == Extent.HEIGHT ? ServerConfig.valueOr(ServerConfig.CRUDE_FURNACE_MAX_HEIGHT, 4) : 3;
     }
 
@@ -195,9 +195,24 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         progress++;
         if (progress >= duration) {
             deliver();
+            if (!pending.isEmpty()) {
+                // Done, and the products wait for room in the output hatches: the furnace sleeps
+                // like any idle machine instead of asking every tick.
+                setChanged();
+                return false;
+            }
         }
         setChanged();
         return true;
+    }
+
+    /**
+     * Whether the furnace runs a recipe at all: at or under its heat, and items only, since it
+     * has no fluid hatch to take a fluid from or put one in. A pack's recipe with a fluid would
+     * otherwise eat its charge and never give the fluid.
+     */
+    public static boolean runs(BlastSmeltingRecipe recipe, int heat) {
+        return recipe.heat() <= heat && recipe.itemsOnly();
     }
 
     /**
@@ -211,7 +226,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
-            if (recipe.heat() > heat) {
+            if (!runs(recipe, heat)) {
                 continue;
             }
             int batch = Math.min(maxBatch(), input.coverage(recipe));
@@ -219,6 +234,15 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 batch = Math.min(batch, outputItems().roomFor(result) / Math.max(1, result.getCount()));
             }
             if (batch <= 0 || !stoke(fuelTicksPerItem() * batch)) {
+                continue;
+            }
+            // The fuel came out of the same hatches as the charge: a recipe that takes coal may
+            // have lost part of its lot to the fire. The lot is what is left after the burn, and
+            // the fire's ticks for the part that is not there go back into the pool.
+            int left = Math.min(batch, MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(recipe));
+            fuelPool += fuelTicksPerItem() * (batch - left);
+            batch = left;
+            if (batch <= 0) {
                 continue;
             }
             for (SizedIngredient ingredient : recipe.ingredients()) {

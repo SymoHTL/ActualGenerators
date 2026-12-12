@@ -58,6 +58,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     private static final String KEY_OUTPUT = "Output";
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_TUNED = "Tuned";
+    private static final String KEY_LOT = "Lot";
 
     /** Both slots grow with the batch; see {@link MachineItemHandler} for why a slot is not a stack. */
     private final MachineItemHandler inputs = new MachineItemHandler(1, this::inputSlotLimit, this::slotChanged);
@@ -80,6 +81,12 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     private int progress;
     /** What the progress on the clock belongs to, so swapping the input cannot inherit it. */
     private @Nullable ResourceLocation workingOn;
+    /**
+     * The batch the operation on the clock started with; it can shrink with the input and never
+     * grow. Sized afresh every tick, an operation paid for one item for all but its last tick and
+     * then crushed the 64 a pad had just topped the slot up with.
+     */
+    private int lot;
 
     public ResonanceCrusherBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.RESONANCE_CRUSHER.get(),
@@ -198,6 +205,10 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         if (batch <= 0) {
             return false;
         }
+        if (progress > 0 && lot > 0) {
+            batch = Math.min(batch, lot);
+        }
+        lot = batch;
         if (!pay(currentEnergyPerTick(batch))) {
             return false;
         }
@@ -224,6 +235,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         }
 
         inputs.extractItem(0, recipe.inputCount() * batch, false);
+        lot = 0;
         ItemStack leftover = outputs.insertItem(0, recipe.result().copyWithCount(count), false);
         if (!leftover.isEmpty()) {
             // The batch was sized to fit; if a recipe or an upgrade ever makes that untrue, the
@@ -297,7 +309,8 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     /** The batch the current operation would run at, for the readout. */
     public int currentBatch() {
         RecipeHolder<CrushingRecipe> holder = loadedRecipe();
-        return holder == null ? 0 : batchFor(holder.value(), tuned.contains(holder.id()));
+        int fits = holder == null ? 0 : batchFor(holder.value(), tuned.contains(holder.id()));
+        return progress > 0 && lot > 0 ? Math.min(fits, lot) : fits;
     }
 
     public int progress() {
@@ -393,6 +406,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         tag.put(KEY_INPUT, inputs.serializeNBT(registries));
         tag.put(KEY_OUTPUT, outputs.serializeNBT(registries));
         tag.putInt(KEY_PROGRESS, progress);
+        tag.putInt(KEY_LOT, lot);
         ListTag learned = new ListTag();
         for (ResourceLocation id : tuned) {
             learned.add(StringTag.valueOf(id.toString()));
@@ -410,6 +424,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
             outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
         }
         progress = tag.getInt(KEY_PROGRESS);
+        lot = tag.getInt(KEY_LOT);
         tuned.clear();
         for (Tag entry : tag.getList(KEY_TUNED, Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(entry.getAsString());
