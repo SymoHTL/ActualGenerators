@@ -140,6 +140,27 @@ pads' `best` and `bare` rows carry a different nominal rate from run 4's (17,280
 against 25,600 and 160): the bench's pad settings changed with aca999a (the Ultimate tier,
 2026-12-11, after run 4), so those two rows are not compared across the runs.
 
+## 2026-12-12, run 6, after the Keep-only stock (635c51a)
+
+| row | pads | Pipez | Logistics Network |
+|---|---|---|---|
+| matched flowing, 3,200 items a tick | 162.9 (noise 10.5) | 1,560.1 (27.7) | 2,785.4 (7.9) |
+| the same per 1,000 items | 50.9 | 487.5 | 870.4 |
+| allocated a tick, KB | 194 | 565 | 2,422 |
+| matched half, still 3,200 a tick | 239.1 | 4,979.6 | 9,169.0 |
+| matched blocked | 124.2 (noise 25.3) | 16,429.6 | 2,989.3 |
+| blocked: median / max tick | 181 / 6,392 | 16,193 / 60,922 | 277 / 122,518 |
+| blocked: ticks over 50 ms of 400 | 0 | 1 | 10 |
+| matched dry | -36.4 (noise 25.3) | 2,802.0 | 144.3 (noise 15.6) |
+| best | 402.3 at 17,280 a tick | as matched | 4,517.2 at 86,400 a tick |
+| bare | 88.3 at 20 a tick | 90.0 at 10 a tick | 174.2 at 20 a tick |
+
+Run 5's settings, so every row compares: the pads inside run 5's spread on every row, the half
+row a little lower (281.3 to 239.1); the allocation a tick down from 209 to 194 KB, which is
+the Keep-only `LinkTransfer.Stock` (built only for a pad that keeps a stock, and no bench pad
+does). Drawn equals arrived on every flowing row. `run/gametest-bench/bench/pipes-2026-12-12_19.45.44.txt`,
+555 s, "All 3 required tests passed".
+
 ## What the benchmark found
 
 **A 100 ms pass behind full stores (ours).** Run 2's blocked row for the pads: mean 2,543 µs,

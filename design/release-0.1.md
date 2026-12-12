@@ -107,3 +107,27 @@ The review before it:
 
 On the day: back up the world (as before every jar), set `frozen_since`, then commit and push.
 The CI step then prints "frozen since <date>" instead of its NOT ACTIVE warning.
+
+## The store pages (drafts, 2026-12-12)
+
+Drafts only. The upload, the accounts and the go are his (his "public release github modrinth,
+curseforge"). The field limits below are from memory and were not checked against either site.
+
+- **Name**: Actual Generators. **Version**: 0.1.0, NeoForge, Minecraft 1.21.1, loader range
+  `[21.1.0,)`. **Licence**: LGPL-3.0-or-later. **Source and issues**: the GitHub repository.
+- **Side**: client and server, both required. **Dependencies**: none required; JEI, Jade and
+  GuideME are optional.
+- **Release channel**: beta, as the default for him to overrule, because the textures are
+  placeholders and the CHANGELOG says so.
+- **Short summary** (one line, under 50 characters): "Novel generators, machines and wireless
+  logistics".
+- **Long summary** (under 256 characters): "Nine generators nobody has built before (a Spawner
+  Siphon, a Photovore, a Tesla Array that seeds its own storm), a steel-to-polymer machine loop
+  and Logic Ports: wireless pads that carry items, fluids, energy and redstone."
+- **Categories**: technology, transportation and storage, plus worldgen for the ores.
+- **Description**: the README from the top through "Integrations", without "Downloads",
+  "Development" and "License". The README is checked against the code (2026-12-12), so the page
+  says only what the mod does.
+- **Changelog**: `CHANGELOG.md`, the 0.1.0 section.
+- **Gallery**: his, after the textures are redrawn (his "we will fininalize / upgrade the
+  textures before release"); the video is his too.

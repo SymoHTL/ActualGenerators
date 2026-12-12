@@ -41,9 +41,13 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      pad; other mods' pipes and cables on our machines' faces; Functional Storage 1.5.8 (the
      run has 1.5.7).
    - Open: FTB Chunks claims against the pads and the autobuild, in a client with the pack.
-   - Pad throughput: Symo's rates are in (2026-12-11, a rate per kind and tier, Ultimate on
-     top); the pipe benchmark's rows in `knowledge/pipe-benchmark.md` are from before and want
-     a new `-Pbench` run.
+     Read, not run (2026-12-12, his world's `config/ftbchunks-world.snbt`): `fake_players:
+     "check"` and `def_fake_player_ids: true`, so a fake player is let in where its UUID is.
+     The Photovore's stand-in carries its placer's UUID (`FakePlayerFactory.get` with the
+     placer's id), so it should eat inside its placer's own claim and nowhere else; a
+     Photovore with no placer (one placed before `KEY_PLACER` existed, or by a machine) is
+     `FakePlayerFactory.getMinecraft` and eats in no claim. The autobuild and the card's
+     flood ask as the real player, so a claim treats them as that player.
    - For the pack world, not ours to fix: with Ender IO 8.2.14-beta a capacitor bank on a
      chunk border can take the server down when its chunks unload (upstream
      Team-EnderIO/EnderIO#1512, open; `knowledge/pack-compat-run.md`). Banks off chunk
@@ -122,9 +126,13 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      (`bench/DevPackFixes`; nothing of it is in the jar). The click list has the check.
    - Built 2026-12-09: a machine that SPENDS and stopped on an empty buffer is woken by the
      power for its next step arriving (`knowledge/energy-and-balance.md`; the charger and
-     the largest furnace fitted lost about 2 % at the worst before). Open, not built: a
-     generator stopped on a full buffer beside a neighbour that took nothing asks that
-     neighbour again only at its interval pass, up to ten ticks late.
+     the largest furnace fitted lost about 2 % at the worst before). Looked at on
+     2026-12-12 and left as it is: a generator stopped on a full buffer, beside a neighbour that
+     took nothing, asks that neighbour again only at its interval pass, up to ten ticks late.
+     That pass carries the whole interval's worth (`autoIo`, `ticksSinceAutoIo`), so the
+     neighbour gets the same FE. What is lost is what the generator could have made while
+     everything downstream was full, which is a surplus nobody could take. Waking it sooner
+     would need a listener on another mod's buffer.
    - Open: no balance row counts the ITEMS or FLUID a machine hands on by its own pass (the
      energy reading exists since 2026-12-08; CLAUDE.md lists the gap as a HAZARD).
    - The review before the freeze (his "6 yes but we need to review everything before that"):
