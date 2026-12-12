@@ -37,6 +37,8 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -60,6 +62,7 @@ import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -112,7 +115,8 @@ public final class CompatTests {
             "refinedstorage", "mekanism", "create", "powah", "enderio", "pipez", "logisticsnetworks",
             "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower",
             "ftbchunks", "fluxnetworks", "dankstorage", "projecte", "laserio", "justdirethings", "entangled",
-            "apothic_spawners");
+            "apothic_spawners", "dimstorage", "draconicevolution", "sfm", "integrateddynamics", "integratedtunnels",
+            "oritech", "rftoolsstorage", "xnet");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -245,7 +249,19 @@ public final class CompatTests {
                 "justdirethings:inventory_holder", "justdirethings:generatort1", "justdirethings:generatorfluidt1",
                 "justdirethings:fluidcollectort1", "justdirethings:itemcollector", "justdirethings:blockbreakert1",
                 "justdirethings:energytransmitter", "justdirethings:experienceholder", "justdirethings:droppert1",
-                "entangled:block");
+                "entangled:block",
+                "dimstorage:dimensional_chest", "dimstorage:dimensional_tank",
+                "draconicevolution:draconium_chest", "draconicevolution:creative_op_capacitor",
+                "draconicevolution:generator", "draconicevolution:grinder", "draconicevolution:energy_transfuser",
+                "sfm:manager", "sfm:cable",
+                "integrateddynamics:energy_battery", "integrateddynamics:energy_battery_creative",
+                "integrateddynamics:cable", "integrateddynamics:drying_basin", "integrateddynamics:mechanical_squeezer",
+                "integrateddynamics:coal_generator",
+                "oritech:small_storage_block", "oritech:small_tank_block", "oritech:pulverizer_block",
+                "oritech:powered_furnace_block", "oritech:basic_generator_block", "oritech:charger_block",
+                "oritech:item_pipe", "oritech:energy_pipe", "oritech:fluid_pipe",
+                "rftoolsstorage:modular_storage",
+                "xnet:controller", "xnet:connector");
         List<String> wrong = new ArrayList<>();
         int tick = 1;
         for (String id : ids) {
@@ -342,6 +358,12 @@ public final class CompatTests {
             }
             var ingredients = recipe.getIngredients();
             boolean probe = ingredients.isEmpty();
+            if (probe && takesAnything(recipe, level)) {
+                // Oritech's coolers and generators match whatever stack they are shown: a row
+                // for them would say every material of ours is "taken".
+                unread.merge(type + " (takes anything)", 1, Integer::sum);
+                continue;
+            }
             List<Item> found = new ArrayList<>();
             boolean readable = !probe;
             for (Item material : materials) {
@@ -914,6 +936,56 @@ public final class CompatTests {
     }
 
     /**
+     * And back out of the network, the way a player takes goods out of AE2 for a machine: the
+     * interface's first config slot set to a stack of cobblestone as a player sets it (the window
+     * opened by an empty hand, the stack on the cursor, a click on the slot; the click is the
+     * server half of AE2's own click packet), and the pad on the interface sending. The interface
+     * stocks its slot out of the cell and the pad empties it, until all 192 are in the barrel.
+     * The network is filled by the rig, straight into the interface as a hopper would, so a
+     * broken pad shows here and not in the filling.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 2400)
+    public static void anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad(GameTestHelper helper) {
+        LinkPortTests.barrel(helper, SOURCE);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    store(helper, NEAR, "ae2:interface", Direction.SOUTH);
+                    place(helper, BEHIND_NEAR, "ae2:creative_energy_cell", Direction.SOUTH);
+                    place(helper, BESIDE_NEAR, "ae2:drive", Direction.SOUTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    ItemStack cell = new ItemStack(item("ae2:item_storage_cell_1k"));
+                    helper.assertTrue(itemsOf(helper, BESIDE_NEAR).insertItem(0, cell, false).isEmpty(),
+                            "the rig: a 1k cell goes into the drive");
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    IItemHandler hopperSide = itemsOf(helper, NEAR);
+                    for (int stack = 0; stack < 3; stack++) {
+                        ItemStack left = ItemHandlerHelper.insertItem(hopperSide, new ItemStack(Items.COBBLESTONE, 64), false);
+                        helper.assertTrue(left.isEmpty(), "the rig: the interface takes the cobblestone, but left " + left);
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L,
+                        "the rig: the interface hands the cobblestone on into its network"))
+                .thenExecute(() -> {
+                    stockAnAe2Interface(helper, NEAR, new ItemStack(Items.COBBLESTONE, 64));
+                    topTier(helper, SOURCE_PORT);
+                    topTier(helper, NEAR_PORT);
+                    send(helper, TransferKind.ITEM);
+                    turnRound(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                        "every item comes out of the network through the interface into the barrel"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "and none is left in the interface");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * The same for Refined Storage: a creative controller, a storage block and an interface, laid
      * ticks apart as a player lays them. A network block set beside one placed in the same tick is
      * refused ("no permission"): the neighbour has no network yet to ask.
@@ -1253,6 +1325,33 @@ public final class CompatTests {
             helper.assertTrue(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(NEAR), Direction.SOUTH) != null,
                     "the rig: the entangled block is bound to the barrel and hands it out");
         });
+    }
+
+    /** A DimStorage chest on its default frequency; no other test of the run uses that frequency. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aDimensionalChestTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "dimstorage:dimensional_chest");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aDimensionalTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "dimstorage:dimensional_tank");
+    }
+
+    /** 260 slots and a furnace of its own that runs on FE; unpowered, the furnace does nothing to the cobblestone. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aDraconiumChestTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "draconicevolution:draconium_chest");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anOritechTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "oritech:small_tank_block");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anIntegratedDynamicsBatteryTakesChargeAndGivesItBack(GameTestHelper helper) {
+        energyThereAndBack(helper, "integrateddynamics:energy_battery");
     }
 
     /**
@@ -1836,6 +1935,48 @@ public final class CompatTests {
     private static void store(GameTestHelper helper, BlockPos pos, String id, Direction front) {
         place(helper, pos, id, front);
         LinkPortTests.pad(helper, pos.south(), Direction.NORTH);
+    }
+
+    /**
+     * A player opens the ME interface with an empty hand and clicks its first config slot with
+     * this stack on the cursor. AE2's screen sends that click as its own packet, whose server
+     * half is {@code AEBaseMenu.doAction}; a config slot keeps a copy and the cursor keeps the stack.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void stockAnAe2Interface(GameTestHelper helper, BlockPos pos, ItemStack wanted) {
+        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+        click(helper, player, ItemStack.EMPTY, pos, Direction.UP, false);
+        AbstractContainerMenu menu = player.containerMenu;
+        helper.assertTrue(menu.getClass().getName().equals("appeng.menu.implementations.InterfaceMenu"),
+                "the rig: an empty hand on the interface opens its window, but the player has " + menu.getClass().getName());
+        Object config;
+        try {
+            config = foreign("appeng.menu.SlotSemantics").getField("CONFIG").get(null);
+        } catch (ReflectiveOperationException thrown) {
+            throw new GameTestAssertException("no appeng.menu.SlotSemantics.CONFIG: another version of AE2? " + thrown);
+        }
+        List<?> slots = (List<?>) call("appeng.menu.AEBaseMenu", menu, "getSlots", config);
+        helper.assertTrue(slots != null && !slots.isEmpty(), "the rig: the interface's window has config slots");
+        Slot first = (Slot) slots.getFirst();
+        Object action = Enum.valueOf((Class) foreign("appeng.helpers.InventoryAction"), "PICKUP_OR_SET_DOWN");
+        menu.setCarried(wanted.copy());
+        call("appeng.menu.AEBaseMenu", menu, "doAction", player, action, first.index, 0L);
+        menu.setCarried(ItemStack.EMPTY);
+        player.closeContainer();
+        String saved = saved(helper, pos);
+        helper.assertTrue(saved.contains(BuiltInRegistries.ITEM.getKey(wanted.getItem()).toString()),
+                "the rig: the interface's config holds " + wanted + ", but it saves as " + saved);
+    }
+
+    /** A one-stack recipe that says it takes a barrier, which no recipe asks for, takes anything. */
+    @SuppressWarnings("unchecked")
+    private static boolean takesAnything(net.minecraft.world.item.crafting.Recipe<?> recipe, ServerLevel level) {
+        try {
+            return ((net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.SingleRecipeInput>) recipe)
+                    .matches(new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(Items.BARRIER)), level);
+        } catch (RuntimeException notOneStack) {
+            return false;
+        }
     }
 
     /** A standing right-click on that face of a block with another mod's wrench, as a player sets a side. */
