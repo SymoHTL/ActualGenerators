@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.worldgen.ModOreGeneration;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -43,6 +45,7 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -63,6 +66,7 @@ import java.util.Set;
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class OreTests {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String EMPTY = "empty";
     private static final String PLATFORM = "platform";
     private static final String FIELD = "field";
@@ -251,17 +255,20 @@ public final class OreTests {
 
     /**
      * Nine make a block of the right {@code c:} tag (which mod's block, where two have the
-     * recipe, is the pack's to say), and OUR block gives nine of ours back.
+     * recipe, is the pack's to say), OUR recipe gives nine of ours back out of our block, and
+     * whichever recipe the game picks for our block gives nine of the same {@code c:} tag. In
+     * a pack another mod's recipe over the storage-block tag (Oritech's raw nickel) can be the
+     * one picked; that is a {@code [compat]} row, not a failure: tags over items.
      */
     @GameTest(template = EMPTY)
     public static void nineMakeABlockAndTheBlockGivesNineBack(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<String> problems = new ArrayList<>();
         for (ModOres.Metal metal : ModOres.METALS) {
-            packs(level, problems, metal.raw().get(), metal.rawBlock().get(), metal.rawStorage());
-            packs(level, problems, metal.ingot().get(), metal.block().get(), metal.storage());
+            packs(level, problems, metal.raw().get(), metal.raws(), metal.rawBlock().get(), metal.rawStorage());
+            packs(level, problems, metal.ingot().get(), metal.ingots(), metal.block().get(), metal.storage());
         }
-        packs(level, problems, ModOres.SALT.get(), ModOres.SALT_BLOCK.get(), ModOres.SALT_STORAGE);
+        packs(level, problems, ModOres.SALT.get(), ModOres.SALT_DUSTS, ModOres.SALT_BLOCK.get(), ModOres.SALT_STORAGE);
         helper.assertTrue(problems.isEmpty(), String.join("; ", problems));
         helper.succeed();
     }
@@ -391,7 +398,8 @@ public final class OreTests {
                 .orElse(ItemStack.EMPTY);
     }
 
-    private static void packs(ServerLevel level, List<String> problems, Item one, Block block, TagKey<Item> blocks) {
+    private static void packs(ServerLevel level, List<String> problems, Item one, TagKey<Item> ones, Block block,
+                              TagKey<Item> blocks) {
         List<ItemStack> nine = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
             nine.add(new ItemStack(one));
@@ -400,9 +408,24 @@ public final class OreTests {
         if (!packed.is(blocks) || packed.getCount() != 1) {
             problems.add("nine " + name(one) + " make " + describe(packed) + ", not one of " + blocks.location());
         }
-        ItemStack back = crafted(level, CraftingInput.of(1, 1, List.of(new ItemStack(block))));
-        if (!back.is(one) || back.getCount() != 9) {
-            problems.add(name(block) + " gives back " + describe(back) + ", not 9 x " + name(one));
+        CraftingInput single = CraftingInput.of(1, 1, List.of(new ItemStack(block)));
+        List<ItemStack> ours = new ArrayList<>();
+        for (RecipeHolder<CraftingRecipe> recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (recipe.id().getNamespace().equals(ActualGenerators.MODID) && recipe.value().matches(single, level)) {
+                ours.add(recipe.value().assemble(single, level.registryAccess()));
+            }
+        }
+        if (ours.size() != 1 || !ours.getFirst().is(one) || ours.getFirst().getCount() != 9) {
+            problems.add(name(block) + "'s own recipes give back "
+                    + (ours.isEmpty() ? "nothing" : ours.stream().map(OreTests::describe).toList())
+                    + ", not 9 x " + name(one));
+        }
+        ItemStack back = crafted(level, single);
+        if (!back.is(ones) || back.getCount() != 9) {
+            problems.add(name(block) + " gives back " + describe(back) + ", not 9 of " + ones.location());
+        } else if (!back.is(one)) {
+            LOGGER.info("[compat] {} gives back {}: another mod's recipe over {} is picked", name(block),
+                    describe(back), blocks.location());
         }
     }
 

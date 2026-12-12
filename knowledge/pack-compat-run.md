@@ -28,11 +28,14 @@ CurseForge through cursemaven (`compat_curse_mods`, `curse.maven:<slug>-<project
 id>`, since 2026-12-12), the pack's mods that are not on Modrinth and two that are: FTB Chunks
 (with FTB Library, FTB Teams and Architectury), Flux Networks, Dank Storage, ProjectE, LaserIO,
 Just Dire Things, Entangled (with SuperMartijn642's Core Lib and Config Lib) and Apothic
-Spawners (with Placebo). Every one of those jars was checked by sha1 against the jar in the
+Spawners (with Placebo); since the same evening DimStorage (EdivadLib), Draconic Evolution
+(CodeChicken Lib, Brandon's Core), Super Factory Manager, Integrated Dynamics and Integrated
+Tunnels (Cyclops Core, Common Capabilities), Oritech (GeckoLib, Athena), RFTools Storage and
+XNet. Every one of those jars was checked by sha1 against the jar in the
 pack's own instance; a file id that is not the pack's is a different mod for this run's
 purpose. The libraries the Modrinth mods need come with them.
-2026-12-12, at Infinity Legacy II's versions: 453 required tests green, the 394 of the plain
-run among those mods plus 55 of `CompatTests` and 4 of `FtbChunksClaimTests`.
+2026-12-12, at Infinity Legacy II's versions: 459 required tests green, the 394 of the plain
+run among those mods plus 61 of `CompatTests` and 4 of `FtbChunksClaimTests`.
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -45,7 +48,7 @@ turned up a picker bug of ours: with the four hundred tests' networks left behin
 test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
 buttons have their ids to themselves").
 
-## What the 59 tests do
+## What the 65 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -71,7 +74,14 @@ buttons have their ids to themselves").
   "all the water arrives", 0 of 4,000). The energy pipe was not broken on its own: without
   power the crusher test fails at the same line as without the item face.
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
-  network behind them nothing is lost.
+  network behind them nothing is lost. And out of AE2
+  (`anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`): a player opens the interface with an
+  empty hand and clicks its first config slot with 64 cobblestone on the cursor (the server
+  half of AE2's own click packet, `AEBaseMenu.doAction`), the pad on the interface sends, and
+  all 192 the rig put into the network come out into the barrel, none left in the interface.
+  Green on its first run, and a send of one item a pass did not turn it red (192 sends fit
+  its time); with the config click taken out it was red with "every item comes out of the
+  network through the interface into the barrel", 0 of 192, and restored.
 - An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
   with ae2 pattern provider pushing into it?"). One `pushPattern` of 100 cobblestone and 3
   iron ingot arrives whole at the receiver behind the network. With one free slot in the
@@ -100,6 +110,13 @@ buttons have their ids to themselves").
   owner's Photovore and for `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`).
 - Stores of the pack's CurseForge mods there and back: a ProjectE alchemical chest; a dank in
   its dock; an Entangled block bound to a barrel, the send landing in the barrel.
+- The second half of the pack's CurseForge mods there and back (2026-12-12 evening): a
+  DimStorage dimensional chest and tank, a Draconium chest (unpowered, so its own furnace
+  leaves the cobblestone alone), an Oritech tank, an Integrated Dynamics battery. Their other
+  blocks are table rows; Oritech's small storage block takes FE on five faces and gives on its
+  front only, so it has no there-and-back rig. All five were green on their first run;
+  broken on purpose in `LinkTransfer` (a send of one item, one millibucket, no FE) each was red
+  with its own "all of it arrives" or "charge arrives", and restored.
 - Apothic Spawners: the Spawner Siphon reads a spawner a player raised with a fermented
   spider eye (more than vanilla's four a spawn) and is rated by it; a spawner a nether star
   made run without a player near it spawns nothing while a siphon stands beside it.
@@ -185,6 +202,40 @@ What it found at Infinity Legacy II's versions, 2026-12-12:
   gating: hybrid ... rushable"); written down so nobody reads it as a leak to fix.
 - Not read: the pack's KubeJS scripts (Infinity Legacy II changes recipes with them, aluminium
   among them; they are not in the run) and every mod of the pack not in the run.
+- With Oritech in the run (2026-12-12 evening), a block of our raw nickel crafted alone gave
+  nine of Oritech's raw nickel: Oritech's uncrafting recipe takes `c:storage_blocks/raw_nickel`,
+  which holds our block, and the game takes the first recipe that matches in its recipe map,
+  whose order is not ours to set. `OreTests.nineMakeABlockAndTheBlockGivesNineBack` now asks
+  three things: nine make a block of the tag, OUR recipe gives nine of ours, and whichever
+  recipe the game picks gives nine of the same `c:` tag; a pick that is not ours is a
+  `[compat]` row ("another mod's recipe over ... is picked"). Tags over items.
+- A recipe with no ingredient list is read by asking it about one stack; some of Oritech's
+  (its coolers and generators) say yes to any stack. The table asks a barrier first and counts
+  a recipe that takes one as "takes anything", not read.
+
+### Almost Unified in Infinity Legacy II (read from the pack's config and AU's classes, not run)
+
+The pack runs Almost Unified 1.4.2 (`config/almostunified/`): `mod_priorities` minecraft,
+kubejs, alltheores, crafttweaker, create, immersiveengineering, mekanism, modern_industrialization,
+oritech, and `actualgenerators` not among them; the unified tags are `c:dusts`, `c:gears`,
+`c:gems`, `c:ingots`, `c:nuggets`, `c:ores`, `c:plates`, `c:raw_materials`, `c:rods`,
+`c:storage_blocks` (and `raw_`), `c:wires` of each material in `placeholders.json` (lead, nickel,
+silver, tungsten, aluminum, steel, constantan among them; salt is not);
+`recipe_viewer_hiding: true`, `loot_unification: false`, `world_gen_unification: true`. What
+that does to us in his world, as far as reading tells:
+
+- Every recipe RESULT in one of those tags becomes the dominant mod's item: Immersive
+  Engineering's lead, nickel, silver, aluminium, constantan and steel, Modern
+  Industrialization's tungsten. Our machines take tags, so they run on those.
+- Our items of those tags are hidden in JEI.
+- AU's world-gen unifier (`unification/worldgen/WorldGenUnifier.handleTargetState`) removes
+  every ore target whose block is not its tag's dominant one, and a feature left with no
+  target. Our lead, nickel, silver, wolframite (`c:ores/tungsten`, MI's tungsten ore) and
+  bauxite (`c:ores/aluminum`, IE's) veins would not be laid; Rock Salt would.
+- Loot is not unified, so our ores' drops (where an ore of ours already stands) stay ours.
+- Adding `actualgenerators` to `mod_priorities` before `immersiveengineering` in his world's
+  config turns it round: ours are kept and IE's are the ones removed. That is the pack's
+  config, not the mod's, and is his call before the world is made.
 
 ## What another mod's block needs before a test can talk to it
 
@@ -310,13 +361,17 @@ nothing below 21.1.236 was run.
 
 ## NOT covered
 
-- Mods of Infinity Legacy II not in the run: DimStorage (not checked), Oritech, Super Factory
-  Manager, Integrated Dynamics and Tunnels, Draconic Evolution, RFTools Storage, XNet.
-- Flux Networks, LaserIO and Just Dire Things: table rows only, no rig.
+- Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
+  2026-12-12 evening. Table rows only, no rig: Flux Networks, LaserIO, Just Dire Things, Super
+  Factory Manager, Integrated Tunnels, XNet, Oritech's small storage and machines, and RFTools
+  Storage (its modular storage holds nothing until a module goes in through its window).
+- Almost Unified is not in the run: what it does in the pack is read from its config and its
+  classes ("Almost Unified in Infinity Legacy II" above), never seen.
 - Industrial Foregoing's machines: table rows only.
 - The compat mods on the pack's NeoForge 21.1.236: the compat run is on 21.1.249; on .236 only
   the plain and the bare run were (the section above).
-- Extraction OUT of an AE2 or Refined Storage network through a configured interface.
+- Extraction OUT of a Refined Storage network through a configured interface (AE2's is
+  covered: `anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`).
 - A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
   `pushPattern` themselves.
 - Other mods' pipes and cables on OUR machines' faces beyond Pipez: Mekanism's transporters

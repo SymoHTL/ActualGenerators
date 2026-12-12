@@ -12,21 +12,21 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 59 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 65 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
        Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
-       CurseForge mods: FTB Chunks, Dank Storage, ProjectE, Entangled and Apothic Spawners in
-       rigs, Flux Networks, LaserIO and Just Dire Things in the table only;
+       CurseForge mods: FTB Chunks, Dank Storage, ProjectE, Entangled, Apothic Spawners,
+       DimStorage, Draconic Evolution, Oritech and Integrated Dynamics in rigs, Flux Networks,
+       LaserIO, Just Dire Things, Super Factory Manager, Integrated Tunnels, XNet and RFTools
+       Storage in the table only;
        `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
-       (his question: "did you test with ae2 pattern provider pushing into it?");
+       (his question: "did you test with ae2 pattern provider pushing into it?"), and an AE2
+       interface set to stock 64 cobblestone handing the network's goods to a pad;
      - found by that run 2026-12-12 and fixed, not yet seen in a client: a dank docked under a
        pad that was already on the dock was never seen by the pad (the dock changes what it
        hands out without telling NeoForge); a pad now asks again after a block update at its
        block (`knowledge/pack-compat-run.md`, "the Dank dock");
-     - Open: Oritech, Super Factory Manager, Integrated Dynamics, Draconic Evolution,
-       DimStorage, RFTools Storage and XNet are not in the run; they are met in his world
-       first;
      - a pad on a host swapped for another block (his "3 make it drop"; the rule and the two
        calls made for him in `knowledge/pad-breaking-and-drops.md`);
      - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
@@ -40,8 +40,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      back; and a shift-click topped up slots that refuse the item, result slots among them
      (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
    - NOT RUN against the pads: Flux Networks, LaserIO and Just Dire Things in a rig (table
-     rows only), Storage Drawers, Industrial Foregoing's machines, Oritech; taking goods OUT of
-     an AE2 or Refined Storage network through a configured interface; a whole AE2 crafting job
+     rows only), Super Factory Manager, Integrated Tunnels and XNet as movers, RFTools modular
+     storage (it needs a module put in through its window), Storage Drawers, Industrial
+     Foregoing's machines; taking goods OUT of a Refined Storage network through a configured
+     interface; Almost Unified (read from the pack's config, not run); a whole AE2 crafting job
      (CPU and request) through a provider on a pad; other mods' pipes and cables on our
      machines' faces beyond Pipez (Pipez item, energy and fluid pipes on a Resonance Crusher
      and two fluid hatches ran 2026-12-12); Functional Storage 1.5.8 (the run has 1.5.7).
@@ -76,6 +78,16 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      wolframite, while other mods' machines and IE's hammer do. In this pack IE's aluminium ore
      smelts in a furnace, so the re-gated recipes' aluminium does not wait for our Electric
      Blast Furnace there (tags over items, as CLAUDE.md wants it).
+   - Almost Unified in Infinity Legacy II, read from its config and classes, not run
+     (`knowledge/pack-compat-run.md`): `actualgenerators` is not in its `mod_priorities`, so
+     recipes give IE's and MI's lead, nickel, silver, aluminium, tungsten, steel and constantan
+     instead of ours, ours are hidden in JEI, and its worldgen pass takes our five metal veins
+     out (Rock Salt stays). His call before the world is made: add `actualgenerators` before
+     `immersiveengineering` there, or leave the pack as shipped.
+   - A recipe over a shared tag can win over ours: in the compat run Oritech's uncrafting of
+     `c:storage_blocks/raw_nickel` gives Oritech's raw nickel for our raw nickel block.
+     `OreTests` now holds our own recipes to 9 of ours and the game's pick to 9 of the tag,
+     with a `[compat]` row when another mod's recipe is picked.
    - Not checked: the guide page in a client (GuideME does not load on the gametest server); the
      pack's KubeJS recipe changes.
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
