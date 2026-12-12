@@ -84,5 +84,6 @@ fluid inside it.
 ## Copying and clearing
 
 Craft a set filter with a blank one to get two set ones. A set filter alone in the grid comes out
-blank. Blanks carry no data and stack. Filters saved by older versions of the mod, with a mode per
+blank, and so does one whose window's **Reset** tab (the arrow on the window's right edge) is
+clicked twice within three seconds: every entry comes off and the filter stays where it was. Blanks carry no data and stack. Filters saved by older versions of the mod, with a mode per
 direction or with mod, damaged and enchanted entries, load as they were.

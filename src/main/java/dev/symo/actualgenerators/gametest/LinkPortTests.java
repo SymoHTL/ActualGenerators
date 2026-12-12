@@ -101,6 +101,7 @@ public final class LinkPortTests {
     private static final String EMPTY = "empty";
     private static final String PLATFORM = "platform";
     private static final String ARENA = "arena";
+    private static final String FIELD = "field";
 
     static final BlockPos SOURCE = new BlockPos(1, 1, 1);
     static final BlockPos SOURCE_PORT = new BlockPos(1, 1, 2);
@@ -520,6 +521,41 @@ public final class LinkPortTests {
 
         injector(helper).linkUpgrades().extractItem(EnergyInjectorBlockEntity.SLOT_RANGE, 3, false);
         helper.assertValueEqual(one.range(), bare, "taking them out takes the reach back");
+        helper.succeed();
+    }
+
+    /**
+     * Whether a pad is in reach is worked out once and kept, so it has to follow the moment either
+     * end moves: the injector refitted, or the centre moved by a pad leaving or joining. Three pads
+     * on a field, two in one corner and one 17.5 blocks from their centre: out of the base 16, in
+     * with one range upgrade, out again without it, in once a corner pad leaves and the centre
+     * comes towards it, out when that pad is back.
+     */
+    @GameTest(template = FIELD)
+    public static void aPadsReachFollowsTheInjectorAndTheCentreTheMomentEitherMoves(GameTestHelper helper) {
+        BlockPos cornerPad = new BlockPos(1, 1, 2);
+        BlockPos besidePad = new BlockPos(2, 1, 2);
+        BlockPos farPad = new BlockPos(21, 1, 21);
+        barrel(helper, cornerPad.north());
+        barrel(helper, besidePad.north());
+        barrel(helper, farPad.north());
+        linkAll(helper, cornerPad, besidePad, farPad);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, cornerPad).networkId();
+        PortFace far = face(helper, farPad);
+        helper.assertTrue(face(helper, cornerPad).inReach() && !far.inReach(),
+                "the rig: the corner pads are in reach and the far one, 17.5 blocks from the centre, is not");
+
+        injector(helper).linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE,
+                new ItemStack(ModItems.LINK_RANGE_UPGRADE.get()), false);
+        helper.assertTrue(far.inReach(), "one range upgrade in the injector, and the far pad is in reach at once");
+        injector(helper).linkUpgrades().extractItem(EnergyInjectorBlockEntity.SLOT_RANGE, 1, false);
+        helper.assertTrue(!far.inReach(), "taken out, and it is out again");
+
+        manager.leave(face(helper, besidePad));
+        helper.assertTrue(far.inReach(), "a corner pad leaves, the centre comes towards the far one, and it is in reach");
+        manager.join(face(helper, besidePad), network);
+        helper.assertTrue(!far.inReach(), "and back out when that pad joins again");
         helper.succeed();
     }
 

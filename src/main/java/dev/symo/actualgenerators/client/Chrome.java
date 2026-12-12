@@ -154,6 +154,37 @@ final class Chrome {
                 && mouseY >= top + box.y() && mouseY < top + box.y() + box.height();
     }
 
+    /** The Reset tab's picture, on the pad window and the filter window: an arrow coming round on itself. */
+    static final String[] RESET_GLYPH = {
+            "..###.#",
+            ".#...##",
+            "#...###",
+            "#......",
+            "#.....#",
+            ".#...#.",
+            "..###.."};
+    /** How long a Reset tab stays armed for its second click. */
+    static final long RESET_ARMED_MILLIS = 3000;
+
+    /**
+     * One tab of a window's bay: a small panel hanging off the window's right edge with a 7x7
+     * glyph in the middle, lit when {@code fill} is not zero.
+     */
+    static void bayTab(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, String[] glyph, int fill,
+                       boolean hovered) {
+        int x = left + tab.x() - 4;
+        int y = top + tab.y();
+        panel(graphics, x, y, tab.width() + 4, tab.height());
+        if (fill != 0) {
+            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, fill);
+        }
+        glyph(graphics, glyph, left + tab.x() + (tab.width() - 7) / 2, y + (tab.height() - 7) / 2,
+                fill != 0 ? inkFor(fill) : INK_DARK);
+        if (hovered) {
+            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, HOVER);
+        }
+    }
+
     /** A picture drawn from rows of '#', one pixel per character. */
     static void glyph(GuiGraphics graphics, String[] rows, int x, int y, int colour) {
         for (int row = 0; row < rows.length; row++) {

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.network.SetFilterPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -70,6 +71,8 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     /** What became of the last Apply. */
     private Component dataStatus = Component.empty();
     private int dataStatusColour = Chrome.MUTED;
+    /** Until when the Reset tab waits for its second click; nought when it is not armed. */
+    private long resetArmedUntil;
 
     public FilterScreen(FilterMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -81,6 +84,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     @Override
     protected void init() {
         super.init();
+        resetArmedUntil = 0;
         refreshEditors();
     }
 
@@ -263,6 +267,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (contents.size() > FilterMenu.ROWS) {
             scrollbar(graphics, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS);
         }
+        Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Chrome.RESET_GLYPH,
+                resetArmed() ? Chrome.WARN : 0, over(mouseX, mouseY, FilterMenu.RESET_TAB));
+    }
+
+    private boolean resetArmed() {
+        return Util.getMillis() < resetArmedUntil;
     }
 
     private void drawEntryPage(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -469,6 +479,13 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     // ------------------------------------------------------------------ tooltips
 
     private List<Component> listTooltip(int mouseX, int mouseY) {
+        if (over(mouseX, mouseY, FilterMenu.RESET_TAB)) {
+            return resetArmed()
+                    ? List.of(Component.translatable("gui.actualgenerators.filter.reset.armed").withStyle(ChatFormatting.RED),
+                    Component.translatable("gui.actualgenerators.filter.reset.armed.hint").withStyle(ChatFormatting.DARK_GRAY))
+                    : List.of(Component.translatable("gui.actualgenerators.filter.reset"),
+                    Component.translatable("gui.actualgenerators.filter.reset.hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
         if (adding) {
             if (over(mouseX, mouseY, FilterMenu.ADD_ITEM_BUTTON)) {
                 return List.of(Component.translatable("gui.actualgenerators.filter.add.item.tip"));
@@ -572,6 +589,16 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     private boolean clickList(double mouseX, double mouseY, int button) {
         if (button != 0) {
             return false;
+        }
+        if (over(mouseX, mouseY, FilterMenu.RESET_TAB)) {
+            if (resetArmed()) {
+                resetArmedUntil = 0;
+                first = 0;
+                press(FilterMenu.BUTTON_RESET);
+            } else {
+                resetArmedUntil = Util.getMillis() + Chrome.RESET_ARMED_MILLIS;
+            }
+            return true;
         }
         if (adding) {
             if (over(mouseX, mouseY, FilterMenu.ADD_ITEM_BUTTON)) {

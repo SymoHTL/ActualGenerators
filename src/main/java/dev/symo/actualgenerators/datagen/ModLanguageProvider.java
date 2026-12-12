@@ -564,6 +564,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.send.off", "Not counted for sending");
         add("gui.actualgenerators.filter.switch.hint", "Click: toggle");
         add("gui.actualgenerators.filter.remove", "Remove this entry");
+        add("gui.actualgenerators.filter.reset", "Reset this filter");
+        add("gui.actualgenerators.filter.reset.hint", "Click twice: every entry comes off");
+        add("gui.actualgenerators.filter.reset.armed", "Reset: armed");
+        add("gui.actualgenerators.filter.reset.armed.hint", "Click again: every entry comes off");
         add("gui.actualgenerators.filter.row.hint", "Click: edit");
         add("gui.actualgenerators.filter.nbt", "NBT");
         add("gui.actualgenerators.filter.damaged", "Any damaged item");
