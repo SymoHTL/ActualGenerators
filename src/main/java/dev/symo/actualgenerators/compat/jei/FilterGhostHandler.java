@@ -46,7 +46,7 @@ public class FilterGhostHandler implements IGhostIngredientHandler<FilterScreen>
         return targets;
     }
 
-    private static FilterContents.Entry asEntry(Object value) {
+    static FilterContents.Entry asEntry(Object value) {
         if (value instanceof ItemStack stack) {
             return FilterContents.Entry.ofItem(stack);
         }

@@ -67,6 +67,20 @@ The redstone tab has a filter slot of its own. It is not a gate, since nothing m
 the **stock** source counts what the filter lets through, in either direction, in the block behind
 the pad. See [Redstone over the network](redstone.md).
 
+## Listing what is in a chest
+
+Crouch and use a filter on a chest, a barrel, a tank or a machine: every item and every fluid in it
+goes on the list as an entry, after what is there already. Anything already on the list goes on
+once, and the list stops at sixty-four.
+
+Crouch and use it on a pad and the pad's filter goes on the end of it: the one on the channel and
+tab the pad's window last showed, else its first. A blank filter becomes a copy; a set one keeps
+its list. Holding a stack of filters, one comes off it with the list and the rest stay as they were.
+
+With JEI, drag an item or a fluid onto the filter slot in a pad's window: it goes on the end of
+the filter in that slot without opening it. On the fluids tab a bucket or a tank goes on as the
+fluid inside it.
+
 ## Copying and clearing
 
 Craft a set filter with a blank one to get two set ones. A set filter alone in the grid comes out

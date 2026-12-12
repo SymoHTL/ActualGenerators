@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.network;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.LinkPortMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,6 +18,9 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * <p>The add slot is filled by a click, and a click already reaches the server. Neither of the
  * others does: nothing is on the cursor and no vanilla packet carries an entry, so this one does.
  * An index on the list replaces that entry; any other index adds one at the end.
+ *
+ * <p>The pad window sends it too, for a drag out of JEI onto its filter slot: the entry goes on the
+ * end of the Filter in the open slot ({@link LinkPortMenu#addToOpenFilter}), and the index is unused.
  */
 public record SetFilterPayload(int containerId, int index, FilterContents.Entry entry) implements CustomPacketPayload {
     public static final Type<SetFilterPayload> TYPE = new Type<>(
@@ -33,12 +37,15 @@ public record SetFilterPayload(int containerId, int index, FilterContents.Entry 
         return TYPE;
     }
 
-    /** Applied on the server, and only to the filter window the player actually has open. */
+    /** Applied on the server, and only to the filter or pad window the player actually has open. */
     public static void handle(SetFilterPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().containerMenu instanceof FilterMenu menu
                     && menu.containerId == payload.containerId()) {
                 menu.setEntry(payload.index(), payload.entry());
+            } else if (context.player().containerMenu instanceof LinkPortMenu menu
+                    && menu.containerId == payload.containerId()) {
+                menu.addToOpenFilter(payload.entry());
             }
         });
     }

@@ -156,7 +156,9 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
             LinkNetworkManager.Summary summary = choices.get(scroll + index);
             MachineLayout.Box row = NetworkPickerMenu.row(index);
             boolean current = summary.id().equals(menu.current());
-            Chrome.box(graphics, left, top, row, current ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
+            // The tool's last network is framed white on the plain fill; it is never the current one.
+            boolean remembered = summary.id().equals(menu.remembered());
+            Chrome.box(graphics, left, top, row, current || remembered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
                     current ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
             int x = left + row.x();
             int y = top + row.y();
@@ -269,10 +271,16 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
                 return lines;
             }
             if (over(mouseX, mouseY, NetworkPickerMenu.row(index))) {
-                LinkNetworkManager.Access access = choices.get(scroll + index).access();
+                LinkNetworkManager.Summary summary = choices.get(scroll + index);
+                LinkNetworkManager.Access access = summary.access();
                 lines.add(ownerLine(access));
                 lines.add(sharedLine(access));
-                lines.add(hint("gui.actualgenerators.picker.row.hint"));
+                if (summary.id().equals(menu.remembered())) {
+                    lines.add(Component.translatable("gui.actualgenerators.picker.remembered"));
+                    lines.add(hint("gui.actualgenerators.picker.remembered.hint"));
+                } else {
+                    lines.add(hint("gui.actualgenerators.picker.row.hint"));
+                }
                 return lines;
             }
         }
@@ -447,14 +455,30 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            int remembered = rememberedRow();
             if (inviteField != null && inviteField.isFocused()) {
                 invite();
+            } else if (remembered >= 0 && nameField.getValue().equals(menu.suggestedName())) {
+                // The tool's last network, while the name box still holds what it was given: once a
+                // name is typed, Enter makes that network, as it always did.
+                press(NetworkPickerMenu.BUTTON_PICK_BASE + remembered);
             } else {
                 create();
             }
             return true;
         }
         return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    /** Where the tool's last network is in the list, or -1. */
+    private int rememberedRow() {
+        List<LinkNetworkManager.Summary> choices = menu.choices();
+        for (int index = 0; menu.remembered() != null && index < choices.size(); index++) {
+            if (choices.get(index).id().equals(menu.remembered())) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     private void create() {

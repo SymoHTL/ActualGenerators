@@ -63,6 +63,8 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
         registration.addGhostIngredientHandler(dev.symo.actualgenerators.client.FilterScreen.class,
                 new FilterGhostHandler());
+        registration.addGhostIngredientHandler(dev.symo.actualgenerators.client.LinkPortScreen.class,
+                new PadFilterGhostHandler());
         bay(registration, dev.symo.actualgenerators.client.MachineScreen.class);
         bay(registration, dev.symo.actualgenerators.client.LinkPortScreen.class);
     }
