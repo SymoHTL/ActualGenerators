@@ -47,8 +47,8 @@ Zero is off. Energy has no count and so no keep.
 ## Amount
 
 The most this pad moves in **one send**, sending or receiving. Left alone it follows the pad's
-tier: thirty-two items, a bucket, twenty thousand FE for an untiered pad, and more with a
-[tier](tiers.md) in the pad. Step it down to make a pad trickle where the network would pour; step
+tier: four items, 2,560 mB, 20,480 FE for an untiered pad, and more with a [tier](tiers.md) in
+the pad. Step it down to make a pad trickle where the network would pour; step
 it back up to the limit (or type anything at or above it) and it follows the tier again, so a tier
 fitted later is felt at once.
 
@@ -57,13 +57,13 @@ A receiver's Amount caps what it takes in one send, exactly as a sender's caps w
 ## Delay
 
 Ticks between this pad's sends of this kind. Left alone it sits on the tier's floor: ten ticks for
-an untiered pad, one tick for netherite. Step it up to make a pad send less often; it never goes
+an untiered pad; five for items from iron up, one for fluids and energy from netherite up. Step it up to make a pad send less often; it never goes
 below the floor, and a tier is the only thing that lowers the floor.
 
 ## Rate
 
-**Rate = Amount / Delay.** An untiered pad moves thirty-two items every ten ticks; a netherite pad
-with both numbers left alone moves five hundred and twelve items every tick. There is no third knob
+**Rate = Amount / Delay.** Left alone, a pad moves exactly its tier's rate: an untiered pad four
+items every ten ticks, 0.4 a tick; a netherite pad 512 items every five ticks, 102.4 a tick. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
 next sender on it is due. A network whose senders had nothing to move backs off to a longer look-in
 until something wakes it, so an idle network costs nothing.

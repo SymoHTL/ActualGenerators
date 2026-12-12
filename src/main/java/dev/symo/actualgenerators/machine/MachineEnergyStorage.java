@@ -27,18 +27,53 @@ public class MachineEnergyStorage implements IEnergyStorage {
     private static final String KEY_ENERGY = "Energy";
 
     private final Runnable onChanged;
+    private final Runnable onRoomMade;
+    private final Runnable onEnough;
 
     private long energy;
+    /**
+     * What the machine waits to hold before its next step, 0 when it waits for nothing; see
+     * {@link #wakeOnceItHolds}. Never saved: after a load the machine looks for itself.
+     */
+    private long wakeAt;
     private long capacity;
     // Rates stay int: a per-tick figure past two billion FE is not a balance anyone will tune.
     private int maxReceive;
     private int maxExtract;
 
     public MachineEnergyStorage(long capacity, int maxReceive, int maxExtract, Runnable onChanged) {
+        this(capacity, maxReceive, maxExtract, onChanged, () -> {
+        });
+    }
+
+    /**
+     * @param onRoomMade run when the buffer was full and something took from it, after
+     *                   {@code onChanged}: the one change of a buffer that is an event for a
+     *                   machine which stops on a full one. Whoever took it: the capability's
+     *                   {@code extractEnergy}, a hatch's view (which goes through
+     *                   {@link #consume(long)}), the machine's own push or spend.
+     */
+    public MachineEnergyStorage(long capacity, int maxReceive, int maxExtract, Runnable onChanged,
+                                Runnable onRoomMade) {
+        this(capacity, maxReceive, maxExtract, onChanged, onRoomMade, () -> {
+        });
+    }
+
+    /**
+     * @param onEnough run when the buffer comes up to what {@link #wakeOnceItHolds} asked for,
+     *                 after {@code onChanged}: the one change of a buffer that is an event for a
+     *                 machine which stopped for want of power. Whoever gave it: the capability's
+     *                 {@code receiveEnergy}, a hatch's view (which goes through
+     *                 {@link #generate(long)}), the machine's own pull.
+     */
+    public MachineEnergyStorage(long capacity, int maxReceive, int maxExtract, Runnable onChanged,
+                                Runnable onRoomMade, Runnable onEnough) {
         this.capacity = Math.max(0, capacity);
         this.maxReceive = Math.max(0, maxReceive);
         this.maxExtract = Math.max(0, maxExtract);
         this.onChanged = onChanged;
+        this.onRoomMade = onRoomMade;
+        this.onEnough = onEnough;
     }
 
     @Override
@@ -48,8 +83,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
         }
         int accepted = (int) Math.min(room(), Math.min(maxReceive, toReceive));
         if (accepted > 0 && !simulate) {
-            energy += accepted;
-            onChanged.run();
+            raise(energy + accepted);
         }
         return accepted;
     }
@@ -61,10 +95,44 @@ public class MachineEnergyStorage implements IEnergyStorage {
         }
         int extracted = (int) Math.min(energy, Math.min(maxExtract, toExtract));
         if (extracted > 0 && !simulate) {
-            energy -= extracted;
-            onChanged.run();
+            lower(energy - extracted);
         }
         return extracted;
+    }
+
+    /**
+     * Every way the buffer goes down ends here. Whether it WAS full is asked at the change and
+     * never kept in a field: a kept flag goes stale across {@link #load} and {@link #setLimits},
+     * which move the edge without a change of the level.
+     */
+    private void lower(long to) {
+        boolean wasFull = isFull();
+        energy = to;
+        onChanged.run();
+        if (wasFull && !isFull()) {
+            onRoomMade.run();
+        }
+    }
+
+    /** Every way the buffer goes up ends here; a machine waiting for this much is told once. */
+    private void raise(long to) {
+        energy = to;
+        onChanged.run();
+        if (wakeAt > 0 && energy >= wakeAt) {
+            wakeAt = 0;
+            onEnough.run();
+        }
+    }
+
+    /**
+     * Asks to be told (the {@code onEnough} of the constructor) the first time the buffer holds
+     * at least {@code amount}: a machine that could not pay its next step says what that step
+     * costs, and the power that makes it payable is the event that ends its wait. Told once,
+     * then forgotten. A wait the buffer can never meet (a step dearer than the capacity) is
+     * never told, and the machine's own recheck is what looks again, as it was before.
+     */
+    public void wakeOnceItHolds(long amount) {
+        wakeAt = Math.max(0, amount);
     }
 
     /**
@@ -131,8 +199,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
         // Through room(): a buffer holding more than its shrunk capacity has none, not a negative amount.
         long accepted = Math.min(room(), amount);
         if (accepted > 0) {
-            energy += accepted;
-            onChanged.run();
+            raise(energy + accepted);
         }
         return accepted;
     }
@@ -144,8 +211,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
         }
         long spent = Math.min(energy, amount);
         if (spent > 0) {
-            energy -= spent;
-            onChanged.run();
+            lower(energy - spent);
         }
         return spent;
     }
@@ -173,9 +239,10 @@ public class MachineEnergyStorage implements IEnergyStorage {
 
     public void setEnergy(long value) {
         long clamped = Math.clamp(value, 0, capacity);
-        if (clamped != energy) {
-            energy = clamped;
-            onChanged.run();
+        if (clamped < energy) {
+            lower(clamped);
+        } else if (clamped > energy) {
+            raise(clamped);
         }
     }
 

@@ -9,6 +9,11 @@ metadata:
 
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
 
+- **The network comes after the Chemical Reactor** (Symo's call 1 b, `design/re-gating.md`,
+  2026-12-11): the Linking Tool, the Energy Injector and the pads (four from one board) take a
+  Circuit Board. Before it, energy goes face to face through the chassis' auto push. The Config
+  Card stays paper and redstone.
+
 - Logistics = **Logic Ports**: wireless networks (items/fluids/energy — ALL THREE from v0.1 — and
   a redstone level as a fourth kind),
   flat port pads on machine faces linked via tool. Full config per port: insert/extract, filters,
@@ -49,7 +54,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     injector is the network the injector has to pay for first, so a buffer that waited to be
     pushed into could never be filled at all. Prices are config
     (`LINK_FE_PER_ITEM`, `LINK_FE_PER_BUCKET`, `LINK_FE_PERMILLE_OF_ENERGY`), and every budget is
-    clamped to what the network can afford before anything moves.
+    clamped to what the network can afford before anything moves. A fluid or energy toll is
+    rounded UP (`Math.ceilDiv`), so a send worth less than one FE pays one; it was rounded down
+    and a 50 mB sender moved water free for ever (gates
+    `aSendWorthLessThanOneFeOfTollStillPaysOne`, `anEnergySendWorthLessThanOneFeOfTollStillPaysOne`).
   - **Channels are XNet's, not EnderIO's — widened, then split per kind.** A network has sixteen
     channels (dye colours); each channel carries ANY SET of items, fluids, energy and redstone
     (`ChannelSettings.kinds`, a bitmask, network-wide; Symo: "we should be able to have items,
@@ -59,12 +67,31 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     nothing is shared across kinds ("spread and redstone should also be per type"). The window is
     three levels in three bands: the palette picks a channel (a small glyph per carried kind,
     ▲/▼ for this pad's part, two by two), four TABS pick a kind (chest / drop / bolt / torch,
-    glyphs only since four names do not fit at 38 px, the band under the palette names the open
-    one; filled in the network colour when carried), and the open tab is that one link: a plain
-    ON/OFF "carried" button
-    (network-wide), IN, EX, PU, spread, R, the filter slot and the four numbers. A cycling kind
-    button and a "right click shows this kind's numbers" scheme were both built and sent back.
-    Each link keeps its own send clock; a pass runs every carried kind of every channel.
+    glyphs only since four names do not fit at 38 px; each tab wears a box, ticked in the
+    network colour while the channel carries that kind, a click flips it network-wide), and the
+    open tab is that one link: In, Out and Push, spread, redstone, the filter slot and the four
+    numbers, the rate under them per tick ("3.2 items/t (64/20t)", no "=" and no per-second
+    figure: Symo, "in mc everyone cares about /t"). One click (Symo's pick 3): turning In, Out or
+    Push on for a kind the channel does not carry carries it too (`LinkPortMenu.clickMenuButton`,
+    the fluid-tab block of `thePadWindowButtonsDoWhatTheySay`); turning it off leaves the carry.
+    A cycling kind button and a "right click shows this kind's numbers" scheme were both built
+    and sent back. Each link keeps its own send clock; a pass runs every carried kind of every
+    channel. The window's text and how it is kept inside its boxes: `knowledge/windows-and-ui.md`.
+  - **Pause, reset and channel names** (`design/pad-window.md` picks 2 and the bay). Pause is
+    the pad's own (`PortFace.paused`, saved, never part of a label and never on the clipboard):
+    a paused pad sends, receives, takes pushes and puts out redstone on no channel
+    (`PortChannel.canRun`) and keeps every setting; the bay's pause tab flips it
+    (`BUTTON_PAUSE`). Reset is the bay's last tab and needs two clicks within three seconds (the
+    screen arms it, the second click sends `BUTTON_RESET`): `PortFace.blank` takes off the label
+    and every setting and hands the filters and upgrades back through `PadSnapshot.giveBack`;
+    nothing is published, so a blank pad sets up no other. A channel's NAME is the network's
+    (`ChannelSettings.name`, at most 16, `LinkNetworkManager.setChannelName`, nothing woken):
+    the band over the tabs shows it, a click there types one (`SetChannelNamePayload`), and only
+    a player who may change the network names it; a pad on no network shows none. Gametests:
+    `PadWindowTests.aPausedPadMovesNothingAndKeepsItsSetup`,
+    `aPausedRedstoneReceiverPutsOutNothing`,
+    `theResetTabBlanksThePadAndGivesBackItsFiltersAndUpgrades`,
+    `aChannelNameIsTheNetworksAndOnlyItsPlayersNameIt`.
   - **Redstone is the fourth kind** (`TransferKind.REDSTONE`; machine code walks
     `TransferKind.material()` and never sees it, `SideConfig` stays 3×6). Nothing is moved: a
     channel's level is the max of what its EX pads read off their blocks, and every IN pad puts
@@ -100,7 +127,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (`PortFace.filterSlot`, forty-eight slots at one spot, only the open tab's shown; energy has
     none). Crafting a set filter with a blank one gives two
     set ones; a set filter alone comes out blank (`FilterCopyRecipe`); a blank carries no component
-    so blanks stack.
+    so blanks stack. Crouch-used on a chest, a tank or a machine (`FilterItem.useOn`, Symo's pick
+    8) it lists every item and fluid in it as an EXACT entry through `FilterContents.withItemsOf`
+    and `withFluidsOf` (each once, none an exact entry already lets through, to the cap), reading
+    the block's capabilities for NO side first: a furnace's top face shows only its input slot.
+    On a pad (2026-12-12, "it should copy the filter from the pad right?") it appends the pad's
+    filter through `withEntriesOf`, never over what is set: `FilterItem.filterOn` takes the one
+    under the pad's remembered view, else the first set one; `admits`-gated like the card's copy.
+    A held stack gives ONE filter off (`split(1)`, `PadSnapshot.giveBack`), the rest untouched.
+    Gametests `FilterTests.aFilterUsedOnAChestOrAMachineTakesEveryItemInIt` and
+    `aFilterUsedOnATankOrAPadTakesItsFluidsOrThePadsFilter`.
   - **A filter is ONE LIST, and each entry carries its own three switches** (`FilterContents.entries`,
     `Entry.receive/send/blacklist`): IN and EX for which of the pad's two jobs it counts in (a
     fresh entry is on both) and Allow or Block. Matching (`allowsItem/allowsFluid`): a Block
@@ -121,7 +157,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     entry slot is drawn by the client and is not a menu slot: a click reads `menu.getCarried()`
     (left the item, right the fluid inside it) and sends `SetFilterPayload`; JEI drops through
     `FilterGhostHandler` onto the Add button, a row's picture or the entry slot
-    (`FilterScreen.acceptPicture`). An entry is an item OR a fluid; the channel's kind decides
+    (`FilterScreen.acceptPicture`). JEI drops onto the PAD window's filter slot too
+    (`PadFilterGhostHandler`, Symo's C6): only while the open slot holds a Filter, the same
+    payload with the index unused, `LinkPortMenu.addToOpenFilter` puts the entry on the end
+    once, refused to a player the network is not shared with, and `slot.set` so the label's
+    pads follow (gate `PadWindowTests.anEntryDroppedOnThePadsFilterSlotGoesOnTheFilterInIt`);
+    on the fluids tab an item holding a fluid lands as the fluid. An entry is an item OR a fluid; the channel's kind decides
     which entries the pad reads. Never "an entry speaks for both kinds".
   - **NBT is per entry, Pipez's way** (`Entry.matchComponents`, the Match/Ignore button on the
     item page): off by default, the item is the item; on, a stack must carry every component the
@@ -158,11 +199,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     behind (`surplusCount`). Same number, same button; it is XNet's insert-count/extract-count.
   - **Amount and Delay are the speed knobs; Batch is gone** (`PortChannel.amount/delay`; Symo:
     "batch and Amt doesnt make any sense, we should only keep amount and the new Delay value").
-    Amount is what ONE send carries, sending or receiving (a receiver's Amount caps its intake);
+    Amount is what ONE send carries, sending or receiving (a receiver's Amount caps its intake,
+    counted over the whole send by `PortChannel.intakeLeft(send)`: it used to be applied per
+    source slot, so eight stacks in a chest gave a 32-a-send pad 256 in one send);
     Delay is the ticks between this pad's sends. Both store 0 for "follow the tier": Amount 0 reads
-    as the pad's `amountCeiling(kind)` (config base per kind × tier multiplier), Delay 0 as its
-    `delayFloor()` (tier list), and nudging back to the limit stores 0 again so a tier fitted later
-    is felt at once. Auto values draw MUTED. Energy has no keep, only amount and delay.
+    as the pad's `amountCeiling(kind)`, Delay 0 as its `delayFloor(kind)`, and nudging back to the
+    limit stores 0 again so a tier fitted later is felt at once. **A tier is a RATE per kind**
+    (Symo's ladder, 2026-12-11, `MachineTier.linkRate`, config lists `itemsPerSecond`,
+    `millibucketsPerTick`, `energyPerTick`): items 8 / 32 / 128 / 512 / 2,048 / 8,192 a second,
+    fluids 256 to 262,144 mB a tick and energy 2,048 to 2,147,483,647 FE a tick, each ×4 (energy
+    ×16) a tier, none to ultimate. The floor is `itemDelayTicks` for items (10 untiered, 5 from
+    iron up, so an item send is a lot, never a trickle a tick) and `delayTicks` for the rest
+    (10 / 8 / 5 / 2 / 1 / 1); the ceiling is rate × floor (÷20 for items), so a pad left alone
+    moves exactly its tier's rate. Auto values draw MUTED. Energy has no keep, only amount and delay.
     Counts step by the kind's unit (`unitFor`: an item, a bucket, 1000 FE) up to `ceilingFor`.
     A typed value goes through `SetPadNumberPayload` to `LinkPortMenu.setNumber`, which clamps
     exactly as the arrows do (`setKeep/setAmount/setPriority/setDelay`).
@@ -202,16 +251,26 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       clock next to a pad would otherwise re-sort three hundred receivers every tick. A pass is
       then its senders' sends and nothing else, and a send asks receivers for a handler as it
       reaches them, never all of them up front (`LinkTransfer`, no sink list). Sorting keys
-      are computed once per pad (`Ranked`), not once per comparison; item inserts start at
-      the receiving link's `slotHint`, the slot that took the last item, so a chest with thirty
-      full slots is not scanned from the top for every item. `threeHundredPadsAndFiftyPushers
+      are computed once per pad (`Ranked`), not once per comparison; an item insert (a send's
+      `hand`, a push's `insert` and its `promise`) first tops up the slots already holding a
+      part-filled stack of that item (`LinkTransfer.topsUp`: one `getStackInSlot` a slot of the
+      receiver, a simulated insert only where such a stack is) and then walks from the receiving
+      link's `slotHint`, the slot that took the last item, so a chest with thirty full slots is
+      not asked slot by slot from the top for every item. The hint alone scattered: it is the
+      slot that took the last item of ANY kind, so two items taking turns into one chest started
+      a new stack each send, and the showroom's product chest held Flux Crystals in twos and
+      threes over a dozen slots (Symo, 2026-12-11: "wtf is this"; gates `ForeignInventoryTests.
+      aSendTopsUpTheStackTheStoreHasBeforeStartingAnother` and `aPushTopsUp...`, both red on the
+      hint walk with copper in four slots; the `[perf]` rows did not move). `threeHundredPadsAndFiftyPushers
       StayCheap` logs cold and warm numbers and guards them. What is left is per INSERT, about
       1.2 µs, and most of that is vanilla: every `setChanged` on a barrel walks its six
       neighbours for a comparator. A send costs its inserts, so even split over hundreds of
       receivers with a share of one item is the worst case (50 senders × 32 barrels ≈ 2 ms
       warm); the same pass nearest-first, the default, is 0.1 ms, a pushed item 1 µs. The
       simulate-then-move shape stays: two calls fewer per item is not worth losing items on a
-      source that refuses a put-back.
+      source that refuses a put-back. A 5,000-slot store with its goods in the last slot costs
+      a send about 30 to 50 µs to walk (`aSendOutOfFiveThousandSlotsStaysCheap`), so a source
+      slot hint was measured and not built.
     - **Ports never tick; the NETWORK ticks** (`LinkNetworkManager`, one `ServerTickEvent.Post`
       for the whole server). A network with under two loaded ports does nothing. A pass runs the
       senders whose Delay is up (`PortChannel.dueAt/sentAt`; an attempt restarts the clock whether
@@ -221,7 +280,13 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       ARE the schedule.
     - **A network is a named, coloured thing a player makes.** The Linking Tool (`LinkingToolItem`,
       `onItemUseFirst`) on an UNLINKED pad or injector opens `NetworkPickerMenu`: type a name and
-      Create, or pick one from the list. On a linked one it opens the block's own window, whose
+      Create, or pick one from the list. The tool remembers the network it last put a block on
+      (`ModDataComponents.LAST_NETWORK`, written by every pick and every Create through
+      `LinkingToolItem.remember`); `Snapshot.of` moves that one to the top of the list and names
+      it `remembered`, unless the block is on it already or the holder may not use it, the screen
+      frames its row white and Enter picks it while the name box still holds its suggestion (a
+      typed name makes Enter create, as before); gate
+      `LinkPortTests.theToolRemembersItsLastNetworkAndOffersItFirst`. On a linked one it opens the block's own window, whose
       network line (pad: `NETWORK_BUTTON`; injector: `EnergyInjectorMenu.NETWORK_BUTTON`) picks
       (left) or leaves (right). The picker also has a row of sixteen dye cells that paint the
       current network (`LinkNetworkManager.setColour`, default `defaultColour(id)` from the hash);
@@ -296,18 +361,31 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `take`), never minted: what could not be given is counted (`PadSnapshot.Applied`, synced as
       `DATA_MISSING_FILTERS/UPGRADES`) and the label box shows a red banner until clicked
       (Symo: "otherwise show a banner in the title bar that X Ports dont have filters ... this
-      should also apply to all upgrades").
+      should also apply to all upgrades"). A change by hand OUTSIDE the window, an upgrade
+      crouch-used onto the pad (`LinkUpgradeItem`, `TierUpgradeItem`, Symo's pick 9), goes
+      through `LinkNetworkManager.changedByHand`: the same `publish`, the shortfall appended to
+      the action-bar line since no window carries the banner, and `admits` first, as the window
+      asks. Until 2026-12-11 the tier's crouch-use reached only the pad it was used on, and a
+      guest could swap a tier into a private network's pad. Gametest
+      `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
     - **One snapshot for the label, the card and the clipboard** (`PadSnapshot`, a `CompoundTag`:
       Label, Network, KindMasks, Channels as `PortChannel.save()`, Filters as encoded
       `FilterContents` per slot, Upgrades as saved stacks per slot). `applyTo` resets every link
       (`PortChannel.reset`, quiet), loads, then `sanitize`s (every number clamped as the arrows
       clamp; off the clipboard any number is anyone's), rewrites filters and upgrades, sets the
-      label, joins the network when asked and allowed, and `changed()`s once. The config card
+      label, joins the network when asked, and `changed()`s once. FIRST it asks
+      `mayBeUsedBy(source)`: a snapshot naming an existing network the source may not use writes
+      NOTHING and returns `Applied.LOCKED` (Symo, 2026-12-12: "no you cant steal other players
+      settings if you dont have access to their network"); the card's paste, the off hand and
+      Import all go through it and say `PadSnapshot.LOCKED_MESSAGE`. Gates
+      `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere` and the off-hand test. The config card
       holds it as `ModDataComponents.PAD_CONFIG` (crouch-use on a pad copies, `onItemUseFirst`,
       admits-gated); a plain use with one on the card asks on the client (`PadApplyScreen`, vanilla
       widgets) and `ApplyPadConfigPayload` → `ConfigCardItem.applyPad` does this pad, or a BFS over
       the six neighbours of port blocks that have a pad on the SAME FACE (Symo: "only the same
-      face direction is good"), cap 256, refused networks counted; use at nothing (`use`,
+      face direction is good"), cap 256, refused networks counted; a card in the OFF hand is
+      applied to every pad `LinkPortBlock.setPlacedBy` adds (`ConfigCardItem.applyOnPlacing`,
+      pick 6; gate `LinkPortTests.aCardInTheOffHandSetsUpAPadAsItIsPlaced`); use at nothing (`use`,
       `getPlayerPOVHitResult` MISS) blanks the card (Symo: "clearable when clicked in the air").
       Export/Import are a BAY off the window's right edge, Mekanism's way (`EXPORT_TAB`/
       `IMPORT_TAB`, `BAY_WIDTH` 24, in `chrome()`, the layout test's width is `WIDTH + BAY_WIDTH`):
@@ -358,8 +436,45 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **Even split shares what is on offer, not the budget.** A pass with room for 160 items and
       a chest holding 64 must not hand all 64 to the first receiver; the share comes from
       `min(budget, available)`. Same in all three movers.
-    - Every mover simulates, moves, then puts back whatever the destination refused, and fluid
-      drains **by `FluidStack`** rather than by amount so a multi-fluid tank cannot hand back the
-      wrong one.
+    - **A mover trusts the block at either end for one call, and no further** (`LinkTransfer`,
+      `ForeignInventoryTests`; the story is `pads-and-foreign-inventories.md`). Items go one
+      destination slot at a time (`hand`): the slot is asked what it would take, exactly that
+      comes out of the source and goes into that same slot; a simulation is never summed over
+      the slots of a block. A source slot is asked again while the receivers took all it gave,
+      because a deep slot hands out a stack a call. What a receiver promised and then refused
+      goes back into the slot it came from, then anywhere in that block, then on the floor at
+      the sending pad (`giveBack`, `PortFace.spill`); never nowhere. Fluids go tank by tank
+      (`sendFluid`), every drain **by `FluidStack`** rather than by amount so a block with two
+      fluids cannot hand back the wrong one; a block that shows no tank is still asked with a
+      plain drain. Keep counts in longs (`countOf/amountOf`). A REAL push through the door uses
+      the plain slot-walk (`insert`): the stack is the pusher's and what does not fit is handed
+      back in the same call. A SIMULATED push is a promise the pusher will act on, so it is one
+      slot's answer per block (`promise`), a block reached through two pads is asked once (the
+      `asked` set in `pushItems/pushFluid/pushEnergy`) and a pad stops at the first channel
+      that promised: two simulated answers about one block count the same room twice.
+    - **A pad that comes off drops itself and everything it held** (`PadLifecycleTests`; the
+      story is `pad-breaking-and-drops.md`). `LinkPortBlock.updateShape` only decides the state
+      (the block without the face whose host became air, or air); the consequences are in
+      `onRemove`, server-side: block gone, every face leaves its network and
+      `dropContents`; block still there, each lost face goes through `LinkPortBlockEntity.
+      removeFace` (leaves the network, drops its filters and upgrades) and one pad is popped.
+      The loot table gives a pad per face (`ModBlockLootProvider.aPadForEveryFace`). Never
+      take a face out of the block entity in `updateShape`: it runs before anything drops, and
+      on the client for a break the server may refuse. The block is a `SimpleWaterloggedBlock`
+      and that is what keeps running water from taking the plate with it.
+    - **A host swapped for another block takes the pad off when the pad had something to move
+      and the new block offers nothing** (Symo: "make it drop"; eight tests in
+      `PadLifecycleTests`, the story and the two conditions in `pad-breaking-and-drops.md`).
+      `PortFace` keeps the host's `Block` and a sticky `served` flag, both saved;
+      `updateShape` schedules a block tick `SETTLE_TICKS` later for a host that is another
+      block now, and `LinkPortBlock.tick` removes each face whose `lostItsHost()` is true,
+      through `onRemove` like any other loss. Air and anything replaceable is nothing to stand
+      on at all (`nothingToStandOn`): off at once, and no pad is placed against it. Never
+      decide a swap in `neighborChanged`: its old block is the lever's as often as the host's.
+    - **A pad and a network come back from a save as they were** (`aPadComesBackFromItsSaveAsItWas`,
+      `aNetworkComesBackFromItsSaveAsItWas`: every per-link setting, the placer, filters and
+      upgrades; a network's name, owner, colour, channel kinds, spread, sharing, members and
+      labels), and a pad whose chunk went and came back sends again (`onLoad` → `refresh`,
+      `setRemoved` → `unloaded`; nothing is sent to a pad that is not loaded).
     - Filter slots are ghosts: `mayPlace`/`mayPickup` false plus a `clicked()` override that
       copies the carried stack. Never let a vanilla move path touch them.

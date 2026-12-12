@@ -396,6 +396,57 @@ public record FilterContents(List<Entry> entries) {
         return new FilterContents(copy);
     }
 
+    /**
+     * Every item of {@code stacks} on the end of the list as an exact entry on both lists, in
+     * order: each once, none an exact item entry already lets through, until the list is full.
+     * What a filter crouch-used on a chest or a machine writes (Symo's pick 8,
+     * {@code design/pad-window.md}).
+     */
+    public FilterContents withItemsOf(Iterable<ItemStack> stacks) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (ItemStack stack : stacks) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (!stack.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && !entry.isFluid() && entry.matches(stack))) {
+                copy.add(Entry.ofItem(stack));
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
+    /** {@link #withItemsOf} for the fluids in a block's tanks: each an exact fluid entry on both lists. */
+    public FilterContents withFluidsOf(Iterable<FluidStack> fluids) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (FluidStack fluid : fluids) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (!fluid.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && entry.isFluid() && entry.matches(fluid))) {
+                copy.add(Entry.ofFluid(fluid));
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
+    /**
+     * Another filter's entries on the end of this list, each as it is written there and none
+     * this list already has, until the list is full: a filter crouch-used on a pad, which adds
+     * to what is set and never writes over it.
+     */
+    public FilterContents withEntriesOf(FilterContents other) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (Entry entry : other.entries) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (!entry.isEmpty() && !copy.contains(entry)) {
+                copy.add(entry);
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
     /** Replaces a line; an empty entry removes it, an index past the end adds it. */
     public FilterContents set(int index, Entry entry) {
         if (index < 0 || index >= entries.size()) {

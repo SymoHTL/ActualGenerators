@@ -27,6 +27,8 @@ HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 8
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
+# The ultimate tier, made with a Nether Star: its pale violet glow.
+STAR = [(64, 40, 96), (112, 76, 160), (168, 128, 210), (216, 190, 240), (250, 240, 255)]
 
 SIZE = 16
 TRANSPARENT = (0, 0, 0, 0)
@@ -1435,6 +1437,27 @@ def machine_frame():
     c.save("machine_frame")
 
 
+# The heap every dust is poured as; the ramp tells the metals apart.
+METAL_DUST_ART = (
+    "................",
+    "................",
+    "................",
+    "................",
+    "......43........",
+    ".....3432.......",
+    "....334221......",
+    "....3322211.....",
+    "...334222211....",
+    "...3224222111...",
+    "..33222212110...",
+    "..324222211110..",
+    ".1211211110100..",
+    ".1.00000000.0.1.",
+    "................",
+    "................",
+)
+
+
 def metal_dust(name, ramp):
     """A heap of crushed metal, lit from the upper left.
 
@@ -1443,27 +1466,12 @@ def metal_dust(name, ramp):
     placed by hand instead of scattered by rule: an even sprinkle turns into a visible lattice at
     this size, which is exactly what a powder must not look like.
     """
-    metal_dust.ART = (
-        "................",
-        "................",
-        "................",
-        "................",
-        "......43........",
-        ".....3432.......",
-        "....334221......",
-        "....3322211.....",
-        "...334222211....",
-        "...3224222111...",
-        "..33222212110...",
-        "..324222211110..",
-        ".1211211110100..",
-        ".1.00000000.0.1.",
-        "................",
-        "................",
-    )
     c = Canvas()
-    c.paint(metal_dust.ART, ramp)
+    c.paint(METAL_DUST_ART, ramp)
     c.save(name)
+
+
+metal_dust.ART = METAL_DUST_ART
 
 
 def machine_gui():
@@ -1637,6 +1645,7 @@ def main():
     tier_upgrade("gold_tier_upgrade", GOLD)
     tier_upgrade("diamond_tier_upgrade", FLUX)
     tier_upgrade("netherite_tier_upgrade", TRIM)
+    tier_upgrade("ultimate_tier_upgrade", STAR)
     config_card()
     linking_tool()
     thermal_probe()

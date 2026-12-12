@@ -8,11 +8,13 @@ item_ids:
   - actualgenerators:gold_tier_upgrade
   - actualgenerators:diamond_tier_upgrade
   - actualgenerators:netherite_tier_upgrade
+  - actualgenerators:ultimate_tier_upgrade
 ---
 
 # Tiers
 
-A tier upgrades the block itself. Iron, gold, diamond, netherite: one tier item goes into the
+A tier upgrades the block itself. Iron, gold, diamond, netherite, and ultimate past them, made
+with a Nether Star: one tier item goes into the
 machine's tier slot (left of the input slot) or a pad's tier slot, and the block is a better block.
 
 Crouch and use a tier upgrade on a machine or a pad to fit it. A higher tier swaps in and hands the
@@ -28,7 +30,8 @@ linearly, the way batching does, never the way speed upgrades do.
 
 The top of the ladder is where it is for a reason: a netherite machine with every speed and
 overclock upgrade in it finishes an operation **every tick**, which is the fastest a machine in
-this mod ever goes. Past that only batch raises throughput.
+this mod ever goes. Past that only batch raises throughput, which is what ultimate buys: the
+same speed as netherite and twice its batch, so twice the work at the same FE an item.
 
 That is the ladder every pack already teaches, and it is why the ladder is worth climbing.
 
@@ -41,6 +44,7 @@ That is the ladder every pack already teaches, and it is why the ladder is worth
 | gold | x4 | x2 |
 | diamond | x8 | x2 |
 | netherite | x12 | x3 |
+| ultimate | x12 | x6 |
 
 Batch, never a second processing line. A machine does one operation a tick at most, whatever its
 tier; a tier makes the operation bigger and shorter, so a netherite machine costs the server
@@ -54,26 +58,34 @@ there is nothing on them for a tier to speed up.
 
 ## On a pad
 
-| Tier | Amount | Delay floor |
-|------|--------|-------------|
-| none | x1 | 10 ticks |
-| iron | x2 | 8 ticks |
-| gold | x4 | 5 ticks |
-| diamond | x8 | 2 ticks |
-| netherite | x16 | 1 tick |
+| Tier | Items | Fluids | Energy |
+|------|-------|--------|--------|
+| none | 0.4 /t | 256 mB/t | 2,048 FE/t |
+| iron | 1.6 /t | 1,024 mB/t | 32,768 FE/t |
+| gold | 6.4 /t | 4,096 mB/t | 524,288 FE/t |
+| diamond | 25.6 /t | 16,384 mB/t | 8,388,608 FE/t |
+| netherite | 102.4 /t | 65,536 mB/t | 134,217,728 FE/t |
+| ultimate | 409.6 /t | 262,144 mB/t | 2,147,483,647 FE/t |
 
-A pad's rate is its Amount divided by its Delay. A tier raises the most one send may carry and
-lowers the fewest ticks it may wait between sends; see [the four numbers](pad-numbers.md).
-Nothing else about the pad changes.
+Items go in lots: one send every ten ticks on an untiered pad and every five from iron up, so
+four items a send untiered and 2,048 on ultimate. Fluids and energy go every ten, eight, five,
+two, one and one ticks. Those waits are each tier's Delay floor.
+
+Left alone, a pad moves exactly its tier's rate; set a smaller Amount or a longer Delay and it
+moves less (see [the four numbers](pad-numbers.md)). Nothing else about the pad changes.
 
 ## Crafting the ladder
 
 Each rung is four of the material round the rung below, so the metal in an iron tier is never
-lost when a machine goes up to gold. Iron sits round a Machine Frame.
+lost when a machine goes up to gold. Iron sits round a Machine Frame. From gold up a rung also
+takes one thing a later machine makes: gold a Polymer, diamond a Circuit Board, netherite a
+tungsten ingot (see [the Refinery and the Reactor](refinery-and-reactor.md)). Ultimate is the
+netherite tier and a Nether Star.
 
 <RecipeFor id="actualgenerators:iron_tier_upgrade" />
 <RecipeFor id="actualgenerators:gold_tier_upgrade" />
 <RecipeFor id="actualgenerators:diamond_tier_upgrade" />
 <RecipeFor id="actualgenerators:netherite_tier_upgrade" />
+<RecipeFor id="actualgenerators:ultimate_tier_upgrade" />
 
-All the multipliers are server config, per tier.
+All the multipliers and rates are server config, per tier.

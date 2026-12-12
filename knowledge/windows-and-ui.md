@@ -37,6 +37,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   always counts), three for one followed by a percent sign. A tank plus a gauge leaves about
   fifteen characters, which is why the strings are as short as they are -- shorten the string,
   never widen the box.
+- **The pad window fits its text before it draws it** (2026-12-11, after "some text gets
+  rendered outside" on the new pad window). Every line is a `PadWindowText.Line`: its box out of
+  `LinkPortMenu.chrome(kind)`, its tone, and its forms from longest to shortest; `fit` takes the
+  first form that fits and then cuts a name with "...". The screen draws only through
+  `Chrome.drawLine`, never a `drawString` (`checkPadWindowTextIsFitted` in the build, red once
+  with one `drawString` put back). `PadWindowTests.everyLineOfThePadWindowFits` measures every
+  line the window can draw, built by the same methods the screen calls, in every shipped
+  language: numbers swept over every m·10^e, the one under it and four-digit mantissas at the
+  rounding edges (round values alone let a "123.4k" through), names of '@' and full-width
+  glyphs at their longest, and the real window on every tab with every line inside a box of its
+  chrome. One failure is reported per box, so a run names every box that overflows. Red once
+  (2026-12-11) with three breakages at once: one decimal up to 999 in the short number, the Delay
+  caption two letters short, and the label shown without its cut. Numbers are per tick, no "="
+  and no per-second figure (Symo: "in mc everyone cares about /t"); `compact` gives "158k",
+  `buckets` "1.25B", G for billions.
 - **A button id belongs to ONE window in the chain** (`MultiblockControllerMenu.
   SUBCLASS_BUTTON_START` 600; the guard is `everyMenuButtonHasItsOwnId`, which reflects over every
   `BUTTON_*` in every menu class the mod ships -- `MenuClasses` walks the package the way
@@ -85,7 +100,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     captions included, not just buttons. The priority readout that overlapped the tab button was
     a `drawString` the test could not see.
   - A window must fit 1080p at auto GUI scale, which is scale 4 = 270 logical pixels tall: keep
-    HEIGHT ≤ ~240. The pad window is 236: palette, one channel band, three kind tabs, one row of
+    HEIGHT ≤ ~240. The pad window is 240 (no "Inventory" caption): palette, one channel band, four kind tabs, one row of
     switches and a 2×2 of numbers, and that is all that fits.
   - Every slot says what it is: upgrade and filter slots draw a faded hint sprite, never a bare
     square the player has to guess at.

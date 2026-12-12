@@ -1,0 +1,7 @@
+{
+  "parent": "actualgenerators:block/ore",
+  "textures": {
+    "base": "minecraft:block/stone",
+    "overlay": "actualgenerators:block/bauxite_ore"
+  }
+}

@@ -61,6 +61,8 @@ public final class ModItems {
             ITEMS.registerItem("diamond_tier_upgrade", properties -> new TierUpgradeItem(MachineTier.DIAMOND, properties));
     public static final DeferredItem<TierUpgradeItem> NETHERITE_TIER_UPGRADE =
             ITEMS.registerItem("netherite_tier_upgrade", properties -> new TierUpgradeItem(MachineTier.NETHERITE, properties));
+    public static final DeferredItem<TierUpgradeItem> ULTIMATE_TIER_UPGRADE =
+            ITEMS.registerItem("ultimate_tier_upgrade", properties -> new TierUpgradeItem(MachineTier.ULTIMATE, properties));
 
     /** Copies a machine's whole configuration onto another machine. */
     public static final DeferredItem<ConfigCardItem> CONFIG_CARD =
@@ -117,9 +119,20 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> GEOTHERMAL_TAP =
             ITEMS.registerSimpleBlockItem(ModBlocks.GEOTHERMAL_TAP);
 
-    /** A bucket of Corium: the tap fills it, the furnace floor takes it. Never crafted. */
+    /** A bucket of Corium: filled from the Reactor's output hatch, emptied onto a furnace floor. Never crafted. */
     public static final DeferredItem<BucketItem> CORIUM_BUCKET = ITEMS.registerItem("corium_bucket",
             properties -> new BucketItem(ModFluids.CORIUM.get(), properties.craftRemainder(Items.BUCKET).stacksTo(1)));
+
+    /** The chemicals' buckets, filled from a hatch like Corium's (Symo's call 7 c). */
+    public static final DeferredItem<BucketItem> ETHANOL_BUCKET = bucket(ModFluids.ETHANOL);
+    public static final DeferredItem<BucketItem> ETHYLENE_BUCKET = bucket(ModFluids.ETHYLENE);
+    public static final DeferredItem<BucketItem> THERMAL_BRINE_BUCKET = bucket(ModFluids.THERMAL_BRINE);
+    public static final DeferredItem<BucketItem> THERMAL_SLUDGE_BUCKET = bucket(ModFluids.THERMAL_SLUDGE);
+
+    private static DeferredItem<BucketItem> bucket(ModFluids.Chemical chemical) {
+        return ITEMS.registerItem(chemical.name() + "_bucket",
+                properties -> new BucketItem(chemical.source().get(), properties.craftRemainder(Items.BUCKET).stacksTo(1)));
+    }
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PHOTOVORE =
             ITEMS.registerSimpleBlockItem(ModBlocks.PHOTOVORE);
@@ -202,7 +215,7 @@ public final class ModItems {
         return HATCH_ITEMS.get(kind).get(direction).get(tier);
     }
 
-    /** All thirty, in {@link ModBlocks#allHatches()}'s order. */
+    /** All thirty-six, in {@link ModBlocks#allHatches()}'s order. */
     public static List<DeferredItem<net.minecraft.world.item.BlockItem>> allHatchItems() {
         List<DeferredItem<net.minecraft.world.item.BlockItem>> items = new ArrayList<>();
         for (MachineTier tier : MachineTier.values()) {
@@ -223,6 +236,42 @@ public final class ModItems {
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CRUDE_BLAST_FURNACE =
             ITEMS.registerSimpleBlockItem(ModBlocks.CRUDE_BLAST_FURNACE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ELECTRIC_BLAST_FURNACE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ELECTRIC_BLAST_FURNACE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> REFINERY =
+            ITEMS.registerSimpleBlockItem(ModBlocks.REFINERY);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DISTILLATION_TRAY =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DISTILLATION_TRAY);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CHEMICAL_REACTOR =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CHEMICAL_REACTOR);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> REACTOR_GLASS =
+            ITEMS.registerSimpleBlockItem(ModBlocks.REACTOR_GLASS);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> COPPER_HEATING_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.COPPER_HEATING_COIL);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CONSTANTAN_HEATING_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CONSTANTAN_HEATING_COIL);
+
+    /** Quartz reduced with carbon in the Electric Blast Furnace. Under {@code c:silicon}. */
+    public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");
+
+    /** The Reactor's plastic, pressed from ethylene: what Polymer Decking and circuit boards are made of. */
+    public static final DeferredItem<Item> POLYMER = ITEMS.registerSimpleItem("polymer");
+
+    /** What the Refinery takes out of thermal brine beside the salt; lithium has no ore. */
+    public static final DeferredItem<Item> LITHIUM_CARBONATE = ITEMS.registerSimpleItem("lithium_carbonate");
+
+    /** Polymer, glass and copper, in the Reactor. */
+    public static final DeferredItem<Item> CIRCUIT_BOARD = ITEMS.registerSimpleItem("circuit_board");
+
+    /** Copper and nickel alloyed in the Electric Blast Furnace: the second coil's wire. */
+    public static final DeferredItem<Item> CONSTANTAN_INGOT = ITEMS.registerSimpleItem("constantan_ingot");
 
     /** Reach, one tier at a time. The last one a port will hold also reaches into other dimensions. */
     public static final DeferredItem<LinkUpgradeItem> LINK_RANGE_UPGRADE =

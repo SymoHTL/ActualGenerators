@@ -5,12 +5,18 @@ The first steel ingot was a flat blob with a ragged tail and the hammer a box on
 of each, drawn as pixel maps, on one sheet at 8x with the 1x beside it:
 
     python art/mockups/generate_steel_and_hammer.py            -> candidates/steel_hammer.png
-    python art/mockups/generate_steel_and_hammer.py --ship A B  -> textures/item/steel_ingot.png, hammer.png
+    python art/mockups/generate_steel_and_hammer.py --ship B    -> textures/item/hammer.png
 
 Ingots: A a bar seen from the front-left, vanilla's slant, a light top edge; B the same bar a
 course thicker with a brushed streak across the top face; C a longer, flatter slab. Hammers: A a
 six-by-six sledge head on a diagonal handle, vanilla's tool diagonal; B a longer, flatter head
 with the handle wrapped under it; C a straight-down head on a vertical handle, a mallet.
+
+He picked C and C. The ingot's pick was overtaken on 2026-12-08, when the ores brought three
+more ingots: "bro the ingots have to be actual minecraft style ingots???", and of the steel
+slab I had left alone, "nono touch it". The steel ingot is the same bar as the other three
+now, drawn and checked by generate_ore_textures.py, and this script ships the hammer only;
+the three ingot candidates stay on the sheet as the record of what was on offer.
 """
 
 import sys
@@ -191,14 +197,13 @@ def sheet():
     return path
 
 
-def ship(ingot_pick, hammer_pick):
-    ingot(ingot_pick).img.save(ITEMS / "steel_ingot.png")
+def ship(hammer_pick):
     hammer(hammer_pick).img.save(ITEMS / "hammer.png")
-    print(f"shipped ingot {ingot_pick}, hammer {hammer_pick}")
+    print(f"shipped hammer {hammer_pick}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--ship":
-        ship(sys.argv[2].upper(), sys.argv[3].upper())
+    if len(sys.argv) == 3 and sys.argv[1] == "--ship":
+        ship(sys.argv[2].upper())
     else:
         print(sheet())

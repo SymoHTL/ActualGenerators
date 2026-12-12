@@ -7,13 +7,16 @@ import java.util.Locale;
 import java.util.OptionalLong;
 
 /**
- * What a player types into one of the pad's numbers: {@code 400k}, {@code 1.5M}, {@code 2B},
- * {@code 64*3}, {@code (2k+500)/2}, {@code 2s}.
+ * What a player types into one of the pad's numbers: {@code 400k}, {@code 1.5M}, {@code 2G},
+ * {@code 64*3}, {@code (2k+500)/2}, {@code 2s}, and on a fluid {@code 4B}.
  *
  * <p>The four arithmetic operators, brackets and a unary minus, on numbers with a suffix:
- * {@code k} a thousand, {@code m} a million, {@code b} a billion (a bucket, on a fluid),
- * {@code s} seconds in ticks, {@code t} ticks. Unit words ({@code FE}, {@code mB}) and spaces are
- * ignored. Anything else is not a number, and the field says so rather than guessing.
+ * {@code k} a thousand, {@code m} a million, {@code g} a billion, {@code b} a bucket (on a fluid
+ * only: "2B" of energy could be two billion or two buckets' worth, so it is refused rather than
+ * guessed), {@code s} seconds in ticks, {@code t} ticks. The window writes numbers with the same
+ * letters ({@code PadWindowText.compact}), so what it shows can be typed back. Unit words
+ * ({@code FE}, {@code mB}) and spaces are ignored. Anything else is not a number, and the field
+ * says so rather than guessing.
  */
 public final class AmountExpression {
     private final String text;
@@ -105,7 +108,13 @@ public final class AmountExpression {
             double scale = switch (peek()) {
                 case 'k' -> 1_000;
                 case 'm' -> 1_000_000;
-                case 'b' -> kind == TransferKind.FLUID ? 1_000 : 1_000_000_000;
+                case 'g' -> 1_000_000_000;
+                case 'b' -> {
+                    if (kind != TransferKind.FLUID) {
+                        throw new IllegalStateException("a bucket is a fluid's unit");
+                    }
+                    yield 1_000;
+                }
                 case 's' -> 20;
                 case 't' -> 1;
                 default -> 0;

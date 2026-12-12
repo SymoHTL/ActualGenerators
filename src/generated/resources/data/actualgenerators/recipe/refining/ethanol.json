@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:refining",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "minecraft:water"
+    }
+  ],
+  "fluid_results": [
+    {
+      "amount": 125,
+      "id": "actualgenerators:ethanol"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:sugar"
+    }
+  ]
+}

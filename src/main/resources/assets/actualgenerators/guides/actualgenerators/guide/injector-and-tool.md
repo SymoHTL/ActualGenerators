@@ -19,6 +19,10 @@ pad or injector and the **network picker** opens: type a name and press Create, 
 from the list. Use it on a linked one and the block's own window opens; its network line picks
 (left click) or leaves (right click).
 
+The tool remembers the last network it put a block on. The picker lists that one first, framed in
+white, and **Enter** puts the block on it, so linking a row of pads is a click and Enter each. Type
+a name first and Enter makes that network instead.
+
 Hold the tool and every pad and injector in view is drawn through walls, in its network's colour,
 with the network's name; each network's centre is drawn too, with a line from it to each pad. Round
 the centre, for every reach the network's pads have, a globe of lines marks the sphere a pad has to
@@ -75,6 +79,8 @@ Wireless costs FE, and the injector is what pays. Link it onto a network with th
 same two clicks as a pad. Every send is paid for out of the injectors on the network: a price per
 item, per bucket, and a cut in permille of any FE moved. Every budget is clamped to what the network
 can afford before anything moves, so a network with no injector, or with flat ones, moves nothing.
+
+It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 
 The injector is the one block in the mod that **auto-pulls energy by default**. The network that
 would carry FE to an injector is the network the injector has to pay for first, so a buffer that

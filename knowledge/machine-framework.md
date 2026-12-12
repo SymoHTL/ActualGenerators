@@ -29,14 +29,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - 4 upgrade types: Energy (FE I/O + capacity), Speed (base speed up to ceiling),
     Overclock (scales past ceiling), Stack (batch size — more items per operation).
   - **Tiers are the block's own grade, not upgrades** (`MachineTier` NONE/IRON/GOLD/DIAMOND/
-    NETHERITE, `TierUpgradeItem`, one per block in `MachineBlockEntity.tierSlot`): speed × and
+    NETHERITE/ULTIMATE, `TierUpgradeItem`, one per block in `MachineBlockEntity.tierSlot`): speed × and
     batch × at a FLAT FE per operation — the tier multiplies OUTSIDE the superlinear term
     (`currentEnergyPerTick`), so FE/t rises linearly with it like batch, never like speed.
     Mekanism's installer, Symo's ask. Netherite's "3 slots" is batch ×3: one op a tick, never a
     second line. **The ladder tops out exactly at one operation a tick**: netherite is x12
     speed, so with every speed and overclock upgrade (x9) a machine stands at 108 against a
     hundred-tick recipe and saturates -- Mekanism's ultimate factory does one item a tick per
-    slot and ours does one operation a tick at a batch of 27 (Symo's ask, 2026-09-07). Ticks
+    slot and ours does one operation a tick at a batch of 27 (Symo's ask, 2026-09-07). Ultimate
+    (Symo, 2026-12-11: "yes new upgrade, ultimate", for machines, pads and hatches alike) is the
+    netherite rung and a Nether Star: netherite's x12 speed and batch x6. It shipped first at
+    x16 / x4, and the balance row showed the extra speed bought nothing past one operation a
+    tick while its FE was still paid (51,840 FE an item against netherite's ~38k); Symo: "if
+    speed isnt the right lever we have to increase the batch". Ticks
     are whole, so a tier that does not divide a recipe evenly overpays by up to one tick's FE,
     and the flat-price gametest allows that much and no more. The crusher's base went 120 to
     40 FE/t when the ladder went up, so the top of it still costs about a million FE/t --

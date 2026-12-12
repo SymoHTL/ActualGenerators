@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -826,6 +827,26 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * A pad changed by hand outside its window, an upgrade crouch-used onto it: the same
+     * {@link #publish} the window's slots make, so the other pads wearing its label follow, and
+     * what they could not be given said after {@code done} on the action bar, since no window is
+     * open to carry the banner.
+     *
+     * @return {@code done}, with the shortfall after it when there was one
+     */
+    public static Component changedByHand(PortFace face, ServerPlayer player, Component done) {
+        if (face.label().isEmpty()) {
+            return done;
+        }
+        PadSnapshot.Applied applied = get(player.serverLevel().getServer()).publish(face, player);
+        if (applied.missingUpgrades() <= 0) {
+            return done;
+        }
+        return Component.empty().append(done).append(" · ").append(Component.translatable(
+                "gui.actualgenerators.link.label.banner.upgrades", applied.missingUpgrades()).withStyle(ChatFormatting.RED));
+    }
+
+    /**
      * A labelled pad was changed by hand: its settings become the label's, and every other loaded
      * pad on the network wearing the label takes them, filters and upgrades out of the player's
      * inventory. Unloaded ones take them when their chunk comes back ({@link #refresh}). What the
@@ -914,6 +935,33 @@ public class LinkNetworkManager extends SavedData {
             network.channel(channel).setCarries(kind, on);
             setDirty();
             wake(id);
+        }
+    }
+
+    /** The sixteen channels' names, empty where nobody named one; {@link #noChannelNames} for no network. */
+    public List<String> channelNames(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null) {
+            return noChannelNames();
+        }
+        List<String> names = new ArrayList<>(PortFace.CHANNELS);
+        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            names.add(network.channel(channel).name());
+        }
+        return names;
+    }
+
+    /** Sixteen empty names: what a pad on no network shows. */
+    public static List<String> noChannelNames() {
+        return Collections.nCopies(PortFace.CHANNELS, "");
+    }
+
+    /** Names a channel for every pad on the network; nothing moves, so nothing is woken. */
+    public void setChannelName(@Nullable UUID id, int channel, @Nullable String name) {
+        Network network = id == null ? null : networks.get(id);
+        if (network != null) {
+            network.channel(channel).setName(name);
+            setDirty();
         }
     }
 
@@ -1266,7 +1314,8 @@ public class LinkNetworkManager extends SavedData {
 
     // ------------------------------------------------------------------ persistence
 
-    private static LinkNetworkManager load(CompoundTag tag, HolderLookup.Provider registries) {
+    /** Public for the test that saves a network and reads it back; the game only gets here through {@link #get}. */
+    public static LinkNetworkManager load(CompoundTag tag, HolderLookup.Provider registries) {
         LinkNetworkManager manager = new LinkNetworkManager();
         for (Tag entry : tag.getList(KEY_NETWORKS, Tag.TAG_COMPOUND)) {
             CompoundTag networkTag = (CompoundTag) entry;

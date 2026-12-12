@@ -112,7 +112,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
         this.upgrades = new UpgradeInventory(this::acceptsUpgrade, this::maxUpgrades, this::onUpgradesChanged);
 
         int rate = baseTransferRate.getAsInt();
-        this.energy = new MachineEnergyStorage(baseCapacity.getAsLong(), rate, rate, this::onEnergyChanged);
+        this.energy = new MachineEnergyStorage(baseCapacity.getAsLong(), rate, rate,
+                this::onEnergyChanged, this::onBufferHasRoom, this::wake);
     }
 
     // ------------------------------------------------------------------ subclass contract
@@ -383,13 +384,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
         boolean allowed = redstoneMode.canRun(powered);
         boolean didWork = false;
+        long workedEnergy = 0;
 
         if (allowed) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
+                long before = energy.stored();
                 didWork = tickWork(level, pos, state);
-                if (!didWork) {
+                if (didWork) {
+                    workedEnergy = energy.stored() - before;
+                } else {
                     // Nothing to do: back off instead of retrying every tick.
                     workCooldown = ServerConfig.idleRecheckTicks();
                 }
@@ -403,6 +408,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
         if (didWork) {
             hurryTransferIfSlotsAreTight();
+            hurryTransferIfBufferIsTight(workedEnergy);
         }
 
         ticksSinceAutoIo++;
@@ -429,6 +435,25 @@ public abstract class MachineBlockEntity extends BlockEntity {
     /** Clears the idle back-off. Anything that could give the machine work calls this. */
     public void wake() {
         workCooldown = 0;
+    }
+
+    /**
+     * Pays one tick of work out of the buffer, or says it cannot. A machine that cannot pay
+     * backs off {@code idleRecheckTicks} like any idle one, and the power that makes the step
+     * payable ends that wait: the buffer is asked to wake it once it holds {@code cost}
+     * ({@link MachineEnergyStorage#wakeOnceItHolds}). Until 2026-12-09 nothing did, and a
+     * consumer given power every fifth tick worked on the tick after one fill in ten
+     * ({@code EnergyBalanceTests}, the fifth reading of every consumer row). A consumer with a
+     * fixed price a tick pays through here; one that takes whatever the buffer holds (the
+     * Crystal Charger) asks for the wake at its first FE itself.
+     */
+    protected final boolean pay(long cost) {
+        if (!energy.hasEnergy(cost)) {
+            energy.wakeOnceItHolds(cost);
+            return false;
+        }
+        energy.consume(cost);
+        return true;
     }
 
     /** Makes the next tick run an automatic transfer pass instead of waiting for the interval. */
@@ -463,6 +488,61 @@ public abstract class MachineBlockEntity extends BlockEntity {
                 || (inputs != null && inputIsShort(inputs, batch * inputsPerBatchItem()))) {
             requestAutoIo();
         }
+    }
+
+    /**
+     * The same for power: brings the next transfer pass forward when the buffer cannot take
+     * another tick like the one just worked.
+     *
+     * <p>A pass every tenth tick carries ten ticks' worth, which is only the rate a player gets
+     * while ten ticks' worth FIT the buffer. A Tesla Array under its own storm made four fifths
+     * of the buffer it then had a tick ({@code capacityPerCoil} 25k): it filled in two ticks,
+     * stopped on the full buffer, backed off, and its energy hatch delivered 7 % of the
+     * 10,240,000 FE/t it was making (2026-12-08, read off the first run of the balance table's
+     * push row). So the measure of "tight" is the tick's own work: room for less than what this
+     * tick made, or less stored than what this tick spent, and the pass happens now and carries
+     * one tick. No buffer the config ships with is that tight any more; a pack that shrinks one
+     * or stretches the interval is, and {@code EnergyBalanceTests} holds every row there itself
+     * (its fourth reading).
+     *
+     * <p>Not when the machine's door is narrower than its work: a bare machine that makes more
+     * than its face lets out is capped by the face at any interval, and a pass every tick would
+     * move the same FE for ten times the looking. Not when the machine does not go out itself
+     * (both auto flags off, a multiblock without a hatch): then the pace is the neighbour's.
+     *
+     * <p>Only ever called on a tick the machine did work. A machine with room costs one
+     * comparison; one that is tight costs a pass a tick, which is a cached capability and one
+     * transfer call for every open face, or one block-entity lookup for every hatch.
+     *
+     * @param worked what the tick's work added to the buffer, negative for what it took
+     */
+    private void hurryTransferIfBufferIsTight(long worked) {
+        if (autoIoCooldown <= 1 || worked == 0) {
+            return;
+        }
+        boolean push = worked > 0;
+        long step = Math.abs(worked);
+        long slack = push ? energy.room() : energy.stored();
+        if (slack < step && step <= ownEnergyRate(push) && movesEnergyItself(push)) {
+            requestAutoIo();
+        }
+    }
+
+    /**
+     * Whether this machine's own transfer pass moves power the given way: out of the buffer for
+     * {@code push}, into it otherwise. For a machine with faces that is the auto flag of the way;
+     * a multiblock answers for its hatches.
+     */
+    protected boolean movesEnergyItself(boolean push) {
+        return sideConfig.auto(TransferKind.ENERGY, push);
+    }
+
+    /**
+     * FE a tick this machine's own transfer pass may carry through ONE of its doors: a face's
+     * rate, or for a multiblock a hatch's. What a balance row prints as "face".
+     */
+    public int ownEnergyRate(boolean push) {
+        return push ? energy.getMaxExtract() : energy.getMaxReceive();
     }
 
     /** True when some output slot has room for less than one more batch. */
@@ -720,6 +800,35 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     private void onEnergyChanged() {
         setChanged();
+    }
+
+    /**
+     * The buffer was full and something took from it: a pipe or a pad at a face, anything at an
+     * energy hatch, a seeding, the machine's own transfer pass.
+     *
+     * <p>A generator's work stops on a full buffer and the machine then backs off for
+     * {@code idleRecheckTicks}. Room in the buffer is the event that ends that wait, so the
+     * next tick works. Until 2026-12-09 nothing said so: a generator drained every fifth tick
+     * worked on the tick after one draw in ten and slept through the other nine
+     * ({@code EnergyBalanceTests}, the fifth reading of every generator row).
+     *
+     * <p>Only the edge wakes. A machine that is running and never full costs the comparison in
+     * {@link MachineEnergyStorage}; one that sits full and is never drained costs nothing; one
+     * that is full and drained every tick works every tick, which is what it is for.
+     */
+    private void onBufferHasRoom() {
+        if (stopsOnAFullBuffer()) {
+            wake();
+        }
+    }
+
+    /**
+     * True for a machine whose work stops while its buffer is full, so that room made in it is
+     * a reason to look again now. A block that only holds power says no: its idle interval is
+     * the pace it is built for.
+     */
+    protected boolean stopsOnAFullBuffer() {
+        return true;
     }
 
     /**

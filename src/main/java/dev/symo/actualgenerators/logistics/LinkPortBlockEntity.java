@@ -82,7 +82,12 @@ public class LinkPortBlockEntity extends BlockEntity {
 
     /** Adds a pad. It does nothing on any channel until a player says otherwise. */
     public PortFace addFace(Direction direction) {
-        PortFace face = faces.computeIfAbsent(direction, side -> new PortFace(this, side));
+        PortFace face = faces.get(direction);
+        if (face == null) {
+            face = new PortFace(this, direction);
+            faces.put(direction, face);
+            face.lookAtHost();
+        }
         setChanged();
         syncToClients();
         if (level != null) {
@@ -91,17 +96,28 @@ public class LinkPortBlockEntity extends BlockEntity {
         return face;
     }
 
-    /** Takes a pad off, leaving its network first so the record does not go stale. */
-    public void removeFace(Direction direction) {
+    /**
+     * Takes a pad off: it leaves its network, so the record does not go stale, and what it held
+     * (its filters, its upgrades) is put on the floor, because the pad they were in is gone and
+     * nothing else will ever hand them back. Says whether there was a pad, so whoever drops the
+     * pad itself drops it once.
+     */
+    public boolean removeFace(Direction direction) {
         PortFace face = faces.remove(direction);
-        if (face != null && level instanceof ServerLevel serverLevel) {
+        if (face == null) {
+            return false;
+        }
+        if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager.get(serverLevel.getServer()).leave(face);
+            drop(serverLevel, worldPosition, face.upgradeHandler());
+            drop(serverLevel, worldPosition, face.filterHandler());
         }
         setChanged();
         syncToClients();
         if (level != null) {
             invalidateCapabilities();
         }
+        return true;
     }
 
     /** What a block pushing into one of this block's faces talks to: the pad on that face, or nothing. */

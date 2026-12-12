@@ -1,0 +1,166 @@
+---
+name: pack-compat-run
+description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it), how to read the [compat] table, the six things another mod's block needs before a test can talk to it, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
+metadata:
+  type: project
+---
+
+# The compat run: the pads against the pack's own jars
+
+LIVING: when `CompatTests` or `compat_mods` changes, this file changes in the same commit.
+The first half of the story (stand-ins, no other mod loaded) is `pads-and-foreign-inventories.md`.
+
+`./gradlew runGameTestServer -Pcompat` puts the mods named in `compat_mods` (gradle.properties,
+Modrinth `slug:version`, at the versions ATM10 8.7 ships) on the run as `localRuntime`, never on
+the compile classpath, and sets the system property that registers `gametest/CompatTests`. The
+class has no `@GameTestHolder`: a plain run does not carry it, and where it is registered
+`everyModOfThePackIsInTheRoom` fails for every expected mod that is missing. Its game directory
+is `run/gametest-compat`; `./gradlew runClient -Pcompat` is a dev client with the same mods in
+`run/compat-client`. Nothing in `CompatTests` is compiled against another mod: a block is
+fetched by registry id, placed by a player's click and spoken to through the capabilities a
+pad uses.
+
+In the run today: Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism,
+Create, Powah, Ender IO, Pipez, Logistics Network (and the libraries they need). 2026-12-09:
+330 required tests green, the 295 of the plain run among those mods plus 35 of `CompatTests`.
+
+## What the 35 tests do
+
+- Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
+  box, Create's item vault, AE2's sky stone chest.
+- A nearly full pooled store costs no items (`aSophisticatedBarrelWithRoomForTenCostsNoItems`).
+- Deep slots give and take a whole send every send: a Functional drawer, a Mekanism bin, a
+  Sophisticated limited barrel; a send out of the 4,096 slots of an armory cabinet stays cheap
+  (a `[perf]` row, 75 µs that day).
+- Fluids there and back: Mekanism, Create, Ender IO and AE2 tanks, a Functional fluid drawer;
+  a lava filter finds the lava behind the water in a two-fluid drawer.
+- Energy there and back: a Powah cell, an Ender IO capacitor bank; a Mekanism cube gives from
+  its front and takes on its back.
+- The door: a Powah cell and a Mekanism cube push their charge through a pad on their own.
+- A machine: a Mekanism smelter fed and emptied through pads on its faces.
+- Networks: an AE2 and a Refined Storage interface take a send into their network; with no
+  network behind them nothing is lost.
+- An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
+  with ae2 pattern provider pushing into it?"). One `pushPattern` of 100 cobblestone and 3
+  iron ingot arrives whole at the receiver behind the network. With one free slot in the
+  receiver 64 arrive, 36 stay in the provider's own send list, the provider stays busy,
+  nothing lies on the floor, and the rest follows when a slot is freed. The provider is driven
+  by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
+  `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
+  pattern into the pad".
+- The other movers' stations of the bench world do the matched job
+  (`pipezDoesTheMatchedJobAtItsStation`, `logisticsNetworkDoesTheMatchedJobAtItsStation`):
+  the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
+  failed under 90 % of 3,200 items a tick. They test the RIG, not the pads: a station that
+  moves nothing would put a meaningless row into a bench run (`bench-world.md`).
+
+## The table
+
+`theTableOfWhatEachBlockPutsBehindAFace` logs one `[compat]` row per block, placed facing
+south: `grep -a -o "\[compat\].*" <log> | sort`. A row reads `id state | faces: what`, where
+`-` is the capability asked for no side and `DUNSWE` the six sides; faces with the same answer
+share a group. The rigs were built from these rows, and a row that changes with a mod's version
+is the first thing to read when a compat test turns red. What the rows said that shaped a rig:
+
+- Mekanism shows everything to no side and ONE slot to each side (its side config), and the
+  no-side energy view can be read and not written: a rig charges a Mekanism block through a
+  real side.
+- Network blocks show nothing until they are on a network: AE2's energy cell, every Refined
+  Storage storage block, importer, exporter and external storage, Pipez pipes, Mekanism's
+  entangloporter, Sophisticated Storage's IO block. Both storage controllers show 0 slots
+  with nothing linked.
+- Depth: an oak drawer 2,048 a slot, a compacting drawer 41,472, an ultimate bin 262,144, an
+  XP obelisk's tank `Integer.MAX_VALUE`; an AE2 or RS interface is nine slots and nine tanks.
+
+## What another mod's block needs before a test can talk to it
+
+Each of these was a red or crashed run:
+
+- **A player's placement.** A block put down with `setBlock` is not the block a player gets:
+  Mekanism's sides come from the item. `place` clicks with the item, crouching for the two
+  whose item does something else on a plain click (`PLACED_CROUCHING`).
+- **A profile cache on the server.** The gametest server has none and Mekanism runs into a
+  null there; the compat run puts one on by reflection.
+- **A connection on the test player.** Refined Storage and Mekanism need one on the player
+  who places; the mock player gets a connection that swallows every packet.
+- **A tick between two network blocks.** Refined Storage refuses a network block placed beside
+  one that was placed in the same tick.
+- **Distance for energy.** A Powah cell pushes into every neighbour that takes energy, so an
+  energy rig stands apart from the source (`APART`) or its charge is back before it is counted.
+- **The floor.** Helper-relative y 1 is the platform's floor layer and below it is air: a rig
+  that pours anything closes the block underneath.
+
+`powah:reactor_starter` was in the table once and could not be placed by one click; it was
+taken out, the cause not looked into.
+
+## A block that outlives its chunk: the Ender IO capacitor bank
+
+One compat run in four died on 2026-12-08 with the server down and no test named:
+`IllegalStateException: Do not call getCapability on an invalid cache or from the invalidation
+listener!` out of Ender IO's `CapacitorBankBlockEntity.getValidPushTargets`. The same tree
+passed on the next run. No pad is in that stack, and no cache of ours can throw it: all six of
+ours are made with the four-argument `BlockCapabilityCache.create`, whose owner is always
+valid.
+
+What happens, read in Ender IO 8.2.14-beta's bytecode and NeoForge 21.1.249's source: a
+capacitor bank joins a level-wide network of banks and leaves it only when the BLOCK is broken
+(`CapacitorBankBlock.onRemove`). Its block entity does nothing on `setRemoved` or on a chunk
+unload, so a bank whose chunk unloads is still ticked by that network. Each bank keeps six
+energy caches whose owner is "this block entity is not removed". A bank on a chunk border
+whose own chunk and the neighbouring chunk unload in the same tick ends with a removed owner
+and a cache that was told about the second unload: NeoForge leaves such a cache unusable for
+good, and the network's next tick asks it. How many chunks unload in one tick depends on the
+tick's time budget, which is why it was one run in four. The rig's bank stood at chunk-local
+x 15, and a finished gametest batch lets go of fifty rigs' chunks at once.
+
+Upstream it is [Team-EnderIO/EnderIO#1512](https://github.com/Team-EnderIO/EnderIO/issues/1512),
+open, reported against Ender IO 9.0.7-alpha on Minecraft 26.1.2; that it is in 8.2.14-beta on
+1.21.1 as well is this file's finding, not the issue's.
+
+On our side: `CompatTests.place` notes every block named in `OUTLIVES_ITS_CHUNK` (the three
+capacitor banks), and `nothingOutlivesItsBatch`, an `@AfterBatch` function, breaks them before
+the batch's chunks are released. It logs `[rig] broken before the batch's chunks go: N of M
+placed`. It names those three blocks and no others on purpose: every other foreign block in a
+rig still goes through the chunk unload it would see in a world.
+
+HAZARD: no gate. The crash is a race inside another mod; eight runs with the take-down had no
+crash, and eight clean runs at one in four happen by luck one time in ten. If a compat run
+dies with that exception again, read which block entity is in the stack before anything else.
+
+In a pack world the same crash needs none of our blocks: with Ender IO 8.2.14-beta a
+capacitor bank on a chunk border can take the server down when its chunks unload. Until Ender
+IO fixes it, banks stand off chunk borders (F3+G shows them) or in loaded chunks.
+
+## Logistics Network: in the room, with nothing behind a face
+
+Logistics Network 1.21.1-1.16.2 (Modrinth `logisticsnetwork`, mod id `logisticsnetworks`) is in
+`compat_mods` since 2026-12-08, on Symo's word ("2 pull it"), for the comparison run
+(`pipe-benchmark.md`). Whether ATM10 ships it was NOT checked: it is here because he asked for
+its numbers, not because the pack has it. Its licence is all rights reserved: the jar is a
+local dev runtime download and is never redistributed or copied from.
+
+`CompatTests` has no rig of it against a PAD and needs none: its node is an ENTITY that sits
+on another mod's block, so it puts nothing behind a face a pad could be on. What the compat
+run does check is that it loaded (`everyModOfThePackIsInTheRoom`), that the other tests stay
+green with its optional mixins into Create and Functional Storage applied, and that its
+station of the bench world moves the matched job
+(`logisticsNetworkDoesTheMatchedJobAtItsStation`).
+
+What a rig for it needs is in `PipeBenchmark.LogisticsNetwork`, all by reflection: a node is
+placed by a crouch-click with `logisticsnetworks:logistics_node` on the barrel, the network
+comes from `NetworkRegistry.get(overworld).createNetwork`, a channel carries nothing until it
+is enabled, a source is a channel on EXPORT, and a new channel is batch 8, delay 20, PRIORITY
+(16 is the cap of an un-upgraded node, not what it is set to).
+
+## NOT covered
+
+- Mods of the pack that are not in `compat_mods`: Flux Networks, FTB Chunks, Storage Drawers,
+  LaserIO, Just Dire Things (not on Modrinth, where the run gets its jars), and Industrial
+  Foregoing, Modern Industrialization, Oritech, Apothic Spawners (not added).
+- Extraction OUT of an AE2 or Refined Storage network through a configured interface.
+- A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
+  `pushPattern` themselves.
+- Other mods' pipes and cables on OUR machines' faces.
+- Functional Storage is 1.5.7 here, one patch behind the pack's 1.5.8.
+- CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
+- Anything a client shows: the run is a server.

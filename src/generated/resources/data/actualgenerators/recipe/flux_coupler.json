@@ -2,6 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
     "C": {
       "tag": "c:ingots/copper"
     },
@@ -15,7 +18,7 @@
   "pattern": [
     " C ",
     "IXI",
-    " I "
+    " B "
   ],
   "result": {
     "count": 1,

@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.menu.LinkPortMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The linking tool: use it on a pad or an injector that is on no network yet and pick one.
@@ -34,6 +36,9 @@ import java.util.List;
  * injector in view with its network's name, the network's centre, a line from the centre to
  * each pad and the reach, so a base can be read without opening anything; crouching and using
  * it opens the switches for what it draws (client side only, nothing reaches the server).
+ *
+ * <p>The tool remembers the network it last put a block on ({@link ModDataComponents#LAST_NETWORK});
+ * its picker offers that one first, framed, and Enter joins it (Symo's pick 5).
  */
 public class LinkingToolItem extends Item {
 
@@ -101,6 +106,28 @@ public class LinkingToolItem extends Item {
             return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
         }
         return super.use(level, player, hand);
+    }
+
+    /** The network the Linking Tool in the player's hands last put a block on, main hand first; null without one. */
+    public static @org.jetbrains.annotations.Nullable UUID remembered(Player player) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack held = player.getItemInHand(hand);
+            if (held.getItem() instanceof LinkingToolItem) {
+                return held.get(ModDataComponents.LAST_NETWORK.get());
+            }
+        }
+        return null;
+    }
+
+    /** A block went onto {@code network} through the picker: the Linking Tool in the player's hands remembers it. */
+    public static void remember(Player player, UUID network) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack held = player.getItemInHand(hand);
+            if (held.getItem() instanceof LinkingToolItem) {
+                held.set(ModDataComponents.LAST_NETWORK.get(), network);
+                return;
+            }
+        }
     }
 
     @Override

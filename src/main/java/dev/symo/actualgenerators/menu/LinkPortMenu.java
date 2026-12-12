@@ -1,18 +1,23 @@
 package dev.symo.actualgenerators.menu;
 
 import net.neoforged.neoforge.network.PacketDistributor;
+import dev.symo.actualgenerators.network.ChannelNamesPayload;
 import dev.symo.actualgenerators.network.ClipboardPayload;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
@@ -31,7 +36,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -41,21 +45,23 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * One pad's window: sixteen channels along the top, the chosen channel's four kinds as tabs,
- * and on the open tab everything this pad does with that kind on that channel.
+ * One pad's window: sixteen channels along the top, the chosen channel's name under them, its
+ * four kinds as tabs, and on the open tab everything this pad does with that kind on that channel.
  *
- * <p>Three levels, each in its own band. The palette picks a channel. The tabs under it pick a
- * kind: items, fluids, energy or redstone. The rest of the window is that one link
- * ({@link PortChannel}): whether the channel carries the kind at all, IN, EX and PU, spread,
- * redstone, the Filter item and the four numbers. None of it is shared with another kind, so what
- * a click changes is exactly what the open tab says. The redstone tab is the short one: no door,
- * no spread and one number, and where PU would be sits what a sender reads off its block.
+ * <p>Three levels, each in its own band. The palette picks a channel; the band under it names it
+ * for the whole network. The tabs pick a kind, and each carries a box that says whether the
+ * channel carries that kind at all. The panel the open tab joins is that one link
+ * ({@link PortChannel}): In, Out and Push, every redstone mode and every spread as a strip of
+ * segments with the one in use lit, the Filter slot, the four numbers and, under them, the rate
+ * those numbers make. None of it is shared with another kind, so what a click changes is exactly
+ * what the open tab says. The redstone tab is the short one: no door, no spread and one number,
+ * and where Push would be sit the three things a sender can read off its block.
  *
- * <p>A left click does the thing. A right click on an arrow is the bigger step, on the redstone
- * button the previous mode, on the network line it leaves. Every number can also be typed: a
- * click on the value opens it for the keyboard and a
- * {@link dev.symo.actualgenerators.network.SetPadNumberPayload} carries what was typed, which
- * {@link #setNumber} clamps the way the arrows would.
+ * <p>A left click does the thing; every state is on screen, so nothing cycles. Turning a role on
+ * for a kind the channel does not carry yet carries it too (Symo's P3, "one click"). A number
+ * steps by 1, 8 (shift or right) or 64 (ctrl), or is typed: a click on the value opens it for the
+ * keyboard and a {@link dev.symo.actualgenerators.network.SetPadNumberPayload} carries what was
+ * typed, which {@link #setNumber} clamps the way the steppers would.
  *
  * <p>A pad can be set up before it is on any network. What a channel carries then lives on the
  * pad ({@link PortFace#localKinds}); the first network it joins takes those kinds for every
@@ -64,8 +70,10 @@ import java.util.UUID;
  * the server knows it; the pad's own side (roles, numbers, upgrades, filters, the network's name,
  * colour and centre) is read off the block entity, which the port syncs on every change.
  *
- * <p>Every box the screen draws is listed in {@link #chrome()}, so the layout test can see that no
- * two of them share a pixel.
+ * <p>Every box the screen draws is listed in {@link #chrome(TransferKind)}, and every piece of
+ * text it writes is a {@link PadWindowText.Line} from {@link #textLines()} or the popover's
+ * builders, so the layout test sees that no two boxes share a pixel and the text test that no
+ * line leaves its box.
  */
 public class LinkPortMenu extends AbstractContainerMenu {
     public static final int DATA_CHANNEL = 0;
@@ -86,19 +94,11 @@ public class LinkPortMenu extends AbstractContainerMenu {
     public static final int DATA_MISSING_UPGRADES = DATA_MISSING_FILTERS + 1;
     public static final int DATA_SIZE = DATA_MISSING_UPGRADES + 1;
 
-    /** Makes the channel carry the open tab's kind, for the whole network; again stops it. */
-    public static final int BUTTON_CARRY = 0;
     public static final int BUTTON_INSERT = 1;
     public static final int BUTTON_EXTRACT = 2;
     public static final int BUTTON_PUSH = 3;
-    public static final int BUTTON_SPREAD = 4;
-    public static final int BUTTON_REDSTONE_NEXT = 5;
-    public static final int BUTTON_REDSTONE_PREV = 6;
     public static final int BUTTON_NETWORK_PICK = 7;
     public static final int BUTTON_NETWORK_LEAVE = 8;
-    /** The redstone tab's source, where the other tabs have PU: what a sender reads off its block. */
-    public static final int BUTTON_SOURCE_NEXT = 9;
-    public static final int BUTTON_SOURCE_PREV = 10;
     /** Export: the pad's settings, as text, onto the player's clipboard. Import comes up as a payload with the text. */
     public static final int BUTTON_EXPORT = 11;
     /** {@code BUTTON_TAB_BASE + kind.ordinal()} opens that kind's tab. */
@@ -107,6 +107,18 @@ public class LinkPortMenu extends AbstractContainerMenu {
     public static final int BUTTON_CHANNEL_BASE = 16;
     /** See {@link #nudgeButton}: which number, how far, and which way. */
     public static final int BUTTON_NUDGE_BASE = 32;
+    /** The bay's Pause tab: this pad stops or runs again, its setup kept. */
+    public static final int BUTTON_PAUSE = BUTTON_NUDGE_BASE + 32;
+    /** The bay's Reset tab, on its second click: the pad blank, its filters and upgrades back to the player. */
+    public static final int BUTTON_RESET = BUTTON_PAUSE + 1;
+    /** {@code BUTTON_CARRY_BASE + kind.ordinal()}: the chosen channel carries that kind, for the whole network; again stops it. */
+    public static final int BUTTON_CARRY_BASE = BUTTON_RESET + 1;
+    /** {@code BUTTON_REDSTONE_BASE + mode.ordinal()}: the open link's redstone mode. */
+    public static final int BUTTON_REDSTONE_BASE = BUTTON_CARRY_BASE + 4;
+    /** {@code BUTTON_SOURCE_BASE + source.ordinal()}: what a redstone sender reads; the redstone tab only. */
+    public static final int BUTTON_SOURCE_BASE = BUTTON_REDSTONE_BASE + 4;
+    /** {@code BUTTON_SPREAD_BASE + distribution.ordinal()}: how the channel spreads the open kind; linked, not redstone. */
+    public static final int BUTTON_SPREAD_BASE = BUTTON_SOURCE_BASE + 3;
 
     public static final int FIELD_KEEP = 0;
     public static final int FIELD_AMOUNT = 1;
@@ -117,73 +129,91 @@ public class LinkPortMenu extends AbstractContainerMenu {
     public static final int[] STEPS = {1, 8, 64};
 
     public static final int WIDTH = MachineLayout.WIDTH;
-    public static final int HEIGHT = 236;
+    /** Without the "Inventory" caption (Symo's P4): the network line sits in its row. */
+    public static final int HEIGHT = 240;
 
     // ------------------------------------------------------------------ where things are
 
-    /** The top strip: which pad this is, and its three upgrade slots. */
     /** The label box, where a title would be: type a label, or pick one the network knows. */
     public static final MachineLayout.Box LABEL_BOX = new MachineLayout.Box("label", 8, 4, 106, 12);
-    /** A row of the label box's list, over the palette while it is open; not part of {@link #chrome()}, it is a popover. */
+    /** The label's text, a pixel short of the box's arrow. */
+    public static final MachineLayout.Box LABEL_TEXT = new MachineLayout.Box("label text", 11, 6, 94, 8);
+    /** A row of the label box's list, over the palette while it is open; not part of {@link #chrome}, it is a popover. */
     public static MachineLayout.Box labelRow(int index) {
         return new MachineLayout.Box("label row " + index, 8, 18 + index * 11, 106, 11);
     }
+
+    public static MachineLayout.Box labelRowText(int index) {
+        MachineLayout.Box row = labelRow(index);
+        return new MachineLayout.Box(row.name() + " text", row.x() + 3, row.y() + 2, 100, 8);
+    }
+
     /** When a picked label is one the network knows: a caption naming it, then the two answers, take its settings or push this pad's onto it. */
-    public static final MachineLayout.Box LABEL_CAPTION = new MachineLayout.Box("label caption", 8, 18, 106, 9);
+    public static final MachineLayout.Box LABEL_CAPTION = new MachineLayout.Box("label caption", 8, 19, 106, 8);
     public static final MachineLayout.Box LABEL_PULL_BUTTON = new MachineLayout.Box("label pull", 8, 29, 106, 12);
     public static final MachineLayout.Box LABEL_PUSH_BUTTON = new MachineLayout.Box("label push", 8, 43, 106, 12);
-    /** The bay on the right, outside the window proper, Mekanism's way: Export and Import, so the window stays clear. */
+    /** The bay on the right, outside the window proper, Mekanism's way: Export, Import, Pause and Reset. */
     public static final int BAY_WIDTH = 24;
     public static final MachineLayout.Box EXPORT_TAB = new MachineLayout.Box("export tab", WIDTH, 6, BAY_WIDTH, 22);
     public static final MachineLayout.Box IMPORT_TAB = new MachineLayout.Box("import tab", WIDTH, 30, BAY_WIDTH, 22);
+    public static final MachineLayout.Box PAUSE_TAB = new MachineLayout.Box("pause tab", WIDTH, 54, BAY_WIDTH, 22);
+    public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 78, BAY_WIDTH, 22);
     private static final int UPGRADE_SLOT_Y = 5;
     private static final int TIER_SLOT_X = 117;
     private static final int RANGE_SLOT_X = 135;
     private static final int CARD_SLOT_X = 153;
 
-    /** The palette: two rows of eight channels. */
-    public static final int PALETTE_X = 8;
-    public static final int PALETTE_Y = 24;
-    public static final int PALETTE_COLUMNS = 8;
-    public static final int CELL_WIDTH = 20;
-    public static final int CELL_HEIGHT = 14;
+    /** The palette: one row of sixteen narrow cells. */
+    private static final int PALETTE_X = 8;
+    private static final int PALETTE_Y = 24;
+    private static final int CELL_WIDTH = 10;
+    private static final int CELL_HEIGHT = 14;
 
-    /** The chosen channel: its colour, its name and the open tab's kind, in words. */
-    public static final MachineLayout.Box SWATCH = new MachineLayout.Box("channel swatch", 10, 54, 8, 8);
-    public static final MachineLayout.Box CHANNEL_NAME = new MachineLayout.Box("channel name", 22, 54, 146, 9);
+    /** The band under the palette: the chosen channel's colour, its name and a pencil. */
+    public static final MachineLayout.Box CHANNEL_BAND = new MachineLayout.Box("channel band", 8, 40, 160, 11);
+    public static final MachineLayout.Box BAND_TEXT = new MachineLayout.Box("channel band text", 16, 42, 141, 8);
 
-    /** One tab per kind, side by side: four glyphs, since four names do not fit. */
+    /** One tab per kind, side by side, joined to the panel below when open. */
     private static final int TAB_X = 8;
-    private static final int TAB_Y = 66;
+    private static final int TAB_Y = 53;
     private static final int TAB_WIDTH = 38;
     private static final int TAB_PITCH = 40;
     private static final int TAB_HEIGHT = 13;
 
-    /** The open tab's switches in a row, with its Filter slot at the end. */
-    private static final int ROW_Y = 82;
+    /** The panel the open tab joins: drawn behind the link's boxes, never listed, since it holds them all. */
+    public static final MachineLayout.Box LINK_PANEL = new MachineLayout.Box("link panel", 8, 65, 160, 76);
+
+    /** The roles, then the Filter slot. */
+    private static final int ROLE_Y = 68;
     private static final int ROW_HEIGHT = 12;
-    public static final MachineLayout.Box CARRY_BUTTON = new MachineLayout.Box("carry button", 8, ROW_Y, 28, ROW_HEIGHT);
-    public static final MachineLayout.Box INSERT_BUTTON = new MachineLayout.Box("receive button", 40, ROW_Y, 18, ROW_HEIGHT);
-    public static final MachineLayout.Box EXTRACT_BUTTON = new MachineLayout.Box("send button", 60, ROW_Y, 18, ROW_HEIGHT);
-    public static final MachineLayout.Box PUSH_BUTTON = new MachineLayout.Box("push button", 80, ROW_Y, 18, ROW_HEIGHT);
-    /** In PU's place on the redstone tab, which has no door: what a sender reads. Not listed twice in {@link #chrome()}. */
-    public static final MachineLayout.Box SOURCE_BUTTON = new MachineLayout.Box("source button", 80, ROW_Y, 18, ROW_HEIGHT);
-    public static final MachineLayout.Box SPREAD_BUTTON = new MachineLayout.Box("spread button", 102, ROW_Y, 24, ROW_HEIGHT);
-    public static final MachineLayout.Box REDSTONE_BUTTON = new MachineLayout.Box("redstone button", 130, ROW_Y, 14, ROW_HEIGHT);
+    public static final MachineLayout.Box INSERT_BUTTON = new MachineLayout.Box("in button", 12, ROLE_Y, 28, ROW_HEIGHT);
+    public static final MachineLayout.Box EXTRACT_BUTTON = new MachineLayout.Box("out button", 42, ROLE_Y, 32, ROW_HEIGHT);
+    public static final MachineLayout.Box PUSH_BUTTON = new MachineLayout.Box("push button", 76, ROLE_Y, 38, ROW_HEIGHT);
     private static final int FILTER_SLOT_X = 148;
-    private static final int FILTER_SLOT_Y = ROW_Y;
+    private static final int FILTER_SLOT_Y = ROLE_Y;
 
-    /** The four numbers: two columns of caption, value and arrows, two rows. */
-    private static final int FIELD_Y = 97;
-    private static final int FIELD_ROW = 15;
-    private static final int[] CAPTION_X = {8, 74};
-    private static final int[] CAPTION_WIDTH = {26, 22};
-    private static final int[] VALUE_X = {34, 96};
-    private static final int[] VALUE_WIDTH = {26, 30};
-    private static final int[] ARROW_X = {61, 127};
+    /** The redstone modes, then the spreads, each a strip with the one in use lit. */
+    private static final int STRIP_Y = 83;
+    public static final MachineLayout.Box REDSTONE_CAPTION = new MachineLayout.Box("redstone caption", 12, STRIP_Y, 8, ROW_HEIGHT);
+    public static final MachineLayout.Box SPREAD_CAPTION = new MachineLayout.Box("spread caption", 68, STRIP_Y, 8, ROW_HEIGHT);
+    /** The spreads left to right: the default first, even split last. */
+    public static final Distribution[] SPREAD_ORDER = {
+            Distribution.NEAREST_FIRST, Distribution.ROUND_ROBIN, Distribution.RANDOM, Distribution.EVEN_SPLIT};
 
-    /** The network line: a button that reads as text. */
-    public static final MachineLayout.Box NETWORK_BUTTON = new MachineLayout.Box("network button", 8, 128, 160, 12);
+    /** The four numbers: two columns of caption, minus, value and plus, two rows. */
+    private static final int FIELD_Y = 98;
+    private static final int FIELD_ROW = 14;
+    private static final int[] FIELD_X = {12, 88};
+    private static final int[] CAPTION_WIDTH = {24, 27};
+    private static final int STEPPER_WIDTH = 9;
+    private static final int VALUE_WIDTH = 33;
+
+    /** What the numbers make, in words. */
+    public static final MachineLayout.Box RATE_LINE = new MachineLayout.Box("rate line", 12, 127, 152, 9);
+
+    /** The network line: a button that reads as text, in the row the Inventory caption had. */
+    public static final MachineLayout.Box NETWORK_BUTTON = new MachineLayout.Box("network button", 8, 142, 160, 12);
+    public static final MachineLayout.Box NETWORK_TEXT = new MachineLayout.Box("network text", 11, 144, 154, 8);
 
     private static final int PLAYER_INVENTORY_X = 8;
     private static final int PLAYER_INVENTORY_Y = HEIGHT - 82;
@@ -200,70 +230,129 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** Where one channel's cell on the palette is. */
     public static MachineLayout.Box channelCell(int channel) {
-        return new MachineLayout.Box("channel " + channel,
-                PALETTE_X + (channel % PALETTE_COLUMNS) * CELL_WIDTH,
-                PALETTE_Y + (channel / PALETTE_COLUMNS) * CELL_HEIGHT,
+        return new MachineLayout.Box("channel " + channel, PALETTE_X + channel * CELL_WIDTH, PALETTE_Y,
                 CELL_WIDTH, CELL_HEIGHT);
     }
 
-    /** The tab that opens one kind: a chest, a drop, a bolt, a torch. */
+    /** The tab that opens one kind: a carry box, the kind's picture, this pad's part in it. */
     public static MachineLayout.Box tabButton(TransferKind kind) {
         return new MachineLayout.Box("tab " + kind.name().toLowerCase(Locale.ROOT),
                 TAB_X + kind.ordinal() * TAB_PITCH, TAB_Y, TAB_WIDTH, TAB_HEIGHT);
     }
 
-    /** A field's caption, muted text that names the number. */
+    /** The box on a tab that says, and sets, whether the channel carries its kind. Inside its tab, so not in {@link #chrome}. */
+    public static MachineLayout.Box carryBox(TransferKind kind) {
+        MachineLayout.Box tab = tabButton(kind);
+        return new MachineLayout.Box("carry " + kind.name().toLowerCase(Locale.ROOT), tab.x() + 2, tab.y() + 2, 9, 9);
+    }
+
+    /** The role button a button id stands for. */
+    public static MachineLayout.Box roleButton(int button) {
+        return switch (button) {
+            case BUTTON_INSERT -> INSERT_BUTTON;
+            case BUTTON_EXTRACT -> EXTRACT_BUTTON;
+            default -> PUSH_BUTTON;
+        };
+    }
+
+    /** Where a button's word goes: inside its edge, a row lower than its top. */
+    public static MachineLayout.Box buttonText(MachineLayout.Box button) {
+        return new MachineLayout.Box(button.name() + " text", button.x() + 2, button.y() + 3, button.width() - 4, 8);
+    }
+
+    /** On the redstone tab, in Push's place: what a sender reads, one segment a source. */
+    public static MachineLayout.Box sourceSegment(SignalSource source) {
+        return new MachineLayout.Box("source " + source.shortLabel(), 76 + source.ordinal() * 16, ROLE_Y, 16, ROW_HEIGHT);
+    }
+
+    public static MachineLayout.Box redstoneSegment(RedstoneMode mode) {
+        return new MachineLayout.Box("redstone " + mode.name().toLowerCase(Locale.ROOT),
+                21 + mode.ordinal() * 11, STRIP_Y, 11, ROW_HEIGHT);
+    }
+
+    /** The {@code index}th spread segment, in {@link #SPREAD_ORDER}. */
+    public static MachineLayout.Box spreadSegment(int index) {
+        return new MachineLayout.Box("spread " + SPREAD_ORDER[index].shortLabel(), 77 + index * 16, STRIP_Y, 16, ROW_HEIGHT);
+    }
+
+    public static MachineLayout.Box segmentText(MachineLayout.Box segment) {
+        return new MachineLayout.Box(segment.name() + " text", segment.x() + 1, segment.y() + 3, segment.width() - 2, 8);
+    }
+
+    /** A field's caption, muted text that names the number. A click on it types the number too. */
     public static MachineLayout.Box fieldCaption(int field) {
         int column = field % 2;
-        return new MachineLayout.Box("field " + field + " caption",
-                CAPTION_X[column], fieldY(field) + 3, CAPTION_WIDTH[column], 9);
+        return new MachineLayout.Box("field " + field + " caption", FIELD_X[column], fieldY(field) + 3, CAPTION_WIDTH[column], 8);
     }
 
-    /** A field's value: plain text, no box, right-aligned against its arrows. A click opens it for typing. */
-    public static MachineLayout.Box fieldValue(int field) {
+    public static MachineLayout.Box fieldMinus(int field) {
         int column = field % 2;
-        return new MachineLayout.Box("field " + field + " value",
-                VALUE_X[column], fieldY(field), VALUE_WIDTH[column], 13);
+        return new MachineLayout.Box("field " + field + " minus", FIELD_X[column] + CAPTION_WIDTH[column], fieldY(field),
+                STEPPER_WIDTH, ROW_HEIGHT);
     }
 
-    public static MachineLayout.Box fieldUp(int field) {
-        return new MachineLayout.Box("field " + field + " up", ARROW_X[field % 2], fieldY(field), 7, 6);
+    /** A field's value in a sunk box between its steppers. A click opens it for typing. */
+    public static MachineLayout.Box fieldValue(int field) {
+        MachineLayout.Box minus = fieldMinus(field);
+        return new MachineLayout.Box("field " + field + " value", minus.x() + STEPPER_WIDTH, minus.y(), VALUE_WIDTH, ROW_HEIGHT);
     }
 
-    public static MachineLayout.Box fieldDown(int field) {
-        return new MachineLayout.Box("field " + field + " down", ARROW_X[field % 2], fieldY(field) + 7, 7, 6);
+    /** The value's text, right-aligned inside the box's edge. */
+    public static MachineLayout.Box fieldValueText(int field) {
+        MachineLayout.Box value = fieldValue(field);
+        return new MachineLayout.Box(value.name() + " text", value.x() + 2, value.y() + 3, value.width() - 3, 8);
+    }
+
+    public static MachineLayout.Box fieldPlus(int field) {
+        MachineLayout.Box value = fieldValue(field);
+        return new MachineLayout.Box("field " + field + " plus", value.x() + VALUE_WIDTH, value.y(), STEPPER_WIDTH, ROW_HEIGHT);
     }
 
     private static int fieldY(int field) {
         return FIELD_Y + (field / 2) * FIELD_ROW;
     }
 
-    /** Everything the window draws that is not a slot, so the layout test can see all of it. */
-    public static List<MachineLayout.Box> chrome() {
+    /** Everything the window draws on a kind's tab that is not a slot, so the layout test can see all of it. */
+    public static List<MachineLayout.Box> chrome(TransferKind kind) {
         List<MachineLayout.Box> boxes = new ArrayList<>();
         boxes.add(LABEL_BOX);
         boxes.add(EXPORT_TAB);
         boxes.add(IMPORT_TAB);
+        boxes.add(PAUSE_TAB);
+        boxes.add(RESET_TAB);
         for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
             boxes.add(channelCell(channel));
         }
-        boxes.add(SWATCH);
-        boxes.add(CHANNEL_NAME);
-        for (TransferKind kind : TransferKind.all()) {
-            boxes.add(tabButton(kind));
+        boxes.add(CHANNEL_BAND);
+        for (TransferKind tab : TransferKind.all()) {
+            boxes.add(tabButton(tab));
         }
-        boxes.add(CARRY_BUTTON);
         boxes.add(INSERT_BUTTON);
         boxes.add(EXTRACT_BUTTON);
-        boxes.add(PUSH_BUTTON);
-        boxes.add(SPREAD_BUTTON);
-        boxes.add(REDSTONE_BUTTON);
+        if (kind == TransferKind.REDSTONE) {
+            for (SignalSource source : SignalSource.values()) {
+                boxes.add(sourceSegment(source));
+            }
+        } else {
+            boxes.add(PUSH_BUTTON);
+        }
+        boxes.add(REDSTONE_CAPTION);
+        for (RedstoneMode mode : RedstoneMode.values()) {
+            boxes.add(redstoneSegment(mode));
+        }
+        if (kind != TransferKind.REDSTONE) {
+            boxes.add(SPREAD_CAPTION);
+            for (int index = 0; index < SPREAD_ORDER.length; index++) {
+                boxes.add(spreadSegment(index));
+            }
+        }
         for (int field = 0; field < FIELD_COUNT; field++) {
             boxes.add(fieldCaption(field));
+            boxes.add(fieldMinus(field));
             boxes.add(fieldValue(field));
-            boxes.add(fieldUp(field));
-            boxes.add(fieldDown(field));
+            boxes.add(fieldPlus(field));
         }
+        boxes.add(RATE_LINE);
         boxes.add(NETWORK_BUTTON);
         return boxes;
     }
@@ -285,34 +374,41 @@ public class LinkPortMenu extends AbstractContainerMenu {
     private TransferKind tab = TransferKind.ITEM;
     /** The labels the pad's network knew when the window opened, for the label box's list. */
     private final List<String> labels;
+    /** Client side: the network's channel names, from the opener and then {@link #acceptChannelNames}. */
+    private final String[] channelNames = new String[PortFace.CHANNELS];
     private int missingFilters;
     private int missingUpgrades;
 
     /** Server side: reads live values straight off the pad and its network. */
     public LinkPortMenu(int containerId, Inventory playerInventory, LinkPortBlockEntity port, Direction facing) {
-        this(containerId, playerInventory, port, facing, null, labelsOf(port, facing));
+        this(containerId, playerInventory, port, facing, null, labelsOf(port, facing), channelNamesOf(port, facing));
     }
 
     /** Client side: values arrive through the container data sync. */
     public LinkPortMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, readPort(playerInventory, extraData.readBlockPos()),
                 Direction.from3DDataValue(extraData.readByte()), new SimpleContainerData(DATA_SIZE),
-                extraData.readList(FriendlyByteBuf::readUtf));
+                extraData.readList(FriendlyByteBuf::readUtf), extraData.readList(FriendlyByteBuf::readUtf));
     }
 
     private LinkPortMenu(int containerId, Inventory playerInventory, LinkPortBlockEntity port,
-                         Direction facing, @Nullable ContainerData synced, List<String> labels) {
+                         Direction facing, @Nullable ContainerData synced, List<String> labels, List<String> names) {
         super(ModMenus.LOGIC_PORT.get(), containerId);
         this.port = port;
         this.facing = facing;
         this.labels = labels;
+        acceptChannelNames(names);
         this.data = synced != null ? synced : new PortData();
         this.access = ContainerLevelAccess.create(port.getLevel(), port.getBlockPos());
         this.viewer = playerInventory.player;
 
-        // The link a player most likely came for: the first one this pad does anything on.
+        // Where the player left it, while the server has not been restarted; else the link a
+        // player most likely came for: the first one this pad does anything on.
         PortFace face = face();
-        if (face != null) {
+        if (face != null && face.lastChannel() >= 0 && face.lastKind() != null) {
+            channel = face.lastChannel();
+            tab = face.lastKind();
+        } else if (face != null) {
             search:
             for (int index = 0; index < PortFace.CHANNELS; index++) {
                 for (TransferKind kind : TransferKind.all()) {
@@ -357,6 +453,16 @@ public class LinkPortMenu extends AbstractContainerMenu {
         buffer.writeBlockPos(port.getBlockPos());
         buffer.writeByte(facing.get3DDataValue());
         buffer.writeCollection(labelsOf(port, facing), FriendlyByteBuf::writeUtf);
+        buffer.writeCollection(channelNamesOf(port, facing), FriendlyByteBuf::writeUtf);
+    }
+
+    /** The network's sixteen channel names, on the server; sixteen empties off it or for an unlinked pad. */
+    private static List<String> channelNamesOf(LinkPortBlockEntity port, Direction facing) {
+        PortFace face = port.face(facing);
+        if (face == null || !(port.getLevel() instanceof ServerLevel level)) {
+            return LinkNetworkManager.noChannelNames();
+        }
+        return LinkNetworkManager.get(level.getServer()).channelNames(face.networkId());
     }
 
     /** The labels the pad's network knows, on the server; nothing off it or for an unlinked pad. */
@@ -371,6 +477,63 @@ public class LinkPortMenu extends AbstractContainerMenu {
     /** The labels the network knew when the window opened, alphabetical. */
     public List<String> labels() {
         return labels;
+    }
+
+    /**
+     * What the pad's network calls a channel, empty where nobody named it or the pad is on no
+     * network. Live off the network on the server; on the client as the last payload said.
+     */
+    public String channelName(int channel) {
+        PortFace face = face();
+        if (face == null || !face.isLinked()) {
+            return "";
+        }
+        int index = Math.floorMod(channel, PortFace.CHANNELS);
+        if (face.level() instanceof ServerLevel level) {
+            return LinkNetworkManager.get(level.getServer()).channelNames(face.networkId()).get(index);
+        }
+        return channelNames[index];
+    }
+
+    /** Client side: the names the server sent, the opener's or a rename's. */
+    public void acceptChannelNames(List<String> names) {
+        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            channelNames[channel] = channel < names.size() ? ChannelSettings.cleanName(names.get(channel)) : "";
+        }
+    }
+
+    /**
+     * A channel named for the whole network, and every window open on a pad of that network told
+     * at once. Only a linked pad's player who may use the network names one.
+     */
+    public void setChannelName(int channel, String name) {
+        PortFace face = face();
+        if (face == null || !face.isLinked() || !mayUse(face, viewer)
+                || channel < 0 || channel >= PortFace.CHANNELS
+                || !(face.level() instanceof ServerLevel level)) {
+            return;
+        }
+        UUID network = face.networkId();
+        LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
+        manager.setChannelName(network, channel, name);
+        List<String> names = manager.channelNames(network);
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            if (player.containerMenu instanceof LinkPortMenu menu && network.equals(menu.networkId())) {
+                PacketDistributor.sendToPlayer(player, new ChannelNamesPayload(menu.containerId, names));
+            }
+        }
+    }
+
+    /** The network of the pad this window is open on, or null. */
+    public @Nullable UUID networkId() {
+        PortFace face = face();
+        return face == null ? null : face.networkId();
+    }
+
+    /** Whether the player paused this pad. */
+    public boolean paused() {
+        PortFace face = face();
+        return face != null && face.paused();
     }
 
     public String label() {
@@ -404,7 +567,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings. */
+    /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings, or not the player's to use. */
     public void importText(String text) {
         PortFace face = face();
         if (face == null || !mayUse(face, viewer)) {
@@ -415,7 +578,10 @@ public class LinkPortMenu extends AbstractContainerMenu {
             viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.bad"), true);
             return;
         }
-        snapshot.get().applyTo(face, viewer, true);
+        if (snapshot.get().applyTo(face, viewer, true).locked()) {
+            viewer.displayClientMessage(Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED), true);
+            return;
+        }
         viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.done"), true);
         afterChange();
     }
@@ -455,8 +621,36 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     // ------------------------------------------------------------------ slots
 
+    /** The filter slot of the open tab on the open channel, or null on the energy tab, which has none. */
+    public @Nullable Slot openFilterSlot() {
+        int index = PortFace.filterSlot(activeChannel(), activeKind());
+        return index < 0 ? null : slots.get(index);
+    }
+
+    /**
+     * An entry dropped out of JEI onto the open filter slot (Symo's C6, {@code design/pad-window.md}):
+     * it goes on the end of the Filter in the slot, once, and a labelled pad hands the change on as
+     * a drop into the slot does. Nothing for an empty slot, a full list or a player the network is
+     * not shared with.
+     */
+    public void addToOpenFilter(FilterContents.Entry entry) {
+        PortFace face = face();
+        Slot slot = openFilterSlot();
+        if (face == null || slot == null || entry.isEmpty() || !mayUse(face, viewer)
+                || !(slot.getItem().getItem() instanceof FilterItem)) {
+            return;
+        }
+        FilterContents contents = FilterItem.contents(slot.getItem());
+        if (contents.entries().contains(entry) || contents.size() >= FilterContents.MAX_ENTRIES) {
+            return;
+        }
+        ItemStack written = slot.getItem().copy();
+        FilterItem.setContents(written, contents.add(entry));
+        slot.set(written);
+    }
+
     /** The Filter item for one kind on one channel. All sit in the same place; only the open one shows. */
-    public class FilterSlot extends SlotItemHandler {
+    public class FilterSlot extends BlockSlot {
         private final int channel;
         private final TransferKind kind;
 
@@ -484,7 +678,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     /** An upgrade slot, which the screen draws a hint sprite in so it says what it wants. */
-    public class UpgradeSlot extends SlotItemHandler {
+    public class UpgradeSlot extends BlockSlot {
         UpgradeSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
@@ -608,6 +802,95 @@ public class LinkPortMenu extends AbstractContainerMenu {
         return field != FIELD_KEEP || kind != TransferKind.ENERGY;
     }
 
+    // ------------------------------------------------------------------ text
+
+    /** The label box: the banner while the player has not looked at it, else the label or its placeholder. */
+    public PadWindowText.Line labelLine(boolean banner) {
+        if (banner && (missingFilters() > 0 || missingUpgrades() > 0)) {
+            return PadWindowText.banner(LABEL_TEXT, missingFilters(), missingUpgrades());
+        }
+        return label().isEmpty() ? PadWindowText.labelEmpty(LABEL_TEXT) : PadWindowText.label(LABEL_TEXT, label());
+    }
+
+    public PadWindowText.Line bandLine() {
+        return PadWindowText.band(BAND_TEXT, activeChannel(), channelName(activeChannel()));
+    }
+
+    /** The word on a role button: {@link #BUTTON_INSERT}, {@link #BUTTON_EXTRACT} or {@link #BUTTON_PUSH}. */
+    public static PadWindowText.Line roleLine(int button) {
+        String key = switch (button) {
+            case BUTTON_INSERT -> "in";
+            case BUTTON_EXTRACT -> "out";
+            default -> "push";
+        };
+        return PadWindowText.role(buttonText(roleButton(button)), key);
+    }
+
+    public PadWindowText.Line sourceLine(SignalSource source) {
+        PortChannel link = link();
+        boolean picked = (link == null ? SignalSource.SIGNAL : link.signalSource()) == source;
+        return PadWindowText.segment(segmentText(sourceSegment(source)), source.shortLabel(), picked);
+    }
+
+    public PadWindowText.Line spreadLine(int index) {
+        boolean picked = isLinked() && channelDistribution(activeKind()) == SPREAD_ORDER[index];
+        return PadWindowText.segment(segmentText(spreadSegment(index)), SPREAD_ORDER[index].shortLabel(), picked);
+    }
+
+    public PadWindowText.Line captionLine(int field) {
+        return PadWindowText.caption(fieldCaption(field), field, activeKind());
+    }
+
+    public PadWindowText.Line valueLine(int field) {
+        return PadWindowText.value(fieldValueText(field), field, activeKind(), fieldValueOf(field), fieldIsAuto(field));
+    }
+
+    public PadWindowText.Line rateLine() {
+        PortChannel link = link();
+        if (link == null) {
+            return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(false, false, false,
+                    false, false, false, SignalSource.SIGNAL, 1, 1));
+        }
+        return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(isLinked(), activeCarried(), paused(),
+                link.insertEnabled(), link.extractEnabled(), link.pushEnabled(), link.signalSource(),
+                link.amount(), link.delayTicks()));
+    }
+
+    public PadWindowText.Line networkLine() {
+        PortFace face = face();
+        if (face == null || !face.isLinked()) {
+            return PadWindowText.network(NETWORK_TEXT, null);
+        }
+        return PadWindowText.network(NETWORK_TEXT,
+                new PadWindowText.Network(face.networkName(), networkSize(), injectorCount(), face.inReach()));
+    }
+
+    /** Every line the window draws on the open tab as it stands, the banner in when there is one. */
+    public List<PadWindowText.Line> textLines() {
+        List<PadWindowText.Line> lines = new ArrayList<>();
+        lines.add(labelLine(true));
+        lines.add(bandLine());
+        lines.add(roleLine(BUTTON_INSERT));
+        lines.add(roleLine(BUTTON_EXTRACT));
+        if (activeKind() == TransferKind.REDSTONE) {
+            for (SignalSource source : SignalSource.values()) {
+                lines.add(sourceLine(source));
+            }
+        } else {
+            lines.add(roleLine(BUTTON_PUSH));
+            for (int index = 0; index < SPREAD_ORDER.length; index++) {
+                lines.add(spreadLine(index));
+            }
+        }
+        for (int field = 0; field < FIELD_COUNT; field++) {
+            lines.add(captionLine(field));
+            lines.add(valueLine(field));
+        }
+        lines.add(rateLine());
+        lines.add(networkLine());
+        return lines;
+    }
+
     // ------------------------------------------------------------------ input
 
     @Override
@@ -618,10 +901,12 @@ public class LinkPortMenu extends AbstractContainerMenu {
         }
         if (id >= BUTTON_CHANNEL_BASE && id < BUTTON_CHANNEL_BASE + PortFace.CHANNELS) {
             channel = id - BUTTON_CHANNEL_BASE;
+            face.rememberView(channel, tab);
             return true;
         }
         if (id >= BUTTON_TAB_BASE && id < BUTTON_TAB_BASE + TransferKind.all().length) {
             tab = TransferKind.byOrdinal(id - BUTTON_TAB_BASE);
+            face.rememberView(channel, tab);
             return true;
         }
         if (id >= BUTTON_NUDGE_BASE && id < BUTTON_NUDGE_BASE + FIELD_COUNT * 8) {
@@ -631,6 +916,18 @@ public class LinkPortMenu extends AbstractContainerMenu {
             afterChange();
             return true;
         }
+        if (id == BUTTON_PAUSE) {
+            // The pad's own switch: never part of a label's settings, so nothing is published.
+            face.setPaused(!face.paused());
+            return true;
+        }
+        if (id == BUTTON_RESET) {
+            // The label comes off with the rest and nothing is published: a blank pad sets up no other.
+            for (ItemStack stack : face.blank()) {
+                PadSnapshot.giveBack(player, stack);
+            }
+            return true;
+        }
         if (id == BUTTON_EXPORT) {
             if (player instanceof ServerPlayer serverPlayer) {
                 PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(PadSnapshot.of(face).toText()));
@@ -638,51 +935,81 @@ public class LinkPortMenu extends AbstractContainerMenu {
             }
             return true;
         }
+        if (id == BUTTON_NETWORK_PICK) {
+            if (player instanceof ServerPlayer serverPlayer && face.level() instanceof ServerLevel level) {
+                NetworkPickerMenu.open(serverPlayer, level, port.getBlockPos(), facing, true);
+            }
+            return true;
+        }
+        if (id == BUTTON_NETWORK_LEAVE) {
+            manager(face).ifPresent(manager -> manager.leave(face));
+            return true;
+        }
+        if (!clickLink(face, id)) {
+            return false;
+        }
+        afterChange();
+        return true;
+    }
+
+    /** A click on the open link or on what the channel carries; false for an id that is none of them, or refused. */
+    private boolean clickLink(PortFace face, int id) {
         PortChannel link = face.link(channel, tab);
-        int chosen = channel;
         TransferKind kind = tab;
+        int chosen = channel;
+        if (id >= BUTTON_CARRY_BASE && id < BUTTON_CARRY_BASE + TransferKind.all().length) {
+            TransferKind carried = TransferKind.byOrdinal(id - BUTTON_CARRY_BASE);
+            setKind(face, carried, !carries(face, carried));
+            return true;
+        }
+        if (id >= BUTTON_REDSTONE_BASE && id < BUTTON_REDSTONE_BASE + RedstoneMode.values().length) {
+            link.setRedstoneMode(RedstoneMode.byOrdinal(id - BUTTON_REDSTONE_BASE));
+            return true;
+        }
+        if (id >= BUTTON_SOURCE_BASE && id < BUTTON_SOURCE_BASE + SignalSource.values().length) {
+            if (kind != TransferKind.REDSTONE) {
+                return false;
+            }
+            link.setSignalSource(SignalSource.byOrdinal(id - BUTTON_SOURCE_BASE));
+            return true;
+        }
+        if (id >= BUTTON_SPREAD_BASE && id < BUTTON_SPREAD_BASE + Distribution.values().length) {
+            if (!face.isLinked() || kind == TransferKind.REDSTONE) {
+                return false;
+            }
+            Distribution picked = Distribution.byOrdinal(id - BUTTON_SPREAD_BASE);
+            manager(face).ifPresent(manager -> manager.setChannelDistribution(face.networkId(), chosen, kind, picked));
+            return true;
+        }
+        boolean on;
         switch (id) {
-            case BUTTON_CARRY -> setKind(face, kind, !carried(face));
-            case BUTTON_INSERT -> link.toggleInsert();
-            case BUTTON_EXTRACT -> link.toggleExtract();
+            case BUTTON_INSERT -> {
+                link.toggleInsert();
+                on = link.insertEnabled();
+            }
+            case BUTTON_EXTRACT -> {
+                link.toggleExtract();
+                on = link.extractEnabled();
+            }
             case BUTTON_PUSH -> {
                 if (kind == TransferKind.REDSTONE) {
                     return false;
                 }
                 link.togglePush();
+                on = link.pushEnabled();
             }
-            case BUTTON_SOURCE_NEXT -> link.cycleSignalSource(false);
-            case BUTTON_SOURCE_PREV -> link.cycleSignalSource(true);
-            case BUTTON_SPREAD -> {
-                if (!face.isLinked() || kind == TransferKind.REDSTONE) {
-                    return false;
-                }
-                manager(face).ifPresent(manager -> manager.setChannelDistribution(face.networkId(), chosen, kind,
-                        manager.channelDistribution(face.networkId(), chosen, kind).next()));
-            }
-            case BUTTON_REDSTONE_NEXT -> link.cycleRedstoneMode();
-            case BUTTON_REDSTONE_PREV -> {
-                link.cycleRedstoneMode();
-                link.cycleRedstoneMode();
-                link.cycleRedstoneMode();
-            }
-            case BUTTON_NETWORK_PICK -> {
-                if (player instanceof ServerPlayer serverPlayer && face.level() instanceof ServerLevel level) {
-                    NetworkPickerMenu.open(serverPlayer, level, port.getBlockPos(), facing, true);
-                }
-            }
-            case BUTTON_NETWORK_LEAVE -> manager(face).ifPresent(manager -> manager.leave(face));
             default -> {
                 return false;
             }
         }
-        if (id != BUTTON_NETWORK_PICK && id != BUTTON_NETWORK_LEAVE) {
-            afterChange();
+        // One click (Symo's P3): a role turned on for a kind the channel does not carry carries it too.
+        if (on && !carries(face, kind)) {
+            setKind(face, kind, true);
         }
         return true;
     }
 
-    /** A typed number for the open link, clamped exactly as the arrows clamp. */
+    /** A typed number for the open link, clamped exactly as the steppers clamp. */
     public void setNumber(int field, long value) {
         PortFace face = face();
         if (face == null || !mayUse(face, viewer) || field < 0 || field >= FIELD_COUNT || !fieldApplies(field, tab)) {
@@ -713,9 +1040,9 @@ public class LinkPortMenu extends AbstractContainerMenu {
         }
     }
 
-    /** Whether the chosen channel carries the open tab's kind, as the server knows it. */
-    private boolean carried(PortFace face) {
-        return (kindsOf(face, channel, manager(face).orElse(null)) & ChannelSettings.bit(tab)) != 0;
+    /** Whether the chosen channel carries a kind, as the server knows it. */
+    private boolean carries(PortFace face, TransferKind kind) {
+        return (kindsOf(face, channel, manager(face).orElse(null)) & ChannelSettings.bit(kind)) != 0;
     }
 
     private boolean nudge(PortFace face, int code) {

@@ -8,7 +8,23 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - `./gradlew build` — jar into `build/libs`
 - `./gradlew runClient` / `runServer` — dev game
 - `./gradlew runData` — datagen into `src/generated/resources`
-- `./gradlew runGameTestServer` — headless gametests
+- `./gradlew runGameTestServer` — headless gametests. `-Pbare` runs them without JEI, Jade,
+  GuideME and spark (CI runs both). `-Pcompat` runs them among the pack's mods and adds
+  `CompatTests` (local only; `knowledge/pack-compat-run.md`); `runClient -Pcompat` is a dev
+  client with those mods in. `-Pbench` runs `gametest/PipeBenchmark` and nothing else: the
+  same job by our pads, Pipez and Logistics Network, one `[bench]` row a step (local only,
+  nine to ten minutes, nothing else on Gradle meanwhile; `knowledge/pipe-benchmark.md`).
+- `./gradlew runClient -Pbench` — the bench world: a dev client among the pack's mods that
+  makes a flat level by code, stands every heavy thing the mod has in it (the stations are the
+  gametest rigs, `gametest/BenchStations`) and flies the player past each, one `[bench]` row a
+  stop into `run/bench-client/bench/world-<stamp>.txt`. Eight to nine minutes, hands off, the
+  window in front. Its own game directory; dev only, the `bench` package is not in the jar.
+  `knowledge/bench-world.md`.
+- `./gradlew runClient -Pshowroom` — the showroom: the `-Pcompat` client making a normal world
+  of its own, deleted and made again from the same seed on every launch, with a base south of
+  the spawn where every machine runs on one pad network fed from chests and the Geothermal Tap
+  on a heat pocket at the bottom of the world; nothing of ours feeds it. Dev only, `bench`
+  package. `knowledge/showroom.md`.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
@@ -26,7 +42,10 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   sparkprofile`. `python tools/sparkreport.py` reads the newest against the one before: per
   thread, self and inclusive share per mod and per method, the change in percentage points
   beside each. That table is where "it hitches" and "is it better now" are answered, before
-  the pie (Symo, 2026-09-09: "compare all the values from 1 playtest to the next").
+  the pie (Symo, 2026-09-09: "compare all the values from 1 playtest to the next"). The one
+  exception is the bench client: its rows are frame and tick times and the sampler stops both
+  threads for every sample, so it is off there (`-Dactualgenerators.noprofile=true`) unless
+  `-Pprofile` stands beside `-Pbench`.
 
 ## How a round goes
 
@@ -88,7 +107,13 @@ The laws this repo runs on, sized for one mod and one dev:
   proves nothing. The build report says where it was seen red.
 - **Local green is not CI green.** Before a commit, `./gradlew build runGameTestServer` green
   here; after the push, `.github/workflows/build.yml` (build + gametests on a Linux runner from
-  a clean checkout) green on that sha before anything is called done.
+  a clean checkout) green on that sha before anything is called done. A gametest run counts
+  only with its "All N required tests passed" line: a server that dies before its first test
+  exits 0, so the task checks its own log and fails without that line (`build.gradle`, the
+  `doLast` of `runGameTestServer`; `knowledge/gametest-traps.md`).
+- **A test that was green on its first run gets a mutation.** Break the line it is named for,
+  watch it fail, restore; the report names the mutation. The water test stayed green with the
+  pad made washable (`knowledge/pad-breaking-and-drops.md`). HAZARD: no gate, a judgment step.
 - **A postmortem ships as rule + gate + story, never as a private note.** The rule lands here,
   the gate in `gametest/`, the story in `knowledge/` (what happened, in Symo's words, and what
   it cost); a note in agent memory fixes nothing for the next session.
@@ -97,21 +122,78 @@ The laws this repo runs on, sized for one mod and one dev:
   local file deleted. HAZARD: no gate (the audit tool lived on the PC, not in this repo).
 
 **Standing gates** (all run by `runGameTestServer`, and by CI on every push):
-`CraftingTests.everythingTheModAddsCanBeMade` (every registered item has a recipe; exemptions
-by name, the Corium bucket and Polymer Decking), `MachineFrameworkTests.assertLinesFit` (every
+`CraftingTests.everythingTheModAddsCanBeMade` (every registered item is REACHED by a walk from
+what a survival player can get: the ores the overworld lays, their drops, every recipe whose
+ingredients are had, a fluid once a recipe that makes it can run, its bucket with it; nothing
+exempt), `CraftingTests.everyMaterialOfOursIsUsed` (every plain item of ours goes into a recipe
+whose result does not turn back into it, so a block of nine is no use), `OreTests` (every
+ore in every overworld biome and no other, a vein lays its own ore in stone and deepslate, the
+right pickaxe gets the lump and a lesser one nothing, lump, ore and dust smelt, nine make a
+block and back, nothing of ours smelts wolframite or bauxite),
+`MachineFrameworkTests.assertLinesFit` (every
 window's text in every shipped language at worst-case numbers), `everyMenuButtonHasItsOwnId`,
 `noWindowDrawsTwoThingsInTheSamePlace` and `everyMachineHasABalanceRow` (all in
 `MachineFrameworkTests`, the last over the `[balance]` rows `EnergyBalanceTests` logs),
+`PadWindowTests.everyLineOfThePadWindowFits` (every line the pad window can draw, in every
+shipped language, over swept numbers, the widest names a player can type and every tab of the
+real window, each inside its box),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
-`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
-`TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`; outside the game,
-`art/mockups/generate_tesla_textures.py` `check()` (tiling) and `tools/sparkreport.py
---selftest`. A new class of bug adds its walker to this list.
+`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`, `ForeignInventoryTests` (the pads
+against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
+the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
+fluid behind another tank, a pusher is promised only what the block then takes, a store that
+takes none of an item is asked about it once a send, a store keeps one part-filled stack per
+item whether it is sent to or pushed into, a send worth less than one FE of toll pays one),
+`PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
+pad and a network come back from a save as they were; a pad whose chunk went and came back
+sends again; running water never takes a pad; a host swapped for a block with nothing behind
+it drops the pad, one that still holds things keeps it),
+`TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox` and
+`everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every size of the array, not only
+the ones a test builds), the `push` / `pull` reading of every per-tick row of
+`EnergyBalanceTests` with `teslaArrayStormRate` (what a machine makes ARRIVES by its own
+transfer pass: under 90 % of the metered figure is red, and so is a reading whose buffer sat
+on its ceiling or floor) and the `edge` reading of the same rows (with the buffer held one
+and a half ticks of work from its edge the machine works nine ticks in ten; a generator
+stopped on a full buffer works on the tick after something drew from it, ten draws of
+ten), `BenchStationTests` (every station of the bench world stands up
+and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
+tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`),
+`ElectricBlastFurnaceTests.
+formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
+the hologram's block, its course's block taken, the other three refused) and
+`onlyTheElectricControllersTakeUpgrades` (every registered controller),
+`Saves.survivesASave` on every balance row with the machine fitted and working and
+`MachineFrameworkTests.everyBlockEntityOfOursComesBackFromASave` (every block entity of ours
+fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
+saved again the same), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
+(every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
+onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
+`ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
+every detail tile worn about as often as its share, no coil glowing alone along any course, a
+tray's details on its lowest course only), `ChemicalPlantTests` (every position of every stop
+of both plants takes its block and refuses the wrong one, every recipe through the hatches
+gives exactly its results with the window measured while it runs, a broken controller gives
+the lot back, items to the floor and fluids to their hatches); the
+run itself, twice in CI:
+with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
+in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
+and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
+anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
+`Chrome.text`, `centred` or `button` in `client/LinkPortScreen`: its text goes through
+`Chrome.drawLine`) and `checkTheGuideNamesEveryItem` (every item model
+named in some guide page's `item_ids`, every structure a page imports written by `runData`); in CI after the build, "Generated resources are
+datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
+`.cache` may differ from the commit); outside the game,
+`art/mockups/generate_tesla_textures.py` `check()` (tiling), `art/mockups/
+generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
+`art/mockups/generate_shell_variants.py` `check()` (the generated models' shares and glow,
+every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
+(fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
+`--selftest` (eight cases, each RED) and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
 
 **HAZARD** (rules below with no gate today, and the cheapest one each):
 
-- *Never hand-edit `src/generated/resources`, datagen everything*: a CI step running `runData`
-  and then `git diff --exit-code src/generated`.
 - *Balance numbers live in server config, never hardcoded*: none; a scan of `generator/`,
   `processing/` and `machine/` for numeric literals fed into FE arithmetic would be the shape.
 - *Multiplayer-safe, no client-only state in game logic*: half a gate, since the gametest
@@ -123,6 +205,13 @@ window's text in every shipped language at worst-case numbers), `everyMenuButton
 - *Tooltips are one line of fact and one line of hint, upgrade tooltips numbers only*: none; a
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
+- *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
+  hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
+  `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
+- *A compat rig breaks a block whose mod ticks it after its chunk is gone* (Ender IO's
+  capacitor bank; `CompatTests.OUTLIVES_ITS_CHUNK`, `nothingOutlivesItsBatch`): none; the
+  crash it avoids is a race in the other mod and showed in one run of four
+  (`knowledge/pack-compat-run.md`).
 
 ## Hard rules
 
@@ -131,7 +220,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 
 - **Datagen everything**: models, blockstates, recipes, tags, loot tables, lang via DataProviders.
   Handwritten JSON only where datagen can't reach (textures, custom model geometry).
-  Never hand-edit `src/generated/resources`. After adding content: run `runData`.
+  Never hand-edit `src/generated/resources`. After adding content: run `runData` — gate: the
+  CI step "Generated resources are datagen's" (it left the HAZARD list on 2026-12-09, when
+  432aef3's Jade coil line turned out to be a raw key; `knowledge/datagen-drift.md`).
 - **Energy = Forge Energy (FE)** via NeoForge `Capabilities.EnergyStorage`. No custom energy type.
 - **Balance numbers in server config**, never hardcoded: FE/t outputs, capacities, transfer rates, machine speeds.
 - **Energy amounts are `long`, rates stay `int`**: buffers, stored charge and crystal capacity
@@ -139,12 +230,43 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `Integer.MAX_VALUE` and reads the FRACTION past two billion (`MachineEnergyStorage.
   getEnergyStored`); Jade gets the longs (`compat/jade/MachineEnergyView`); a long travels the
   menu as four 16-bit slices. `knowledge/energy-and-balance.md`.
+- **A stack goes into a save and back out through `machine/OversizedStacks`, never
+  `ItemStack.save`/`parse`**: vanilla's codec throws on a count over 99, the update packet is
+  built from the same save, and a load that throws drops the block entity without a crash
+  (the Electric Blast Furnace's 1,575-steel lot, 2026-12-09) — gates `Saves.survivesASave` on
+  every balance row, `everyBlockEntityOfOursComesBackFromASave`, `checkStacksAreSavedOneWay`.
+  `knowledge/oversized-stacks-in-saves.md`.
+- **A window's slot over a block's items is a `menu/BlockSlot`, never a bare
+  `SlotItemHandler`**: vanilla's shift-click shrinks and grows a slot's stack in place and calls
+  `Slot.setChanged`, which a `SlotItemHandler` hands to nobody, so a partial shift-click out of
+  a machine came back after a reload while the player kept it; and its merge asks `mayPlace`
+  only of empty slots. `BlockSlot.setChanged` hands the stack back to the handler, and a slot
+  offers no room for what it refuses — gate `everyWindowTellsItsBlockWhatAShiftClickMoved`.
+  `knowledge/shift-click-into-block-slots.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
-  (a crafting, crushing or blast-smelting recipe; exemptions by name). Machines are one
-  `MACHINE_FRAME` plus two flavour ingredients; the frame is eight steel in a ring, steel comes
+  (a walk, not "has a recipe": an item counts once a survival player can reach it from the
+  ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the
+  furnace, its bricks and both item hatches are, a refining or reacting one once that plant, its
+  blocks and its hatches are; it follows fluids: water and lava are had, a fluid of ours once a
+  recipe that makes it can run, brine once the tap is, a fluid's bucket with it; no exemptions,
+  `knowledge/ores.md`, `knowledge/refinery-and-reactor.md`). **Every material of ours is used**:
+  a plain item no recipe takes into something it does not come back from is red — gate
+  `CraftingTests.everyMaterialOfOursIsUsed` (red on 2026-12-11 for the Circuit Board, Lithium
+  Carbonate, salt, tungsten, aluminium, lead and silver; the calls that use them are
+  `design/re-gating.md`). Machines are one
+  `MACHINE_FRAME` plus what says what they do: two flavour ingredients for the first machines,
+  a furnace's or a plant's product for the later ones; the frame is eight steel in a ring, steel comes
   out of the Crude Blast Furnace and nowhere else, and the frame, casing, magnet and graded
   hatches are CRAFTED from that steel, never smelted (`design/progression.md`). Ingredients use
   `c:` tags wherever one exists. `knowledge/crude-blast-furnace.md`.
+- **An ore is data, and everything about a metal follows from `ModOres.METALS`** — gates
+  `OreTests` (above). Veins are `ModOreGeneration` records written by `runData`, one biome
+  modifier an ore over `#minecraft:is_overworld`, so a pack turns one off with
+  `{"type": "neoforge:none"}`; never a feature added in code. An ore drops its raw lump to
+  the pickaxe its tag names; nine of a TAG make our block and our block gives nine of ours;
+  wolframite (`c:.../tungsten`) and bauxite (`c:.../aluminum`) stop at the raw lump until the
+  Electric Blast Furnace. Block ids freeze the day the pack world is made. `design/ores.md`,
+  `knowledge/ores.md`.
 - **Tags over items**: materials (nickel, lead, …) registered under `c:` common tags;
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
 - **GameTests required** for machine/energy/logistics logic (energy transfer, routing, machine
@@ -152,7 +274,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `LinkPortTests.rightClick`/`testPlayer`, never `ItemStack.useOn` or a block method: a block
   whose `useWithoutItem` opens a window returns `CONSUME`, so an item that acts on a block hooks
   `onItemUseFirst`), build the rig the way a player builds it, and share ONE server (find your
-  own network by id, never assert a global count, never SET a config value). Traps and rigs:
+  own network by id, never assert a global count (a chunk's heat pocket is one: the next test's
+  tap can stand over it), never SET a config value). Traps and rigs:
   `knowledge/gametest-traps.md`.
 - **Every machine has a balance row** — gate `MachineFrameworkTests.everyMachineHasABalanceRow`
   over the `[balance]` rows `EnergyBalanceTests` logs (`grep -o "\[balance\].*" gametest.log |
@@ -180,7 +303,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `readoutBox`, `belowSlots`) — gate `MachineFrameworkTests.assertLinesFit`: every line of every
   window in EVERY shipped language at worst-case numbers. A `drawString` at a hardcoded x is text
   no test can see. The screen shrinks a line to three quarters, then cuts it with an ellipsis;
-  shorten the string, never widen the box. `knowledge/windows-and-ui.md`.
+  shorten the string, never widen the box. The pad window's lines are `menu/PadWindowText`
+  `Line`s, each with its box and its shorter forms, drawn only through `Chrome.drawLine` — gates
+  `PadWindowTests.everyLineOfThePadWindowFits` and `checkPadWindowTextIsFitted`.
+  `knowledge/windows-and-ui.md`.
 - **A button id belongs to ONE window in the chain** — gate `everyMenuButtonHasItsOwnId`
   (reflects every `BUTTON_*` of every menu class). A concrete window numbers its own from
   `SUBCLASS_BUTTON_START` (600); only the chassis buttons in `MachineMenu` may be reused, and
@@ -220,7 +346,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   - Every slot says what it is: a faded hint sprite, never a bare square.
 - **Face-mounted blocks (pads, covers) are per-face, not per-block-space.** One block position
   holds up to six of them, one per direction — a machine has six faces and a player will use them.
-  They are waterloggable; water must never wash one off.
+  They are waterloggable; water must never wash one off — gate
+  `PadLifecycleTests.waterNeverWashesAPadOff` (water that RUNS at the pad, then a bucket into
+  its block). **A pad that comes off drops itself and everything it held**, a pad per face —
+  gates `breakingTheBlockAPadIsOnDropsThePadAndAllItHeld`,
+  `breakingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
+  `breakingAPortBlockDropsAPadForEveryFace`. `LinkPortBlock.updateShape` decides the state
+  only; what follows from it is `onRemove`'s (`knowledge/pad-breaking-and-drops.md`).
+  **A host swapped for another block takes the pad off when the pad had something to move
+  there and the new block offers nothing behind that face** (`PortFace.lostItsHost`, looked
+  at `SETTLE_TICKS` after the swap); air and anything replaceable is nothing to stand on —
+  gates `aBlockSwappedForOneWithNothingBehindItDropsThePadAndAllItHeld`,
+  `swappingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
+  `aPadDoesNotStayOnTheWaterItsBlockLeftBehind`,
+  `aPadThatWasSavedAndLoadedStillComesOffASwappedBlock`, and for what must NOT come off
+  `aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad`,
+  `aCauldronThatEmptiesAndOneThatFillsKeepTheirPads`, `aHatchSwappedForAnotherHatchKeepsItsPad`,
+  `aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother` (all `PadLifecycleTests`).
 - **Multiplayer-safe always**: logic server-side, sync via payloads/`ContainerData`; no client-only state in game logic.
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
   - Event-driven over polling: no per-tick area/world scans; cache lookups, invalidate on neighbor-change events.
@@ -248,14 +390,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Subsystem maps, one file each in `knowledge/` (what is built, how, and what shipped wrong on
   the way; kept current with the code; index `knowledge/INDEX.md`): `machine-framework`,
   `logic-ports`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
-  `crude-blast-furnace`, `corium-and-geothermal-tap`, `generators-and-machines`,
+  `crude-blast-furnace`, `electric-blast-furnace`, `corium-and-geothermal-tap`,
+  `generators-and-machines`, `ores`,
   `windows-and-ui`, `energy-and-balance`, `gametest-traps`, `integrations`.
 
 ## Design constraints (product)
 
 - Generators must be *novel* — no coal-gen/solar clones. Flavors: environment-reactive,
   risk/reward, world-interactive (player-driven rejected). Tiers: early / mid / late / endgame
-  (Tesla Array = endgame reactor, harvests ground↔ionosphere gradient). Candidate roster in README.
+  (Tesla Array = endgame reactor, harvests ground↔ionosphere gradient). The roster is the nine
+  built (Symo, 2026-12-08), in README.
 - **Machine framework — every machine gets the same chassis** (`knowledge/machine-framework.md`):
   per-side auto input/output and redstone modes, whole-config copy/paste by tool. A face's MODE
   says what may pass; the per-kind auto flags (`SideConfig.autoPush/autoPull`) say whether the
@@ -274,8 +418,27 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   add slots for throughput), and nothing oversized leaves through the world or a hand
   (`MachineBlockEntity.spill`, `MachineMenu.MachineSlot`). Auto-transfer runs in bulk on an
   interval that must never become the real cap: energy as ONE capability call per tick covered,
-  an item pass brought forward when a slot can no longer cover one more batch; neighbour lookups
-  through `BlockCapabilityCache`.
+  an item pass brought forward when a slot can no longer cover one more batch, the whole pass
+  brought forward when the buffer cannot take (or give) another tick like the last
+  (`hurryTransferIfBufferIsTight`); neighbour lookups through `BlockCapabilityCache` — gate
+  for energy: the `push` / `pull` reading of every per-tick `EnergyBalanceTests` row (a Tesla
+  Array in a storm delivered 7 % of what it made, `knowledge/energy-and-balance.md`), and for
+  the hurry itself the tight half of the `edge` reading (no buffer the config ships with is
+  tight any more, so the push reading alone stays green with the hurry gone). HAZARD:
+  the same reading for items and fluids does not exist; a balance row that counts what
+  reaches a chest beside the machine would be it.
+- **A machine that stopped on a full buffer wakes when room is made in it**, whoever made
+  it (its own pass, a hatch, a pad, another mod's cable): `MachineEnergyStorage.lower` on
+  the edge from full to not full, `MachineBlockEntity.onBufferHasRoom`. Never a poll, never
+  a wake on every extract; a machine whose work a full buffer does not stop opts out
+  (`stopsOnAFullBuffer()`, the Surge Bank) — gate: the draw half of the `edge` reading of
+  every generator row in `EnergyBalanceTests` (without the wake a generator worked after
+  one draw in ten and waited out `idleRecheckTicks` after the rest). **And a consumer that
+  stopped for want of power wakes when the power for its next step arrives**: a step with a
+  price is paid through `MachineBlockEntity.pay`, which asks the buffer
+  (`wakeOnceItHolds`) to wake it once it holds that price; never a wake on every insert —
+  gate: the fill half of the same reading on every consumer row (red before it existed: one
+  fill in ten) and `MachineFrameworkTests.aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor`.
 - Logistics = **Logic Ports** (`knowledge/logic-ports.md`): wireless networks of flat pads on
   machine faces, linked by tool, carrying items, fluids, energy and a redstone level; no cable or
   pipe blocks, settled. Four requirements, none optional: insert and extract configure
@@ -302,18 +465,42 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     breaking is never refused. The overview is read-only and rides the opening packet.
   - Same label, same network, same settings; ONE `PadSnapshot` for the label, the config card and
     the clipboard; filters and upgrades come out of the player's inventory, never minted.
+    Settings off a network the player may not use go on NOWHERE, network or not
+    (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
+    `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
+    `aCardInTheOffHandSetsUpAPadAsItIsPlaced`. A pad
+    changed by hand outside its window (an upgrade crouch-used on it) asks `admits` and publishes
+    through `LinkNetworkManager.changedByHand` — gate
+    `PadWindowTests.anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
   - Reach is measured from the network's centre; a held tool draws the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
   - A port holds no inventory; four spreads (nearest-first default, round robin, random, even
-    split that shares what is on offer); every mover simulates, moves, puts back; fluids drain by
-    `FluidStack`; filter slots are ghosts.
+    split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
+  - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,
+    gate `ForeignInventoryTests` on the stand-ins of `ForeignInventories`): a simulated insert
+    is believed for the one slot it was asked of and never summed over a block; a deep slot is
+    asked again while the receivers take all it gives; a block's tanks are offered one by one; a
+    receiver's Amount is counted over the send (`PortChannel.intakeLeft`); what neither end will
+    hold is spilled at the sending pad, never destroyed; a SIMULATED push through a pad's door
+    promises one slot's answer per block and asks a block reached twice once
+    (`LinkTransfer.promise`); a receiver that took none of an item is not asked about that
+    item again in the same send, whichever source slot offers it next (`LinkTransfer.Refusal`,
+    gate `aFullStoreIsAskedOnceASendNotOnceASourceSlot`; fifty senders behind 250 full barrels
+    were a 100 ms tick every two seconds, `knowledge/pipe-benchmark.md`); a receiver keeps ONE
+    part-filled stack of an item: a send, a push and its promise top up the slots already
+    holding one before walking from the slot hint (`LinkTransfer.topsUp`, gates
+    `aSendTopsUpTheStackTheStoreHasBeforeStartingAnother` and
+    `aPushTopsUpTheStackTheStoreHasBeforeStartingAnother`).
+    `knowledge/pads-and-foreign-inventories.md`.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression
   being built on top of that is `design/progression.md`.
 - Materials: lean + need-driven — nickel, lead, silver + machine-made alloys; register a material
-  only when a concrete recipe needs it. Never add speculative ores.
+  only when a concrete recipe needs it. Never add speculative ores. In the ground since
+  2026-12-08 on Symo's go: lead, nickel, silver, wolframite, bauxite and Rock Salt
+  (`design/ores.md`).
 - Player tools: the **Linking Tool** (linking only — the wrench and pickup modes were removed as
   "useless as fuck", and a mode switch went with them) + separate cheap early-game config card for
   machine AND pad config copy/paste (one component at a time, `MACHINE_CONFIG` or `PAD_CONFIG`;
@@ -327,13 +514,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   - **Never copy another mod's textures.** Credit is not a licence: art is separately copyrighted
     and most packs' favourite mods reserve it even when the code is MIT/LGPL. Even where a licence
     does allow it, two items that look identical in one pack is a player-facing bug.
+  - **A piece the game already has is the game's piece in our colours**: a metal's ingot, raw
+    lump, block and raw block are the game's iron ones with every shade put on the metal's
+    ramp (`generate_ore_textures.py`, `METAL_PICK`), never a shape drawn here — gate: that
+    script's `check()` (every colour on its ramp; an `*_ingot.png` it does not write is
+    refused) and `--selftest`. Symo, after three hand-drawn ingots: "basically every mod just
+    picks iron and changes its color, why dont we do that?" The rule above is about other
+    MODS. A texture has ONE script that writes it. `knowledge/ores.md`.
   - Shapes small enough to see at once are written as a pixel map (`Canvas.paint`, digits index the
     ramp) rather than derived from rules — a heap of powder has no formula, and procedural grain
     scatter turns into a visible lattice at 16x.
 - CI: GitHub Actions (`.github/workflows/build.yml`) runs build + gametests on every push/PR;
   repo is public → Actions free/unlimited.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime`, never a hard dependency
-  (`knowledge/integrations.md`). GuideME is data only, and every feature gets a page; Jade gets
+  (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
+  a server without them, a CI step. GuideME is data only, and every item is named on a page (gate
+  `checkTheGuideNamesEveryItem`); Jade gets
   the capability and a provider only for what it cannot know; a readout Jade and a menu both want
   lives on the block entity; Jade shows the same bars the window does.
 - Machine concepts stay novel too (`knowledge/generators-and-machines.md`): Resonance Crusher
@@ -349,7 +545,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `requirementAt`, `specialCasing`, `sizeStep`, `previewLabel`), and the finder, `markShell`, the
   hologram, the guide scenes and the test rigs (`gametest/MultiblockRigs`) all draw from those
   hooks. Interior volume is the batch (`workFactor()` scales buffer and hatch rate); controllers
-  refuse upgrades and the tier; their own faces move nothing. Hatches are the only doors and
+  refuse upgrades and the tier, EXCEPT the Electric Blast Furnace, the Refinery and the
+  Chemical Reactor, which take the four upgrade items and no tier (Symo's calls 3 b and, for the
+  plants, 9; gate `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`);
+  their own faces move nothing. Hatches are the only doors and
   HOLD what passes; the controller works from views (`HatchItemView`, `HatchFluidView`,
   `EnergyProxy`). Never polled: `revalidate` is a flag set by `shellChanged`,
   `besideShellChanged` and a chunk load; "loaded enough to look" is the structure's box, not a
@@ -365,8 +564,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   duration); the floor is poured through the controller; Corium on the floor never cools.
 - **The Tesla Array is the third shape** (`generator/TeslaShape`,
   `knowledge/tesla-array-implementation.md`; Symo's picks in `design/tesla-array.md`): one huge
-  coil on a hexagonal deck of Polymer Decking (uncraftable until there is a plastic, exempt in
-  `CraftingTests`), one slider with five stops, coil outside and copper core inside
+  coil on a hexagonal deck of Polymer Decking (eight Polymer out of the Chemical Reactor), one
+  slider with five stops, coil outside and copper core inside
   (`ModTags.Blocks.TESLA_CORE`), satellites from size 2. `TeslaShape` is the whole geometry and
   everything else asks it. Rating = coil with sky × `energyPerCoil` × weather (rain 2×, storm
   20×); height buys nothing; the End-tier bill is on the CONTROLLER, once. Cloud seeding takes
@@ -383,13 +582,36 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `actualgenerators:blast_smelting` with LISTS of sized ingredients and fluids in and out plus
   `ticks` and `heat`; the furnace makes STEEL (2 iron dust + 1 calcite blend) and nothing else;
   the Hammer makes the first dust by hand.
+- **The Electric Blast Furnace is the second** (`processing/ElectricBlastFurnaceBlockEntity`,
+  `knowledge/electric-blast-furnace.md`, Symo's picks in `design/electric-blast-furnace.md`
+  section 8): one slider of three stops, stop N 2N+1 square and 2N+3 tall, casing in the bottom
+  and top course and brick and coil courses between, brick first; its heat is the WORST coil
+  (`HeatingCoilBlock`, copper 2, constantan 3, config); a recipe runs at or under the heat,
+  `ticks x recipe heat / heat` long, at `energyPerItemTickPerHeat x heat x lot` FE a tick, so an
+  item costs the same on any coil. A lot keeps the heat it started at, and a controller broken
+  before the work is done spills the CHARGE, never the products (gate
+  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`). Its upgrade slots are the window's
+  bottom row only while the box stands (`MachineMenu.upgradeSlotsShown`): an inactive slot is
+  not drawn, not clicked, not filled by a shift-click; the layout check reads active slots.
+  No fluid hatch until a recipe takes a fluid.
+- **The Refinery and the Chemical Reactor are the plants** (`processing/ChemicalPlantBlockEntity`
+  and its two shapes; `knowledge/refinery-and-reactor.md`, Symo's picks in
+  `design/refinery-and-reactor.md`): the Electric Blast Furnace's lot without the heat, items and
+  fluids in and out through the hatches, `energyPerOperationTick x lot` FE a tick. When the
+  hatches hold what two recipes take, the one with the most kinds of input runs (`commit`
+  re-sorts `getRecipesFor`, which sorts by the result's name). A controller broken mid-lot gives
+  the lot back: items to the floor in `dropContents`, fluids into their hatches in
+  `onRemovedFromWorld` BEFORE `super`, whose `detach` lets go of the hatches — gates
+  `ChemicalPlantTests.everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults` and
+  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
   never makes new sources. The tap is a plate controller (odd, 5 to the config max on a side, a
   3x3 cap, height 2) rated by plate area and depth, paid out of the heat pockets of EVERY chunk
   the plate lies in (one `SavedData` per level, nothing ticks, a pocketless chunk makes NOTHING;
-  the Thermal Probe reads a chunk's pocket first); every `energyPerCoriumMillibucket` of FE is a
-  millibucket in the fluid OUTPUT hatches. Tanks are framework (`MachineBlockEntity.fluidTank()`,
+  the Thermal Probe reads a chunk's pocket first); every `energyPerBrineMillibucket` of FE is a
+  millibucket of Thermal Brine in the fluid OUTPUT hatches, and the Chemical Reactor makes Corium
+  out of the Refinery's sludge, four buckets of brine to one. Tanks are framework (`MachineBlockEntity.fluidTank()`,
   `SidedFluidHandler`, `Capabilities.FluidHandler.BLOCK`): a bucket on the block, or a container
   on the cursor clicked on the window's tank, fills or empties it (`MachineMenu.BUTTON_TANK`); a
   window's tank draws from the SYNCED amount, never the client BE's copy; a hatch's tank
@@ -422,8 +644,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `_formed` texture, the rim a `_panel` plate where a formed neighbour stands (`JOINED` model
   data from the six neighbours' `FORMED`; no block state, no BE). A block in more than one kind
   of wall names the surfaces it `joins`; the controller joins the wall; the tap's plate is rings
-  of fins (`CoilPiece`, palindromic rows so any laying meets its neighbour); the casing middle is
-  random detail tiles by position hash (`variants`, candidate F).
+  of fins (`CoilPiece`, palindromic rows so any laying meets its neighbour). A wall's middles
+  are detail tiles by position hash, each block kind with its own `shares` (one a tile, above
+  nought, a hundred in all; datagen and the model loader refuse anything else through
+  `ShellPattern.wrongShares`), and heating coils glow in runs along a course, never one alone;
+  both are decided in `ShellPattern` and nowhere else — gate `ShellPatternTests`. A face with
+  nothing to join is one quad. The tiles have ONE script, `art/mockups/
+  generate_shell_variants.py`, whose `check()` holds the generated models and the written PNGs
+  to what it draws.
 - **The side panel shows only the kinds a machine moves** (`MachineMenu.supportsKind/
   sideKinds`, items when `itemsForSide(null)` is not null, fluid when there is a tank, energy
   always; the screen's tabs and `selectedKind()` follow, the menu refuses buttons for the rest;

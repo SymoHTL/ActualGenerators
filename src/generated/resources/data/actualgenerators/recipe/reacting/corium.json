@@ -1,0 +1,16 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 1000,
+      "fluid": "actualgenerators:thermal_sludge"
+    }
+  ],
+  "fluid_results": [
+    {
+      "amount": 1000,
+      "id": "actualgenerators:corium"
+    }
+  ],
+  "ticks": 400
+}

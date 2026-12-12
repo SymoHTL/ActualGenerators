@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:iron_fluid_input_hatch"
     },
+    "G": {
+      "item": "actualgenerators:polymer"
+    },
     "M": {
       "tag": "c:ingots/gold"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

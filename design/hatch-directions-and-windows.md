@@ -49,7 +49,8 @@ chassis redstone mode and its window showed the button; a hatch's automation is 
 toggle and nothing else (`MachineMenu.hasRedstoneButton()` false on `HatchMenu`). And on "a
 hand may put items into output hatch slots": "no???? the user does it over the GUI? wtf" -- an
 output hatch's slots are take-only in the window (`HatchMenu.OutputSlot`, shift-click refused
-too), an input hatch's take and give. Textures: his pick C for the steel ingot and C for the
+too), an input hatch's take and give. Textures (the ingot's pick was overtaken on 2026-12-08, `design/ores.md`, "The look": every
+ingot is the game's iron ingot in its metal's colours): his pick C for the steel ingot and C for the
 hammer (shipped). Answers 1-3 of that report wait for the client.
 
 **How to apply:** a hatch has no redstone mode and no redstone button; an output hatch's slots

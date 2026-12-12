@@ -1,0 +1,53 @@
+# The pad window and the pad's colour in the world (2026-12-11)
+
+The mockup is `art/mockups/candidates/pad-window.html`: today's window, the proposed one (section
+2, its "What changed against today" list is the spec) and the colour options (section 3). The
+pads' earlier picks (labels, the card, export and import) are `design/pad-config.md`.
+
+## Symo's words, in order
+
+- On the first version: "many thingss i want improved about the pads is visual too, the pads
+  should change their ingame color based on what channel is picked, the UI inside also needs to
+  get waaaaay better UX/UI, maybe mock it up in html or smth"
+- On the second: "3c, the new pad UI looks good but some text gets rendered outside". (c) is the
+  split ring: one slice per channel, up to four, clockwise from the top, lowest first; more than
+  four gives four slices and a white pupil.
+- On the questions (P1 to P9 below), 2026-12-11: "P1 1, P2 per pad, P3 one click, P4 wdym, P5 your
+  pick, P6 yes the player has it in the hand so it is probably intended, P7 yes, P8 yes, P9 yes"
+- Later the same day: "1 thing in the new pad UI remove the "=" at the calculation and the per
+  second figure, in mc everyone cares about /t"
+- On the report that asked P4 again, 2026-12-11: "1 keep it out, 2 commit, then continue"
+- On the report of P5, P6, P8 and C6 and the P7 question, 2026-12-12: "P7 a, hmm, i think we
+  discard this feature i think it required too much brain for the avg minecraft player" /
+  "P8 it should copy the filter from the pad right? thats the copy button? also fluids should
+  also get listed/copied" / "P6 no you cant steal other players settings if you dont have access
+  to their network"
+
+## The picks
+
+1. Roles are named **In / Out / Push**.
+2. **Pause is per pad**: the pad moves nothing and keeps its setup. New saved state on the pad.
+3. Switching on In or Out for a kind the channel does not carry turns that kind on as well: **one
+   click**.
+4. The "Inventory" caption: he asked what it means (the grey word vanilla draws over the player's
+   own slots in every container window). The mockup drops it so the network line sits in its row
+   and the window stays 240 tall; built that way, asked again in the report. His answer
+   (2026-12-11): "1 keep it out". **No "Inventory" caption.**
+5. The Linking Tool remembers the last network: the picker shows it first, framed, and **Enter
+   joins** it.
+6. A **Config Card in the off hand** while a pad is placed applies its snapshot to the new pad
+   (filters and upgrades out of the inventory, as every apply). Settings off a network the
+   player may not use go on **nowhere**, network or not, and that holds for every way settings
+   go on (the off hand, the card's paste, Import): 2026-12-12, "no you cant steal other players
+   settings if you dont have access to their network".
+7. ~~Area link on the Config Card~~: **discarded** 2026-12-12 ("it required too much brain for
+   the avg minecraft player"). Not to be built.
+8. **Crouch-use a Filter on a chest, a tank or a machine** adds every item and fluid in it as an
+   EXACT entry, up to the filter's 64. **On a pad** it adds the pad's filter to the end of the
+   held one (the filter under the view the pad's window last showed, else the pad's first set
+   one; refused on a network the player may not use), never writing over what is set. Held as a
+   stack, one filter comes off with the list (2026-12-12).
+9. **Using a Link Range or tier upgrade on a pad** fits it into that face's slot; a full slot says
+   so.
+10. **The rate line is per tick, with no "="**: "0.4 items/t (4/10t)", "256 mB/t", "2,048 FE/t".
+    No per-second figure anywhere in the window.

@@ -117,15 +117,25 @@ public final class HatchItemView implements IItemHandler {
 
     /** Takes up to {@code count} of whatever the ingredient accepts, across slots; how many came out. */
     public int take(Ingredient ingredient, int count) {
-        int taken = 0;
-        for (int slot = 0; slot < getSlots() && taken < count; slot++) {
+        return take(ingredient, count, stack -> {
+        });
+    }
+
+    /** The same, handing every stack taken to {@code taken}: a lot that can be given back keeps its charge. */
+    public int take(Ingredient ingredient, int count, java.util.function.Consumer<ItemStack> taken) {
+        int total = 0;
+        for (int slot = 0; slot < getSlots() && total < count; slot++) {
             ItemStack held = getStackInSlot(slot);
             if (held.isEmpty() || !ingredient.test(held)) {
                 continue;
             }
-            taken += extractItem(slot, count - taken, false).getCount();
+            ItemStack out = extractItem(slot, count - total, false);
+            total += out.getCount();
+            if (!out.isEmpty()) {
+                taken.accept(out);
+            }
         }
-        return taken;
+        return total;
     }
 
     /** The first slot holding something the test accepts, or -1. */

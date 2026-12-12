@@ -24,6 +24,9 @@ public final class ModTags {
         public static final TagKey<Item> DUSTS_COAL = common("dusts/coal");
         public static final TagKey<Item> DUSTS_CALCITE = common("dusts/calcite");
         public static final TagKey<Item> INGOTS_STEEL = common("ingots/steel");
+        /** What the Electric Blast Furnace makes of quartz and carbon; AE2's silicon is under it too. */
+        public static final TagKey<Item> SILICON = common("silicon");
+        public static final TagKey<Item> INGOTS_CONSTANTAN = common("ingots/constantan");
         /** What a blast furnace burns: any coal, and a block of it for nine. Datapack-editable. */
         public static final TagKey<Item> BLAST_FUEL = ItemTags.create(
                 ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_fuel"));
@@ -31,7 +34,8 @@ public final class ModTags {
         private Items() {
         }
 
-        private static TagKey<Item> common(String name) {
+        /** {@code c:<name>}: the tag another mod's equivalent is under too. */
+        public static TagKey<Item> common(String name) {
             return ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
         }
     }
@@ -41,8 +45,16 @@ public final class ModTags {
         public static final TagKey<Fluid> ANNIHILATION_HEAT_STRONG = tag("annihilation_heat/strong");
         /** Poor heat: lava. Enough to run, not enough to run well. */
         public static final TagKey<Fluid> ANNIHILATION_HEAT_WEAK = tag("annihilation_heat/weak");
+        /** The chemicals under the common names other mods use, so their ethanol runs our Refinery and ours their machines. */
+        public static final TagKey<Fluid> ETHANOL = common("ethanol");
+        public static final TagKey<Fluid> ETHYLENE = common("ethylene");
+        public static final TagKey<Fluid> BRINE = common("brine");
 
         private Fluids() {
+        }
+
+        private static TagKey<Fluid> common(String name) {
+            return FluidTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
         }
 
         private static TagKey<Fluid> tag(String name) {
@@ -68,6 +80,8 @@ public final class ModTags {
          * green with age and came apart because of it would be a bug, not a feature.
          */
         public static final TagKey<Block> TESLA_CORE = tag("tesla_core");
+        /** What stands in an Electric Blast Furnace's coil courses: every grade of heating coil. */
+        public static final TagKey<Block> HEATING_COILS = tag("heating_coils");
 
         public static final TagKey<Block> PHOTOVORE_FOOD_RICH = tag("photovore_food/rich");
         public static final TagKey<Block> PHOTOVORE_FOOD_PRECIOUS = tag("photovore_food/precious");
@@ -83,6 +97,11 @@ public final class ModTags {
 
         private static TagKey<Block> tag(String name) {
             return BlockTags.create(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name));
+        }
+
+        /** {@code c:<name>}: the tag another mod's equivalent is under too. */
+        public static TagKey<Block> common(String name) {
+            return BlockTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
         }
     }
 }

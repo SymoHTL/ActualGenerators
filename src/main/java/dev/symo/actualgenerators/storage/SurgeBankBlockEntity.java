@@ -105,6 +105,16 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         return false;
     }
 
+    /**
+     * No: the work above IS the idle interval's (a share-out, a rate averaged over the gap, the
+     * leak). A full bank with power running through it loses its fullness every tick, and woken
+     * on that it would share out and sample every tick instead of once an interval.
+     */
+    @Override
+    protected boolean stopsOnAFullBuffer() {
+        return false;
+    }
+
     // ------------------------------------------------------------------ sharing with neighbours
 
     private void balanceWithNeighbours(ServerLevel level, BlockPos pos, BlockState state) {

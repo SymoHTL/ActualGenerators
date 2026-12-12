@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:gold_energy_input_hatch"
     },
+    "G": {
+      "item": "actualgenerators:lithium_carbonate"
+    },
     "M": {
       "tag": "c:gems/diamond"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

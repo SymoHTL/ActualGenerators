@@ -1,0 +1,117 @@
+---
+name: showroom
+description: "The showroom (`runClient -Pshowroom`, bench/Showroom + ShowroomClient + gametest/ShowroomStations): a normal world remade from the same seed on every launch, with a real base in it where every machine runs on ONE pad network fed from chests, and the Geothermal Tap on a heat pocket at the bottom of the world; the light hold, the commands, the permission story, the cost, and what is gated (both stations, by a gametest that sees every machine work) and what is not (the ground, the room, the deletion)"
+metadata:
+  type: project
+---
+
+# The showroom: a base where every machine runs, in a normal world
+
+Symo, 2026-12-11: "can you make me a world where every machine is already setup? (needs to be
+a normal world so i can find the ores too)". The first version laid the bench stations, whose
+machines are kept going by code (coal, dust and water put in, a meter taking the power away).
+His answer: "light is broken and i dont know why you would make it that the machines dont work
+like they would in a normal world, also the multiblocks dont all have their required
+inputs/outputs", "most machines dont actually do anything since they are \"simulated\"", and
+his pick for the second: a real base ("2 B but it should reset when i sstart the showroom").
+
+## Every launch: the same world, made again
+
+`./gradlew runClient -Pshowroom` is `runClient -Pcompat` (the pack's mods, `run/compat-client`,
+its own options file) with the system property `actualgenerators.showroom`. From the title
+screen the client (`ShowroomClient`) deletes the level `ag_showroom` the last launch made and
+makes it again from that level's seed (the first time a random one): the normal world preset,
+structures on, creative, cheats on, normal difficulty, the game's own rules. The ground and the
+ores are where they were; the base and everything the player did are gone. Nothing is typed or
+clicked for the player and no option is changed; the level is made through the game's own
+`WorldOpenFlows.createFreshLevel`.
+
+## What stands where
+
+Built by `bench/Showroom` while the server starts, before its first tick, so before the player
+joins:
+
+- The ground south of the spawn is flattened: its middle height (never under sea level, never
+  more than 40 above it) becomes the floor, everything above it in the area and a border of six
+  is cleared, soil goes under it where there was none, grass on it, and in a ring of three round
+  it every fluid is turned to stone so no river runs in.
+- The base (`ShowroomStations.Base`), ten blocks south of the spawn and centred on it, every
+  controller looking north at the player:
+  - the front row: the Crude Blast Furnace, the Electric Blast Furnace (first stop, constantan
+    coils), the Annihilation Furnace (three wide, as short as its config allows, its Corium
+    poured) and the Tesla Array (smallest size, a netherite water hatch filled once; seeding
+    stays off until the player turns it on). Every one wears a hatch of every kind its
+    controller takes, a redstone hatch on WORKING with a lamp behind it included;
+  - behind them the supply row: double chests of coal and calcite blend, raw bauxite, two of
+    cobblestone, and the one product chest;
+  - the machine row: two Resonance Crushers (raw iron, coal), the Corrosion Cell (copper
+    blocks), the Enchantment Combustor (enchanted books), the Crystal Charger (Flux Crystals),
+    the Spawner Siphon on a spawner, the Photovore in a larder of glowstone (it runs out: a
+    larder is eaten), the Impact Dynamo (it makes power only when something lands on it), and
+    the bootstrap: a Hydrostatic Generator under sixteen blocks of still water paying the
+    Energy Injector, and a Surge Bank on the network's power pushing into it. Each machine has
+    its supply chest north of it.
+- One pad network, "Showroom": power on channel 0, one item route a channel after that (raw
+  iron to the crusher, its dust with the coal and calcite to the Crude furnace, coal dust with
+  the bauxite to the Electric one, cobblestone to the Annihilation Furnace, every product to the
+  product chest). The energy pads carry a diamond tier, every pad two range upgrades; the
+  machines are bare.
+- The Geothermal Tap (`ShowroomStations.Tap`, an 11x11 plate, 36,300 FE a tick, the widest
+  that stays in the one pocket chunk: two in from the chunk's corner it runs from four to
+  fourteen) at the bottom of the world in the nearest chunk with a heat pocket (within eight
+  chunks of the base), in a deepslate room with a walkway and glowstone in the ceiling, its
+  power sent to the same network, a ladder in a stone brick shaft up to the flattened ground.
+
+The first player is put on the spawn looking at the base and told where the tap is and what
+could not be built. In the gate's run every machine had worked within 1,300 ticks (about a
+minute): the steel came at tick 761, the aluminium at 1,001.
+
+## Light
+
+Every chunk the build changed is held loaded (`Showroom.LIGHTING`, a ticket that is never
+saved) until the light engine has gone through what the build queued in it, and its first send
+waits for that light (`ChunkMap.waitForLightBeforeSending`, what `/place` does). The first
+version built after the player landed and let go of the chunks it changed at once; a chunk let
+go before its light is worked out is saved with the old light and comes back with it, and the
+ground and the tap's room had dark patches, its glowstone dark.
+
+## Commands (permission 2, only in a level the showroom made)
+
+- `/showroom go base`: flying, north of the base, looking at it.
+- `/showroom go tap`: onto the tap's plate, looking at its cap.
+
+The places are written to the level's `actualgenerators-showroom.marker` at the build.
+
+## Permission story
+
+Dev only, as the bench world: nothing without the property the Gradle run sets, nothing in
+production (`FMLEnvironment.production`), and the `bench` package is not in the released jar
+(`checkJarHasNoBenchWorld`). It builds and deletes without asking anybody, so it deletes only a
+level named `ag_showroom` that carries its marker and builds only in the level its client made
+in that same launch; a level of that name without the marker is left alone, nothing is opened,
+and the title screen says so. In any other world the command refuses.
+
+## Cost
+
+Nothing ticks of its own: the machines and the network cost what they cost in any base. Once a
+launch the flattening (every column of about 55 x 45 cleared down to the floor) and the room,
+seconds on the loading screen, logged as `[showroom] built: ...`; the light hold is let go when
+the light caught up (`[showroom] the light of N chunks worked out ...`).
+
+## Gates
+
+- `BenchStationTests.theShowroomRunsOnItsOwn` builds the base and the tap, far from every test,
+  and passes once every machine of them has been seen working with nothing of ours helping:
+  every multiblock formed with every hatch kind and its lamp lit, every pad in reach of the
+  network, steel, aluminium, exposed copper and a book in the product chest, the charger
+  working, the bank holding power, every generator drawn from (the dynamo excepted), the tap's
+  Corium made and its power drawn. Seen red with the injector left off the network (nothing
+  moved: lamps, products and draws not seen).
+- `BenchStationTests.noShowroomStationIsFedByCode`: neither station declares `tick`, `begin`
+  or `opened`, the bench's upkeep. Seen red with `void tick() {}` added to the base.
+
+HAZARD: the client's half has no gate: the deletion and remaking, the flattening, the pocket
+search, the room, the shaft and the light hold run only in a client. Its log lines are the check
+(`[showroom] NOT_RUN ...` for anything not built). A gametest that runs the build on a level of
+the gametest server's would need the ground taken out of the client flow, and the gametest world
+is flat.

@@ -33,7 +33,7 @@ public class PortChannel {
     /** Counts are items, millibuckets or FE; the ceilings are what the window can still show. */
     public static final int MAX_ITEMS = 9_999;
     public static final int MAX_MILLIBUCKETS = 999_000;
-    public static final int MAX_ENERGY = 999_000_000;
+    public static final int MAX_ENERGY = Integer.MAX_VALUE;
 
     /** The longest a pad may be told to wait between sends: a minute, which is already a choice. */
     public static final int MAX_DELAY_TICKS = 1200;
@@ -81,6 +81,9 @@ public class PortChannel {
     private @Nullable List<PortFace> receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
+    /** The send whose intake is counted below, and what this link has taken from it. Not saved. */
+    private long intakeSend;
+    private int intake;
 
     PortChannel(PortFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -196,7 +199,7 @@ public class PortChannel {
             amount = next >= ceiling ? 0 : next;
         }
         if (delay != 0) {
-            int floor = pad.delayFloor();
+            int floor = pad.delayFloor(kind);
             int next = Math.clamp(delay, floor, MAX_DELAY_TICKS);
             delay = next <= floor ? 0 : next;
         }
@@ -271,7 +274,7 @@ public class PortChannel {
 
     /** Ticks this pad waits between sends. Zero is stored for the pad's tier floor. */
     public int delayTicks() {
-        int floor = pad.delayFloor();
+        int floor = pad.delayFloor(kind);
         return delay <= 0 ? floor : Math.clamp(delay, floor, MAX_DELAY_TICKS);
     }
 
@@ -284,7 +287,7 @@ public class PortChannel {
     }
 
     public void setDelay(long value) {
-        int floor = pad.delayFloor();
+        int floor = pad.delayFloor(kind);
         int next = (int) Math.clamp(value, floor, MAX_DELAY_TICKS);
         delay = next <= floor ? 0 : next;
         pad.changed();
@@ -305,9 +308,9 @@ public class PortChannel {
         setRedstoneMode(redstone.next());
     }
 
-    /** Whether the redstone at the pad's block lets this kind move right now. */
+    /** Whether this kind may move right now: the pad is not paused and the redstone at its block allows. */
     public boolean canRun() {
-        return redstone.canRun(pad.host().isPowered());
+        return !pad.paused() && redstone.canRun(pad.host().isPowered());
     }
 
     // ------------------------------------------------------------------ what a redstone sender reads
@@ -367,26 +370,48 @@ public class PortChannel {
 
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, keep - countOf(stack, target));
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - countOf(stack, target), 0, Integer.MAX_VALUE);
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, countOf(stack, source) - keep);
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(countOf(stack, source) - keep, 0, Integer.MAX_VALUE);
     }
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */
     public int acceptableAmount(FluidStack fluid, IFluidHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, keep - amountOf(fluid, target));
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - amountOf(fluid, target), 0, Integer.MAX_VALUE);
     }
 
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.max(0, amountOf(fluid, source) - keep);
+        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(amountOf(fluid, source) - keep, 0, Integer.MAX_VALUE);
     }
 
-    private static int countOf(ItemStack stack, IItemHandler handler) {
-        int held = 0;
+    /**
+     * How much more this receiving link takes from one send: its Amount, less what that send has
+     * given it already. The count starts over with every send's stamp, so nothing is ever cleared.
+     */
+    int intakeLeft(long send) {
+        if (intakeSend != send) {
+            intakeSend = send;
+            intake = 0;
+        }
+        return amount() - intake;
+    }
+
+    void took(int count) {
+        intake += count;
+    }
+
+    /** The last resort of a send neither end will hold; see {@link PortFace#spill}. */
+    void spill(ItemStack stack) {
+        pad.spill(stack);
+    }
+
+    /** In a long: a drawer's slot holds more than a stack and two of them more than an int. */
+    private static long countOf(ItemStack stack, IItemHandler handler) {
+        long held = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack inSlot = handler.getStackInSlot(slot);
             if (ItemStack.isSameItemSameComponents(inSlot, stack)) {
@@ -396,8 +421,8 @@ public class PortChannel {
         return held;
     }
 
-    private static int amountOf(FluidStack fluid, IFluidHandler handler) {
-        int held = 0;
+    private static long amountOf(FluidStack fluid, IFluidHandler handler) {
+        long held = 0;
         for (int tank = 0; tank < handler.getTanks(); tank++) {
             FluidStack inTank = handler.getFluidInTank(tank);
             if (FluidStack.isSameFluidSameComponents(inTank, fluid)) {

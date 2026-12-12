@@ -4,7 +4,9 @@ import dev.symo.actualgenerators.menu.LinkPortMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -34,6 +36,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import java.util.EnumMap;
@@ -66,6 +70,13 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
             Direction.EAST, Block.box(14, 2, 2, 16, 14, 14),
             Direction.DOWN, Block.box(2, 0, 2, 14, 2, 14),
             Direction.UP, Block.box(2, 14, 2, 14, 16, 14)));
+
+    /**
+     * How long after the block behind a pad became a different block the pad looks at it: long
+     * enough for the new block's block entity to have had a tick, because what a block offers
+     * behind a face is often not there in the tick it was placed.
+     */
+    private static final int SETTLE_TICKS = 5;
 
     public LinkPortBlock(Properties properties) {
         super(properties);
@@ -131,7 +142,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
         BlockState base = existing.is(this) ? existing : defaultBlockState()
                 .setValue(WATERLOGGED, context.getLevel().getFluidState(context.getClickedPos())
                         .getType() == Fluids.WATER);
-        if (context.getLevel().getBlockState(context.getClickedPos().relative(face)).isAir()) {
+        if (nothingToStandOn(context.getLevel().getBlockState(context.getClickedPos().relative(face)))) {
             return null;
         }
         return base.setValue(FACE_PROPERTIES.get(face), true);
@@ -152,15 +163,42 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
             return;
         }
         UUID placedBy = placer instanceof Player player ? player.getUUID() : null;
+        List<PortFace> added = new ArrayList<>(1);
         for (Direction direction : Direction.values()) {
             if (hasFace(state, direction) && !port.hasFace(direction)) {
-                port.addFace(direction).setPlacer(placedBy);
+                PortFace face = port.addFace(direction);
+                face.setPlacer(placedBy);
+                added.add(face);
             }
         }
         port.setPowered(port.readPower(level));
+        // A Config Card in the other hand sets the new pad up as it goes on (Symo's pick 6).
+        if (placer instanceof ServerPlayer player) {
+            for (PortFace face : added) {
+                ConfigCardItem.applyOnPlacing(player, face);
+            }
+        }
     }
 
-    /** A pad whose block went away goes with it; the rest of the block stays. */
+    /**
+     * What a pad cannot be on: air, and whatever a player builds straight into (water where a
+     * waterlogged machine stood, fire where a chest burnt, grass).
+     */
+    public static boolean nothingToStandOn(BlockState host) {
+        return host.isAir() || host.canBeReplaced();
+    }
+
+    /**
+     * A pad whose block went away goes with it; the rest of the block stays. Only the STATE is
+     * decided here. What follows from a face going (its network, what it held, the pad itself as
+     * an item) is {@link #onRemove}'s, which sees every way a face can go and sees it once: this
+     * used to take the pad out of the block entity itself, so by the time anything was dropped
+     * there was no pad left to drop from.
+     *
+     * <p>A block that became a DIFFERENT block in one step (an exchanger, a tier put into a
+     * barrel, a cauldron emptied) is not judged here: this sees the new block in the tick it
+     * was set, before it has anything to offer. It is looked at a moment later, in {@link #tick}.
+     */
     @Override
     protected BlockState updateShape(BlockState state,
                                      Direction direction,
@@ -171,14 +209,48 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
         if (state.getValue(WATERLOGGED)) {
             level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
-        if (hasFace(state, direction) && neighbourState.isAir()) {
+        if (!hasFace(state, direction)) {
+            return state;
+        }
+        if (nothingToStandOn(neighbourState)) {
             BlockState without = state.setValue(FACE_PROPERTIES.get(direction), false);
-            if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-                port.removeFace(direction);
-            }
             return anyFace(without) ? without : Blocks.AIR.defaultBlockState();
         }
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
+            PortFace face = port.face(direction);
+            if (face != null && face.standsOnAnother(neighbourState.getBlock())) {
+                level.scheduleTick(pos, this, SETTLE_TICKS);
+            }
+        }
         return state;
+    }
+
+    /**
+     * The look at a block that became another one behind a pad. A pad that lost its host comes
+     * off the way it does when the block is broken: the state goes first and {@link #onRemove}
+     * does what follows, or the whole block is destroyed when no pad is left on it, which runs
+     * the loot table and leaves the water it stood in.
+     */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!(level.getBlockEntity(pos) instanceof LinkPortBlockEntity port)) {
+            return;
+        }
+        BlockState without = state;
+        for (Direction direction : Direction.values()) {
+            PortFace face = hasFace(state, direction) ? port.face(direction) : null;
+            if (face != null && face.lostItsHost()) {
+                without = without.setValue(FACE_PROPERTIES.get(direction), false);
+            }
+        }
+        if (without == state) {
+            return;
+        }
+        if (anyFace(without)) {
+            level.setBlock(pos, without, Block.UPDATE_ALL);
+        } else {
+            level.destroyBlock(pos, true);
+        }
     }
 
     private static boolean anyFace(BlockState state) {
@@ -294,13 +366,28 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
         return level.getBlockEntity(pos) instanceof LinkPortBlockEntity port ? port.signalToward(side.getOpposite()) : 0;
     }
 
+    /**
+     * Nothing a pad is or holds is ever simply gone. The block going drops what every pad on it
+     * held, and the pads themselves are the loot table's, one for each face. The block staying
+     * with fewer faces takes each of those pads off here: it leaves its network, drops what it
+     * held and lies on the floor as an item, because no loot table runs for a block that is
+     * still standing.
+     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            if (level instanceof ServerLevel) {
-                port.leaveAllNetworks();
+        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
+            if (!state.is(newState.getBlock())) {
+                if (level instanceof ServerLevel) {
+                    port.leaveAllNetworks();
+                }
+                port.dropContents(level, pos);
+            } else {
+                for (Direction direction : Direction.values()) {
+                    if (hasFace(state, direction) && !hasFace(newState, direction) && port.removeFace(direction)) {
+                        popResource(level, pos, new ItemStack(this));
+                    }
+                }
             }
-            port.dropContents(level, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

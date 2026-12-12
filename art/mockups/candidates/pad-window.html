@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pad window: today, proposed, and the pad's colour in the world</title>
+<style>
+  body { background: #26252b; color: #dcdcdc; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; margin: 24px 32px; max-width: 2000px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 36px 0 6px; border-top: 1px solid #444; padding-top: 18px; }
+  h3 { font-size: 16px; margin: 22px 0 4px; }
+  p, li { max-width: 980px; }
+  code { font: 13px Consolas, "Courier New", monospace; background: #333238; padding: 0 3px; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 1260px; height: 810px; display: block; border: 1px solid #111; }
+  img.px { image-rendering: pixelated; image-rendering: crisp-edges; display: inline-block; vertical-align: bottom; }
+  .side { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .notes { flex: 1 1 520px; min-width: 420px; }
+  .notes ol, .notes ul { padding-left: 20px; }
+  .notes li { margin-bottom: 6px; }
+  .demo { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .demo button { background: #3a3940; color: #eee; border: 1px solid #555; padding: 3px 9px; font: inherit; font-size: 13px; cursor: pointer; }
+  .demo button:hover { background: #4a4950; }
+  #proposed-status { min-height: 22px; color: #f0e68c; margin: 4px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; margin: 8px 0 14px; }
+  .row.tight { gap: 6px; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: 12px; color: #aaa; max-width: 140px; margin: 3px auto 0; }
+  .far figcaption { max-width: 200px; }
+  .muted { color: #9a9a9a; }
+  .picked { border-left: 4px solid #5fbf6f; padding-left: 14px; margin-left: -18px; }
+  table { border-collapse: collapse; margin: 6px 0; }
+  td, th { border: 1px solid #444; padding: 3px 8px; text-align: left; vertical-align: top; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>The pad window, and the pad's colour in the world</h1>
+<p class="muted">A design mockup for Symo, 2026-12-11. Nothing here is the game: the windows are redrawn from the code's boxes and
+colours, one GUI pixel = 3 CSS pixels, in a pixel font drawn for this page (Mojang's font is not copied), so text widths are close to the
+game's, not exact. Each canvas is a strip of a 1080p screen at GUI scale 4 (270 GUI pixels tall), with the window where the game
+centres it. Hover for tooltips, click as in the game. Right click works; shift and ctrl work on the steppers.</p>
+<p class="muted">The box at the top of the page is a check the page runs when it opens: it draws both windows in every state their
+tabs, switches and numbers reach, with the longest names the game allows (a label and a network name of 24 characters, a channel name
+of 16) and while typing, puts every tooltip at the four corners of every control, and turns red if any string runs past its box,
+the window or the screen, or onto another string. Today's window is checked too; what it finds there is listed in amber, as the game
+draws it today, and is not fixed by this page.</p>
+
+<h2>1. Today</h2>
+<p><code>LinkPortMenu</code> and <code>LinkPortScreen</code> as they are on <code>harden/pads-2026-12</code>: 176 x 236, the boxes
+of the menu's <code>chrome()</code> lists, <code>Chrome</code>'s colours, the slot sprite from <code>gui/machine.png</code> and
+the items' own textures as the faded hints. The sample pad is on the network "Base" and on six channels; the window opens on White,
+Items. Two things showed up while drawing it: the "Delay" caption is 27 pixels wide with vanilla's advances in a 22-pixel caption
+box, so its last 4 pixels of ink sit on the value box; and the network line says "1 injectors". The text check found one more:
+<code>LinkPortScreen.drawLabelBox</code> draws the label without cutting it, so a label of 24 characters (the most
+<code>LinkNetworkManager.MAX_LABEL_LENGTH</code> allows) runs 41 pixels past the label box, over the &#9662; and into the tier
+slot. The 1- and 2-pixel overruns it lists for the widest numbers are within this page's font error and may not happen in the game.</p>
+<canvas id="cv-today" width="420" height="270"></canvas>
+
+<h2>2. Proposed</h2>
+<div class="demo">
+  <span>Tier in the pad:</span>
+  <button data-demo="tier" data-value="0">none</button>
+  <button data-demo="tier" data-value="1">iron</button>
+  <button data-demo="tier" data-value="2">gold</button>
+  <button data-demo="tier" data-value="3">diamond</button>
+  <button data-demo="tier" data-value="4">netherite</button>
+  <button data-demo="tier" data-value="5">ultimate</button>
+  <span>&nbsp;Network:</span>
+  <button data-demo="reach">in / out of reach</button>
+  <button data-demo="linked">joined / none</button>
+  <button data-demo="fresh">start over</button>
+</div>
+<div class="side">
+  <div>
+    <canvas id="cv-proposed" width="420" height="270"></canvas>
+    <div id="proposed-status"></div>
+  </div>
+  <div class="notes">
+    <h3>What changed against today, and why</h3>
+    <ol>
+      <li>The palette is one row of sixteen narrower cells (10 x 14). A cell shows the channel's colour and this pad's part in it
+        (&#9650; sends, &#9660; receives); dim when the channel carries nothing. The open channel's cell has the white frame and reaches
+        down to the band, so the band reads as its. The kind glyphs leave the cells: the open channel's kinds are on the
+        tabs and in the cell's tooltip. This frees a 14-pixel row. <span class="muted">Rule: channels stay a palette of sixteen, nothing
+        with more than about four states cycles.</span></li>
+      <li>The band under the palette carries the channel's name, typed once for the whole network, beside a bar of the channel's
+        colour: click it, type, Enter sets, Esc leaves. An unnamed channel shows its dye name in grey. <span class="muted">Survey A8.</span></li>
+      <li>Carry is a check box on each kind tab instead of the ON/OFF button, so what the channel carries is visible for all four
+        kinds at once; each tab also shows this pad's part (&#9650; / &#9660;).</li>
+      <li>The open tab joins a framed panel that holds everything that tab sets, so it is clear which kind the switches belong to.</li>
+      <li>The roles are words with their arrow: "&#9660; In", "&#9650; Out", "&#187; Push". The names are Symo's to pick (below).</li>
+      <li>Redstone mode, the redstone source and the spread are segmented rows that show every state; a left click picks one. Nothing
+        cycles any more: today R cycles four states, the spread four and the source three.
+        <span class="muted">Rule: nothing with more than about four states cycles; a right click is only ever the bigger step, the
+        previous mode or leaving.</span></li>
+      <li>The numbers have &minus; and + on either side of the value (9 x 12 hit areas; today 7 x 6 triangles). The value is a sunken
+        field: click it and type (400k, 1.5M, 64*3, 2s for a delay). While typing, the editor takes the strip from the caption to the
+        value, as today's editor does, and shows the end of what is typed when it is longer than the strip. Steppers go 1, 8 with shift
+        or right click, 64 with ctrl, in buckets for fluids and in thousands for energy.</li>
+      <li>A line under the numbers says the rate in words: "= 8 items/s (4/10t)", "= 256 mB/t (2.56B/10t)", "= 2,048 FE/t". It
+        follows the tier, the Amount and the Delay; on the redstone tab it says what is read. <span class="muted">Survey B1.</span></li>
+      <li>Every tooltip is two lines: the fact, then what a click does. Today the number tooltips are three lines with an explanation.
+        <span class="muted">Rule: one line of fact, one line of hint.</span></li>
+      <li>The network line moves into the row of the "Inventory" caption, says "1 injector", and turns red with "out of reach" when
+        the pad is out of reach. A long network name drops the counts first, then is cut with an ellipsis; "out of reach" is never
+        dropped, and the tooltip has the whole line. <span class="muted">Survey E3 (red when out of reach, as today).</span></li>
+      <li>A label longer than its box is cut with an ellipsis a pixel before the &#9662;; today it runs over the arrow and into the
+        tier slot. <span class="muted">Rule: text is drawn in a box; shorten the string, never widen the box.</span></li>
+      <li>The bay gets three tabs under Export and Import: Pause (the pad moves nothing and keeps its setup), Reset (the first click
+        arms it for three seconds and turns it red, the second blanks the pad and gives back its filters and upgrades) and the Guide
+        page. <span class="muted">Survey F5, D7, G3.</span></li>
+      <li>Behaviour this page cannot show: the window opens on the channel and kind it was closed on (survey A7), and an item dragged
+        from JEI onto the filter slot is added to that filter (survey C6).</li>
+      <li>HEIGHT goes from 236 to 240. The window is 15 GUI pixels from the top and bottom of a 1080p screen at GUI scale 4.</li>
+    </ol>
+    <h3>Where the rules pulled against each other</h3>
+    <ul>
+      <li><b>Height.</b> 240 is the edge of "at most about 240". It fits because the palette's second row and the "Inventory"
+        caption are gone; nothing else can be added without taking something out.</li>
+      <li><b>The palette cell.</b> <code>knowledge/windows-and-ui.md</code> describes a cell as colour, kind glyph and role marker. Four
+        5 x 5 glyphs do not fit in a 10-pixel cell, so the glyphs move to the tabs and the tooltip; that file changes with the code.</li>
+      <li><b>The "Inventory" caption.</b> Vanilla draws it on every container; here it is dropped so the network line can sit
+        above the inventory. Symo's call.</li>
+      <li><b>A picked segment's hint.</b> A tooltip's last line says what a click does; on a segment already in use a click does
+        nothing, so its last line is the fact "In use".</li>
+      <li><b>"B" in a typed number.</b> Today <code>AmountExpression</code> reads 2B as two billion while the fluid readout prints B for
+        buckets. Proposed: G is billions everywhere, B is buckets on the fluid tab.</li>
+      <li><b>The bay.</b> Five tabs (y 6 to 124) all have to be in the JEI reservation (<code>ActualGeneratorsJeiPlugin.bay</code>).
+        The Guide tab exists only when GuideME is loaded, so a <code>-Pbare</code> run has four.</li>
+      <li><b>Pause is new saved state</b> on the pad, so it has to land before the save format freezes for the pack world.</li>
+      <li><b>Steppers stay unboxed</b> glyphs, as today's arrows: only their hit areas grow.</li>
+      <li><b>Long names.</b> A label and a network name may be 24 characters and a channel name 16; at the widest letters none fits
+        its box. The repo's rule says shorten the string, never widen the box, so each is cut with an ellipsis and the tooltip
+        carries it whole. The game's screen first shrinks a line to three quarters and only then cuts it; this page cuts at once, so
+        in the game a little more of a long name will show.</li>
+      <li><b>Typing a number.</b> A value box is 32 pixels, about five characters, and the editor takes up to 32
+        (<code>LinkPortScreen.openEditor</code>, <code>setMaxLength(32)</code>). Widening the box would break the 2 x 2 of numbers,
+        so the editor covers the caption and the &minus; while it is open, the strip today's editor already uses, and scrolls. The
+        first version of this page typed inside the value box and ran past it from the sixth character on.</li>
+    </ul>
+    <h3>Questions for Symo</h3>
+    <ol>
+      <li>Role names: (1) In / Out / Push, (2) Receive / Send / Pass on, (3) keep IN / EX / PU.</li>
+      <li>Pause per pad (drawn here) or per channel?</li>
+      <li>Should switching on In or Out for a kind the channel does not carry also carry it? Today that is two clicks.</li>
+      <li>Drop the "Inventory" caption: yes or no?</li>
+    </ol>
+    <p class="muted">Answered on 2026-12-11: in the world, (c), the split ring.</p>
+  </div>
+</div>
+
+<h2>3. The pad's colour in the world</h2>
+<p><b>Picked: (c), the split ring</b> (Symo, 2026-12-11). (a) and (b) stay below for the record.</p>
+<p>The pad's own texture (<code>textures/block/logic_port.png</code>, the visible plate is its pixels 2 to 13) on a machine casing, the
+dark side every machine of ours has, and on refractory bricks, standing in for a lighter block of another mod. Drawn at 8x; the
+"far" strips are the same faces at 2x and 1x. Face shading from the game's light (a side face is darker than a top face) is not
+applied.</p>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwzGXghoKR5UBqMQxA1yjVtQ8FoxuE1QBkjXaH3qBgdEPwGgDSMOnNf7htIDayIVgNQLcdphFmEMwAmCE4DUC2HdkAdFfQzgCyvUBxIFIlGilKSBQlZZgAqRhuACXZGQBYo/nxLe9kIQAAAABJRU5ErkJggg==" width="128" height="128" alt="today on machine casing" title="today on machine casing"><figcaption>today, on machine casing</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxklEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioBjLgM3FIwsB1KLYgAIo2uU6tqHgtENguljgPkHphmmwe7QGxSMbggsXBhg/kE2AKRh0pv/cNtAbGRDQGLwQIQZgG47TCPMIJgBMENQYgGEsdmObAC6K+BhAItnUg3ASAekegEejaCUiB4LxAQi1nRASjSCLMZIB6QkJIx0QGpSxkgHMD8RylzoahhgfkHGpIgBAOEdTsp8nUxcAAAAAElFTkSuQmCC" width="128" height="128" alt="today on refractory bricks" title="today on refractory bricks"><figcaption>today, on refractory bricks</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfUlEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHBkZiYKR5UBqMQxA17hs2TIUjG4QVgOQNd68eRMFoxuC1wCQBhCA2QYCyIZgNQDddphGmEEwA2CG4DQA2XZkA9BdQTsDyPYCxYFIlWikKCFRlJRhAqRiuAGUZGcA7VcxwgQCy9oAAAAASUVORK5CYII=" width="128" height="128" alt="grey ramp" title="grey ramp"><figcaption>the eye as a grey ramp: the texture a tint needs</figcaption></figure>
+</div>
+<h3>All sixteen, tinted</h3>
+<p>Top row: the grey eye times the dye colour the palette uses (<code>DyeColor</code>'s texture colour). Bottom row: the tint colour I would use: a dye darker than a luminance of 110 is mixed toward white, the darker ones less, so they keep their order (Black, 51, stays below Gray, 86) and Black reads as a dark eye on the plate. Gray is the dye nearest the colour of the plate itself (luminance 73) and reads weakest of the sixteen; Gray and Blue end at about the same brightness and differ only in hue.</p>
+<div class="row tight">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHB4ZiYKR5UBqMQxA17ho2VIUjG4QVgOQNV65eQMFoxuC1wCQhp///8FtA7GRDcFqALrtMI0wg2AGwAzBaQCy7cgGoLuCdgaQ7QWKA5Eq0UhRQqIoKcMESMVwAyjJzgBYpzAAAGLMjwAAAABJRU5ErkJggg==" width="64" height="64" alt="White plain" title="White plain"><figcaption>0 White</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHK7LhYKR5UBqMQxA17goWBgFoxuE1QBkjVdyJVEwuiF4DQBp+NkgC7cNxEY2BKsB6LbDNMIMghkAMwSnAci2IxuA7graGUC2FygORKpEI0UJiaKkDBMgFcMNoCQ7AwB6lddpOa6kUQAAAABJRU5ErkJggg==" width="64" height="64" alt="Orange plain" title="Orange plain"><figcaption>1 Orange</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFw7CbthIKR5UBqMQxA19hoXI2C0Q3CagCyxpVOC1EwuiF4DQBpOO63F24biI1sCFYD0G2HaYQZBDMAZghOA5BtRzYA3RW0M4BsL1AciFSJRooSEkVJGSZAKoYbQEl2BgDRFeZtEjyIIgAAAABJRU5ErkJggg==" width="64" height="64" alt="Magenta plain" title="Magenta plain"><figcaption>2 Magenta</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLGLvg4KR5UBqMQxA16hW0oeC0Q3CagCyRsMZO1EwuiF4DQBpsNp8C24biI1sCFYD0G2HaYQZBDMAZghOA5BtRzYA3RW0M4BsL1AciFSJRooSEkVJGSZAKoYbQEl2BgDpsuOb++O/uwAAAABJRU5ErkJggg==" width="64" height="64" alt="Light Blue plain" title="Light Blue plain"><figcaption>3 Light Blue</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHOkjioKR5UBqMQxA17i0RwMFoxuE1QBkjTd2mKBgdEPwGgDS8O+GLdw2EBvZEKwGoNsO0wgzCGYAzBCcBiDbjmwAuitoZwDZXqA4EKkSjRQlJIqSMkyAVAw3gJLsDABivvbXvXSaLQAAAABJRU5ErkJggg==" width="64" height="64" alt="Yellow plain" title="Yellow plain"><figcaption>4 Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrOvGjYKR5UBqMQxA1xjcKIKC0Q3CagCyxtyVUigY3RC8BoA0NByXh9sGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAaEky0Etu+yxAAAAAElFTkSuQmCC" width="64" height="64" alt="Lime plain" title="Lime plain"><figcaption>5 Lime</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHGpojYKR5UBqMQxA1zgvKg8FoxuE1QBkjefLJqBgdEPwGgDS8Ll7Fdw2EBvZEKwGoNsO0wgzCGYAzBCcBiDbjmwAuitoZwDZXqA4EKkSjRQlJIqSMkyAVAw3gJLsDAChSvvvl/MbhgAAAABJRU5ErkJggg==" width="64" height="64" alt="Pink plain" title="Pink plain"><figcaption>6 Pink</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLCkji4KR5UBqMQxA16hnbIqC0Q3CagCyRhtnNxSMbgheA0Aa3P2D4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnABCgq5G4OF8BAAAAAElFTkSuQmCC" width="64" height="64" alt="Gray plain" title="Gray plain"><figcaption>7 Gray</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbG5uioKR5UBqMQxA15iWloSC0Q3CagCyxtbWBhSMbgheA0Aa5s6dDrcNxEY2BKsB6LbDNMIMghkAMwSnAci2IxuA7graGUC2FygORKpEI0UJiaKkDBMgFcMNoCQ7AwAhIuYXUlS+1gAAAABJRU5ErkJggg==" width="64" height="64" alt="Light Gray plain" title="Light Gray plain"><figcaption>8 Light Gray</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwzGFujoKR5UBqMQxA18iXmoqC0Q3CagCyRuHWVhSMbgheA0AaxObMgdsGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAVsQxVUKzvrjAAAAAElFTkSuQmCC" width="64" height="64" alt="Cyan plain" title="Cyan plain"><figcaption>9 Cyan</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbCDkgIKR5UBqMQxA1xipUIGC0Q3CagCyxhKtOSgY3RC8BoA0dBrtgNsGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAfTNzm8H8fkXAAAAAElFTkSuQmCC" width="64" height="64" alt="Purple plain" title="Purple plain"><figcaption>10 Purple</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLCphjYKR5UBqMQxA16iuk4eC0Q3CagCyRmOrCSgY3RC8BoA02LisgtsGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAXQWvAeEctGfAAAAAElFTkSuQmCC" width="64" height="64" alt="Blue plain" title="Blue plain"><figcaption>11 Blue</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrCcrhIKR5UBqMQxA1xhqroCC0Q3CagCyxnx3LRSMbgheA0AamkOM4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnANvDs8f8yDJyAAAAAElFTkSuQmCC" width="64" height="64" alt="Brown plain" title="Brown plain"><figcaption>12 Brown</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrKjNgYKR5UBqMQxA12gbyIeC0Q3CagCyxoBMYRSMbgheA0Aa4mrE4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAD9YrZXZbqDAAAAAAElFTkSuQmCC" width="64" height="64" alt="Green plain" title="Green plain"><figcaption>13 Green</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbCfAi4KR5UBqMQxA11gkJ4mC0Q3CagCyxmnqCigY3RC8BoA0bNBTg9sGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAYwKsp0eIPw+AAAAAElFTkSuQmCC" width="64" height="64" alt="Red plain" title="Red plain"><figcaption>14 Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwzMXFg4KR5UBqMQxA1ygsLIqC0Q3CagCyRklJGRSMbgheA0AaZGUV4baB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAAi9iCedvs48AAAAAElFTkSuQmCC" width="64" height="64" alt="Black plain" title="Black plain"><figcaption>15 Black</figcaption></figure>
+</div>
+<div class="row tight">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHB4ZiYKR5UBqMQxA17ho2VIUjG4QVgOQNV65eQMFoxuC1wCQhp///8FtA7GRDcFqALrtMI0wg2AGwAzBaQCy7cgGoLuCdgaQ7QWKA5Eq0UhRQqIoKcMESMVwAyjJzgBYpzAAAGLMjwAAAABJRU5ErkJggg==" width="64" height="64" alt="White lifted" title="White lifted"><figcaption>0 White</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHK7LhYKR5UBqMQxA17goWBgFoxuE1QBkjVdyJVEwuiF4DQBp+NkgC7cNxEY2BKsB6LbDNMIMghkAMwSnAci2IxuA7graGUC2FygORKpEI0UJiaKkDBMgFcMNoCQ7AwB6lddpOa6kUQAAAABJRU5ErkJggg==" width="64" height="64" alt="Orange lifted" title="Orange lifted"><figcaption>1 Orange</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFw7CbthIKR5UBqMQxA19hoXI2C0Q3CagCyxpVOC1EwuiF4DQBpOO63F24biI1sCFYD0G2HaYQZBDMAZghOA5BtRzYA3RW0M4BsL1AciFSJRooSEkVJGSZAKoYbQEl2BgDRFeZtEjyIIgAAAABJRU5ErkJggg==" width="64" height="64" alt="Magenta lifted" title="Magenta lifted"><figcaption>2 Magenta</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLGLvg4KR5UBqMQxA16hW0oeC0Q3CagCyRsMZO1EwuiF4DQBpsNp8C24biI1sCFYD0G2HaYQZBDMAZghOA5BtRzYA3RW0M4BsL1AciFSJRooSEkVJGSZAKoYbQEl2BgDpsuOb++O/uwAAAABJRU5ErkJggg==" width="64" height="64" alt="Light Blue lifted" title="Light Blue lifted"><figcaption>3 Light Blue</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHOkjioKR5UBqMQxA17i0RwMFoxuE1QBkjTd2mKBgdEPwGgDS8O+GLdw2EBvZEKwGoNsO0wgzCGYAzBCcBiDbjmwAuitoZwDZXqA4EKkSjRQlJIqSMkyAVAw3gJLsDABivvbXvXSaLQAAAABJRU5ErkJggg==" width="64" height="64" alt="Yellow lifted" title="Yellow lifted"><figcaption>4 Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrOvGjYKR5UBqMQxA1xjcKIKC0Q3CagCyxtyVUigY3RC8BoA0NByXh9sGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAaEky0Etu+yxAAAAAElFTkSuQmCC" width="64" height="64" alt="Lime lifted" title="Lime lifted"><figcaption>5 Lime</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHGpojYKR5UBqMQxA1zgvKg8FoxuE1QBkjefLJqBgdEPwGgDS8Ll7Fdw2EBvZEKwGoNsO0wgzCGYAzBCcBiDbjmwAuitoZwDZXqA4EKkSjRQlJIqSMkyAVAw3gJLsDAChSvvvl/MbhgAAAABJRU5ErkJggg==" width="64" height="64" alt="Pink lifted" title="Pink lifted"><figcaption>6 Pink</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLCOvgIKR5UBqMQxA12hiaY2C0Q3CagCyRhdvXxSMbgheA0AaAiKi4baB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAOAosls/DhJAAAAAAElFTkSuQmCC" width="64" height="64" alt="Gray lifted" title="Gray lifted"><figcaption>7 Gray</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbG5uioKR5UBqMQxA15iWloSC0Q3CagCyxtbWBhSMbgheA0Aa5s6dDrcNxEY2BKsB6LbDNMIMghkAMwSnAci2IxuA7graGUC2FygORKpEI0UJiaKkDBMgFcMNoCQ7AwAhIuYXUlS+1gAAAABJRU5ErkJggg==" width="64" height="64" alt="Light Gray lifted" title="Light Gray lifted"><figcaption>8 Light Gray</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwzGFujoKR5UBqMQxA18iXmoqC0Q3CagCyRuHWVhSMbgheA0AaxObMgdsGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAVsQxVUKzvrjAAAAAElFTkSuQmCC" width="64" height="64" alt="Cyan lifted" title="Cyan lifted"><figcaption>9 Cyan</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbCjiiIKR5UBqMQxA1xijUomC0Q3CagCyxgqDeSgY3RC8BoA09FrsgtsGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAWD+0ZfdxsN4AAAAAElFTkSuQmCC" width="64" height="64" alt="Purple lifted" title="Purple lifted"><figcaption>10 Purple</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLCFti4KR5UBqMQxA16hnVIiC0Q3CagCyRhvHKSgY3RC8BoA0uPmug9sGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAYmAwffz1fiZAAAAAElFTkSuQmCC" width="64" height="64" alt="Blue lifted" title="Blue lifted"><figcaption>11 Blue</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrC8vgoKR5UBqMQxA1xhupYKC0Q3CagCyxiIfAxSMbgheA0Aa2iIt4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAFs5t3dCIhjNAAAAAElFTkSuQmCC" width="64" height="64" alt="Brown lifted" title="Brown lifted"><figcaption>12 Brown</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrKTDiYKR5UBqMQxA12gXJICC0Q3CagCyxqBsURSMbgheA0AaEuok4baB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnANqGr1v9mj0zAAAAAElFTkSuQmCC" width="64" height="64" alt="Green lifted" title="Green lifted"><figcaption>13 Green</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbC8sgIKR5UBqMQxA11iiIo+C0Q3CagCyxhn6GigY3RC8BoA0bDbXh9sGYiMbgtUAdNthGmEGwQyAGYLTAGTbkQ1AdwXtDCDbCxQHIlWikaKERFFShgmQiuEGUJKdAUzUt+dsJVPuAAAAAElFTkSuQmCC" width="64" height="64" alt="Red lifted" title="Red lifted"><figcaption>14 Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwLCQkjIKR5UBqMQxA16ioqIKC0Q3CagCyRm1tfRSMbgheA0AajI3N4baB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAKEumKswO0g3AAAAAElFTkSuQmCC" width="64" height="64" alt="Black lifted" title="Black lifted"><figcaption>15 Black</figcaption></figure>
+</div>
+<h3>(a) Lowest channel <span class="muted">(not picked)</span></h3><p>The whole eye takes the colour of the lowest channel the pad is on. One colour, the strongest read at a distance; a pad on several channels shows only one of them.</p>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHOkjioKR5UBqMQxA17i0RwMFoxuE1QBkjTd2mKBgdEPwGgDS8O+GLdw2EBvZEKwGoNsO0wgzCGYAzBCcBiDbjmwAuitoZwDZXqA4EKkSjRQlJIqSMkyAVAw3gJLsDABivvbXvXSaLQAAAABJRU5ErkJggg==" width="128" height="128" alt="(a) one channel: Yellow on machine casing" title="(a) one channel: Yellow on machine casing"><figcaption>one channel: Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHB4ZiYKR5UBqMQxA17ho2VIUjG4QVgOQNV65eQMFoxuC1wCQhp///8FtA7GRDcFqALrtMI0wg2AGwAzBaQCy7cgGoLuCdgaQ7QWKA5Eq0UhRQqIoKcMESMVwAyjJzgBYpzAAAGLMjwAAAABJRU5ErkJggg==" width="128" height="128" alt="(a) two: White and Red on machine casing" title="(a) two: White and Red on machine casing"><figcaption>two: White and Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHK7LhYKR5UBqMQxA17goWBgFoxuE1QBkjVdyJVEwuiF4DQBp+NkgC7cNxEY2BKsB6LbDNMIMghkAMwSnAci2IxuA7graGUC2FygORKpEI0UJiaKkDBMgFcMNoCQ7AwB6lddpOa6kUQAAAABJRU5ErkJggg==" width="128" height="128" alt="(a) five: Orange, Magenta, Light Blue, Lime, Red on machine casing" title="(a) five: Orange, Magenta, Light Blue, Lime, Red on machine casing"><figcaption>five: Orange, Magenta, Light Blue, Lime, Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrKqujYKR5UBqMQxA1+jq6Y+C0Q3CagCyxqj4DBSMbgheA0Aasgqq4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAFVJxr2wqHyzAAAAAElFTkSuQmCC" width="128" height="128" alt="(a) nothing set on machine casing" title="(a) nothing set on machine casing"><figcaption>nothing set</figcaption></figure>
+<figure class="far"><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABV0lEQVR42u2XsUoDQRiEr7YVCwPpIgqSStukECwUwcLCnAh2EgKBVClS+QA+RSA+gw+S4nyUNIn+kFnnH3c9rgzZYo5l7+b45/v37vaK7kV/s88q7PD8Om2sVrsTbrLL/gDAJq5uB0Hl3ZETn7NrtQD1P5alU2N/98Cpqf/k9Nwp5Q8ANPji/cxJQWgBGnz+sXBSEEn/NvD84dBJQaT8CHx9c++kIKIAOHj1eemkEGIFcPDlV+WkEKJ+Cr4cHzsphJifgz+9DJ0Uwr8ALPC66gVaNmYIdQAs8GqzDn4bM4Q6ABZ49db+9f+MGUIdAAs8msyC38YMIQpAu4/gAAEAgKAFaPcRHCAAABD++KX7CA4QAAAI6tfuIzhAAAAgJAFw9xmAroIUAO4+A9BVkALA3WcAugpSALj7DEBXQQaQH4H8EsyfwbwRylvhLQBMNBUK2GV/se+/w99bO8UYMTAVoQAAAABJRU5ErkJggg==" width="128" height="32" alt="far 2x" title="far 2x"><br><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABV0lEQVR42u2XsUoDQRiEr7YVCwPpIgqSStukECwUwcLCnAh2EgKBVClS+QA+RSA+gw+S4nyUNIn+kFnnH3c9rgzZYo5l7+b45/v37vaK7kV/s88q7PD8Om2sVrsTbrLL/gDAJq5uB0Hl3ZETn7NrtQD1P5alU2N/98Cpqf/k9Nwp5Q8ANPji/cxJQWgBGnz+sXBSEEn/NvD84dBJQaT8CHx9c++kIKIAOHj1eemkEGIFcPDlV+WkEKJ+Cr4cHzsphJifgz+9DJ0Uwr8ALPC66gVaNmYIdQAs8GqzDn4bM4Q6ABZ49db+9f+MGUIdAAs8msyC38YMIQpAu4/gAAEAgKAFaPcRHCAAABD++KX7CA4QAAAI6tfuIzhAAAAgJAFw9xmAroIUAO4+A9BVkALA3WcAugpSALj7DEBXQQaQH4H8EsyfwbwRylvhLQBMNBUK2GV/se+/w99bO8UYMTAVoQAAAABJRU5ErkJggg==" width="64" height="16" alt="far 1x" title="far 1x"><figcaption>the four on machine casing, at 2x and 1x: a few blocks away</figcaption></figure>
+</div>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxUlEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioDjSB9RFIwsB1KLYgAIo2tc2qOBgtENguljgPkHphmm4cYOExSMbggsXBhg/kE2AKTh3w1buG0gNrIhIDF4IMIMQLcdphFmEMwAmCEosQDC2GxHNgDdFfAwgMUzqQZgpANSvQCPRlBKRI8FYgIRazogJRpBFmOkA1ISEkY6IDUpY6QDmJ8IZS50NQwwvyBjUsQA6zhLsFWqqeAAAAAASUVORK5CYII=" width="128" height="128" alt="(a) one channel: Yellow on refractory bricks" title="(a) one channel: Yellow on refractory bricks"><figcaption>one channel: Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxklEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioDj8MhIFIwsB1KLYgAIo2tctGwpCkY3CKaPAeYfmGaYhis3b6BgdENg4cIA8w+yASANP///g9sGYiMbAhKDByLMAHTbYRphBsEMgBmCEgsgjM12ZAPQXQEPA1g8k2oARjog1QvwaASlRPRYICYQsaYDUqIRZDFGOiAlIWGkA1KTMkY6gPmJUOZCV8MA8wsyJkUMAOEhhMr6eWZ9AAAAAElFTkSuQmCC" width="128" height="128" alt="(a) two: White and Red on refractory bricks" title="(a) two: White and Red on refractory bricks"><figcaption>two: White and Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxUlEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioDjcF0uFIwsB1KLYgAIo2tcFCyMgtENguljgPkHphmm4UquJApGNwQWLgww/yAbANLws0EWbhuIjWwISAweiDAD0G2HaYQZBDMAZghKLIAwNtuRDUB3BTwMYPFMqgEY6YBUL8CjEZQS0WOBmEDEmg5IiUaQxRjpgJSEhJEOSE3KGOkA5idCmQtdDQPML8iYFDEAAx4sQnc0sOUAAAAASUVORK5CYII=" width="128" height="128" alt="(a) five: Orange, Magenta, Light Blue, Lime, Red on refractory bricks" title="(a) five: Orange, Magenta, Light Blue, Lime, Red on refractory bricks"><figcaption>five: Orange, Magenta, Light Blue, Lime, Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxUlEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioBjVXVtFIwsB1KLYgAIo2t09fRHwegGwfQxwPwD0wzTEBWfgYLRDYGFCwPMP8gGgDRkFVTBbQOxkQ0BicEDEWYAuu0wjTCDYAbADEGJBRDGZjuyAeiugIcBLJ5JNQAjHZDqBXg0glIieiwQE4hY0wEp0QiyGCMdkJKQMNIBqUkZIx3A/EQoc6GrYYD5BRmTIgYA3cMblqxqBbEAAAAASUVORK5CYII=" width="128" height="128" alt="(a) nothing set on refractory bricks" title="(a) nothing set on refractory bricks"><figcaption>nothing set</figcaption></figure>
+<figure class="far"><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAB8ElEQVR42tWXsUoDQRCGr7YVCwW7GAWxsxIiIlgogoWFxkaxEkGwtrKySuUjBGJtJRY+RpDzJezT5HQk/zr772zuprxi4HJ3X3Lz7c3OpOh2utX352tVvj2ZsdfbzV7/eL6q2s4XcgM+WDHv+uB6p2o7HwSsrHaq/aPzEP3jpSj0NbmXH4D5s34/Cje/tRCFl19b34wix/8JkODER4ONKFgEOOaR8PBlFAWLyPKzhIeni1GwiByPhA8OT6JgEeAK1AOSR8Ll+3YULIHrCskj4fFXGQVLMHmV+PhuOQqWYPE68YvLmyhYAvgC9aAFSMLTshdsybGWIOe4rrQASXhSTQMvx1pClp8JkIQnj6v//O+xlpDjIUASvr1/CLwcawmaDwJ49ZE4REAAJPAD8OojcYiAAEhIeFp9JA4REAAJzPPqI3GIgABIiLqAhLX6WgC/BVyD1uprAfwWJLyx+loAvwXMW6uvBfBbEPYA9EmvABgE7xWQ8E4BzHsFJHOAtwS4DXlLIOGdJcC8twRCG5RJirtAk00QX6B5zyZo8o5N0OI9m6A5B3jaoPww92FPGzR5Rxu0eE8bBB/NAZ5ByOrDnkEoyzcchHJ800EomQO8ozC3Ie8oXMvXjMJ1fN0onMwBTf9czLunjXzBtSThOdd2/gfTUxhemzP1egAAAABJRU5ErkJggg==" width="128" height="32" alt="far 2x" title="far 2x"><br><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAB8ElEQVR42tWXsUoDQRCGr7YVCwW7GAWxsxIiIlgogoWFxkaxEkGwtrKySuUjBGJtJRY+RpDzJezT5HQk/zr772zuprxi4HJ3X3Lz7c3OpOh2utX352tVvj2ZsdfbzV7/eL6q2s4XcgM+WDHv+uB6p2o7HwSsrHaq/aPzEP3jpSj0NbmXH4D5s34/Cje/tRCFl19b34wix/8JkODER4ONKFgEOOaR8PBlFAWLyPKzhIeni1GwiByPhA8OT6JgEeAK1AOSR8Ll+3YULIHrCskj4fFXGQVLMHmV+PhuOQqWYPE68YvLmyhYAvgC9aAFSMLTshdsybGWIOe4rrQASXhSTQMvx1pClp8JkIQnj6v//O+xlpDjIUASvr1/CLwcawmaDwJ49ZE4REAAJPAD8OojcYiAAEhIeFp9JA4REAAJzPPqI3GIgABIiLqAhLX6WgC/BVyD1uprAfwWJLyx+loAvwXMW6uvBfBbEPYA9EmvABgE7xWQ8E4BzHsFJHOAtwS4DXlLIOGdJcC8twRCG5RJirtAk00QX6B5zyZo8o5N0OI9m6A5B3jaoPww92FPGzR5Rxu0eE8bBB/NAZ5ByOrDnkEoyzcchHJ800EomQO8ozC3Ie8oXMvXjMJ1fN0onMwBTf9czLunjXzBtSThOdd2/gfTUxhemzP1egAAAABJRU5ErkJggg==" width="64" height="16" alt="far 1x" title="far 1x"><figcaption>the four on refractory bricks, at 2x and 1x: a few blocks away</figcaption></figure>
+</div>
+<h3>(b) Corner pips <span class="muted">(not picked)</span></h3><p>The eye stays a neutral grey; each of up to four channels lights one corner of the plate (top left, top right, bottom right, bottom left, lowest first) with five pixels. A fifth channel is not shown.</p>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAkklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAL/btiCsZNXxH8HZ3cUDBKDYZBaDANgmmEaKmpbUTC6QVgNQNY4Z/FaFIxuCIYBMGfDNO84cAZuG4iNbAhWA9Bth2mEGQQzAGYITgOQbUc2AN0VtDOAbC9QHIjIBpAdjcgpkOSEBBJATq4kJWWYAKkYbgAl2RkAgNII/4IrIEUAAAAASUVORK5CYII=" width="128" height="128" alt="(b) one channel: Yellow on machine casing" title="(b) one channel: Yellow on machine casing"><figcaption>one channel: Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAoklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAI///8DYyeviP8Ozu4oGCS22VwfjEFqMQyAaYZpqKhtRcEwcWRDMAxA1jhn8VoUjG4IhgEwZ8M07zhwBiwGwiA2siEgMQwD0G2HaYQZBDMAZghOA5BtRzYA3RW0M4BsL1AciMgGEIpGnAYgp0BcCQmmDmtShkniSsrImlEMgAmQiuEGUJKdAWYYDnfUjNDYAAAAAElFTkSuQmCC" width="128" height="128" alt="(b) two: White and Red on machine casing" title="(b) two: White and Red on machine casing"><figcaption>two: White and Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAqElEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAI/G2TB2Mkr4r+DszsKBokd99sLxiC1GAbANMM0VNS2omCYOLIhGAYga5yzeC0KRjcEwwCYs2Gadxw4AxYDYRAb2RCQGIYB6LbDNMIMghkAMwSnAci2IxuA7graGUC2FygOxIbj8kRHo9XmW9gNgBmCLyGBNGM1ACQAMwRXUkbWjGIATIBUDDeAkuwMANOHEi3lHEoMAAAAAElFTkSuQmCC" width="128" height="128" alt="(b) five: Orange, Magenta, Light Blue, Lime, Red on machine casing" title="(b) five: Orange, Magenta, Light Blue, Lime, Red on machine casing"><figcaption>five: Orange, Magenta, Light Blue, Lime, Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrKqujYKR5UBqMQxA1+jq6Y+C0Q3CagCyxqj4DBSMbgheA0Aasgqq4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAFVJxr2wqHyzAAAAAElFTkSuQmCC" width="128" height="128" alt="(b) nothing set on machine casing" title="(b) nothing set on machine casing"><figcaption>nothing set</figcaption></figure>
+<figure class="far"><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABWUlEQVR42mPQNbb7P5IxA4iISSsjGUvJqsANGcr64QEAEvh3wxaMnbwi/js4u6NgkBgMg9SiOwDE//n/Hxjj0r/ZXB+McepvkAVjXPqP++0FY1z6kd2oqq6NgnG5Hx4AMM/DLKyobUXB6AGB7gCY5wnpRw4EFP1QzxPSjxwIyPrRPe7q6Y+C0QMCawAgWzxn8VoUjB4I2AKAWP24AoBY/bgCANnjUfEZKBg9EDACAJbsYJbvOHAGHlogNrIjsAXAYNAPCwCQh7MKquD6QWzkQMAaAOihD7MY5hCYA2COQHfAQOtHj32Yx2EBAQsAWCDgDADk0Ed2AHos4PLAQOnHFvvIAYCeCkYDYDQLjBaCuAOAnGqQUv0Nx+WJ1m+1+RZtqkHkFhipDSFK9YMCABYI+PSDPI8rAChqCKE3JclpClOqHxYIuPQje56qTWGYAKkY5oChrJ9hpHeHAeGy8F2wWf5mAAAAAElFTkSuQmCC" width="128" height="32" alt="far 2x" title="far 2x"><br><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABWUlEQVR42mPQNbb7P5IxA4iISSsjGUvJqsANGcr64QEAEvh3wxaMnbwi/js4u6NgkBgMg9SiOwDE//n/Hxjj0r/ZXB+McepvkAVjXPqP++0FY1z6kd2oqq6NgnG5Hx4AMM/DLKyobUXB6AGB7gCY5wnpRw4EFP1QzxPSjxwIyPrRPe7q6Y+C0QMCawAgWzxn8VoUjB4I2AKAWP24AoBY/bgCANnjUfEZKBg9EDACAJbsYJbvOHAGHlogNrIjsAXAYNAPCwCQh7MKquD6QWzkQMAaAOihD7MY5hCYA2COQHfAQOtHj32Yx2EBAQsAWCDgDADk0Ed2AHos4PLAQOnHFvvIAYCeCkYDYDQLjBaCuAOAnGqQUv0Nx+WJ1m+1+RZtqkHkFhipDSFK9YMCABYI+PSDPI8rAChqCKE3JclpClOqHxYIuPQje56qTWGYAKkY5oChrJ9hpHeHAeGy8F2wWf5mAAAAAElFTkSuQmCC" width="64" height="16" alt="far 1x" title="far 1x"><figcaption>the four on machine casing, at 2x and 1x: a few blocks away</figcaption></figure>
+</div>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA10lEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/P93wxaMnbwi/js4u6NgkBgMg9SiGADCMM0wDRW1rSgY3SCYPgaYf2CaYRrmLF6LgtENgYULA8w/MGfDNO84cAZuG4iNbAhIDB6I8MBCsx2mEWYQzACYISixAMZYbEc2AN0V8DCAxTOpBmCkA1K9AI9GUEoEGUBqIGKkA2QDiIlGkMUo6QCeQIhMSBjpAJQ8kZMroaSMkQ5gfiKUudDVMMD8goxJEQMACVtdyfLfTrQAAAAASUVORK5CYII=" width="128" height="128" alt="(b) one channel: Yellow on refractory bricks" title="(b) one channel: Yellow on refractory bricks"><figcaption>one channel: Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA40lEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/P/5/x8YO3lF/HdwdkfBILHN5vpgDFKLYgAIwzTDNFTUtqJgmDjMEJg+Bph/YJphGuYsXouC0Q2BhQsDzD8wZ8M07zhwBiwGwiA2siEgMXggwgMLzXaYRphBMANghqDEAhhjsR3ZAHRXwMMAFs+kGoCRDkj1AjwaQSkRZACpgYiRDpANIBSNILUgi1HSAcw2QgkJpg4jHYCSJ0wSV1KGYZBajHQA8xOhzIWuhgHmF2RMihgA7pJjQbGufQoAAAAASUVORK5CYII=" width="128" height="128" alt="(b) two: White and Red on refractory bricks" title="(b) two: White and Red on refractory bricks"><figcaption>two: White and Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA60lEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/P/ZIAvGTl4R/x2c3VEwSOy4314wBqlFMQCEYZphGipqW1EwTBxmCEwfA8w/MM0wDXMWr0XB6IbAwoUB5h+Ys2Gadxw4AxYDYRAb2RCQGDwQ4YGFZjtMI8wgmAEwQ1BiAYyx2I5sALor4GEAi2dSDcBIB6R6AR6NoJQIMoDUQMRIBw3H5YmORqvNt/6DLEZJByADYIbgS0ggzSCMkQ5AyRNmCK6kDNMMUouRDmB+IpS50NUwwPyCjEkRAwBcEGb3nORSEAAAAABJRU5ErkJggg==" width="128" height="128" alt="(b) five: Orange, Magenta, Light Blue, Lime, Red on refractory bricks" title="(b) five: Orange, Magenta, Light Blue, Lime, Red on refractory bricks"><figcaption>five: Orange, Magenta, Light Blue, Lime, Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxUlEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioBjVXVtFIwsB1KLYgAIo2t09fRHwegGwfQxwPwD0wzTEBWfgYLRDYGFCwPMP8gGgDRkFVTBbQOxkQ0BicEDEWYAuu0wjTCDYAbADEGJBRDGZjuyAeiugIcBLJ5JNQAjHZDqBXg0glIieiwQE4hY0wEp0QiyGCMdkJKQMNIBqUkZIx3A/EQoc6GrYYD5BRmTIgYA3cMblqxqBbEAAAAASUVORK5CYII=" width="128" height="128" alt="(b) nothing set on refractory bricks" title="(b) nothing set on refractory bricks"><figcaption>nothing set</figcaption></figure>
+<figure class="far"><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABw0lEQVR42tWXMUsDQRCF93cIwSbGwsJSCESCIqKFtmKjWImVZRCENFpZWdtZC0JALBTs0lhL8EfY22Rllrxl991ubpcId1c8uGzuy8y8u92ZqE67o3++nvXk5Taofm8z+v3b/aluOq/kBnwIad73d2dd3XTeGrDUauvppGe0tX+k+9u7nmQNkns5AVn71VOjGD/aWDeK8sOWUYwfH7wbxXg3x5XVNU+x/I0BIhSPgIPrG09sBDgIxZfxMKHAz4ov42EC81z4zt6hJzYCnMJ+QPEI+PD45IlN4H2F4lN4MaDAz4pP4cUA5lE8Cj4+OffEJoBX2A947RD89ePTuiXXbhKyxvuqDjwMkIIvLq8sL9euCS5vDWD3ERiJIAEkwQlUzfPTR+EwAgbABK8LGAXcdxPgp8B7sGo+9PRdA/gtsGcA+mRuAnCwLnyuAYU5IPcV5DZUNZ+7BWwblEkKp2jOIYQfqBOfcwgW5gA3gZQ2KIG5Dy/CD8fLyXx39B2Mn9MGwSu3j7oTWNkgFOrDi/BiAEyYx0vxolj81EGoMAfwKFk2CnMb+g8eJsR4FJ8Sv2wULswBqX8u5t3TRF7xXhLlrDWd/wNZ2UOj4sWkxwAAAABJRU5ErkJggg==" width="128" height="32" alt="far 2x" title="far 2x"><br><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABw0lEQVR42tWXMUsDQRCF93cIwSbGwsJSCESCIqKFtmKjWImVZRCENFpZWdtZC0JALBTs0lhL8EfY22Rllrxl991ubpcId1c8uGzuy8y8u92ZqE67o3++nvXk5Taofm8z+v3b/aluOq/kBnwIad73d2dd3XTeGrDUauvppGe0tX+k+9u7nmQNkns5AVn71VOjGD/aWDeK8sOWUYwfH7wbxXg3x5XVNU+x/I0BIhSPgIPrG09sBDgIxZfxMKHAz4ov42EC81z4zt6hJzYCnMJ+QPEI+PD45IlN4H2F4lN4MaDAz4pP4cUA5lE8Cj4+OffEJoBX2A947RD89ePTuiXXbhKyxvuqDjwMkIIvLq8sL9euCS5vDWD3ERiJIAEkwQlUzfPTR+EwAgbABK8LGAXcdxPgp8B7sGo+9PRdA/gtsGcA+mRuAnCwLnyuAYU5IPcV5DZUNZ+7BWwblEkKp2jOIYQfqBOfcwgW5gA3gZQ2KIG5Dy/CD8fLyXx39B2Mn9MGwSu3j7oTWNkgFOrDi/BiAEyYx0vxolj81EGoMAfwKFk2CnMb+g8eJsR4FJ8Sv2wULswBqX8u5t3TRF7xXhLlrDWd/wNZ2UOj4sWkxwAAAABJRU5ErkJggg==" width="64" height="16" alt="far 1x" title="far 1x"><figcaption>the four on refractory bricks, at 2x and 1x: a few blocks away</figcaption></figure>
+</div>
+<div class="picked">
+<h3>(c) Split ring: PICKED (Symo, 2026-12-11)</h3><p>The ring is cut into as many slices as channels, up to four, clockwise from the top, lowest first. More than four: four slices and a white pupil. Reads as one colour for one channel, like (a), and still shows every channel up to four.</p>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfElEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwHOkjioKR5UBqMQxA17i0RwMFoxuE1QBkjTd2mKBgdEPwGgDS8O+GLdw2EBvZEKwGoNuO7GcQhhkAMwSnAei243IF7Qwg2wsUByJVopGihERRUoYJkIrhBlCSnQEabe1fvzpLOAAAAABJRU5ErkJggg==" width="128" height="128" alt="(c) one channel: Yellow on machine casing" title="(c) one channel: Yellow on machine casing"><figcaption>one channel: Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAjElEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwbC8sAMbhkZFgjCwHUothALrGEhV5MF60bCkYoxuE1QBkjTP0NcD4ys0bYIxuCF4DQBo3m+vDbfv5/x+KIVgNQLcd2c8gDDMAZghOA9Btx+UK2hlAthcoDkSqRCNFCYmipAwTIBXDDaAkOwMAcxvqQZbbPFYAAAAASUVORK5CYII=" width="128" height="128" alt="(c) two: White and Red on machine casing" title="(c) two: White and Red on machine casing"><figcaption>two: White and Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA1klEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrOvGDcbhulxgjCwHUothALrG4EYRMF4ULAzG6AZhNQBZY+5KKTC+kisJxuiG4DUApLHhuDzctp8NsiiGYDUA3XaQIhgAsWEGwAzBaQCy7cgGoLsCwwARe5//aiV9/w1n7PxvtfkWhgHH/fb+X+m08H+jcfV/N2kn3AbADEE3AKYZpwEgRdhcgc12nLGA7goQBmlE1ozXAJghyAYhOxumGasB6EkZZhC6RqxJGSZAKoYbQEl2BgDttuXhhnKBqwAAAABJRU5ErkJggg==" width="128" height="128" alt="(c) five: Orange, Magenta, Light Blue, Lime, Red on machine casing" title="(c) five: Orange, Magenta, Light Blue, Lime, Red on machine casing"><figcaption>five: Orange, Magenta, Light Blue, Lime, Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mPQNbb7TwlmABExaWUkYylZFVQDQAJOXhFwrKqujYKR5UBqMQxA1+jq6Y+C0Q3CagCyxqj4DBSMbgheA0Aasgqq4LaB2MiGYDUA3XaYRphBMANghuA0ANl2ZAPQXUE7A8j2AsWBSJVopCghUZSUYQKkYrgBlGRnAFVJxr2wqHyzAAAAAElFTkSuQmCC" width="128" height="128" alt="(c) nothing set on machine casing" title="(c) nothing set on machine casing"><figcaption>nothing set</figcaption></figure>
+<figure class="far"><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABzUlEQVR42uWXsUtCURTGnWsJtCFDXKyEEAmDIChBKCikBgczgraIQGiQhlp0j2bXBANnlxqa/QccrP+kxRvn0rmd+/Vuryc8eqLwyePp9zjf75z73n2xXGFXzbJi9HV2cRNYyVTGXGSa/QYAnSgdnhjVyouW5G/0XywA/cX4gla1VtMK6s/tz2tVc3NaQf0ra+uWXH4DAIN377OWEAQWgMEbmbRW56mrhSBcfg5eaSW0OpW4FoJw+Tnw3sGxJQThCUAGHz1vWkIIXgXI4O18Vmv4NtJCCF5+GbzeS2oN60taCMHLL4Ofnl9aQgi/AqDA49GOoUXHEoIfAAre38ob/4caWxD8AFDw5iD97W+mLAh+ACjw1fWt8dOxhOAJALsv1wyJATAELAC7j34GwBDQj90nD3+0/wsAQ0A/dp+DMwgGwBCcALD7rilwAcDuu6bABUB2XwLAKXABkN2XAHAKIgcgUSyr1caD2mi/qO3++w8Ag6NX1Ss9qlbhTu0vl8ID8F9LgAEwBATA4f0ATLwEonAT9JoCr+6HchOMwmMQp4BEwWX4vwCY+DEYhY0QQZAg5Nhz+FA2QlHbCjMIDB7KVphPBBUXMM3+2Ky/Dn8Cn/KEaJ8xKLgAAAAASUVORK5CYII=" width="128" height="32" alt="far 2x" title="far 2x"><br><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAABzUlEQVR42uWXsUtCURTGnWsJtCFDXKyEEAmDIChBKCikBgczgraIQGiQhlp0j2bXBANnlxqa/QccrP+kxRvn0rmd+/Vuryc8eqLwyePp9zjf75z73n2xXGFXzbJi9HV2cRNYyVTGXGSa/QYAnSgdnhjVyouW5G/0XywA/cX4gla1VtMK6s/tz2tVc3NaQf0ra+uWXH4DAIN377OWEAQWgMEbmbRW56mrhSBcfg5eaSW0OpW4FoJw+Tnw3sGxJQThCUAGHz1vWkIIXgXI4O18Vmv4NtJCCF5+GbzeS2oN60taCMHLL4Ofnl9aQgi/AqDA49GOoUXHEoIfAAre38ob/4caWxD8AFDw5iD97W+mLAh+ACjw1fWt8dOxhOAJALsv1wyJATAELAC7j34GwBDQj90nD3+0/wsAQ0A/dp+DMwgGwBCcALD7rilwAcDuu6bABUB2XwLAKXABkN2XAHAKIgcgUSyr1caD2mi/qO3++w8Ag6NX1Ss9qlbhTu0vl8ID8F9LgAEwBATA4f0ATLwEonAT9JoCr+6HchOMwmMQp4BEwWX4vwCY+DEYhY0QQZAg5Nhz+FA2QlHbCjMIDB7KVphPBBUXMM3+2Ky/Dn8Cn/KEaJ8xKLgAAAAASUVORK5CYII=" width="64" height="16" alt="far 1x" title="far 1x"><figcaption>the four on machine casing, at 2x and 1x: a few blocks away</figcaption></figure>
+</div>
+<div class="row">
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxElEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioDjSB9RFIwsB1KLYgAIo2tc2qOBgtENguljgPkHphmm4cYOExSMbggsXBhg/kE2AKTh3w1buG0gNrIhIDF4IMIMQLcd2c9gDVADYIagxAII47IdlyvgYQCLZ1INwEgHpHoBHo2glIgeC8QEItZ0QEo0gizGSAekJCSMdEBqUsZIBzA/Ecpc6GoYYH5BxqSIAQCi50I4JuZW7AAAAABJRU5ErkJggg==" width="128" height="128" alt="(c) one channel: Yellow on refractory bricks" title="(c) one channel: Yellow on refractory bricks"><figcaption>one channel: Yellow</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0klEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioBje2EBMA6PjARjZDmQWhQDQBhdY4mKPBgvWrYUjNENguljgPkHphmmcYa+BhhfuXkDjNENgYULA8w/yAaANG4214fb9vP/PxRDQGLwQIQZgG47sp9BGGYAzBCUWABhXLbjcgU8DGDxTKoBGOmAVC/AoxGUEtFjgZhAxJoOSIlGkMUY6YCUhISRDkhNyhjpAOYnQpkLXQ0DzC/ImBQxAPuVPxpYvyt+AAAAAElFTkSuQmCC" width="128" height="128" alt="(c) two: White and Red on refractory bricks" title="(c) two: White and Red on refractory bricks"><figcaption>two: White and Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABFElEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioBjXTduMA7X5QJjZDmQWhQDQBhdY3CjCBgvChYGY3SDYPoYYP6BaYZpzF0pBcZXciXBGN0QWLgwwPyDbABIY8NxebhtPxtkUQwBicEDEWYAuu0gRTAAYsMMgBmCEgsgjM12ZAPQXQEPA1g8i9j7/Fcr6ftvOGPnf6vNtzAMOO639/9Kp4X/G42r/7tJO2GmA5gBMEPQDYBphhkAj0ZQSoTFAjZXYLMdJIY1HaC7AoRBGpE1wwwAWYyRDmCGIBuE7GyYZqzpAD0pwwxC1whLyhjpAOYnQpkLXQ0DzC/ImBQxAHY/OrrLH6YRAAAAAElFTkSuQmCC" width="128" height="128" alt="(c) five: Orange, Magenta, Light Blue, Lime, Red on refractory bricks" title="(c) five: Orange, Magenta, Light Blue, Lime, Red on refractory bricks"><figcaption>five: Orange, Magenta, Light Blue, Lime, Red</figcaption></figure>
+<figure><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxUlEQVR42mNQU1H7/+7ahv83trVhxQ62djjl90xK+M8AUgDjYMP45HuSrBAGSMmq/HfyioBjVXVtFIwsB1KLYgAIo2t09fRHwegGwfQxwPwD0wzTEBWfgYLRDYGFCwPMP8gGgDRkFVTBbQOxkQ0BicEDEWYAuu0wjTCDYAbADEGJBRDGZjuyAeiugIcBLJ5JNQAjHZDqBXg0glIieiwQE4hY0wEp0QiyGCMdkJKQMNIBqUkZIx3A/EQoc6GrYYD5BRmTIgYA3cMblqxqBbEAAAAASUVORK5CYII=" width="128" height="128" alt="(c) nothing set on refractory bricks" title="(c) nothing set on refractory bricks"><figcaption>nothing set</figcaption></figure>
+<figure class="far"><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAACQUlEQVR42tWXzytEURiG75qNwsJINmMoaRKllB9NUSQWFowNWUkpCys2bKxkYTVbU5SdUqJY+wek4Y+wt5mj7zTvdc57zxnzLUe9NebeZ8z3nHPu90kK+YL5/rg3tcfzYOZnZqPXX652TLvzidyAX0Jpdv1id9q0O58KyA3kTWl5M015pdeLe03u5S/A/Fx3l81GuWyj5ccWO202xjpstPzQ8KiXGG8FSLjwm4sRLywCHPMo/Cg/aFO9vbFhETEeha+f9dhU17ttWESMR8ELS2teWAS4BOcBxaPg2tOkF5bA5wrFo/BKccTm/bNmwxJCvFv4wV3O5v2gz4YlhHi38K3tPS8sAXyC8+AKkILrtZnUlrx2Jch7fK5cAVL4w1Qx5X9M3ZMQ4yFACj99G/zjTwc8CTEeAqTg/cPjlJfXrgSXTwXw6rtnxgINAZDAX4BXn3kIgATmefWFwY/lGwIggXlefRQOERAACV4XkMRWP7YL+AzGVj+2C5gPrb4rgHcB86HVdwXwLkifAeiTWgEwCF4rgPmeuRVTOLo045VnM/3wlRHwtvpq7krX5mzixCz2lzK8VkBmDtAeAW5D2iPAPARAAgtA8RDAvPYIpG1QJinuAq08BPEBLq95CIb40C4IrX6M1zwEg3OApg3KH+Y+rGmDIZ53gUQKd4uHgBCvaYPgvTlAMwiF+rBmEIrxIsEV4W57FN+Mb3UQyswB2lGY25B2FP6PhwguvFX+v1E4Mwe0+s9Fs3vakU/4LEk077U7/wsYGdefOo6rdwAAAABJRU5ErkJggg==" width="128" height="32" alt="far 2x" title="far 2x"><br><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAACQUlEQVR42tWXzytEURiG75qNwsJINmMoaRKllB9NUSQWFowNWUkpCys2bKxkYTVbU5SdUqJY+wek4Y+wt5mj7zTvdc57zxnzLUe9NebeZ8z3nHPu90kK+YL5/rg3tcfzYOZnZqPXX652TLvzidyAX0Jpdv1id9q0O58KyA3kTWl5M015pdeLe03u5S/A/Fx3l81GuWyj5ccWO202xjpstPzQ8KiXGG8FSLjwm4sRLywCHPMo/Cg/aFO9vbFhETEeha+f9dhU17ttWESMR8ELS2teWAS4BOcBxaPg2tOkF5bA5wrFo/BKccTm/bNmwxJCvFv4wV3O5v2gz4YlhHi38K3tPS8sAXyC8+AKkILrtZnUlrx2Jch7fK5cAVL4w1Qx5X9M3ZMQ4yFACj99G/zjTwc8CTEeAqTg/cPjlJfXrgSXTwXw6rtnxgINAZDAX4BXn3kIgATmefWFwY/lGwIggXlefRQOERAACV4XkMRWP7YL+AzGVj+2C5gPrb4rgHcB86HVdwXwLkifAeiTWgEwCF4rgPmeuRVTOLo045VnM/3wlRHwtvpq7krX5mzixCz2lzK8VkBmDtAeAW5D2iPAPARAAgtA8RDAvPYIpG1QJinuAq08BPEBLq95CIb40C4IrX6M1zwEg3OApg3KH+Y+rGmDIZ53gUQKd4uHgBCvaYPgvTlAMwiF+rBmEIrxIsEV4W57FN+Mb3UQyswB2lGY25B2FP6PhwguvFX+v1E4Mwe0+s9Fs3vakU/4LEk077U7/wsYGdefOo6rdwAAAABJRU5ErkJggg==" width="64" height="16" alt="far 1x" title="far 1x"><figcaption>the four on refractory bricks, at 2x and 1x: a few blocks away</figcaption></figure>
+</div>
+</div>
+<h3>What it costs</h3>
+<p>The colour is baked into the chunk mesh, never drawn per frame, and there is no <code>BlockEntityRenderer</code> (CLAUDE.md,
+Performance: baked models over block entity renderers). The set of channels a face is on (16 bits per face) goes into the block
+entity's model data, the way <code>ConnectedCasingModel</code> reads <code>JOINED</code>; the model emits the eye as tinted quads with a
+<code>tintindex</code> per face and slice, and a <code>BlockColor</code> returns the channel's colour for it. A change to the channels
+calls <code>requestModelDataUpdate</code> and re-meshes that chunk section once. Option (a) is one tinted quad per pad; (b) a grey
+eye plus up to four corner quads (four small masks); (c) up to four slice quads from masks for one, two, three and four slices (ten
+masks) plus the pupil. A tint multiplies, so it can only darken: the eye has to become a grey ramp (the texture change shown at the
+top, Symo's to redraw), and the dark dyes need a lighter tint colour than the dye itself.</p>
+
+<h2>4. What this page could not check</h2>
+<ul>
+  <li>The script runs in Node against a software canvas that checks every box, every text width and every click, and the text check
+    at the top runs both there and in the page when it opens. The page was also opened in a browser (Chromium, served from
+    localhost): it loads with no console errors, and its canvases were compared pixel by pixel with the Node renders of the same
+    states: fifteen states, tooltips and typing among them, and no pixel differs by more than 2 in any colour channel (the
+    rounding of the faded sprites). The windows draw their text from a bitmap font with filled rectangles at a whole 3x scale, so
+    the browser's own fonts and scaling cannot move a string.</li>
+  <li>The font is drawn for this page, not Mojang's: widths are close, not exact, so a string that just fits here may not in the game.
+    The game's own check (<code>assertLinesFit</code>) stays the judge; the three-quarter shrink before the ellipsis is not drawn.</li>
+  <li>Only English: the mod's other languages are not drawn.</li>
+  <li>The tints are computed, not seen in the game: no face shading, no lighting, no mipmapping at a distance.</li>
+</ul>
+
+<script>
+"use strict";
+/* Pad window mockup. One GUI pixel is one canvas pixel; CSS scales the canvas by 3. */
+const FONT = {"A":[5,[14,17,17,31,17,17,17,0]],"B":[5,[15,17,15,17,17,17,15,0]],"C":[5,[14,17,1,1,1,17,14,0]],"D":[5,[15,17,17,17,17,17,15,0]],"E":[5,[31,1,7,1,1,1,31,0]],"F":[5,[31,1,7,1,1,1,1,0]],"G":[5,[30,1,25,17,17,17,14,0]],"H":[5,[17,17,31,17,17,17,17,0]],"I":[3,[7,2,2,2,2,2,7,0]],"J":[5,[16,16,16,16,16,17,14,0]],"K":[5,[17,9,7,9,17,17,17,0]],"L":[5,[1,1,1,1,1,1,31,0]],"M":[5,[17,27,21,17,17,17,17,0]],"N":[5,[17,19,21,25,17,17,17,0]],"O":[5,[14,17,17,17,17,17,14,0]],"P":[5,[15,17,15,1,1,1,1,0]],"Q":[5,[14,17,17,17,17,9,22,0]],"R":[5,[15,17,15,17,17,17,17,0]],"S":[5,[30,1,14,16,16,17,14,0]],"T":[5,[31,4,4,4,4,4,4,0]],"U":[5,[17,17,17,17,17,17,14,0]],"V":[5,[17,17,17,17,17,10,4,0]],"W":[5,[17,17,17,17,21,27,17,0]],"X":[5,[17,10,4,10,17,17,17,0]],"Y":[5,[17,10,4,4,4,4,4,0]],"Z":[5,[31,16,8,4,2,1,31,0]],"a":[5,[0,0,14,16,30,17,30,0]],"b":[5,[1,1,13,19,17,17,15,0]],"c":[5,[0,0,14,17,1,17,14,0]],"d":[5,[16,16,22,25,17,17,30,0]],"e":[5,[0,0,14,17,31,1,30,0]],"f":[4,[12,2,15,2,2,2,2,0]],"g":[5,[0,0,30,17,17,30,16,15]],"h":[5,[1,1,13,19,17,17,17,0]],"i":[1,[1,0,1,1,1,1,1,0]],"j":[5,[16,0,16,16,16,16,17,14]],"k":[4,[1,1,9,5,3,5,9,0]],"l":[2,[1,1,1,1,1,1,2,0]],"m":[5,[0,0,11,21,21,17,17,0]],"n":[5,[0,0,15,17,17,17,17,0]],"o":[5,[0,0,14,17,17,17,14,0]],"p":[5,[0,0,13,19,17,15,1,1]],"q":[5,[0,0,22,25,17,30,16,16]],"r":[5,[0,0,13,19,1,1,1,0]],"s":[5,[0,0,30,1,14,16,15,0]],"t":[3,[2,2,7,2,2,2,4,0]],"u":[5,[0,0,17,17,17,17,30,0]],"v":[5,[0,0,17,17,17,10,4,0]],"w":[5,[0,0,17,17,21,21,30,0]],"x":[5,[0,0,17,10,4,10,17,0]],"y":[5,[0,0,17,17,17,30,16,15]],"z":[5,[0,0,31,8,4,2,31,0]],"0":[5,[14,17,25,21,19,17,14,0]],"1":[5,[4,6,4,4,4,4,31,0]],"2":[5,[14,17,16,12,2,17,31,0]],"3":[5,[14,17,16,12,16,17,14,0]],"4":[5,[24,20,18,17,31,16,16,0]],"5":[5,[31,1,15,16,16,17,14,0]],"6":[5,[12,2,1,15,17,17,14,0]],"7":[5,[31,17,16,8,4,4,4,0]],"8":[5,[14,17,17,14,17,17,14,0]],"9":[5,[14,17,17,30,16,8,6,0]]," ":[3,[0,0,0,0,0,0,0,0]],".":[1,[0,0,0,0,0,0,1,0]],",":[1,[0,0,0,0,0,0,1,1]],":":[1,[0,1,0,0,0,1,0,0]],";":[1,[0,1,0,0,0,1,1,0]],"!":[1,[1,1,1,1,1,0,1,0]],"|":[1,[1,1,1,1,1,1,1,1]],"'":[1,[1,1,0,0,0,0,0,0]],"\"":[3,[5,5,0,0,0,0,0,0]],"(":[4,[12,2,1,1,1,2,12,0]],")":[4,[3,4,8,8,8,4,3,0]],"[":[3,[7,1,1,1,1,1,7,0]],"]":[3,[7,4,4,4,4,4,7,0]],"<":[4,[8,4,2,1,2,4,8,0]],">":[4,[1,2,4,8,4,2,1,0]],"-":[5,[0,0,0,31,0,0,0,0]],"+":[5,[0,4,4,31,4,4,0,0]],"=":[5,[0,0,31,0,0,31,0,0]],"*":[5,[0,4,21,14,21,4,0,0]],"/":[5,[16,8,8,4,2,2,1,0]],"%":[5,[17,9,8,4,2,18,17,0]],"#":[5,[10,10,31,10,31,10,10,0]],"?":[5,[14,17,16,8,4,0,4,0]],"_":[5,[0,0,0,0,0,0,0,31]],"&":[5,[4,10,4,22,9,9,22,0]],"@":[6,[30,33,45,53,29,1,30,0]],"~":[6,[0,0,38,25,0,0,0,0]],"^":[5,[4,10,17,0,0,0,0,0]],"·":[1,[0,0,0,1,0,0,0,0]],"…":[5,[0,0,0,0,0,0,21,0]],"▾":[5,[0,0,31,14,4,0,0,0]],"▲":[5,[0,4,14,31,0,0,0,0]],"▼":[5,[0,31,14,4,0,0,0,0]],"→":[5,[0,8,31,8,0,0,0,0]],"×":[5,[0,17,10,4,10,17,0,0]],"»":[5,[0,5,10,20,10,5,0,0]],"≈":[5,[0,18,13,0,18,13,0,0]],"✓":[5,[0,16,8,5,2,0,0,0]]};
+const SPRITE_SRC = {"slot":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAJ0lEQVR42mMwNzf/TykGAQYQo7u7myI8atCoQaMGjRpEDYP+UwkAAEX7YcYkyPHvAAAAAElFTkSuQmCC","filter":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR4nGNgoBAwogvs2rrsPz4Nbt5RKHoY0TUrKqvhtfH+3VsohjBhUzR54kQwRmdjA0wMFAIWbIK5+flY2US7IPmVAoP9pk/ke+HOiUsM384dYiDbCwf9+BgY/HzI98LkIRULLMicW7dugTEpAMULOYUNGHkDHRCjhr4AALk3NIXvaGDHAAAAAElFTkSuQmCC","link_range_upgrade":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAtElEQVR4nGNgQAMCEQ3/0cWIkUMBUl37/hMjRhBMevP/PwjjU8OET/JObRyDxsnlDGQbQAxgwiXh5Wb3X01NmeHWrVtgNgM5IC8z9v+urcvwambEZbuXpxOK2Lbt+xi27TrESHsXeGGxnWxX5BHhAiYGCgEjuoCusd1//9BoMPvTwyMMPj6eDIcufwbzN65eynD5LKoXWLCZ+uDeXShLkmHRxgukuUBKVgWvn589vkNaVBICAA3pTSvda6pUAAAAAElFTkSuQmCC","unbound_link_card":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAArElEQVR4nGNgGGjAiC6gIWLzH5+GG2+OoOhhQddsoeLBoKKggdOAJXsY/iMbwoJN0Z5TG7BqfvHpAYYYCy6b0BVL8ClgVceCSzOyV+48uMFw4s4OrAYwYRME2QbSzDclmGFXlgOYjcsFTAx4wJprbxnunLiETwkDTi+AnO02jYHBDeoFbAGI0wAJPgWwn5H9DRIjKRYkcPiZoAEncIQ2LoASiOjJFBsgRg19AQB/eEBTeYL+lwAAAABJRU5ErkJggg==","iron_tier_upgrade":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAhUlEQVR4nGNgGNQgJCbjPwiTrfnFuy9gTLIhIUiaj1+4RZohIWiaYZgoQ0LQNMPEiTIkBIdmQoYwoSu8/+gZg6WBGiO6ODYxDANy8kpwKoQZAlJDVcCILkAopNcsmYGihwWboimTelD4oHABgd6ePgy1WA2AaYCBm7fv4nQRVgOw2UQzAACU2Yjmw/pgfQAAAABJRU5ErkJggg==","gold_tier_upgrade":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAiUlEQVR4nGNgGNQgxoHrPwiTrfnXi2lgTLIhMUiaXxzxwWsIEzbN81b0gNnv7myD0yAxgi6JQbMZJg5iE3IJAy7NhAxhQlcIcq6EzRZGdHFsYhguiCEitCmKWmyAEV2AkOlLDnxD0cOCTREsGmEAFp0lNfsw1GI1AKYBBu5cuYHTRVgNwGYTzQAA3O9zLHThmd8AAAAASUVORK5CYII=","diamond_tier_upgrade":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAiUlEQVR4nGNgGNSAy8DtPwiTrXnSm/9gTLIhXEia7Q69wWsIEzbNHXt2gtlrrr2F0yAxgi7hQrMZJg5iE3IJAy7NhAxhQlcIcu4hOxFGdHFsYhgu4CIitCmKWmyAEV2AkOnfLuxC0cOCTREsGmEAFp1n8qIw1GI1AKYBBu6cuITTRVgNwGYTzQAAC+dwrYj+8R8AAAAASUVORK5CYII=","netherite_tier_upgrade":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR4nGNgGNRATUXtPwiTrXnOjOlgjM8QJlyay0oKwex79+4zgNi4DGEipJmQIUz4NLd1dTGCMD5DmPBphsnhM4QJ3UnomtENoTjK1CiJWmyAEV2AkOm37txC0cOCTREsMGEAFp1r1m3AUIvVAJgGGHj06DFOF1HsBYoBAIGJWS2g1ksnAAAAAElFTkSuQmCC","ultimate_tier_upgrade":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAhUlEQVR4nGNgGNTAQSPhPwiTrfnXh/9gTLIhDkiab+z7QJohDmiaYZgoQxzQNMPEiTLEAYdmQoYwoSu8d+4jg4aTACO6ODYxDAPcLBJxKoQZAlJDVcCILkAopA/cWICihwWbol0n5qPwQeECAhlZBRhqsRoA0wADFw49wukirAZgs4lmAAA604XiPmudNQAAAABJRU5ErkJggg==","linking_tool":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR4nGNgGAVEgds3zvyHYS83u//IckzEGLBz+xYGVQ0TRhBGl2MipHnX1mUoNqIDFkKat2zZznDn7kOGKf0NYIO2bd9HjKMZwJrzMmP/S3Xtw+sCJkI2fzt3iMHu0Bu8hmC1GT20idacYNHyvyViDemaGRgYGCjSPHQBAHg+R3rhnxqSAAAAAElFTkSuQmCC","config_card":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAlElEQVR4nGNgGGjAiC7g5Wb3H5+GbbsOoehhQddckJ/BoKishtuEvKL/yIawYFOzc/sWrHpv3bqLIcaCLtAxdRNu2xkYGDgIGfD65TO8BsgKEzCgtymD4datWzi9cOfuQxQxJmwKVxnnMNScxKSxARZsgmFnpzCEmTMwMKDR2BzGNOAuYEEX2LJlO3arcACKk/LAAwAa/EN4YSubfgAAAABJRU5ErkJggg=="};
+const SPR = {};
+const MISSING = new Set();
+let redrawAll = function () {};
+for (const name of Object.keys(SPRITE_SRC)) {
+  const im = new Image();
+  im.onload = function () { redrawAll(); };
+  im.src = SPRITE_SRC[name];
+  SPR[name] = im;
+}
+
+/* ------------------------------------------------ colours, as Chrome.java has them */
+const PANEL = 0xC6C6C6, PANEL_LIGHT = 0xFFFFFF, PANEL_DARK = 0x555555, PANEL_EDGE = 0x000000;
+const TEXT = 0x404040, MUTED = 0x707070, BAD = 0xA02020, LABEL = 0xFFFFFF;
+const BUTTON_EDGE = 0xFF373737, ON = 0xFF4CA86B, OFF = 0xFF6B6B6B, DARK = 0xFF5A5A5A, STEPPER = 0xFF7A6A55;
+const ACCENT = 0xFF6FA8DC, SPREAD = 0xFF8B6FD4, WARN = 0xFFA05050, SELECTED_EDGE = 0xFFFFFFFF, HOVER = 0x40FFFFFF;
+const INK_DARK = 0xFF202020, INK_LIGHT = 0xFFF4F4F4, BOLT_RED = 0xFFE83030, DROP_BLUE = 0xFF6FC3FF;
+const REDSTONE_RED = 0xFFFF3B3B, TORCH_BROWN = 0xFF7A4A24, LABEL_INK = 0xFFF0E68C;
+const EDITOR_INK = 0xFFE0E0E0, EDITOR_BAD = 0xFFFF5050, SLOT_LIGHT = 0x80FFFFFF;
+const RS_COLOUR = [0xFF8B8B8B, 0xFFC03030, 0xFF50A050, 0xFF303030];
+const T_WHITE = 0xFFFFFF, T_GRAY = 0xAAAAAA, T_DARK = 0x555555, T_RED = 0xFF5555;
+
+/* DyeColor.getTextureDiffuseColor, by id */
+const DYES = [["White", 0xF9FFFE], ["Orange", 0xF9801D], ["Magenta", 0xC74EBD], ["Light Blue", 0x3AB3DA],
+  ["Yellow", 0xFED83D], ["Lime", 0x80C71F], ["Pink", 0xF38BAA], ["Gray", 0x474F52],
+  ["Light Gray", 0x9D9D97], ["Cyan", 0x169C9C], ["Purple", 0x8932B8], ["Blue", 0x3C44AA],
+  ["Brown", 0x835432], ["Green", 0x5E7C16], ["Red", 0xB02E26], ["Black", 0x1D1D21]];
+const ITEM = 0, FLUID = 1, ENERGY = 2, REDSTONE = 3;
+const KIND_NAMES = ["Items", "Fluids", "Energy", "Redstone"];
+const KIND_COUNT_UNIT = ["items", "mB", "FE", ""];
+const RS_NAMES = ["Ignored", "Needs a signal", "Needs no signal", "Off"];
+/* Distribution ordinals: EVEN_SPLIT, NEAREST_FIRST, ROUND_ROBIN, RANDOM */
+const SPREAD_SHORT = ["ES", "NF", "RR", "RN"];
+const SPREAD_NAMES = ["Even split", "Nearest first", "Round robin", "Random"];
+const SOURCE_SHORT = ["RS", "CP", "ST"];
+const SOURCE_NAMES = ["the signal the block gives off", "the block's comparator reading", "the block's stock, against Full"];
+const TIERS = ["None", "Iron", "Gold", "Diamond", "Netherite", "Ultimate"];
+const TIER_ITEMS = [null, "iron_tier_upgrade", "gold_tier_upgrade", "diamond_tier_upgrade", "netherite_tier_upgrade", "ultimate_tier_upgrade"];
+const ITEM_RATE = [8, 32, 128, 512, 2048, 8192];               /* items a second */
+const FLUID_RATE = [256, 1024, 4096, 16384, 65536, 262144];     /* mB a tick */
+const FE_RATE = [2048, 32768, 524288, 8388608, 134217728, 2147483647]; /* FE a tick */
+const ITEM_FLOOR = [10, 5, 5, 5, 5, 5];
+const OTHER_FLOOR = [10, 8, 5, 2, 1, 1];
+const INT_MAX = 2147483647;
+const MAX_ITEMS = 9999, MAX_MILLIBUCKETS = 999000; /* PortChannel's Keep ceilings */
+const KEEP = 0, AMOUNT = 1, PRIORITY = 2, DELAY = 3;
+
+/* ------------------------------------------------ drawing */
+function style(c) {
+  const u = c >>> 0;
+  const a = u > 0xFFFFFF ? u >>> 24 : 255;
+  const rgb = u & 0xFFFFFF;
+  if (a === 255) return "#" + rgb.toString(16).padStart(6, "0");
+  return "rgba(" + ((rgb >> 16) & 255) + "," + ((rgb >> 8) & 255) + "," + (rgb & 255) + "," + (a / 255).toFixed(3) + ")";
+}
+function dim(c) {
+  const r = (((c >> 16) & 255) >> 1) + 0x20, g = (((c >> 8) & 255) >> 1) + 0x20, b = ((c & 255) >> 1) + 0x20;
+  return (0xFF000000 + (r << 16) + (g << 8) + b) >>> 0;
+}
+function inkFor(c) {
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  return Math.floor((r * 299 + g * 587 + b * 114) / 1000) > 128 ? INK_DARK : INK_LIGHT;
+}
+function opaque(rgb) { return (0xFF000000 + (rgb & 0xFFFFFF)) >>> 0; }
+function width(s) {
+  let w = 0;
+  for (const ch of s) w += (FONT[ch] || FONT["?"])[0] + 1;
+  return w;
+}
+
+/* texts: every string drawn, with the box it was drawn for and the pixels its ink (shadow included) covered */
+function Gfx(ctx, left, top) { this.ctx = ctx; this.left = left; this.top = top; this.log = []; this.texts = []; }
+Gfx.prototype.fill = function (x0, y0, x1, y1, c) {
+  if (x1 <= x0 || y1 <= y0) return;
+  this.ctx.fillStyle = style(c);
+  this.ctx.fillRect(this.left + x0, this.top + y0, x1 - x0, y1 - y0);
+};
+Gfx.prototype.glyph = function (rows, x, y, c) {
+  for (let r = 0; r < rows.length; r++) {
+    for (let i = 0; i < rows[r].length; i++) if (rows[r][i] === "#") this.fill(x + i, y + r, x + i + 1, y + r + 1, c);
+  }
+};
+Gfx.prototype.raw = function (s, x, y, c) {
+  let ink = null;
+  for (const ch of s) {
+    let f = FONT[ch];
+    if (!f) { MISSING.add(ch); f = FONT["?"]; }
+    const w = f[0], rows = f[1];
+    for (let r = 0; r < 8; r++) {
+      const bits = rows[r];
+      let i = 0;
+      while (i < w) {
+        if ((bits >> i) & 1) {
+          let j = i;
+          while (j < w && ((bits >> j) & 1)) j++;
+          this.fill(x + i, y + r, x + j, y + r + 1, c);
+          ink = inkUnion(ink, { x0: x + i, y0: y + r, x1: x + j, y1: y + r + 1 });
+          i = j;
+        } else i++;
+      }
+    }
+    x += w + 1;
+  }
+  return ink;
+};
+function inkUnion(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+}
+/* box: the box the string belongs to ({name, x, y, w, h}, framed when an edge is drawn round it) */
+Gfx.prototype.text = function (s, x, y, c, shadow, box) {
+  let ink = null;
+  if (shadow) ink = this.raw(s, x + 1, y + 1, (c & 0xFCFCFC) >> 2);
+  ink = inkUnion(ink, this.raw(s, x, y, c));
+  this.texts.push({ s: s, box: box || null, ink: ink });
+  return width(s);
+};
+/* Every string drawn in a box is logged with the room the box gives it. */
+Gfx.prototype.fit = function (box, s, room) { this.log.push({ box: box, s: s, w: width(s), room: room }); };
+Gfx.prototype.sprite = function (name, x, y, alpha) {
+  const im = SPR[name];
+  if (!im || !im.complete) return;
+  this.ctx.globalAlpha = alpha == null ? 1 : alpha;
+  this.ctx.drawImage(im, this.left + x, this.top + y);
+  this.ctx.globalAlpha = 1;
+};
+
+function panel(g, x, y, w, h) {
+  g.fill(x, y, x + w, y + h, PANEL_EDGE);
+  g.fill(x + 1, y + 1, x + w - 1, y + h - 1, PANEL);
+  g.fill(x + 1, y + 1, x + w - 2, y + 2, PANEL_LIGHT);
+  g.fill(x + 1, y + 1, x + 2, y + h - 2, PANEL_LIGHT);
+  g.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, PANEL_DARK);
+  g.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, PANEL_DARK);
+}
+function cbox(g, b, edge, fill, hov) {
+  b.framed = true;
+  g.fill(b.x, b.y, b.x + b.w, b.y + b.h, edge);
+  g.fill(b.x + 1, b.y + 1, b.x + b.w - 1, b.y + b.h - 1, fill);
+  if (hov) g.fill(b.x + 1, b.y + 1, b.x + b.w - 1, b.y + b.h - 1, HOVER);
+}
+function centred(g, b, s, c, shadow) {
+  g.fit(b.name, s, b.w - 3);
+  g.text(s, b.x + Math.trunc((b.w - width(s)) / 2), b.y + Math.trunc((b.h - 8) / 2) + 1, c, shadow, b);
+}
+function button(g, b, fill, s, hov) { cbox(g, b, BUTTON_EDGE, fill, hov); centred(g, b, s, LABEL, true); }
+function textAt(g, b, s, c, shadow, dx, dy) {
+  g.fit(b.name, s, b.w - (dx || 0));
+  g.text(s, b.x + (dx || 0), b.y + (dy || 0), c, shadow, b);
+}
+/* the widest string that keeps its ink inside box b when drawn dx in from its left edge */
+function roomIn(b, dx, shadow) { return b.w - dx - (b.framed ? 1 : 0) + 1 - (shadow ? 1 : 0); }
+/* the repo's rule for a line that does not fit: cut it with an ellipsis; the box stays as it is */
+function cutToWidth(s, room) {
+  if (width(s) <= room) return s;
+  while (s.length && width(s + "…") > room) s = s.slice(0, -1);
+  return s + "…";
+}
+/* an editor shows the end of what is typed, the way vanilla's EditBox scrolls */
+function tailToWidth(s, room) { while (s.length > 1 && width(s) > room) s = s.slice(1); return s; }
+function triUp(g, x, y, c) { g.fill(x + 2, y, x + 3, y + 1, c); g.fill(x + 1, y + 1, x + 4, y + 2, c); g.fill(x, y + 2, x + 5, y + 3, c); }
+function triDown(g, x, y, c) { g.fill(x, y, x + 5, y + 1, c); g.fill(x + 1, y + 1, x + 4, y + 2, c); g.fill(x + 2, y + 2, x + 3, y + 3, c); }
+
+/* LinkPortScreen's glyphs, as the code has them */
+const GLYPHS = [
+  [".#####.", "#.....#", "#######", "#..#..#", "#.....#", "#.....#", ".#####."],
+  ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."],
+  ["....##.", "...##..", "..##...", ".#####.", "...##..", "..##...", ".##...."],
+  ["..###..", "..###..", "..###..", ".......", ".......", ".......", "......."]];
+const STICK = [".......", ".......", ".......", "...#...", "...#...", "...#...", "...#..."];
+const MINI = [
+  [".###.", "#...#", "#####", "#.#.#", ".###."],
+  ["..#..", ".###.", "#####", "#####", ".###."],
+  ["..##.", ".##..", ".###.", "..#..", ".#..."],
+  [".###.", ".###.", ".....", ".....", "....."]];
+const MINI_STICK = [".....", ".....", "..#..", "..#..", "..#.."];
+const MINI_X = [2, 8, 2, 8], MINI_Y = [2, 2, 8, 8];
+const EXPORT_GLYPH = ["...#...", "..###..", ".#.#.#.", "...#...", "...#...", "#.....#", "#######"];
+const IMPORT_GLYPH = ["...#...", "...#...", "...#...", ".#.#.#.", "..###..", "#..#..#", "#######"];
+/* New for the proposal */
+const PAUSE_GLYPH = [".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##."];
+const PLAY_GLYPH = [".#.....", ".##....", ".###...", ".####..", ".###...", ".##....", ".#....."];
+const RESET_GLYPH = ["..###.#", ".#...##", "#...###", "#......", "#.....#", ".#...#.", "..###.."];
+const GUIDE_GLYPH = ["..###..", ".#...#.", ".....#.", "....#..", "...#...", ".......", "...#..."];
+const CHECK_GLYPH = ["....#", "...#.", "#.#..", ".#..."];
+const PENCIL_GLYPH = ["...##", "..#.#", ".#.#.", "#.#..", "##..."];
+const RS_ICONS = [
+  [".....", ".....", "#####", ".....", "....."],
+  [".###.", "#####", "#####", "#####", ".###."],
+  [".###.", "#...#", "#...#", "#...#", ".###."],
+  ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"]];
+const FORK_GLYPH = ["...#...", "...#...", "...#...", "..#.#..", ".#...#.", "#.....#", "......."];
+
+function kindInk(kind, itemInk) { return [itemInk, DROP_BLUE, BOLT_RED, REDSTONE_RED][kind]; }
+function kindGlyph(g, kind, mini, x, y, itemInk) {
+  if (kind === REDSTONE) g.glyph(mini ? MINI_STICK : STICK, x, y, TORCH_BROWN);
+  g.glyph((mini ? MINI : GLYPHS)[kind], x, y, kindInk(kind, itemInk));
+}
+
+/* ------------------------------------------------ the pad, as data */
+function blankLink() { return { in: false, out: false, push: false, rs: 0, keep: 0, amt: 0, prio: 0, delay: 0, src: 0, filter: false }; }
+function samplePad() {
+  const links = [], spread = [];
+  for (let c = 0; c < 16; c++) { links.push([blankLink(), blankLink(), blankLink(), blankLink()]); spread.push([1, 1, 1, 1]); }
+  const carry = new Array(16).fill(0), names = new Array(16).fill("");
+  carry[0] = 1 | 2; names[0] = "Ore line"; links[0][ITEM].in = true; links[0][ITEM].filter = true;
+  carry[1] = 4; names[1] = "Power"; links[1][ENERGY].in = true;
+  carry[2] = 1;
+  carry[4] = 1; names[4] = "Ingots"; links[4][ITEM].out = true; links[4][ITEM].keep = 0;
+  carry[9] = 2; links[9][FLUID].in = true;
+  carry[14] = 8; names[14] = "Alarm"; links[14][REDSTONE].out = true; links[14][REDSTONE].src = 1;
+  return {
+    label: "Smelter", tier: 0, paused: false, channel: 0, kind: ITEM,
+    net: { name: "Base", colour: 0x3C8DBC, pads: 12, injectors: 1, reach: true, linked: true, range: 16 },
+    carry: carry, names: names, links: links, spread: spread,
+    hotbar: ["linking_tool", "filter", "gold_tier_upgrade", "config_card"],
+    edit: null, armed: 0, mouse: null, status: ""
+  };
+}
+function link(st) { return st.links[st.channel][st.kind]; }
+function carries(st, c, k) { return (st.carry[c] >> k & 1) === 1; }
+function participates(l) { return l.in || l.out || l.push; }
+function floorOf(st, k) { return k === ITEM ? ITEM_FLOOR[st.tier] : OTHER_FLOOR[st.tier]; }
+function delayOf(st, l, k) { return l.delay > 0 ? l.delay : floorOf(st, k); }
+function ceilingOf(st, l, k) {
+  const d = delayOf(st, l, k);
+  if (k === ITEM) return Math.floor(ITEM_RATE[st.tier] * d / 20);
+  return Math.min(INT_MAX, (k === FLUID ? FLUID_RATE : FE_RATE)[st.tier] * d);
+}
+function amountOf(st, l, k) { return l.amt > 0 ? Math.min(l.amt, ceilingOf(st, l, k)) : ceilingOf(st, l, k); }
+function unitFor(k) { return k === FLUID || k === ENERGY ? 1000 : 1; }
+function fieldApplies(field, k) {
+  if (k === REDSTONE) return field === KEEP;
+  if (k === ENERGY) return field !== KEEP;
+  return true;
+}
+function fieldIsAuto(l, field) { return (field === AMOUNT && l.amt === 0) || (field === DELAY && l.delay === 0); }
+function fieldValue(st, l, k, field) {
+  if (field === KEEP) return l.keep;
+  if (field === PRIORITY) return l.prio;
+  if (field === DELAY) return delayOf(st, l, k);
+  return amountOf(st, l, k);
+}
+function setField(st, l, k, field, v) {
+  if (field === PRIORITY) { l.prio = Math.max(-64, Math.min(64, v)); return; }
+  if (field === KEEP) { l.keep = Math.max(0, Math.min(k === FLUID ? MAX_MILLIBUCKETS : MAX_ITEMS, v)); return; }
+  if (field === DELAY) {
+    const f = floorOf(st, k);
+    v = Math.max(f, Math.min(1200, v));
+    l.delay = v <= f ? 0 : v;
+    return;
+  }
+  const ceil = ceilingOf(st, l, k);
+  v = Math.max(unitFor(k), Math.min(ceil, v));
+  l.amt = v >= ceil ? 0 : v;
+}
+function stepField(st, field, sign, button, mods) {
+  const l = link(st), k = st.kind;
+  if (!fieldApplies(field, k)) return;
+  const step = mods.ctrl ? 64 : (mods.shift || button === 2) ? 8 : 1;
+  const unit = field === AMOUNT || (field === KEEP && k === FLUID) ? unitFor(k) : 1;
+  setField(st, l, k, field, fieldValue(st, l, k, field) + sign * step * unit);
+}
+
+/* ------------------------------------------------ numbers as text */
+function groups(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function compact(v) { return compactFrom(v, 10000); }
+function compactFrom(v, from) {
+  if (v < from) return String(v);
+  const units = [[1e9, "G"], [1e6, "M"], [1e3, "k"]];
+  for (const u of units) {
+    if (v >= u[0]) {
+      const x = v / u[0];
+      return (x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10)) + u[1];
+    }
+  }
+  return String(v);
+}
+function bucketsShort(mB) {
+  if (mB < 10) return mB + "mB";
+  const b = mB / 1000;
+  if (Math.round(b) >= 1000) return compactFrom(Math.round(b), 1000) + "B";
+  if (b >= 100) return Math.round(b) + "B";
+  return String(b >= 10 ? Math.round(b * 10) / 10 : Math.round(b * 100) / 100) + "B";
+}
+/* Chrome.amountText, for the window as it is today */
+function scaled(v, unit, suffix) { return v % unit === 0 ? (v / unit) + suffix : (v / unit).toFixed(1) + suffix; }
+function amountTextToday(v, k) {
+  if (k === FLUID) return scaled(v, 1000, "B");
+  if (k === ENERGY) return v >= 1000000 ? scaled(v, 1000000, "M") : v >= 1000 ? scaled(v, 1000, "k") : String(v);
+  return String(v);
+}
+function amountTextNew(v, k) {
+  if (k === FLUID) return bucketsShort(v);
+  return compact(v);
+}
+function rateNumber(x) {
+  if (x >= 1e6) return compact(Math.round(x));
+  const r = Math.round(x * 10) / 10;
+  return Number.isInteger(r) ? groups(r) : groups(Math.floor(r)) + "." + String(Math.round(r * 10) % 10);
+}
+
+/* ------------------------------------------------ tooltips (TooltipRenderUtil, DefaultTooltipPositioner) */
+function lerpArgb(a, b, t) {
+  const ch = function (s) { return Math.round(((a >>> s) & 255) * (1 - t) + ((b >>> s) & 255) * t); };
+  return ((ch(24) * 16777216) + (ch(16) << 16) + (ch(8) << 8) + ch(0)) >>> 0;
+}
+function drawTooltip(ctx, lines, mx, my, sw, sh) {
+  const g = new Gfx(ctx, 0, 0);
+  let w = 0;
+  for (const line of lines) w = Math.max(w, width(line[0]));
+  const h = lines.length === 1 ? 8 : 10 * lines.length;
+  let x = mx + 12, y = my - 12;
+  if (x + w > sw) x = Math.max(x - 24 - w, 4);
+  if (y + h + 3 > sh) y = sh - h - 3;
+  const BG = 0xF0100010, TOP = 0x505000FF, BOTTOM = 0x5028007F;
+  const i = x - 3, j = y - 3, k = w + 6, l = h + 6;
+  g.fill(i, j - 1, i + k, j, BG);
+  g.fill(i, j + l, i + k, j + l + 1, BG);
+  g.fill(i, j, i + k, j + l, BG);
+  g.fill(i - 1, j, i, j + l, BG);
+  g.fill(i + k, j, i + k + 1, j + l, BG);
+  const span = l - 2;
+  for (let r = 0; r < span; r++) {
+    const c = lerpArgb(TOP, BOTTOM, span > 1 ? r / (span - 1) : 0);
+    g.fill(i, j + 1 + r, i + 1, j + 2 + r, c);
+    g.fill(i + k - 1, j + 1 + r, i + k, j + 2 + r, c);
+  }
+  g.fill(i, j, i + k, j + 1, TOP);
+  g.fill(i, j + l - 1, i + k, j + l, BOTTOM);
+  const box = { name: "tooltip", x: i, y: j, w: k, h: l, framed: true };
+  let ty = y;
+  lines.forEach(function (line, n) {
+    g.text(line[0], x, ty, line[1] == null ? T_WHITE : line[1], true, box);
+    ty += 10 + (n === 0 ? 2 : 0);
+  });
+  /* the background reaches one pixel past the frame on every side */
+  return { texts: g.texts, area: { x: i - 1, y: j - 1, w: k + 2, h: l + 2 } };
+}
+function hint(s) { return [s, T_DARK]; }
+function gray(s) { return [s, T_GRAY]; }
+
+/* ------------------------------------------------ slots, shared */
+function slotEl(name, x, y, content, alpha, tip) {
+  return {
+    name: name, x: x - 1, y: y - 1, w: 18, h: 18, tip: tip,
+    draw: function (g, hov) {
+      g.sprite("slot", x - 1, y - 1);
+      if (content) g.sprite(content, x, y, alpha);
+      if (hov) g.fill(x, y, x + 16, y + 16, SLOT_LIGHT);
+    }
+  };
+}
+function inventoryEls(st, height) {
+  const els = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) els.push(slotEl("inventory " + (r * 9 + c), 8 + c * 18, height - 82 + r * 18, null));
+  for (let c = 0; c < 9; c++) {
+    const item = st.hotbar[c] || null;
+    els.push(slotEl("hotbar " + c, 8 + c * 18, height - 24, item, 1, item ? function () { return [[ITEM_NAMES[item]]]; } : null));
+  }
+  return els;
+}
+const ITEM_NAMES = { linking_tool: "Linking Tool", filter: "Filter", gold_tier_upgrade: "Gold Tier Upgrade", config_card: "Config Card" };
+function onOff(b) { return b ? "on" : "off"; }
+function rolesOf(st, c, k) {
+  const l = st.links[c][k];
+  const sends = l.out || l.push;
+  return l.in && sends ? "Sends and receives" : sends ? "Sends" : l.in ? "Receives" : "";
+}
+
+/* ================================================= TODAY: LinkPortMenu + LinkPortScreen, HEIGHT 236 */
+const TODAY = { w: 176, h: 236, left: 8, top: 17 };
+TODAY.background = function (g) { panel(g, 0, 0, 176, 236); };
+TODAY.layout = function (st) {
+  const els = [];
+  const l = link(st), k = st.kind, linked = st.net.linked;
+  const netFill = linked ? opaque(st.net.colour) : ACCENT;
+  /* slots: upgrades, the filter for this kind, the player's */
+  els.push(slotEl("range slot", 135, 5, "link_range_upgrade", 0.3));
+  els.push(slotEl("card slot", 153, 5, "unbound_link_card", 0.3));
+  els.push(slotEl("tier slot", 117, 5, TIER_ITEMS[st.tier] || "iron_tier_upgrade", st.tier ? 1 : 0.3,
+    function () { return [["Tier: " + TIERS[st.tier]], hint("Drop a tier upgrade here, or crouch-use one on the block")]; }));
+  if (k !== ENERGY) {
+    els.push(slotEl("filter slot", 148, 82, "filter", l.filter ? 1 : 0.3, function () {
+      if (l.filter) return [["Filter"]];
+      return k === REDSTONE
+        ? [["Stock filter for this channel"], hint("The stock source counts what it lets through · Drop a Filter item here")]
+        : [["Filter for this kind on this channel"], hint("Drop a Filter item here")];
+    }));
+  }
+  inventoryEls(st, 236).forEach(function (e) { els.push(e); });
+  /* palette: 8 x 2 cells of 20 x 14 */
+  for (let c = 0; c < 16; c++) {
+    const b = { name: "channel " + c, x: 8 + (c % 8) * 20, y: 24 + Math.floor(c / 8) * 14, w: 20, h: 14 };
+    b.draw = function (g, hov) {
+      const kinds = st.carry[c];
+      const colour = kinds === 0 ? dim(opaque(DYES[c][1])) : opaque(DYES[c][1]);
+      cbox(g, b, c === st.channel ? SELECTED_EDGE : BUTTON_EDGE, colour, hov);
+      const ink = inkFor(colour);
+      for (let kk = 0; kk < 4; kk++) if (kinds >> kk & 1) kindGlyph(g, kk, true, b.x + MINI_X[kk], b.y + MINI_Y[kk], ink);
+      let sends = false, receives = false;
+      for (let kk = 0; kk < 4; kk++) { const x = st.links[c][kk]; sends = sends || x.out || x.push; receives = receives || x.in; }
+      if (sends) triUp(g, b.x + 14, b.y + 2, ink);
+      if (receives) triDown(g, b.x + 14, b.y + 8, ink);
+    };
+    b.tip = function () {
+      const names = [];
+      for (let kk = 0; kk < 4; kk++) if (st.carry[c] >> kk & 1) names.push(KIND_NAMES[kk]);
+      const lines = [[DYES[c][0] + " channel: " + (names.length ? names.join(", ") : "Nothing")]];
+      for (let kk = 0; kk < 4; kk++) if (participates(st.links[c][kk])) lines.push(gray(KIND_NAMES[kk] + ": " + rolesOf(st, c, kk)));
+      lines.push(hint("Click: show this channel"));
+      return lines;
+    };
+    b.click = function () { st.channel = c; };
+    els.push(b);
+  }
+  /* the channel band */
+  const swatch = { name: "swatch", x: 10, y: 54, w: 8, h: 8 };
+  swatch.draw = function (g) { cbox(g, swatch, BUTTON_EDGE, opaque(DYES[st.channel][1]), false); };
+  els.push(swatch);
+  const band = { name: "channel name", x: 22, y: 54, w: 146, h: 9 };
+  band.draw = function (g) { textAt(g, band, DYES[st.channel][0] + " · " + KIND_NAMES[k], st.carry[st.channel] === 0 ? MUTED : TEXT, false); };
+  els.push(band);
+  /* kind tabs */
+  for (let kk = 0; kk < 4; kk++) {
+    const b = { name: "tab " + KIND_NAMES[kk], x: 8 + kk * 40, y: 66, w: 38, h: 13 };
+    b.draw = function (g, hov) {
+      const fill = carries(st, st.channel, kk) ? netFill : DARK;
+      cbox(g, b, kk === k ? SELECTED_EDGE : BUTTON_EDGE, fill, hov);
+      kindGlyph(g, kk, false, b.x + Math.trunc((38 - 7) / 2), b.y + 3, inkFor(fill));
+    };
+    b.tip = function () { return [[KIND_NAMES[kk] + (carries(st, st.channel, kk) ? ": carried on this channel" : ": not carried on this channel")], hint("Click: this kind's settings")]; };
+    b.click = function () { st.kind = kk; };
+    els.push(b);
+  }
+  /* the switch row */
+  const carried = carries(st, st.channel, k);
+  const carry = { name: "carry button", x: 8, y: 82, w: 28, h: 12 };
+  carry.draw = function (g, hov) {
+    const fill = carried ? netFill : DARK;
+    cbox(g, carry, BUTTON_EDGE, fill, hov);
+    centred(g, carry, carried ? "ON" : "OFF", inkFor(fill), false);
+  };
+  carry.tip = function () { return [[KIND_NAMES[k] + (carried ? ": carried on this channel" : ": not carried on this channel")], hint("Click: carry it, for the whole network · Again: stop")]; };
+  carry.click = function () { st.carry[st.channel] ^= 1 << k; };
+  els.push(carry);
+  const idle = carried ? OFF : DARK;
+  const ins = { name: "insert button", x: 40, y: 82, w: 18, h: 12 };
+  ins.draw = function (g, hov) { button(g, ins, l.in ? ON : idle, "IN", hov); };
+  ins.tip = function () { return [["Receives: " + onOff(l.in)], hint("Click: toggle · This kind, this channel")]; };
+  ins.click = function () { l.in = !l.in; };
+  els.push(ins);
+  const ext = { name: "extract button", x: 60, y: 82, w: 18, h: 12 };
+  ext.draw = function (g, hov) { button(g, ext, l.out ? ON : idle, "EX", hov); };
+  ext.tip = function () { return [["Sends: " + onOff(l.out)], hint("Click: toggle · This kind, this channel")]; };
+  ext.click = function () { l.out = !l.out; };
+  els.push(ext);
+  if (k === REDSTONE) {
+    const src = { name: "source button", x: 80, y: 82, w: 18, h: 12 };
+    src.draw = function (g, hov) { button(g, src, STEPPER, SOURCE_SHORT[l.src], hov); };
+    src.tip = function () { return [["Reads: " + SOURCE_NAMES[l.src]], hint("Left: next · Right: previous · Signal, comparator, stock")]; };
+    src.click = function (btn) { l.src = (l.src + (btn === 2 ? 2 : 1)) % 3; };
+    els.push(src);
+  } else {
+    const push = { name: "push button", x: 80, y: 82, w: 18, h: 12 };
+    push.draw = function (g, hov) { button(g, push, l.push ? ON : idle, "PU", hov); };
+    push.tip = function () { return [["Passes on what is pushed in: " + onOff(l.push)], hint("Click: toggle · No FE, no Amount, no Delay")]; };
+    push.click = function () { l.push = !l.push; };
+    els.push(push);
+    const spread = { name: "spread button", x: 102, y: 82, w: 24, h: 12 };
+    spread.draw = function (g, hov) { button(g, spread, linked ? SPREAD : OFF, SPREAD_SHORT[st.spread[st.channel][k]], hov); };
+    spread.tip = function () {
+      if (!linked) return [["Spread is the network's: join one first"]];
+      return [["Spread: " + SPREAD_NAMES[st.spread[st.channel][k]]], hint("Click: next · Nearest, round robin, random, even split")];
+    };
+    spread.click = function () { st.spread[st.channel][k] = (st.spread[st.channel][k] + 1) % 4; };
+    els.push(spread);
+  }
+  const rs = { name: "redstone button", x: 130, y: 82, w: 14, h: 12 };
+  rs.draw = function (g, hov) { button(g, rs, RS_COLOUR[l.rs], "R", hov); };
+  rs.tip = function () { return [["Redstone: " + RS_NAMES[l.rs]], hint("Left: next · Right: previous")]; };
+  rs.click = function (btn) { l.rs = (l.rs + (btn === 2 ? 3 : 1)) % 4; };
+  els.push(rs);
+  /* the four numbers */
+  const CAP_X = [8, 74], CAP_W = [26, 22], VAL_X = [34, 96], VAL_W = [26, 30], ARR_X = [61, 127];
+  const CAPS = ["Keep", "Amt", "Prio", "Delay"];
+  for (let f = 0; f < 4; f++) {
+    const col = f % 2, y = 97 + Math.floor(f / 2) * 15;
+    const on = fieldApplies(f, k);
+    const headline = function () {
+      if (!on) return [[k === REDSTONE ? "A level has no such number" : "Energy has no count"]];
+      const v = fieldValue(st, l, k, f);
+      const t = fieldTextToday(st, l, k, f);
+      const auto = fieldIsAuto(l, f);
+      const head = f === PRIORITY ? "Priority " + v
+        : f === KEEP ? (k === REDSTONE ? (v > 0 ? "Full at " + t : "Full at: any stock at all") : (v > 0 ? "Keep " + t : "Keep: off"))
+          : f === DELAY ? "Delay: " + v + " ticks (" + (v / 20).toFixed(2) + "s)" + (auto ? ", the tier's floor" : "")
+            : "Amount: " + t + " per send" + (auto ? ", the tier's limit" : "");
+      const why = f === PRIORITY ? "Higher goes first"
+        : f === KEEP ? (k === REDSTONE ? "Stock source: 15 at this many, 1 at the first" : "Receiver stops at this many, sender leaves this many")
+          : f === DELAY ? "Ticks between this pad's sends · A tier upgrade in the pad lowers the floor"
+            : "Most this pad moves in one send, sending or receiving · Rate = Amount / Delay";
+      return [[head], hint(why)];
+    };
+    const cap = { name: "field " + f + " caption", x: CAP_X[col], y: y + 3, w: CAP_W[col], h: 9 };
+    cap.draw = function (g) { textAt(g, cap, f === KEEP && k === REDSTONE ? "Full" : CAPS[f], MUTED, false); };
+    cap.tip = function () { const h = headline(); return on ? h.concat([hint("Click: type it · 400k, 1.5M, 2B, 64*3 · Enter sets, Esc leaves")]) : h; };
+    els.push(cap);
+    const val = { name: "field " + f + " value", x: VAL_X[col], y: y, w: VAL_W[col], h: 13 };
+    val.draw = function (g, hov) {
+      const s = on ? fieldTextToday(st, l, k, f) : "-";
+      if (on && hov) g.fill(val.x, val.y, val.x + val.w, val.y + val.h, HOVER);
+      g.fit(val.name, s, val.w - 1);
+      g.text(s, val.x + val.w - 1 - width(s), val.y + 3, on && !fieldIsAuto(l, f) ? TEXT : MUTED, false, val);
+    };
+    val.tip = cap.tip;
+    els.push(val);
+    const stepTip = function () { const h = headline(); return on ? h.concat([hint("Left: 1 · Shift or right: 8 · Ctrl: 64")]) : h; };
+    const up = { name: "field " + f + " up", x: ARR_X[col], y: y, w: 7, h: 6 };
+    up.draw = function (g, hov) { if (on && hov) g.fill(up.x, up.y, up.x + 7, up.y + 6, HOVER); triUp(g, up.x + 1, up.y + 1, opaque(on ? TEXT : MUTED)); };
+    up.tip = stepTip;
+    up.click = function (btn, mods) { stepField(st, f, 1, btn, mods); };
+    els.push(up);
+    const down = { name: "field " + f + " down", x: ARR_X[col], y: y + 7, w: 7, h: 6 };
+    down.draw = function (g, hov) { if (on && hov) g.fill(down.x, down.y, down.x + 7, down.y + 6, HOVER); triDown(g, down.x + 1, down.y + 2, opaque(on ? TEXT : MUTED)); };
+    down.tip = stepTip;
+    down.click = function (btn, mods) { stepField(st, f, -1, btn, mods); };
+    els.push(down);
+  }
+  /* the network line */
+  const net = { name: "network button", x: 8, y: 128, w: 160, h: 12 };
+  const netText = function () {
+    if (!linked) return "No network";
+    return st.net.name + " · " + st.net.pads + " pads · " + st.net.injectors + " injectors" + (st.net.reach ? "" : " · out of reach");
+  };
+  net.draw = function (g, hov) {
+    cbox(g, net, linked ? BUTTON_EDGE : WARN, !linked ? opaque(PANEL) : st.net.reach ? opaque(st.net.colour) : WARN, hov);
+    let s = netText();
+    while (width(s) > net.w - 6) s = s.slice(0, -1);
+    g.text(s, net.x + 3, net.y + 2, linked ? LABEL : BAD, linked, net);
+  };
+  net.tip = function () {
+    if (!linked) return [["No network", T_RED], hint("Set it up now, join later · Left: pick a network")];
+    return [[netText()], gray("Reach: " + st.net.range + " blocks from the centre"), hint("Left: pick a network · Right: leave it")];
+  };
+  els.push(net);
+  /* the label box */
+  const lab = { name: "label box", x: 8, y: 4, w: 106, h: 12 };
+  lab.draw = function (g, hov) {
+    cbox(g, lab, BUTTON_EDGE, DARK, hov);
+    if (st.label) textAt(g, lab, st.label, LABEL_INK, false, 3, 2); else textAt(g, lab, "Label…", MUTED, false, 3, 2);
+    g.text("▾", lab.x + lab.w - 8, lab.y + 2, MUTED, false, lab);
+  };
+  lab.tip = function () { return [[st.label || "Label"], hint("Click: type one, or pick one the network knows · Same label, same settings")]; };
+  els.push(lab);
+  /* the bay */
+  els.push(bayTab("export tab", 6, EXPORT_GLYPH, function () { return [["Export"], hint("Click: this pad's setup as text, to the clipboard")]; }));
+  els.push(bayTab("import tab", 30, IMPORT_GLYPH, function () { return [["Import"], hint("Click: apply the setup on the clipboard to this pad")]; }));
+  /* labels, drawn after the slots */
+  const inv = { name: "inventory label", x: 8, y: 236 - 94, w: 60, h: 9, box: false };
+  inv.draw = function (g) { g.text("Inventory", 8, 236 - 94, TEXT, false, inv); };
+  els.push(inv);
+  return els;
+};
+function fieldTextToday(st, l, k, f) {
+  const v = fieldValue(st, l, k, f);
+  if (f === PRIORITY) return String(v);
+  if (f === DELAY) return v + "t";
+  return amountTextToday(v, k);
+}
+function bayTab(name, y, glyph, tip, click, fillOf) {
+  const b = { name: name, x: 176, y: y, w: 24, h: 22, tip: tip, click: click, bay: true };
+  b.draw = function (g, hov) {
+    panel(g, b.x - 4, b.y, b.w + 4, b.h);
+    const fill = fillOf ? fillOf() : 0;
+    if (fill) g.fill(b.x - 2, b.y + 2, b.x + b.w - 2, b.y + b.h - 2, fill);
+    g.glyph(glyph, b.x + Math.trunc((b.w - 7) / 2), b.y + Math.trunc((b.h - 7) / 2), fill ? inkFor(fill) : INK_DARK);
+    if (hov) g.fill(b.x - 2, b.y + 2, b.x + b.w - 2, b.y + b.h - 2, HOVER);
+  };
+  return b;
+}
+
+/* ================================================= PROPOSED, HEIGHT 240 */
+const NEW_H = 240;
+const PROPOSED = { w: 176, h: NEW_H, left: 8, top: 15 };
+PROPOSED.background = function (g) {
+  panel(g, 0, 0, 176, NEW_H);
+  /* the link panel the open tab joins */
+  g.fill(8, 65, 168, 141, BUTTON_EDGE);
+  g.fill(9, 66, 167, 140, opaque(PANEL));
+};
+const F_COL_X = [12, 88], F_CAP_W = [24, 27], F_VAL_W = [32, 32];
+function fieldBoxes(f) {
+  const col = f % 2, y = 98 + Math.floor(f / 2) * 14, x = F_COL_X[col];
+  const cap = { name: "field " + f + " caption", x: x, y: y + 2, w: F_CAP_W[col], h: 9 };
+  const minus = { name: "field " + f + " minus", x: x + F_CAP_W[col], y: y, w: 9, h: 12 };
+  const val = { name: "field " + f + " value", x: minus.x + 9, y: y, w: F_VAL_W[col], h: 12, framed: true };
+  const plus = { name: "field " + f + " plus", x: val.x + val.w, y: y, w: 9, h: 12 };
+  return { cap: cap, minus: minus, val: val, plus: plus };
+}
+function channelName(st, c) { return st.names[c] || DYES[c][0]; }
+function roleMark(l) { const s = l.out || l.push; return l.in && s ? " ▼▲" : s ? " ▲" : l.in ? " ▼" : ""; }
+function fieldTextNew(st, l, k, f) {
+  const v = fieldValue(st, l, k, f);
+  if (f === PRIORITY) return String(v);
+  if (f === DELAY) return v + "t";
+  if (f === KEEP && v === 0) return "off";
+  return amountTextNew(v, k);
+}
+function rateText(st) {
+  const l = link(st), k = st.kind;
+  if (!st.net.linked && !participates(l)) return "Not on it";
+  if (!carries(st, st.channel, k) && st.net.linked) return "Not carried on this channel";
+  if (!participates(l)) return "Not on it";
+  if (st.paused) return "Paused: moves nothing";
+  if (k === REDSTONE) return l.out ? "Sends " + ["the block's signal", "the comparator level", "the stock level"][l.src] : "Gives off the channel's level";
+  if (l.push && !l.in && !l.out) return "Passes on what is pushed in";
+  const a = amountOf(st, l, k), d = delayOf(st, l, k);
+  if (k === ITEM) return "= " + rateNumber(a * 20 / d) + " items/s (" + compact(a) + "/" + d + "t)";
+  if (k === FLUID) return "= " + rateNumber(a / d) + " mB/t (" + bucketsShort(a) + "/" + d + "t)";
+  return "= " + rateNumber(a / d) + " FE/t (" + compact(a) + "/" + d + "t)";
+}
+function headlineNew(st, l, k, f) {
+  const v = fieldValue(st, l, k, f), t = fieldTextNew(st, l, k, f), auto = fieldIsAuto(l, f);
+  if (f === PRIORITY) return "Priority " + v + ": higher goes first";
+  if (f === KEEP && k === REDSTONE) return v > 0 ? "Full at " + t + ": 15 there, 1 at the first" : "Full at: any stock at all";
+  if (f === KEEP) return v === 0 ? "Keep: off" : (l.out && !l.in ? "Keep " + t + ": leaves " + t + " behind" : "Keep " + t + ": stops at " + t);
+  if (f === DELAY) return "Delay: " + v + " ticks (" + (v / 20).toFixed(2) + "s)" + (auto ? ", the tier's floor" : "");
+  return "Amount: " + t + " a send" + (auto ? ", the tier's limit" : "");
+}
+
+PROPOSED.layout = function (st) {
+  const els = [];
+  const l = link(st), k = st.kind, linked = st.net.linked;
+  const carriedHere = carries(st, st.channel, k);
+  /* header: the label and the three upgrade slots, as today */
+  const lab = { name: "label box", x: 8, y: 4, w: 106, h: 12 };
+  lab.draw = function (g, hov) {
+    cbox(g, lab, BUTTON_EDGE, DARK, hov);
+    /* the label stops a pixel short of the arrow; a longer one is cut with an ellipsis */
+    if (st.label) textAt(g, lab, cutToWidth(st.label, lab.w - 11), LABEL_INK, false, 3, 2); else textAt(g, lab, "Label…", MUTED, false, 3, 2);
+    g.text("▾", lab.x + lab.w - 8, lab.y + 2, 0xA0A0A0, false, lab);
+  };
+  lab.tip = function () { return [[st.label ? "Label: " + st.label : "No label"], hint("Click: type or pick one · Same label, same settings")]; };
+  lab.click = function () { st.status = "Opens the label list, as today."; };
+  els.push(lab);
+  els.push(slotEl("tier slot", 117, 5, TIER_ITEMS[st.tier] || "iron_tier_upgrade", st.tier ? 1 : 0.3,
+    function () { return [["Tier: " + TIERS[st.tier]], hint("Drop a tier upgrade here")]; }));
+  els.push(slotEl("range slot", 135, 5, "link_range_upgrade", 0.3,
+    function () { return [["Reach: " + st.net.range + " blocks from the centre"], hint("Drop a Link Range Upgrade here")]; }));
+  els.push(slotEl("card slot", 153, 5, "unbound_link_card", 0.3,
+    function () { return [["Reach card: none"], hint("Drop an Unbound Link Card here")]; }));
+  /* palette: one row of sixteen 10 x 14 cells */
+  for (let c = 0; c < 16; c++) {
+    const b = { name: "channel " + c, x: 8 + c * 10, y: 24, w: 10, h: 14 };
+    b.draw = function (g, hov) {
+      const colour = st.carry[c] === 0 ? dim(opaque(DYES[c][1])) : opaque(DYES[c][1]);
+      if (c === st.channel) cbox(g, { x: b.x, y: b.y, w: b.w, h: b.h + 3 }, SELECTED_EDGE, colour, hov);
+      else cbox(g, b, BUTTON_EDGE, colour, hov);
+      let sends = false, receives = false;
+      for (let kk = 0; kk < 4; kk++) { const x = st.links[c][kk]; sends = sends || x.out || x.push; receives = receives || x.in; }
+      const ink = inkFor(colour);
+      if (sends) triUp(g, b.x + 2, b.y + 2, ink);
+      if (receives) triDown(g, b.x + 2, b.y + 9, ink);
+    };
+    b.tip = function () {
+      const parts = [];
+      for (let kk = 0; kk < 4; kk++) if (st.carry[c] >> kk & 1) parts.push(KIND_NAMES[kk] + roleMark(st.links[c][kk]));
+      const who = st.names[c] ? st.names[c] + " (" + DYES[c][0] + ")" : DYES[c][0];
+      return [[who + ": " + (parts.length ? parts.join(", ") : "carries nothing")], hint("Click: show this channel")];
+    };
+    b.click = function () { st.channel = c; st.edit = null; };
+    els.push(b);
+  }
+  /* the channel band: its name, typed once for the network */
+  const band = { name: "channel band", x: 8, y: 40, w: 160, h: 11 };
+  band.draw = function (g, hov) {
+    cbox(g, band, BUTTON_EDGE, DARK, hov);
+    g.fill(9, 41, 13, 50, opaque(DYES[st.channel][1]));
+    const named = !!st.names[st.channel];
+    if (st.edit && st.edit.what === "name") {
+      g.fill(15, 41, 158, 50, 0xFF000000);
+      textAt(g, { name: "channel band", x: 16, y: 42, w: 141, h: 8 }, st.edit.text + "_", EDITOR_INK, false);
+    } else {
+      textAt(g, { name: "channel band", x: 16, y: 42, w: 141, h: 8 }, named ? st.names[st.channel] : DYES[st.channel][0], named ? LABEL_INK : 0xA0A0A0, false);
+    }
+    g.glyph(PENCIL_GLYPH, 161, 43, 0xFFA0A0A0);
+  };
+  band.tip = function () {
+    return [[st.names[st.channel] ? "Channel name: " + st.names[st.channel] : "Channel name: none (" + DYES[st.channel][0] + ")"],
+      hint("Click: type one, for the whole network")];
+  };
+  band.click = function () { st.edit = { what: "name", text: st.names[st.channel] }; };
+  els.push(band);
+  /* kind tabs: a carry box, the kind, this pad's role */
+  for (let kk = 0; kk < 4; kk++) {
+    const tab = { name: "tab " + KIND_NAMES[kk], x: 8 + kk * 40, y: 53, w: 38, h: 13 };
+    const box = { name: "carry box " + KIND_NAMES[kk], x: tab.x + 2, y: tab.y + 2, w: 9, h: 9, parent: tab.name };
+    tab.draw = function (g, hov) {
+      const open = kk === k;
+      const fill = open ? opaque(PANEL) : 0xFF8B8B8B;
+      cbox(g, tab, BUTTON_EDGE, fill, hov && !open);
+      if (open) g.fill(tab.x + 1, tab.y + tab.h - 1, tab.x + tab.w - 1, tab.y + tab.h + 1, opaque(PANEL));
+      kindGlyph(g, kk, false, tab.x + 15, tab.y + 3, inkFor(fill));
+      const x = st.links[st.channel][kk];
+      const ink = inkFor(fill);
+      if (x.out || x.push) triUp(g, tab.x + 28, tab.y + 3, ink);
+      if (x.in) triDown(g, tab.x + 28, tab.y + 8, ink);
+    };
+    tab.tip = function () {
+      const role = rolesOf(st, st.channel, kk);
+      return [[KIND_NAMES[kk] + ": " + (carries(st, st.channel, kk) ? "carried" : "not carried") + (role ? " · this pad: " + role.toLowerCase() : "")],
+        hint(kk === k ? "Open" : "Click: open")];
+    };
+    tab.click = function () { st.kind = kk; st.edit = null; };
+    els.push(tab);
+    box.draw = function (g, hov) {
+      const on = carries(st, st.channel, kk);
+      const fill = on ? (linked ? opaque(st.net.colour) : ACCENT) : DARK;
+      cbox(g, box, BUTTON_EDGE, fill, hov);
+      if (on) g.glyph(CHECK_GLYPH, box.x + 2, box.y + 3, inkFor(fill));
+    };
+    box.tip = function () {
+      const on = carries(st, st.channel, kk);
+      if (!linked) return [["This pad only, until it joins a network"], hint(on ? "Click: stop carrying it" : "Click: carry it")];
+      return [[KIND_NAMES[kk] + (on ? ": carried, whole network" : ": not carried")],
+        hint(on ? "Click: stop carrying it, for the whole network" : "Click: carry it, for the whole network")];
+    };
+    box.click = function () { st.carry[st.channel] ^= 1 << kk; };
+    els.push(box);
+  }
+  /* row 1: roles, then the filter */
+  const idle = carriedHere || !linked ? OFF : DARK;
+  const roleTip = function (what, on) { return [[what + " " + KIND_NAMES[k] + " here: " + onOff(on)], hint("Click: turn " + (on ? "off" : "on"))]; };
+  const inB = { name: "in toggle", x: 12, y: 68, w: 28, h: 12 };
+  inB.draw = function (g, hov) { button(g, inB, l.in ? ON : idle, "▼ In", hov); };
+  inB.tip = function () { return roleTip("Receives", l.in); };
+  inB.click = function () { l.in = !l.in; };
+  els.push(inB);
+  const outB = { name: "out toggle", x: 42, y: 68, w: 32, h: 12 };
+  outB.draw = function (g, hov) { button(g, outB, l.out ? ON : idle, "▲ Out", hov); };
+  outB.tip = function () { return roleTip("Sends", l.out); };
+  outB.click = function () { l.out = !l.out; };
+  els.push(outB);
+  if (k === REDSTONE) {
+    for (let s = 0; s < 3; s++) {
+      const seg = { name: "source " + SOURCE_SHORT[s], x: 76 + s * 16, y: 68, w: 16, h: 12 };
+      seg.draw = function (g, hov) {
+        cbox(g, seg, l.src === s ? SELECTED_EDGE : BUTTON_EDGE, l.src === s ? STEPPER : DARK, hov);
+        centred(g, seg, SOURCE_SHORT[s], l.src === s ? LABEL : 0xFF9A9A9A, l.src === s);
+      };
+      seg.tip = function () { return [["Reads " + SOURCE_NAMES[s]], hint(l.src === s ? "In use" : "Click: use this")]; };
+      seg.click = function () { l.src = s; };
+      els.push(seg);
+    }
+  } else {
+    const pushB = { name: "push toggle", x: 76, y: 68, w: 38, h: 12 };
+    pushB.draw = function (g, hov) { button(g, pushB, l.push ? ON : idle, "» Push", hov); };
+    pushB.tip = function () { return [["Passes on what is pushed in: " + onOff(l.push)], hint("Click: turn " + (l.push ? "off" : "on") + " · No FE, no Amount, no Delay")]; };
+    pushB.click = function () { l.push = !l.push; };
+    els.push(pushB);
+  }
+  if (k !== ENERGY) {
+    els.push(slotEl("filter slot", 148, 68, "filter", l.filter ? 1 : 0.3, function () {
+      if (l.filter) return [["Filter: Raw Iron, Raw Copper, Raw Gold"], hint("Drop a JEI item on it: add it")];
+      return [["No filter: " + KIND_NAMES[k] + " on " + channelName(st, st.channel)], hint("Drop a Filter here, or a JEI item")];
+    }));
+  }
+  /* row 2: redstone and spread, every state shown */
+  const torch = { name: "redstone caption", x: 12, y: 83, w: 8, h: 12 };
+  torch.draw = function (g) { g.glyph(STICK, 12, 85, TORCH_BROWN); g.glyph(GLYPHS[3], 12, 85, REDSTONE_RED); };
+  els.push(torch);
+  for (let m = 0; m < 4; m++) {
+    const seg = { name: "redstone " + m, x: 21 + m * 11, y: 83, w: 11, h: 12 };
+    seg.draw = function (g, hov) {
+      const picked = l.rs === m;
+      const fill = picked ? RS_COLOUR[m] : DARK;
+      cbox(g, seg, picked ? SELECTED_EDGE : BUTTON_EDGE, fill, hov);
+      g.glyph(RS_ICONS[m], seg.x + 3, seg.y + 4, picked ? inkFor(fill) : 0xFF9A9A9A);
+    };
+    seg.tip = function () { return [["Redstone: " + RS_NAMES[m]], hint(l.rs === m ? "In use" : "Click: use this")]; };
+    seg.click = function () { l.rs = m; };
+    els.push(seg);
+  }
+  if (k !== REDSTONE) {
+    const fork = { name: "spread caption", x: 68, y: 83, w: 8, h: 12 };
+    fork.draw = function (g) { g.glyph(FORK_GLYPH, 68, 86, opaque(SPREAD)); };
+    els.push(fork);
+    const ORDER = [1, 2, 3, 0];
+    ORDER.forEach(function (d, i) {
+      const seg = { name: "spread " + SPREAD_SHORT[d], x: 77 + i * 16, y: 83, w: 16, h: 12 };
+      seg.draw = function (g, hov) {
+        const picked = st.spread[st.channel][k] === d;
+        cbox(g, seg, picked && linked ? SELECTED_EDGE : BUTTON_EDGE, linked && picked ? SPREAD : DARK, hov && linked);
+        centred(g, seg, SPREAD_SHORT[d], linked && picked ? LABEL : 0xFF9A9A9A, linked && picked);
+      };
+      seg.tip = function () {
+        if (!linked) return [["Spread is the network's: join one first"], hint("Left on the network line: pick one")];
+        return [["Spread: " + SPREAD_NAMES[d] + ", whole network"], hint(st.spread[st.channel][k] === d ? "In use" : "Click: use this")];
+      };
+      seg.click = function () { if (linked) st.spread[st.channel][k] = d; };
+      els.push(seg);
+    });
+  }
+  /* the numbers: a 2 x 2 of caption, -, value, + */
+  const CAPS = ["Keep", "Amt", "Prio", "Delay"];
+  for (let f = 0; f < 4; f++) {
+    const b = fieldBoxes(f), on = fieldApplies(f, k);
+    const editing = st.edit && st.edit.what === "field" && st.edit.field === f;
+    b.cap.draw = function (g) { if (!editing) textAt(g, b.cap, f === KEEP && k === REDSTONE ? "Full" : CAPS[f], on ? MUTED : 0xA8A8A8, false); };
+    const valueTip = function () {
+      if (!on) return [[k === REDSTONE ? "A level has no such number" : "Energy has no count"]];
+      return [[headlineNew(st, l, k, f)], hint("Click: type it · 400k, 1.5M, 64*3" + (f === DELAY ? ", 2s" : ""))];
+    };
+    const stepTip = function () {
+      if (!on) return valueTip();
+      return [[headlineNew(st, l, k, f)], hint("Left: 1 · Shift or right: 8 · Ctrl: 64")];
+    };
+    b.cap.tip = valueTip;
+    els.push(b.cap);
+    b.minus.draw = function (g, hov) {
+      if (on && hov) g.fill(b.minus.x, b.minus.y, b.minus.x + 9, b.minus.y + 12, HOVER);
+      g.fill(b.minus.x + 2, b.minus.y + 6, b.minus.x + 7, b.minus.y + 7, opaque(on ? TEXT : 0xA8A8A8));
+    };
+    b.minus.tip = stepTip;
+    b.minus.click = function (btn, mods) { stepField(st, f, -1, btn, mods); };
+    els.push(b.minus);
+    b.val.draw = function (g, hov) {
+      const v = b.val;
+      g.fill(v.x, v.y, v.x + v.w, v.y + v.h, 0xFF373737);
+      g.fill(v.x + 1, v.y + 1, v.x + v.w, v.y + v.h, 0xFFFFFFFF);
+      g.fill(v.x + 1, v.y + 1, v.x + v.w - 1, v.y + v.h - 1, editing ? 0xFF000000 : on ? 0xFF8B8B8B : 0xFFA8A8A8);
+      if (on && hov && !editing) g.fill(v.x + 1, v.y + 1, v.x + v.w - 1, v.y + v.h - 1, HOVER);
+      if (editing) {
+        /* typing takes the strip from the caption to the value, as today's editor does (LinkPortScreen.openEditor),
+           and shows the end of what is typed when it is longer */
+        const ed = { name: v.name + " editor", x: b.cap.x, y: v.y, w: v.x + v.w - b.cap.x, h: v.h, framed: true };
+        g.fill(ed.x, ed.y, ed.x + ed.w, ed.y + ed.h, 0xFF373737);
+        g.fill(ed.x + 1, ed.y + 1, ed.x + ed.w - 1, ed.y + ed.h - 1, 0xFF000000);
+        const s = tailToWidth(st.edit.text + "_", roomIn(ed, 2, false) - 1);
+        g.fit(ed.name, s, roomIn(ed, 2, false) - 1);
+        g.text(s, ed.x + 2, ed.y + 3, st.edit.bad ? EDITOR_BAD : EDITOR_INK, false, ed);
+        return;
+      }
+      const s = on ? fieldTextNew(st, l, k, f) : "-";
+      const auto = !on || fieldIsAuto(l, f) || (f === KEEP && l.keep === 0);
+      g.fit(v.name, s, v.w - 3);
+      g.text(s, v.x + v.w - 1 - width(s), v.y + 3, auto ? 0x3A3A3A : LABEL, !auto, v);
+    };
+    b.val.tip = valueTip;
+    b.val.click = function () { if (on) st.edit = { what: "field", field: f, text: "" }; };
+    els.push(b.val);
+    b.plus.draw = function (g, hov) {
+      if (on && hov) g.fill(b.plus.x, b.plus.y, b.plus.x + 9, b.plus.y + 12, HOVER);
+      const c = opaque(on ? TEXT : 0xA8A8A8), x = b.plus.x + 2, y = b.plus.y + 4;
+      g.fill(x, y + 2, x + 5, y + 3, c);
+      g.fill(x + 2, y, x + 3, y + 5, c);
+    };
+    b.plus.tip = stepTip;
+    b.plus.click = function (btn, mods) { stepField(st, f, 1, btn, mods); };
+    els.push(b.plus);
+  }
+  /* the rate, in words */
+  const rate = { name: "rate line", x: 12, y: 127, w: 152, h: 9 };
+  rate.draw = function (g) {
+    const s = rateText(st);
+    textAt(g, rate, s, s.charAt(0) === "=" ? TEXT : MUTED, false);
+  };
+  els.push(rate);
+  /* the network line, in the row the Inventory caption had */
+  const net = { name: "network line", x: 8, y: 142, w: 160, h: 12 };
+  /* the name, then as many of the counts as fit; "out of reach" is never dropped; a name too long for the
+     shortest line is cut with an ellipsis (the tooltip has it whole) */
+  const netText = function (room) {
+    if (!linked) return "No network";
+    const inj = st.net.injectors === 1 ? "1 injector" : st.net.injectors + " injectors", pads = " · " + st.net.pads + " pads";
+    const tails = st.net.reach ? [pads + " · " + inj, pads, ""] : [pads + " · out of reach", " · out of reach"];
+    for (const t of tails) if (width(st.net.name + t) <= room) return st.net.name + t;
+    const t = tails[tails.length - 1];
+    return cutToWidth(st.net.name, room - width(t)) + t;
+  };
+  net.draw = function (g, hov) {
+    cbox(g, net, linked ? BUTTON_EDGE : WARN, !linked ? opaque(PANEL) : st.net.reach ? opaque(st.net.colour) : WARN, hov);
+    textAt(g, net, netText(roomIn(net, 3, linked)), linked ? LABEL : BAD, linked, 3, 2);
+  };
+  net.tip = function () {
+    if (!linked) return [["No network", T_RED], hint("Left: pick a network")];
+    const inj = st.net.injectors === 1 ? "1 injector" : st.net.injectors + " injectors";
+    return [[st.net.name + ": " + st.net.pads + " pads, " + inj + ", reach " + st.net.range + (st.net.reach ? "" : ", this pad out of it"), st.net.reach ? T_WHITE : T_RED],
+      hint("Left: pick a network · Right: leave it")];
+  };
+  net.click = function (btn) {
+    if (btn === 2 && linked) { st.net.linked = false; st.status = "Right click: left the network (mockup)."; }
+    else st.status = "Left click: the network picker opens, as today (not mocked).";
+  };
+  els.push(net);
+  inventoryEls(st, NEW_H).forEach(function (e) { els.push(e); });
+  /* the bay: export, import, pause, reset, guide */
+  els.push(bayTab("export tab", 6, EXPORT_GLYPH, function () { return [["Export"], hint("Click: this pad's setup as text, to the clipboard")]; },
+    function () { st.status = "Export: this pad's setup goes to the clipboard, as today."; }));
+  els.push(bayTab("import tab", 30, IMPORT_GLYPH, function () { return [["Import"], hint("Click: apply the setup on the clipboard to this pad")]; },
+    function () { st.status = "Import: the clipboard's setup is applied, as today."; }));
+  const pause = bayTab("pause tab", 54, st.paused ? PLAY_GLYPH : PAUSE_GLYPH,
+    function () { return st.paused ? [["Paused: moves nothing, keeps its setup", T_RED], hint("Click: run again")] : [["Running"], hint("Click: pause this pad, keep its setup")]; },
+    function () { st.paused = !st.paused; st.status = st.paused ? "Paused: every link on this pad stops; nothing is forgotten." : "Running again."; },
+    function () { return st.paused ? WARN : 0; });
+  els.push(pause);
+  const reset = bayTab("reset tab", 78, RESET_GLYPH,
+    function () { return st.armed ? [["Reset: armed", T_RED], hint("Click again: blank this pad, filters and upgrades to you")] : [["Reset this pad"], hint("Click twice: blank it, filters and upgrades to you")]; },
+    function () {
+      if (st.armed) { resetPad(st); st.armed = 0; st.status = "Reset: the pad is blank; its filter came back to you."; return; }
+      st.armed = 1; st.status = "Reset armed: a second click within 3 s blanks the pad.";
+      setTimeout(function () { if (st.armed) { st.armed = 0; st.status = "Reset disarmed."; redrawAll(); } }, 3000);
+    },
+    function () { return st.armed ? WARN : 0; });
+  els.push(reset);
+  els.push(bayTab("guide tab", 102, GUIDE_GLYPH, function () { return [["Guide: Logic Ports"], hint("Click: open its page")]; },
+    function () { st.status = "Guide: opens the GuideME page on pads (the tab is there only when GuideME is)."; }));
+  return els;
+};
+function resetPad(st) {
+  for (let c = 0; c < 16; c++) for (let kk = 0; kk < 4; kk++) st.links[c][kk] = blankLink();
+  st.label = ""; st.paused = false;
+}
+
+/* ------------------------------------------------ typing */
+function parseTyped(text, f, k) {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  let v = 1;
+  for (const part of t.split("*")) {
+    const m = /^(-?\d+(?:\.\d+)?)(k|m|g|b|s|t)?$/.exec(part.trim());
+    if (!m) return null;
+    let x = parseFloat(m[1]);
+    const s = m[2];
+    if (s === "k") x *= 1e3; else if (s === "m") x *= 1e6; else if (s === "g") x *= 1e9;
+    else if (s === "b") x *= k === FLUID ? 1000 : 1e9;
+    else if (s === "s") { if (f !== DELAY) return null; x *= 20; }
+    else if (s === "t" && f !== DELAY) return null;
+    v *= x;
+  }
+  if (v < 0 && f !== PRIORITY) return null;
+  return Math.round(v);
+}
+const MAX_TYPED = 32; /* LinkPortScreen.openEditor: setMaxLength(32) */
+function typeKey(st, key) {
+  const e = st.edit;
+  if (!e) return false;
+  if (key === "Escape") { st.edit = null; return true; }
+  if (key === "Enter") {
+    if (e.what === "name") { st.names[st.channel] = e.text.trim().slice(0, 16); st.edit = null; return true; }
+    const v = parseTyped(e.text, e.field, st.kind);
+    if (v === null) { e.bad = true; return true; }
+    setField(st, link(st), st.kind, e.field, v);
+    st.edit = null;
+    return true;
+  }
+  if (key === "Backspace") { e.text = e.text.slice(0, -1); e.bad = false; return true; }
+  if (key.length === 1) {
+    const max = e.what === "name" ? LONG_CHANNEL : MAX_TYPED;
+    if (e.text.length < max && FONT[key]) { e.text += key; e.bad = false; }
+    return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------ wiring a window to a canvas */
+/* 270 is the height of a 1080p screen at GUI scale 4; the windows sit where the game centres them. */
+const SCREEN_W = 420, SCREEN_H = 270;
+function render(view) {
+  const ctx = view.canvas.getContext("2d");
+  ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
+  ctx.fillStyle = "#1f1d24";
+  ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  const W = view.W, st = view.st;
+  const g = new Gfx(ctx, W.left, W.top);
+  const els = W.layout(st);
+  W.background(g, st);
+  const m = st.mouse;
+  let hov = null;
+  if (m) for (const e of els) if (m.x >= e.x && m.x < e.x + e.w && m.y >= e.y && m.y < e.y + e.h && (e.tip || e.click)) hov = e;
+  for (const e of els) if (e.draw) e.draw(g, e === hov);
+  view.lastLog = g.log;
+  view.lastEls = els;
+  view.lastTexts = g.texts;
+  view.lastTip = hov && hov.tip && !st.edit ? drawTooltip(ctx, hov.tip(), m.x + W.left, m.y + W.top, SCREEN_W, SCREEN_H) : null;
+  if (view.status) view.status.textContent = st.status || "";
+}
+function hit(view, x, y) {
+  let found = null;
+  for (const e of view.lastEls || []) if (x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h && e.click) found = e;
+  return found;
+}
+function press(view, x, y, button, mods) {
+  const st = view.st;
+  const e = hit(view, x, y);
+  /* a click on the editor's strip (the caption and - of the field being typed) leaves it open */
+  if (st.edit && st.edit.what === "field" && e && (e.name === "field " + st.edit.field + " caption" || e.name === "field " + st.edit.field + " minus")) { render(view); return; }
+  if (st.edit && (!e || e.name.indexOf("value") < 0 && e.name !== "channel band")) st.edit = null;
+  if (e) e.click(button, mods || {});
+  render(view);
+}
+function attach(canvasId, statusId, W, pad) {
+  const canvas = document.getElementById(canvasId);
+  const view = { canvas: canvas, W: W, st: pad, status: statusId ? document.getElementById(statusId) : null };
+  const at = function (ev) {
+    const r = canvas.getBoundingClientRect();
+    return { x: Math.floor((ev.clientX - r.left) * SCREEN_W / r.width) - W.left, y: Math.floor((ev.clientY - r.top) * SCREEN_H / r.height) - W.top };
+  };
+  canvas.addEventListener("mousemove", function (ev) { view.st.mouse = at(ev); render(view); });
+  canvas.addEventListener("mouseleave", function () { view.st.mouse = null; render(view); });
+  canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+  canvas.addEventListener("mousedown", function (ev) {
+    ev.preventDefault();
+    const p = at(ev);
+    press(view, p.x, p.y, ev.button === 2 ? 2 : 0, { shift: ev.shiftKey, ctrl: ev.ctrlKey });
+  });
+  VIEWS.push(view);
+  render(view);
+  return view;
+}
+const VIEWS = [];
+redrawAll = function () { VIEWS.forEach(render); };
+document.addEventListener("keydown", function (ev) {
+  for (const v of VIEWS) {
+    if (v.st.edit && typeKey(v.st, ev.key)) { ev.preventDefault(); render(v); }
+  }
+});
+
+const todayView = attach("cv-today", null, TODAY, samplePad());
+const newView = attach("cv-proposed", "proposed-status", PROPOSED, samplePad());
+function demo(what, value) {
+  const st = newView.st;
+  if (what === "tier") st.tier = value;
+  if (what === "reach") st.net.reach = !st.net.reach;
+  if (what === "linked") st.net.linked = !st.net.linked;
+  if (what === "fresh") { newView.st = samplePad(); }
+  render(newView);
+}
+document.querySelectorAll("[data-demo]").forEach(function (b) {
+  b.addEventListener("click", function () { demo(b.getAttribute("data-demo"), Number(b.getAttribute("data-value") || 0)); });
+});
+
+/* ------------------------------------------------ the text check
+   Walks every state the window can be put in (net, pause, tier, channel, kind, the widest numbers, the
+   longest names, typing) and every tooltip at the four corners of its control, and fails any string whose
+   ink (shadow included) leaves the box it was drawn for, the window (or, for a tooltip, the screen), or
+   lands on another string. It runs when the page opens (the banner at the top) and in the Node harness. */
+const NULL_CTX = { fillRect: function () {}, clearRect: function () {}, drawImage: function () {}, fillStyle: "", globalAlpha: 1 };
+const LONG_LABEL = 24, LONG_NETWORK = 24, LONG_CHANNEL = 16; /* LinkNetworkManager.MAX_LABEL_LENGTH, MAX_NAME_LENGTH; the band's cap */
+function widestOf(chars) { let best = chars[0]; for (const ch of chars) if (FONT[ch] && width(ch) > width(best)) best = ch; return best; }
+function textCheck() {
+  const res = { states: 0, strings: 0, tips: 0, today: {}, proposed: {} };
+  const kept = VIEWS.map(function (v) { return { canvas: v.canvas, status: v.status, st: v.st }; });
+  const nullCanvas = { getContext: function () { return NULL_CTX; } };
+  VIEWS.forEach(function (v) { v.canvas = nullCanvas; v.status = null; });
+  const LETTER = widestOf("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+  const TYPED = widestOf("0123456789.kmgbst*-");
+  const tipSeen = {};
+  function desc(v, st) {
+    return KIND_NAMES[st.kind] + ", channel " + st.channel + (v === newView ? ", tier " + TIERS[st.tier].toLowerCase() : "")
+      + (st.net.linked ? (st.net.reach ? "" : ", out of reach") : ", no network") + (st.paused && v === newView ? ", paused" : "")
+      + (st.edit ? ", typing " + st.edit.text.length + " characters" : "") + (st.label.length >= LONG_LABEL ? ", longest names" : "");
+  }
+  function note(bucket, key, px, where) {
+    const f = bucket[key] || (bucket[key] = { px: 0, n: 0, where: where });
+    f.n++;
+    if (px > f.px) { f.px = px; f.where = where; }
+  }
+  function over(ink, b, inset) {
+    return Math.max(b.x + inset - ink.x0, ink.x1 - (b.x + b.w - inset), b.y + inset - ink.y0, ink.y1 - (b.y + b.h - inset));
+  }
+  function collect(bucket, texts, area, where) {
+    for (const t of texts) {
+      if (!t.ink) continue;
+      res.strings++;
+      const b = t.box;
+      if (!b || b.h == null) { note(bucket, "'" + t.s + "' has no box", 0, where); continue; }
+      const pb = over(t.ink, b, b.framed ? 1 : 0);
+      if (pb > 0) note(bucket, "'" + t.s + "' past its box (" + b.name + ")", pb, where);
+      const pa = over(t.ink, area, 0);
+      if (pa > 0) note(bucket, "'" + t.s + "' past " + area.name, pa, where);
+    }
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        const a = texts[i].ink, c = texts[j].ink;
+        if (a && c && a.x0 < c.x1 && c.x0 < a.x1 && a.y0 < c.y1 && c.y0 < a.y1) {
+          note(bucket, "'" + texts[i].s + "' on top of '" + texts[j].s + "'", Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0), where);
+        }
+      }
+    }
+  }
+  function look(v) {
+    render(v);
+    res.states++;
+    const st = v.st, W = v.W, bucket = v === todayView ? res.today : res.proposed, where = desc(v, st);
+    collect(bucket, v.lastTexts, { name: "the window's edge", x: 0, y: 0, w: W.w, h: W.h }, where);
+    const screen = { name: "the screen's edge", x: 0, y: 0, w: SCREEN_W, h: SCREEN_H };
+    for (const e of v.lastEls) {
+      if (!e.tip) continue;
+      const lines = e.tip();
+      const corners = [[e.x, e.y], [e.x + e.w - 1, e.y], [e.x, e.y + e.h - 1], [e.x + e.w - 1, e.y + e.h - 1]];
+      for (const c of corners) {
+        const mx = c[0] + W.left, my = c[1] + W.top, key = (v === todayView ? "t" : "p") + JSON.stringify(lines) + "@" + mx + "," + my;
+        if (tipSeen[key]) continue;
+        tipSeen[key] = 1;
+        res.tips++;
+        collect(bucket, drawTooltip(NULL_CTX, lines, mx, my, SCREEN_W, SCREEN_H).texts, screen, where + ", tooltip of " + e.name);
+      }
+    }
+  }
+  const NETS = [[true, true], [true, false], [false, true]];
+  for (const v of [todayView, newView]) {
+    const tiers = v === newView ? [0, 1, 2, 3, 4, 5] : [0]; /* today's window keeps today's numbers */
+    v.st = samplePad();
+    for (const net of NETS) for (const paused of [false, true]) for (const tier of tiers) for (let c = 0; c < 16; c++) for (let k = 0; k < 4; k++) {
+      const st = v.st;
+      st.net.linked = net[0]; st.net.reach = net[1]; st.paused = paused; st.tier = tier; st.channel = c; st.kind = k;
+      look(v);
+    }
+    /* the longest names the game allows, and big counts */
+    v.st = samplePad();
+    v.st.label = LETTER.repeat(LONG_LABEL); v.st.net.name = LETTER.repeat(LONG_NETWORK);
+    v.st.net.pads = 999; v.st.net.injectors = 99;
+    for (let c = 0; c < 16; c++) v.st.names[c] = LETTER.repeat(LONG_CHANNEL);
+    for (const net of NETS) for (let c = 0; c < 16; c++) for (let k = 0; k < 4; k++) {
+      const st = v.st;
+      st.net.linked = net[0]; st.net.reach = net[1]; st.channel = c; st.kind = k;
+      look(v);
+    }
+    /* the widest numbers each field can hold */
+    v.st = samplePad();
+    for (const tier of tiers) for (let k = 0; k < 4; k++) {
+      const st = v.st;
+      st.tier = tier; st.kind = k; st.channel = 3;
+      const l = link(st);
+      l.in = l.out = l.push = true;
+      for (const vals of [[INT_MAX, 0, -64, 1200], [999, 1, 64, 0], [2147483, 7, -8, 13], [250, 1999, 0, 999], [5, 999999, 1, 77], [9999, 1001, 9, 11]]) {
+        l.amt = 0; l.delay = 0;
+        setField(st, l, k, DELAY, vals[3]); setField(st, l, k, KEEP, vals[0]); setField(st, l, k, AMOUNT, vals[1]); setField(st, l, k, PRIORITY, vals[2]);
+        for (let rs = 0; rs < 4; rs++) { l.rs = rs; l.src = rs % 3; look(v); }
+      }
+    }
+  }
+  /* typing, as far as the editor lets you (proposed only: today's editors are vanilla EditBoxes) */
+  const v = newView;
+  v.st = samplePad();
+  for (let k = 0; k < 4; k++) {
+    const st = v.st;
+    st.kind = k; st.channel = 3;
+    for (let f = 0; f < 4; f++) {
+      if (!fieldApplies(f, k)) continue;
+      st.edit = { what: "field", field: f, text: TYPED.repeat(MAX_TYPED) };
+      look(v);
+    }
+    st.edit = { what: "name", text: LETTER.repeat(LONG_CHANNEL) };
+    look(v);
+    st.edit = null;
+  }
+  kept.forEach(function (k, i) { VIEWS[i].canvas = k.canvas; VIEWS[i].status = k.status; VIEWS[i].st = k.st; });
+  VIEWS.forEach(render);
+  return res;
+}
+function showTextCheck(res) {
+  const esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+  const list = function (bucket) {
+    return Object.keys(bucket).sort(function (a, b) { return bucket[b].px - bucket[a].px; }).map(function (k) {
+      const f = bucket[k];
+      return "<li>" + esc(k) + ": " + (f.px ? f.px + " px" : "") + " <span style=\"opacity:.75\">(" + f.n + "x; e.g. " + esc(f.where) + ")</span></li>";
+    }).join("");
+  };
+  const bad = Object.keys(res.proposed).length, today = Object.keys(res.today).length;
+  const div = document.createElement("div");
+  div.id = "text-check";
+  div.style.cssText = "padding:10px 14px;margin:0 0 16px;border:2px solid " + (bad ? "#ff5a5a;background:#5c1414;color:#fff" : "#3e8e4e;background:#173d22;color:#dfe")
+    + ";font-size:14px;max-width:1400px";
+  div.innerHTML = "<b>Text check" + (bad ? " FAILED" : " passed") + "</b>: " + res.strings + " strings in " + res.states + " window states and "
+    + res.tips + " tooltip placements; " + (bad ? bad + " in the proposed window leave their box, the window or the screen, or sit on another string:" : "none in the proposed window leaves its box, the window or the screen.")
+    + (bad ? "<ul style=\"margin:4px 0\">" + list(res.proposed) + "</ul>" : "")
+    + (today ? "<div style=\"color:#ffd27a;margin-top:6px\">Today's window, as the game draws it (reported, not fixed here): " + today + "</div><ul style=\"margin:4px 0;color:#ffd27a\">" + list(res.today) + "</ul>" : "");
+  document.body.insertBefore(div, document.body.firstChild);
+}
+if (typeof window !== "undefined") setTimeout(function () { showTextCheck(textCheck()); }, 30);
+
+</script>
+</body>
+</html>

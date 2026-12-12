@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.registry.ModCreativeTabs;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -31,6 +32,8 @@ public class ActualGenerators {
 
     // FML injects the mod event bus and the mod container based on the parameter types.
     public ActualGenerators(IEventBus modEventBus, ModContainer modContainer) {
+        // The ores add themselves to the block and item registers below, so they load first.
+        ModOres.init();
         ModFluids.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);

@@ -12,6 +12,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime` in `build.gradle`, versions in
   `gradle.properties`. Never a hard dependency: those classes are loaded by the other mod's own
   plugin scan, so an absent mod means an unloaded class. JEI and Jade are in; EMI planned.
+  Checked by `./gradlew runGameTestServer -Pbare`: the run with JEI, Jade, GuideME and spark
+  left off, every gametest on a server that has our jar alone (a CI step since 2026-12-08;
+  seen red with a `new ActualGeneratorsJadePlugin()` in the mod's constructor).
   - GuideME is `localRuntime` only, never compiled against: the guide is data
     (`assets/actualgenerators/guideme_guides/guide.json`, pages under
     `guides/actualgenerators/guide/*.md`), and the guide book's recipe is datagen'd by id lookup

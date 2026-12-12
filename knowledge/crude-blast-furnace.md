@@ -11,8 +11,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
 
 - **Everything registered must be craftable** — `everythingTheModAddsCanBeMade` walks every
   registered item and fails the build if no crafting, crushing or blast-smelting recipe makes it.
-  Machines are built from one `MACHINE_FRAME` plus two flavour ingredients, so a tier is
-  rebalanced in one recipe; **the frame is eight steel in a ring, and steel comes out of the
+  Machines are built from one `MACHINE_FRAME` plus what says what they do (two flavour
+  ingredients for the first ones, a furnace's or a plant's product for the later ones,
+  `design/re-gating.md`), so a tier is rebalanced in one recipe; **the frame is eight steel in a ring, and steel comes out of the
   Crude Blast Furnace and nowhere else**, which is the progression's first gate (Symo,
   2026-09-09; `design/progression.md`). The frame, the casing, the magnet and the graded
   hatches are CRAFTED from that steel, never smelted: "the hatches, machine frame and machine
@@ -49,5 +50,6 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (`HammerItem`, 64 uses, `getCraftingRemainingItem` hands it back worn) makes the first dust
   from ingots, raw ore, coal and calcite so the chain bootstraps without a crusher. Balance rows
   in steel a second (`crudeBlastFurnaceRate`: 0.05 at 3x3x3, 0.125 at 3x4x3); JEI
-  `BlastSmeltingCategory`; textures from `art/mockups/generate_blast_furnace_textures.py`
+  `BlastSmeltingCategory`; textures from `art/mockups/generate_blast_furnace_textures.py`, except the steel ingot
+  (`generate_ore_textures.py`) and the hammer (`generate_steel_and_hammer.py --ship C`)
   (loose bricks plain bond, formed and panel the strapped bond).

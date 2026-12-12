@@ -198,12 +198,9 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         if (batch <= 0) {
             return false;
         }
-        int cost = currentEnergyPerTick(batch);
-        if (!energy.hasEnergy(cost)) {
+        if (!pay(currentEnergyPerTick(batch))) {
             return false;
         }
-
-        energy.consume(cost);
         progress++;
         setChanged();
         if (progress >= ticksForOperation(baseTicksFor(holder, known))) {

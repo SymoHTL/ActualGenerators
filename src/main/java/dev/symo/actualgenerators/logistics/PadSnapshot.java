@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.HolderLookup;
@@ -46,6 +47,9 @@ public record PadSnapshot(CompoundTag tag) {
     public static final StreamCodec<ByteBuf, PadSnapshot> STREAM_CODEC =
             ByteBufCodecs.COMPOUND_TAG.map(PadSnapshot::new, PadSnapshot::tag);
 
+    /** What the action bar says when settings went on nowhere because they are not the player's ({@link Applied#locked}). */
+    public static final String LOCKED_MESSAGE = "gui.actualgenerators.link.settings_locked";
+
     /** The longest clipboard text the server will look at. Forty-eight filters of sixty-four entries fit. */
     public static final int MAX_TEXT = 1 << 20;
 
@@ -59,12 +63,18 @@ public record PadSnapshot(CompoundTag tag) {
     private static final String KEY_FILTER = "Filter";
     private static final String KEY_ITEM = "Item";
 
-    /** What applying one did: how many pads, and how many of them could not be given a filter or an upgrade. */
-    public record Applied(int pads, int missingFilters, int missingUpgrades) {
-        public static final Applied NONE = new Applied(0, 0, 0);
+    /**
+     * What applying one did: how many pads, and how many of them could not be given a filter or an
+     * upgrade; {@code locked} when the settings came off a network the player may not use and went
+     * on nowhere ({@link #mayBeUsedBy}).
+     */
+    public record Applied(int pads, int missingFilters, int missingUpgrades, boolean locked) {
+        public static final Applied NONE = new Applied(0, 0, 0, false);
+        public static final Applied LOCKED = new Applied(0, 0, 0, true);
 
         public Applied plus(Applied other) {
-            return new Applied(pads + other.pads, missingFilters + other.missingFilters, missingUpgrades + other.missingUpgrades);
+            return new Applied(pads + other.pads, missingFilters + other.missingFilters,
+                    missingUpgrades + other.missingUpgrades, locked || other.locked);
         }
 
         public boolean lacksAnything() {
@@ -128,7 +138,7 @@ public record PadSnapshot(CompoundTag tag) {
             }
             CompoundTag entry = new CompoundTag();
             entry.putInt(KEY_SLOT, slot);
-            entry.put(KEY_ITEM, stack.save(registries));
+            entry.put(KEY_ITEM, OversizedStacks.write(stack, registries));
             upgrades.add(entry);
         }
         tag.put(KEY_UPGRADES, upgrades);
@@ -168,6 +178,16 @@ public record PadSnapshot(CompoundTag tag) {
         }
     }
 
+    /**
+     * Whether these settings are the player's to put on a pad: they name no network, one that is
+     * gone, or one the player may use. Settings off anyone else's network go on nowhere, network
+     * or not (Symo, 2026-12-12: "no you cant steal other players settings if you dont have access
+     * to their network"); {@link #applyTo} asks it of every player it applies for.
+     */
+    public boolean mayBeUsedBy(Player player, LinkNetworkManager manager) {
+        return network().filter(id -> manager.exists(id) && !manager.canAccess(id, player)).isEmpty();
+    }
+
     /** How many links are switched on or set to anything. */
     public int linkCount() {
         return tag.getList(KEY_LINKS, Tag.TAG_COMPOUND).size();
@@ -176,8 +196,10 @@ public record PadSnapshot(CompoundTag tag) {
     /**
      * Writes these settings onto a pad.
      *
-     * @param source      whose inventory filters and upgrades come from and go back to; null for
-     *                    nobody, in which case items stay where they are and are counted
+     * @param source      whose inventory filters and upgrades come from and go back to, and who
+     *                    must be allowed the settings ({@link #mayBeUsedBy}, else nothing changes
+     *                    and {@link Applied#LOCKED} comes back); null for nobody, in which case
+     *                    items stay where they are and are counted
      * @param withNetwork whether the pad also joins the network the settings came from, when the
      *                    source may use it
      */
@@ -185,6 +207,10 @@ public record PadSnapshot(CompoundTag tag) {
         Level level = face.level();
         if (level == null) {
             return Applied.NONE;
+        }
+        if (source != null && level instanceof ServerLevel serverLevel
+                && !mayBeUsedBy(source, LinkNetworkManager.get(serverLevel.getServer()))) {
+            return Applied.LOCKED;
         }
         HolderLookup.Provider registries = level.registryAccess();
 
@@ -220,13 +246,14 @@ public record PadSnapshot(CompoundTag tag) {
         if (withNetwork && level instanceof ServerLevel serverLevel) {
             network().ifPresent(id -> {
                 LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
-                if (manager.exists(id) && !id.equals(face.networkId()) && (source == null || manager.canAccess(id, source))) {
+                // A source that may not use it was turned away at the top.
+                if (manager.exists(id) && !id.equals(face.networkId())) {
                     manager.join(face, id);
                 }
             });
         }
         face.changed();
-        return new Applied(1, missingFilters, missingUpgrades);
+        return new Applied(1, missingFilters, missingUpgrades, false);
     }
 
     /** Every filter slot ends up holding what the snapshot says: written onto the filter there, or onto a blank one from the player. */
@@ -265,8 +292,10 @@ public record PadSnapshot(CompoundTag tag) {
         Map<Integer, ItemStack> wanted = new HashMap<>();
         for (Tag entry : tag.getList(KEY_UPGRADES, Tag.TAG_COMPOUND)) {
             CompoundTag upgradeTag = (CompoundTag) entry;
-            ItemStack.parse(registries, upgradeTag.getCompound(KEY_ITEM))
-                    .ifPresent(stack -> wanted.put(upgradeTag.getInt(KEY_SLOT), stack));
+            ItemStack stack = OversizedStacks.read(upgradeTag.getCompound(KEY_ITEM), registries);
+            if (!stack.isEmpty()) {
+                wanted.put(upgradeTag.getInt(KEY_SLOT), stack);
+            }
         }
         ItemStackHandler upgrades = face.upgradeHandler();
         int missing = 0;
@@ -340,9 +369,14 @@ public record PadSnapshot(CompoundTag tag) {
         return taken;
     }
 
-    private static void giveBack(Player player, ItemStack stack) {
+    /**
+     * Into the player's inventory, or at their feet when it is full. No slot packet of its own:
+     * the player's open window sends what changed on its next broadcast, and a player with no
+     * connection (a gametest's) would otherwise throw.
+     */
+    public static void giveBack(Player player, ItemStack stack) {
         if (!stack.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(stack);
+            player.getInventory().placeItemBackInInventory(stack, false);
         }
     }
 }

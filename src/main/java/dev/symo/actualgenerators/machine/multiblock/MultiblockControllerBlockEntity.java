@@ -53,7 +53,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -149,12 +148,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final HatchFluidView inputTanks = new HatchFluidView(fluidInputHatches);
     private final HatchFluidView outputTanks = new HatchFluidView(fluidOutputHatches);
 
+    /**
+     * The buffer has no transfer rate: its only doors are hatches and they are never throttled
+     * ({@link #hatchEnergyRate}). Three settings once claimed to cap a hatch here and capped
+     * nothing a player could reach; they were taken out on 2026-12-09.
+     */
     protected MultiblockControllerBlockEntity(BlockEntityType<?> type,
                                               BlockPos pos,
                                               BlockState state,
-                                              LongSupplier baseCapacity,
-                                              IntSupplier baseTransferRate) {
-        super(type, pos, state, baseCapacity, baseTransferRate,
+                                              LongSupplier baseCapacity) {
+        super(type, pos, state, baseCapacity, () -> Integer.MAX_VALUE,
                 SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED));
     }
 
@@ -392,6 +395,23 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     public int hatchEnergyRate(boolean push) {
         return Integer.MAX_VALUE;
+    }
+
+    /** A controller's faces move nothing: its door is a hatch. */
+    @Override
+    public int ownEnergyRate(boolean push) {
+        return hatchEnergyRate(push);
+    }
+
+    /**
+     * A standing structure with a hatch in its walls may be moving power through one. Which kind
+     * each hatch is and whether its auto flag is on is the hatch's to say, and asking them all is
+     * the pass itself; so a structure whose buffer is tight gets its pass, and a hatch that is
+     * switched off returns from it at its first line.
+     */
+    @Override
+    protected boolean movesEnergyItself(boolean push) {
+        return structure != null && !structure.hatches().isEmpty();
     }
 
     // ------------------------------------------------------------------ what stands

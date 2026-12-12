@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
@@ -11,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -20,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -31,6 +34,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -84,6 +89,9 @@ public class PortFace {
     private static final String KEY_PLACER = "Placer";
     private static final String KEY_SIGNAL_OUT = "SignalOut";
     private static final String KEY_LABEL = "Label";
+    private static final String KEY_HOST = "Host";
+    private static final String KEY_SERVED = "Served";
+    private static final String KEY_PAUSED = "Paused";
 
     private final LinkPortBlockEntity host;
     private final Direction direction;
@@ -109,6 +117,12 @@ public class PortFace {
     private int signalOut;
     /** The pad's label. Every pad with the same label on the same network is set up the same; see {@link LinkNetworkManager#publish}. */
     private String label = "";
+    /**
+     * Paused by the player: the pad sends, receives, takes pushes and puts out redstone on no
+     * channel, and keeps every setting for when it is switched back on. Per pad, never per
+     * label, and never on the clipboard (Symo's pick 2, {@code design/pad-window.md}).
+     */
+    private boolean paused;
 
     private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADE_SLOTS) {
         @Override
@@ -175,6 +189,15 @@ public class PortFace {
     private @Nullable BlockCapabilityCache<IItemHandler, @Nullable Direction> itemTarget;
     private @Nullable BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluidTarget;
     private @Nullable BlockCapabilityCache<IEnergyStorage, @Nullable Direction> energyTarget;
+
+    /**
+     * The block this pad was last seen on, and whether a block it stood on ever had anything
+     * to move behind this face. The two tell a host that was swapped for something a pad has
+     * no business on (a chest for a stone) from one that changed its name and stayed what it
+     * was (a cauldron emptied, a barrel upgraded in place); see {@link #lostItsHost()}.
+     */
+    private @Nullable Block hostBlock;
+    private boolean served;
 
     /** What a block pushing into this pad talks to; made when first asked for. */
     private @Nullable PortPassthrough passthrough;
@@ -264,7 +287,7 @@ public class PortFace {
             itemTarget = BlockCapabilityCache.create(
                     Capabilities.ItemHandler.BLOCK, serverLevel, targetPos(), direction.getOpposite());
         }
-        return itemTarget.getCapability();
+        return seen(itemTarget.getCapability());
     }
 
     public @Nullable IFluidHandler targetFluids() {
@@ -275,7 +298,7 @@ public class PortFace {
             fluidTarget = BlockCapabilityCache.create(
                     Capabilities.FluidHandler.BLOCK, serverLevel, targetPos(), direction.getOpposite());
         }
-        return fluidTarget.getCapability();
+        return seen(fluidTarget.getCapability());
     }
 
     public @Nullable IEnergyStorage targetEnergy() {
@@ -286,13 +309,85 @@ public class PortFace {
             energyTarget = BlockCapabilityCache.create(
                     Capabilities.EnergyStorage.BLOCK, serverLevel, targetPos(), direction.getOpposite());
         }
-        return energyTarget.getCapability();
+        return seen(energyTarget.getCapability());
     }
 
     public void invalidateTargets() {
         itemTarget = null;
         fluidTarget = null;
         energyTarget = null;
+    }
+
+    // ------------------------------------------------------------------ the block it stands on
+
+    /** Anything found behind the face makes this a pad that serves its block, from then on. */
+    private <T> @Nullable T seen(@Nullable T found) {
+        if (found != null && !served) {
+            served = true;
+            Level level = level();
+            if (hostBlock == null && level != null) {
+                hostBlock = level.getBlockState(targetPos()).getBlock();
+            }
+            host.setChanged();
+        }
+        return found;
+    }
+
+    private boolean offersAnything() {
+        boolean items = targetItems() != null;
+        boolean fluids = targetFluids() != null;
+        boolean energy = targetEnergy() != null;
+        return items || fluids || energy;
+    }
+
+    /** A pad that was just put on looks at what it was put on. */
+    void lookAtHost() {
+        if (level() instanceof ServerLevel serverLevel && serverLevel.isLoaded(targetPos())) {
+            hostBlock = serverLevel.getBlockState(targetPos()).getBlock();
+            offersAnything();
+        }
+    }
+
+    /** Whether this is another block than the one the pad was last seen on. */
+    boolean standsOnAnother(Block block) {
+        return hostBlock != block;
+    }
+
+    /**
+     * Looks again at the block behind the face a moment after it became a different block,
+     * and says whether the pad has to come off. It comes off a block that is nothing to stand
+     * on, and it comes off when it had something to move here and the new block offers
+     * nothing: no items, no fluid, no energy behind this face. A new block that does offer
+     * something is the same machine under another name as far as a pad can tell (a cauldron
+     * that was emptied is another block, and so is a barrel with a tier put into it), and a
+     * pad that never served anything is on its block for a reason that is not the block's
+     * inventory, a redstone signal for one.
+     */
+    boolean lostItsHost() {
+        if (!(level() instanceof ServerLevel serverLevel) || !serverLevel.isLoaded(targetPos())) {
+            return false;
+        }
+        BlockState now = serverLevel.getBlockState(targetPos());
+        if (LinkPortBlock.nothingToStandOn(now)) {
+            return true;
+        }
+        if (now.getBlock() == hostBlock) {
+            return false;
+        }
+        boolean hadSomethingToMove = served;
+        hostBlock = now.getBlock();
+        invalidateTargets();
+        boolean offers = offersAnything();
+        host.setChanged();
+        return hadSomethingToMove && !offers;
+    }
+
+    /** The last resort of a send that neither end will hold: on the floor at this pad, never nowhere. */
+    void spill(ItemStack stack) {
+        Level level = level();
+        if (level != null) {
+            MachineBlockEntity.spill(level, hostPos(), stack);
+        }
     }
 
     // ------------------------------------------------------------------ pushed into the pad
@@ -344,6 +439,10 @@ public class PortFace {
                     remaining = LinkTransfer.pushItems(link,
                             manager.channelDistribution(networkId, channel, TransferKind.ITEM), remaining,
                             receivers, channel, simulate);
+                    // A promise is one channel's: the next may lead to the same block, and its room is there once.
+                    if (simulate && remaining.getCount() < stack.getCount()) {
+                        break;
+                    }
                 }
             }
         } finally {
@@ -371,6 +470,9 @@ public class PortFace {
                     carried += LinkTransfer.pushFluid(link,
                             manager.channelDistribution(networkId, channel, TransferKind.FLUID),
                             fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
+                    if (action.simulate() && carried > 0) {
+                        break;
+                    }
                 }
             }
         } finally {
@@ -398,6 +500,9 @@ public class PortFace {
                     carried += LinkTransfer.pushEnergy(
                             manager.channelDistribution(networkId, channel, TransferKind.ENERGY), amount - carried,
                             receivers, simulate);
+                    if (simulate && carried > 0) {
+                        break;
+                    }
                 }
             }
         } finally {
@@ -549,6 +654,70 @@ public class PortFace {
         return placer;
     }
 
+    /** Whether the player paused this pad; see {@link PortChannel#canRun}. */
+    public boolean paused() {
+        return paused;
+    }
+
+    public void setPaused(boolean paused) {
+        if (paused != this.paused) {
+            this.paused = paused;
+            changed();
+        }
+    }
+
+    /**
+     * The channel and kind a window on this pad last showed, so the next window opens there.
+     * Neither is saved nor synced: it is where the player was looking, and after a restart the
+     * window opens on the first link the pad takes part in, as it always did.
+     */
+    private int lastChannel = -1;
+    private @Nullable TransferKind lastKind;
+
+    public void rememberView(int channel, TransferKind kind) {
+        lastChannel = channel;
+        lastKind = kind;
+    }
+
+    /** The channel a window last showed, or -1 when none has since the pad was loaded. */
+    public int lastChannel() {
+        return lastChannel;
+    }
+
+    public @Nullable TransferKind lastKind() {
+        return lastKind;
+    }
+
+    /**
+     * The Reset tab: every link, the kinds the pad remembers, the label and the pause back to a
+     * fresh pad's, and every filter and upgrade taken out. The pad stays on its network, and what
+     * a channel carries there is the network's, so that is left alone.
+     *
+     * @return the filters and upgrades that came out, for the player
+     */
+    public List<ItemStack> blank() {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStackHandler handler : List.of(filters, upgrades)) {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack stack = handler.getStackInSlot(slot);
+                if (!stack.isEmpty()) {
+                    out.add(stack.copy());
+                    handler.setStackInSlot(slot, ItemStack.EMPTY);
+                }
+            }
+        }
+        for (PortChannel[] perKind : links) {
+            for (PortChannel link : perKind) {
+                link.reset();
+            }
+        }
+        Arrays.fill(localKinds, 0);
+        label = "";
+        paused = false;
+        changed();
+        return out;
+    }
+
     public void setPlacer(@Nullable UUID placer) {
         this.placer = placer;
         changed();
@@ -660,24 +829,17 @@ public class PortFace {
     }
 
     /**
-     * The most one send of this pad may carry, of the kind the channel carries.
-     *
-     * <p>The base is config per kind and the tier multiplies it. A pad's rate is this divided by
-     * {@link #delayFloor()} at its fastest, and the player may set both lower.
+     * The most one send of this pad may carry, of the kind the channel carries: the tier's rate
+     * times {@link #delayFloor}, so at its fastest a pad moves its tier's rate exactly
+     * ({@link MachineTier#linkAmount}). The player may set both lower.
      */
     public int amountCeiling(@Nullable TransferKind kind) {
-        int base = kind == TransferKind.FLUID
-                ? ServerConfig.valueOr(ServerConfig.LINK_AMOUNT_MILLIBUCKETS, 1_000)
-                : kind == TransferKind.ENERGY
-                ? ServerConfig.valueOr(ServerConfig.LINK_AMOUNT_ENERGY, 20_000)
-                : ServerConfig.valueOr(ServerConfig.LINK_AMOUNT_ITEMS, 32);
-        long raised = (long) base * tier().linkAmountMultiplier();
-        return (int) Math.clamp(raised, 1, PortChannel.ceilingFor(kind));
+        return (int) Math.clamp(tier().linkAmount(kind), 1, PortChannel.ceilingFor(kind));
     }
 
-    /** The shortest wait between sends this pad allows, in ticks. A tier buys a shorter one. */
-    public int delayFloor() {
-        return tier().linkDelayTicks();
+    /** The shortest wait between sends of a kind this pad allows, in ticks. A tier buys a shorter one. */
+    public int delayFloor(@Nullable TransferKind kind) {
+        return tier().linkDelayTicks(kind);
     }
 
     public int range() {
@@ -749,6 +911,15 @@ public class PortFace {
         if (!label.isEmpty()) {
             tag.putString(KEY_LABEL, label);
         }
+        if (hostBlock != null) {
+            tag.putString(KEY_HOST, BuiltInRegistries.BLOCK.getKey(hostBlock).toString());
+        }
+        if (served) {
+            tag.putBoolean(KEY_SERVED, true);
+        }
+        if (paused) {
+            tag.putBoolean(KEY_PAUSED, true);
+        }
         if (networkId != null) {
             tag.putUUID(KEY_NETWORK, networkId);
             tag.putString(KEY_NETWORK_NAME, networkName);
@@ -788,6 +959,11 @@ public class PortFace {
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
         signalOut = Math.clamp(tag.getByte(KEY_SIGNAL_OUT), 0, 15);
         label = LinkNetworkManager.cleanLabel(tag.getString(KEY_LABEL));
+        // A block that is no longer registered reads as unknown, and unknown is looked at again.
+        ResourceLocation hostId = ResourceLocation.tryParse(tag.getString(KEY_HOST));
+        hostBlock = hostId == null ? null : BuiltInRegistries.BLOCK.getOptional(hostId).orElse(null);
+        served = tag.getBoolean(KEY_SERVED);
+        paused = tag.getBoolean(KEY_PAUSED);
         networkName = tag.getString(KEY_NETWORK_NAME);
         ResourceLocation home = ResourceLocation.tryParse(tag.getString(KEY_NETWORK_HOME));
         networkHome = home == null ? null : ResourceKey.create(Registries.DIMENSION, home);

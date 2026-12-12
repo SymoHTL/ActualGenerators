@@ -1,7 +1,12 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlock;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlock;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlock;
+import dev.symo.actualgenerators.processing.RefineryBlock;
+import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import java.util.Map;
 import java.util.Locale;
 import java.util.List;
@@ -68,6 +73,26 @@ public final class ModBlocks {
                     .strength(3.5F)
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL));
+
+    /** The Refinery's and the Reactor's fluids in the world, poured from their buckets; none makes new sources. */
+    public static final DeferredBlock<LiquidBlock> ETHANOL = chemical(ModFluids.ETHANOL, MapColor.SAND);
+    public static final DeferredBlock<LiquidBlock> ETHYLENE = chemical(ModFluids.ETHYLENE, MapColor.ICE);
+    public static final DeferredBlock<LiquidBlock> THERMAL_BRINE = chemical(ModFluids.THERMAL_BRINE, MapColor.TERRACOTTA_BROWN);
+    public static final DeferredBlock<LiquidBlock> THERMAL_SLUDGE = chemical(ModFluids.THERMAL_SLUDGE, MapColor.COLOR_BLACK);
+
+    private static DeferredBlock<LiquidBlock> chemical(ModFluids.Chemical chemical, MapColor colour) {
+        return BLOCKS.registerBlock(chemical.name(),
+                properties -> new LiquidBlock(chemical.source().get(), properties),
+                BlockBehaviour.Properties.of()
+                        .mapColor(colour)
+                        .replaceable()
+                        .noCollission()
+                        .strength(100.0F)
+                        .pushReaction(PushReaction.DESTROY)
+                        .noLootTable()
+                        .liquid()
+                        .sound(SoundType.EMPTY));
+    }
 
     /** Corium in the world: lava that never spreads its source, with the furnace as its only use. */
     public static final DeferredBlock<LiquidBlock> CORIUM = BLOCKS.registerBlock(
@@ -241,7 +266,7 @@ public final class ModBlocks {
         return HATCHES.get(kind).get(direction).get(tier);
     }
 
-    /** All thirty item, energy and fluid hatches: plain first, then grade by grade; item, energy, fluid; input before output. */
+    /** All thirty-six item, energy and fluid hatches: plain first, then grade by grade; item, energy, fluid; input before output. */
     public static List<DeferredBlock<HatchBlock>> allHatches() {
         List<DeferredBlock<HatchBlock>> hatches = new ArrayList<>();
         for (MachineTier tier : MachineTier.values()) {
@@ -254,7 +279,7 @@ public final class ModBlocks {
         return hatches;
     }
 
-    /** The twenty-four graded hatches, iron and up, in {@link #allHatches()}'s order. */
+    /** The thirty graded hatches, iron and up, in {@link #allHatches()}'s order. */
     public static List<DeferredBlock<HatchBlock>> gradedHatches() {
         List<DeferredBlock<HatchBlock>> graded = new ArrayList<>();
         for (MachineTier tier : MachineTier.values()) {
@@ -291,6 +316,50 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.NETHER_BRICKS)
                     .pushReaction(PushReaction.BLOCK));
+
+    /** The Electric Blast Furnace's element, first grade: copper wound on refractory formers. */
+    public static final DeferredBlock<HeatingCoilBlock> COPPER_HEATING_COIL = BLOCKS.registerBlock(
+            "copper_heating_coil",
+            properties -> new HeatingCoilBlock(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.EBF_COPPER_COIL_HEAT, 2)),
+            shell());
+
+    /** The second grade: constantan, alloyed in a furnace on copper coils. */
+    public static final DeferredBlock<HeatingCoilBlock> CONSTANTAN_HEATING_COIL = BLOCKS.registerBlock(
+            "constantan_heating_coil",
+            properties -> new HeatingCoilBlock(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.EBF_CONSTANTAN_COIL_HEAT, 3)),
+            shell());
+
+    /** Steel, silicon, aluminium and tungsten on FE: the controller of casing, brick and heating coils. */
+    public static final DeferredBlock<ElectricBlastFurnaceBlock> ELECTRIC_BLAST_FURNACE = BLOCKS.registerBlock(
+            "electric_blast_furnace",
+            ElectricBlastFurnaceBlock::new,
+            shell());
+
+    /** The Refinery's own course: a sight-glass band round the column, casing above and below it. */
+    public static final DeferredBlock<MultiblockCasingBlock> DISTILLATION_TRAY = BLOCKS.registerBlock(
+            "distillation_tray",
+            properties -> new MultiblockCasingBlock(properties, "distillation_tray"),
+            shell());
+
+    /** The Chemical Reactor's faces: framed panes, solid (Symo's call 3, "not see through"). */
+    public static final DeferredBlock<MultiblockCasingBlock> REACTOR_GLASS = BLOCKS.registerBlock(
+            "reactor_glass",
+            properties -> new MultiblockCasingBlock(properties, "reactor_glass"),
+            shell().sound(SoundType.GLASS));
+
+    /** Sugar to ethanol to ethylene, brine to salt and lithium: the controller of a column of casing and trays. */
+    public static final DeferredBlock<RefineryBlock> REFINERY = BLOCKS.registerBlock(
+            "refinery",
+            RefineryBlock::new,
+            shell());
+
+    /** Ethylene to Polymer, sludge to Corium, circuit boards: the controller of a cube of casing and glass. */
+    public static final DeferredBlock<ChemicalReactorBlock> CHEMICAL_REACTOR = BLOCKS.registerBlock(
+            "chemical_reactor",
+            ChemicalReactorBlock::new,
+            shell());
 
     /** Mass into energy: the controller of a box of casing that eats blocks by their hardness. */
     public static final DeferredBlock<AnnihilationFurnaceBlock> ANNIHILATION_FURNACE = BLOCKS.registerBlock(

@@ -1,5 +1,5 @@
 """Cuts the graded hatches from the plain ones: the inner frame of the door in the tier's metal,
-loose and formed, for iron, gold, diamond and netherite item, energy and fluid hatches. The
+loose and formed, for iron, gold, diamond, netherite and ultimate item, energy and fluid hatches. The
 formed frame keeps its orange corners, the mark of a standing structure.
 
 Run: python art/mockups/generate_hatch_tiers.py
@@ -20,6 +20,8 @@ TIERS = {
     "gold": ((249, 214, 72, 255), (168, 123, 18, 255)),
     "diamond": ((95, 240, 232, 255), (31, 158, 151, 255)),
     "netherite": ((122, 98, 102, 255), (59, 46, 49, 255)),
+    # Past netherite, made with a Nether Star: the star's pale violet, the item's STAR ramp.
+    "ultimate": ((236, 220, 255, 255), (140, 96, 200, 255)),
 }
 
 

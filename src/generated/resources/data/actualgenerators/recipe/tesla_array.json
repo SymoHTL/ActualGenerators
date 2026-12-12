@@ -15,7 +15,7 @@
       "item": "minecraft:nether_star"
     },
     "R": {
-      "item": "minecraft:lightning_rod"
+      "tag": "c:storage_blocks/tungsten"
     }
   },
   "pattern": [
