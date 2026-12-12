@@ -1,0 +1,50 @@
+# Changelog
+
+## 0.1.0 (not released yet)
+
+The first release, for Minecraft 1.21.1 on NeoForge 21.1 (built against 21.1.249, tested on
+21.1.236 as well). Nothing else is required; JEI, Jade and GuideME are used when they are there.
+
+### Generators
+
+- **Impact Dynamo**: catches falling blocks, pays FE by how far they fell and keeps the block.
+- **Hydrostatic Generator**: paid by the still water standing above it.
+- **Photovore**: eats placed light sources and pays by how brightly they burned.
+- **Corrosion Cell**: weathers copper one stage at a time and harvests the reaction.
+- **Spawner Siphon**: holds a spawner's countdown and banks FE for every spawn it denies.
+- **Enchantment Combustor**: burns the enchantments off gear and hands the gear back.
+- **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers;
+  brings up Thermal Brine.
+- **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava.
+- **Tesla Array**: the endgame. A hexagonal deck under one huge coil, paid day and night, double
+  in rain, twenty times in a storm, and it can seed a storm over itself.
+
+### Machines
+
+- **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
+  heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
+  **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
+  calibrates), **Surge Bank**, **Crystal Charger**, **Flux Crystal** and **Flux Coupler**.
+- One chassis for every machine: input and output per side, redstone modes, the config card
+  to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers.
+- Multiblocks build themselves from the controller's window out of your inventory, show a
+  hologram before the first block, and take hatches graded from plain to ultimate.
+
+### Logistics
+
+- **Logic Ports**: wireless pads on machine faces, up to six on a block, on named networks
+  with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
+  filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
+  pays the network's way, and its range upgrades set the reach.
+
+### World
+
+- Lead, nickel, silver, wolframite, bauxite and Rock Salt in the overworld, each through a
+  biome modifier a datapack can turn off. Chunks made before the mod was added get none.
+
+### Known issues
+
+- The textures are placeholders until they are redrawn by hand.
+- No EMI support yet.
+- With Ender IO 8.2.14-beta, a capacitor bank on a chunk border can take a server down when its
+  chunks unload (Ender IO issue 1512, not this mod's).
