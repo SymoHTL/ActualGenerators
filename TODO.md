@@ -12,7 +12,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 56 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 57 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
        Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
@@ -69,10 +69,14 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      wolframite and bauxite have no use until the Electric Blast Furnace, and the guide
      page's section on them is rewritten when it exists; a world made before the ores has
      none in its old chunks (no retrogen).
-   - Not checked: that Mekanism's salt is under the same `c:` tags; that Infinity Legacy II's
-     aluminium (Immersive Engineering's and Modern Industrialization's are in its jars) meets
-     our bauxite tag; the guide page in a client (GuideME does
-     not load on the gametest server).
+   - Read 2026-12-12 among the pack's mods (`knowledge/pack-compat-run.md`, "Our materials in
+     the pack"): Mekanism's and MI's salt share `c:dusts/salt` with ours; IE's and MI's
+     aluminium share every aluminium tag; no furnace recipe of the run takes our raw bauxite or
+     wolframite, while other mods' machines and IE's hammer do. In this pack IE's aluminium ore
+     smelts in a furnace, so the re-gated recipes' aluminium does not wait for our Electric
+     Blast Furnace there (tags over items, as CLAUDE.md wants it).
+   - Not checked: the guide page in a client (GuideME does not load on the gametest server); the
+     pack's KubeJS recipe changes.
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.
    - Electric Blast Furnace: his calls 2026-12-09 ("EBF: 1 A, 2 2, 3 b, 4 Electric Blast
@@ -106,10 +110,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    gated since 2026-12-12, `knowledge/frozen-ids.md`; on the day his world gets the jar,
    `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
    for: "6 yes but we need to review everything before that"; what was reviewed and the day's
-   steps are in `design/release-0.1.md`, "The freeze day"); the README read through once more after the Refinery and the Reactor.
+   steps are in `design/release-0.1.md`, "The freeze day").
    - Done 2026-12-09: the README's status and roster match what is built (the three unbuilt
      generators came off: "the ones currenlly built are the one we will have"); the Field
-     Projector came off on 2026-12-12 ("remove it idk what it even supposed to be").
+     Projector came off on 2026-12-12 ("remove it idk what it even supposed to be"). Read
+     through once more against the code after the Refinery and the Reactor on 2026-12-12
+     (`dbfbef7`, with the changelog for 0.1.0).
    - The numbers he asked for ("can we get number for pipez and by Almana21 Logistics
      Network", "pipe benchmark we need"): measured 2026-12-08, `knowledge/pipe-benchmark.md`.
    - The test world he asked for ("can you actually programatically build me a test world? so
@@ -173,9 +179,6 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      - the Tesla Array's seeding cooldown starts again when the controller is broken and
        placed back (it lives on the block entity; keeping it would need a save on the item or
        per chunk; a player gains one early storm for a rebuild of the controller);
-     - a hatch looked up with `getBlockEntity` without `isLoaded` on every auto-I/O pass and every
-       redstone refresh (PLAUSIBLE only: `detach` checks `isLoaded`, so the lists probably never
-       hold a hatch in an unloaded chunk);
      - the picker's opening packet with thousands of networks (an op opens every network;
        NeoForge sends the open data unbounded, so a very large server could exceed the packet
        limit; HAZARD, not seen);

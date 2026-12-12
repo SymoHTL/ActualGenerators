@@ -265,6 +265,129 @@ public final class CompatTests {
         });
     }
 
+    /**
+     * What the pack does with our materials, one {@code [compat]} row each: every {@code c:} item
+     * tag an item of ours is in, with the other mods' items beside it, and every recipe of another
+     * mod that takes an item of ours, by type, with what it gives, and every recipe of another mod
+     * whose result sits in one of those tags (how the pack makes our materials without us). A
+     * report, not a gate: the tags
+     * are how the pack's recipes reach our items on purpose ("Tags over items"), and what they
+     * reach is read here and written down in {@code knowledge/pack-compat-run.md}. A recipe this
+     * walk cannot read (no vanilla ingredient list, and an input other than one stack) is counted
+     * by its type in a row of its own, never passed over in silence.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void theTableOfWhatThePacksRecipesDoWithOurMaterials(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Set<Item> materials = new java.util.LinkedHashSet<>();
+        Map<Item, List<String>> leafTagsOf = new LinkedHashMap<>();
+        List<String> shared = new ArrayList<>();
+        BuiltInRegistries.ITEM.getTags()
+                .filter(pair -> pair.getFirst().location().getNamespace().equals("c"))
+                .sorted(java.util.Comparator.comparing(pair -> pair.getFirst().location().toString()))
+                .forEach(pair -> {
+                    List<String> ours = new ArrayList<>();
+                    List<String> others = new ArrayList<>();
+                    pair.getSecond().forEach(holder -> {
+                        ResourceLocation id = BuiltInRegistries.ITEM.getKey(holder.value());
+                        (id.getNamespace().equals(ActualGenerators.MODID) ? ours : others).add(id.toString());
+                    });
+                    if (ours.isEmpty()) {
+                        return;
+                    }
+                    pair.getSecond().forEach(holder -> {
+                        if (BuiltInRegistries.ITEM.getKey(holder.value()).getNamespace().equals(ActualGenerators.MODID)) {
+                            materials.add(holder.value());
+                        }
+                    });
+                    if (!others.isEmpty()) {
+                        shared.add(pair.getFirst().location().toString());
+                    }
+                    if (pair.getFirst().location().getPath().contains("/")) {
+                        pair.getSecond().forEach(holder -> leafTagsOf.computeIfAbsent(holder.value(),
+                                any -> new ArrayList<>()).add(pair.getFirst().location().toString()));
+                    }
+                    LOGGER.info("[compat] tag {} ours {} others {}", pair.getFirst().location(), ours,
+                            others.size() > 12 ? others.subList(0, 12) + " +" + (others.size() - 12) : others);
+                });
+
+        Map<Item, Map<String, List<String>>> takes = new LinkedHashMap<>();
+        Map<String, Map<String, List<String>>> makes = new java.util.TreeMap<>();
+        Map<String, Integer> unread = new java.util.TreeMap<>();
+        Map<String, Integer> resultless = new java.util.TreeMap<>();
+        int read = 0;
+        for (var holder : level.getRecipeManager().getRecipes()) {
+            if (holder.id().getNamespace().equals(ActualGenerators.MODID)) {
+                continue;
+            }
+            net.minecraft.world.item.crafting.Recipe<?> recipe = holder.value();
+            String type = String.valueOf(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()));
+            ItemStack made;
+            try {
+                made = recipe.getResultItem(level.registryAccess());
+            } catch (RuntimeException noResult) {
+                made = ItemStack.EMPTY;
+            }
+            if (made.isEmpty()) {
+                resultless.merge(type, 1, Integer::sum);
+            } else if (leafTagsOf.containsKey(made.getItem())) {
+                String line = holder.id() + " -> " + made.getCount() + " " + BuiltInRegistries.ITEM.getKey(made.getItem());
+                for (String tag : leafTagsOf.get(made.getItem())) {
+                    makes.computeIfAbsent(tag, any -> new java.util.TreeMap<>())
+                            .computeIfAbsent(type, any -> new ArrayList<>()).add(line);
+                }
+            }
+            var ingredients = recipe.getIngredients();
+            boolean probe = ingredients.isEmpty();
+            List<Item> found = new ArrayList<>();
+            boolean readable = !probe;
+            for (Item material : materials) {
+                ItemStack stack = new ItemStack(material);
+                if (!probe) {
+                    if (ingredients.stream().anyMatch(ingredient -> ingredient.test(stack))) {
+                        found.add(material);
+                    }
+                    continue;
+                }
+                try {
+                    @SuppressWarnings("unchecked")
+                    var single = (net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.SingleRecipeInput>) recipe;
+                    readable = true;
+                    if (single.matches(new net.minecraft.world.item.crafting.SingleRecipeInput(stack), level)) {
+                        found.add(material);
+                    }
+                } catch (RuntimeException notOneStack) {
+                    readable = false;
+                    break;
+                }
+            }
+            if (!readable) {
+                unread.merge(type, 1, Integer::sum);
+                continue;
+            }
+            read++;
+            for (Item material : found) {
+                String gives = made.isEmpty() ? "?" : made.getCount() + " " + BuiltInRegistries.ITEM.getKey(made.getItem());
+                takes.computeIfAbsent(material, any -> new java.util.TreeMap<>())
+                        .computeIfAbsent(type, any -> new ArrayList<>())
+                        .add(holder.id() + " -> " + gives);
+            }
+        }
+        takes.forEach((material, byType) -> byType.forEach((type, recipes) -> LOGGER.info(
+                "[compat] takes {} {} x{} {}", BuiltInRegistries.ITEM.getKey(material), type, recipes.size(),
+                type.startsWith("minecraft:crafting") && recipes.size() > 6
+                        ? recipes.subList(0, 6) + " +" + (recipes.size() - 6) : recipes)));
+        makes.forEach((tag, byType) -> byType.forEach((type, recipes) -> LOGGER.info(
+                "[compat] makes {} {} x{} {}", tag, type, recipes.size(),
+                recipes.size() > 8 ? recipes.subList(0, 8) + " +" + (recipes.size() - 8) : recipes)));
+        LOGGER.info("[compat] recipes read {}, not read by type {}; no result to read by type {}", read, unread, resultless);
+
+        helper.assertTrue(!shared.isEmpty(), "the walk found no c: tag another mod shares with us");
+        helper.assertTrue(takes.keySet().stream().anyMatch(item -> BuiltInRegistries.ITEM.getKey(item).getPath()
+                .equals("lead_ingot")), "the walk read no recipe of another mod taking our lead ingot");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ items: stores
 
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)

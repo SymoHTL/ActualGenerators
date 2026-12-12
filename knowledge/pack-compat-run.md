@@ -1,6 +1,6 @@
 ---
 name: pack-compat-run
-description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it, FTB Chunks claims, a dank in its dock), how to read the [compat] table, what another mod's block needs before a test can talk to it, the Dank dock that changes its inventory without telling the capability system, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
+description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it, FTB Chunks claims, a dank in its dock), how to read the [compat] table, what the pack's tags and recipes do with our materials, what another mod's block needs before a test can talk to it, the Dank dock that changes its inventory without telling the capability system, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
 metadata:
   type: project
 ---
@@ -31,8 +31,8 @@ Just Dire Things, Entangled (with SuperMartijn642's Core Lib and Config Lib) and
 Spawners (with Placebo). Every one of those jars was checked by sha1 against the jar in the
 pack's own instance; a file id that is not the pack's is a different mod for this run's
 purpose. The libraries the Modrinth mods need come with them.
-2026-12-12, at Infinity Legacy II's versions: 450 required tests green, the 394 of the plain
-run among those mods plus 52 of `CompatTests` and 4 of `FtbChunksClaimTests`.
+2026-12-12, at Infinity Legacy II's versions: 451 required tests green, the 394 of the plain
+run among those mods plus 53 of `CompatTests` and 4 of `FtbChunksClaimTests`.
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -45,7 +45,7 @@ turned up a picker bug of ours: with the four hundred tests' networks left behin
 test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
 buttons have their ids to themselves").
 
-## What the 56 tests do
+## What the 57 tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -97,6 +97,7 @@ buttons have their ids to themselves").
   the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
   failed under 90 % of 3,200 items a tick. They test the RIG, not the pads: a station that
   moves nothing would put a meaningless row into a bench run (`bench-world.md`).
+- A report, not a gate: `theTableOfWhatThePacksRecipesDoWithOurMaterials` (the next section).
 
 ## The table
 
@@ -141,6 +142,38 @@ is the first thing to read when a compat test turns red. What the rows said that
 - An Entangled block shows nothing until it is bound, then what its bound block shows.
 - Depth: an oak drawer 2,048 a slot, a compacting drawer 41,472, an ultimate bin 262,144, an
   XP obelisk's tank `Integer.MAX_VALUE`; an AE2 or RS interface is nine slots and nine tanks.
+
+## Our materials in the pack: tags and recipes
+
+`theTableOfWhatThePacksRecipesDoWithOurMaterials` logs three kinds of `[compat]` row: `tag`
+(every `c:` item tag an item of ours is in, the other mods' items beside it), `takes` (every
+recipe of another mod that takes an item of ours, by type, with what it gives) and `makes`
+(every recipe of another mod whose result is in one of those tags). A recipe is read through
+its ingredient list, or, when it has none, by asking it whether it matches one stack of each
+of our materials; a recipe whose input is not one stack is counted by its type in the last
+row ("not read"), and so is one whose result cannot be read ("no result to read": most of
+Ender IO's, Mekanism's chemical ones). On 2026-12-12 it read 11,411 of the run's recipes.
+It asserts only that the walk saw something (a shared tag, a recipe taking our lead ingot).
+
+What it found at Infinity Legacy II's versions, 2026-12-12:
+- Every metal tag of ours is shared: lead and silver with Immersive Engineering, Mekanism
+  (lead) and Modern Industrialization; nickel and constantan with IE (and MI for nickel);
+  aluminium with IE and MI; tungsten with MI alone; steel with IE, Mekanism and MI.
+  `c:dusts/salt` holds Mekanism's salt and MI's salt dust beside ours, `c:ores/salt` MI's salt
+  ore; `c:silicon` holds AE2's, Ender IO's and Refined Storage's.
+- No furnace or blast-furnace recipe of the run takes our raw bauxite, raw wolframite, their
+  ores or our aluminium and tungsten dust: the "stop at the raw lump" of `design/ores.md`
+  holds for OUR items. Other mods' machines and hammers take them: Create's crushing wheels,
+  Ender IO's SAG mill, MI's macerator, packer and blast furnace, IE's hand hammer and its
+  crusher and arc furnace. IE's hammer, crusher and arc furnace give OUR tungsten dust and
+  ingot (IE picks the tag's first item where it has none of its own).
+- So the re-gated recipes' aluminium, steel and silicon are within reach without our blast
+  furnaces in this pack: IE's aluminium ore smelts in a furnace, IE's coke-fired blast furnace
+  makes steel, AE2's silicon is smelted. Tungsten comes from IE's arc furnace or MI's late
+  machines. That is the rule "Tags over items" doing what it is for (CLAUDE.md, "Progression
+  gating: hybrid ... rushable"); written down so nobody reads it as a leak to fix.
+- Not read: the pack's KubeJS scripts (Infinity Legacy II changes recipes with them, aluminium
+  among them; they are not in the run) and every mod of the pack not in the run.
 
 ## What another mod's block needs before a test can talk to it
 
@@ -278,3 +311,5 @@ nothing below 21.1.236 was run.
 - Other mods' pipes and cables on OUR machines' faces.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.
+- The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted
+  per type in its last row).
