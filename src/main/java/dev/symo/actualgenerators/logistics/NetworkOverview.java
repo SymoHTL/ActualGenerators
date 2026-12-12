@@ -76,7 +76,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
     }
 
     /** One pad. An unloaded one is a position and a face, and nothing else is known of it. */
-    public record Pad(GlobalPos at, Direction face, boolean loaded, boolean inReach, int range, List<Link> links,
+    public record Pad(GlobalPos at, Direction face, boolean loaded, boolean inReach, LinkReach reach, List<Link> links,
                       String label) {
         /** Seven fields: one more than {@code composite} takes, so written out. */
         public static final StreamCodec<ByteBuf, Pad> STREAM_CODEC = StreamCodec.of(
@@ -85,7 +85,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                     Direction.STREAM_CODEC.encode(buffer, pad.face);
                     buffer.writeBoolean(pad.loaded);
                     buffer.writeBoolean(pad.inReach);
-                    ByteBufCodecs.VAR_INT.encode(buffer, pad.range);
+                    LinkReach.STREAM_CODEC.encode(buffer, pad.reach);
                     Link.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, pad.links);
                     ByteBufCodecs.STRING_UTF8.encode(buffer, pad.label);
                 },
@@ -94,7 +94,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                         Direction.STREAM_CODEC.decode(buffer),
                         buffer.readBoolean(),
                         buffer.readBoolean(),
-                        ByteBufCodecs.VAR_INT.decode(buffer),
+                        LinkReach.STREAM_CODEC.decode(buffer),
                         Link.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
                         ByteBufCodecs.STRING_UTF8.decode(buffer)));
     }

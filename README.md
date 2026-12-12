@@ -364,11 +364,14 @@ Wireless is not free. An **Energy Injector** is linked onto a network the same
 way a pad is, and pays FE for everything that network moves; a network with
 nothing powering it moves nothing at all.
 
-Range is upgraded **per pad**: tiered range upgrades, cross-dimension at the
-top, plus the *unbound card* — unlimited reach inside one dimension, and a
-network tolerates exactly one of them. A tier upgrade in the pad's third slot
-raises what one send carries and lowers how few ticks it waits between sends.
-Each goes in by hand into its slot or by crouch-using it on the pad, and on a
+Reach is the **network's**, measured from its centre (the middle of its pads)
+and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**
+doubles it, and a full slot of 21 is the whole dimension. The **Unbound Link
+Card** is every dimension at any distance, and a network takes exactly one.
+Both go into the injector's window or in by crouch-using them on the injector;
+with several injectors on a network the best one counts. A tier upgrade in the
+pad's slot raises what one send carries and lowers how few ticks it waits
+between sends; it goes in by hand or by crouch-using it on the pad, and on a
 labelled pad it reaches every pad wearing the label.
 
 Three rules decide how it is built, and all three are about not costing

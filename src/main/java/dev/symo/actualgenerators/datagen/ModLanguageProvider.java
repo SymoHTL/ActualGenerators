@@ -165,7 +165,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.rate.idle", "Idle");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
-        add("gui.actualgenerators.leaking", "Leaking %s FE/s");
+        add("gui.actualgenerators.leaking", "Leaking %s FE/t");
         add("gui.actualgenerators.holding", "Holding");
         add("gui.actualgenerators.mode.charging", "Filling crystals -- click to discharge instead");
         add("gui.actualgenerators.mode.discharging", "Emptying crystals -- click to charge instead");
@@ -375,19 +375,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.card.apply.flood", "This pad and every touching pad on the same face");
 
         add(ModItems.LINK_RANGE_UPGRADE.get(), "Link Range Upgrade");
-        add("item.actualgenerators.link_range_upgrade.tooltip", "More reach. A full slot also reaches other dimensions");
+        add("item.actualgenerators.link_range_upgrade.tooltip", "Doubles the network's reach. A full slot is the whole dimension");
         add(ModItems.UNBOUND_LINK_CARD.get(), "Unbound Link Card");
-        add("item.actualgenerators.unbound_link_card.tooltip", "Unlimited reach in one dimension. One per network");
+        add("item.actualgenerators.unbound_link_card.tooltip", "Every dimension, no limit. One per network");
         add("item.actualgenerators.unbound_link_card.taken", "This network already has one");
-        add("item.actualgenerators.link_upgrade.install_hint", "Crouch and use on a pad to slot it in");
-        add("item.actualgenerators.link_upgrade.full", "That pad already holds all it will count");
+        add("item.actualgenerators.link_upgrade.install_hint", "Crouch and use on an Energy Injector to slot it in");
+        add("item.actualgenerators.link_upgrade.full", "That injector already holds all it will count");
+        add("item.actualgenerators.link_upgrade.on_pad", "Reach goes in the network's Energy Injector");
 
         add("gui.actualgenerators.link.unlinked", "No network");
         add("gui.actualgenerators.link.out_of_reach", "out of reach");
         add("gui.actualgenerators.link.network.hint", "Left: pick a network \u00b7 Right: leave it");
-        add("gui.actualgenerators.link.range", "Reach: %s blocks from the centre");
-        add("gui.actualgenerators.link.range.cross", "Reach: %s blocks, any dimension");
-        add("gui.actualgenerators.link.range.unbound", "Reach: unlimited, this dimension");
+        add("gui.actualgenerators.link.range", "Reach: %s");
+        add("gui.actualgenerators.link.reach.blocks", "%s blocks");
+        add("gui.actualgenerators.link.reach.dimension", "the whole dimension");
+        add("gui.actualgenerators.link.reach.every", "every dimension");
         add("gui.actualgenerators.link.channel.hint", "Click: show this channel");
         add("gui.actualgenerators.link.kind.item", "Items");
         add("gui.actualgenerators.link.kind.fluid", "Fluids");
@@ -481,7 +483,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.pads.one", "1 pad");
         add("gui.actualgenerators.link.injectors", "%s injectors");
         add("gui.actualgenerators.link.injectors.one", "1 injector");
-        add("gui.actualgenerators.link.out_of_reach.tip", "This pad is out of its reach");
+        add("gui.actualgenerators.link.out_of_reach.tip", "This pad is out of the network's reach");
         add("gui.actualgenerators.link.label.banner.filters.short", "%s: no filter");
         add("gui.actualgenerators.link.label.banner.upgrades.short", "%s: no upgrade");
         add("gui.actualgenerators.link.label.exists.short", "\"%s\" exists:");

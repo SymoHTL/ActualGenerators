@@ -8,10 +8,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 
 import java.util.List;
 
-/** The injector's window: what it holds, and the network line that says who it is paying for. */
+/**
+ * The injector's window: what it holds, the network line that says who it is paying for, and the
+ * network's reach over the two slots that make it.
+ */
 public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
 
     public EnergyInjectorScreen(EnergyInjectorMenu menu, Inventory playerInventory, Component title) {
@@ -28,6 +32,14 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
                 linked ? Chrome.networkColour(injector.networkColour()) : Chrome.WARN, mouseX, mouseY);
         graphics.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(networkText(), box.width() - 6)),
                 leftPos + box.x() + 3, topPos + box.y() + 2, Chrome.LABEL, true);
+        // An empty reach slot shows a faded copy of what goes in it, as the pad's slots do.
+        for (Slot slot : menu.slots) {
+            if (slot instanceof EnergyInjectorMenu.LinkUpgradeSlot reachSlot && !slot.hasItem()) {
+                graphics.setColor(1.0F, 1.0F, 1.0F, 0.3F);
+                graphics.renderFakeItem(reachSlot.hint(), leftPos + slot.x, topPos + slot.y);
+                graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            }
+        }
     }
 
     private Component networkText() {
@@ -42,6 +54,12 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, EnergyInjectorMenu.NETWORK_BUTTON)) {
             graphics.renderComponentTooltip(font, List.of(networkText(),
                     Component.translatable("gui.actualgenerators.link.network.hint").withStyle(ChatFormatting.DARK_GRAY)),
+                    mouseX, mouseY);
+            return true;
+        }
+        if (hoveredSlot instanceof EnergyInjectorMenu.LinkUpgradeSlot reachSlot && !reachSlot.hasItem()) {
+            graphics.renderComponentTooltip(font, List.of(reachSlot.hint().getHoverName(),
+                    Component.translatable(reachSlot.hint().getDescriptionId() + ".tooltip").withStyle(ChatFormatting.DARK_GRAY)),
                     mouseX, mouseY);
             return true;
         }

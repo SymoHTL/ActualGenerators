@@ -65,6 +65,6 @@ hopper there would be pulled from as well as pushing, so leave EX off unless you
 - [The four numbers](pad-numbers.md): priority, keep, amount, delay, and typing them.
 - [Redstone over the network](redstone.md): a level read at one pad and put out at another, for free.
 - [Filters](filters.md): a filter item per channel and kind, a list of item and tag entries, each allowing or blocking.
-- [The injector and the tool](injector-and-tool.md): networks, names, colours, reach, the overlay, the overview.
-- [Pad upgrades](pad-upgrades.md): range, the unbound card, and tiers.
+- [The injector and the tool](injector-and-tool.md): networks, names, colours, reach and its upgrades, the overlay, the overview.
+- [Pad upgrades](pad-upgrades.md): the tier of a pad.
 - [Labels, the card and the clipboard](labels-and-cards.md): the same settings on many pads at once.

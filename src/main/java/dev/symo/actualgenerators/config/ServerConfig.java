@@ -159,7 +159,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_ITEM_DELAY_TICKS;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_DELAY_TICKS;
     public static final ModConfigSpec.IntValue LINK_BASE_RANGE;
-    public static final ModConfigSpec.IntValue LINK_RANGE_PER_UPGRADE;
     public static final ModConfigSpec.IntValue LINK_MAX_RANGE_UPGRADES;
     public static final ModConfigSpec.IntValue LINK_FE_PER_ITEM;
     public static final ModConfigSpec.IntValue LINK_FE_PER_BUCKET;
@@ -726,7 +725,7 @@ public final class ServerConfig {
                 "Permille of the stored charge a quiet bank loses each second.",
                 "This is the trade for the size and the speed: a bank being used loses nothing, and",
                 "one sitting on a full charge bleeds it away. At 2 a full default bank loses 8,000",
-                "FE/s and halves in about six minutes. 0 turns the leak off entirely.");
+                "FE a second (400 FE/t) and halves in about six minutes. 0 turns the leak off entirely.");
         SURGE_BANK_LEAK_PERMILLE = BUILDER.defineInRange("leakPermillePerSecond", 2, 0, 1000);
 
         BUILDER.comment("Ticks a bank must go untouched before it starts leaking.");
@@ -806,16 +805,16 @@ public final class ServerConfig {
         LINK_TIER_DELAY_TICKS = BUILDER.<Number>defineList("delayTicks",
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
 
-        BUILDER.comment("How far an unupgraded port reaches, in blocks.");
+        BUILDER.comment(
+                "How far a network's pads reach from its centre with no range upgrade in its",
+                "Energy Injectors, in blocks. Every range upgrade doubles it.");
         LINK_BASE_RANGE = BUILDER.defineInRange("baseRange", 16, 0, 30_000_000);
 
-        BUILDER.comment("Extra blocks of reach per range upgrade in the port.");
-        LINK_RANGE_PER_UPGRADE = BUILDER.defineInRange("rangePerUpgrade", 16, 0, 30_000_000);
-
         BUILDER.comment(
-                "Range upgrades a port counts. A port holding this many also reaches across",
-                "dimensions -- that is what the top tier buys, on top of the distance.");
-        LINK_MAX_RANGE_UPGRADES = BUILDER.defineInRange("maxRangeUpgrades", 4, 1, 64);
+                "Range upgrades an Energy Injector takes. A full slot reaches the whole of the",
+                "network's home dimension, whatever the doubling has come to; 21 doublings of 16",
+                "are past the world border already. Other dimensions take the Unbound Link Card.");
+        LINK_MAX_RANGE_UPGRADES = BUILDER.defineInRange("maxRangeUpgrades", 21, 1, 64);
 
         BUILDER.comment(
                 "FE an Energy Injector spends to move one item across a network.",

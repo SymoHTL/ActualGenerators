@@ -577,11 +577,11 @@ public final class EnergyBalanceTests {
             fit(bank, fitted);
             bank.energyStorage().setEnergy(bank.energyStorage().capacity());
             note("surge_bank", fitted ? "max" : "bare",
-                    String.format(Locale.ROOT, "holds %,d FE, moves %s FE/t a face, leaks %,d FE/s "
-                                    + "(%d‰) after %d idle ticks",
+                    String.format(Locale.ROOT, "holds %,d FE, moves %s FE/t a face, leaks %,d FE/t "
+                                    + "(%d‰ a second) after %d idle ticks",
                             bank.energyStorage().capacity(),
                             rate(bank.energyStorage().getMaxExtract()),
-                            bank.leakPerSecond(),
+                            bank.leakPerTick(),
                             bank.leakPermillePerSecond(),
                             bank.leakIdleTicks()));
             if (!fitted) {

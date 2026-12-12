@@ -120,8 +120,6 @@ public final class ShowroomStations {
 
     /** What a hatch pad keeps in its hatch of each item it receives: a stack. */
     private static final int KEEP = 64;
-    /** Range upgrades on every pad of the base: the base is forty blocks across, a bare pad reaches sixteen. */
-    private static final int RANGE_UPGRADES = 2;
 
     // ------------------------------------------------------------------ the base's plan
     // Relative to its origin: y 1 is the top layer of the ground, y 2 the first air. Every
@@ -406,6 +404,9 @@ public final class ShowroomStations {
             if (LinkPortTests.manager(helper).joinInjector(injector, network) == null) {
                 throw new GameTestAssertException("the rig: the injector could not join " + network);
             }
+            // The tap stands at the bottom of the world and the base at the top: the card, which
+            // a player with a tap that far down would fit, is every dimension and every distance.
+            injector.linkUpgrades().setStackInSlot(EnergyInjectorBlockEntity.SLOT_CARD, new ItemStack(ModItems.UNBOUND_LINK_CARD.get()));
             helper.setBlock(BANK, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.WEST));
             take(onTop(helper, BANK, true), POWER, TransferKind.ENERGY, 0);
         }
@@ -433,7 +434,7 @@ public final class ShowroomStations {
         }
 
         private PortFace pad(GameTestHelper helper, BlockPos at, Direction towards, boolean diamond) {
-            PortFace face = ShowroomStations.pad(helper, at, towards, network, diamond, false);
+            PortFace face = ShowroomStations.pad(helper, at, towards, network, diamond);
             pads.add(face);
             return face;
         }
@@ -509,8 +510,8 @@ public final class ShowroomStations {
     /**
      * The Geothermal Fissure Tap on a chunk's own heat pocket, its plate inside that chunk, the
      * Thermal Brine kept in its fluid output hatch and its power sent to the base's network through a
-     * pad with the Unbound Link Card: the tap stands at the bottom of the world, the base at the
-     * top, too far apart for any range upgrade.
+     * pad: the tap stands at the bottom of the world, the base at the top, and the Unbound Link Card
+     * in the base's injector is what lets the two reach.
      */
     public static final class Tap extends BenchStations.Station {
         private final Base base;
@@ -551,7 +552,7 @@ public final class ShowroomStations {
             helper.setBlock(power, ModBlocks.ENERGY_OUTPUT_HATCH.get());
             helper.setBlock(brine, ModBlocks.FLUID_OUTPUT_HATCH.get());
             signal(helper, signal, signal.south());
-            pad = ShowroomStations.pad(helper, power.east(), Direction.WEST, network, true, true);
+            pad = ShowroomStations.pad(helper, power.east(), Direction.WEST, network, true);
             send(pad, POWER, TransferKind.ENERGY);
         }
 
@@ -585,16 +586,11 @@ public final class ShowroomStations {
 
     /** A pad on the network, with what a player would have fitted to it. */
     private static PortFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network,
-                                boolean diamond, boolean unbound) {
+                                boolean diamond) {
         LinkPortTests.pad(helper, at, towards);
         PortFace face = EnergyBalanceTests.at(helper, at, LinkPortBlockEntity.class).face(towards);
         if (face == null) {
             throw new GameTestAssertException("the rig: no pad at " + at + " towards " + towards);
-        }
-        if (unbound) {
-            face.upgradeHandler().setStackInSlot(PortFace.SLOT_CARD, new ItemStack(ModItems.UNBOUND_LINK_CARD.get()));
-        } else {
-            face.upgradeHandler().setStackInSlot(PortFace.SLOT_RANGE, new ItemStack(ModItems.LINK_RANGE_UPGRADE.get(), RANGE_UPGRADES));
         }
         if (diamond) {
             face.upgradeHandler().setStackInSlot(PortFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
