@@ -267,9 +267,6 @@ tick.
   crystal is a faster one wherever you use it. Takes energy upgrades, which are the
   only thing there is to buy in a machine that transfers rather than converts. Switched on and off in the same window, so your crystals don't bleed
   into a jetpack you're not wearing.
-- **Field Projector** (farming & automation) — one block projects holographic
-  work zones (till, plant, harvest, collect) drawn directly in the world.
-  No machine rows, no fake-player entities, batched block operations.
 
 ### Logistics
 
