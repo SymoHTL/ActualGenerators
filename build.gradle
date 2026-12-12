@@ -255,6 +255,30 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
 }
 tasks.named('check') { dependsOn checkStacksAreSavedOneWay }
 
+// The jar claims only the loader it was built and tested on: the lower end of neo_version_range is
+// neo_version itself, and that is Infinity Legacy II's NeoForge (21.1.236 on 2026-12-12; JEI, Jade
+// and GuideME are the pack's too). Built on 21.1.249, the jar said [21.1.0,) and nothing had run
+// on the pack's loader. knowledge/integrations.md, "The versions we build on".
+def checkTheLoaderRangeStartsWhereItWasBuilt = tasks.register('checkTheLoaderRangeStartsWhereItWasBuilt') {
+    def built = project.neo_version.toString()
+    def range = project.neo_version_range.toString()
+    inputs.property('built', built)
+    inputs.property('range', range)
+    doLast {
+        def lower = (range =~ /^\[([^,\]]+),/)
+        if (!lower.find()) {
+            throw new GradleException("checkTheLoaderRangeStartsWhereItWasBuilt: neo_version_range ${range} has no "
+                    + "inclusive lower end; nothing was checked")
+        }
+        if (lower.group(1).trim() != built) {
+            throw new GradleException("checkTheLoaderRangeStartsWhereItWasBuilt: neo_version_range ${range} starts at "
+                    + "${lower.group(1).trim()}, but the jar is built and tested on NeoForge ${built}")
+        }
+        logger.lifecycle("checkTheLoaderRangeStartsWhereItWasBuilt: ${range} starts at the NeoForge it is built on")
+    }
+}
+tasks.named('check') { dependsOn checkTheLoaderRangeStartsWhereItWasBuilt }
+
 // A number a player reads is written in Locale.ROOT: a German client's default locale wrote
 // 1,000 FE as "1.000" and 1.5 as "1,5". Grouped digits go through Numbers.grouped and nowhere
 // else, and every String.format / formatted in the code a player sees names Locale.ROOT first.

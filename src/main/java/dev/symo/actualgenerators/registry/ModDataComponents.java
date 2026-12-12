@@ -84,6 +84,16 @@ public final class ModDataComponents {
                     .persistent(SimpleFluidContent.CODEC.listOf())
                     .networkSynchronized(SimpleFluidContent.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
+    /**
+     * The game time a Tesla Array may seed again, on its controller's item while the cooldown
+     * runs: broken and placed back, the array seeds no sooner (a rebuild after every storm had
+     * kept it in one). Gate {@code TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner}.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> NEXT_SEED =
+            DATA_COMPONENTS.registerComponentType("next_seed", builder -> builder
+                    .persistent(Codec.LONG)
+                    .networkSynchronized(ByteBufCodecs.VAR_LONG));
+
     private ModDataComponents() {
     }
 

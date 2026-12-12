@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.advancements.critereon.StatePropertiesPredicate;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.block.Block;
@@ -60,7 +61,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.DISTILLATION_TRAY.get());
         dropSelf(ModBlocks.CHEMICAL_REACTOR.get());
         dropSelf(ModBlocks.REACTOR_GLASS.get());
-        dropSelf(ModBlocks.TESLA_ARRAY.get());
+        add(ModBlocks.TESLA_ARRAY.get(), block -> itselfCarrying(block, ModDataComponents.NEXT_SEED.get()));
         dropSelf(ModBlocks.POLYMER_DECKING.get());
         dropSelf(ModBlocks.TESLA_COIL.get());
         dropSelf(ModBlocks.CAPACITANCE_CAGE.get());
@@ -72,11 +73,19 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
      * block entity sets), the way a shulker box keeps its name: a fluid has no floor to go to.
      */
     private LootTable.Builder itselfWithItsFluid(Block block) {
+        return itselfCarrying(block, ModDataComponents.FLUIDS.get());
+    }
+
+    /**
+     * The block itself with one component its block entity puts on its item: a hatch's tank, a
+     * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner).
+     */
+    private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
         return LootTable.lootTable().withPool(applyExplosionCondition(block, LootPool.lootPool()
                 .setRolls(ConstantValue.exactly(1))
                 .add(LootItem.lootTableItem(block)
                         .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
-                                .include(ModDataComponents.FLUIDS.get())))));
+                                .include(carried)))));
     }
 
     /**

@@ -256,6 +256,7 @@ minecraft:data_component_type actualgenerators:filter
 minecraft:data_component_type actualgenerators:fluids
 minecraft:data_component_type actualgenerators:last_network
 minecraft:data_component_type actualgenerators:machine_config
+minecraft:data_component_type actualgenerators:next_seed
 minecraft:data_component_type actualgenerators:pad_config
 minecraft:data_component_type actualgenerators:slots
 minecraft:fluid actualgenerators:corium
