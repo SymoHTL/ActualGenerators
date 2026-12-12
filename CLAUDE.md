@@ -140,7 +140,9 @@ real window, each inside its box),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
 `LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
 `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
-past every other range, with 300 networks and 50 members), `ForeignInventoryTests` (the pads
+past every other range, with 300 networks and 50 members),
+`FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (every id and block
+state value against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
 against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
@@ -210,6 +212,9 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 - *The pads work against the pack's real mods*: `CompatTests` runs only with `-Pcompat`, by
   hand, before a release and after a change to `logistics/`; CI does not run it. A CI job with
   `-Pcompat` would be the gate (it downloads the pack's jars from Modrinth on every run).
+- *A line of `frozen-ids.txt` is never deleted after the freeze day*: none; deleting the id
+  and its line together is green. A CI step that fails when the diff against main deletes a
+  line would be the gate. Save keys and `SavedData` names are not in the list at all.
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
   walker `everyMenuButtonHasItsOwnId` sees the bases only. A range constant that names its
   width, read by that walker, would be the gate (`knowledge/windows-and-ui.md`).
@@ -252,6 +257,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   only of empty slots. `BlockSlot.setChanged` hands the stack back to the handler, and a slot
   offers no room for what it refuses — gate `everyWindowTellsItsBlockWhatAShiftClickMoved`.
   `knowledge/shift-click-into-block-slots.md`.
+- **What a world keeps by name stays registered**: every id of ours in every registry and every
+  value of every block state property is a line of `frozen-ids.txt`, and from the day the pack
+  world is made a line is never deleted — gate `FrozenIdTests.
+  everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (red for a line no longer registered
+  and for an id with no line; `-Pwriteids` rewrites the list and fails). `knowledge/frozen-ids.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
   (a walk, not "has a recipe": an item counts once a survival player can reach it from the
   ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the

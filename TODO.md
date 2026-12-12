@@ -96,7 +96,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
    textures before release"); block ids and save formats frozen from the day the pack world
-   is created; the README read through once more after the Refinery and the Reactor.
+   is created (the ids are listed and gated since 2026-12-12, `knowledge/frozen-ids.md`; save
+   keys and `SavedData` names are not); the README read through once more after the Refinery and the Reactor.
    - Done 2026-12-09: the README's status and roster match what is built (the three unbuilt
      generators came off: "the ones currenlly built are the one we will have"). The Field
      Projector, a machine and not built, is still in its machine list without "Built."; left

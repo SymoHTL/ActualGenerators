@@ -1,0 +1,739 @@
+# Every id of Actual Generators a world keeps by name: one line a registered id
+# ("<registry> <id>") and one a value of a block state property ("state <block> <property>=<value>").
+# Checked by gametest/FrozenIdTests on every gametest run; written by
+# ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
+# From the day the pack world is made a line here is never deleted: the id stays registered.
+minecraft:block actualgenerators:aluminum_block
+minecraft:block actualgenerators:annihilation_furnace
+minecraft:block actualgenerators:bauxite_ore
+minecraft:block actualgenerators:capacitance_cage
+minecraft:block actualgenerators:chemical_reactor
+minecraft:block actualgenerators:constantan_heating_coil
+minecraft:block actualgenerators:copper_heating_coil
+minecraft:block actualgenerators:corium
+minecraft:block actualgenerators:corrosion_cell
+minecraft:block actualgenerators:crude_blast_furnace
+minecraft:block actualgenerators:crystal_charger
+minecraft:block actualgenerators:deepslate_bauxite_ore
+minecraft:block actualgenerators:deepslate_lead_ore
+minecraft:block actualgenerators:deepslate_nickel_ore
+minecraft:block actualgenerators:deepslate_silver_ore
+minecraft:block actualgenerators:deepslate_wolframite_ore
+minecraft:block actualgenerators:diamond_energy_input_hatch
+minecraft:block actualgenerators:diamond_energy_output_hatch
+minecraft:block actualgenerators:diamond_fluid_input_hatch
+minecraft:block actualgenerators:diamond_fluid_output_hatch
+minecraft:block actualgenerators:diamond_item_input_hatch
+minecraft:block actualgenerators:diamond_item_output_hatch
+minecraft:block actualgenerators:distillation_tray
+minecraft:block actualgenerators:electric_blast_furnace
+minecraft:block actualgenerators:enchantment_combustor
+minecraft:block actualgenerators:energy_injector
+minecraft:block actualgenerators:energy_input_hatch
+minecraft:block actualgenerators:energy_output_hatch
+minecraft:block actualgenerators:ethanol
+minecraft:block actualgenerators:ethylene
+minecraft:block actualgenerators:fluid_input_hatch
+minecraft:block actualgenerators:fluid_output_hatch
+minecraft:block actualgenerators:geothermal_casing
+minecraft:block actualgenerators:geothermal_tap
+minecraft:block actualgenerators:gold_energy_input_hatch
+minecraft:block actualgenerators:gold_energy_output_hatch
+minecraft:block actualgenerators:gold_fluid_input_hatch
+minecraft:block actualgenerators:gold_fluid_output_hatch
+minecraft:block actualgenerators:gold_item_input_hatch
+minecraft:block actualgenerators:gold_item_output_hatch
+minecraft:block actualgenerators:hydrostatic_generator
+minecraft:block actualgenerators:impact_dynamo
+minecraft:block actualgenerators:iron_energy_input_hatch
+minecraft:block actualgenerators:iron_energy_output_hatch
+minecraft:block actualgenerators:iron_fluid_input_hatch
+minecraft:block actualgenerators:iron_fluid_output_hatch
+minecraft:block actualgenerators:iron_item_input_hatch
+minecraft:block actualgenerators:iron_item_output_hatch
+minecraft:block actualgenerators:item_input_hatch
+minecraft:block actualgenerators:item_output_hatch
+minecraft:block actualgenerators:lead_block
+minecraft:block actualgenerators:lead_ore
+minecraft:block actualgenerators:logic_port
+minecraft:block actualgenerators:machine_casing
+minecraft:block actualgenerators:netherite_energy_input_hatch
+minecraft:block actualgenerators:netherite_energy_output_hatch
+minecraft:block actualgenerators:netherite_fluid_input_hatch
+minecraft:block actualgenerators:netherite_fluid_output_hatch
+minecraft:block actualgenerators:netherite_item_input_hatch
+minecraft:block actualgenerators:netherite_item_output_hatch
+minecraft:block actualgenerators:nickel_block
+minecraft:block actualgenerators:nickel_ore
+minecraft:block actualgenerators:photovore
+minecraft:block actualgenerators:polymer_decking
+minecraft:block actualgenerators:raw_bauxite_block
+minecraft:block actualgenerators:raw_lead_block
+minecraft:block actualgenerators:raw_nickel_block
+minecraft:block actualgenerators:raw_silver_block
+minecraft:block actualgenerators:raw_wolframite_block
+minecraft:block actualgenerators:reactor_glass
+minecraft:block actualgenerators:redstone_hatch
+minecraft:block actualgenerators:refinery
+minecraft:block actualgenerators:refractory_bricks
+minecraft:block actualgenerators:resonance_crusher
+minecraft:block actualgenerators:rock_salt
+minecraft:block actualgenerators:salt_block
+minecraft:block actualgenerators:silver_block
+minecraft:block actualgenerators:silver_ore
+minecraft:block actualgenerators:spawner_siphon
+minecraft:block actualgenerators:surge_bank
+minecraft:block actualgenerators:tesla_array
+minecraft:block actualgenerators:tesla_coil
+minecraft:block actualgenerators:thermal_brine
+minecraft:block actualgenerators:thermal_sludge
+minecraft:block actualgenerators:tungsten_block
+minecraft:block actualgenerators:ultimate_energy_input_hatch
+minecraft:block actualgenerators:ultimate_energy_output_hatch
+minecraft:block actualgenerators:ultimate_fluid_input_hatch
+minecraft:block actualgenerators:ultimate_fluid_output_hatch
+minecraft:block actualgenerators:ultimate_item_input_hatch
+minecraft:block actualgenerators:ultimate_item_output_hatch
+minecraft:block actualgenerators:wolframite_ore
+minecraft:block_entity_type actualgenerators:annihilation_furnace
+minecraft:block_entity_type actualgenerators:chemical_reactor
+minecraft:block_entity_type actualgenerators:corrosion_cell
+minecraft:block_entity_type actualgenerators:crude_blast_furnace
+minecraft:block_entity_type actualgenerators:crystal_charger
+minecraft:block_entity_type actualgenerators:electric_blast_furnace
+minecraft:block_entity_type actualgenerators:enchantment_combustor
+minecraft:block_entity_type actualgenerators:energy_injector
+minecraft:block_entity_type actualgenerators:geothermal_tap
+minecraft:block_entity_type actualgenerators:hatch
+minecraft:block_entity_type actualgenerators:hydrostatic_generator
+minecraft:block_entity_type actualgenerators:impact_dynamo
+minecraft:block_entity_type actualgenerators:logic_port
+minecraft:block_entity_type actualgenerators:photovore
+minecraft:block_entity_type actualgenerators:refinery
+minecraft:block_entity_type actualgenerators:resonance_crusher
+minecraft:block_entity_type actualgenerators:spawner_siphon
+minecraft:block_entity_type actualgenerators:surge_bank
+minecraft:block_entity_type actualgenerators:tesla_array
+minecraft:creative_mode_tab actualgenerators:main
+minecraft:data_component_type actualgenerators:active
+minecraft:data_component_type actualgenerators:energy
+minecraft:data_component_type actualgenerators:filter
+minecraft:data_component_type actualgenerators:last_network
+minecraft:data_component_type actualgenerators:machine_config
+minecraft:data_component_type actualgenerators:pad_config
+minecraft:data_component_type actualgenerators:slots
+minecraft:fluid actualgenerators:corium
+minecraft:fluid actualgenerators:corium_flowing
+minecraft:fluid actualgenerators:ethanol
+minecraft:fluid actualgenerators:ethanol_flowing
+minecraft:fluid actualgenerators:ethylene
+minecraft:fluid actualgenerators:ethylene_flowing
+minecraft:fluid actualgenerators:thermal_brine
+minecraft:fluid actualgenerators:thermal_brine_flowing
+minecraft:fluid actualgenerators:thermal_sludge
+minecraft:fluid actualgenerators:thermal_sludge_flowing
+minecraft:item actualgenerators:aluminum_block
+minecraft:item actualgenerators:aluminum_dust
+minecraft:item actualgenerators:aluminum_ingot
+minecraft:item actualgenerators:annihilation_furnace
+minecraft:item actualgenerators:bauxite_ore
+minecraft:item actualgenerators:calcite_blend
+minecraft:item actualgenerators:calcite_dust
+minecraft:item actualgenerators:capacitance_cage
+minecraft:item actualgenerators:chemical_reactor
+minecraft:item actualgenerators:circuit_board
+minecraft:item actualgenerators:coal_dust
+minecraft:item actualgenerators:config_card
+minecraft:item actualgenerators:constantan_heating_coil
+minecraft:item actualgenerators:constantan_ingot
+minecraft:item actualgenerators:copper_dust
+minecraft:item actualgenerators:copper_heating_coil
+minecraft:item actualgenerators:corium_bucket
+minecraft:item actualgenerators:corrosion_cell
+minecraft:item actualgenerators:crude_blast_furnace
+minecraft:item actualgenerators:crystal_charger
+minecraft:item actualgenerators:deepslate_bauxite_ore
+minecraft:item actualgenerators:deepslate_lead_ore
+minecraft:item actualgenerators:deepslate_nickel_ore
+minecraft:item actualgenerators:deepslate_silver_ore
+minecraft:item actualgenerators:deepslate_wolframite_ore
+minecraft:item actualgenerators:diamond_energy_input_hatch
+minecraft:item actualgenerators:diamond_energy_output_hatch
+minecraft:item actualgenerators:diamond_fluid_input_hatch
+minecraft:item actualgenerators:diamond_fluid_output_hatch
+minecraft:item actualgenerators:diamond_item_input_hatch
+minecraft:item actualgenerators:diamond_item_output_hatch
+minecraft:item actualgenerators:diamond_tier_upgrade
+minecraft:item actualgenerators:distillation_tray
+minecraft:item actualgenerators:electric_blast_furnace
+minecraft:item actualgenerators:enchantment_combustor
+minecraft:item actualgenerators:energy_injector
+minecraft:item actualgenerators:energy_input_hatch
+minecraft:item actualgenerators:energy_output_hatch
+minecraft:item actualgenerators:energy_upgrade
+minecraft:item actualgenerators:ethanol_bucket
+minecraft:item actualgenerators:ethylene_bucket
+minecraft:item actualgenerators:filter
+minecraft:item actualgenerators:fluid_input_hatch
+minecraft:item actualgenerators:fluid_output_hatch
+minecraft:item actualgenerators:flux_coupler
+minecraft:item actualgenerators:flux_crystal
+minecraft:item actualgenerators:geothermal_casing
+minecraft:item actualgenerators:geothermal_tap
+minecraft:item actualgenerators:gold_dust
+minecraft:item actualgenerators:gold_energy_input_hatch
+minecraft:item actualgenerators:gold_energy_output_hatch
+minecraft:item actualgenerators:gold_fluid_input_hatch
+minecraft:item actualgenerators:gold_fluid_output_hatch
+minecraft:item actualgenerators:gold_item_input_hatch
+minecraft:item actualgenerators:gold_item_output_hatch
+minecraft:item actualgenerators:gold_tier_upgrade
+minecraft:item actualgenerators:hammer
+minecraft:item actualgenerators:hydrostatic_generator
+minecraft:item actualgenerators:impact_dynamo
+minecraft:item actualgenerators:iron_dust
+minecraft:item actualgenerators:iron_energy_input_hatch
+minecraft:item actualgenerators:iron_energy_output_hatch
+minecraft:item actualgenerators:iron_fluid_input_hatch
+minecraft:item actualgenerators:iron_fluid_output_hatch
+minecraft:item actualgenerators:iron_item_input_hatch
+minecraft:item actualgenerators:iron_item_output_hatch
+minecraft:item actualgenerators:iron_tier_upgrade
+minecraft:item actualgenerators:item_input_hatch
+minecraft:item actualgenerators:item_output_hatch
+minecraft:item actualgenerators:lead_block
+minecraft:item actualgenerators:lead_dust
+minecraft:item actualgenerators:lead_ingot
+minecraft:item actualgenerators:lead_ore
+minecraft:item actualgenerators:link_range_upgrade
+minecraft:item actualgenerators:linking_tool
+minecraft:item actualgenerators:lithium_carbonate
+minecraft:item actualgenerators:logic_port
+minecraft:item actualgenerators:machine_casing
+minecraft:item actualgenerators:machine_frame
+minecraft:item actualgenerators:magnet
+minecraft:item actualgenerators:netherite_energy_input_hatch
+minecraft:item actualgenerators:netherite_energy_output_hatch
+minecraft:item actualgenerators:netherite_fluid_input_hatch
+minecraft:item actualgenerators:netherite_fluid_output_hatch
+minecraft:item actualgenerators:netherite_item_input_hatch
+minecraft:item actualgenerators:netherite_item_output_hatch
+minecraft:item actualgenerators:netherite_tier_upgrade
+minecraft:item actualgenerators:nickel_block
+minecraft:item actualgenerators:nickel_dust
+minecraft:item actualgenerators:nickel_ingot
+minecraft:item actualgenerators:nickel_ore
+minecraft:item actualgenerators:overclock_upgrade
+minecraft:item actualgenerators:photovore
+minecraft:item actualgenerators:polymer
+minecraft:item actualgenerators:polymer_decking
+minecraft:item actualgenerators:raw_bauxite
+minecraft:item actualgenerators:raw_bauxite_block
+minecraft:item actualgenerators:raw_lead
+minecraft:item actualgenerators:raw_lead_block
+minecraft:item actualgenerators:raw_nickel
+minecraft:item actualgenerators:raw_nickel_block
+minecraft:item actualgenerators:raw_silver
+minecraft:item actualgenerators:raw_silver_block
+minecraft:item actualgenerators:raw_wolframite
+minecraft:item actualgenerators:raw_wolframite_block
+minecraft:item actualgenerators:reactor_glass
+minecraft:item actualgenerators:redstone_hatch
+minecraft:item actualgenerators:refinery
+minecraft:item actualgenerators:refractory_bricks
+minecraft:item actualgenerators:resonance_crusher
+minecraft:item actualgenerators:rock_salt
+minecraft:item actualgenerators:salt
+minecraft:item actualgenerators:salt_block
+minecraft:item actualgenerators:silicon
+minecraft:item actualgenerators:silver_block
+minecraft:item actualgenerators:silver_dust
+minecraft:item actualgenerators:silver_ingot
+minecraft:item actualgenerators:silver_ore
+minecraft:item actualgenerators:spawner_siphon
+minecraft:item actualgenerators:speed_upgrade
+minecraft:item actualgenerators:stack_upgrade
+minecraft:item actualgenerators:steel_ingot
+minecraft:item actualgenerators:surge_bank
+minecraft:item actualgenerators:tesla_array
+minecraft:item actualgenerators:tesla_coil
+minecraft:item actualgenerators:thermal_brine_bucket
+minecraft:item actualgenerators:thermal_probe
+minecraft:item actualgenerators:thermal_sludge_bucket
+minecraft:item actualgenerators:tungsten_block
+minecraft:item actualgenerators:tungsten_dust
+minecraft:item actualgenerators:tungsten_ingot
+minecraft:item actualgenerators:ultimate_energy_input_hatch
+minecraft:item actualgenerators:ultimate_energy_output_hatch
+minecraft:item actualgenerators:ultimate_fluid_input_hatch
+minecraft:item actualgenerators:ultimate_fluid_output_hatch
+minecraft:item actualgenerators:ultimate_item_input_hatch
+minecraft:item actualgenerators:ultimate_item_output_hatch
+minecraft:item actualgenerators:ultimate_tier_upgrade
+minecraft:item actualgenerators:unbound_link_card
+minecraft:item actualgenerators:wolframite_ore
+minecraft:item actualgenerators:wrench
+minecraft:menu actualgenerators:annihilation_furnace
+minecraft:menu actualgenerators:chemical_reactor
+minecraft:menu actualgenerators:corrosion_cell
+minecraft:menu actualgenerators:crude_blast_furnace
+minecraft:menu actualgenerators:crystal_charger
+minecraft:menu actualgenerators:electric_blast_furnace
+minecraft:menu actualgenerators:enchantment_combustor
+minecraft:menu actualgenerators:energy_injector
+minecraft:menu actualgenerators:filter
+minecraft:menu actualgenerators:flux_coupler
+minecraft:menu actualgenerators:geothermal_tap
+minecraft:menu actualgenerators:hatch
+minecraft:menu actualgenerators:hydrostatic_generator
+minecraft:menu actualgenerators:impact_dynamo
+minecraft:menu actualgenerators:logic_port
+minecraft:menu actualgenerators:network_overview
+minecraft:menu actualgenerators:network_picker
+minecraft:menu actualgenerators:photovore
+minecraft:menu actualgenerators:redstone_hatch
+minecraft:menu actualgenerators:refinery
+minecraft:menu actualgenerators:resonance_crusher
+minecraft:menu actualgenerators:spawner_siphon
+minecraft:menu actualgenerators:surge_bank
+minecraft:menu actualgenerators:tesla_array
+minecraft:recipe_serializer actualgenerators:blast_smelting
+minecraft:recipe_serializer actualgenerators:crushing
+minecraft:recipe_serializer actualgenerators:filter_copy
+minecraft:recipe_serializer actualgenerators:reacting
+minecraft:recipe_serializer actualgenerators:refining
+minecraft:recipe_type actualgenerators:blast_smelting
+minecraft:recipe_type actualgenerators:crushing
+minecraft:recipe_type actualgenerators:reacting
+minecraft:recipe_type actualgenerators:refining
+neoforge:fluid_type actualgenerators:corium
+neoforge:fluid_type actualgenerators:ethanol
+neoforge:fluid_type actualgenerators:ethylene
+neoforge:fluid_type actualgenerators:thermal_brine
+neoforge:fluid_type actualgenerators:thermal_sludge
+state actualgenerators:annihilation_furnace facing=east
+state actualgenerators:annihilation_furnace facing=north
+state actualgenerators:annihilation_furnace facing=south
+state actualgenerators:annihilation_furnace facing=west
+state actualgenerators:annihilation_furnace formed=false
+state actualgenerators:annihilation_furnace formed=true
+state actualgenerators:capacitance_cage formed=false
+state actualgenerators:capacitance_cage formed=true
+state actualgenerators:chemical_reactor facing=east
+state actualgenerators:chemical_reactor facing=north
+state actualgenerators:chemical_reactor facing=south
+state actualgenerators:chemical_reactor facing=west
+state actualgenerators:chemical_reactor formed=false
+state actualgenerators:chemical_reactor formed=true
+state actualgenerators:constantan_heating_coil formed=false
+state actualgenerators:constantan_heating_coil formed=true
+state actualgenerators:copper_heating_coil formed=false
+state actualgenerators:copper_heating_coil formed=true
+state actualgenerators:corium level=0
+state actualgenerators:corium level=1
+state actualgenerators:corium level=10
+state actualgenerators:corium level=11
+state actualgenerators:corium level=12
+state actualgenerators:corium level=13
+state actualgenerators:corium level=14
+state actualgenerators:corium level=15
+state actualgenerators:corium level=2
+state actualgenerators:corium level=3
+state actualgenerators:corium level=4
+state actualgenerators:corium level=5
+state actualgenerators:corium level=6
+state actualgenerators:corium level=7
+state actualgenerators:corium level=8
+state actualgenerators:corium level=9
+state actualgenerators:corrosion_cell facing=east
+state actualgenerators:corrosion_cell facing=north
+state actualgenerators:corrosion_cell facing=south
+state actualgenerators:corrosion_cell facing=west
+state actualgenerators:crude_blast_furnace facing=east
+state actualgenerators:crude_blast_furnace facing=north
+state actualgenerators:crude_blast_furnace facing=south
+state actualgenerators:crude_blast_furnace facing=west
+state actualgenerators:crude_blast_furnace formed=false
+state actualgenerators:crude_blast_furnace formed=true
+state actualgenerators:crystal_charger facing=east
+state actualgenerators:crystal_charger facing=north
+state actualgenerators:crystal_charger facing=south
+state actualgenerators:crystal_charger facing=west
+state actualgenerators:diamond_energy_input_hatch facing=east
+state actualgenerators:diamond_energy_input_hatch facing=north
+state actualgenerators:diamond_energy_input_hatch facing=south
+state actualgenerators:diamond_energy_input_hatch facing=west
+state actualgenerators:diamond_energy_input_hatch formed=false
+state actualgenerators:diamond_energy_input_hatch formed=true
+state actualgenerators:diamond_energy_output_hatch facing=east
+state actualgenerators:diamond_energy_output_hatch facing=north
+state actualgenerators:diamond_energy_output_hatch facing=south
+state actualgenerators:diamond_energy_output_hatch facing=west
+state actualgenerators:diamond_energy_output_hatch formed=false
+state actualgenerators:diamond_energy_output_hatch formed=true
+state actualgenerators:diamond_fluid_input_hatch facing=east
+state actualgenerators:diamond_fluid_input_hatch facing=north
+state actualgenerators:diamond_fluid_input_hatch facing=south
+state actualgenerators:diamond_fluid_input_hatch facing=west
+state actualgenerators:diamond_fluid_input_hatch formed=false
+state actualgenerators:diamond_fluid_input_hatch formed=true
+state actualgenerators:diamond_fluid_output_hatch facing=east
+state actualgenerators:diamond_fluid_output_hatch facing=north
+state actualgenerators:diamond_fluid_output_hatch facing=south
+state actualgenerators:diamond_fluid_output_hatch facing=west
+state actualgenerators:diamond_fluid_output_hatch formed=false
+state actualgenerators:diamond_fluid_output_hatch formed=true
+state actualgenerators:diamond_item_input_hatch facing=east
+state actualgenerators:diamond_item_input_hatch facing=north
+state actualgenerators:diamond_item_input_hatch facing=south
+state actualgenerators:diamond_item_input_hatch facing=west
+state actualgenerators:diamond_item_input_hatch formed=false
+state actualgenerators:diamond_item_input_hatch formed=true
+state actualgenerators:diamond_item_output_hatch facing=east
+state actualgenerators:diamond_item_output_hatch facing=north
+state actualgenerators:diamond_item_output_hatch facing=south
+state actualgenerators:diamond_item_output_hatch facing=west
+state actualgenerators:diamond_item_output_hatch formed=false
+state actualgenerators:diamond_item_output_hatch formed=true
+state actualgenerators:distillation_tray formed=false
+state actualgenerators:distillation_tray formed=true
+state actualgenerators:electric_blast_furnace facing=east
+state actualgenerators:electric_blast_furnace facing=north
+state actualgenerators:electric_blast_furnace facing=south
+state actualgenerators:electric_blast_furnace facing=west
+state actualgenerators:electric_blast_furnace formed=false
+state actualgenerators:electric_blast_furnace formed=true
+state actualgenerators:enchantment_combustor facing=east
+state actualgenerators:enchantment_combustor facing=north
+state actualgenerators:enchantment_combustor facing=south
+state actualgenerators:enchantment_combustor facing=west
+state actualgenerators:energy_injector facing=east
+state actualgenerators:energy_injector facing=north
+state actualgenerators:energy_injector facing=south
+state actualgenerators:energy_injector facing=west
+state actualgenerators:energy_input_hatch facing=east
+state actualgenerators:energy_input_hatch facing=north
+state actualgenerators:energy_input_hatch facing=south
+state actualgenerators:energy_input_hatch facing=west
+state actualgenerators:energy_input_hatch formed=false
+state actualgenerators:energy_input_hatch formed=true
+state actualgenerators:energy_output_hatch facing=east
+state actualgenerators:energy_output_hatch facing=north
+state actualgenerators:energy_output_hatch facing=south
+state actualgenerators:energy_output_hatch facing=west
+state actualgenerators:energy_output_hatch formed=false
+state actualgenerators:energy_output_hatch formed=true
+state actualgenerators:ethanol level=0
+state actualgenerators:ethanol level=1
+state actualgenerators:ethanol level=10
+state actualgenerators:ethanol level=11
+state actualgenerators:ethanol level=12
+state actualgenerators:ethanol level=13
+state actualgenerators:ethanol level=14
+state actualgenerators:ethanol level=15
+state actualgenerators:ethanol level=2
+state actualgenerators:ethanol level=3
+state actualgenerators:ethanol level=4
+state actualgenerators:ethanol level=5
+state actualgenerators:ethanol level=6
+state actualgenerators:ethanol level=7
+state actualgenerators:ethanol level=8
+state actualgenerators:ethanol level=9
+state actualgenerators:ethylene level=0
+state actualgenerators:ethylene level=1
+state actualgenerators:ethylene level=10
+state actualgenerators:ethylene level=11
+state actualgenerators:ethylene level=12
+state actualgenerators:ethylene level=13
+state actualgenerators:ethylene level=14
+state actualgenerators:ethylene level=15
+state actualgenerators:ethylene level=2
+state actualgenerators:ethylene level=3
+state actualgenerators:ethylene level=4
+state actualgenerators:ethylene level=5
+state actualgenerators:ethylene level=6
+state actualgenerators:ethylene level=7
+state actualgenerators:ethylene level=8
+state actualgenerators:ethylene level=9
+state actualgenerators:fluid_input_hatch facing=east
+state actualgenerators:fluid_input_hatch facing=north
+state actualgenerators:fluid_input_hatch facing=south
+state actualgenerators:fluid_input_hatch facing=west
+state actualgenerators:fluid_input_hatch formed=false
+state actualgenerators:fluid_input_hatch formed=true
+state actualgenerators:fluid_output_hatch facing=east
+state actualgenerators:fluid_output_hatch facing=north
+state actualgenerators:fluid_output_hatch facing=south
+state actualgenerators:fluid_output_hatch facing=west
+state actualgenerators:fluid_output_hatch formed=false
+state actualgenerators:fluid_output_hatch formed=true
+state actualgenerators:geothermal_casing coil=corner_ne
+state actualgenerators:geothermal_casing coil=corner_nw
+state actualgenerators:geothermal_casing coil=corner_se
+state actualgenerators:geothermal_casing coil=corner_sw
+state actualgenerators:geothermal_casing coil=none
+state actualgenerators:geothermal_casing coil=plain
+state actualgenerators:geothermal_casing coil=ring_x
+state actualgenerators:geothermal_casing coil=ring_z
+state actualgenerators:geothermal_casing formed=false
+state actualgenerators:geothermal_casing formed=true
+state actualgenerators:geothermal_tap facing=east
+state actualgenerators:geothermal_tap facing=north
+state actualgenerators:geothermal_tap facing=south
+state actualgenerators:geothermal_tap facing=west
+state actualgenerators:geothermal_tap formed=false
+state actualgenerators:geothermal_tap formed=true
+state actualgenerators:gold_energy_input_hatch facing=east
+state actualgenerators:gold_energy_input_hatch facing=north
+state actualgenerators:gold_energy_input_hatch facing=south
+state actualgenerators:gold_energy_input_hatch facing=west
+state actualgenerators:gold_energy_input_hatch formed=false
+state actualgenerators:gold_energy_input_hatch formed=true
+state actualgenerators:gold_energy_output_hatch facing=east
+state actualgenerators:gold_energy_output_hatch facing=north
+state actualgenerators:gold_energy_output_hatch facing=south
+state actualgenerators:gold_energy_output_hatch facing=west
+state actualgenerators:gold_energy_output_hatch formed=false
+state actualgenerators:gold_energy_output_hatch formed=true
+state actualgenerators:gold_fluid_input_hatch facing=east
+state actualgenerators:gold_fluid_input_hatch facing=north
+state actualgenerators:gold_fluid_input_hatch facing=south
+state actualgenerators:gold_fluid_input_hatch facing=west
+state actualgenerators:gold_fluid_input_hatch formed=false
+state actualgenerators:gold_fluid_input_hatch formed=true
+state actualgenerators:gold_fluid_output_hatch facing=east
+state actualgenerators:gold_fluid_output_hatch facing=north
+state actualgenerators:gold_fluid_output_hatch facing=south
+state actualgenerators:gold_fluid_output_hatch facing=west
+state actualgenerators:gold_fluid_output_hatch formed=false
+state actualgenerators:gold_fluid_output_hatch formed=true
+state actualgenerators:gold_item_input_hatch facing=east
+state actualgenerators:gold_item_input_hatch facing=north
+state actualgenerators:gold_item_input_hatch facing=south
+state actualgenerators:gold_item_input_hatch facing=west
+state actualgenerators:gold_item_input_hatch formed=false
+state actualgenerators:gold_item_input_hatch formed=true
+state actualgenerators:gold_item_output_hatch facing=east
+state actualgenerators:gold_item_output_hatch facing=north
+state actualgenerators:gold_item_output_hatch facing=south
+state actualgenerators:gold_item_output_hatch facing=west
+state actualgenerators:gold_item_output_hatch formed=false
+state actualgenerators:gold_item_output_hatch formed=true
+state actualgenerators:hydrostatic_generator facing=east
+state actualgenerators:hydrostatic_generator facing=north
+state actualgenerators:hydrostatic_generator facing=south
+state actualgenerators:hydrostatic_generator facing=west
+state actualgenerators:impact_dynamo facing=east
+state actualgenerators:impact_dynamo facing=north
+state actualgenerators:impact_dynamo facing=south
+state actualgenerators:impact_dynamo facing=west
+state actualgenerators:iron_energy_input_hatch facing=east
+state actualgenerators:iron_energy_input_hatch facing=north
+state actualgenerators:iron_energy_input_hatch facing=south
+state actualgenerators:iron_energy_input_hatch facing=west
+state actualgenerators:iron_energy_input_hatch formed=false
+state actualgenerators:iron_energy_input_hatch formed=true
+state actualgenerators:iron_energy_output_hatch facing=east
+state actualgenerators:iron_energy_output_hatch facing=north
+state actualgenerators:iron_energy_output_hatch facing=south
+state actualgenerators:iron_energy_output_hatch facing=west
+state actualgenerators:iron_energy_output_hatch formed=false
+state actualgenerators:iron_energy_output_hatch formed=true
+state actualgenerators:iron_fluid_input_hatch facing=east
+state actualgenerators:iron_fluid_input_hatch facing=north
+state actualgenerators:iron_fluid_input_hatch facing=south
+state actualgenerators:iron_fluid_input_hatch facing=west
+state actualgenerators:iron_fluid_input_hatch formed=false
+state actualgenerators:iron_fluid_input_hatch formed=true
+state actualgenerators:iron_fluid_output_hatch facing=east
+state actualgenerators:iron_fluid_output_hatch facing=north
+state actualgenerators:iron_fluid_output_hatch facing=south
+state actualgenerators:iron_fluid_output_hatch facing=west
+state actualgenerators:iron_fluid_output_hatch formed=false
+state actualgenerators:iron_fluid_output_hatch formed=true
+state actualgenerators:iron_item_input_hatch facing=east
+state actualgenerators:iron_item_input_hatch facing=north
+state actualgenerators:iron_item_input_hatch facing=south
+state actualgenerators:iron_item_input_hatch facing=west
+state actualgenerators:iron_item_input_hatch formed=false
+state actualgenerators:iron_item_input_hatch formed=true
+state actualgenerators:iron_item_output_hatch facing=east
+state actualgenerators:iron_item_output_hatch facing=north
+state actualgenerators:iron_item_output_hatch facing=south
+state actualgenerators:iron_item_output_hatch facing=west
+state actualgenerators:iron_item_output_hatch formed=false
+state actualgenerators:iron_item_output_hatch formed=true
+state actualgenerators:item_input_hatch facing=east
+state actualgenerators:item_input_hatch facing=north
+state actualgenerators:item_input_hatch facing=south
+state actualgenerators:item_input_hatch facing=west
+state actualgenerators:item_input_hatch formed=false
+state actualgenerators:item_input_hatch formed=true
+state actualgenerators:item_output_hatch facing=east
+state actualgenerators:item_output_hatch facing=north
+state actualgenerators:item_output_hatch facing=south
+state actualgenerators:item_output_hatch facing=west
+state actualgenerators:item_output_hatch formed=false
+state actualgenerators:item_output_hatch formed=true
+state actualgenerators:logic_port down=false
+state actualgenerators:logic_port down=true
+state actualgenerators:logic_port east=false
+state actualgenerators:logic_port east=true
+state actualgenerators:logic_port north=false
+state actualgenerators:logic_port north=true
+state actualgenerators:logic_port south=false
+state actualgenerators:logic_port south=true
+state actualgenerators:logic_port up=false
+state actualgenerators:logic_port up=true
+state actualgenerators:logic_port waterlogged=false
+state actualgenerators:logic_port waterlogged=true
+state actualgenerators:logic_port west=false
+state actualgenerators:logic_port west=true
+state actualgenerators:machine_casing formed=false
+state actualgenerators:machine_casing formed=true
+state actualgenerators:netherite_energy_input_hatch facing=east
+state actualgenerators:netherite_energy_input_hatch facing=north
+state actualgenerators:netherite_energy_input_hatch facing=south
+state actualgenerators:netherite_energy_input_hatch facing=west
+state actualgenerators:netherite_energy_input_hatch formed=false
+state actualgenerators:netherite_energy_input_hatch formed=true
+state actualgenerators:netherite_energy_output_hatch facing=east
+state actualgenerators:netherite_energy_output_hatch facing=north
+state actualgenerators:netherite_energy_output_hatch facing=south
+state actualgenerators:netherite_energy_output_hatch facing=west
+state actualgenerators:netherite_energy_output_hatch formed=false
+state actualgenerators:netherite_energy_output_hatch formed=true
+state actualgenerators:netherite_fluid_input_hatch facing=east
+state actualgenerators:netherite_fluid_input_hatch facing=north
+state actualgenerators:netherite_fluid_input_hatch facing=south
+state actualgenerators:netherite_fluid_input_hatch facing=west
+state actualgenerators:netherite_fluid_input_hatch formed=false
+state actualgenerators:netherite_fluid_input_hatch formed=true
+state actualgenerators:netherite_fluid_output_hatch facing=east
+state actualgenerators:netherite_fluid_output_hatch facing=north
+state actualgenerators:netherite_fluid_output_hatch facing=south
+state actualgenerators:netherite_fluid_output_hatch facing=west
+state actualgenerators:netherite_fluid_output_hatch formed=false
+state actualgenerators:netherite_fluid_output_hatch formed=true
+state actualgenerators:netherite_item_input_hatch facing=east
+state actualgenerators:netherite_item_input_hatch facing=north
+state actualgenerators:netherite_item_input_hatch facing=south
+state actualgenerators:netherite_item_input_hatch facing=west
+state actualgenerators:netherite_item_input_hatch formed=false
+state actualgenerators:netherite_item_input_hatch formed=true
+state actualgenerators:netherite_item_output_hatch facing=east
+state actualgenerators:netherite_item_output_hatch facing=north
+state actualgenerators:netherite_item_output_hatch facing=south
+state actualgenerators:netherite_item_output_hatch facing=west
+state actualgenerators:netherite_item_output_hatch formed=false
+state actualgenerators:netherite_item_output_hatch formed=true
+state actualgenerators:photovore facing=east
+state actualgenerators:photovore facing=north
+state actualgenerators:photovore facing=south
+state actualgenerators:photovore facing=west
+state actualgenerators:polymer_decking formed=false
+state actualgenerators:polymer_decking formed=true
+state actualgenerators:reactor_glass formed=false
+state actualgenerators:reactor_glass formed=true
+state actualgenerators:redstone_hatch facing=east
+state actualgenerators:redstone_hatch facing=north
+state actualgenerators:redstone_hatch facing=south
+state actualgenerators:redstone_hatch facing=west
+state actualgenerators:redstone_hatch formed=false
+state actualgenerators:redstone_hatch formed=true
+state actualgenerators:refinery facing=east
+state actualgenerators:refinery facing=north
+state actualgenerators:refinery facing=south
+state actualgenerators:refinery facing=west
+state actualgenerators:refinery formed=false
+state actualgenerators:refinery formed=true
+state actualgenerators:refractory_bricks formed=false
+state actualgenerators:refractory_bricks formed=true
+state actualgenerators:resonance_crusher facing=east
+state actualgenerators:resonance_crusher facing=north
+state actualgenerators:resonance_crusher facing=south
+state actualgenerators:resonance_crusher facing=west
+state actualgenerators:spawner_siphon facing=east
+state actualgenerators:spawner_siphon facing=north
+state actualgenerators:spawner_siphon facing=south
+state actualgenerators:spawner_siphon facing=west
+state actualgenerators:surge_bank facing=east
+state actualgenerators:surge_bank facing=north
+state actualgenerators:surge_bank facing=south
+state actualgenerators:surge_bank facing=west
+state actualgenerators:tesla_array facing=east
+state actualgenerators:tesla_array facing=north
+state actualgenerators:tesla_array facing=south
+state actualgenerators:tesla_array facing=west
+state actualgenerators:tesla_array formed=false
+state actualgenerators:tesla_array formed=true
+state actualgenerators:tesla_coil formed=false
+state actualgenerators:tesla_coil formed=true
+state actualgenerators:thermal_brine level=0
+state actualgenerators:thermal_brine level=1
+state actualgenerators:thermal_brine level=10
+state actualgenerators:thermal_brine level=11
+state actualgenerators:thermal_brine level=12
+state actualgenerators:thermal_brine level=13
+state actualgenerators:thermal_brine level=14
+state actualgenerators:thermal_brine level=15
+state actualgenerators:thermal_brine level=2
+state actualgenerators:thermal_brine level=3
+state actualgenerators:thermal_brine level=4
+state actualgenerators:thermal_brine level=5
+state actualgenerators:thermal_brine level=6
+state actualgenerators:thermal_brine level=7
+state actualgenerators:thermal_brine level=8
+state actualgenerators:thermal_brine level=9
+state actualgenerators:thermal_sludge level=0
+state actualgenerators:thermal_sludge level=1
+state actualgenerators:thermal_sludge level=10
+state actualgenerators:thermal_sludge level=11
+state actualgenerators:thermal_sludge level=12
+state actualgenerators:thermal_sludge level=13
+state actualgenerators:thermal_sludge level=14
+state actualgenerators:thermal_sludge level=15
+state actualgenerators:thermal_sludge level=2
+state actualgenerators:thermal_sludge level=3
+state actualgenerators:thermal_sludge level=4
+state actualgenerators:thermal_sludge level=5
+state actualgenerators:thermal_sludge level=6
+state actualgenerators:thermal_sludge level=7
+state actualgenerators:thermal_sludge level=8
+state actualgenerators:thermal_sludge level=9
+state actualgenerators:ultimate_energy_input_hatch facing=east
+state actualgenerators:ultimate_energy_input_hatch facing=north
+state actualgenerators:ultimate_energy_input_hatch facing=south
+state actualgenerators:ultimate_energy_input_hatch facing=west
+state actualgenerators:ultimate_energy_input_hatch formed=false
+state actualgenerators:ultimate_energy_input_hatch formed=true
+state actualgenerators:ultimate_energy_output_hatch facing=east
+state actualgenerators:ultimate_energy_output_hatch facing=north
+state actualgenerators:ultimate_energy_output_hatch facing=south
+state actualgenerators:ultimate_energy_output_hatch facing=west
+state actualgenerators:ultimate_energy_output_hatch formed=false
+state actualgenerators:ultimate_energy_output_hatch formed=true
+state actualgenerators:ultimate_fluid_input_hatch facing=east
+state actualgenerators:ultimate_fluid_input_hatch facing=north
+state actualgenerators:ultimate_fluid_input_hatch facing=south
+state actualgenerators:ultimate_fluid_input_hatch facing=west
+state actualgenerators:ultimate_fluid_input_hatch formed=false
+state actualgenerators:ultimate_fluid_input_hatch formed=true
+state actualgenerators:ultimate_fluid_output_hatch facing=east
+state actualgenerators:ultimate_fluid_output_hatch facing=north
+state actualgenerators:ultimate_fluid_output_hatch facing=south
+state actualgenerators:ultimate_fluid_output_hatch facing=west
+state actualgenerators:ultimate_fluid_output_hatch formed=false
+state actualgenerators:ultimate_fluid_output_hatch formed=true
+state actualgenerators:ultimate_item_input_hatch facing=east
+state actualgenerators:ultimate_item_input_hatch facing=north
+state actualgenerators:ultimate_item_input_hatch facing=south
+state actualgenerators:ultimate_item_input_hatch facing=west
+state actualgenerators:ultimate_item_input_hatch formed=false
+state actualgenerators:ultimate_item_input_hatch formed=true
+state actualgenerators:ultimate_item_output_hatch facing=east
+state actualgenerators:ultimate_item_output_hatch facing=north
+state actualgenerators:ultimate_item_output_hatch facing=south
+state actualgenerators:ultimate_item_output_hatch facing=west
+state actualgenerators:ultimate_item_output_hatch formed=false
+state actualgenerators:ultimate_item_output_hatch formed=true

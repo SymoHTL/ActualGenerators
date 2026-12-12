@@ -49,6 +49,9 @@ def bare = providers.gradleProperty('bare').isPresent()
 // room and gametest/PipeBenchmark alone on the server (its tests are the only ones in the
 // namespace the run enables), so nothing else ticks beside what is being timed.
 def bench = providers.gradleProperty('bench').isPresent()
+// -Pwriteids: the gametest run writes frozen-ids.txt from what is registered instead of checking
+// it, and fails for it (gametest/FrozenIdTests).
+def writeIds = providers.gradleProperty('writeids').isPresent()
 // `./gradlew runClient -Pbench` is the bench world (package bench): a dev client among the pack's
 // mods that makes a flat world for the run, builds the stations of gametest/BenchStations in it and
 // times the server and the frames at each. Its own game directory. The spark profile every dev
@@ -114,6 +117,11 @@ neoForge {
             if (compat && !bench) {
                 // Registers gametest/CompatTests, every one of which fails when its mod is missing.
                 systemProperty 'actualgenerators.compat', 'true'
+            }
+            // Every id a world keeps by name, checked by gametest/FrozenIdTests.
+            systemProperty 'actualgenerators.frozenIds', file('frozen-ids.txt').absolutePath
+            if (writeIds) {
+                systemProperty 'actualgenerators.writeFrozenIds', 'true'
             }
         }
 
