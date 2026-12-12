@@ -19,6 +19,16 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -433,5 +443,90 @@ public final class TeslaArrayTests {
                 })
                 .thenExecute(() -> helper.getLevel().setWeatherParameters(6_000, 0, false, false))
                 .thenSucceed();
+    }
+
+    /**
+     * The seeding cooldown rides on the controller's item: broken with a pickaxe and placed back,
+     * the array seeds no sooner than it would have (before, the block entity was new and a rebuild
+     * after every storm kept the array in one), and an item that says later than one whole
+     * cooldown, as one carried in from a younger world would, waits one cooldown at most.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 300, skyAccess = true)
+    public static void aControllerBrokenAndPlacedBackSeedsNoSooner(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(SEED_SIZE).radius() - 1);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        long cooldown = ServerConfig.TESLA_SEED_COOLDOWN.get();
+        long[] leftBefore = {0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> !pos.equals(hatch));
+                    helper.setBlock(hatch, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "a size two array stands");
+                    entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    entity.energyStorage().generate(SEED_ENERGY);
+                    // The world's weather is every test's: cleared in the tick the button is pressed.
+                    helper.getLevel().setWeatherParameters(6_000, 0, false, false);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    LinkPortTests.rightClick(helper, player, controller, false);
+                    helper.assertTrue(player.containerMenu instanceof TeslaArrayMenu,
+                            "a click on the controller opens its window");
+                    player.containerMenu.clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED);
+                    player.closeContainer();
+                    helper.assertTrue(entity.hasLocalStorm(), "the window's button seeds a storm");
+                    leftBefore[0] = entity.seedCooldownLeft();
+                    helper.assertTrue(leftBefore[0] > 0, "and the clouds are spent for a while");
+
+                    placeBack(helper, player, controller, breakAndPickUp(helper, player, controller));
+                })
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "the array stands again round the controller placed back");
+                    long left = entity.seedCooldownLeft();
+                    helper.assertTrue(left > 0 && left >= leftBefore[0] - 20,
+                            "a controller broken and placed back seeds no sooner: " + left
+                                    + " ticks of cooldown left, " + leftBefore[0] + " before the break");
+
+                    ItemStack fromAYoungerWorld = breakAndPickUp(helper, player, controller);
+                    fromAYoungerWorld.set(ModDataComponents.NEXT_SEED.get(), helper.getLevel().getGameTime() + 100 * cooldown);
+                    placeBack(helper, player, controller, fromAYoungerWorld);
+                    long waits = array(helper, controller).seedCooldownLeft();
+                    helper.assertTrue(waits <= cooldown, "an item that says later than a whole cooldown waits one "
+                            + "cooldown at most: " + waits + " ticks left, the cooldown is " + cooldown);
+                })
+                .thenSucceed();
+    }
+
+    /** The controller broken by the player with a pickaxe, and the item it dropped picked up off the floor. */
+    private static ItemStack breakAndPickUp(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        BlockPos at = helper.absolutePos(pos);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+        player.gameMode.destroyBlock(at);
+        ItemStack dropped = ItemStack.EMPTY;
+        for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2))) {
+            if (entity.getItem().is(ModBlocks.TESLA_ARRAY.get().asItem())) {
+                dropped = entity.getItem().copy();
+                entity.discard();
+            }
+        }
+        helper.assertTrue(!dropped.isEmpty(), "the controller broken with a pickaxe drops itself");
+        return dropped;
+    }
+
+    /**
+     * The item placed by the player against the side of the deck block east of it, facing north as
+     * the rig lays it (the deck lies in the template's floor, so nothing stands under it).
+     */
+    private static void placeBack(GameTestHelper helper, ServerPlayer player, BlockPos pos, ItemStack item) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        player.setShiftKeyDown(false);
+        BlockPos beside = helper.absolutePos(pos.east());
+        InteractionResult result = player.gameMode.useItemOn(player, helper.getLevel(), item, InteractionHand.MAIN_HAND,
+                new BlockHitResult(beside.getCenter().relative(Direction.WEST, 0.5), Direction.WEST, beside, false));
+        helper.assertTrue(helper.getBlockState(pos).is(ModBlocks.TESLA_ARRAY.get()), "and goes back where it stood: the click "
+                + result + ", " + helper.getBlockState(pos) + " there, " + helper.getBlockState(pos.east()) + " east of it");
     }
 }

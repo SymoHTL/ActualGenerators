@@ -162,6 +162,13 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      brought yet (`HatchIntake`, gate `HatchIntakeTests`). Before, beside one store holding
      iron dust and calcite blend it filled every slot with whichever came first and the lot
      never started.
+   - Built 2026-12-12 on the pack's versions: the jar, the dev runs and CI now use Infinity
+     Legacy II's NeoForge 21.1.236, JEI 19.27, Jade 15.10.5 and GuideME 21.1.17 (it was built on
+     newer ones, so a method the pack does not have yet would only have failed in his world), and
+     the loader range says `[21.1.236,)` (`knowledge/integrations.md`). No client has run on them.
+   - Fixed 2026-12-12, not yet seen in a client: a Tesla Array controller broken and placed back
+     seeded again at once, so a rebuild after every storm kept the array in one; the cooldown now
+     rides on the controller's item (gate `TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner`).
    - Fixed 2026-12-12, not yet seen in a client: a machine face or a hatch pulling out of a
      store whose slot hands out a stack a call (a drawer, a stack-upgraded chest, most of the
      pack's storage) got 64 items a pass from it, so the largest Electric Blast Furnace ran
@@ -186,9 +193,6 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`), and a hatch crafted into
      another keeps its fluid (gate `aHatchCraftedIntoAnotherKeepsWhatItCarries`).
    - Open from that review, each with its reason:
-     - the Tesla Array's seeding cooldown starts again when the controller is broken and
-       placed back (it lives on the block entity; keeping it would need a save on the item or
-       per chunk; a player gains one early storm for a rebuild of the controller);
      - the picker's opening packet with thousands of networks (an op opens every network;
        NeoForge sends the open data unbounded, so a very large server could exceed the packet
        limit; HAZARD, not seen);
@@ -227,6 +231,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 
 ## In game, not yet seen
 
+- The pack's versions (2026-12-12): the jar built on NeoForge 21.1.236, JEI 19.27, Jade 15.10.5
+  and GuideME 21.1.17 in his Infinity Legacy II instance: JEI shows our recipe categories, Jade
+  our bars, the guide book opens.
+- A Tesla Array that seeded a storm (2026-12-12): after the storm ends, break the controller and
+  place it back; the seed button's tooltip still counts the cooldown down and a click on it
+  seeds nothing.
 - An item input hatch's own pull (2026-12-12, `design/hatch-directions-and-windows.md`): a
   Crude Blast Furnace with ONE item input hatch set to IN, a chest beside it holding dirt, iron
   dust, calcite blend and coal. The hatch takes dust and blend two to one, coal into one slot,

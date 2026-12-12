@@ -11,10 +11,12 @@ import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -630,6 +632,41 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     }
 
     // ------------------------------------------------------------------ persistence
+
+    /**
+     * The seeding cooldown rides on the controller's item (its loot table copies this off the
+     * block entity): broken and placed back, the array seeds no sooner. Before, a rebuild after
+     * every storm kept the array in one. Gate
+     * {@code TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner}.
+     */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (seedCooldownLeft() > 0) {
+            components.set(ModDataComponents.NEXT_SEED.get(), nextSeedAt);
+        }
+    }
+
+    /**
+     * Placed from an item that carries a cooldown, the array waits it out; never longer than one
+     * whole cooldown from now, since a game time from another world (a younger one) means nothing
+     * here.
+     */
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        Long carried = input.get(ModDataComponents.NEXT_SEED.get());
+        if (carried != null) {
+            nextSeedAt = level == null ? carried
+                    : Math.min(carried, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_NEXT_SEED);
+    }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {

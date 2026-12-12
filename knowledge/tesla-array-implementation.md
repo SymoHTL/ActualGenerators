@@ -85,7 +85,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   plain hatch holds eight buckets, so a seeding wants a graded one or several), `stormSeedWater` 64
   buckets and `stormSeedEnergy` 10M FE out of the buffer -- which must stay under the buffer of the
   smallest array allowed to seed (`stormSeedSize` 2: 512 coils x `capacityPerCoil` 400k) or
-  nothing can ever fire -- then a `stormSeedCooldownTicks` 48k hold-off. `SeedMode` OFF / WHEN_READY /
+  nothing can ever fire -- then a `stormSeedCooldownTicks` 48k hold-off. The hold-off rides on the
+  controller's item (`ModDataComponents.NEXT_SEED`, the game time it may seed again, copied by its
+  loot table and read back on placing, never more than one cooldown ahead): until 2026-12-12 a
+  controller broken and placed back was a new block entity, and a rebuild after every storm kept
+  the array at x20 all the time instead of half (gate
+  `TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner`). `SeedMode` OFF / WHEN_READY /
   WITH_SIGNAL (a rising edge of `isPowered()`) beside the bolt button.
   **The seeded storm is the array's OWN CELL, never the world's weather** (Symo: "99% of players
   dont want to have a storm that often ... make the storm local to the field + like 2 chunks"):

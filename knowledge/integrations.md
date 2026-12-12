@@ -9,6 +9,16 @@ metadata:
 
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
 
+- **The versions we build on are the pack's** (2026-12-12): NeoForge 21.1.236, JEI 19.27.0.346,
+  Jade 15.10.5 and GuideME 21.1.17, read off Infinity Legacy II's instance. The jar had been built
+  on NeoForge 21.1.249, JEI 19.51, Jade 15.11.0 and GuideME 21.1.22 and claimed `[21.1.0,)`, so a
+  method added after the pack's versions would have been a `NoSuchMethodError` in his world and
+  nowhere else. Compiled and run on the pack's versions the same day (401 plain, 467 among the
+  pack's mods, all green), then made the build's own: every run, CI and the jar use them, and
+  `neo_version_range` starts at `neo_version` — gate `checkTheLoaderRangeStartsWhereItWasBuilt`
+  in `./gradlew build` (red for `[21.1.0,)` against 21.1.236). That the versions in
+  `gradle.properties` are the pack's is not gated: read them off the instance's `mods` folder and
+  `minecraftinstance.json` before raising one.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime` in `build.gradle`, versions in
   `gradle.properties`. Never a hard dependency: those classes are loaded by the other mod's own
   plugin scan, so an absent mod means an unloaded class. JEI and Jade are in; EMI planned.

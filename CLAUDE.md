@@ -26,6 +26,11 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   on a heat pocket at the bottom of the world; nothing of ours feeds it. Dev only, `bench`
   package. `knowledge/showroom.md`.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
+- **Built on the pack's versions**: `neo_version`, `jei_version`, `jade_version` and
+  `guideme_version` in `gradle.properties` are Infinity Legacy II's (read off the instance), and
+  `neo_version_range` starts at `neo_version` — gate `checkTheLoaderRangeStartsWhereItWasBuilt`
+  in `./gradlew build`. That the versions are the pack's is HAZARD (no gate; read the instance
+  before raising one). `knowledge/integrations.md`.
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each
@@ -212,7 +217,8 @@ anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawS
 `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
 named in some guide page's `item_ids`, every structure a page imports written by `runData`) and
 `checkSaveKeysAreFrozen` (every save key against `frozen-save-keys.txt`),
-`checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
+`checkTheLoaderRangeStartsWhereItWasBuilt` (the jar claims no NeoForge older than the one it is
+built and tested on), `checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
 `%,d` outside `Numbers`), `checkNoFirstLineOfASplit` (no `.split(...).get(0)`: the
 first line goes through `Chrome.firstLine`) and `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
@@ -731,7 +737,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`ModTags.Blocks.TESLA_CORE`), satellites from size 2. `TeslaShape` is the whole geometry and
   everything else asks it. Rating = coil with sky × `energyPerCoil` × weather (rain 2×, storm
   20×); height buys nothing; the End-tier bill is on the CONTROLLER, once. Cloud seeding takes
-  water from fluid INPUT hatches and FE from the buffer, then a cooldown (`SeedMode`); the storm
+  water from fluid INPUT hatches and FE from the buffer, then a cooldown (`SeedMode`) that rides
+  on the controller's item (`ModDataComponents.NEXT_SEED`; a rebuild after every storm kept the
+  array in one — gate `TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner`); the storm
   is the array's OWN CELL, never the world's weather, drawn client-side in `TeslaStormRenderer`
   at `AFTER_WEATHER` with its own bolts (vanilla `LightningBolt` leaks thunder and flash).
   `Level.isThundering()` is interpolated: read `level.getLevelData().isThundering()`. Gametests

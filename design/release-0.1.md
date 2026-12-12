@@ -114,7 +114,8 @@ Drafts only. The upload, the accounts and the go are his (his "public release gi
 curseforge"). The field limits below are from memory and were not checked against either site.
 
 - **Name**: Actual Generators. **Version**: 0.1.0, NeoForge, Minecraft 1.21.1, loader range
-  `[21.1.0,)`. **Licence**: LGPL-3.0-or-later. **Source and issues**: the GitHub repository.
+  `[21.1.236,)` (Infinity Legacy II's NeoForge, the one it is built and tested on since
+  2026-12-12; `knowledge/integrations.md`). **Licence**: LGPL-3.0-or-later. **Source and issues**: the GitHub repository.
 - **Side**: client and server, both required. **Dependencies**: none required; JEI, Jade and
   GuideME are optional.
 - **Release channel**: beta, as the default for him to overrule, because the textures are
