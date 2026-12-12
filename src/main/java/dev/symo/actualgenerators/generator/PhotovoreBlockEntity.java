@@ -147,7 +147,9 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             return false;
         }
 
-        if (++progress < ticksForOperation(baseGrazeTicks())) {
+        // A share of the graze at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
+        progress += tickOf(baseGrazeTicks());
+        if (progress < WHOLE_OPERATION) {
             setChanged();
             return true;
         }
@@ -240,6 +242,11 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
 
     public int progress() {
         return progress;
+    }
+
+    /** How far the graze towards the next meal is, from 0 to 1, for the window's gauge. */
+    public double grazeDone() {
+        return shareDone(progress);
     }
 
     /**

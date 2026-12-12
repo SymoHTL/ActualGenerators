@@ -176,7 +176,9 @@ fresh, every item hatch full: saved, sent to a player, loaded the way a chunk lo
 saved again the same), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
 (every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
 onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
-`ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
+`SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
+moves on by no more than a tick at its new speed when they go in or come out, and a burn
+fitted then bare is paid each share at its own rate), `ShellPatternTests` (the casing's old picks and the coils' glow pinned at fixed positions,
 every detail tile worn about as often as its share, no coil glowing alone along any course, a
 tray's details on its lowest course only), `ChemicalPlantTests` (every position of every stop
 of both plants takes its block and refuses the wrong one, every recipe through the hatches
@@ -315,7 +317,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   aLotIsSizedByWhatTheHatchesCanHandOverNotByEachIngredientAlone`. **A machine runs only recipes
   it has a door for every result of** (`BlastSmeltingRecipe.itemsOnly` in the furnaces' `runs`)
   — gate `aFurnaceRunsNoRecipeWithAFluidItHasNoHatchFor`. **A machine waiting for room waits
-  asleep** — gate `aFinishedLotWaitsForRoomAsleep`.
+  asleep** — gate `aFinishedLotWaitsForRoomAsleep`. **An operation's progress is a SHARE of the
+  whole, never a count of ticks** (`MachineBlockEntity.WHOLE_OPERATION`; a tick adds `tickOf(base)`
+  at the speed it runs now and pays that tick's rate; a lot marked done is `WHOLE_OPERATION`, never
+  1): a count of ticks against a length worked out again from the new speed turned a book half
+  burnt fitted into a 5 % burn when the speed came out, and it made 1,402,972 FE where its shares
+  at their own rates make 986,722 — gates `SpeedSwapTests` (a swap in and out on every machine
+  that takes speed, the walker `everyMachineThatTakesSpeedHasASpeedSwapTest` red for one that
+  has no such test, and `aBurnFinishedBareAfterAFittedStartIsPaidEachShareAtItsRate`).
 - **A walk over a structure on a press comes out of the controller's budget**
   (`MultiblockControllerBlockEntity.WALKS_AT_ONCE` 8, one back every `TICKS_PER_WALK` 5); a press
   past it waits and is answered, never dropped — gate `AnnihilationFurnaceTests.

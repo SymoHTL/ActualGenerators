@@ -136,14 +136,14 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      name that crashed the filter window, numbers in a German client, the Resize popover's
      walks, Keep counting a store for every slot. The story, and which test guards each, is in
      `knowledge/review-2026-12-12.md`; the click list below has what to look at.
+   - Fixed the same evening, not yet seen in a client: speed upgrades swapped in or out in the
+     middle of an operation (seven machines take them) no longer jump its progress; a book half
+     burnt fitted and finished bare paid about 40 % extra. Progress is now a share of the whole
+     (`MachineBlockEntity.WHOLE_OPERATION`, gate `SpeedSwapTests`).
    - Open from that review, each with its reason:
      - the Tesla Array's seeding cooldown starts again when the controller is broken and
        placed back (it lives on the block entity; keeping it would need a save on the item or
        per chunk; a player gains one early storm for a rebuild of the controller);
-     - swapping speed upgrades out in the middle of a burn (Enchantment Combustor, Corrosion
-       Cell) pays about 25 % extra for that one item (the duration is worked out again from the
-       new speed; fixing it means fixing the burn's length when it starts, as the crusher's lot
-       now is);
      - a hatch looked up with `getBlockEntity` without `isLoaded` on every auto-I/O pass and every
        redstone refresh (PLAUSIBLE only: `detach` checks `isLoaded`, so the lists probably never
        hold a hatch in an unloaded chunk);
@@ -216,6 +216,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
     spark profile shows less of `LinkTransfer` than before.
   - The numbers in every window read 1,000 FE and 1.5, also on a Windows whose region format is
     German (Java takes its locale from there, not from the game's language).
+  - An Enchantment Combustor with four speed upgrades, a Sharpness V book half burnt: take the
+    upgrades out. The arrow stays at half and then crawls; put them back and it runs again from
+    where it was. The same on a Resonance Crusher, a Photovore's graze bar and an Electric Blast
+    Furnace mid-lot. Hovering the arrow gives the percentage.
 
 - The re-gated recipes (2026-12-11, `design/re-gating.md`). In JEI, look up each and see the new
   ingredient: Logic Port (a Circuit Board, makes four), Linking Tool and Energy Injector (a

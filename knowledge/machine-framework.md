@@ -60,6 +60,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     requires bulk input. Don't "fix" this asymmetry — it's the intended trade-off.
 - **Throughput scales by batch, never by more work per tick** (perf-critical):
   - A machine resolves **at most ONE operation per tick**, always. `ticksForOperation` floors at 1.
+  - **Progress is a share of the whole operation, never a count of ticks**
+    (`MachineBlockEntity.WHOLE_OPERATION` = 100,000,000 parts; each tick adds
+    `tickOf(baseTicks)`, a tick's share at the speed the machine runs THEN, and pays that tick's
+    rate; `shareDone` is what the arrow shows). Speed upgrades can go in or out halfway; a count
+    of ticks against a length worked out again from the new speed jumped the progress and paid
+    the old rate for the new share (`knowledge/review-2026-12-12.md`). A lot that only has its
+    delivery left is `progress = WHOLE_OPERATION`. Gate: `SpeedSwapTests`, whose walker is red
+    for a machine that takes speed and has no swap test.
   - Past 1 op/tick, extra speed is wasted; only Stack upgrades raise throughput. Surface saturation
     in GUIs (`isSpeedSaturated`) so players don't pay quadratic energy for nothing.
   - NEVER loop N operations in a tick, and NEVER add parallel processing lines (Mekanism-factory

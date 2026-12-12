@@ -99,3 +99,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     neighbour crouching, the way a player puts a block into a gap in a wall.
   HAZARD: no gate; each showed as a red run with nothing broken, which is why a new test runs
   once before its mutation run.
+- **The dev server config is the code's, and some of its operations are long.** An Enchantment
+  Combustor takes 1,000 ticks a Sharpness V book bare (112 fully fitted), so three burns one
+  after another in one test ran past a 1,200-tick timeout and were red at "the fitted burn
+  finishes" (2026-12-12, `SpeedSwapTests.aBurnFinishedBareAfterAFittedStartIsPaidEachShareAtItsRate`).
+  Rigs that are compared go side by side and start in the same tick; a timeout is sized from the
+  config's numbers, read in the rig (`baseTicksPerItem()`), never from a guess. HAZARD: no gate.

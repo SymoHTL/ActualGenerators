@@ -1672,7 +1672,7 @@ public final class MachineFrameworkTests {
         items.set(0, kind.copyWithCount(kind.getMaxStackSize() - 1));
     }
 
-    private static String camel(String path) {
+    static String camel(String path) {
         StringBuilder out = new StringBuilder();
         boolean up = false;
         for (char c : path.toCharArray()) {

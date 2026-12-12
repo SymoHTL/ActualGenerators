@@ -113,11 +113,9 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
-        int duration = ticksForOperation(baseTicksPerStage());
-
         // A finished batch with nowhere to go blocks the cell: it must not be paid for a second
         // time, and it must not evaporate, so nothing else happens until the output has room.
-        if (!processing.isEmpty() && progress >= duration) {
+        if (!processing.isEmpty() && progress >= WHOLE_OPERATION) {
             return deliver();
         }
         // A full buffer means the reaction has nowhere to go; idle rather than waste copper.
@@ -128,10 +126,11 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
             return false;
         }
 
+        // Each tick does its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         energy.generate(generatedEnergyPerTick(processing.getCount()));
-        progress++;
+        progress += tickOf(baseTicksPerStage());
         setChanged();
-        if (progress >= duration) {
+        if (progress >= WHOLE_OPERATION) {
             deliver();
         }
         return true;
@@ -247,6 +246,11 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
 
     public int progress() {
         return progress;
+    }
+
+    @Override
+    public double progressFraction() {
+        return processing.isEmpty() ? 0 : shareDone(progress);
     }
 
     @Override

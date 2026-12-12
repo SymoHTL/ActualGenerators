@@ -303,7 +303,7 @@ public final class ResonanceCrusherTests {
                 .thenExecuteFor(2, () -> keepPowered(helper, MACHINE))
                 .thenExecute(() -> {
                     ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertTrue(crusher.progress() <= 2,
+                    helper.assertTrue(crusher.progress() <= 2 * crusher.tickOf(crusher.baseTicksPerOperation()),
                             "swapping the material starts the clock again, it does not inherit it");
                     helper.assertTrue(crusher.progressFraction() < 0.1,
                             "so the readout starts over with it");

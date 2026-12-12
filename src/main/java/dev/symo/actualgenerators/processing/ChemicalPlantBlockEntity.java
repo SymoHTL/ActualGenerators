@@ -299,7 +299,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
 
     @Override
     public double progressFraction() {
-        return lot > 0 ? Math.min(1.0, progress / (double) ticksForOperation(lotTicks)) : 0;
+        return lot > 0 ? shareDone(progress) : 0;
     }
 
     @Override
@@ -315,14 +315,14 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         if (lot == 0 && !commit(level)) {
             return false;
         }
-        int duration = ticksForOperation(lotTicks);
-        if (progress < duration) {
+        // A share of the lot at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
+        if (progress < WHOLE_OPERATION) {
             if (!pay(currentEnergyPerTick(lot))) {
                 return false;
             }
-            progress++;
+            progress += tickOf(lotTicks);
         }
-        if (progress >= duration) {
+        if (progress >= WHOLE_OPERATION) {
             // The work is paid for: from here what the lot owes is its products.
             charge.clear();
             chargeFluids.clear();
@@ -558,7 +558,8 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         carried.forEach(content -> pendingFluids.add(content.copy()));
         lot = 1;
         lotTicks = 0;
-        progress = 1;
+        // Done: what is left of the lot is its delivery, which costs nothing.
+        progress = WHOLE_OPERATION;
         making = null;
         makingFluid = false;
     }
