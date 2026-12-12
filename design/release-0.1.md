@@ -76,3 +76,34 @@ Crystal: packs are AE2-heavy, and a processing pattern that turns an empty
 crystal into a full one is autocraftable energy with no integration code behind
 it. Logic Ports are the weakest card competitively — the gaps above are real,
 but the room is full — so they mostly have to be fast, obvious and not lag.
+
+## The freeze day (his "6 yes but we need to review everything before that", 2026-12-12)
+
+The freeze is the day the jar goes into his Infinity Legacy II world. That day
+`frozen_since=<date>` goes into `gradle.properties`, and from that commit on CI's step "Frozen
+lists only grow" refuses any deleted line of `frozen-ids.txt` (871 lines on 2026-12-12: every id,
+every block state value, every config key with its type) or `frozen-save-keys.txt` (199: every
+`KEY_` value, codec field name and `SavedData` name). How each list is checked:
+`knowledge/frozen-ids.md`.
+
+Free after the freeze: every name a player reads (the lang files), textures and models, recipes,
+balance numbers and config defaults (a new default reaches only a config file not yet written,
+`knowledge/stale-server-config.md`), the guide pages, and new ids (a line added is fine).
+
+The review before it:
+
+- The code, 2026-12-12: four reviewers, one a subsystem, about thirty findings, each fixed with
+  its test seen red (`knowledge/review-2026-12-12.md`); then the speed swap mid-operation, the
+  charged crystal in a recipe and the hatch recipes that dropped the fluid.
+- The README against the code: thirty findings, applied the same day.
+- The ids against their English names: 141 items, 14 whose id words differ from the name. Eleven
+  are `x_block` named "Block of X", which is the game's own order (`iron_block` is "Block of
+  Iron"). The three `aluminum_*` are named "Aluminium" (the block is among the eleven too): the id
+  follows the spelling of the `c:` tags.
+  One is `geothermal_tap`, named "Geothermal Fissure Tap" because the name grew after the id.
+  The id stays unless he says otherwise; a player sees it only in commands and F3.
+- His, and none of them frozen, so none of them holds the freeze: the `[balance]` table, the
+  textures, the "In game, not yet seen" list in `TODO.md`.
+
+On the day: back up the world (as before every jar), set `frozen_since`, then commit and push.
+The CI step then prints "frozen since <date>" instead of its NOT ACTIVE warning.

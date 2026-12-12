@@ -96,10 +96,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 4. **Before the release**: his review of the `[balance]` table; a performance pass read off
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
    textures before release"); block ids and save formats frozen from the day the pack world
-   is created (the ids, save keys, codec fields and `SavedData` names are listed and gated since
-   2026-12-12, `knowledge/frozen-ids.md`; on the day his world gets the jar, `frozen_since` in
-   `gradle.properties` gets that date, after the review of everything he asked for: "6 yes but we
-   need to review everything before that"); the README read through once more after the Refinery and the Reactor.
+   is created (the ids, save keys, codec fields, `SavedData` names and config keys are listed and
+   gated since 2026-12-12, `knowledge/frozen-ids.md`; on the day his world gets the jar,
+   `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
+   for: "6 yes but we need to review everything before that"; what was reviewed and the day's
+   steps are in `design/release-0.1.md`, "The freeze day"); the README read through once more after the Refinery and the Reactor.
    - Done 2026-12-09: the README's status and roster match what is built (the three unbuilt
      generators came off: "the ones currenlly built are the one we will have"); the Field
      Projector came off on 2026-12-12 ("remove it idk what it even supposed to be").

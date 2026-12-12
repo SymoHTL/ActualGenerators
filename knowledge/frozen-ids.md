@@ -11,7 +11,8 @@ save formats freeze from the day the pack world is made.
 as `<registry> <id>`, and every value of every state property of our blocks as
 `state <block> <property>=<value>`. 737 lines on 2026-12-12: 92 blocks, 141 items, 19 block
 entity types, 24 menus, 10 fluids and 5 fluid types, 8 data components, 4 recipe types and 7
-serializers (the two hatch recipes' that evening), a creative tab, 426 state values.
+serializers (the two hatch recipes' that evening), a creative tab, 426 state values; 871 with
+the config keys below.
 
 Gate: `FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered`, on every gametest
 run (plain, `-Pbare`, `-Pcompat`, CI). Red both ways: a line that is no longer registered, and a
@@ -35,6 +36,18 @@ the client and are not saved, so they are left out. `./gradlew build -Pwriteids`
 list and fails. Seen red on 2026-12-12: `PortFace.KEY_NETWORK_NAME` renamed to `NetName` (both
 lines named), and a `putInt("Oops", ...)` beside a `putInt(DEFAULT_NAME, ...)` (both lines
 named).
+
+## The config keys (2026-12-12)
+
+A config file that exists is read as it is (`knowledge/stale-server-config.md`): a key the code
+dropped stays in the file, and a key defined again under that name reads the old value; a value
+of another type is corrected to the default. So `frozen-ids.txt` also lists every key of the
+server and the client config with the type of its default, `config <server|client> <path>
+<type>` (134 on 2026-12-12: 127 server, 7 client), from `ServerConfig.SPEC` and
+`ClientConfig.SPEC` in the same walk. A key no longer used stays defined, its comment saying it
+does nothing. Seen red on 2026-12-12 with `machines.speedPerUpgrade` renamed `speedPerUpgradeX`
+and `machines.maxSpeedUpgrades` made a long: all four lines named. A new meaning or unit under
+the same name and type is not seen (CLAUDE.md, HAZARD list).
 
 Not covered, each a way to lose a world that the lists do not see:
 

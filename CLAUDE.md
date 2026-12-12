@@ -148,8 +148,8 @@ real window, each inside its box),
 `LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
 `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
 past every other range, with 300 networks and 50 members),
-`FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (every id and block
-state value against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
+`FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (every id, block
+state value and config key with its type against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
 against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
@@ -240,10 +240,13 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
   walker `everyMenuButtonHasItsOwnId` sees the bases only. A range constant that names its
   width, read by that walker, would be the gate (`knowledge/windows-and-ui.md`).
-- *A server-config key whose meaning or unit changes after 0.1.0 gets a new name*: none. An
-  existing toml keeps every value it can read, so the old number is read with the new meaning
-  (`maxRangeUpgrades` 4, 2026-12-12, `knowledge/stale-server-config.md`). A build check against
-  a checked-in list of keys with their meaning would be the gate.
+- *A server-config key whose meaning or unit changes after 0.1.0 gets a new name*: half a gate.
+  An existing toml keeps every value it can read, so the old number is read with the new meaning
+  (`maxRangeUpgrades` 4, 2026-12-12, `knowledge/stale-server-config.md`). Since 2026-12-12 every
+  key's NAME and TYPE is a line of `frozen-ids.txt` (`FrozenIdTests`), so a key renamed, retyped
+  or dropped is red and, after the freeze, a deleted line; a new meaning under the same name and
+  type is not seen. A line carrying the key's unit, read off a unit field beside every define,
+  would be the rest.
 - *A compat rig breaks a block whose mod ticks it after its chunk is gone* (Ender IO's
   capacitor bank; `CompatTests.OUTLIVES_ITS_CHUNK`, `nothingOutlivesItsBatch`): none; the
   crash it avoids is a race in the other mod and showed in one run of four
@@ -343,8 +346,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   only of empty slots. `BlockSlot.setChanged` hands the stack back to the handler, and a slot
   offers no room for what it refuses — gate `everyWindowTellsItsBlockWhatAShiftClickMoved`.
   `knowledge/shift-click-into-block-slots.md`.
-- **What a world keeps by name stays registered**: every id of ours in every registry and every
-  value of every block state property is a line of `frozen-ids.txt`, and from the day the pack
+- **What a world keeps by name stays registered**: every id of ours in every registry, every
+  value of every block state property and every key of our two config files with its type is a
+  line of `frozen-ids.txt` (a key no longer used stays defined, its comment saying so: a toml keeps
+  a key the code dropped, and a key defined again under that name reads the old value), and from the day the pack
   world is made a line is never deleted — gate `FrozenIdTests.
   everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (red for a line no longer registered
   and for an id with no line; `-Pwriteids` rewrites the list and fails). **And so does every save
