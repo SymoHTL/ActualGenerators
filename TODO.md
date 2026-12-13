@@ -18,8 +18,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
        CurseForge mods: FTB Chunks, Dank Storage, ProjectE, Entangled, Apothic Spawners,
        DimStorage, Draconic Evolution, Oritech and Integrated Dynamics in rigs, Flux Networks,
-       LaserIO, Just Dire Things, Super Factory Manager, Integrated Tunnels, XNet and RFTools
-       Storage in the table only;
+       LaserIO and Super Factory Manager in rigs since 2026-12-13, Just Dire Things, Integrated
+       Tunnels, XNet and RFTools Storage in the table only;
        `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
        (his question: "did you test with ae2 pattern provider pushing into it?"), and an AE2
        interface set to stock and a Refined Storage interface set to export handing their
@@ -42,11 +42,13 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
    - NOT RUN against the pads: Just Dire Things in a rig (table rows only; Flux Networks and
      LaserIO have had one each since 2026-12-13, a Surge Bank into a plug or a node and a point or
-     a linked node into a bank, both at the bank's full 20,000 FE/t), Super Factory Manager, Integrated Tunnels and XNet as movers, RFTools modular
+     a linked node into a bank, both at the bank's full 20,000 FE/t; Super Factory Manager one
+     since the same day, feeding, powering and emptying a crusher and a hatch with no side named),
+     Integrated Tunnels and XNet as movers, RFTools modular
      storage (it needs a module put in through its window), Industrial
      Foregoing's machines; Almost Unified (read from the pack's config, not run); a whole AE2
      crafting job (CPU and request) through a provider on a pad; other mods' pipes and cables on our
-     machines' faces beyond Pipez and Mekanism (Pipez item, energy and fluid pipes on a
+     machines' faces beyond Pipez, Mekanism, Flux, LaserIO and SFM (Pipez item, energy and fluid pipes on a
      Resonance Crusher and two fluid hatches ran 2026-12-12; Mekanism transporters, a universal
      cable and a mechanical pipe the same day, and a Surge Bank into a universal cable at the
      cable's full 3,200 FE/t once `machine/PerTickDoors` was in; it had been 330). Functional Storage is the pack's 1.5.7 in the run
@@ -72,10 +74,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      among the pack's mods), on pull request 2 as `33ec059` (its CI run is the gate),
      not yet seen in a client: the ores and their worldgen, drops, recipes, tags, blocks,
      the guide page, `OreTests`.
-   - Open: no machine recipe asks for lead, nickel, silver or salt yet (that is item 3);
-     wolframite and bauxite have no use until the Electric Blast Furnace, and the guide
-     page's section on them is rewritten when it exists; a world made before the ores has
-     none in its old chunks (no retrogen).
+   - Since the re-gating (aca999a, 2026-12-11) every metal and the salt go into a recipe (gate
+     `CraftingTests.everyMaterialOfOursIsUsed`), and the guide's ores page sends wolframite and
+     bauxite to the Electric Blast Furnace. Open: a world made before the ores has none in its
+     old chunks (no retrogen).
    - Read 2026-12-12 among the pack's mods (`knowledge/pack-compat-run.md`, "Our materials in
      the pack"): Mekanism's and MI's salt share `c:dusts/salt` with ours; IE's and MI's
      aluminium share every aluminium tag; no furnace recipe of the run takes our raw bauxite or
@@ -106,15 +108,15 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      Built the same day, not yet seen in a client: the furnace in JEI's blast-smelting
      catalysts (the category's heat line was there), the guide page and its three scenes,
      Jade's heat line (432aef3 shipped it as the raw key `jade.actualgenerators.coil_heat`,
-     its lang file not regenerated; fixed 2026-12-09, not yet committed,
-     `knowledge/datagen-drift.md`). Open: silicon, aluminium and tungsten have no use past the second
-     coil until the re-gating.
+     its lang file not regenerated; fixed 2026-12-09,
+     `knowledge/datagen-drift.md`). Silicon, aluminium and tungsten have had uses past the
+     second coil since the re-gating (aca999a).
      Fixed the same day, before any client: a lot over 99 (1,575 steel at stop 3 fitted)
      could not be saved or sent to a player. Every stack now goes through
      `machine/OversizedStacks`, and every machine is saved, synced and loaded mid-work in the
      gametests (`knowledge/oversized-stacks-in-saves.md`).
    - Refinery and Chemical Reactor: built 2026-12-11 to his calls in
-     `design/refinery-and-reactor.md` section 8, not yet committed, not seen in a client
+     `design/refinery-and-reactor.md` section 8, committed in aca999a, not seen in a client
      (`knowledge/refinery-and-reactor.md`). The Tap brings up Thermal Brine now and Corium
      comes out of the Reactor. Defaults he read and let stand (2026-12-11, "everythign else
      seems ok"): the crafting recipes of the Distillation Tray, the Reactor Glass, both
@@ -241,6 +243,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
   generator's whole output going in, and the machine fills at its face rate (a Surge Bank
   20,000 FE/t). The same with a laser node at the generator's front holding an energy card set
   to extract, and a linked node beside the machine with one set to insert.
+- Super Factory Manager (2026-12-13, read on the server only): a manager with cables to a chest
+  of raw iron, a Resonance Crusher, a chest for the dust and a power cell, its program naming no
+  side (`INPUT FROM ore OUTPUT TO crusher`, `INPUT FROM crusher OUTPUT TO dust`,
+  `INPUT fe:: FROM cell OUTPUT fe:: TO crusher` every tick): the ore goes in, the dust comes
+  out, no ore lands in the dust chest, the crusher's power bar fills.
 - After F3+T, and after switching a resource pack, with a hologram shown (2026-12-13): the
   ghosts are the blocks' own textures again, not stretched or wrong pieces of the atlas. Quit to
   the title screen with a hologram and a Tesla storm on screen and join again: both draw as

@@ -1190,6 +1190,129 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    /**
+     * Super Factory Manager, the pack's programmable logistics, as a player first writes it: a
+     * manager with a line of its cables, and beside the cables a barrel of raw iron, a Resonance
+     * Crusher, a barrel for the dust, a creative Powah cell, a fluid output hatch placed carrying
+     * four buckets of water and a fluid input hatch. The program names no side, so SFM asks every
+     * block with none: ore into the crusher and its results out every 20 ticks, the water across
+     * every 20 ticks, power into the crusher every tick (the pack's SFM runs a trigger that fast
+     * only when it moves energy alone). A machine asked with no side takes into its inputs and
+     * gives from its outputs only, so the dust arrives, no ore is carried past the crusher, every
+     * millibucket arrives and nothing lands on the floor. The labels and the program go onto the
+     * disk as the label gun and the disk's editor put them there; nothing of ours is set.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 1200)
+    public static void aSuperFactoryManagerFeedsPowersAndEmptiesACrusherAndAHatch(GameTestHelper helper) {
+        BlockPos manager = new BlockPos(0, 2, 1);
+        BlockPos ore = new BlockPos(1, 2, 2);
+        BlockPos crusher = ore.east();
+        BlockPos dust = crusher.east();
+        BlockPos cell = new BlockPos(1, 2, 0);
+        BlockPos giving = new BlockPos(3, 2, 0);
+        BlockPos taking = new BlockPos(4, 2, 2);
+        int water = 4_000;
+        String program = String.join("\n",
+                "NAME \"actual generators\"",
+                "EVERY 20 TICKS DO",
+                "    INPUT FROM ore",
+                "    OUTPUT TO crusher",
+                "END",
+                "EVERY 20 TICKS DO",
+                "    INPUT FROM crusher",
+                "    OUTPUT TO dust",
+                "END",
+                "EVERY 20 TICKS DO",
+                "    INPUT fluid:: FROM giving",
+                "    OUTPUT fluid:: TO taking",
+                "END",
+                "EVERY TICK DO",
+                "    INPUT fe:: FROM cell",
+                "    OUTPUT fe:: TO crusher",
+                "END");
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block managerBlock = block("sfm:manager");
+                    Block cable = block("sfm:cable");
+                    Block creative = block("powah:energy_cell_creative");
+                    click(helper, player, new ItemStack(managerBlock), manager.below(), Direction.UP, true);
+                    for (int x = 1; x <= 4; x++) {
+                        click(helper, player, new ItemStack(cable), new BlockPos(x, 1, 1), Direction.UP, true);
+                    }
+                    click(helper, player, new ItemStack(Blocks.BARREL), ore.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), crusher.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), dust.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(creative), cell.below(), Direction.UP, true);
+                    ItemStack full = new ItemStack(ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    full.set(ModDataComponents.FLUIDS.get(),
+                            List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, water))));
+                    click(helper, player, full, giving.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.FLUID_INPUT_HATCH.get()), taking.below(), Direction.UP, true);
+                    assertStands(helper, manager, managerBlock);
+                    for (int x = 1; x <= 4; x++) {
+                        assertStands(helper, new BlockPos(x, 2, 1), cable);
+                    }
+                    assertStands(helper, ore, Blocks.BARREL);
+                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    assertStands(helper, dust, Blocks.BARREL);
+                    assertStands(helper, cell, creative);
+                    assertStands(helper, giving, ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    assertStands(helper, taking, ModBlocks.FLUID_INPUT_HATCH.get());
+                    helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), (long) water,
+                            "the rig: the hatch is placed holding the water its item carried");
+                    if (!(helper.getBlockEntity(ore) instanceof Container barrel)) {
+                        throw new GameTestAssertException("the rig: no barrel at " + ore);
+                    }
+                    barrel.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+                    ItemStack disk = new ItemStack(item("sfm:disk"));
+                    Object labels = call(SFM_LABELS, null, "empty");
+                    for (Map.Entry<String, BlockPos> label : Map.of("ore", ore, "crusher", crusher, "dust", dust,
+                            "cell", cell, "giving", giving, "taking", taking).entrySet()) {
+                        call(SFM_LABELS, labels, "add", label.getKey(), helper.absolutePos(label.getValue()));
+                    }
+                    call(SFM_LABELS, labels, "save", disk);
+                    call("ca.teamdman.sfm.common.item.DiskItem", null, "setProgram", disk, program);
+                    call(SFM_MANAGER, helper.getBlockEntity(manager), "setItem", 0, disk);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    Object state = call(SFM_MANAGER, helper.getBlockEntity(manager), "getState");
+                    if (!"RUNNING".equals(String.valueOf(state))) {
+                        Object disk = call(SFM_MANAGER, helper.getBlockEntity(manager), "getDisk");
+                        throw new GameTestAssertException("the rig: the manager is " + state + ", the disk says "
+                                + call("ca.teamdman.sfm.common.item.DiskItem", null, "getErrors", disk));
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    // first, so a wait that runs out on ore carried past the crusher says so
+                    helper.assertValueEqual(LinkPortTests.count(helper, dust, Items.RAW_IRON), 0,
+                            "no ore is carried out of the crusher's inputs into the dust barrel");
+                    helper.assertTrue(LinkPortTests.count(helper, dust, ModItems.IRON_DUST.get()) >= 2,
+                            "iron dust arrives in the barrel the manager empties the crusher into");
+                    helper.assertValueEqual(fluidInside(helper, taking, Fluids.WATER), (long) water,
+                            "all the water arrives in the hatch that takes");
+                })
+                .thenExecute(() -> {
+                    int oreLeft = LinkPortTests.count(helper, ore, Items.RAW_IRON);
+                    int made = LinkPortTests.count(helper, dust, ModItems.IRON_DUST.get());
+                    LOGGER.info("[compat] super factory manager on the crusher: {} ore left in its barrel, {} dust out, "
+                            + "{} FE in the crusher", oreLeft, made, energyHeld(helper, crusher));
+                    helper.assertTrue(oreLeft < 64, "the manager took ore out of its barrel");
+                    helper.assertValueEqual(LinkPortTests.count(helper, ore, ModItems.IRON_DUST.get()), 0,
+                            "and no dust goes back to the ore");
+                    helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), 0L,
+                            "the hatch that gives is empty");
+                    helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
+                            "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    private static final String SFM_LABELS = "ca.teamdman.sfm.common.label.LabelPositionHolder";
+    private static final String SFM_MANAGER = "ca.teamdman.sfm.common.blockentity.ManagerBlockEntity";
+
     private static final String LASER_NODE = "com.direwolf20.laserio.common.blockentities.LaserNodeBE";
     private static final byte LASER_INSERT = 0;
     private static final byte LASER_EXTRACT = 1;
@@ -2415,12 +2538,6 @@ public final class CompatTests {
     }
 
     /**
-     * A player opens the ME interface with an empty hand and clicks its first config slot with
-     * this stack on the cursor. AE2's screen sends that click as its own packet, whose server
-     * half is {@code AEBaseMenu.doAction}; a config slot keeps a copy and the cursor keeps the stack.
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    /**
      * Sets a Refined Storage interface's first export slot the way a player does: an empty hand
      * opens its window, and a click on the slot with the stack on the cursor (the server half of
      * RS's own slot packet, {@code handleResourceSlotChange}) sets it to that item and count.
@@ -2444,6 +2561,12 @@ public final class CompatTests {
     private static final String RS_RESOURCE_MENU =
             "com.refinedmods.refinedstorage.common.support.containermenu.AbstractResourceContainerMenu";
 
+    /**
+     * A player opens the ME interface with an empty hand and clicks its first config slot with
+     * this stack on the cursor. AE2's screen sends that click as its own packet, whose server
+     * half is {@code AEBaseMenu.doAction}; a config slot keeps a copy and the cursor keeps the stack.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static void stockAnAe2Interface(GameTestHelper helper, BlockPos pos, ItemStack wanted) {
         ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
         click(helper, player, ItemStack.EMPTY, pos, Direction.UP, false);

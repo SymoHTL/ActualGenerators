@@ -108,6 +108,25 @@ buttons have their ids to themselves").
   PULLS out of the bank: with the bank's `extractEnergy` halved the row read 10,000 against the
   plain line's 20,000 and was red with its own message, while the Flux row beside it stayed at
   20,000 (there the bank pushes, and the tight-buffer hurry makes up for a halved call).
+- Super Factory Manager (2026-12-13, `aSuperFactoryManagerFeedsPowersAndEmptiesACrusherAndAHatch`):
+  a manager and a line of its cables, beside them a barrel of 64 raw iron, a Resonance Crusher,
+  a barrel for the dust, a creative Powah cell, a fluid output hatch placed with four buckets of
+  water and a fluid input hatch. The labels go onto the disk through `LabelPositionHolder` (what
+  the label gun writes), the program through `DiskItem.setProgram` (what the disk's editor
+  writes), and the disk into the manager's slot. The program names no side, so SFM asks every
+  block with a null side (`SideQualifier.DEFAULT`): ore into the crusher and the crusher into the
+  dust barrel `EVERY 20 TICKS`, the water across `EVERY 20 TICKS`, `fe::` from the cell to the
+  crusher `EVERY TICK` (the pack's `sfm-server.toml` allows a trigger under 20 ticks only when
+  it moves energy alone). Our blocks with no side: a machine takes into its inputs and gives
+  from its outputs (`SidedItemHandler`, the face config not asked), a hatch keeps its null side
+  open, the energy and the tank are the block's own. Read: all 64 ore taken, 2 dust out by the
+  time the water had all arrived, 99,960 FE in the crusher, no ore past the crusher, none on the
+  floor. Green on its first run; with `SidedItemHandler.extractItem` letting the input slots
+  give, the manager carried all 64 ore through the crusher into the dust barrel and the test was
+  red with its own message ("no ore is carried out of the crusher's inputs into the dust barrel
+  ... was 64"; that check stands first in the wait, so a wait that runs out says it). A pad has
+  no door for a null side (`LinkPortBlockEntity.passthrough(null)` is null): SFM moves nothing
+  through one.
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost. And out of AE2
   (`anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`): a player opens the interface with an
@@ -416,16 +435,16 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
-  2026-12-12 evening. Table rows only, no rig: Just Dire Things, Super
-  Factory Manager, Integrated Tunnels, XNet, Oritech's small storage and machines, and RFTools
+  2026-12-12 evening. Table rows only, no rig: Just Dire Things, Integrated Tunnels, XNet,
+  Oritech's small storage and machines, and RFTools
   Storage (its modular storage holds nothing until a module goes in through its window).
 - Almost Unified is not in the run: what it does in the pack is read from its config and its
   classes ("Almost Unified in Infinity Legacy II" above), never seen.
 - Industrial Foregoing's machines: table rows only.
 - A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
   `pushPattern` themselves.
-- Other mods' pipes and cables on OUR machines' faces beyond Pipez and Mekanism: XNet, Super
-  Factory Manager, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
+- Other mods' pipes and cables on OUR machines' faces beyond Pipez, Mekanism, Flux Networks,
+  LaserIO and Super Factory Manager: XNet, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
   rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.
