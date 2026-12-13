@@ -74,6 +74,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,6 +82,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
@@ -1739,6 +1742,219 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ a whole AE2 crafting job
+
+    /** The channel the crusher's dust goes back to the provider on. */
+    private static final int BACK = 1;
+
+    /**
+     * A whole AE2 crafting job through the pads, set up as a player sets up a first one: a
+     * pattern provider on an ad-hoc network (a creative energy cell, a drive with a 1k cell, one
+     * 1k crafting storage as the CPU) holding a processing pattern of one raw iron for two iron
+     * dust, a pad on the provider's face, and a Resonance Crusher with a pad on its top and one
+     * under it, a creative Powah cell beside it. The provider's pad is a door on one channel to
+     * the crusher's top and takes in on a second, on which the pad under the crusher sends its
+     * dust. Eight raw iron go into the network and four dust are asked for as a terminal asks
+     * ({@code beginCraftingCalculation}, then {@code submitJob} with no requester and no CPU
+     * named). The job finishes when its dust is back in the network: two ore spent, nothing left
+     * in the provider, no ore in the crusher, nothing on the floor.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 2400)
+    public static void anAe2CraftingJobCrushesItsOreThroughThePadsAndGetsItsDustBack(GameTestHelper helper) {
+        BlockPos crusher = new BlockPos(3, 3, 3);
+        Item ore = Items.RAW_IRON;
+        Item dust = ModItems.IRON_DUST.get();
+        Object[] job = new Object[1];
+        long[] submittedAt = new long[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aCraftingNetworkAroundAProvider(helper);
+                    helper.setBlock(crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    Block creative = block("powah:energy_cell_creative");
+                    click(helper, aPlayerWhoCanBeToldThings(helper), new ItemStack(creative), crusher, Direction.EAST, true);
+                    assertStands(helper, crusher.east(), creative);
+                    LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
+                    LinkPortTests.pad(helper, crusher.above(), Direction.DOWN);
+                    LinkPortTests.pad(helper, crusher.below(), Direction.UP);
+                    PortFace atTheProvider = face(helper, SOURCE_PORT);
+                    PortFace onTop = LinkPortTests.face(helper, crusher.above(), Direction.DOWN);
+                    PortFace underneath = LinkPortTests.face(helper, crusher.below(), Direction.UP);
+                    LinkPortTests.linkAll(helper, atTheProvider, onTop, underneath);
+                    LinkPortTests.carry(helper, ITEMS, TransferKind.ITEM);
+                    LinkPortTests.carry(helper, BACK, TransferKind.ITEM);
+                    PortChannel door = atTheProvider.link(ITEMS, TransferKind.ITEM);
+                    door.setRole(false, false);
+                    door.setPush(true);
+                    onTop.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                    underneath.link(BACK, TransferKind.ITEM).setRole(false, true);
+                    atTheProvider.link(BACK, TransferKind.ITEM).setRole(true, false);
+                    putAPattern(helper, providerAt(helper, SOURCE), List.of(new ItemStack(ore)), List.of(new ItemStack(dust, 2)));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> helper.assertValueEqual(intoTheNetwork(gridAt(helper), ore, 8), 8L,
+                        "the rig: the drive's cell takes the ore"))
+                // a calculation reads the network's inventory as it was last cached, once a tick
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Object crafting = call(AE2_GRID, gridAt(helper), "getCraftingService");
+                    helper.assertTrue((Boolean) call(AE2_CRAFTING, crafting, "isCraftable", key(dust)),
+                            "the rig: the network knows the provider's pattern: " + stateOf(providerAt(helper, SOURCE)));
+                    job[0] = call(AE2_CRAFTING, crafting, "beginCraftingCalculation", helper.getLevel(),
+                            aTerminalsRequest(helper), key(dust), 4L, ae2Enum(AE2_STRATEGY, "REPORT_MISSING_ITEMS"));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(((Future<?>) job[0]).isDone(), "the rig: AE2 works the job out"))
+                .thenExecute(() -> {
+                    Object plan = resultOf((Future<?>) job[0]);
+                    Object missing = call(AE2_PLAN, plan, "missingItems");
+                    helper.assertTrue((Boolean) call(AE2_COUNTER, missing, "isEmpty"), "the rig: the plan misses " + listed(missing));
+                    Object crafting = call(AE2_GRID, gridAt(helper), "getCraftingService");
+                    Object submitted = call(AE2_CRAFTING, crafting, "submitJob", plan, null, null, true, nobody());
+                    helper.assertTrue((Boolean) call(AE2_SUBMITTED, submitted, "successful"), "the rig: the job is refused: "
+                            + call(AE2_SUBMITTED, submitted, "errorCode") + " " + call(AE2_SUBMITTED, submitted, "errorDetail"));
+                    // a job nobody waits on has no link: it is done when its CPU is free again
+                    helper.assertTrue(aCpuIsBusy(helper), "the rig: no crafting CPU took the job");
+                    submittedAt[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!aCpuIsBusy(helper),
+                        "the crafting job finishes: " + inTheNetwork(gridAt(helper), dust) + " dust in the network, "
+                                + itemsIn(helper, crusher, ore) + " ore and " + itemsIn(helper, crusher, dust)
+                                + " dust in the crusher, the provider " + stateOf(providerAt(helper, SOURCE))))
+                .thenExecute(() -> {
+                    Object grid = gridAt(helper);
+                    long made = inTheNetwork(grid, dust);
+                    long oreLeft = inTheNetwork(grid, ore);
+                    LOGGER.info("[compat] a whole ae2 crafting job through the pads and a crusher: done {} ticks after it was "
+                            + "submitted, {} dust and {} ore in the network", helper.getTick() - submittedAt[0], made, oreLeft);
+                    helper.assertTrue(made >= 4, "the job's four dust are in the network, there are " + made);
+                    helper.assertValueEqual(oreLeft, 6L, "the job spent two ore and no more");
+                    Object provider = providerAt(helper, SOURCE);
+                    helper.assertValueEqual(stillInTheProvider(provider, ore) + stillInTheProvider(provider, dust), 0,
+                            "nothing is left in the provider");
+                    helper.assertValueEqual(itemsIn(helper, crusher, ore), 0, "no ore is left in the crusher");
+                    helper.assertValueEqual(onTheFloor(helper, ore) + onTheFloor(helper, dust), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Around the provider at {@code SOURCE}, as a player lays a first autocrafting network: a
+     * creative energy cell behind it, a drive with a 1k item cell on one side of the cell and a
+     * 1k crafting storage, a CPU of its own, on the other. Neither touches the provider, which
+     * pushes into everything beside it that takes items. The cell goes in as the drive's window
+     * puts it in, into the drive's own inventory.
+     */
+    private static void aCraftingNetworkAroundAProvider(GameTestHelper helper) {
+        BlockPos drive = SOURCE.north().west();
+        place(helper, SOURCE, "ae2:pattern_provider", Direction.SOUTH);
+        place(helper, SOURCE.north(), "ae2:creative_energy_cell", Direction.SOUTH);
+        place(helper, drive, "ae2:drive", Direction.SOUTH);
+        place(helper, SOURCE.north().east(), "ae2:1k_crafting_storage", Direction.SOUTH);
+        Object inventory = call(AE2_DRIVE, helper.getBlockEntity(drive), "getInternalInventory");
+        ItemStack left = (ItemStack) call(AE2_INVENTORY, inventory, "addItems", new ItemStack(item("ae2:item_storage_cell_1k")));
+        helper.assertTrue(left.isEmpty(), "the rig: the drive takes the cell");
+    }
+
+    private static Object gridAt(GameTestHelper helper) {
+        Object grid = call(AE2_PROVIDER_LOGIC, providerAt(helper, SOURCE), "getGrid");
+        if (grid == null) {
+            throw new GameTestAssertException("the rig: the provider is on no network");
+        }
+        return grid;
+    }
+
+    /**
+     * What a terminal hands AE2 when a player asks for a craft: who asks, and the terminal's own
+     * node on the network, here the provider's. A request with no node is worked out against the
+     * network's stock alone, and everything it would have to craft comes back missing.
+     */
+    private static Object aTerminalsRequest(GameTestHelper helper) {
+        Class<?> type = foreign(AE2_REQUESTER);
+        Object source = nobody();
+        Object node = call(AE2_ACTION_HOST, helper.getBlockEntity(SOURCE), "getActionableNode");
+        if (node == null) {
+            throw new GameTestAssertException("the rig: the provider has no node on the network");
+        }
+        return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, arguments) ->
+                switch (method.getName()) {
+                    case "getActionSource" -> source;
+                    case "getGridNode" -> node;
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == arguments[0];
+                    case "toString" -> "a gametest's request";
+                    default -> null;
+                });
+    }
+
+    private static Object resultOf(Future<?> calculation) {
+        try {
+            return calculation.get();
+        } catch (InterruptedException thrown) {
+            Thread.currentThread().interrupt();
+            throw new GameTestAssertException("the rig: interrupted waiting for AE2's calculation");
+        } catch (ExecutionException thrown) {
+            throw new GameTestAssertException("the rig: AE2's calculation threw " + thrown.getCause());
+        }
+    }
+
+    private static long intoTheNetwork(Object grid, Item item, long amount) {
+        return (Long) call(AE2_ME_STORAGE, storageOf(grid), "insert", key(item), amount, ae2Enum(AE2_ACTIONABLE, "MODULATE"), nobody());
+    }
+
+    private static long inTheNetwork(Object grid, Item item) {
+        return (Long) call(AE2_ME_STORAGE, storageOf(grid), "extract", key(item), Long.MAX_VALUE,
+                ae2Enum(AE2_ACTIONABLE, "SIMULATE"), nobody());
+    }
+
+    private static boolean aCpuIsBusy(GameTestHelper helper) {
+        for (Object cpu : (Iterable<?>) call(AE2_CRAFTING, call(AE2_GRID, gridAt(helper), "getCraftingService"), "getCpus")) {
+            if ((Boolean) call(AE2_CPU, cpu, "isBusy")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A KeyCounter as its entries, which its own toString does not show. */
+    private static String listed(Object counter) {
+        List<String> entries = new ArrayList<>();
+        for (Object entry : (Iterable<?>) counter) {
+            entries.add(String.valueOf(entry));
+        }
+        return entries.toString();
+    }
+
+    private static Object storageOf(Object grid) {
+        return call(AE2_STORAGE, call(AE2_GRID, grid, "getStorageService"), "getInventory");
+    }
+
+    private static Object key(Item item) {
+        return call(AE2_ITEM_KEY, null, "of", item);
+    }
+
+    private static Object nobody() {
+        return call(AE2_ACTION_SOURCE, null, "empty");
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object ae2Enum(String type, String name) {
+        return Enum.valueOf((Class) foreign(type), name);
+    }
+
+    /** What a machine of ours holds of an item, inputs and outputs. */
+    private static int itemsIn(GameTestHelper helper, BlockPos pos, Item item) {
+        if (!(helper.getBlockEntity(pos) instanceof MachineBlockEntity machine) || machine.itemsForSide(null) == null) {
+            throw new GameTestAssertException("the rig: no machine with items at " + pos);
+        }
+        IItemHandler items = machine.itemsForSide(null);
+        int found = 0;
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            if (items.getStackInSlot(slot).is(item)) {
+                found += items.getStackInSlot(slot).getCount();
+            }
+        }
+        return found;
+    }
+
     // ------------------------------------------------------------------ the bench world's stations of other mods
 
     /**
@@ -2389,6 +2605,19 @@ public final class CompatTests {
     private static final String AE2_STACK = "appeng.api.stacks.GenericStack";
     private static final String AE2_ITEM_KEY = "appeng.api.stacks.AEItemKey";
     private static final String AE2_COUNTER = "appeng.api.stacks.KeyCounter";
+    private static final String AE2_DRIVE = "appeng.blockentity.storage.DriveBlockEntity";
+    private static final String AE2_GRID = "appeng.api.networking.IGrid";
+    private static final String AE2_CRAFTING = "appeng.api.networking.crafting.ICraftingService";
+    private static final String AE2_REQUESTER = "appeng.api.networking.crafting.ICraftingSimulationRequester";
+    private static final String AE2_STRATEGY = "appeng.api.networking.crafting.CalculationStrategy";
+    private static final String AE2_PLAN = "appeng.api.networking.crafting.ICraftingPlan";
+    private static final String AE2_SUBMITTED = "appeng.api.networking.crafting.ICraftingSubmitResult";
+    private static final String AE2_CPU = "appeng.api.networking.crafting.ICraftingCPU";
+    private static final String AE2_STORAGE = "appeng.api.networking.storage.IStorageService";
+    private static final String AE2_ME_STORAGE = "appeng.api.storage.MEStorage";
+    private static final String AE2_ACTION_SOURCE = "appeng.api.networking.security.IActionSource";
+    private static final String AE2_ACTIONABLE = "appeng.api.config.Actionable";
+    private static final String AE2_ACTION_HOST = "appeng.api.networking.security.IActionHost";
 
     /**
      * A pattern provider at {@code SOURCE} on a network of its own (a creative energy cell behind
@@ -2426,17 +2655,7 @@ public final class CompatTests {
      * @return what the provider answered: whether it took the job
      */
     private static boolean pushAPattern(GameTestHelper helper, Object provider, ItemStack... ingredients) {
-        List<Object> in = new ArrayList<>();
-        for (ItemStack ingredient : ingredients) {
-            in.add(make(AE2_STACK, call(AE2_ITEM_KEY, null, "of", ingredient.getItem()), (long) ingredient.getCount()));
-        }
-        List<Object> out = List.of(make(AE2_STACK, call(AE2_ITEM_KEY, null, "of", Items.DIAMOND), 1L));
-        Object encoded = call(AE2_PATTERNS, null, "encodeProcessingPattern", in, out);
-        call(AE2_INVENTORY, call(AE2_PROVIDER_LOGIC, provider, "getPatternInv"), "setItemDirect", 0, encoded);
-        call(AE2_PROVIDER_LOGIC, provider, "updatePatterns");
-        List<?> known = (List<?>) call(AE2_PROVIDER_LOGIC, provider, "getAvailablePatterns");
-        helper.assertValueEqual(known.size(), 1, "the rig: the provider knows the one pattern in it");
-        Object pattern = known.get(0);
+        Object pattern = putAPattern(helper, provider, List.of(ingredients), List.of(new ItemStack(Items.DIAMOND)));
         Object[] inputs = (Object[]) call(AE2_PATTERN, pattern, "getInputs");
         helper.assertValueEqual(inputs.length, ingredients.length, "the rig: the pattern has an input for each ingredient");
         Object holder = Array.newInstance(foreign(AE2_COUNTER), inputs.length);
@@ -2448,6 +2667,29 @@ public final class CompatTests {
             Array.set(holder, index, counter);
         }
         return (Boolean) call(AE2_PROVIDER_LOGIC, provider, "pushPattern", pattern, holder);
+    }
+
+    /**
+     * Encodes a processing pattern of these ingredients and results and puts it into the
+     * provider's first pattern slot.
+     *
+     * @return the pattern as the provider knows it
+     */
+    private static Object putAPattern(GameTestHelper helper, Object provider, List<ItemStack> ingredients, List<ItemStack> results) {
+        Object encoded = call(AE2_PATTERNS, null, "encodeProcessingPattern", ae2Stacks(ingredients), ae2Stacks(results));
+        call(AE2_INVENTORY, call(AE2_PROVIDER_LOGIC, provider, "getPatternInv"), "setItemDirect", 0, encoded);
+        call(AE2_PROVIDER_LOGIC, provider, "updatePatterns");
+        List<?> known = (List<?>) call(AE2_PROVIDER_LOGIC, provider, "getAvailablePatterns");
+        helper.assertValueEqual(known.size(), 1, "the rig: the provider knows the one pattern in it");
+        return known.get(0);
+    }
+
+    private static List<Object> ae2Stacks(List<ItemStack> stacks) {
+        List<Object> generic = new ArrayList<>();
+        for (ItemStack stack : stacks) {
+            generic.add(make(AE2_STACK, key(stack.getItem()), (long) stack.getCount()));
+        }
+        return generic;
     }
 
     private static boolean busy(Object provider) {
@@ -2524,7 +2766,7 @@ public final class CompatTests {
                     : wanted[index] == int.class ? Integer.class
                     : wanted[index] == boolean.class ? Boolean.class
                     : wanted[index] == byte.class ? Byte.class : wanted[index];
-            if (!type.isInstance(given[index])) {
+            if (given[index] == null ? wanted[index].isPrimitive() : !type.isInstance(given[index])) {
                 return false;
             }
         }
