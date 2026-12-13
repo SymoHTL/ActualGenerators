@@ -458,6 +458,15 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - `/showroom go tap`: the 11x11 Geothermal Tap in a lit room at the bottom of the world, its
     brine hatch filling, its power going up to the base; a ladder from its walkway reaches the
     ground. `/showroom go base` flies back.
+  - `/showroom go mods` (built 2026-12-13, his "can you also put all these test rigs into the
+    one world?"): south of the base, every other-mods rig of the click list running on the
+    base's power and stock, a sign at each: Mekanism's cable, cube and pipe, Flux, LaserIO, SFM,
+    Create's funnel under a fitted crusher (flip the lever OFF and the dust drops into the
+    hopper), AE2 with a terminal (ask for 4 Iron Dust and 4 Infused Alloy: both jobs finish,
+    the alloy through four infusers with two pads each on two networks), and pads on a
+    Sophisticated barrel, a dank in its dock, a Functional drawer, a Mekanism bin, a hopper, an
+    Energized Smelter and a Powah cell, everything ending in the out chest at the right.
+    The steps are part 5 of the click list. `design/showroom-mods.md`.
   - Quit, launch `-Pshowroom` again: the same ground and ores, the base new, everything the
     player did gone.
   - Wanted back: whether the ground round the base looks right, anything that does not run, and

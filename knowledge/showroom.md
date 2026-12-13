@@ -61,6 +61,18 @@ joins:
   fourteen) at the bottom of the world in the nearest chunk with a heat pocket (within eight
   chunks of the base), in a deepslate room with a walkway and glowstone in the ceiling, its
   power sent to the same network, a ladder in a stone brick shaft up to the flattened ground.
+- The other mods' rigs (`gametest/ShowroomMods`, Symo's "can you also put all these test rigs
+  into the one world?", 2026-12-13, his picks and my calls in `design/showroom-mods.md`), two
+  blocks south of the base on a floor of smooth stone one block up, a sign at every rig:
+  Mekanism's cable, Flux, LaserIO and Mekanism's pipe in the north row; Super Factory Manager
+  and Create's funnel (a lever that starts ON) running crushers; an AE2 network with two pattern
+  providers, one crushing raw iron and one making Infused Alloy in four Metallurgic Infusers,
+  two doors each; and pads on other mods' stores in the south row. Its power and stock come off
+  the base's network (channels 10 to 14 there) and a second network, "Showroom Mods". Built at
+  server start with the rest; its second half (Flux and LaserIO links, the patterns, the faces
+  of the infusers and the smelter, the dank in its dock) runs five ticks after its chunks tick,
+  which is once the player is in the world (`Showroom.tick`). Not built without every mod it
+  stands on (`ShowroomMods.NEEDS`), and then chat says which is missing.
 
 The first player is put on the spawn looking at the base and told where the tap is and what
 could not be built. In the gate's run every machine had worked within 1,300 ticks (about a
@@ -79,6 +91,7 @@ ground and the tap's room had dark patches, its glowstone dark.
 
 - `/showroom go base`: flying, north of the base, looking at it.
 - `/showroom go tap`: onto the tap's plate, looking at its cap.
+- `/showroom go mods`: flying, south of the other mods' rigs, looking north at them.
 
 The places are written to the level's `actualgenerators-showroom.marker` at the build.
 
@@ -93,7 +106,9 @@ and the title screen says so. In any other world the command refuses.
 
 ## Cost
 
-Nothing ticks of its own: the machines and the network cost what they cost in any base. Once a
+Nothing ticks of its own: the machines and the network cost what they cost in any base. Until
+the mods area's second half has run, a look a tick at whether its six or so chunks tick, then
+nothing. Once a
 launch the flattening (every column of about 55 x 45 cleared down to the floor) and the room,
 seconds on the loading screen, logged as `[showroom] built: ...`; the light hold is let go when
 the light caught up (`[showroom] the light of N chunks worked out ...`).
@@ -107,8 +122,17 @@ the light caught up (`[showroom] the light of N chunks worked out ...`).
   working, the bank holding power, every generator drawn from (the dynamo excepted), the tap's
   Corium made and its power drawn. Seen red with the injector left off the network (nothing
   moved: lamps, products and draws not seen).
-- `BenchStationTests.noShowroomStationIsFedByCode`: neither station declares `tick`, `begin`
-  or `opened`, the bench's upkeep. Seen red with `void tick() {}` added to the base.
+- `BenchStationTests.noShowroomStationIsFedByCode`: no station of the three declares `tick`,
+  `begin` or `opened`, the bench's upkeep. Seen red with `void tick() {}` added to the base.
+- `CompatTests.theShowroomsModsRunOnTheirOwn` (`-Pcompat` only, so not in CI): the base, the tap
+  and the mods area, three slots past the plain gate's, every check of all three seen once; then
+  the lever pulled by a player's click and dust seen in the chest under the funnel, then four
+  iron dust and four Infused Alloy asked for as a terminal asks, both jobs finished and their
+  results counted in the AE2 network. Seen red (2026-12-13) with the pads taking a pattern the
+  way AE2 hands it to one face at a time (`acceptsPlans` false in `PadCraftingMachine` and
+  `WholePush`, slot reservation off, the round robin's last served and busy ignored): "both
+  crafting jobs finish: 4 iron dust and 0 Infused Alloy in the network", the dust's one-part
+  pattern still went through.
 
 HAZARD: the client's half has no gate: the deletion and remaking, the flattening, the pocket
 search, the room, the shaft and the light hold run only in a client. Its log lines are the check

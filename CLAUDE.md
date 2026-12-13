@@ -23,8 +23,9 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - `./gradlew runClient -Pshowroom` — the showroom: the `-Pcompat` client making a normal world
   of its own, deleted and made again from the same seed on every launch, with a base south of
   the spawn where every machine runs on one pad network fed from chests and the Geothermal Tap
-  on a heat pocket at the bottom of the world; nothing of ours feeds it. Dev only, `bench`
-  package. `knowledge/showroom.md`.
+  on a heat pocket at the bottom of the world, and south of the base the other mods' rigs of
+  the click list on the base's power and stock (`/showroom go mods`); nothing of ours feeds
+  it. Dev only, `bench` package. `knowledge/showroom.md`.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
 - **Built on the pack's versions**: `neo_version`, `jei_version`, `jade_version` and
   `guideme_version` in `gradle.properties` are Infinity Legacy II's (read off the instance), and
@@ -178,7 +179,9 @@ and a half ticks of work from its edge the machine works nine ticks in ten; a ge
 stopped on a full buffer works on the tick after something drew from it, ten draws of
 ten), `BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
-tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`),
+tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`;
+under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
+pulled and both AE2 jobs run),
 `ElectricBlastFurnaceTests.
 formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
 the hologram's block, its course's block taken, the other three refused) and

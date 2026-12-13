@@ -1314,15 +1314,15 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
-    private static final String SFM_LABELS = "ca.teamdman.sfm.common.label.LabelPositionHolder";
-    private static final String SFM_MANAGER = "ca.teamdman.sfm.common.blockentity.ManagerBlockEntity";
+    static final String SFM_LABELS = "ca.teamdman.sfm.common.label.LabelPositionHolder";
+    static final String SFM_MANAGER = "ca.teamdman.sfm.common.blockentity.ManagerBlockEntity";
 
     private static final String LASER_NODE = "com.direwolf20.laserio.common.blockentities.LaserNodeBE";
-    private static final byte LASER_INSERT = 0;
-    private static final byte LASER_EXTRACT = 1;
+    static final byte LASER_INSERT = 0;
+    static final byte LASER_EXTRACT = 1;
 
     /** Links the laser nodes at {@code a} and {@code b}, the call LaserIO's wrench makes on the second click. */
-    private static void linkLasers(GameTestHelper helper, BlockPos a, BlockPos b) {
+    static void linkLasers(GameTestHelper helper, BlockPos a, BlockPos b) {
         call("com.direwolf20.laserio.common.blockentities.basebe.BaseLaserBE", helper.getBlockEntity(a), "handleConnection",
                 helper.getBlockEntity(b));
         if (!Boolean.TRUE.equals(call("com.direwolf20.laserio.common.blockentities.basebe.BaseLaserBE", helper.getBlockEntity(a),
@@ -1335,7 +1335,7 @@ public final class CompatTests {
      * Puts a LaserIO card of {@code id} in {@code mode} into the first card slot of the node at
      * {@code at}, on its side toward {@code side}: what a player does in the node's window.
      */
-    private static void laserCard(GameTestHelper helper, BlockPos at, Direction side, String id, byte mode) {
+    static void laserCard(GameTestHelper helper, BlockPos at, Direction side, String id, byte mode) {
         ItemStack card = new ItemStack(item(id));
         call("com.direwolf20.laserio.common.items.cards.BaseCard", null, "setTransferMode", card, mode);
         Object node = helper.getBlockEntity(at);
@@ -1349,7 +1349,7 @@ public final class CompatTests {
     }
 
     /** A public Flux network owned by {@code owner}, made as Flux's own window makes one. */
-    private static Object aFluxNetwork(ServerPlayer owner, String name) {
+    static Object aFluxNetwork(ServerPlayer owner, String name) {
         Object data = call(FLUX_DATA, null, "getInstance");
         @SuppressWarnings({"unchecked", "rawtypes"})
         Object open = Enum.valueOf((Class) foreign("sonar.fluxnetworks.api.network.SecurityLevel"), "PUBLIC");
@@ -1361,14 +1361,14 @@ public final class CompatTests {
     }
 
     /** Joins the Flux device at {@code at} to {@code network}, the call Flux's window makes on a pick. */
-    private static void joinFlux(GameTestHelper helper, BlockPos at, Object network) {
+    static void joinFlux(GameTestHelper helper, BlockPos at, Object network) {
         Object device = helper.getBlockEntity(at);
         if (!Boolean.TRUE.equals(call("sonar.fluxnetworks.common.device.TileFluxDevice", device, "connect", network))) {
             throw new GameTestAssertException("the rig: the Flux device at " + at + " did not join its network");
         }
     }
 
-    private static void assertStands(GameTestHelper helper, BlockPos pos, Block block) {
+    static void assertStands(GameTestHelper helper, BlockPos pos, Block block) {
         if (!helper.getBlockState(pos).is(block)) {
             throw new GameTestAssertException("the rig: no " + block + " at " + pos + ", there is " + helper.getBlockState(pos));
         }
@@ -1402,7 +1402,7 @@ public final class CompatTests {
      * {@code onModeChange}, {@code refreshConnections} and {@code notifyTileChange}), and checks
      * that it is joined to that block and to the one on {@code to}.
      */
-    private static void mekanismPullsFrom(GameTestHelper helper, BlockPos at, Direction from, Direction to) {
+    static void mekanismPullsFrom(GameTestHelper helper, BlockPos at, Direction from, Direction to) {
         String type = "mekanism.common.content.network.transmitter.Transmitter";
         Object transmitter = call("mekanism.common.tile.transmitter.TileEntityTransmitter", helper.getBlockEntity(at),
                 "getTransmitter");
@@ -2015,7 +2015,7 @@ public final class CompatTests {
     }
 
     /** The first padded face of a Mekanism machine that takes every one of these items and not that one, as it ships. */
-    private static Direction faceThatTakes(GameTestHelper helper, BlockPos machine, List<Item> wanted, Item not) {
+    static Direction faceThatTakes(GameTestHelper helper, BlockPos machine, List<Item> wanted, Item not) {
         StringBuilder seen = new StringBuilder();
         for (Direction side : PADDED) {
             IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), side);
@@ -2033,7 +2033,7 @@ public final class CompatTests {
     }
 
     /** What a machine of another mod holds of an item, every slot, as it shows them to nobody in particular. */
-    private static int heldBy(GameTestHelper helper, BlockPos pos, Item item) {
+    static int heldBy(GameTestHelper helper, BlockPos pos, Item item) {
         IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), null);
         int found = 0;
         for (int slot = 0; items != null && slot < items.getSlots(); slot++) {
@@ -2063,9 +2063,14 @@ public final class CompatTests {
     }
 
     private static Object gridAt(GameTestHelper helper) {
-        Object grid = call(AE2_PROVIDER_LOGIC, providerAt(helper, SOURCE), "getGrid");
+        return gridAt(helper, SOURCE);
+    }
+
+    /** The network of the pattern provider at {@code provider}. */
+    static Object gridAt(GameTestHelper helper, BlockPos provider) {
+        Object grid = call(AE2_PROVIDER_LOGIC, providerAt(helper, provider), "getGrid");
         if (grid == null) {
-            throw new GameTestAssertException("the rig: the provider is on no network");
+            throw new GameTestAssertException("the rig: the provider at " + provider + " is on no network");
         }
         return grid;
     }
@@ -2076,11 +2081,16 @@ public final class CompatTests {
      * network's stock alone, and everything it would have to craft comes back missing.
      */
     private static Object aTerminalsRequest(GameTestHelper helper) {
+        return aTerminalsRequest(helper, SOURCE);
+    }
+
+    /** {@code aTerminalsRequest}, through the node of the block at {@code on}. */
+    static Object aTerminalsRequest(GameTestHelper helper, BlockPos on) {
         Class<?> type = foreign(AE2_REQUESTER);
         Object source = nobody();
-        Object node = call(AE2_ACTION_HOST, helper.getBlockEntity(SOURCE), "getActionableNode");
+        Object node = call(AE2_ACTION_HOST, helper.getBlockEntity(on), "getActionableNode");
         if (node == null) {
-            throw new GameTestAssertException("the rig: the provider has no node on the network");
+            throw new GameTestAssertException("the rig: the block at " + on + " has no node on the network");
         }
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, arguments) ->
                 switch (method.getName()) {
@@ -2093,7 +2103,7 @@ public final class CompatTests {
                 });
     }
 
-    private static Object resultOf(Future<?> calculation) {
+    static Object resultOf(Future<?> calculation) {
         try {
             return calculation.get();
         } catch (InterruptedException thrown) {
@@ -2104,17 +2114,21 @@ public final class CompatTests {
         }
     }
 
-    private static long intoTheNetwork(Object grid, Item item, long amount) {
+    static long intoTheNetwork(Object grid, Item item, long amount) {
         return (Long) call(AE2_ME_STORAGE, storageOf(grid), "insert", key(item), amount, ae2Enum(AE2_ACTIONABLE, "MODULATE"), nobody());
     }
 
-    private static long inTheNetwork(Object grid, Item item) {
+    static long inTheNetwork(Object grid, Item item) {
         return (Long) call(AE2_ME_STORAGE, storageOf(grid), "extract", key(item), Long.MAX_VALUE,
                 ae2Enum(AE2_ACTIONABLE, "SIMULATE"), nobody());
     }
 
     private static boolean aCpuIsBusy(GameTestHelper helper) {
-        for (Object cpu : (Iterable<?>) call(AE2_CRAFTING, call(AE2_GRID, gridAt(helper), "getCraftingService"), "getCpus")) {
+        return aCpuIsBusy(gridAt(helper));
+    }
+
+    static boolean aCpuIsBusy(Object grid) {
+        for (Object cpu : (Iterable<?>) call(AE2_CRAFTING, call(AE2_GRID, grid, "getCraftingService"), "getCpus")) {
             if ((Boolean) call(AE2_CPU, cpu, "isBusy")) {
                 return true;
             }
@@ -2123,7 +2137,7 @@ public final class CompatTests {
     }
 
     /** A KeyCounter as its entries, which its own toString does not show. */
-    private static String listed(Object counter) {
+    static String listed(Object counter) {
         List<String> entries = new ArrayList<>();
         for (Object entry : (Iterable<?>) counter) {
             entries.add(String.valueOf(entry));
@@ -2131,19 +2145,19 @@ public final class CompatTests {
         return entries.toString();
     }
 
-    private static Object storageOf(Object grid) {
+    static Object storageOf(Object grid) {
         return call(AE2_STORAGE, call(AE2_GRID, grid, "getStorageService"), "getInventory");
     }
 
-    private static Object key(Item item) {
+    static Object key(Item item) {
         return call(AE2_ITEM_KEY, null, "of", item);
     }
 
-    private static Object nobody() {
+    static Object nobody() {
         return call(AE2_ACTION_SOURCE, null, "empty");
     }
 
-    private static Object ae2Field(String type, String name) {
+    static Object ae2Field(String type, String name) {
         try {
             return foreign(type).getField(name).get(null);
         } catch (ReflectiveOperationException thrown) {
@@ -2152,7 +2166,7 @@ public final class CompatTests {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object ae2Enum(String type, String name) {
+    static Object ae2Enum(String type, String name) {
         return Enum.valueOf((Class) foreign(type), name);
     }
 
@@ -2186,6 +2200,17 @@ public final class CompatTests {
     @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 900)
     public static void logisticsNetworkDoesTheMatchedJobAtItsStation(GameTestHelper helper) {
         BenchStations.prove(helper, "logistics_network");
+    }
+
+    /**
+     * The showroom with its mods area ({@link ShowroomMods}): every rig of the other mods seen
+     * running on the base's power and stock, then the Create rig's lever pulled and both AE2
+     * jobs asked for at the terminal, each delivered. Three slots past the plain showroom's, so
+     * the two never share a heat pocket.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 6000)
+    public static void theShowroomsModsRunOnTheirOwn(GameTestHelper helper) {
+        ShowroomStations.prove(helper, (BenchStations.all().size() + 3) * BenchStations.FAR_STEP, true);
     }
 
     // ------------------------------------------------------------------ Infinity Legacy II's other mods
@@ -2812,31 +2837,31 @@ public final class CompatTests {
 
     // ------------------------------------------------------------------ AE2, by name
 
-    private static final String AE2_PROVIDER = "appeng.blockentity.crafting.PatternProviderBlockEntity";
-    private static final String AE2_PROVIDER_LOGIC = "appeng.helpers.patternprovider.PatternProviderLogic";
-    private static final String AE2_PATTERNS = "appeng.api.crafting.PatternDetailsHelper";
-    private static final String AE2_PATTERN = "appeng.api.crafting.IPatternDetails";
-    private static final String AE2_PATTERN_INPUT = "appeng.api.crafting.IPatternDetails$IInput";
-    private static final String AE2_INVENTORY = "appeng.api.inventories.InternalInventory";
-    private static final String AE2_STACK = "appeng.api.stacks.GenericStack";
-    private static final String AE2_ITEM_KEY = "appeng.api.stacks.AEItemKey";
-    private static final String AE2_COUNTER = "appeng.api.stacks.KeyCounter";
-    private static final String AE2_DRIVE = "appeng.blockentity.storage.DriveBlockEntity";
-    private static final String AE2_GRID = "appeng.api.networking.IGrid";
-    private static final String AE2_CRAFTING = "appeng.api.networking.crafting.ICraftingService";
-    private static final String AE2_REQUESTER = "appeng.api.networking.crafting.ICraftingSimulationRequester";
-    private static final String AE2_STRATEGY = "appeng.api.networking.crafting.CalculationStrategy";
-    private static final String AE2_PLAN = "appeng.api.networking.crafting.ICraftingPlan";
-    private static final String AE2_SUBMITTED = "appeng.api.networking.crafting.ICraftingSubmitResult";
-    private static final String AE2_CPU = "appeng.api.networking.crafting.ICraftingCPU";
-    private static final String AE2_STORAGE = "appeng.api.networking.storage.IStorageService";
-    private static final String AE2_ME_STORAGE = "appeng.api.storage.MEStorage";
-    private static final String AE2_ACTION_SOURCE = "appeng.api.networking.security.IActionSource";
-    private static final String AE2_ACTIONABLE = "appeng.api.config.Actionable";
-    private static final String AE2_ACTION_HOST = "appeng.api.networking.security.IActionHost";
-    private static final String AE2_CONFIG = "appeng.api.util.IConfigManager";
-    private static final String AE2_SETTINGS = "appeng.api.config.Settings";
-    private static final String AE2_YES_NO = "appeng.api.config.YesNo";
+    static final String AE2_PROVIDER = "appeng.blockentity.crafting.PatternProviderBlockEntity";
+    static final String AE2_PROVIDER_LOGIC = "appeng.helpers.patternprovider.PatternProviderLogic";
+    static final String AE2_PATTERNS = "appeng.api.crafting.PatternDetailsHelper";
+    static final String AE2_PATTERN = "appeng.api.crafting.IPatternDetails";
+    static final String AE2_PATTERN_INPUT = "appeng.api.crafting.IPatternDetails$IInput";
+    static final String AE2_INVENTORY = "appeng.api.inventories.InternalInventory";
+    static final String AE2_STACK = "appeng.api.stacks.GenericStack";
+    static final String AE2_ITEM_KEY = "appeng.api.stacks.AEItemKey";
+    static final String AE2_COUNTER = "appeng.api.stacks.KeyCounter";
+    static final String AE2_DRIVE = "appeng.blockentity.storage.DriveBlockEntity";
+    static final String AE2_GRID = "appeng.api.networking.IGrid";
+    static final String AE2_CRAFTING = "appeng.api.networking.crafting.ICraftingService";
+    static final String AE2_REQUESTER = "appeng.api.networking.crafting.ICraftingSimulationRequester";
+    static final String AE2_STRATEGY = "appeng.api.networking.crafting.CalculationStrategy";
+    static final String AE2_PLAN = "appeng.api.networking.crafting.ICraftingPlan";
+    static final String AE2_SUBMITTED = "appeng.api.networking.crafting.ICraftingSubmitResult";
+    static final String AE2_CPU = "appeng.api.networking.crafting.ICraftingCPU";
+    static final String AE2_STORAGE = "appeng.api.networking.storage.IStorageService";
+    static final String AE2_ME_STORAGE = "appeng.api.storage.MEStorage";
+    static final String AE2_ACTION_SOURCE = "appeng.api.networking.security.IActionSource";
+    static final String AE2_ACTIONABLE = "appeng.api.config.Actionable";
+    static final String AE2_ACTION_HOST = "appeng.api.networking.security.IActionHost";
+    static final String AE2_CONFIG = "appeng.api.util.IConfigManager";
+    static final String AE2_SETTINGS = "appeng.api.config.Settings";
+    static final String AE2_YES_NO = "appeng.api.config.YesNo";
 
     /**
      * A pattern provider at {@code SOURCE} on a network of its own (a creative energy cell behind
@@ -2858,7 +2883,7 @@ public final class CompatTests {
     }
 
     /** The provider's logic, which is where AE2 keeps everything a provider does. */
-    private static Object providerAt(GameTestHelper helper, BlockPos pos) {
+    static Object providerAt(GameTestHelper helper, BlockPos pos) {
         BlockEntity blockEntity = helper.getBlockEntity(pos);
         if (blockEntity == null || !foreign(AE2_PROVIDER).isInstance(blockEntity)) {
             throw new GameTestAssertException("the rig: no pattern provider at " + pos + ", there is " + helper.getBlockState(pos));
@@ -2894,7 +2919,7 @@ public final class CompatTests {
      *
      * @return the pattern as the provider knows it
      */
-    private static Object putAPattern(GameTestHelper helper, Object provider, List<ItemStack> ingredients, List<ItemStack> results) {
+    static Object putAPattern(GameTestHelper helper, Object provider, List<ItemStack> ingredients, List<ItemStack> results) {
         Object encoded = call(AE2_PATTERNS, null, "encodeProcessingPattern", ae2Stacks(ingredients), ae2Stacks(results));
         call(AE2_INVENTORY, call(AE2_PROVIDER_LOGIC, provider, "getPatternInv"), "setItemDirect", 0, encoded);
         call(AE2_PROVIDER_LOGIC, provider, "updatePatterns");
@@ -2928,7 +2953,7 @@ public final class CompatTests {
         return found;
     }
 
-    private static String stateOf(Object provider) {
+    static String stateOf(Object provider) {
         return "on a network " + (call(AE2_PROVIDER_LOGIC, provider, "getGrid") != null) + ", patterns "
                 + ((List<?>) call(AE2_PROVIDER_LOGIC, provider, "getAvailablePatterns")).size() + ", busy " + busy(provider);
     }
@@ -3080,7 +3105,7 @@ public final class CompatTests {
     }
 
     /** A pad on that side of a block, looking at it. */
-    private static PortFace padOn(GameTestHelper helper, BlockPos host, Direction side) {
+    static PortFace padOn(GameTestHelper helper, BlockPos host, Direction side) {
         BlockPos at = host.relative(side);
         LinkPortTests.pad(helper, at, side.getOpposite());
         PortFace pad = helper.getBlockEntity(at) instanceof LinkPortBlockEntity port ? port.face(side.getOpposite()) : null;
@@ -3123,7 +3148,7 @@ public final class CompatTests {
     }
 
     /** What a pad on the south face is given, which is what every rig here has. */
-    private static IItemHandler itemsOf(GameTestHelper helper, BlockPos pos) {
+    static IItemHandler itemsOf(GameTestHelper helper, BlockPos pos) {
         IItemHandler handler = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), Direction.SOUTH);
         if (handler == null) {
             throw new GameTestAssertException("nothing at " + pos + " holds items on its south face: " + helper.getBlockState(pos));
@@ -3139,7 +3164,7 @@ public final class CompatTests {
         return handler;
     }
 
-    private static long held(GameTestHelper helper, BlockPos pos, Item item) {
+    static long held(GameTestHelper helper, BlockPos pos, Item item) {
         IItemHandler handler = itemsOf(helper, pos);
         long found = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
@@ -3164,7 +3189,7 @@ public final class CompatTests {
     }
 
     /** Read with no side, for a block that hands its tank to no side face. */
-    private static long fluidInside(GameTestHelper helper, BlockPos pos, Fluid fluid) {
+    static long fluidInside(GameTestHelper helper, BlockPos pos, Fluid fluid) {
         IFluidHandler handler = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(pos), null);
         if (handler == null) {
             throw new GameTestAssertException("nothing at " + pos + " holds fluid: " + helper.getBlockState(pos));
@@ -3180,7 +3205,7 @@ public final class CompatTests {
     }
 
     /** Read with no side, which every block answers whatever its faces are set to. */
-    private static long energyHeld(GameTestHelper helper, BlockPos pos) {
+    static long energyHeld(GameTestHelper helper, BlockPos pos) {
         IEnergyStorage handler = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(pos), null);
         if (handler == null) {
             throw new GameTestAssertException("nothing at " + pos + " holds energy: " + helper.getBlockState(pos));
@@ -3189,7 +3214,7 @@ public final class CompatTests {
     }
 
     /** Puts {@code count} of an item in, a stack a call, the way a pipe would. */
-    private static void fill(GameTestHelper helper, BlockPos pos, Item item, int count) {
+    static void fill(GameTestHelper helper, BlockPos pos, Item item, int count) {
         IItemHandler handler = itemsOf(helper, pos);
         int left = count;
         while (left > 0) {
