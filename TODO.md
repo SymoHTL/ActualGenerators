@@ -198,9 +198,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      - the picker's opening packet with thousands of networks (an op opens every network;
        NeoForge sends the open data unbounded, so a very large server could exceed the packet
        limit; HAZARD, not seen);
-     - the hologram's GPU buffers and the storm's slabs live until the next world's first frame
-       after a quit to the title screen (bounded by what was on screen), and the ghosts can keep
-       an old sprite after F3+T until the set of missing blocks changes (PLAUSIBLE).
+     - closed 2026-12-13, untested in game (client only, no gate): the hologram's GPU buffers
+       and the storm's slabs now go when the player leaves a world, not at the next world's
+       first frame, and the ghosts are baked again after F3+T or a resource pack switch
+       (`ModelEvent.BakingCompleted`, fired on the render thread after the atlas upload).
 5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
    the trial compile and what it found are in `design/release-0.1.md`). The trial copy is a
    local worktree, `ActualGenerators-port`, branch `port/26.1`, never pushed.
@@ -233,6 +234,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 
 ## In game, not yet seen
 
+- After F3+T, and after switching a resource pack, with a hologram shown (2026-12-13): the
+  ghosts are the blocks' own textures again, not stretched or wrong pieces of the atlas. Quit to
+  the title screen with a hologram and a Tesla storm on screen and join again: both draw as
+  before.
 - A door that a cable takes a tick's worth a tick (2026-12-12/13, `machine/PerTickDoors`): a
   Surge Bank with a Mekanism basic universal cable on its front into a basic energy cube. The
   cube fills at about 3,200 FE/t (Mekanism's own readout: 8 kJ/t), where it was a tenth of
