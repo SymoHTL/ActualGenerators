@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -59,6 +60,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_TUNED = "Tuned";
     private static final String KEY_LOT = "Lot";
+    private static final String KEY_WORKING_ON = "WorkingOn";
 
     /** Both slots grow with the batch; see {@link MachineItemHandler} for why a slot is not a stack. */
     private final MachineItemHandler inputs = new MachineItemHandler(1, this::inputSlotLimit, this::slotChanged);
@@ -68,7 +70,9 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     /** The most any loaded crushing recipe takes and gives per batch item, so the slots fit the worst case. */
     private @Nullable RecipeManager sizedFor;
+    @NotSaved("sized from the recipes the level has, on the first tick (sizedFor)")
     private int mostInputs = 1;
+    @NotSaved("sized from the recipes the level has, on the first tick (sizedFor)")
     private int mostOutputs = 1;
 
     /** Caches the last recipe looked up, so a machine chewing a stack is not a search every tick. */
@@ -79,7 +83,11 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     private final Set<ResourceLocation> tuned = new LinkedHashSet<>();
 
     private int progress;
-    /** What the progress on the clock belongs to, so swapping the input cannot inherit it. */
+    /**
+     * What the progress on the clock belongs to, so swapping the input cannot inherit it. Saved
+     * beside the progress: without it the first tick after every load took the progress for
+     * another material's and started the crush again (2026-12-13).
+     */
     private @Nullable ResourceLocation workingOn;
     /**
      * The batch the operation on the clock started with; it can shrink with the input and never
@@ -408,6 +416,9 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         tag.put(KEY_OUTPUT, outputs.serializeNBT(registries));
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_LOT, lot);
+        if (workingOn != null) {
+            tag.putString(KEY_WORKING_ON, workingOn.toString());
+        }
         ListTag learned = new ListTag();
         for (ResourceLocation id : tuned) {
             learned.add(StringTag.valueOf(id.toString()));
@@ -426,6 +437,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         }
         progress = tag.getInt(KEY_PROGRESS);
         lot = tag.getInt(KEY_LOT);
+        workingOn = tag.contains(KEY_WORKING_ON) ? ResourceLocation.tryParse(tag.getString(KEY_WORKING_ON)) : null;
         tuned.clear();
         for (Tag entry : tag.getList(KEY_TUNED, Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(entry.getAsString());

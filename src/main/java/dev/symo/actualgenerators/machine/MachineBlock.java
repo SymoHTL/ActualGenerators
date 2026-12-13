@@ -137,7 +137,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
-            machine.setPowered(level.hasNeighborSignal(pos));
+            machine.setPowered(machine.readPower());
         }
     }
 
@@ -151,7 +151,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             // Event driven rather than polled: redstone state is only read when something changes.
-            machine.onNeighbourChanged(level.hasNeighborSignal(pos));
+            machine.onNeighbourChanged(machine.readPower());
         }
     }
 

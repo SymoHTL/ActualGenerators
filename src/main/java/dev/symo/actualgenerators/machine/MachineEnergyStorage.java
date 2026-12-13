@@ -35,10 +35,14 @@ public class MachineEnergyStorage implements IEnergyStorage {
      * What the machine waits to hold before its next step, 0 when it waits for nothing; see
      * {@link #wakeOnceItHolds}. Never saved: after a load the machine looks for itself.
      */
+    @NotSaved("the machine asks again on its first tick and sets it then")
     private long wakeAt;
+    @NotSaved("worked out from the upgrades and the config by the load (applyUpgrades) before the charge is read")
     private long capacity;
     // Rates stay int: a per-tick figure past two billion FE is not a balance anyone will tune.
+    @NotSaved("worked out from the upgrades and the config by the load (applyUpgrades)")
     private int maxReceive;
+    @NotSaved("worked out from the upgrades and the config by the load (applyUpgrades)")
     private int maxExtract;
 
     public MachineEnergyStorage(long capacity, int maxReceive, int maxExtract, Runnable onChanged) {

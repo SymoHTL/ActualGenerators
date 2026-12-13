@@ -29,6 +29,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -115,8 +116,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** What the last plan the window asked for found: blocks down, blocks up, spots in the way. */
+    @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planDown;
+    @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planUp;
+    @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planBlocked;
 
     /**
@@ -129,7 +133,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     public static final int WALKS_AT_ONCE = 8;
     public static final int TICKS_PER_WALK = 5;
+    @NotSaved("the press budget: a load starts it full")
     private int walksLeft = WALKS_AT_ONCE;
+    @NotSaved("the press budget: a load starts it full")
     private long walksCountedAt;
     private @Nullable Waiting waiting;
 
@@ -140,12 +146,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     private @Nullable Structure structure;
     /** The hatches with a face served every tick ({@link dev.symo.actualgenerators.machine.PerTickDoors}); not saved. */
+    @NotSaved("found again by the next auto-I/O pass")
     private final List<BlockPos> everyTickHatches = new ArrayList<>();
+    @NotSaved("set by onLoad: a load always looks at the structure again")
     private boolean revalidate;
     /** Never saved: a build that is interrupted is pressed again, and the walk is cheap enough once. */
     private @Nullable Build building;
+    @NotSaved("the last build's count for its answer; a build is not saved either")
     private int blockedByBuild;
     /** Spots something else's protection refused, and the chunks it refused them in. */
+    @NotSaved("the last build's count for its answer; a build is not saved either")
     private int refusedByBuild;
     private final LongSet refusedChunks = new LongOpenHashSet();
     /**
@@ -155,6 +165,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     private final int[] preview = new int[Extent.values().length];
     /** FE the graded energy hatches in the shell lend the buffer. Added up on every validation, never saved. */
+    @NotSaved("added up again by the validation every load starts")
     private long hatchEnergyBonus;
     /**
      * The item and fluid hatches of a standing structure by what they do, and the views over
@@ -311,6 +322,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     private @Nullable HatchIntake intake;
     private @Nullable RecipeManager intakeRecipes;
+    @NotSaved("a cache: the intake is built again for the recipes the level has")
     private int intakeBuiltFor;
 
     /**
@@ -530,6 +542,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * The controller's own neighbours, or any control hatch in the shell. Hatches are never read:
      * a reporting hatch beside the controller would otherwise switch on the thing it reports on.
      */
+    @Override
     public boolean readPower() {
         Level level = this.level;
         if (level == null) {

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -47,6 +48,7 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     private static final String KEY_RATE = "Rate";
     private static final String KEY_SPAWN_COUNT = "SpawnCount";
     private static final String KEY_AVERAGE_DELAY = "AverageDelay";
+    private static final String KEY_SPAWNER_SIDE = "SpawnerSide";
 
     // The spawner's own NBT keys; these are vanilla's, not ours.
     private static final String SPAWNER_DELAY = "Delay";
@@ -57,10 +59,17 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     /** The spawner stores its countdown as a short, so nothing above this can be written back. */
     private static final int MAX_SPAWNER_DELAY = Short.MAX_VALUE;
 
+    /**
+     * The side its spawner was found on. Saved: the siphons on one spawner share it by counting
+     * the ones whose side points at it, and after a load the first to read found none of the
+     * others yet and took the whole spawner for an interval (2026-12-13). A remembered side that
+     * no longer has a spawner is looked past ({@link #findSpawner}).
+     */
     private @Nullable Direction spawnerSide;
     private int ratePerTick;
     private int spawnCount;
     private int averageDelay;
+    @NotSaved("a load reads the spawner at once")
     private long nextSampleTick;
 
     public SpawnerSiphonBlockEntity(BlockPos pos, BlockState state) {
@@ -314,8 +323,9 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
         tag.putInt(KEY_RATE, ratePerTick);
         tag.putInt(KEY_SPAWN_COUNT, spawnCount);
         tag.putInt(KEY_AVERAGE_DELAY, averageDelay);
-        // The side is not saved: the next reading finds it again, and a world edited while the
-        // chunk was unloaded would make a remembered side a lie.
+        if (spawnerSide != null) {
+            tag.putString(KEY_SPAWNER_SIDE, spawnerSide.getSerializedName());
+        }
     }
 
     @Override
@@ -324,5 +334,6 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
         ratePerTick = tag.getInt(KEY_RATE);
         spawnCount = tag.getInt(KEY_SPAWN_COUNT);
         averageDelay = tag.getInt(KEY_AVERAGE_DELAY);
+        spawnerSide = tag.contains(KEY_SPAWNER_SIDE) ? Direction.byName(tag.getString(KEY_SPAWNER_SIDE)) : null;
     }
 }

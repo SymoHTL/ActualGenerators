@@ -191,11 +191,14 @@ key ResonanceCrusherBlockEntity Lot
 key ResonanceCrusherBlockEntity Output
 key ResonanceCrusherBlockEntity Progress
 key ResonanceCrusherBlockEntity Tuned
+key ResonanceCrusherBlockEntity WorkingOn
 key SideConfig Auto
 key SideConfig Modes
 key SpawnerSiphonBlockEntity AverageDelay
 key SpawnerSiphonBlockEntity Rate
 key SpawnerSiphonBlockEntity SpawnCount
+key SpawnerSiphonBlockEntity SpawnerSide
+key TeslaArrayBlockEntity LastSignal
 key TeslaArrayBlockEntity NextSeed
 key TeslaArrayBlockEntity SeedMode
 key TeslaArrayBlockEntity StormUntil

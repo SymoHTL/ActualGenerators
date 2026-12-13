@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,6 +48,12 @@ public class LinkPortBlockEntity extends BlockEntity {
     private static final Set<LinkPortBlockEntity> CLIENT_PORTS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final Map<Direction, PortFace> faces = new EnumMap<>(Direction.class);
+    /**
+     * The redstone the block last heard. Read when a pad goes on, when a neighbour changes and on
+     * a block tick {@link #onLoad} asks for: a pad whose channel runs with a signal stood still
+     * after every relog beside a lever that was on (2026-12-13).
+     */
+    @NotSaved("read from the world again on the block tick a load asks for")
     private boolean powered;
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
@@ -154,6 +161,9 @@ public class LinkPortBlockEntity extends BlockEntity {
             // The network may have been renamed or recentred while this chunk was away.
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::refresh);
+            // And a lever may have moved: the block's tick reads the redstone again. A tick, not
+            // here: it runs only where the neighbours are loaded, and outside a network's pass.
+            serverLevel.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
         }
     }
 
