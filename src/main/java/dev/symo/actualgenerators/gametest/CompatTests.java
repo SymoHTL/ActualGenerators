@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -75,6 +76,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -835,6 +837,178 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    /**
+     * The Pipez rig again with Mekanism's transmitters: a barrel, a basic logistical transporter,
+     * a Resonance Crusher, a transporter and a barrel of raw iron, stacked, and beside the crusher
+     * a basic universal cable to a creative Powah cell. Each transmitter pulls out of the block
+     * above it or beside it (the configurator's crouch-click on that side); the crusher keeps its
+     * faces as it ships and nothing of ours moves on its own. The dust arrives in the bottom
+     * barrel, no ore is carried past the machine and nothing lands on the floor.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
+    public static void aCrusherIsFedPoweredAndEmptiedByMekanismTransmittersOnItsFaces(GameTestHelper helper) {
+        BlockPos out = new BlockPos(2, 1, 2);
+        BlockPos below = out.above();
+        BlockPos crusher = below.above();
+        BlockPos above = crusher.above();
+        BlockPos in = above.above();
+        BlockPos power = crusher.east();
+        BlockPos cell = power.east();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block transporter = block("mekanism:basic_logistical_transporter");
+                    Block cable = block("mekanism:basic_universal_cable");
+                    Block creative = block("powah:energy_cell_creative");
+                    helper.setBlock(out, Blocks.BARREL);
+                    click(helper, player, new ItemStack(transporter), out, Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
+                    click(helper, player, new ItemStack(transporter), crusher, Direction.UP, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
+                    click(helper, player, new ItemStack(cable), crusher, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), power, Direction.EAST, true);
+                    assertStands(helper, below, transporter);
+                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    assertStands(helper, above, transporter);
+                    assertStands(helper, in, Blocks.BARREL);
+                    assertStands(helper, power, cable);
+                    assertStands(helper, cell, creative);
+                    mekanismPullsFrom(helper, below, Direction.UP, Direction.DOWN);
+                    mekanismPullsFrom(helper, above, Direction.UP, Direction.DOWN);
+                    mekanismPullsFrom(helper, power, Direction.EAST, Direction.WEST);
+                    if (!(helper.getBlockEntity(in) instanceof Container ore)) {
+                        throw new GameTestAssertException("the rig: no barrel at " + in);
+                    }
+                    ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(LinkPortTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
+                        "iron dust arrives in the barrel under the crusher"))
+                .thenExecute(() -> {
+                    int oreLeft = LinkPortTests.count(helper, in, Items.RAW_IRON);
+                    int dust = LinkPortTests.count(helper, out, ModItems.IRON_DUST.get());
+                    LOGGER.info("[compat] mekanism on the crusher: {} ore left above, {} dust below", oreLeft, dust);
+                    helper.assertTrue(oreLeft < 64, "the top transporter took ore out of its barrel");
+                    helper.assertValueEqual(LinkPortTests.count(helper, out, Items.RAW_IRON), 0,
+                            "no ore is pulled out of the crusher's bottom");
+                    helper.assertValueEqual(LinkPortTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
+                            "and no dust goes up");
+                    helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
+                            "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A basic mechanical pipe between two of our hatches standing on their own, as the Pipez rig
+     * lays it: one that gives, placed carrying four buckets of water, and one that takes. The pipe
+     * pulls out of the giving hatch's face and every millibucket arrives in the other.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aMekanismPipeEmptiesOneOfOurHatchesIntoAnother(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(1, 1, 2);
+        BlockPos giving = floor.above();
+        BlockPos pipe = giving.east();
+        BlockPos taking = pipe.east();
+        int water = 4_000;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block fluidPipe = block("mekanism:basic_mechanical_pipe");
+                    ItemStack full = new ItemStack(ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    full.set(ModDataComponents.FLUIDS.get(),
+                            List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, water))));
+                    click(helper, player, full, floor, Direction.UP, true);
+                    click(helper, player, new ItemStack(fluidPipe), giving, Direction.EAST, true);
+                    click(helper, player, new ItemStack(ModBlocks.FLUID_INPUT_HATCH.get()), pipe, Direction.EAST, true);
+                    assertStands(helper, giving, ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    assertStands(helper, pipe, fluidPipe);
+                    assertStands(helper, taking, ModBlocks.FLUID_INPUT_HATCH.get());
+                    helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), (long) water,
+                            "the rig: the hatch is placed holding the water its item carried");
+                    mekanismPullsFrom(helper, pipe, Direction.WEST, Direction.EAST);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(fluidInside(helper, taking, Fluids.WATER), (long) water,
+                        "all the water arrives in the hatch that takes"))
+                .thenExecute(() -> helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), 0L,
+                        "and the hatch that gives is empty"))
+                .thenSucceed();
+    }
+
+    /**
+     * Power out of ours into Mekanism's cable, set up as it ships: a creative Powah cell, a Surge
+     * Bank (it pulls on every face but its front and pushes out of the front from the first
+     * tick), a basic universal cable at that front and a Mekanism energy cube behind it, its back
+     * to the cable (a cube takes on every face but its front). Nobody sets anything: the cube
+     * fills through the cable, as fast as the same cable and cube fill from the creative cell
+     * pushing into the cable itself (Powah's cell pushes out of every side every tick), two rows
+     * along. The bank's pass gave the cable a tenth of that before its front was served every
+     * tick (330 of 3,200 FE/t, 2026-12-12; {@code PerTickStoreTests}).
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aSurgeBankPushesIntoAMekanismCableAndItReachesACube(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(0, 1, 2);
+        BlockPos cell = floor.above();
+        BlockPos bank = cell.east();
+        BlockPos cable = bank.east();
+        BlockPos cube = cable.east();
+        BlockPos plainFloor = new BlockPos(0, 1, 0);
+        BlockPos plainCell = plainFloor.above();
+        BlockPos plainCable = plainCell.east();
+        BlockPos plainCube = plainCable.east();
+        int window = 100;
+        long[] mark = new long[2];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block creative = block("powah:energy_cell_creative");
+                    Block universal = block("mekanism:basic_universal_cable");
+                    Block energyCube = block("mekanism:basic_energy_cube");
+                    click(helper, player, new ItemStack(creative), floor, Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.SURGE_BANK.get()), cell, Direction.EAST, true);
+                    click(helper, player, new ItemStack(universal), bank, Direction.EAST, true);
+                    click(helper, player, new ItemStack(energyCube), cable, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), plainFloor, Direction.UP, true);
+                    click(helper, player, new ItemStack(universal), plainCell, Direction.EAST, true);
+                    click(helper, player, new ItemStack(energyCube), plainCable, Direction.EAST, true);
+                    assertStands(helper, cell, creative);
+                    assertStands(helper, bank, ModBlocks.SURGE_BANK.get());
+                    assertStands(helper, cable, universal);
+                    assertStands(helper, cube, energyCube);
+                    assertStands(helper, plainCell, creative);
+                    assertStands(helper, plainCable, universal);
+                    assertStands(helper, plainCube, energyCube);
+                    helper.assertValueEqual(helper.getBlockState(bank).getValue(MachineBlock.FACING), Direction.EAST,
+                            "the rig: the bank's front is at the cable");
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(energyHeld(helper, cube) > 0, "the cube fills through the cable from the bank");
+                    helper.assertTrue(energyHeld(helper, plainCube) > 0,
+                            "the rig: the cube fills through the cable from the creative cell alone");
+                })
+                // The bank is placed empty: its first pass can run out of power before the cable
+                // stops taking, and then its door is found by the pass after. Read the line running.
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    mark[0] = energyHeld(helper, cube);
+                    mark[1] = energyHeld(helper, plainCube);
+                })
+                .thenIdle(window)
+                .thenExecute(() -> {
+                    long ours = (energyHeld(helper, cube) - mark[0]) / window;
+                    long plain = (energyHeld(helper, plainCube) - mark[1]) / window;
+                    LOGGER.info("[compat] mekanism cable into a basic cube: {} FE/t from a surge bank, {} FE/t from the cable's own feed",
+                            ours, plain);
+                    helper.assertTrue(plain > 0, "the rig: the creative cell's line moves nothing");
+                    helper.assertTrue(ours >= PipeBenchmark.HELD * plain, String.format(Locale.ROOT,
+                            "the cube fills through the cable from the bank at %d FE/t, where the same cable and cube "
+                                    + "carry %d FE/t: the bank's pass is the cap", ours, plain));
+                })
+                .thenSucceed();
+    }
+
     private static void assertStands(GameTestHelper helper, BlockPos pos, Block block) {
         if (!helper.getBlockState(pos).is(block)) {
             throw new GameTestAssertException("the rig: no " + block + " at " + pos + ", there is " + helper.getBlockState(pos));
@@ -859,6 +1033,34 @@ public final class CompatTests {
             if (!Boolean.TRUE.equals(call(type, block, "isConnected", level, at, side))) {
                 throw new GameTestAssertException("the pipe at " + pipe + " does not join the " + helper.getBlockState(pipe.relative(side))
                         + " on its " + side + " side");
+            }
+        }
+    }
+
+    /**
+     * Sets the Mekanism transmitter at {@code at} to pull out of the block on {@code from} with the
+     * calls the configurator's crouch-click on that side makes (the connection type, then
+     * {@code onModeChange}, {@code refreshConnections} and {@code notifyTileChange}), and checks
+     * that it is joined to that block and to the one on {@code to}.
+     */
+    private static void mekanismPullsFrom(GameTestHelper helper, BlockPos at, Direction from, Direction to) {
+        String type = "mekanism.common.content.network.transmitter.Transmitter";
+        Object transmitter = call("mekanism.common.tile.transmitter.TileEntityTransmitter", helper.getBlockEntity(at),
+                "getTransmitter");
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Object pull = Enum.valueOf((Class) foreign("mekanism.common.lib.transmitter.ConnectionType"), "PULL");
+        call(type, transmitter, "setConnectionTypeRaw", from, pull);
+        call(type, transmitter, "onModeChange", from);
+        call(type, transmitter, "refreshConnections");
+        call(type, transmitter, "notifyTileChange");
+        if (call(type, transmitter, "getConnectionTypeRaw", from) != pull) {
+            throw new GameTestAssertException("the rig: the transmitter at " + at + " does not pull from " + from);
+        }
+        Object connections = call(type, transmitter, "getAllCurrentConnections");
+        for (Direction side : List.of(from, to)) {
+            if (!Boolean.TRUE.equals(call(type, null, "connectionMapContainsSide", connections, side))) {
+                throw new GameTestAssertException("the transmitter at " + at + " does not join the "
+                        + helper.getBlockState(at.relative(side)) + " on its " + side + " side");
             }
         }
     }
@@ -1965,7 +2167,8 @@ public final class CompatTests {
         for (int index = 0; index < wanted.length; index++) {
             Class<?> type = wanted[index] == long.class ? Long.class
                     : wanted[index] == int.class ? Integer.class
-                    : wanted[index] == boolean.class ? Boolean.class : wanted[index];
+                    : wanted[index] == boolean.class ? Boolean.class
+                    : wanted[index] == byte.class ? Byte.class : wanted[index];
             if (!type.isInstance(given[index])) {
                 return false;
             }

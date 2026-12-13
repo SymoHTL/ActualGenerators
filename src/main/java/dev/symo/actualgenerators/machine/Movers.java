@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidUtil;
@@ -83,14 +84,47 @@ public final class Movers {
         return moved;
     }
 
-    /** Up to {@code budget} FE out of one storage into another, one capped call per tick covered. */
-    public static long moveEnergy(IEnergyStorage from, IEnergyStorage to, long budget, int ticks) {
+    /** Whether no slot holds anything. */
+    public static boolean isEmpty(IItemHandler handler) {
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            if (!handler.getStackInSlot(slot).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether some slot could take more of what it holds, or anything at all. */
+    public static boolean hasRoom(IItemHandler handler) {
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack held = handler.getStackInSlot(slot);
+            if (held.isEmpty() || held.getCount() < handler.getSlotLimit(slot)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Up to {@code rate} FE a tick out of one storage into another through one door, one capped
+     * call per tick covered, or one call for a door served every tick ({@link PerTickDoors}).
+     *
+     * @param push whether {@code from} is ours: the side that stopping marks a door as served
+     *             every tick is the other one
+     */
+    public static long moveEnergy(IEnergyStorage from, IEnergyStorage to, int rate, int ticks,
+                                  PerTickDoors doors, Direction side, boolean push) {
+        int calls = doors.calls(side, push, ticks);
+        long remaining = (long) rate * calls;
         long moved = 0;
-        long remaining = budget;
-        for (int call = 0; call < Math.max(ticks, 1) && remaining > 0; call++) {
+        boolean stopped = false;
+        for (int call = 0; call < calls && remaining > 0; call++) {
             int offer = from.extractEnergy(offerable(remaining), true);
             int accepted = offer <= 0 ? 0 : to.receiveEnergy(offer, true);
             if (accepted <= 0) {
+                // Theirs stopped while ours could go on: theirs refused what ours offered, or
+                // gave nothing where ours had room.
+                stopped = push ? offer > 0 : offer <= 0 && to.receiveEnergy(1, true) > 0;
                 break;
             }
             int taken = from.extractEnergy(accepted, false);
@@ -98,6 +132,7 @@ public final class Movers {
             moved += taken;
             remaining -= taken;
         }
+        doors.after(side, push, moved, stopped);
         return moved;
     }
 
