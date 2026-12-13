@@ -279,6 +279,40 @@ def checkTheLoaderRangeStartsWhereItWasBuilt = tasks.register('checkTheLoaderRan
 }
 tasks.named('check') { dependsOn checkTheLoaderRangeStartsWhereItWasBuilt }
 
+// The README's table and the newest section of the CHANGELOG name the NeoForge the jar is built
+// and tested on, and a pack author reads them: on 2026-12-13 both still said 21.1.249, a day
+// after the build moved to the pack's 21.1.236. Older CHANGELOG sections keep what they said.
+def checkTheDocsNameTheNeoForgeItIsBuiltOn = tasks.register('checkTheDocsNameTheNeoForgeItIsBuiltOn') {
+    def built = project.neo_version.toString()
+    def readme = file('README.md')
+    def changelog = file('CHANGELOG.md')
+    inputs.property('built', built)
+    inputs.files(readme, changelog)
+    doLast {
+        def line = built.substring(0, built.lastIndexOf('.') + 1)
+        def named = ~/NeoForge\s+(${java.util.regex.Pattern.quote(line)}\d+)/
+        def sections = changelog.getText('UTF-8').split(/(?m)^## /)
+        if (sections.length < 2) {
+            throw new GradleException("checkTheDocsNameTheNeoForgeItIsBuiltOn: CHANGELOG.md has no '## ' section; nothing was checked")
+        }
+        def docs = ['README.md': readme.getText('UTF-8'), 'CHANGELOG.md, its newest section': sections[1]]
+        def wrong = []
+        docs.each { name, text ->
+            def found = (text =~ named).collect { it[1] }
+            if (found.isEmpty()) {
+                wrong << "${name} names no NeoForge ${line}x, so nothing in it was checked"
+            }
+            found.findAll { it != built }.unique().each { wrong << "${name} names NeoForge ${it}" }
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkTheDocsNameTheNeoForgeItIsBuiltOn: the jar is built and tested on NeoForge "
+                    + "${built}, but " + wrong.join('; '))
+        }
+        logger.lifecycle("checkTheDocsNameTheNeoForgeItIsBuiltOn: the README and the newest CHANGELOG section name NeoForge ${built}")
+    }
+}
+tasks.named('check') { dependsOn checkTheDocsNameTheNeoForgeItIsBuiltOn }
+
 // A number a player reads is written in Locale.ROOT: a German client's default locale wrote
 // 1,000 FE as "1.000" and 1.5 as "1,5". Grouped digits go through Numbers.grouped and nowhere
 // else, and every String.format / formatted in the code a player sees names Locale.ROOT first.

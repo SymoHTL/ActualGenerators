@@ -2,8 +2,8 @@
 
 ## 0.1.0 (not released yet)
 
-The first release, for Minecraft 1.21.1 on NeoForge 21.1 (built against 21.1.249, tested on
-21.1.236 as well). Nothing else is required; JEI, Jade and GuideME are used when they are there.
+The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and tested on
+21.1.236). Nothing else is required; JEI, Jade and GuideME are used when they are there.
 
 ### Generators
 
