@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -99,6 +100,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private final BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidsBeside =
             new BlockCapabilityCache[Direction.values().length];
     /** The faces whose other side takes or gives power a tick's worth a tick; not saved. */
+    @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
     private final PerTickDoors perTick = new PerTickDoors();
 
     public HatchBlockEntity(BlockPos pos, BlockState state) {

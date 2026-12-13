@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -57,5 +59,29 @@ final class Saves {
             throw new GameTestAssertException(name + " does not come back from a save as it was: " + keys
                     + " differ after a load");
         }
+    }
+
+    /**
+     * The block entity at {@code relative} as a chunk unload and load leave it: saved, taken out
+     * of the level, a fresh one loaded from the save and put back, its {@code onLoad} and ticker
+     * with it. The block stays; what the entity knew only while it stood is gone.
+     */
+    static BlockEntity reload(GameTestHelper helper, BlockPos relative) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(relative);
+        BlockEntity entity = level.getBlockEntity(at);
+        if (entity == null) {
+            throw new GameTestAssertException("the rig: no block entity to reload at " + relative);
+        }
+        HolderLookup.Provider registries = level.registryAccess();
+        CompoundTag saved = entity.saveWithFullMetadata(registries);
+        level.removeBlockEntity(at);
+        BlockEntity back = BlockEntity.loadStatic(at, level.getBlockState(at), saved, registries);
+        if (back == null) {
+            throw new GameTestAssertException(entity.getClass().getSimpleName() + " at " + relative
+                    + " does not load from its own save (the log has why)");
+        }
+        level.setBlockEntity(back);
+        return back;
     }
 }

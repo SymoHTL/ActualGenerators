@@ -95,12 +95,25 @@ public abstract class MachineBlockEntity extends BlockEntity {
     };
 
     private MachineTuning appliedTuning = MachineTuning.DEFAULT;
+    /**
+     * The redstone the machine last heard. Read when it is placed, when a neighbour changes and
+     * on its first tick after a load ({@link #powerUnread}): a save would be a lie about a lever
+     * moved while the chunk was away, and without the read a machine set to run with a signal
+     * stood still beside a lever that was on after every relog (2026-12-13).
+     */
+    @NotSaved("read from the world again on the first tick after a load")
     private boolean powered;
+    @NotSaved("true on every load, so the first tick reads the redstone again")
+    private boolean powerUnread = true;
     private boolean working;
+    @NotSaved("the auto-I/O clock: a load starts with a pass")
     private int autoIoCooldown;
+    @NotSaved("the auto-I/O clock: a load starts with a pass")
     private int ticksSinceAutoIo;
     /** Faces whose neighbour takes or gives power a tick's worth a tick: served every tick. */
+    @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
     private final PerTickDoors perTick = new PerTickDoors();
+    @NotSaved("the idle back-off: a load starts awake and looks for work at once")
     private int workCooldown;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
@@ -412,6 +425,10 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
         applyTuningIfChanged();
+        if (powerUnread) {
+            powerUnread = false;
+            powered = readPower();
+        }
 
         boolean allowed = redstoneMode.canRun(powered);
         boolean didWork = false;
@@ -942,6 +959,14 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     public void setPowered(boolean powered) {
         this.powered = powered;
+    }
+
+    /**
+     * Whether redstone reaches the block now, read from the world: what {@link #isPowered} holds
+     * between reads. A ticking block's neighbours are loaded, so the read never loads a chunk.
+     */
+    public boolean readPower() {
+        return level != null && level.hasNeighborSignal(worldPosition);
     }
 
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -41,12 +42,18 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     private static final int SECOND = 20;
 
     /** The charge as it was last looked at, so the bank can tell movement from its own leak. */
+    @NotSaved("-1 on a load starts the idle clock again: a bank counts idle time while loaded, and an unloaded one does not leak")
     private long seenEnergy = -1;
+    @NotSaved("the idle clock, started again by a load")
     private long idleSinceTick;
+    @NotSaved("the idle clock, started again by a load")
     private long nextLeakTick;
 
+    @NotSaved("the window's rate: the first sample after a load starts it again")
     private int netRate;
+    @NotSaved("the window's rate: a gap over ten seconds starts it again")
     private long lastSampleTick;
+    @NotSaved("the window's rate: a gap over ten seconds starts it again")
     private long lastSampleEnergy;
 
     public SurgeBankBlockEntity(BlockPos pos, BlockState state) {

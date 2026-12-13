@@ -226,16 +226,18 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
     }
 
     /**
-     * The look at a block that became another one behind a pad. A pad that lost its host comes
-     * off the way it does when the block is broken: the state goes first and {@link #onRemove}
-     * does what follows, or the whole block is destroyed when no pad is left on it, which runs
-     * the loot table and leaves the water it stood in.
+     * The look at a block that became another one behind a pad, and at the redstone after a load
+     * ({@link LinkPortBlockEntity#onLoad}). A pad that lost its host comes off the way it does
+     * when the block is broken: the state goes first and {@link #onRemove} does what follows, or
+     * the whole block is destroyed when no pad is left on it, which runs the loot table and
+     * leaves the water it stood in. A look at a host that is still the same block changes nothing.
      */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!(level.getBlockEntity(pos) instanceof LinkPortBlockEntity port)) {
             return;
         }
+        port.setPowered(port.readPower(level));
         BlockState without = state;
         for (Direction direction : Direction.values()) {
             PortFace face = hasFace(state, direction) ? port.face(direction) : null;

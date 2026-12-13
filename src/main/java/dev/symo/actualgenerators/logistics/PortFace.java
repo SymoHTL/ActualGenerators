@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.item.FilterItem;
@@ -117,7 +118,9 @@ public class PortFace {
      * worked out at (-1: not since the network's home, centre or reach changed). A pass asks it of
      * every pad once for every sender, and it changes only with those three or the config.
      */
+    @NotSaved("a cache of inReach(), worked out again at -1")
     private boolean inReachAnswer;
+    @NotSaved("a cache of inReach(): -1 works it out again")
     private int inReachWorkedOutAt = -1;
     /**
      * What each channel carries as far as this pad knows: what a player set before the pad was on
@@ -731,7 +734,9 @@ public class PortFace {
      * Neither is saved nor synced: it is where the player was looking, and after a restart the
      * window opens on the first link the pad takes part in, as it always did.
      */
+    @NotSaved("where the player was looking; see above")
     private int lastChannel = -1;
+    @NotSaved("where the player was looking; see above")
     private @Nullable TransferKind lastKind;
 
     public void rememberView(int channel, TransferKind kind) {

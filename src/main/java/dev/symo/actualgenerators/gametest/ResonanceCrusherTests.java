@@ -313,6 +313,32 @@ public final class ResonanceCrusherTests {
                 .thenSucceed();
     }
 
+    /**
+     * A crush keeps its progress through a chunk unload and load. The progress was saved and the
+     * recipe it was earned on was not, so the first tick after every load took it for another
+     * material's and started the operation again (found by {@code SavedFieldTests}, 2026-12-13):
+     * a long calibration under a player who walks away and back never finished.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void anOperationKeepsItsProgressThroughAReload(GameTestHelper helper) {
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> place(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 4), false))
+                .thenExecuteFor(60, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    before[0] = crusher(helper, MACHINE).progress();
+                    helper.assertTrue(before[0] > 10, "the rig: the cobble is well under way, " + before[0]);
+                    Saves.reload(helper, MACHINE);
+                })
+                .thenExecuteFor(2, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    int after = crusher(helper, MACHINE).progress();
+                    helper.assertTrue(after >= before[0], "a reload keeps the operation's progress: "
+                            + before[0] + " before, " + after + " two ticks after");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static ResonanceCrusherBlockEntity place(GameTestHelper helper, BlockPos pos) {

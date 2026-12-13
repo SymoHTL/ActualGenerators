@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
@@ -75,7 +76,9 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** FE made since the last millibucket of brine. */
     private long fee;
     /** The pockets under the plate, summed, as of the last tick, for the readouts. */
+    @NotSaved("read off the heat pockets by every tick of work")
     private long pocketRemaining;
+    @NotSaved("read off the heat pockets by every tick of work")
     private long pocketCapacity;
     /** The chunks the plate lies in, for the plate it was worked out for. */
     private List<ChunkPos> chunks = List.of();

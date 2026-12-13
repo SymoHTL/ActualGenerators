@@ -236,6 +236,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- Across a relog (2026-12-13, run on the server only): a Resonance Crusher partway through a
+  crush (its arrow part full), leave the world and load it again: the arrow is where it was
+  and the crush finishes. A machine set to run with a signal beside a lever that is on, and a
+  pad whose channel runs with a signal: after the relog both run with the lever untouched, and
+  a machine set to run without one stays stopped. A Tesla Array seeding on a signal, a lever
+  held on beside it: loading the world seeds no storm.
 - Four new item textures (2026-12-13, his picks off `art/mockups/candidates/tools.png`): the
   Machine Frame a steel cage seen at an angle with a dark back panel, the Wrench one open jaw
   with a red grip, the Linking Tool a nickel tool with a purple grip and a blue lens, the Filter

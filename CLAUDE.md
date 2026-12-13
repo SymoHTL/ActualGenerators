@@ -189,7 +189,10 @@ the hologram's block, its course's block taken, the other three refused) and
 `Saves.survivesASave` on every balance row with the machine fitted and working and
 `MachineFrameworkTests.everyBlockEntityOfOursComesBackFromASave` (every block entity of ours
 fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
-saved again the same), `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall` (every
+saved again the same), `SavedFieldTests` (every field of every block entity of ours, and of
+what it holds, set to another value and loaded the way a chunk loads it: it comes back or is
+marked `@NotSaved` with why; every block that hears redstone hears it again after a load),
+`MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall` (every
 block of ours, its output slots past a stack, asked for everything through every face and none:
 never more than the item's stack a call), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
 (every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
@@ -282,11 +285,6 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   capacitor bank; `CompatTests.OUTLIVES_ITS_CHUNK`, `nothingOutlivesItsBatch`): none; the
   crash it avoids is a race in the other mod and showed in one run of four
   (`knowledge/pack-compat-run.md`).
-- *A field that changes what a block does is saved*: half a gate. `Saves.survivesASave` and
-  `everyBlockEntityOfOursComesBackFromASave` compare what a save WRITES, so a field that is never
-  written is invisible to both (the Impact Dynamo's warm window, 2026-12-12). A walk over every
-  non-final field of every block entity of ours, against the `KEY_` constants its class reads,
-  would be the gate.
 - *The client keeps what it worked out while the thing it describes stands*: none. The
   hologram's shell cache keeps the entries of the previews still shown
   (`MultiblockPreviewRenderer`, `SHELLS.keySet().retainAll`), and the casing models bake each
@@ -325,6 +323,19 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (the Electric Blast Furnace's 1,575-steel lot, 2026-12-09) — gates `Saves.survivesASave` on
   every balance row, `everyBlockEntityOfOursComesBackFromASave`, `checkStacksAreSavedOneWay`.
   `knowledge/oversized-stacks-in-saves.md`.
+- **A field that changes what a block does comes back from a save, or says why not**: every
+  non-static field of every block entity of ours, and of what it holds, is written by the save
+  and read by the load, or carries `@NotSaved("why")` (`machine/NotSaved`: a clock or cache the
+  first tick sets again, a figure the load works out). What a block reads off the world is read
+  again after a load, never only on a neighbour change (`MachineBlockEntity.powerUnread`, the
+  pad's block tick from `onLoad`). A save compare sees only what a save writes: the crusher
+  started its crush again on every load, every machine and pad was deaf to a lever held on
+  through a load, the Tesla Array took that lever for a new edge and seeded, a siphon took a
+  whole spawner (2026-12-13) — gates `SavedFieldTests.
+  everyFieldOfABlockEntityComesBackFromASaveOrSaysWhyNot` (red for an unmarked field that comes
+  back on no block, and for a mark on one that comes back), `SavedFieldTests.
+  everyBlockThatHearsRedstoneHearsItAgainAfterALoad`, `ResonanceCrusherTests.
+  anOperationKeepsItsProgressThroughAReload`. `knowledge/saved-fields.md`.
 - **A block's fluid leaves on its item** (`ModDataComponents.FLUIDS`, written by
   `HatchBlockEntity.collectImplicitComponents` and `MachineBlock.getDrops` from
   `MachineBlockEntity.fluidsLeavingWithTheBlock`; placing the item fills the block again, and a

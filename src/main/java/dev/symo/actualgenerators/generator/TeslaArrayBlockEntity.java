@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -74,6 +75,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     private static final String KEY_NEXT_SEED = "NextSeed";
     private static final String KEY_SEED_MODE = "SeedMode";
     private static final String KEY_STORM = "StormUntil";
+    private static final String KEY_LAST_SIGNAL = "LastSignal";
 
     /** How the seeding fires without a click, if at all. */
     public enum SeedMode {
@@ -97,12 +99,18 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
     /** Coil blocks in rods whose cages can see the sky, as of the last look. */
+    @NotSaved("looked at again on the first tick after a load (nextSkyAt)")
     private int coilsWithSky;
     /** Game time the next seeding is allowed. */
     private long nextSeedAt;
     private SeedMode seedMode = SeedMode.OFF;
+    /**
+     * The signal on the last tick, for the edge that seeds with a signal. Saved: a lever held on
+     * through a reload read as a new edge and seeded again (2026-12-13).
+     */
     private boolean lastSignal;
     /** Game time the sky over the cages is next looked at. */
+    @NotSaved("a load looks at the sky at once")
     private long nextSkyAt;
     /** Game time this field's own seeded storm blows out. Rides the update tag: the client draws it. */
     private long stormUntil;
@@ -674,6 +682,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         tag.putLong(KEY_NEXT_SEED, nextSeedAt);
         tag.putLong(KEY_STORM, stormUntil);
         tag.putString(KEY_SEED_MODE, seedMode.name());
+        tag.putBoolean(KEY_LAST_SIGNAL, lastSignal);
     }
 
     @Override
@@ -681,6 +690,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super.loadAdditional(tag, registries);
         nextSeedAt = tag.getLong(KEY_NEXT_SEED);
         stormUntil = tag.getLong(KEY_STORM);
+        lastSignal = tag.getBoolean(KEY_LAST_SIGNAL);
         if (tag.contains(KEY_SEED_MODE)) {
             try {
                 seedMode = SeedMode.valueOf(tag.getString(KEY_SEED_MODE));

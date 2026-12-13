@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import com.mojang.authlib.GameProfile;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -62,10 +63,13 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     /** Bounds both the memory this holds and the work of sorting a scan's results. */
     private static final int MAX_REMEMBERED = 32;
 
+    @NotSaved("the larder: an empty one is found again by the first scan")
     private final List<BlockPos> food = new ArrayList<>();
     private int progress;
+    @NotSaved("a load scans at once")
     private long nextScanTick;
     /** Whether the last sweep found anything, which is what decides if the next one may be immediate. */
+    @NotSaved("says only whether the next scan may come at once, and a load scans at once")
     private boolean foundLast;
     /** Who placed it; its meals are asked for in that player's name. Null for one no player placed. */
     @Nullable
