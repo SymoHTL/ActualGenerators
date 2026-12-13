@@ -581,6 +581,9 @@ dependencies {
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-neoforge-api:${jei_version}"
     compileOnly "maven.modrinth:jade:${jade_version}"
+    // AE2's crafting-machine hook (compat/ae2): the AE2 of the pack's list, compiled against and
+    // never a dependency; the mod loads it only when AE2 is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
 
     if (!bare) {
         localRuntime "mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}"
@@ -594,7 +597,8 @@ dependencies {
         localRuntime "maven.modrinth:spark:${spark_version}"
     }
 
-    // The pack's mods: never compiled against, and on no classpath without -Pcompat or -Pbench.
+    // The pack's mods: at run time only, and on no classpath without -Pcompat or -Pbench (AE2's
+    // API is compiled against above).
     if (compat || bench) {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
     }

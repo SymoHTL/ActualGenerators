@@ -114,6 +114,7 @@ public final class CompatTests {
     static final String SWITCH = "actualgenerators.compat";
     private static final String PLATFORM = "platform";
     private static final String TOWER = "tower";
+    private static final String ARENA = "arena";
     private static final String FLUX_DATA = "sonar.fluxnetworks.common.connection.FluxNetworkData";
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -1651,11 +1652,10 @@ public final class CompatTests {
      * An ME pattern provider with a pad on one face, the pad's door open and nothing scheduled to
      * draw: what arrives at the other end, the provider pushed. {@code pushPattern} is the call a
      * crafting CPU makes when a job reaches this pattern, with the ingredients it took out of the
-     * network; the CPU and the job are AE2's own and are not built here. The provider first asks
-     * its neighbour, ingredient by ingredient and without doing it, whether it takes ANY; then it
-     * inserts for real, keeps what came back and offers that again on its own clock. A hundred
-     * cobblestone is one call with more than a stack in it, and the door takes all of it in that
-     * call (the row says so); what comes back from a door is the next test's.
+     * network; the CPU and the job are AE2's own and are not built here. The pad is a crafting
+     * machine to AE2 ({@code compat/ae2/PadCraftingMachine}), so the provider hands it the
+     * pattern whole and the door plans every part into one block before it moves any: a hundred
+     * cobblestone and three iron arrive in the call itself, and the provider keeps nothing.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
     public static void anAe2PatternProviderPushesAPatternThroughAPadsDoor(GameTestHelper helper) {
@@ -1673,10 +1673,8 @@ public final class CompatTests {
                     pushedAt[0] = helper.getTick();
                     atOnce[0] = LinkPortTests.count(helper, APART, Items.COBBLESTONE);
                     atOnce[1] = LinkPortTests.count(helper, APART, Items.IRON_INGOT);
-                    helper.assertValueEqual(atOnce[0] + stillInTheProvider(provider[0], Items.COBBLESTONE), 100,
-                            "every cobblestone is in the barrel or still in the provider");
-                    helper.assertValueEqual(atOnce[1] + stillInTheProvider(provider[0], Items.IRON_INGOT), 3,
-                            "and every iron ingot");
+                    helper.assertValueEqual(atOnce[0], 100, "every cobblestone arrives with the push");
+                    helper.assertValueEqual(atOnce[1], 3, "and every iron ingot");
                 })
                 .thenWaitUntil(() -> {
                     helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
@@ -1697,11 +1695,13 @@ public final class CompatTests {
     }
 
     /**
-     * The other end has room for one stack and no more. The provider keeps the rest, stays busy,
-     * and nothing is lost or spilled meanwhile; when a slot comes free the rest goes by itself.
+     * The other end has room for one stack and the pattern is a hundred: the pad refuses the
+     * pattern whole, so nothing moves, the provider keeps nothing and stays free, and the crafting
+     * CPU still holds the ingredients and asks again later. Once a second slot is free the same
+     * pattern goes, all of it in the call.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
-    public static void anAe2PatternProviderKeepsWhatAFullReceiverRefusesAndSendsItLater(GameTestHelper helper) {
+    public static void anAe2PatternProviderWaitsUntilTheWholePatternFitsAndThenSendsIt(GameTestHelper helper) {
         Object[] provider = new Object[1];
         helper.startSequence()
                 .thenExecute(() -> {
@@ -1716,26 +1716,26 @@ public final class CompatTests {
                 .thenIdle(80)
                 .thenExecute(() -> {
                     provider[0] = providerAt(helper, SOURCE);
-                    helper.assertTrue(pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100)),
-                            "the provider pushes its pattern into the pad: " + stateOf(provider[0]));
-                })
-                .thenIdle(100)
-                .thenExecute(() -> {
+                    boolean pushed = pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100));
                     int there = LinkPortTests.count(helper, APART, Items.COBBLESTONE);
                     int kept = stillInTheProvider(provider[0], Items.COBBLESTONE);
                     LOGGER.info("[compat] an ae2:pattern_provider pushing 100 cobblestone at a receiver with one slot free: "
-                            + "{} arrived, {} kept in the provider, busy {}", there, kept, busy(provider[0]));
-                    helper.assertValueEqual(there, 64, "one stack fits the one free slot");
-                    helper.assertValueEqual(kept, 36, "the provider keeps the rest");
-                    helper.assertTrue(busy(provider[0]), "and stays busy with it: " + stateOf(provider[0]));
+                            + "taken {}, {} arrived, {} kept in the provider, busy {}", pushed, there, kept, busy(provider[0]));
+                    helper.assertFalse(pushed, "the pad refuses a pattern the receiver cannot take whole: " + stateOf(provider[0]));
+                    helper.assertValueEqual(there, 0, "none of it arrives");
+                    helper.assertValueEqual(kept, 0, "the provider keeps none of it");
+                    helper.assertTrue(!busy(provider[0]), "and stays free: " + stateOf(provider[0]));
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
                     if (helper.getBlockEntity(APART) instanceof Container barrel) {
                         barrel.setItem(5, ItemStack.EMPTY);
                     }
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
-                        "the rest arrives once a slot is free"))
+                .thenIdle(1)
                 .thenExecute(() -> {
+                    helper.assertTrue(pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100)),
+                            "with a second slot free the pad takes the pattern: " + stateOf(provider[0]));
+                    helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
+                            "all of it arrives with the push");
                     helper.assertTrue(!busy(provider[0]), "the provider is free again: " + stateOf(provider[0]));
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "and still none on the floor");
                 })
@@ -1836,6 +1836,214 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ a pattern goes whole to one machine
+
+    /**
+     * The four Metallurgic Infusers of the rig below, one block over the floor: the infusion slot's
+     * face is the bottom as Mekanism ships it, so the pad under each stands in the floor.
+     */
+    private static final List<BlockPos> INFUSERS = List.of(new BlockPos(4, 2, 3), new BlockPos(7, 2, 3),
+            new BlockPos(4, 2, 7), new BlockPos(7, 2, 7));
+    /** The faces of an infuser a pad goes on: all six. */
+    private static final List<Direction> PADDED = List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST,
+            Direction.EAST, Direction.UP, Direction.DOWN);
+    /** The provider's second door, on its top, for the infusing network. */
+    private static final BlockPos ABOVE_THE_PROVIDER = SOURCE.above();
+
+    /**
+     * Symo's own setup ({@code design/pads-and-ae2-patterns.md}), with four Metallurgic Infusers
+     * for his twenty: an AE2 crafting network around a pattern provider that holds a processing
+     * pattern of a copper ingot and a redstone for one Infused Alloy (Mekanism's recipe; iron and
+     * redstone make nothing), blocking on, and two pads on
+     * the provider, each on a network of its own. The I/O network's door sends on the first
+     * channel and takes in on the second; the infusing network's door sends on the first. Every
+     * infuser has its I/O pad on the face that takes the copper (in on the first channel, out on the
+     * second), its infusing pad on the face that takes the redstone and coal (not the energy
+     * face, which takes redstone too), and a pad sending on the second channel on each other
+     * face, so the alloy goes back from whichever face
+     * gives it. Four alloys are asked for as a terminal asks. Each infuser gets one pattern, copper
+     * and redstone together, none ever holds two coppers, the job finishes, and nothing is left in
+     * the provider, the infusers or on the floor. Before the change the provider found no face
+     * that takes both and the job waited for good.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA, timeoutTicks = 3000)
+    public static void anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach(GameTestHelper helper) {
+        Item alloy = item("mekanism:alloy_infused");
+        Object[] job = new Object[1];
+        long[] submittedAt = new long[1];
+        Set<BlockPos> fedCopper = new java.util.HashSet<>();
+        int[] mostCopperAtOnce = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aCraftingNetworkAroundAProvider(helper);
+                    for (BlockPos infuser : INFUSERS) {
+                        place(helper, infuser, "mekanism:metallurgic_infuser", Direction.SOUTH);
+                    }
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    powerTheInfusers(helper);
+                    LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
+                    LinkPortTests.pad(helper, ABOVE_THE_PROVIDER, Direction.DOWN);
+                    PortFace ioDoor = face(helper, SOURCE_PORT);
+                    PortFace infusingDoor = LinkPortTests.face(helper, ABOVE_THE_PROVIDER, Direction.DOWN);
+                    List<PortFace> ioPads = new ArrayList<>();
+                    List<PortFace> infusingPads = new ArrayList<>();
+                    List<PortFace> outPads = new ArrayList<>();
+                    for (BlockPos infuser : INFUSERS) {
+                        Direction copperFace = faceThatTakes(helper, infuser, List.of(Items.COPPER_INGOT), Items.REDSTONE);
+                        // The energy slot's face takes redstone too (Mekanism burns it for power) and holds it
+                        // while the buffer is full; the infusing face is the one that also takes coal, and it is
+                        // the bottom.
+                        Direction redstoneFace = faceThatTakes(helper, infuser, List.of(Items.REDSTONE, Items.COAL), Items.COPPER_INGOT);
+                        for (Direction side : PADDED) {
+                            PortFace pad = padOn(helper, infuser, side);
+                            (side == copperFace ? ioPads : side == redstoneFace ? infusingPads : outPads).add(pad);
+                        }
+                    }
+                    List<PortFace> io = new ArrayList<>(List.of(ioDoor));
+                    io.addAll(ioPads);
+                    io.addAll(outPads);
+                    LinkPortTests.linkAll(helper, io.toArray(PortFace[]::new));
+                    LinkPortTests.carry(helper, ITEMS, TransferKind.ITEM);
+                    LinkPortTests.carry(helper, BACK, TransferKind.ITEM);
+                    LinkNetworkManager manager = LinkPortTests.manager(helper);
+                    UUID infusing = manager.join(infusingDoor, null);
+                    for (PortFace pad : infusingPads) {
+                        manager.join(pad, infusing);
+                        pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                    }
+                    manager.setChannelKind(infusing, ITEMS, TransferKind.ITEM, true);
+                    manager.joinInjector(LinkPortTests.injectorAt(helper, SECOND_INJECTOR), infusing);
+                    for (PortFace door : List.of(ioDoor, infusingDoor)) {
+                        door.link(ITEMS, TransferKind.ITEM).setRole(false, false);
+                        door.link(ITEMS, TransferKind.ITEM).setPush(true);
+                    }
+                    ioDoor.link(BACK, TransferKind.ITEM).setRole(true, false);
+                    for (PortFace pad : ioPads) {
+                        pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                        pad.link(BACK, TransferKind.ITEM).setRole(false, true);
+                    }
+                    for (PortFace pad : outPads) {
+                        pad.link(BACK, TransferKind.ITEM).setRole(false, true);
+                    }
+                    Object provider = providerAt(helper, SOURCE);
+                    putAPattern(helper, provider, List.of(new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.REDSTONE)),
+                            List.of(new ItemStack(alloy)));
+                    call(AE2_CONFIG, call(AE2_PROVIDER_LOGIC, provider, "getConfigManager"), "putSetting",
+                            ae2Field(AE2_SETTINGS, "BLOCKING_MODE"), ae2Enum(AE2_YES_NO, "YES"));
+                    helper.assertTrue((Boolean) call(AE2_PROVIDER_LOGIC, provider, "isBlocking"), "the rig: the provider blocks");
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    Object grid = gridAt(helper);
+                    helper.assertValueEqual(intoTheNetwork(grid, Items.COPPER_INGOT, 4), 4L, "the rig: the drive's cell takes the copper");
+                    helper.assertValueEqual(intoTheNetwork(grid, Items.REDSTONE, 4), 4L, "and the redstone");
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Object crafting = call(AE2_GRID, gridAt(helper), "getCraftingService");
+                    helper.assertTrue((Boolean) call(AE2_CRAFTING, crafting, "isCraftable", key(alloy)),
+                            "the rig: the network knows the provider's pattern: " + stateOf(providerAt(helper, SOURCE)));
+                    job[0] = call(AE2_CRAFTING, crafting, "beginCraftingCalculation", helper.getLevel(),
+                            aTerminalsRequest(helper), key(alloy), 4L, ae2Enum(AE2_STRATEGY, "REPORT_MISSING_ITEMS"));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(((Future<?>) job[0]).isDone(), "the rig: AE2 works the job out"))
+                .thenExecute(() -> {
+                    Object plan = resultOf((Future<?>) job[0]);
+                    Object missing = call(AE2_PLAN, plan, "missingItems");
+                    helper.assertTrue((Boolean) call(AE2_COUNTER, missing, "isEmpty"), "the rig: the plan misses " + listed(missing));
+                    Object submitted = call(AE2_CRAFTING, call(AE2_GRID, gridAt(helper), "getCraftingService"), "submitJob",
+                            plan, null, null, true, nobody());
+                    helper.assertTrue((Boolean) call(AE2_SUBMITTED, submitted, "successful"), "the rig: the job is refused: "
+                            + call(AE2_SUBMITTED, submitted, "errorCode") + " " + call(AE2_SUBMITTED, submitted, "errorDetail"));
+                    helper.assertTrue(aCpuIsBusy(helper), "the rig: no crafting CPU took the job");
+                    submittedAt[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> {
+                    powerTheInfusers(helper);
+                    StringBuilder held = new StringBuilder();
+                    for (BlockPos infuser : INFUSERS) {
+                        int copper = heldBy(helper, infuser, Items.COPPER_INGOT);
+                        if (copper > 0) {
+                            fedCopper.add(infuser);
+                        }
+                        mostCopperAtOnce[0] = Math.max(mostCopperAtOnce[0], copper);
+                        held.append(' ').append(copper).append('/').append(heldBy(helper, infuser, Items.REDSTONE))
+                                .append('/').append(heldBy(helper, infuser, alloy));
+                    }
+                    helper.assertTrue(!aCpuIsBusy(helper), "the crafting job finishes: " + inTheNetwork(gridAt(helper), alloy)
+                            + " alloy in the network, copper/redstone/alloy in the infusers" + held + ", the provider "
+                            + stateOf(providerAt(helper, SOURCE)));
+                })
+                .thenExecute(() -> {
+                    Object grid = gridAt(helper);
+                    long made = inTheNetwork(grid, alloy);
+                    LOGGER.info("[compat] an ae2 job of four alloys over four metallurgic infusers with two pads each: done {} ticks "
+                                    + "after it was submitted, {} alloy in the network, {} infusers fed, at most {} copper in one at once",
+                            helper.getTick() - submittedAt[0], made, fedCopper.size(), mostCopperAtOnce[0]);
+                    helper.assertValueEqual(made, 4L, "the job's four alloys are in the network");
+                    helper.assertValueEqual(inTheNetwork(grid, Items.COPPER_INGOT) + inTheNetwork(grid, Items.REDSTONE), 0L,
+                            "every copper and redstone was spent");
+                    helper.assertValueEqual(fedCopper.size(), INFUSERS.size(), "each infuser got a pattern");
+                    helper.assertValueEqual(mostCopperAtOnce[0], 1, "and none ever held a second while blocking");
+                    Object provider = providerAt(helper, SOURCE);
+                    helper.assertValueEqual(stillInTheProvider(provider, Items.COPPER_INGOT) + stillInTheProvider(provider, Items.REDSTONE)
+                            + stillInTheProvider(provider, alloy), 0, "nothing is left in the provider");
+                    for (BlockPos infuser : INFUSERS) {
+                        helper.assertValueEqual(heldBy(helper, infuser, Items.COPPER_INGOT) + heldBy(helper, infuser, Items.REDSTONE)
+                                + heldBy(helper, infuser, alloy), 0, "nothing is left in the infuser at " + infuser);
+                    }
+                    helper.assertValueEqual(onTheFloor(helper, Items.COPPER_INGOT) + onTheFloor(helper, Items.REDSTONE)
+                            + onTheFloor(helper, alloy), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /** Tops up each infuser's buffer from below, as a creative cell under it would. */
+    private static void powerTheInfusers(GameTestHelper helper) {
+        for (BlockPos infuser : INFUSERS) {
+            IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                    helper.absolutePos(infuser), Direction.DOWN);
+            helper.assertTrue(power != null && power.canReceive(), "the rig: the infuser at " + infuser + " takes power from below");
+            for (int call = 0; call < 20 && power.getEnergyStored() < power.getMaxEnergyStored(); call++) {
+                if (power.receiveEnergy(1_000_000, false) <= 0) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /** The first padded face of a Mekanism machine that takes every one of these items and not that one, as it ships. */
+    private static Direction faceThatTakes(GameTestHelper helper, BlockPos machine, List<Item> wanted, Item not) {
+        StringBuilder seen = new StringBuilder();
+        for (Direction side : PADDED) {
+            IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), side);
+            boolean takesWanted = items != null;
+            for (Item item : wanted) {
+                takesWanted &= items != null && ItemHandlerHelper.insertItem(items, new ItemStack(item), true).isEmpty();
+            }
+            boolean takesNot = items != null && ItemHandlerHelper.insertItem(items, new ItemStack(not), true).isEmpty();
+            seen.append(' ').append(side.getName()).append(takesWanted ? "+" : "-").append(takesNot ? "+" : "-");
+            if (takesWanted && !takesNot) {
+                return side;
+            }
+        }
+        throw new GameTestAssertException("the rig: no face of " + machine + " takes " + wanted + " and not " + not + ":" + seen);
+    }
+
+    /** What a machine of another mod holds of an item, every slot, as it shows them to nobody in particular. */
+    private static int heldBy(GameTestHelper helper, BlockPos pos, Item item) {
+        IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), null);
+        int found = 0;
+        for (int slot = 0; items != null && slot < items.getSlots(); slot++) {
+            if (items.getStackInSlot(slot).is(item)) {
+                found += items.getStackInSlot(slot).getCount();
+            }
+        }
+        return found;
+    }
+
     /**
      * Around the provider at {@code SOURCE}, as a player lays a first autocrafting network: a
      * creative energy cell behind it, a drive with a 1k item cell on one side of the cell and a
@@ -1933,6 +2141,14 @@ public final class CompatTests {
 
     private static Object nobody() {
         return call(AE2_ACTION_SOURCE, null, "empty");
+    }
+
+    private static Object ae2Field(String type, String name) {
+        try {
+            return foreign(type).getField(name).get(null);
+        } catch (ReflectiveOperationException thrown) {
+            throw new GameTestAssertException("no " + type + "." + name + ": another version of the mod?");
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -2618,6 +2834,9 @@ public final class CompatTests {
     private static final String AE2_ACTION_SOURCE = "appeng.api.networking.security.IActionSource";
     private static final String AE2_ACTIONABLE = "appeng.api.config.Actionable";
     private static final String AE2_ACTION_HOST = "appeng.api.networking.security.IActionHost";
+    private static final String AE2_CONFIG = "appeng.api.util.IConfigManager";
+    private static final String AE2_SETTINGS = "appeng.api.config.Settings";
+    private static final String AE2_YES_NO = "appeng.api.config.YesNo";
 
     /**
      * A pattern provider at {@code SOURCE} on a network of its own (a creative energy cell behind

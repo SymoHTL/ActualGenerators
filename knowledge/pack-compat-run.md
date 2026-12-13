@@ -143,9 +143,11 @@ buttons have their ids to themselves").
   first run; with the click taken out, red with the same message, 0 of 192, and restored.
 - An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
   with ae2 pattern provider pushing into it?"). One `pushPattern` of 100 cobblestone and 3
-  iron ingot arrives whole at the receiver behind the network. With one free slot in the
-  receiver 64 arrive, 36 stay in the provider's own send list, the provider stays busy,
-  nothing lies on the floor, and the rest follows when a slot is freed. The provider is driven
+  iron ingot arrives whole at the receiver behind the network, all of it in the call. With one
+  free slot in the receiver (since 2026-12-13, the whole-pattern push) the pad refuses the
+  pattern: nothing moves, the provider keeps nothing and stays free, and with a second slot free
+  the same pattern goes whole (before, 64 arrived and 36 waited in the provider's own send
+  list). The provider is driven
   by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
   `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
   pattern into the pad".
@@ -164,6 +166,18 @@ buttons have their ids to themselves").
   whose `ICraftingSimulationRequester.getGridNode` is null builds no crafting tree at all and
   reports the whole order missing (the rig gives it the provider's node, a terminal gives its
   own); and a job with no requester has no link, so it is done when no CPU is busy.
+- His twenty Metallurgic Infusers as four (2026-12-13,
+  `anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`, his question in
+  `design/pads-and-ae2-patterns.md`): a provider with blocking on and two pads, one on its south
+  face on an I/O network and one on its top on an infusing network; every infuser has a pad on
+  the face that takes copper and not redstone (I/O, also sending the alloy back), one on the
+  infusion face (infusing) and output pads on the rest, all six faces (the infusion face is the
+  bottom as Mekanism ships it, so the infusers stand one block over the floor); a pattern of one
+  copper ingot and one redstone for an infused alloy (Mekanism 10.7's recipe; the rig asked for
+  iron first, which the input slot takes for other recipes and which makes nothing with
+  redstone), a job for four. Red before the change with "0 alloy in the network" (no face took
+  the whole pattern, so AE2 never pushed); green after, every infuser fed one pattern and never
+  more than one copper at once.
 - Infinity Legacy II's others (2026-12-12): an Immersive crate and a Modern Industrialization
   configurable chest take a send and give it back; MI's bronze barrel (2,048 a slot) and
   quantum barrel (one slot of `Integer.MAX_VALUE`) give and take a whole send every send; MI's
@@ -350,6 +364,14 @@ Each of these was a red or crashed run:
   runs; so the swap's claim check is tested through the events (`HatchTierTests`), not under
   FTB. The config card's paste never reaches FTB at all: it is a payload
   (`ApplyPadConfigPayload`), so `ConfigCardItem.mayTouch` is the only check it meets.
+- **The right face, not the first that fits.** A Mekanism machine's energy slot takes redstone
+  (Mekanism burns it for power) and keeps it while the buffer is full, so "the face that takes
+  redstone and not the metal" can be the energy face: the infuser rig fed every infuser its
+  pattern there and none made an alloy (2026-12-13, "iron/redstone/alloy in the infusers 1/1/0"
+  four times). The infusing face is the one that also takes coal (`CompatTests.faceThatTakes`),
+  and on an infuser that is the bottom. And read the other mod's recipe before the pattern: the
+  same rig then asked for iron + redstone, which Mekanism 10.7 does not make into anything (its
+  infused alloy is copper), and the redstone was turned into infusion and sat there.
 
 `powah:reactor_starter` was in the table once and could not be placed by one click; it was
 taken out, the cause not looked into.

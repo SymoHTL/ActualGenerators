@@ -40,6 +40,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime` in `build.gradle`, versions in
   `gradle.properties`. Never a hard dependency: those classes are loaded by the other mod's own
   plugin scan, so an absent mod means an unloaded class. JEI and Jade are in; EMI planned.
+  AE2 is the one we load ourselves: `compat/ae2/Ae2Compat` registers the pads as AE2 crafting
+  machines (the whole-pattern push, `knowledge/logic-ports.md`) from the mod's constructor
+  behind `ModList.get().isLoaded("ae2")`, so no class that names AE2 loads without it; AE2's jar
+  is `compileOnly` (the pack's version, read out of `compat_mods`), never shipped.
   Checked by `./gradlew runGameTestServer -Pbare`: the run with JEI, Jade, GuideME and spark
   left off, every gametest on a server that has our jar alone (a CI step since 2026-12-08;
   seen red with a `new ActualGeneratorsJadePlugin()` in the mod's constructor).

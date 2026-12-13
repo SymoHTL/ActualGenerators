@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -217,6 +219,8 @@ public class PortFace {
     private @Nullable PortPassthrough passthrough;
     /** A push that lands on another port and would come straight back stops here instead. */
     private static int pushing;
+    /** The machine the last whole pattern through this pad went to, where a turning spread goes on from; never saved. */
+    @Nullable GlobalPos lastServed;
 
     public PortFace(LinkPortBlockEntity host, Direction direction) {
         this.host = host;
@@ -426,7 +430,7 @@ public class PortFace {
      * behind the pad would be pulled from as well as pushing. What a push skips is the clock, the
      * Amount, the keep-behind and the fee.
      */
-    private boolean pushesOn(PortChannel link) {
+    boolean pushesOn(PortChannel link) {
         return link.pushEnabled() && link.canRun();
     }
 
@@ -463,6 +467,48 @@ public class PortFace {
             pushing--;
         }
         return remaining;
+    }
+
+    /**
+     * A pattern pushed into this pad whole ({@link WholePush}): every part to one machine that the
+     * receivers reach, or nothing at all. {@code pusherSides} are the faces of the block behind
+     * this pad that push the same patterns, and a linked pad in reach on any of them is a door of
+     * the same push; {@code busy}, when the pusher blocks, says what a machine is still busy with.
+     *
+     * @return whether the whole pattern went
+     */
+    public boolean pushWhole(List<ItemStack> items, List<FluidStack> fluids, Set<Direction> pusherSides,
+                             @Nullable WholePush.Busy busy) {
+        LinkNetworkManager manager = manager();
+        if (manager == null || pushing > 0 || !inReach() || items.isEmpty() && fluids.isEmpty()) {
+            return false;
+        }
+        pushing++;
+        try {
+            return WholePush.push(manager, doorsBeside(pusherSides), items, fluids, busy);
+        } finally {
+            pushing--;
+        }
+    }
+
+    /** This pad, and every linked pad in reach on another of the pusher's faces that push. */
+    private List<PortFace> doorsBeside(Set<Direction> pusherSides) {
+        List<PortFace> doors = new ArrayList<>(List.of(this));
+        Level level = level();
+        BlockPos pusher = targetPos();
+        for (Direction side : Direction.values()) {
+            BlockPos at = pusher.relative(side);
+            if (level == null || side == direction.getOpposite() || !pusherSides.contains(side) || !level.isLoaded(at)) {
+                continue;
+            }
+            if (level.getBlockEntity(at) instanceof LinkPortBlockEntity port) {
+                PortFace door = port.face(side.getOpposite());
+                if (door != null && door.isLinked() && door.inReach()) {
+                    doors.add(door);
+                }
+            }
+        }
+        return doors;
     }
 
     /** @return how much of the pushed fluid went somewhere, in millibuckets */

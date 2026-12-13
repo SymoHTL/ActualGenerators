@@ -249,6 +249,23 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       (`receiversFor(..., simulate)`, `PortChannel.peekRoundRobinCursor`): NeoForge's hopper
       simulates before it moves, and a cursor that advanced for both put every hopper item on
       the same receiver ("round robin doesn't work for PU").
+    - **A pattern pushed into a pad goes whole to one machine or not at all**
+      (`logistics/WholePush`, `PortFace.pushWhole`, AE2's crafting-machine hook in
+      `compat/ae2/PadCraftingMachine`; Symo's pick of 2026-12-13, `design/pads-and-ae2-patterns.md`).
+      AE2's own path asked each face alone whether it takes every ingredient, so an infuser with
+      a pad for the iron and one for the redstone never got a pattern, and one pad reaching both
+      split the parts over two machines. Now the pad AE2 asks and every pad on the provider's
+      other target faces are ONE door: each part's candidates are the routes (door, pushing
+      channel, receiver) whose filters and Keep allow the whole part, keyed by the block behind
+      the receiver (a hatch counts as its controller); a plan places every part in one machine,
+      packing two parts that go through one face slot by slot (a furnace's top took raw iron
+      and coal each alone, not both), a fluid part a tank of its own; then it moves. Blocking is
+      AE2's switch read per machine (busy while a face the doors reach holds anything a pattern
+      of that provider takes). Which machine first: the first pushing door's spread, Round Robin
+      and Even Split going on after `PortFace.lastServed` (never saved). A store that promised
+      and took less gives the rest back to the provider, then the floor at the door. Gates
+      `PatternPushTests` (every run) and, among AE2 and Mekanism, `CompatTests.
+      anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
     - **Nothing about the network is computed twice while nothing changes.** A network keeps
       its loaded pads and injectors (`Network.loaded`, `loadedInjectors`), its senders per
       channel and kind (`Network.senders`) and, on every sending link, that link's sorted

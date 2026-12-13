@@ -234,6 +234,15 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- AE2 and Metallurgic Infusers (2026-12-13, run on the server only, his question in
+  `design/pads-and-ae2-patterns.md`): a pattern provider with blocking on, one pad on a side
+  (I/O network) and one on its top (infusing network); three or more infusers, each with a pad
+  on the face that takes the copper (I/O, IN, and sending the alloy back) and one on the
+  infusion face (infusing, IN; the bottom as Mekanism ships it, not the energy face, which
+  takes redstone too and burns it); a processing pattern of copper ingot + redstone for infused
+  alloy, a job for several. Every infuser gets one whole pattern (copper and redstone in the
+  same machine), never two at once while blocking is on; the alloys come back and the job finishes.
+  The provider's terminal lists the pads as Logic Ports under the network's name.
 - Flux Networks and LaserIO (2026-12-13, read on the server only): a generator of ours with its
   front at a Flux Plug, a Flux Point beside a machine of ours: Flux's window shows the
   generator's whole output going in, and the machine fills at its face rate (a Surge Bank
@@ -568,7 +577,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - Try to place a pad against water, tall grass or a snow layer: it does not place.
   - An AE2 pattern provider facing a pad whose channel has PU on, a processing pattern in it,
     and a craft requested: the ingredients arrive in the machine at the other end of the
-    network; when that machine is full the rest waits in the provider and follows.
+    network, all at once; when that machine cannot take the whole pattern nothing moves and
+    the job waits in the network until it can (since 2026-12-13).
     The whole job (2026-12-13, run on the server only): a processing pattern of one raw iron
     for two iron dust, the provider's pad pushing on one channel to a pad on a Resonance
     Crusher's top and taking in on a second from a pad under it; ask a terminal for four

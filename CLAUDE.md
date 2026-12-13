@@ -162,6 +162,8 @@ fluid behind another tank, a pusher is promised only what the block then takes, 
 takes none of an item is asked about it once a send, a store keeps one part-filled stack per
 item whether it is sent to or pushed into, a send worth less than one FE of toll pays one,
 a block that offers another store after a block update is asked again),
+`PatternPushTests` (a pattern pushed into a pad goes whole to one machine or nowhere, over two
+networks, blocking per machine, two parts packed slot by slot, the spread's turn kept),
 `PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
 pad and a network come back from a save as they were; a pad whose chunk went and came back
 sends again; running water never takes a pad; a host swapped for a block with nothing behind
@@ -684,6 +686,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     store by a state change and never invalidates, and a pad there before the dank kept the empty
     store for good — gate `aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`.
     `knowledge/pads-and-foreign-inventories.md`, `knowledge/pack-compat-run.md`.
+  - **A pattern pushed into a pad goes whole to ONE machine or is refused** (`logistics/
+    WholePush`, `PortFace.pushWhole`, reached through AE2's crafting-machine hook,
+    `compat/ae2/PadCraftingMachine`): the pads on every face the provider pushes out of are one
+    door, every part is planned into one block behind their receivers (a hatch counts as its
+    controller) before anything moves, and AE2's blocking switch counts per machine. AE2's own
+    path asked each face alone for every ingredient, so an infuser fed by one pad for iron and one
+    for redstone never got a pattern (Symo's pick of 2026-12-13, `design/pads-and-ae2-patterns.md`)
+    — gates `PatternPushTests` and, among AE2 and Mekanism (`-Pcompat`), `CompatTests.
+    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression
@@ -719,7 +730,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   repo is public → Actions free/unlimited.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime`, never a hard dependency
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
-  a server without them, a CI step. GuideME is data only, and every item is named on a page (gate
+  a server without them, a CI step. AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
+  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data only, and every item is named on a page (gate
   `checkTheGuideNamesEveryItem`); Jade gets
   the capability and a provider only for what it cannot know; a readout Jade and a menu both want
   lives on the block entity; Jade shows the same bars the window does.
