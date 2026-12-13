@@ -186,3 +186,15 @@ Columns: 5
  40 104  58	PCB 3
  70 142  84	PCB 4
 120 186 120	PCB 5
+# --- Red: the magnet's north pole and the wrench's grip ---
+ 96  18  18	Red 1
+150  30  30	Red 2
+200  48  44	Red 3
+232  88  80	Red 4
+248 150 140	Red 5
+# --- Blue: the magnet's south pole ---
+ 18  34  96	Blue 1
+ 30  58 150	Blue 2
+ 48  92 200	Blue 3
+ 88 136 232	Blue 4
+150 190 248	Blue 5
