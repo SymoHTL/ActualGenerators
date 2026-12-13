@@ -40,8 +40,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      stack already in it never told the block, so after a reload the block had the items
      back; and a shift-click topped up slots that refuse the item, result slots among them
      (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
-   - NOT RUN against the pads: Flux Networks, LaserIO and Just Dire Things in a rig (table
-     rows only), Super Factory Manager, Integrated Tunnels and XNet as movers, RFTools modular
+   - NOT RUN against the pads: LaserIO and Just Dire Things in a rig (table rows only; Flux
+     Networks has had one since 2026-12-13, a Surge Bank into a plug and a point into a bank at
+     the bank's full 20,000 FE/t), Super Factory Manager, Integrated Tunnels and XNet as movers, RFTools modular
      storage (it needs a module put in through its window), Storage Drawers, Industrial
      Foregoing's machines; Almost Unified (read from the pack's config, not run); a whole AE2
      crafting job (CPU and request) through a provider on a pad; other mods' pipes and cables on our
@@ -234,6 +235,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 
 ## In game, not yet seen
 
+- Flux Networks (2026-12-13, read on the server only): a generator of ours with its front at a
+  Flux Plug, a Flux Point beside a machine of ours: Flux's window shows the generator's whole
+  output going in, and the machine fills at its face rate (a Surge Bank 20,000 FE/t).
 - After F3+T, and after switching a resource pack, with a hologram shown (2026-12-13): the
   ghosts are the blocks' own textures again, not stretched or wrong pieces of the atlas. Quit to
   the title screen with a hologram and a Tesla storm on screen and join again: both draw as

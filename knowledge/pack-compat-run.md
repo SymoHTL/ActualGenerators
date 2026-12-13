@@ -87,6 +87,17 @@ buttons have their ids to themselves").
   3,200. With the fix broken (`PerTickDoors.after` never adding a door) the bank's test was red
   at 320 FE/t with its own message, beside the four `PerTickStoreTests` readings of the time at
   10 %.
+- Flux Networks (2026-12-13, `aSurgeBankFeedsAFluxNetworkAndAFluxPointFillsABank`): a Surge Bank
+  fed by a creative cell pushes into a Flux Plug, and a Flux Point on the same network fills a
+  second Surge Bank through its back; the networks are made with `FluxNetworkData.createNetwork`
+  and the devices joined with `TileFluxDevice.connect`, the calls Flux's own window makes. 20,000
+  FE/t arrive, a bank's face rate, the same as a second line fed by the creative cell alone. A
+  plug takes a whole pass into its buffer (800,000 FE a tick as the pack ships it), so this is
+  not a per-tick door. Green on its first run; a pass cut to one tick's worth did not turn it red
+  (the bank's buffer then fills and the tight-buffer hurry brings every pass forward), and a
+  bank that takes half its face rate a call did, with "fills at 10000 FE/t, where a bank's face
+  moves 20000 FE/t" (both lines fell to 10,000, so the test reads the face rate as well as the
+  plain line).
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost. And out of AE2
   (`anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`): a player opens the interface with an
@@ -174,8 +185,9 @@ is the first thing to read when a compat test turns red. What the rows said that
   controller: the lang and the models ship, the blocks do not. Five of its machines are in the
   table instead (items, one or two tanks and a 10,000 FE buffer on every face); no rig of them.
 - Flux Networks' plug and point show 0 of 800,000 FE on every face with no network; its
-  storage and controller show nothing. No rig: a plug moves nothing until it is on a network
-  made in Flux's own window.
+  storage and controller show nothing: a plug moves nothing until it is on a network. The rig
+  (`aSurgeBankFeedsAFluxNetworkAndAFluxPointFillsABank`, above) makes one through
+  `FluxNetworkData.createNetwork`, which Flux's own window calls.
 - Dank Storage's dock shows 0 slots until a dank is in it, and a dank that was never opened
   has no frequency and so no store: the rig opens it once (a right-click in the air), then
   docks it with a plain click.
@@ -394,7 +406,7 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
-  2026-12-12 evening. Table rows only, no rig: Flux Networks, LaserIO, Just Dire Things, Super
+  2026-12-12 evening. Table rows only, no rig: LaserIO, Just Dire Things, Super
   Factory Manager, Integrated Tunnels, XNet, Oritech's small storage and machines, and RFTools
   Storage (its modular storage holds nothing until a module goes in through its window).
 - Almost Unified is not in the run: what it does in the pack is read from its config and its
