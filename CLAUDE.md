@@ -29,7 +29,8 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
 - **Built on the pack's versions**: `neo_version`, `jei_version`, `jade_version` and
   `guideme_version` in `gradle.properties` are Infinity Legacy II's (read off the instance), and
   `neo_version_range` starts at `neo_version` — gate `checkTheLoaderRangeStartsWhereItWasBuilt`
-  in `./gradlew build`. That the versions are the pack's is HAZARD (no gate; read the instance
+  in `./gradlew build`; the README and the CHANGELOG say the same — gate
+  `checkTheDocsNameTheNeoForgeItIsBuiltOn`. That the versions are the pack's is HAZARD (no gate; read the instance
   before raising one). `knowledge/integrations.md`.
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
@@ -222,7 +223,8 @@ anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawS
 named in some guide page's `item_ids`, every structure a page imports written by `runData`) and
 `checkSaveKeysAreFrozen` (every save key against `frozen-save-keys.txt`),
 `checkTheLoaderRangeStartsWhereItWasBuilt` (the jar claims no NeoForge older than the one it is
-built and tested on), `checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
+built and tested on), `checkTheDocsNameTheNeoForgeItIsBuiltOn` (the README and the newest
+CHANGELOG section name that NeoForge and no other), `checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
 `%,d` outside `Numbers`), `checkNoFirstLineOfASplit` (no `.split(...).get(0)`: the
 first line goes through `Chrome.firstLine`) and `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are

@@ -503,7 +503,7 @@ Releases are published on **Modrinth**, **CurseForge** and
 | | |
 |---|---|
 | Minecraft | 1.21.1 |
-| Mod loader | NeoForge 21.1.249 |
+| Mod loader | NeoForge 21.1.236 (the jar asks for it or later) |
 | Build | ModDevGradle 2.0.144, Gradle 8.14.2 |
 | Mappings | Mojang official + Parchment 2024.11.17 |
 | Java | 21 |

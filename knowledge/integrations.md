@@ -16,7 +16,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   nowhere else. Compiled and run on the pack's versions the same day (401 plain, 467 among the
   pack's mods, all green), then made the build's own: every run, CI and the jar use them, and
   `neo_version_range` starts at `neo_version` — gate `checkTheLoaderRangeStartsWhereItWasBuilt`
-  in `./gradlew build` (red for `[21.1.0,)` against 21.1.236). That the versions in
+  in `./gradlew build` (red for `[21.1.0,)` against 21.1.236). The README's table and the
+  CHANGELOG still said 21.1.249 the next day; `checkTheDocsNameTheNeoForgeItIsBuiltOn` holds them
+  to `neo_version` since (red on those two texts: the README named 21.1.249, the CHANGELOG named
+  no 21.1.x at all, "NeoForge 21.1 (built against 21.1.249"). That the versions in
   `gradle.properties` are the pack's is not gated: read them off the instance's `mods` folder and
   `minecraftinstance.json` before raising one.
 - **Sodium and Iris are in the pack** (Sodium 0.8.12, Sodium Extra, Iris 1.8.14-beta.1,
