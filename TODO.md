@@ -149,9 +149,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      the numbers in `knowledge/bench-world.md`): 15 rows of 16 ok, the even split INVALID
      (the window was not in front); its server time read 4.2 ms against about 1.0 for the
      other spreads, which a valid row has to confirm before anything is changed.
-   - Fixed 2026-12-09, untested in game: **a dev client among the pack's mods crashed the
-     first time it reached the title screen** (`runClient -Pcompat` at launch, the bench
-     client on Save and Quit, after the save). Jade checks every plugin setting for a
+   - Fixed 2026-12-09: **a dev client among the pack's mods crashed the first time it reached
+     the title screen** (`runClient -Pcompat` at launch, the bench client on Save and Quit,
+     after the save). Seen 2026-12-13 for the launch: the `-Pshowroom` client (the `-Pcompat`
+     set) reached its title screen, went into its world and quit without a crash (Symo:
+     "fine"); the bench client's Save and Quit not yet. Jade checks every plugin setting for a
      translation in a dev run only (`CommonProxy.isDevEnv()`) and Pipez 1.2.31 has none
      for `config.jade.plugin_pipez.pipe`. Never in a released pack; nothing of ours is in it.
      Those two runs now get a resource pack from `src/devrun/resources` that names it
@@ -445,41 +447,19 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - An Energy Injector next to a big generator takes all it is given in a tick.
   - An ultimate machine and an ultimate hatch: the window shows the grade, and Jade the buffer.
 
-- The showroom, second version (built 2026-12-11, Symo's pick "2 B"). `./gradlew runClient -Pshowroom`:
-  - The client goes from the title screen into a new normal world by itself (creative); the
-    loading screen lasts a few seconds longer than a plain world. The player lands on flat
-    grass looking south at the base; chat says where the base and the tap are, and names
-    anything that could not be built (then the log's `[showroom]` lines are wanted).
-  - The light: no dark patches on the grass or in the base, the glowstone in the tap's room
-    lit, also after walking away and coming back.
-  - Front row: the Crude Blast Furnace, the Electric Blast Furnace, the Annihilation Furnace,
-    the Tesla Array; each formed, its lamp lit within about half a minute. Behind them the
-    supply chests and the product chest; within about a minute steel, aluminium, exposed
-    copper and books arrive in the product chest. Back row: the single machines, each with a
-    pad on top and its supply chest north of it, the Surge Bank filling.
-  - Every pad's window: network "Showroom", in reach; the Linking Tool's overview shows one
-    network.
-  - `/showroom go tap`: the 11x11 Geothermal Tap in a lit room at the bottom of the world, its
-    brine hatch filling, its power going up to the base; a ladder from its walkway reaches the
-    ground. `/showroom go base` flies back.
-  - `/showroom go mods` (built 2026-12-13, his "can you also put all these test rigs into the
-    one world?"): south of the base, every other-mods rig of the click list running on the
-    base's power and stock, a sign at each: Mekanism's cable, cube and pipe, Flux, LaserIO, SFM,
-    Create's funnel under a fitted crusher (flip the lever OFF and the dust drops into the
-    hopper), AE2 with a terminal (ask for 4 Iron Dust and 4 Infused Alloy: both jobs finish,
-    the alloy through four infusers with two pads each on two networks), and pads on a
-    Sophisticated barrel, a dank in its dock, a Functional drawer, a Mekanism bin, a hopper, an
-    Energized Smelter and a Powah cell, everything ending in the out chest at the right.
-    The steps are part 5 of the click list. `design/showroom-mods.md`.
-  - Quit, launch `-Pshowroom` again: the same ground and ores, the base new, everything the
-    player did gone.
-  - Wanted back: whether the ground round the base looks right, anything that does not run, and
-    whether the controller windows should now be unified (the mockup comes first).
-  - The product chest (Symo's "wtf is this", 2026-12-11, fixed the same day): each product in
-    ONE part-filled stack, the next stack started only when that one is full; Flux Crystals,
-    aluminium, steel, exposed copper and books no longer scattered over many slots. The same
-    for anything a pipe or hopper pushes into a pad.
-
+- The showroom's mods area (built 2026-12-13, his "can you also put all these test rigs into the
+  one world?"; the base, the tap, the light, the product chest and a fresh world each launch were
+  seen 2026-12-13, his "fine i think"). `./gradlew runClient -Pshowroom`, then `/showroom go mods`:
+  south of the base, every other-mods rig of the click list running on the base's power and
+  stock, a sign at each: Mekanism's cable, cube and pipe, Flux, LaserIO, SFM, Create's funnel
+  under a fitted crusher (flip the lever OFF and the dust drops into the hopper), AE2 with a
+  terminal (ask for 4 Iron Dust and 4 Infused Alloy: both jobs finish, the alloy through four
+  infusers with two pads each on two networks), and pads on a Sophisticated barrel, a dank in
+  its dock, a Functional drawer, a Mekanism bin, a hopper, an Energized Smelter and a Powah
+  cell, everything ending in the out chest at the right. The steps are part 5 of the click
+  list. `design/showroom-mods.md`.
+  - Still wanted back from the showroom: whether the controller windows should now be unified
+    (the mockup comes first).
 - The walls' detail tiles and the coils' glow (built 2026-12-09, committed in ede7cfe). Build an
   Electric Blast Furnace at stop 3, copper coils first, then constantan, and walk round it.
   - Bricks now and then cracked, scorched or with a band tensioner; no sight hole.
@@ -540,7 +520,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     Wanted back: that line; the rows are in `run/bench-client/bench/world-<stamp>.txt`.
   - Afterwards the player is free; `/bench go <stop>`, `/bench run <stop>`, `/bench tour`.
   - Leaving by Save and Quit reaches the title screen without a crash (the dev-run names
-    pack, 2026-12-09); `runClient -Pcompat` reaches its title screen at launch and stays up.
+    pack, 2026-12-09).
   - Seen in that run: the level is made from the title screen, the flight, a row going
     INVALID when the window loses focus (the even split's). Wanted: `/bench run pads_items`
     once more with the window in front, and what the stops looked like.
