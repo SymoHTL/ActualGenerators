@@ -1,6 +1,6 @@
 ---
 name: pack-compat-run
-description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it, FTB Chunks claims, a dank in its dock), how to read the [compat] table, what the pack's tags and recipes do with our materials, what another mod's block needs before a test can talk to it, the Dank dock that changes its inventory without telling the capability system, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
+description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it and a whole AE2 crafting job through pads and a crusher, FTB Chunks claims, a dank in its dock), how to read the [compat] table, what the pack's tags and recipes do with our materials, what another mod's block needs before a test can talk to it, the Dank dock that changes its inventory without telling the capability system, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
 metadata:
   type: project
 ---
@@ -149,6 +149,21 @@ buttons have their ids to themselves").
   by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
   `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
   pattern into the pad".
+- And a whole AE2 crafting job (2026-12-13,
+  `anAe2CraftingJobCrushesItsOreThroughThePadsAndGetsItsDustBack`): the provider on an ad-hoc
+  network with a creative energy cell, a drive holding a 1k cell and one 1k crafting storage as
+  the CPU, a processing pattern of one raw iron for two iron dust; the provider's pad a door on
+  one channel to a pad on a Resonance Crusher's top, and a receiver on a second channel on which
+  a pad under the crusher sends. Eight raw iron go into the network, four dust are asked for as
+  a terminal asks (`beginCraftingCalculation`, then `submitJob` with no requester and no CPU
+  named): done 525 ticks after it was submitted, 4 dust and 6 ore in the network, nothing in the
+  provider or on the floor. With the door's real insert taking nothing (its simulation still
+  promising) it was red with its own message, "the crafting job finishes: 0 dust in the network,
+  ... busy true". Three things the rig needed: the calculation reads the network's stock as it
+  was last cached, once a tick, so ore put in on the tick of the request is missing; a request
+  whose `ICraftingSimulationRequester.getGridNode` is null builds no crafting tree at all and
+  reports the whole order missing (the rig gives it the provider's node, a terminal gives its
+  own); and a job with no requester has no link, so it is done when no CPU is busy.
 - Infinity Legacy II's others (2026-12-12): an Immersive crate and a Modern Industrialization
   configurable chest take a send and give it back; MI's bronze barrel (2,048 a slot) and
   quantum barrel (one slot of `Integer.MAX_VALUE`) give and take a whole send every send; MI's
@@ -441,8 +456,6 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 - Almost Unified is not in the run: what it does in the pack is read from its config and its
   classes ("Almost Unified in Infinity Legacy II" above), never seen.
 - Industrial Foregoing's machines: table rows only.
-- A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
-  `pushPattern` themselves.
 - Other mods' pipes and cables on OUR machines' faces beyond Pipez, Mekanism, Flux Networks,
   LaserIO and Super Factory Manager: XNet, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
   rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.

@@ -2979,9 +2979,14 @@ public final class LinkPortTests {
 
     /** The pad on the north face, which is the one every rig here uses. */
     static PortFace face(GameTestHelper helper, BlockPos pos) {
-        PortFace face = port(helper, pos).face(Direction.NORTH);
+        return face(helper, pos, Direction.NORTH);
+    }
+
+    /** The pad on this face of the port block, for a rig whose pads are not all on the north. */
+    static PortFace face(GameTestHelper helper, BlockPos pos, Direction facing) {
+        PortFace face = port(helper, pos).face(facing);
         if (face == null) {
-            throw new IllegalStateException("no pad on the north face at " + pos);
+            throw new IllegalStateException("no pad on the " + facing.getName() + " face at " + pos);
         }
         return face;
     }
@@ -3009,10 +3014,19 @@ public final class LinkPortTests {
      * with nothing paying for it is supposed to move nothing at all.
      */
     static void linkAll(GameTestHelper helper, BlockPos... positions) {
+        PortFace[] faces = new PortFace[positions.length];
+        for (int index = 0; index < positions.length; index++) {
+            faces[index] = face(helper, positions[index]);
+        }
+        linkAll(helper, faces);
+    }
+
+    /** {@link #linkAll(GameTestHelper, BlockPos...)} for pads on any face. */
+    static void linkAll(GameTestHelper helper, PortFace... faces) {
         LinkNetworkManager manager = manager(helper);
         UUID network = null;
-        for (BlockPos pos : positions) {
-            network = manager.join(face(helper, pos), network);
+        for (PortFace face : faces) {
+            network = manager.join(face, network);
         }
         helper.setBlock(INJECTOR, ModBlocks.ENERGY_INJECTOR.get());
         EnergyInjectorBlockEntity injector = injector(helper);

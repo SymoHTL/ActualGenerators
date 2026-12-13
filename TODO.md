@@ -21,7 +21,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        LaserIO and Super Factory Manager in rigs since 2026-12-13, Just Dire Things, Integrated
        Tunnels, XNet and RFTools Storage in the table only;
        `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
-       (his question: "did you test with ae2 pattern provider pushing into it?"), and an AE2
+       (his question: "did you test with ae2 pattern provider pushing into it?"), since
+       2026-12-13 a whole AE2 crafting job through pads and a Resonance Crusher, and an AE2
        interface set to stock and a Refined Storage interface set to export handing their
        network's goods to a pad;
      - found by that run 2026-12-12 and fixed, not yet seen in a client: a dank docked under a
@@ -46,8 +47,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      since the same day, feeding, powering and emptying a crusher and a hatch with no side named),
      Integrated Tunnels and XNet as movers, RFTools modular
      storage (it needs a module put in through its window), Industrial
-     Foregoing's machines; Almost Unified (read from the pack's config, not run); a whole AE2
-     crafting job (CPU and request) through a provider on a pad; other mods' pipes and cables on our
+     Foregoing's machines; Almost Unified (read from the pack's config, not run); other mods' pipes and cables on our
      machines' faces beyond Pipez, Mekanism, Flux, LaserIO and SFM (Pipez item, energy and fluid pipes on a
      Resonance Crusher and two fluid hatches ran 2026-12-12; Mekanism transporters, a universal
      cable and a mechanical pipe the same day, and a Surge Bank into a universal cable at the
@@ -573,6 +573,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
   - An AE2 pattern provider facing a pad whose channel has PU on, a processing pattern in it,
     and a craft requested: the ingredients arrive in the machine at the other end of the
     network; when that machine is full the rest waits in the provider and follows.
+    The whole job (2026-12-13, run on the server only): a processing pattern of one raw iron
+    for two iron dust, the provider's pad pushing on one channel to a pad on a Resonance
+    Crusher's top and taking in on a second from a pad under it; ask a terminal for four
+    dust: the job finishes by itself, two ore spent, the dust in the network.
   - Break a machine that has a pad with a filter and a tier upgrade on it: the pad, the
     filter and the upgrade lie on the floor.
   - A port block between two machines with a pad on each: break one machine, that pad and
