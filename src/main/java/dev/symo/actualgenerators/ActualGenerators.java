@@ -23,6 +23,8 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.fml.ModList;
+import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
 import org.slf4j.Logger;
 
 @Mod(ActualGenerators.MODID)
@@ -49,6 +51,10 @@ public class ActualGenerators {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(ModBlockEntities::registerCapabilities);
         modEventBus.addListener(ModItems::registerCapabilities);
+        // A pattern provider pushes a pattern whole into a pad (compat/ae2); AE2 is never needed.
+        if (ModList.get().isLoaded("ae2")) {
+            Ae2Compat.init(modEventBus);
+        }
         modEventBus.addListener(ActualGenerators::onConfigLoad);
         modEventBus.addListener(ActualGenerators::onConfigReload);
     }
