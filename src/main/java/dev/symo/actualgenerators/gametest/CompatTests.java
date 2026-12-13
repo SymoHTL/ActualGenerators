@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PortChannel;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -110,6 +111,7 @@ public final class CompatTests {
     static final String SWITCH = "actualgenerators.compat";
     private static final String PLATFORM = "platform";
     private static final String TOWER = "tower";
+    private static final String FLUX_DATA = "sonar.fluxnetworks.common.connection.FluxNetworkData";
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /** Every mod the run is expected to carry; the sentinel below fails for each one that is missing. */
@@ -1007,6 +1009,117 @@ public final class CompatTests {
                                     + "carry %d FE/t: the bank's pass is the cap", ours, plain));
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Flux Networks, the pack's wireless power, with ours at both ends: a Surge Bank fed by a
+     * creative Powah cell pushes out of its front into a Flux Plug, and a Flux Point on the same
+     * network fills a second Surge Bank through that bank's back. Beside it the same plug, point
+     * and bank fed by the creative cell alone. Ours carries what the plain line carries: the
+     * plug takes a pass whole into its buffer (its limit is 800,000 FE a tick as the pack ships
+     * it), and the point gives the bank its face rate every tick, so both lines carry a bank's
+     * face rate. The networks are made and the devices joined with the calls Flux's own window
+     * makes; nothing of ours is set.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aSurgeBankFeedsAFluxNetworkAndAFluxPointFillsABank(GameTestHelper helper) {
+        BlockPos plainCell = new BlockPos(0, 2, 0);
+        BlockPos plainPlug = plainCell.east();
+        BlockPos cell = new BlockPos(0, 2, 2);
+        BlockPos bank = cell.east();
+        BlockPos plug = bank.east();
+        BlockPos point = new BlockPos(0, 2, 4);
+        BlockPos sink = point.east();
+        BlockPos plainPoint = new BlockPos(3, 2, 4);
+        BlockPos plainSink = plainPoint.east();
+        int window = 100;
+        long[] mark = new long[2];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block creative = block("powah:energy_cell_creative");
+                    Block fluxPlug = block("fluxnetworks:flux_plug");
+                    Block fluxPoint = block("fluxnetworks:flux_point");
+                    Block surgeBank = ModBlocks.SURGE_BANK.get();
+                    click(helper, player, new ItemStack(creative), plainCell.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(fluxPlug), plainCell, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), cell.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(surgeBank), cell, Direction.EAST, true);
+                    click(helper, player, new ItemStack(fluxPlug), bank, Direction.EAST, true);
+                    click(helper, player, new ItemStack(fluxPoint), point.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(surgeBank), point, Direction.EAST, true);
+                    click(helper, player, new ItemStack(fluxPoint), plainPoint.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(surgeBank), plainPoint, Direction.EAST, true);
+                    assertStands(helper, plainPlug, fluxPlug);
+                    assertStands(helper, bank, surgeBank);
+                    assertStands(helper, plug, fluxPlug);
+                    assertStands(helper, point, fluxPoint);
+                    assertStands(helper, sink, surgeBank);
+                    assertStands(helper, plainPoint, fluxPoint);
+                    assertStands(helper, plainSink, surgeBank);
+                    helper.assertValueEqual(helper.getBlockState(bank).getValue(MachineBlock.FACING), Direction.EAST,
+                            "the rig: the bank's front is at the plug");
+                    helper.assertValueEqual(helper.getBlockState(sink).getValue(MachineBlock.FACING), Direction.EAST,
+                            "the rig: the sink's back is at the point");
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    ServerPlayer owner = aPlayerWhoCanBeToldThings(helper);
+                    Object ours = aFluxNetwork(owner, "ours");
+                    Object plain = aFluxNetwork(owner, "plain");
+                    joinFlux(helper, plug, ours);
+                    joinFlux(helper, point, ours);
+                    joinFlux(helper, plainPlug, plain);
+                    joinFlux(helper, plainPoint, plain);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(energyHeld(helper, sink) > 0, "the bank behind the point fills from the bank before the plug");
+                    helper.assertTrue(energyHeld(helper, plainSink) > 0,
+                            "the rig: the bank behind the plain point fills from the creative cell alone");
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    mark[0] = energyHeld(helper, sink);
+                    mark[1] = energyHeld(helper, plainSink);
+                })
+                .thenIdle(window)
+                .thenExecute(() -> {
+                    long ours = (energyHeld(helper, sink) - mark[0]) / window;
+                    long plain = (energyHeld(helper, plainSink) - mark[1]) / window;
+                    int faceRate = Math.min(
+                            ((MachineBlockEntity) helper.getBlockEntity(bank)).energyStorage().getMaxExtract(),
+                            ((MachineBlockEntity) helper.getBlockEntity(sink)).energyStorage().getMaxReceive());
+                    LOGGER.info("[compat] flux networks, a surge bank into a plug and a point into a bank: {} FE/t, the creative cell's line {} FE/t, a bank's face {} FE/t",
+                            ours, plain, faceRate);
+                    helper.assertTrue(plain > 0, "the rig: the creative cell's line moves nothing");
+                    helper.assertTrue(ours >= PipeBenchmark.HELD * plain, String.format(Locale.ROOT,
+                            "the bank behind the point fills at %d FE/t through a plug the other bank pushes into, where the "
+                                    + "creative cell's line carries %d FE/t", ours, plain));
+                    helper.assertTrue(ours >= PipeBenchmark.HELD * faceRate, String.format(Locale.ROOT,
+                            "the bank behind the point fills at %d FE/t, where a bank's face moves %d FE/t", ours, faceRate));
+                })
+                .thenSucceed();
+    }
+
+    /** A public Flux network owned by {@code owner}, made as Flux's own window makes one. */
+    private static Object aFluxNetwork(ServerPlayer owner, String name) {
+        Object data = call(FLUX_DATA, null, "getInstance");
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Object open = Enum.valueOf((Class) foreign("sonar.fluxnetworks.api.network.SecurityLevel"), "PUBLIC");
+        Object network = call(FLUX_DATA, data, "createNetwork", owner, name, 0x40A0FF, open, "");
+        if (network == null) {
+            throw new GameTestAssertException("the rig: Flux Networks made no network " + name);
+        }
+        return network;
+    }
+
+    /** Joins the Flux device at {@code at} to {@code network}, the call Flux's window makes on a pick. */
+    private static void joinFlux(GameTestHelper helper, BlockPos at, Object network) {
+        Object device = helper.getBlockEntity(at);
+        if (!Boolean.TRUE.equals(call("sonar.fluxnetworks.common.device.TileFluxDevice", device, "connect", network))) {
+            throw new GameTestAssertException("the rig: the Flux device at " + at + " did not join its network");
+        }
     }
 
     private static void assertStands(GameTestHelper helper, BlockPos pos, Block block) {
