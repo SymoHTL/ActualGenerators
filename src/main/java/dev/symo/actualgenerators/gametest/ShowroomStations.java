@@ -46,6 +46,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -119,7 +120,7 @@ public final class ShowroomStations {
     static final int PRODUCTS = 9;
 
     /** What a hatch pad keeps in its hatch of each item it receives: a stack. */
-    private static final int KEEP = 64;
+    static final int KEEP = 64;
 
     // ------------------------------------------------------------------ the base's plan
     // Relative to its origin: y 1 is the top layer of the ground, y 2 the first air. Every
@@ -585,7 +586,7 @@ public final class ShowroomStations {
     // ------------------------------------------------------------------ building
 
     /** A pad on the network, with what a player would have fitted to it. */
-    private static PortFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network,
+    static PortFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network,
                                 boolean diamond) {
         LinkPortTests.pad(helper, at, towards);
         PortFace face = EnergyBalanceTests.at(helper, at, LinkPortBlockEntity.class).face(towards);
@@ -601,12 +602,12 @@ public final class ShowroomStations {
         return face;
     }
 
-    private static void send(PortFace pad, int channel, TransferKind kind) {
+    static void send(PortFace pad, int channel, TransferKind kind) {
         pad.link(channel, kind).setRole(false, true);
     }
 
     /** Receives on a channel, keeping at most {@code keep} of each item in the block (none: no limit). */
-    private static void take(PortFace pad, int channel, TransferKind kind, int keep) {
+    static void take(PortFace pad, int channel, TransferKind kind, int keep) {
         PortChannel link = pad.link(channel, kind);
         link.setRole(true, false);
         if (keep > 0) {
@@ -614,7 +615,7 @@ public final class ShowroomStations {
         }
     }
 
-    private static <T> T machine(GameTestHelper helper, BlockPos at, Block block, Class<T> type) {
+    static <T> T machine(GameTestHelper helper, BlockPos at, Block block, Class<T> type) {
         helper.setBlock(at, block);
         return EnergyBalanceTests.at(helper, at, type);
     }
@@ -628,7 +629,7 @@ public final class ShowroomStations {
     }
 
     /** A double chest facing north from {@code west} eastwards, its 54 slots. */
-    private static IItemHandler chest(GameTestHelper helper, BlockPos west) {
+    static IItemHandler chest(GameTestHelper helper, BlockPos west) {
         BlockState left = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH)
                 .setValue(ChestBlock.TYPE, ChestType.LEFT);
         helper.setBlock(west, left);
@@ -641,7 +642,7 @@ public final class ShowroomStations {
         return items;
     }
 
-    private static void stock(IItemHandler chest, int from, int to, Supplier<ItemStack> stack) {
+    static void stock(IItemHandler chest, int from, int to, Supplier<ItemStack> stack) {
         for (int slot = from; slot < to; slot++) {
             ItemStack rest = chest.insertItem(slot, stack.get(), false);
             if (!rest.isEmpty()) {
@@ -650,7 +651,7 @@ public final class ShowroomStations {
         }
     }
 
-    private static boolean holds(IItemHandler handler, Item item) {
+    static boolean holds(IItemHandler handler, Item item) {
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             if (handler.getStackInSlot(slot).is(item)) {
                 return true;
@@ -701,7 +702,7 @@ public final class ShowroomStations {
     // ------------------------------------------------------------------ watching
 
     /** Every check of a station, each with the first tick after the build it held on. */
-    private static final class Watch {
+    static final class Watch {
         private final List<String> checks = new ArrayList<>();
         private final Map<String, Long> seen = new HashMap<>();
         private final Map<String, String> why = new HashMap<>();
@@ -777,12 +778,21 @@ public final class ShowroomStations {
      * only forces the chunks and looks. Whatever happens, both are taken down at the end.
      */
     static void prove(GameTestHelper real) {
+        prove(real, BenchStations.all().size() * BenchStations.FAR_STEP, false);
+    }
+
+    /**
+     * The same, at {@code x}, and with the mods area south of the base when {@code withMods}
+     * ({@link ShowroomMods}, {@code -Pcompat} only): its rigs seen running, then the lever pulled
+     * and both AE2 jobs asked for at the terminal, as a player does there first.
+     */
+    static void prove(GameTestHelper real, int x, boolean withMods) {
         ServerLevel level = real.getLevel();
         // The Tesla Array is rated under the sky it stands under; the check is that it is drawn from.
         level.setWeatherParameters(6_000, 0, false, false);
         Base base = new Base();
         Tap tap = new Tap(base);
-        int x = BenchStations.all().size() * BenchStations.FAR_STEP;
+        ShowroomMods mods = withMods ? new ShowroomMods(base) : null;
         int z = BenchStations.FAR_Z;
         ChunkPos pocket = null;
         int firstX = (x + base.claim().getX() + BenchStations.MARGIN * 2) >> 4;
@@ -799,7 +809,14 @@ public final class ShowroomStations {
         BlockPos tapColumn = tapOrigin(pocket, 0);
         Set<ChunkPos> chunks = new LinkedHashSet<>(BenchStations.chunksOver(new BlockPos(x, 0, z), base.claim(), BenchStations.MARGIN));
         chunks.addAll(BenchStations.chunksOver(tapColumn, tap.claim(), BenchStations.MARGIN));
+        if (mods != null) {
+            chunks.addAll(BenchStations.chunksOver(ShowroomMods.originBeside(new BlockPos(x, 0, z), base.claim()), mods.claim(),
+                    BenchStations.MARGIN));
+        }
         Runnable end = () -> {
+            if (mods != null) {
+                mods.remove();
+            }
             tap.remove();
             base.remove();
             chunks.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, false));
@@ -815,7 +832,8 @@ public final class ShowroomStations {
 
             @Override
             public void testFailed(GameTestInfo test, GameTestRunner runner) {
-                LOGGER.info("[showroom] at the failure: base: {}; tap: {}", base.did(), tap.did());
+                LOGGER.info("[showroom] at the failure: base: {}; tap: {}{}", base.did(), tap.did(),
+                        mods == null ? "" : "; mods: " + mods.did());
                 end.run();
             }
 
@@ -825,7 +843,7 @@ public final class ShowroomStations {
         });
         chunks.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, true));
         List<ChunkPos> all = List.copyOf(chunks);
-        real.startSequence()
+        GameTestSequence sequence = real.startSequence()
                 .thenWaitUntil(() -> {
                     ChunkPos waiting = BenchStations.notTicking(level, all);
                     if (waiting != null) {
@@ -835,18 +853,43 @@ public final class ShowroomStations {
                 .thenExecute(() -> {
                     base.build(level, BenchStations.groundOrigin(level, x, z));
                     tap.build(level, BenchStations.groundOrigin(level, tapColumn.getX(), tapColumn.getZ()));
-                })
-                .thenWaitUntil(() -> {
-                    String baseWrong = base.wrong();
-                    String tapWrong = tap.wrong();
-                    if (baseWrong != null || tapWrong != null) {
-                        throw new GameTestAssertException("showroom: base: " + (baseWrong == null ? "all seen" : baseWrong)
-                                + " / tap: " + (tapWrong == null ? "all seen" : tapWrong));
+                    if (mods != null) {
+                        BlockPos baseOrigin = base.origin();
+                        if (baseOrigin == null) {
+                            throw new GameTestAssertException("showroom: the base stands nowhere");
+                        }
+                        mods.build(level, ShowroomMods.originBeside(baseOrigin, base.claim()));
                     }
-                })
-                .thenExecute(() -> {
+                });
+        if (mods != null) {
+            sequence = sequence.thenIdle(5).thenExecute(mods::finish);
+        }
+        sequence = sequence.thenWaitUntil(() -> {
+            String baseWrong = base.wrong();
+            String tapWrong = tap.wrong();
+            String modsWrong = mods == null ? null : mods.wrong();
+            if (baseWrong != null || tapWrong != null || modsWrong != null) {
+                throw new GameTestAssertException("showroom: base: " + (baseWrong == null ? "all seen" : baseWrong)
+                        + " / tap: " + (tapWrong == null ? "all seen" : tapWrong)
+                        + (mods == null ? "" : " / mods: " + (modsWrong == null ? "all seen" : modsWrong)));
+            }
+        });
+        if (mods != null) {
+            sequence = sequence
+                    .thenExecute(mods::pullTheLever)
+                    .thenWaitUntil(mods::assertFunnelled)
+                    .thenExecute(mods::requestBothJobs)
+                    .thenWaitUntil(mods::assertCalculated)
+                    .thenExecute(mods::submitBothJobs)
+                    .thenWaitUntil(mods::assertJobsDone)
+                    .thenExecute(mods::assertJobsDelivered);
+        }
+        sequence.thenExecute(() -> {
                     LOGGER.info("[showroom] base: {}", base.did());
                     LOGGER.info("[showroom] tap: {}", tap.did());
+                    if (mods != null) {
+                        LOGGER.info("[showroom] mods: {}", mods.did());
+                    }
                     end.run();
                 })
                 .thenSucceed();
@@ -858,7 +901,7 @@ public final class ShowroomStations {
      * of the showroom may declare one.
      */
     static void assertNothingIsFedByCode() {
-        for (Class<?> station : List.of(Base.class, Tap.class)) {
+        for (Class<?> station : List.of(Base.class, Tap.class, ShowroomMods.class)) {
             for (Method method : station.getDeclaredMethods()) {
                 if (List.of("tick", "begin", "opened").contains(method.getName())) {
                     throw new GameTestAssertException(station.getSimpleName() + " declares " + method.getName()

@@ -5,6 +5,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.BenchStations;
+import dev.symo.actualgenerators.gametest.ShowroomMods;
 import dev.symo.actualgenerators.gametest.ShowroomStations;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -37,6 +39,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -64,7 +67,10 @@ import java.util.concurrent.CompletableFuture;
  * kind it takes ({@link ShowroomStations.Base}), and the Geothermal Tap in a room at the bottom
  * of the world on a chunk's heat pocket, its power on the same network
  * ({@link ShowroomStations.Tap}). The gametest {@code theShowroomRunsOnItsOwn} builds the same two
- * and sees every machine of them work with nothing of ours helping.
+ * and sees every machine of them work with nothing of ours helping. South of the base, the other
+ * mods' rigs of the click list stand on the base's power and stock ({@link ShowroomMods}); the
+ * {@code -Pcompat} gametest {@code theShowroomsModsRunOnTheirOwn} builds all three and also pulls
+ * the Create rig's lever and runs both AE2 jobs.
  *
  * <p>Everything is laid while the server starts, before the first tick and so before the client
  * joins, and every chunk the build changed is held loaded until the light engine has worked it
@@ -78,9 +84,11 @@ import java.util.concurrent.CompletableFuture;
  * without asking anybody, which is why it builds only in a level the client made for it that same
  * launch and marked ({@link #MARKER}); in any other world its command refuses.
  *
- * <p>Cost: nothing a tick of its own; the machines cost what they cost in any base. Once a launch
- * the ground is flattened (every column of the area cleared down to the floor) and the room cut,
- * a few seconds of the "loading" screen.
+ * <p>Cost: nothing a tick of its own once the mods area is finished; the machines cost what they
+ * cost in any base. Until then, a look a tick at whether its few chunks tick, which they do once
+ * the player is in the world, and five ticks later its last step ({@link ShowroomMods#finish}).
+ * Once a launch the ground is flattened (every column of the area cleared down to the floor) and
+ * the room cut, a few seconds of the "loading" screen.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class Showroom {
@@ -93,6 +101,10 @@ public final class Showroom {
 
     private static final String BASE = "base";
     private static final String TAP = "tap";
+    private static final String MODS = "mods";
+    private static final List<String> PLACES = List.of(BASE, TAP, MODS);
+    /** Ticks the mods area's chunks tick before its last step: the other mods' blocks have ticked once. */
+    private static final int FINISH_AFTER = 5;
     /** From the spawn to the base's front. */
     private static final int FRONT = 10;
     /** How far from the base the tap's chunk is looked for, in chunks. */
@@ -121,6 +133,10 @@ public final class Showroom {
     /** Said to the first player who joins: what stands, where, and what could not be built. */
     private static final List<String> NEWS = new ArrayList<>();
     private static @Nullable Place landing;
+    /** The mods area, built and waiting for its last step; its chunks, and the ticks still to wait. */
+    private static @Nullable ShowroomMods unfinished;
+    private static List<ChunkPos> unfinishedChunks = List.of();
+    private static int finishIn;
 
     private Showroom() {
     }
@@ -185,7 +201,7 @@ public final class Showroom {
         event.getDispatcher().register(Commands.literal("showroom")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("go").then(Commands.argument("place", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of(BASE, TAP), builder))
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(PLACES, builder))
                         .executes(context -> go(context, StringArgumentType.getString(context, "place"))))));
     }
 
@@ -243,7 +259,35 @@ public final class Showroom {
         }
     }
 
+    /** The mods area's last step, once its chunks tick: then nothing more is looked at. */
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
+        ShowroomMods mods = unfinished;
+        if (!ON || mods == null) {
+            return;
+        }
+        if (BenchStations.notTicking(event.getServer().overworld(), unfinishedChunks) != null) {
+            finishIn = FINISH_AFTER;
+            return;
+        }
+        if (--finishIn > 0) {
+            return;
+        }
+        unfinished = null;
+        unfinishedChunks = List.of();
+        try {
+            mods.finish();
+            LOGGER.info("[showroom] the mods area is finished");
+        } catch (RuntimeException thrown) {
+            LOGGER.error("[showroom] NOT_RUN the mods area could not be finished", thrown);
+            event.getServer().getPlayerList().broadcastSystemMessage(
+                    Component.literal("showroom: the mods area could not be finished: " + thrown.getMessage()), false);
+        }
+    }
+
     private static void forget() {
+        unfinished = null;
+        unfinishedChunks = List.of();
         ours = false;
         fresh = false;
         markerFile = null;
@@ -256,7 +300,7 @@ public final class Showroom {
     /**
      * Flattens the ground south of the spawn and builds the base on it, finds the nearest chunk
      * with a heat pocket, cuts the tap's room at the bottom of the world in it, builds the tap and
-     * a ladder up to the ground.
+     * a ladder up to the ground, and builds the mods area south of the base.
      */
     private static void build(MinecraftServer server) {
         ServerLevel level = server.overworld();
@@ -268,11 +312,16 @@ public final class Showroom {
         int left = spawn.getX() - baseSize.getX() / 2;
         int front = spawn.getZ() + FRONT;
         Area baseArea = Area.of(new BlockPos(left, 0, front), baseSize);
+        ShowroomMods mods = new ShowroomMods(base);
+        String modsMissing = mods.unavailable();
+        Area modsArea = Area.of(ShowroomMods.originBeside(new BlockPos(left, 0, front), baseSize), mods.claim());
+        Area built = modsMissing != null ? baseArea
+                : baseArea.with(modsArea.minX(), modsArea.minZ()).with(modsArea.maxX(), modsArea.maxZ());
 
         int bottom = level.getMinBuildHeight() + 3;
-        ChunkPos pocket = pocket(level, baseArea, spawn);
+        ChunkPos pocket = pocket(level, built, spawn);
         BlockPos tapOrigin = pocket == null ? null : ShowroomStations.tapOrigin(pocket, bottom);
-        Area ground = baseArea.with(spawn.getX(), spawn.getZ());
+        Area ground = built.with(spawn.getX(), spawn.getZ());
         if (tapOrigin != null) {
             BlockPos shaft = shaftColumn(tapOrigin);
             ground = ground.with(shaft.getX(), shaft.getZ());
@@ -321,14 +370,35 @@ public final class Showroom {
                 NEWS.add("showroom: the Geothermal Tap could not be built: " + thrown.getMessage());
             }
         }
+        if (modsMissing != null) {
+            LOGGER.error("[showroom] NOT_RUN the mods area {}", modsMissing);
+            NEWS.add("showroom: the other mods' rigs are not built: the area " + modsMissing + ".");
+        } else if (base.network() == null) {
+            NEWS.add("showroom: the other mods' rigs are not built either: they run on the base's network.");
+        } else {
+            BlockPos modsOrigin = ShowroomMods.originBeside(baseOrigin, baseSize);
+            try {
+                mods.build(level, modsOrigin);
+                BlockPos view = modsOrigin.offset(mods.viewpoint());
+                places.setProperty(MODS, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 180, 30, true).write());
+                unfinished = mods;
+                unfinishedChunks = List.copyOf(chunks(modsArea));
+                finishIn = FINISH_AFTER;
+                NEWS.add("showroom: the other mods' rigs stand south of the base, on its power and stock"
+                        + " (/showroom go mods); a sign at each says what to look at.");
+            } catch (RuntimeException thrown) {
+                LOGGER.error("[showroom] NOT_RUN the mods area could not be built", thrown);
+                NEWS.add("showroom: the other mods' rigs could not be built: " + thrown.getMessage());
+            }
+        }
         if (markerFile != null) {
             write(markerFile, places);
         }
         holdUntilLit(level, changedChunks, started);
-        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}; floor y {}, {} blocks of ground changed; {} ms",
+        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, mods area {}; floor y {}, {} blocks of ground changed; {} ms",
                 base.standing() ? "standing" : "NOT standing", baseOrigin.toShortString(),
                 tap.standing() ? "standing" : "NOT standing", tapOrigin == null ? "-" : tapOrigin.toShortString(),
-                floor, changed, (System.nanoTime() - started) / 1_000_000);
+                mods.standing() ? "standing" : "NOT standing", floor, changed, (System.nanoTime() - started) / 1_000_000);
     }
 
     /**
@@ -532,7 +602,7 @@ public final class Showroom {
         Place place = Place.read(read(markerFile).getProperty(name));
         if (place == null) {
             source.sendFailure(Component.literal("showroom: there is no " + name + " in this world; "
-                    + String.join(" or ", List.of(BASE, TAP))));
+                    + String.join(" or ", PLACES)));
             return 0;
         }
         place.put(player, source.getServer().overworld());
