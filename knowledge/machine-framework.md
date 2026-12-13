@@ -89,6 +89,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `MachineMenu.MachineSlot`, whose `remove` caps a click at one stack -- an item ENTITY is
     saved through the same codec, so a broken crusher holding 564 iron dust made a world that
     could not be written (found in game, `aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks`).
+    The same holds for another mod's call: the item handler's contract says `extractItem` returns
+    no more than the item's stack, and until 2026-12-13 a face (`SidedItemHandler`) handed out
+    the whole slot, 1,024 cobblestone a call from a netherite hatch, to any mod that asked for
+    everything and then dropped or slotted it. A face now hands out a stack a call; the machine's
+    own work and its own pass (`Movers` over `autoOutputHandler`) read the slots behind it uncapped, and every mover of ours (`Movers`,
+    `LinkTransfer`, `HatchIntake`) already asked a slot again while the other side took all, so
+    nothing of ours moves less (gate `noFaceOfOursHandsOutMoreThanAStackACall`, found by reading
+    NeoForge's `IItemHandler` javadoc while checking a Create funnel on a fitted crusher).
   - Auto-transfer runs in bulk on an interval, and the interval must never become the real
     throughput cap. Energy: a pass carries `rate * ticksSinceLastPass` (clamped to the interval),
     so the configured FE/t is what a player actually gets, offered in ONE CAPABILITY CALL PER TICK

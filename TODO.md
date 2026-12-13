@@ -197,6 +197,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      in the Flux Coupler's recipe no longer comes back empty (gate
      `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`), and a hatch crafted into
      another keeps its fluid (gate `aHatchCraftedIntoAnotherKeepsWhatItCarries`).
+   - Fixed 2026-12-13, found by reading, not yet seen in a client: a face of ours handed out a
+     whole slot in one call (1,024 cobblestone from a netherite hatch) to a mod that asked for
+     everything, where the item handler's contract allows a stack; a mod that then drops it
+     makes a chunk that cannot be saved. A face now hands out a stack a call (gate
+     `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall`); all three runs stayed
+     green and the compat run's 525 table rows came out the same.
    - Open from that review, each with its reason:
      - closed 2026-12-13: the picker's opening packet with thousands of networks is no
        defect. NeoForge sends a window's opening data unbounded and splits it past a frame (read
@@ -210,31 +216,17 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    the trial compile and what it found are in `design/release-0.1.md`). The trial copy is a
    local worktree, `ActualGenerators-port`, branch `port/26.1`, never pushed.
 
-## Progression (Symo, 2026-09-09)
+## Progression (Symo, 2026-09-09; `design/progression.md`)
 
-- **An actual progression system.** Today the Tesla Array can be a player's first generator on
-  farmed vanilla alone: every tier is gated by material cost only, and every material in every
-  recipe is vanilla. Machine-made intermediates have to gate the tiers.
-- **Real-world research first**: what minerals and materials each machine would need in reality
-  (windings, casings, insulation, refractories, electrodes, semiconductors), then spec that down to
-  Minecraft items and `c:` tags. The research note drives the whole chain below; no material is
-  registered until a recipe in that chain needs it.
-- **A blast furnace machine** that makes steel, and whatever alloys the research names.
-- **Order and length**: research first (`design/materials-research.md`, done), then the machines
-  and the progression (`design/progression.md`, calls answered), then builds, one design note
-  per machine, the basic Blast Furnace first (`design/blast-furnace.md`). Playthrough target:
-  near Mekanism's length, tens of hours.
-- **Crude Blast Furnace**: built 2026-09-09 to the go (3x3x3 to 3x4x3, strapped brick, no slots
-  in the controller, any coal, plain hatches cheap, no slag); untested in game. Next in the chain:
-  the EBF note (drawn at its three sizes), the Refinery, the Chemical Reactor, the ores.
-- **Every new multiblock takes several inputs** (two fluids, an item and a fluid); **the EBF is
-  one slider with three stops, two up and one to each side per stop**, drawn before built.
-- **Decided 2026-09-09**: sugar cane route with more steps; steel from 2 iron dust + 1 calcite
-  blend in a basic Blast Furnace, later an EBF with upgrades, both multiblocks, frames, casings
-  and hatches made from its steel in the crafting grid, never smelted (his in-game correction
-  the same night: "should not get crafted in the fucking blast furnace"); a magnet item; salt and saltwater; tungsten and aluminium, probably
-  nickel, lead and silver; the Annihilation Furnace takes water and steam turbine blocks; Corium
-  from a brine-only intermediate or renamed; tiers take two of the tier below plus a gate item.
+The chain he asked for is built: the research (`design/materials-research.md`), the Crude Blast
+Furnace, the Electric Blast Furnace, the Refinery, the Chemical Reactor, the ores and the
+re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from it:
+
+- **Playthrough length**: his target is "near Mekanism's length, tens of hours". Not measured;
+  his pack session is the first reading.
+- **The Annihilation Furnace takes water and turbine blocks** ("the matter burns in the liquid,
+  heats water to steam, the steam turns the turbines", `design/progression.md` line 33): no
+  Steam Turbine in 0.1 (`design/re-gating.md` section 4), so after the release.
 
 ## In game, not yet seen
 

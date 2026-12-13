@@ -184,7 +184,9 @@ the hologram's block, its course's block taken, the other three refused) and
 `Saves.survivesASave` on every balance row with the machine fitted and working and
 `MachineFrameworkTests.everyBlockEntityOfOursComesBackFromASave` (every block entity of ours
 fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
-saved again the same), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
+saved again the same), `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall` (every
+block of ours, its output slots past a stack, asked for everything through every face and none:
+never more than the item's stack a call), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
 (every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
 onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
@@ -574,7 +576,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   batch cap bounds per-tick cost; surface saturation (`isSpeedSaturated`). Slots hold
   `slotOperations` operations' worth and never less than a stack (`MachineItemHandler`; never
   add slots for throughput), and nothing oversized leaves through the world or a hand
-  (`MachineBlockEntity.spill`, `MachineMenu.MachineSlot`). Auto-transfer runs in bulk on an
+  (`MachineBlockEntity.spill`, `MachineMenu.MachineSlot`) or another mod's call: a face hands
+  out a stack a call at most, as the item handler's contract says (`SidedItemHandler`; it
+  handed out 1,024 a call from a netherite hatch) — gate `MachineFrameworkTests.
+  noFaceOfOursHandsOutMoreThanAStackACall` (every block of ours, every face and none). Auto-transfer runs in bulk on an
   interval that must never become the real cap: energy as ONE capability call per tick covered,
   a source slot asked again while the other side takes all it gave (`Movers`; most handlers hand
   out a stack a call, and a drawer fed the largest Electric Blast Furnace lots of 44 of 1,575),

@@ -69,6 +69,9 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -1369,6 +1372,72 @@ public final class MachineFrameworkTests {
         }
         helper.assertTrue(checked > 20, "the walk found the blocks with block entities: " + checked);
         helper.succeed();
+    }
+
+    /**
+     * No face of ours hands out more than a stack a call. Our slots hold past 64 (a fitted
+     * crusher's output, 1,024 a slot in a netherite hatch), and the item handler's contract says
+     * that what {@code extractItem} returns is never more than the item's stack: a mod that trusts
+     * it drops or slots what it got, and an item entity of 100 or more is a chunk that cannot be
+     * saved ({@link #aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks}). Every block of ours with
+     * a block entity, its output slots filled past a stack with an item of 64 and one of 16,
+     * asked for everything through every face and through none, as another mod asks.
+     */
+    @GameTest(template = EMPTY)
+    public static void noFaceOfOursHandsOutMoreThanAStackACall(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        int asked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot) instanceof MachineBlockEntity machine
+                    && outputsOf(machine) instanceof IItemHandlerModifiable outputs) {
+                for (Direction side : FACES_AND_NONE) {
+                    for (int slot = 0; slot < outputs.getSlots(); slot++) {
+                        outputs.setStackInSlot(slot, slot % 2 == 0
+                                ? new ItemStack(Items.COBBLESTONE, 200) : new ItemStack(Items.ENDER_PEARL, 40));
+                    }
+                    IItemHandler view = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, at, side);
+                    for (int slot = 0; view != null && slot < view.getSlots(); slot++) {
+                        for (boolean simulate : new boolean[] {true, false}) {
+                            ItemStack got = view.extractItem(slot, Integer.MAX_VALUE, simulate);
+                            if (got.getCount() > got.getMaxStackSize()) {
+                                throw new GameTestAssertException(entry.getId() + " handed out " + got.getCount()
+                                        + " " + BuiltInRegistries.ITEM.getKey(got.getItem()) + " in one "
+                                        + (simulate ? "simulated " : "") + "call through face " + side
+                                        + ", slot " + slot + ": a stack is " + got.getMaxStackSize());
+                            }
+                            asked += got.isEmpty() ? 0 : 1;
+                        }
+                    }
+                }
+                for (int slot = 0; slot < outputs.getSlots(); slot++) {
+                    outputs.setStackInSlot(slot, ItemStack.EMPTY);
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(asked > 20, "the walk took something out of the blocks that hand things out: " + asked);
+        helper.succeed();
+    }
+
+    /** Every face, then no face: how another mod may ask. */
+    private static final Direction[] FACES_AND_NONE = {
+            null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+
+    /** The slots a machine hands out of, which only the machine names ({@code autoOutputHandler}). */
+    private static @org.jetbrains.annotations.Nullable IItemHandler outputsOf(MachineBlockEntity machine) {
+        try {
+            java.lang.reflect.Method method = MachineBlockEntity.class.getDeclaredMethod("autoOutputHandler");
+            method.setAccessible(true);
+            return (IItemHandler) method.invoke(machine);
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("the walk cannot read a machine's output slots: " + e);
+        }
     }
 
     /**

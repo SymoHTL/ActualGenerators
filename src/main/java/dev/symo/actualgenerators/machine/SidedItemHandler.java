@@ -12,6 +12,11 @@ import org.jetbrains.annotations.Nullable;
  * and the output slots after, and enforces the direction of travel — you may insert into inputs
  * and extract from outputs, never the reverse. A face configured for only one direction simply
  * gets the handler it is allowed.
+ *
+ * <p>It hands out a stack a call at most, as the item handler's contract says: our slots hold
+ * past a stack, and a mod that trusts the contract drops or slots what it got (an item entity
+ * of 100 or more is a chunk that cannot be saved). The machine's own work reads its slots
+ * directly, uncapped; every mover of ours asks a slot again while the other side takes all.
  */
 public final class SidedItemHandler implements IItemHandler {
     private final @Nullable IItemHandler inputs;
@@ -55,7 +60,12 @@ public final class SidedItemHandler implements IItemHandler {
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
         // Inputs are the machine's to consume; only results may be taken.
-        return isOutput(slot) ? outputs.extractItem(slot - inputSlots, amount, simulate) : ItemStack.EMPTY;
+        if (!isOutput(slot)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack there = outputs.getStackInSlot(slot - inputSlots);
+        return there.isEmpty() ? ItemStack.EMPTY
+                : outputs.extractItem(slot - inputSlots, Math.min(amount, there.getMaxStackSize()), simulate);
     }
 
     @Override
