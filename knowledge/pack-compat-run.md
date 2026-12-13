@@ -98,6 +98,16 @@ buttons have their ids to themselves").
   bank that takes half its face rate a call did, with "fills at 10000 FE/t, where a bank's face
   moves 20000 FE/t" (both lines fell to 10,000, so the test reads the face rate as well as the
   plain line).
+- LaserIO (2026-12-13, `aSurgeBankFeedsALaserNodeAndALinkedNodeFillsABank`): a Surge Bank fed by
+  a creative cell has its front at a laser node with an energy card set to extract on that side;
+  a second node, linked by `BaseLaserBE.handleConnection` (the wrench's call), has one set to
+  insert on its side toward a second bank's back. The cards go into the node's side slots
+  (`nodeSideCaches[side].itemHandler`, what its window fills), with nothing else set: an energy
+  card moves up to `max_fe_tick`, 1,000,000 as the pack ships it, every tick. 20,000 FE/t
+  arrive, a bank's face rate, the same as the line fed by the creative cell alone. The node
+  PULLS out of the bank: with the bank's `extractEnergy` halved the row read 10,000 against the
+  plain line's 20,000 and was red with its own message, while the Flux row beside it stayed at
+  20,000 (there the bank pushes, and the tight-buffer hurry makes up for a halved call).
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost. And out of AE2
   (`anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`): a player opens the interface with an
@@ -406,7 +416,7 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
-  2026-12-12 evening. Table rows only, no rig: LaserIO, Just Dire Things, Super
+  2026-12-12 evening. Table rows only, no rig: Just Dire Things, Super
   Factory Manager, Integrated Tunnels, XNet, Oritech's small storage and machines, and RFTools
   Storage (its modular storage holds nothing until a module goes in through its window).
 - Almost Unified is not in the run: what it does in the pack is read from its config and its

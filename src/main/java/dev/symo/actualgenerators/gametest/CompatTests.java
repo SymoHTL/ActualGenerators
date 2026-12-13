@@ -1102,6 +1102,125 @@ public final class CompatTests {
                 .thenSucceed();
     }
 
+    /**
+     * LaserIO, the pack's laser logistics, with ours at both ends: a Surge Bank fed by a creative
+     * Powah cell has its front at a laser node whose side toward it holds an energy card set to
+     * extract, and a second node, linked to the first, holds one set to insert on its side toward a
+     * second Surge Bank's back. Beside it the same two nodes and cards between the creative cell
+     * and a bank, so the line's own rate is read beside ours. An energy card moves up to LaserIO's
+     * {@code max_fe_tick} (1,000,000 as the pack ships it) every tick, so both lines carry a bank's
+     * face rate. The nodes are linked and the cards put in with the calls LaserIO's wrench and node
+     * window make; nothing of ours is set.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aSurgeBankFeedsALaserNodeAndALinkedNodeFillsABank(GameTestHelper helper) {
+        BlockPos plainCell = new BlockPos(0, 2, 0);
+        BlockPos plainFrom = plainCell.east();
+        BlockPos plainTo = new BlockPos(3, 2, 0);
+        BlockPos plainSink = plainTo.east();
+        BlockPos cell = new BlockPos(0, 2, 2);
+        BlockPos bank = cell.east();
+        BlockPos from = bank.east();
+        BlockPos to = new BlockPos(3, 2, 4);
+        BlockPos sink = to.east();
+        int window = 100;
+        long[] mark = new long[2];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    Block creative = block("powah:energy_cell_creative");
+                    Block node = block("laserio:laser_node");
+                    Block surgeBank = ModBlocks.SURGE_BANK.get();
+                    click(helper, player, new ItemStack(creative), plainCell.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(node), plainCell, Direction.EAST, true);
+                    click(helper, player, new ItemStack(node), plainTo.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(surgeBank), plainTo, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), cell.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(surgeBank), cell, Direction.EAST, true);
+                    click(helper, player, new ItemStack(node), bank, Direction.EAST, true);
+                    click(helper, player, new ItemStack(node), to.below(), Direction.UP, true);
+                    click(helper, player, new ItemStack(surgeBank), to, Direction.EAST, true);
+                    assertStands(helper, plainFrom, node);
+                    assertStands(helper, plainTo, node);
+                    assertStands(helper, plainSink, surgeBank);
+                    assertStands(helper, bank, surgeBank);
+                    assertStands(helper, from, node);
+                    assertStands(helper, to, node);
+                    assertStands(helper, sink, surgeBank);
+                    helper.assertValueEqual(helper.getBlockState(bank).getValue(MachineBlock.FACING), Direction.EAST,
+                            "the rig: the bank's front is at the first node");
+                    helper.assertValueEqual(helper.getBlockState(sink).getValue(MachineBlock.FACING), Direction.EAST,
+                            "the rig: the sink's back is at the second node");
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    linkLasers(helper, plainFrom, plainTo);
+                    linkLasers(helper, from, to);
+                    laserCard(helper, plainFrom, Direction.WEST, "laserio:card_energy", LASER_EXTRACT);
+                    laserCard(helper, plainTo, Direction.EAST, "laserio:card_energy", LASER_INSERT);
+                    laserCard(helper, from, Direction.WEST, "laserio:card_energy", LASER_EXTRACT);
+                    laserCard(helper, to, Direction.EAST, "laserio:card_energy", LASER_INSERT);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(energyHeld(helper, sink) > 0, "the bank behind the second node fills from the bank before the first");
+                    helper.assertTrue(energyHeld(helper, plainSink) > 0,
+                            "the rig: the bank behind the plain line's second node fills from the creative cell alone");
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    mark[0] = energyHeld(helper, sink);
+                    mark[1] = energyHeld(helper, plainSink);
+                })
+                .thenIdle(window)
+                .thenExecute(() -> {
+                    long ours = (energyHeld(helper, sink) - mark[0]) / window;
+                    long plain = (energyHeld(helper, plainSink) - mark[1]) / window;
+                    int faceRate = Math.min(
+                            ((MachineBlockEntity) helper.getBlockEntity(bank)).energyStorage().getMaxExtract(),
+                            ((MachineBlockEntity) helper.getBlockEntity(sink)).energyStorage().getMaxReceive());
+                    LOGGER.info("[compat] laserio, a surge bank into a node and a linked node into a bank: {} FE/t, the creative cell's line {} FE/t, a bank's face {} FE/t",
+                            ours, plain, faceRate);
+                    helper.assertTrue(plain > 0, "the rig: the creative cell's line moves nothing");
+                    helper.assertTrue(ours >= PipeBenchmark.HELD * plain, String.format(Locale.ROOT,
+                            "the bank behind the second node fills at %d FE/t out of the bank before the first, where the "
+                                    + "creative cell's line carries %d FE/t", ours, plain));
+                    helper.assertTrue(ours >= PipeBenchmark.HELD * faceRate, String.format(Locale.ROOT,
+                            "the bank behind the second node fills at %d FE/t, where a bank's face moves %d FE/t", ours, faceRate));
+                })
+                .thenSucceed();
+    }
+
+    private static final String LASER_NODE = "com.direwolf20.laserio.common.blockentities.LaserNodeBE";
+    private static final byte LASER_INSERT = 0;
+    private static final byte LASER_EXTRACT = 1;
+
+    /** Links the laser nodes at {@code a} and {@code b}, the call LaserIO's wrench makes on the second click. */
+    private static void linkLasers(GameTestHelper helper, BlockPos a, BlockPos b) {
+        call("com.direwolf20.laserio.common.blockentities.basebe.BaseLaserBE", helper.getBlockEntity(a), "handleConnection",
+                helper.getBlockEntity(b));
+        if (!Boolean.TRUE.equals(call("com.direwolf20.laserio.common.blockentities.basebe.BaseLaserBE", helper.getBlockEntity(a),
+                "isNodeConnected", helper.absolutePos(b)))) {
+            throw new GameTestAssertException("the rig: the laser nodes at " + a + " and " + b + " are not linked");
+        }
+    }
+
+    /**
+     * Puts a LaserIO card of {@code id} in {@code mode} into the first card slot of the node at
+     * {@code at}, on its side toward {@code side}: what a player does in the node's window.
+     */
+    private static void laserCard(GameTestHelper helper, BlockPos at, Direction side, String id, byte mode) {
+        ItemStack card = new ItemStack(item(id));
+        call("com.direwolf20.laserio.common.items.cards.BaseCard", null, "setTransferMode", card, mode);
+        Object node = helper.getBlockEntity(at);
+        try {
+            Object[] sides = (Object[]) foreign(LASER_NODE).getField("nodeSideCaches").get(node);
+            Object slots = sides[side.ordinal()].getClass().getField("itemHandler").get(sides[side.ordinal()]);
+            ((net.neoforged.neoforge.items.ItemStackHandler) slots).setStackInSlot(0, card);
+        } catch (ReflectiveOperationException | ClassCastException thrown) {
+            throw new GameTestAssertException("the rig: no card slots on the laser node at " + at + ": " + thrown);
+        }
+    }
+
     /** A public Flux network owned by {@code owner}, made as Flux's own window makes one. */
     private static Object aFluxNetwork(ServerPlayer owner, String name) {
         Object data = call(FLUX_DATA, null, "getInstance");
