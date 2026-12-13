@@ -36,6 +36,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
   pays the network's way, and its range upgrades set the reach.
+- A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
+  pattern goes whole to one machine through the pads on the provider, so a machine with one pad
+  per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.
 
 ### World
 

@@ -329,6 +329,14 @@ nobody takes comes back in the same call. The pad holds nothing in between,
 and a pushed lot costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.
 
+An AE2 pattern provider's pattern goes whole to one machine. Every pad on the
+provider's faces is one door, and all of a pattern's ingredients go to a single
+block whose pads take every one of them (a hatch counts as its structure's
+controller): a Metallurgic Infuser with one pad for the metal and one for the
+infusing item gets both. A pattern no machine can take whole is refused and
+AE2 keeps the ingredients; with blocking mode on, a machine still holding a
+pattern's ingredients gets no second one.
+
 A network has a name, a colour and a centre. Clicking an unlinked pad with the
 Linking Tool offers the networks that exist, or a name box for a new one; the
 tool remembers the last network it put a pad on, lists it first, framed, and
