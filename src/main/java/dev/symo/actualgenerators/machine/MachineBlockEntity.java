@@ -99,6 +99,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private boolean working;
     private int autoIoCooldown;
     private int ticksSinceAutoIo;
+    /** Faces whose neighbour takes or gives power a tick's worth a tick: served every tick. */
+    private final PerTickDoors perTick = new PerTickDoors();
     private int workCooldown;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
@@ -448,6 +450,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
             // unloaded chunk empties a stale gap at the rated speed rather than in one burst.
             autoIo(level, pos, state, Math.min(ticksSinceAutoIo, autoIoCooldown));
             ticksSinceAutoIo = 0;
+        } else if (perTick.any() || doorsBeyondFacesEveryTick()) {
+            // A cable takes a tick's worth a tick: between passes, its door gets its tick (PerTickDoors).
+            autoIoEveryTick(level, pos, state);
         }
 
         if (didWork != working) {
@@ -601,12 +606,41 @@ public abstract class MachineBlockEntity extends BlockEntity {
         // A kind with both auto flags off is nobody's business but the neighbours': the faces stay
         // open for anything that comes looking, and the machine itself does not go out.
         if (sideConfig.hasAny(TransferKind.ENERGY) && sideConfig.autoAny(TransferKind.ENERGY)) {
-            autoIoEnergy(level, pos, facing, ticks);
+            autoIoEnergy(level, pos, facing, ticks, false);
+        } else {
+            perTick.clear();
         }
         if (sideConfig.hasAny(TransferKind.ITEM) && sideConfig.autoAny(TransferKind.ITEM)) {
             autoIoItems(level, pos, facing);
         }
         autoIoBeyondFaces(level, ticks);
+    }
+
+    /**
+     * A tick between two passes: every door whose other side takes or gives a tick's worth a tick
+     * gets that tick ({@link PerTickDoors}): power through the faces, and whatever a hatch carries.
+     * A cable or a pipe beside the machine would make the same call on its own tick.
+     */
+    private void autoIoEveryTick(ServerLevel level, BlockPos pos, BlockState state) {
+        if (perTick.any()) {
+            if (sideConfig.hasAny(TransferKind.ENERGY) && sideConfig.autoAny(TransferKind.ENERGY)) {
+                autoIoEnergy(level, pos, facing(state), 1, true);
+            } else {
+                perTick.clear();
+            }
+        }
+        if (doorsBeyondFacesEveryTick()) {
+            autoIoBeyondFacesEveryTick(level);
+        }
+    }
+
+    /** Whether a door that is not one of the six faces (a hatch) is served every tick. */
+    protected boolean doorsBeyondFacesEveryTick() {
+        return false;
+    }
+
+    /** Those doors' tick, on a tick with no pass. Nothing by default. */
+    protected void autoIoBeyondFacesEveryTick(ServerLevel level) {
     }
 
     /**
@@ -616,23 +650,33 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected void autoIoBeyondFaces(ServerLevel level, int ticks) {
     }
 
-    private void autoIoEnergy(ServerLevel level, BlockPos pos, Direction facing, int ticks) {
+    /**
+     * Power through every open face, or with {@code everyTickOnly} through the faces served every
+     * tick alone. A face that is shut, has nothing beside it or has nothing to move leaves
+     * {@link #perTick}.
+     */
+    private void autoIoEnergy(ServerLevel level, BlockPos pos, Direction facing, int ticks, boolean everyTickOnly) {
         boolean push = sideConfig.autoPush(TransferKind.ENERGY);
         boolean pull = sideConfig.autoPull(TransferKind.ENERGY);
         for (Direction side : Direction.values()) {
+            boolean pushHere = push && (!everyTickOnly || perTick.has(side, true));
+            boolean pullHere = pull && (!everyTickOnly || perTick.has(side, false));
+            if (!pushHere && !pullHere) {
+                perTick.drop(side, true);
+                perTick.drop(side, false);
+                continue;
+            }
             IoMode mode = sideConfig.get(TransferKind.ENERGY, facing, side);
-            if (!mode.isActive()) {
-                continue;
+            IEnergyStorage neighbour = mode.isActive() ? energyNeighbour(level, pos, side) : null;
+            if (neighbour != null && pushHere && mode.canOutput() && energy.canExtract()) {
+                pushEnergy(neighbour, side, ticks);
+            } else {
+                perTick.drop(side, true);
             }
-            IEnergyStorage neighbour = energyNeighbour(level, pos, side);
-            if (neighbour == null) {
-                continue;
-            }
-            if (push && mode.canOutput() && energy.canExtract()) {
-                pushEnergy(neighbour, budget(energy.getMaxExtract(), ticks), ticks);
-            }
-            if (pull && mode.canInput() && !energy.isFull()) {
-                pullEnergy(neighbour, budget(energy.getMaxReceive(), ticks), ticks);
+            if (neighbour != null && pullHere && mode.canInput() && !energy.isFull()) {
+                pullEnergy(neighbour, side, ticks);
+            } else {
+                perTick.drop(side, false);
             }
         }
     }
@@ -654,32 +698,46 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * single call carrying ten ticks' worth moves a tenth of it: a 1,000 FE/t generator fed a
      * 1,000 FE/t crusher at 100 FE/t, and read in the world as "it only transfers every second".
      * As many calls as ticks is what a cable ticking beside the machine would have made; the loop
-     * ends at the first call that moves nothing, so a full neighbour costs one call.
+     * ends at the first call that moves nothing, so a full neighbour costs one call. A neighbour
+     * that took some and then nothing with more on offer takes a tick's worth a tick, and its face
+     * gets one call every tick from then on ({@link PerTickDoors}).
      */
-    private void pushEnergy(IEnergyStorage neighbour, long budget, int ticks) {
-        long remaining = Math.min(budget, energy.stored());
-        for (int call = 0; call < Math.max(ticks, 1) && remaining > 0; call++) {
+    private void pushEnergy(IEnergyStorage neighbour, Direction side, int ticks) {
+        int calls = perTick.calls(side, true, ticks);
+        long remaining = Math.min(budget(energy.getMaxExtract(), calls), energy.stored());
+        long moved = 0;
+        boolean stopped = false;
+        for (int call = 0; call < calls && remaining > 0; call++) {
             int accepted = neighbour.receiveEnergy(offerable(remaining), false);
             if (accepted <= 0) {
-                return;
+                stopped = true;
+                break;
             }
             energy.consume(accepted);
             remaining -= accepted;
+            moved += accepted;
         }
+        perTick.after(side, true, moved, stopped);
     }
 
     /** The same, drawing: a neighbour's {@code extractEnergy} is capped per call just the same. */
-    private void pullEnergy(IEnergyStorage neighbour, long budget, int ticks) {
-        long remaining = Math.min(budget, energy.room());
-        for (int call = 0; call < Math.max(ticks, 1) && remaining > 0; call++) {
+    private void pullEnergy(IEnergyStorage neighbour, Direction side, int ticks) {
+        int calls = perTick.calls(side, false, ticks);
+        long remaining = Math.min(budget(energy.getMaxReceive(), calls), energy.room());
+        long moved = 0;
+        boolean stopped = false;
+        for (int call = 0; call < calls && remaining > 0; call++) {
             int drawn = neighbour.extractEnergy(offerable(remaining), false);
             if (drawn <= 0) {
-                return;
+                stopped = true;
+                break;
             }
             energy.generate(drawn);
             remaining -= drawn;
+            moved += drawn;
             wake();
         }
+        perTick.after(side, false, moved, stopped);
     }
 
     private void autoIoItems(ServerLevel level, BlockPos pos, Direction facing) {

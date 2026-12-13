@@ -52,6 +52,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -138,6 +139,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     private @Nullable Structure structure;
+    /** The hatches with a face served every tick ({@link dev.symo.actualgenerators.machine.PerTickDoors}); not saved. */
+    private final List<BlockPos> everyTickHatches = new ArrayList<>();
     private boolean revalidate;
     /** Never saved: a build that is interrupted is pressed again, and the walk is cheap enough once. */
     private @Nullable Build building;
@@ -440,6 +443,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** Every hatch set to pull or push does so, through its faces that are not part of the structure. */
     @Override
     protected void autoIoBeyondFaces(ServerLevel level, int ticks) {
+        everyTickHatches.clear();
         if (structure == null) {
             return;
         }
@@ -447,7 +451,35 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             // A hatch in a chunk that is not loaded is passed over: getBlockEntity would load it.
             if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                 hatch.autoTransfer(level, this, ticks);
+                if (hatch.servedEveryTick()) {
+                    everyTickHatches.add(pos);
+                }
             }
+        }
+    }
+
+    @Override
+    protected boolean doorsBeyondFacesEveryTick() {
+        return !everyTickHatches.isEmpty();
+    }
+
+    /** The hatches whose other side takes or gives a tick's worth a tick get that tick. */
+    @Override
+    protected void autoIoBeyondFacesEveryTick(ServerLevel level) {
+        if (structure == null) {
+            everyTickHatches.clear();
+            return;
+        }
+        Iterator<BlockPos> hatches = everyTickHatches.iterator();
+        while (hatches.hasNext()) {
+            BlockPos pos = hatches.next();
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+                hatch.everyTick(level, this);
+                if (hatch.servedEveryTick()) {
+                    continue;
+                }
+            }
+            hatches.remove();
         }
     }
 

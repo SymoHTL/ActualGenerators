@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 
 /**
  * Inventories that behave the way other mods' do and vanilla's never does, so the pads meet them
@@ -313,6 +314,230 @@ public final class ForeignInventories {
         @Override
         public boolean canReceive() {
             return true;
+        }
+    }
+
+    /**
+     * A store that takes, or gives, no more than {@code perTick} FE in one game tick however often
+     * it is called: a cable network, whose buffer its own mod empties once a tick. Mekanism's
+     * universal cable takes its tier's rate on the first call of a tick and nothing after it, and
+     * a Surge Bank that called it ten times every tenth tick filled a cube at 330 of the cable's
+     * 3,200 FE/t ({@code CompatTests}, 2026-12-12). It holds plenty, and room for plenty.
+     */
+    static final class Cable implements IEnergyStorage {
+        private final LongSupplier clock;
+        final int perTick;
+        private long tick = Long.MIN_VALUE;
+        private int left;
+        /** What went in and what came out, over the store's life. */
+        long received;
+        long given;
+
+        Cable(LongSupplier clock, int perTick) {
+            this.clock = clock;
+            this.perTick = perTick;
+        }
+
+        private int left() {
+            long now = clock.getAsLong();
+            if (now != tick) {
+                tick = now;
+                left = perTick;
+            }
+            return left;
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            int taken = Math.min(Math.max(toReceive, 0), left());
+            if (!simulate) {
+                left -= taken;
+                received += taken;
+            }
+            return taken;
+        }
+
+        @Override
+        public int extractEnergy(int toExtract, boolean simulate) {
+            int out = Math.min(Math.max(toExtract, 0), left());
+            if (!simulate) {
+                left -= out;
+                given += out;
+            }
+            return out;
+        }
+
+        @Override
+        public int getEnergyStored() {
+            return Integer.MAX_VALUE / 2;
+        }
+
+        @Override
+        public int getMaxEnergyStored() {
+            return Integer.MAX_VALUE;
+        }
+
+        @Override
+        public boolean canExtract() {
+            return true;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return true;
+        }
+    }
+
+    /**
+     * The same for items: a conveyor that takes, or hands out, no more than {@code perTick} items
+     * in one game tick however often it is called, one slot, the next items it carries showing in
+     * it. What it hands out is {@code gives}; what it takes is counted and gone.
+     */
+    static final class Belt implements IItemHandler {
+        private final LongSupplier clock;
+        final int perTick;
+        private final ItemStack gives;
+        private long tick = Long.MIN_VALUE;
+        private int left;
+        long received;
+        long given;
+
+        Belt(LongSupplier clock, int perTick, ItemStack gives) {
+            this.clock = clock;
+            this.perTick = perTick;
+            this.gives = gives.copyWithCount(1);
+        }
+
+        private int left() {
+            long now = clock.getAsLong();
+            if (now != tick) {
+                tick = now;
+                left = perTick;
+            }
+            return left;
+        }
+
+        @Override
+        public int getSlots() {
+            return 1;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return gives.isEmpty() ? ItemStack.EMPTY : gives.copyWithCount(Math.min(left(), gives.getMaxStackSize()));
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            int taken = Math.min(stack.getCount(), left());
+            if (!simulate) {
+                left -= taken;
+                received += taken;
+            }
+            return stack.copyWithCount(stack.getCount() - taken);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (gives.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            int out = Math.min(Math.min(Math.max(amount, 0), left()), gives.getMaxStackSize());
+            if (!simulate) {
+                left -= out;
+                given += out;
+            }
+            return gives.copyWithCount(out);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return Integer.MAX_VALUE;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return true;
+        }
+    }
+
+    /**
+     * The same for fluids: a pipe network that takes, or gives, no more than {@code perTick} mB in
+     * one game tick however often it is called. What it gives is {@code gives}.
+     */
+    static final class Pipe implements IFluidHandler {
+        private final LongSupplier clock;
+        final int perTick;
+        private final FluidStack gives;
+        private long tick = Long.MIN_VALUE;
+        private int left;
+        long received;
+        long given;
+
+        Pipe(LongSupplier clock, int perTick, FluidStack gives) {
+            this.clock = clock;
+            this.perTick = perTick;
+            this.gives = gives.copyWithAmount(1);
+        }
+
+        private int left() {
+            long now = clock.getAsLong();
+            if (now != tick) {
+                tick = now;
+                left = perTick;
+            }
+            return left;
+        }
+
+        @Override
+        public int getTanks() {
+            return 1;
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return gives.isEmpty() ? FluidStack.EMPTY : gives.copyWithAmount(left());
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            return Integer.MAX_VALUE;
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack stack) {
+            return true;
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            int taken = Math.min(resource.getAmount(), left());
+            if (action.execute()) {
+                left -= taken;
+                received += taken;
+            }
+            return taken;
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            if (gives.isEmpty() || !FluidStack.isSameFluidSameComponents(resource, gives)) {
+                return FluidStack.EMPTY;
+            }
+            return drain(resource.getAmount(), action);
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            if (gives.isEmpty()) {
+                return FluidStack.EMPTY;
+            }
+            int out = Math.min(Math.max(maxDrain, 0), left());
+            if (action.execute()) {
+                left -= out;
+                given += out;
+            }
+            return gives.copyWithAmount(out);
         }
     }
 

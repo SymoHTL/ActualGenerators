@@ -19,6 +19,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   in `./gradlew build` (red for `[21.1.0,)` against 21.1.236). That the versions in
   `gradle.properties` are the pack's is not gated: read them off the instance's `mods` folder and
   `minecraftinstance.json` before raising one.
+- **Sodium and Iris are in the pack** (Sodium 0.8.12, Sodium Extra, Iris 1.8.14-beta.1,
+  ImmediatelyFast, ModernFix; read off the instance 2026-12-12). No client of ours has run among
+  them. Read in Sodium's jar the same day, not run: its chunk builder asks every block's model
+  `getModelData(level, pos, state, data)` with a `LevelSlice` and passes the answer to
+  `getRenderTypes` and `getQuads`, so the casing's joins, markers, detail tiles and glow reach
+  it (`client/ConnectedCasingModel`). The slice holds blocks up to `NEIGHBOR_BLOCK_RADIUS` 2
+  past its section; `getModelData` reads the six neighbours, the block two below
+  (`ShellPattern.middleFor`, the tray's lowest course) and the hatch at the block itself, all
+  inside it. A model that reads farther gets air under Sodium and the real block without it:
+  HAZARD (no gate; the model is client-only, and the gametest server cannot load it). Sodium
+  dispatches `AFTER_SOLID/CUTOUT/TRANSLUCENT_BLOCKS` itself per chunk layer
+  (`NeoForgeLevelRenderHooks.runChunkLayerEvents`), and `AFTER_WEATHER` is NeoForge's own, so the
+  hologram, the link overlay (both `AFTER_TRANSLUCENT_BLOCKS`) and the storm (`AFTER_WEATHER`)
+  still get their stage. What Iris does with them under a shader pack cannot be read off a jar:
+  the click list has it.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime` in `build.gradle`, versions in
   `gradle.properties`. Never a hard dependency: those classes are loaded by the other mod's own
   plugin scan, so an absent mod means an unloaded class. JEI and Jade are in; EMI planned.

@@ -189,14 +189,7 @@ public final class OwnPassTests {
                     stores[1] = ForeignInventories.install(helper, MACHINE.above(), sink());
                     stocked[0] = stores[0].total();
                     EnergyBalanceTests.start(rig.machine(), rig.place(), true);
-                    MachineBlockEntity machine = rig.machine().get();
-                    SideConfig sides = machine.sideConfig();
-                    sides.setAll(TransferKind.ITEM, IoMode.DISABLED);
-                    sides.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.INPUT);
-                    sides.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.OUTPUT);
-                    sides.setAuto(TransferKind.ITEM, false, true);
-                    sides.setAuto(TransferKind.ITEM, true, true);
-                    machine.invalidateCapabilitiesOnSideChange();
+                    bottomInTopOut(rig.machine().get());
                 })
                 .thenExecuteFor(SETTLE, () -> hold(rig.machine().get()))
                 .thenExecute(() -> EnergyBalanceTests.prime(rig.machine().get()))
@@ -210,6 +203,86 @@ public final class OwnPassTests {
                     verdict(helper, name, busy, String.format(Locale.ROOT,
                             "fitted, %,d drawn from the store below and %,d handed to the store above in %d ticks",
                             drawn, handed, SETTLE + 1 + WINDOW), drawn, handed, "items");
+                })
+                .thenSucceed();
+    }
+
+    /** Items in at the bottom face and out at the top, both auto flags on, every other face shut. */
+    private static void bottomInTopOut(MachineBlockEntity machine) {
+        SideConfig sides = machine.sideConfig();
+        sides.setAll(TransferKind.ITEM, IoMode.DISABLED);
+        sides.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.INPUT);
+        sides.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.OUTPUT);
+        sides.setAuto(TransferKind.ITEM, false, true);
+        sides.setAuto(TransferKind.ITEM, true, true);
+        machine.invalidateCapabilitiesOnSideChange();
+    }
+
+    // ------------------------------------------------------------------ between belts
+
+    /*
+     * The same four machines between two stores that take or give a tick's worth a tick however
+     * often they are asked (ForeignInventories.Belt): a conveyor, a transporter network. Each belt
+     * carries about twice what the drawer-fed reading above moved a tick, so a machine that waits
+     * here waits for its own pass, not for the belt. Logged as [cable] rows beside the cable and
+     * pipe readings of PerTickStoreTests; a pass every tenth tick alone carries a tenth of a belt.
+     * What keeps a face up with a belt is the slot hurry, not PerTickDoors: with the hurry off the
+     * crusher and the charger worked 41 and 40 % of their ticks here (2026-12-13); the cell and
+     * the combustor eat too little for a tenth of a belt to stop them.
+     */
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void resonanceCrusherRunsBetweenBelts(GameTestHelper helper) {
+        betweenBelts(helper, "resonance_crusher", EnergyBalanceTests.resonanceCrusher(helper, MACHINE),
+                new ItemStack(Items.IRON_ORE), 128, 256);
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void corrosionCellRunsBetweenBelts(GameTestHelper helper) {
+        betweenBelts(helper, "corrosion_cell", EnergyBalanceTests.corrosionCell(helper, MACHINE),
+                new ItemStack(Items.COPPER_BLOCK), 1, 1);
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void enchantmentCombustorRunsBetweenBelts(GameTestHelper helper) {
+        betweenBelts(helper, "enchantment_combustor", EnergyBalanceTests.enchantmentCombustor(helper, MACHINE),
+                EnergyBalanceTests.book(helper, Enchantments.SHARPNESS, 5), 1, 1);
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void crystalChargerRunsBetweenBelts(GameTestHelper helper) {
+        betweenBelts(helper, "crystal_charger", EnergyBalanceTests.crystalCharger(helper, MACHINE),
+                new ItemStack(ModItems.FLUX_CRYSTAL.get()), 4, 4);
+    }
+
+    private static void betweenBelts(GameTestHelper helper, String name, EnergyBalanceTests.Rig rig, ItemStack input,
+                                     int in, int out) {
+        ForeignInventories.Belt below = new ForeignInventories.Belt(helper.getLevel()::getGameTime, in, input);
+        ForeignInventories.Belt above = new ForeignInventories.Belt(helper.getLevel()::getGameTime, out, ItemStack.EMPTY);
+        Busy busy = new Busy();
+        helper.startSequence()
+                .thenExecute(rig.surround())
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, MACHINE.below(), below);
+                    ForeignInventories.install(helper, MACHINE.above(), above);
+                    EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+                    bottomInTopOut(rig.machine().get());
+                })
+                .thenExecuteFor(SETTLE, () -> hold(rig.machine().get()))
+                .thenExecute(() -> EnergyBalanceTests.prime(rig.machine().get()))
+                .thenExecuteFor(WINDOW, () -> {
+                    hold(rig.machine().get());
+                    busy.tick(rig.machine().get());
+                })
+                .thenExecute(() -> {
+                    String row = String.format(Locale.ROOT,
+                            "%s fitted between belts of %,d and %,d items/t: busy %d %%, %,d drawn and %,d handed in %d ticks",
+                            name, in, out, busy.percent(), below.given, above.received, SETTLE + 1 + WINDOW);
+                    ActualGenerators.LOGGER.info("[cable] {}", row);
+                    helper.assertTrue(below.given > 0 && above.received > 0, "nothing moved: " + row);
+                    helper.assertTrue(busy.worked >= PipeBenchmark.HELD * busy.ticks, "under "
+                            + Math.round(PipeBenchmark.HELD * 100) + " % busy between belts that take a tick's worth "
+                            + "a tick, the face pass is the cap (MachineBlockEntity.hurryTransferIfSlotsAreTight): " + row);
                 })
                 .thenSucceed();
     }

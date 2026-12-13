@@ -45,8 +45,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      storage (it needs a module put in through its window), Storage Drawers, Industrial
      Foregoing's machines; Almost Unified (read from the pack's config, not run); a whole AE2
      crafting job (CPU and request) through a provider on a pad; other mods' pipes and cables on our
-     machines' faces beyond Pipez (Pipez item, energy and fluid pipes on a Resonance Crusher
-     and two fluid hatches ran 2026-12-12). Functional Storage is the pack's 1.5.7 in the run
+     machines' faces beyond Pipez and Mekanism (Pipez item, energy and fluid pipes on a
+     Resonance Crusher and two fluid hatches ran 2026-12-12; Mekanism transporters, a universal
+     cable and a mechanical pipe the same day, and a Surge Bank into a universal cable at the
+     cable's full 3,200 FE/t once `machine/PerTickDoors` was in; it had been 330). Functional Storage is the pack's 1.5.7 in the run
      (read off the instance's mods folder 2026-12-12).
    - FTB Chunks claims, run on the server among FTB Chunks 2026-12-12 with his world's
      settings (`fake_players: "check"`, `def_fake_player_ids: true`), not yet seen in a
@@ -231,9 +233,19 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
 
 ## In game, not yet seen
 
+- A door that a cable takes a tick's worth a tick (2026-12-12/13, `machine/PerTickDoors`): a
+  Surge Bank with a Mekanism basic universal cable on its front into a basic energy cube. The
+  cube fills at about 3,200 FE/t (Mekanism's own readout: 8 kJ/t), where it was a tenth of
+  that. The same with a Mekanism mechanical pipe on a Refinery's fluid output hatch set to
+  OUT: the pipe carries its full rate, not a tenth.
 - The pack's versions (2026-12-12): the jar built on NeoForge 21.1.236, JEI 19.27, Jade 15.10.5
   and GuideME 21.1.17 in his Infinity Legacy II instance: JEI shows our recipe categories, Jade
   our bars, the guide book opens.
+- Our rendering among the pack's Sodium and Iris (2026-12-12, `knowledge/integrations.md`; read
+  in Sodium's jar, never run): in his world, a formed Crude and Electric Blast Furnace and a
+  Refinery show joined walls, detail tiles, glowing coil runs and the hatch markers; the
+  hologram, the link overlay of a held Linking Tool and a Tesla storm draw. Then the same once
+  with a shader pack on (Iris): anything missing, black or drawn through the world is a report.
 - A Tesla Array that seeded a storm (2026-12-12): after the storm ends, break the controller and
   place it back; the seed button's tooltip still counts the cooldown down and a click on it
   seeds nothing.

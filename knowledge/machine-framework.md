@@ -100,6 +100,33 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `< maxBatch()`. A machine batching a stack a tick therefore gets a pass a tick (it has to);
     an unupgraded one keeps to the interval. Item and energy neighbour lookups both go through
     `BlockCapabilityCache`, so a per-tick pass stays cheap.
+  - **A door whose other side takes a tick's worth a tick is served every tick**
+    (`machine/PerTickDoors`, 2026-12-12). A cable network (Mekanism's universal cable) takes its
+    rate per TICK, not per call: the pass's first call filled it and the next nine were refused,
+    so every face and every energy hatch gave a cable exactly a tenth of its rate. A Surge Bank
+    into a basic universal cable delivered 330 of its 3,200 FE/t; the class test
+    (`PerTickStoreTests`, every machine face both ways and both energy hatches, against the
+    stand-in `ForeignInventories.Cable`) read 10 % on all 22 doors. The hurry did not catch it:
+    it fires only on a tick a machine worked with its buffer near an edge, and the Surge Bank
+    never works. A door whose other side took some and then refused while ours could go on gets
+    ONE call of one tick's budget on every tick, in the pass and between passes, until a tick
+    moves nothing; a receiver that takes every call never enters, a full one stays one tick.
+    Not saved: the next pass finds it again. A multiblock keeps the list of its hatches in that
+    state (`everyTickHatches`) so a tick between passes walks only those. Cost: one capability
+    call a tick per such door, what the cable beside it spends on its own tick.
+    The same was true of a hatch's items and fluid (2026-12-13): against a belt or a pipe that
+    takes or gives a tick's worth a tick (`ForeignInventories.Belt`, `.Pipe`) an item output
+    hatch, an item input hatch and both fluid hatches each read 10 %; now 100 %. For them the
+    door's tick is one pass of that door (`HatchBlockEntity.itemsThrough`, `fluidThrough`): the
+    other side stopped when it took some and ours still holds some, or gave some and ours
+    still has room. The cost there is a pass of one door a tick, which for a netherite item
+    hatch is every slot asked once. A machine's own item faces needed nothing: between two
+    belts the slot hurry keeps the crusher and the charger busy every tick, and with the hurry
+    turned off they worked 41 and 40 % (`OwnPassTests`, `...RunsBetweenBelts`).
+    The Surge Bank's Mekanism reading first came out at 2,912 of 3,200 FE/t: the bank is placed
+    empty, its first pass ran out of power before the cable stopped taking, so the door was found
+    one pass later and those nine ticks fell in the window. A door that misses one tick and is
+    kept for a second did not change it; the rig now reads the line 40 ticks later, at 3,200.
   - **A source slot is asked again while the other side took all it gave** (`machine/Movers`,
     2026-12-12, the same rule the pads have had since 2026-12-08). Most handlers hand out a
     stack a call (`ItemStackHandler`, a drawer, a stack-upgraded chest), so one ask a slot a

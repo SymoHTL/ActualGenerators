@@ -73,6 +73,20 @@ buttons have their ids to themselves").
   turned each red with its own message ("iron dust arrives in the barrel under the crusher",
   "all the water arrives", 0 of 4,000). The energy pipe was not broken on its own: without
   power the crusher test fails at the same line as without the item face.
+- The same with Mekanism (2026-12-12): a Resonance Crusher between two basic logistical
+  transporters set to pull (one out of a barrel of raw iron above it, one out of its bottom
+  into a barrel below) and powered by a basic universal cable pulling out of a creative Powah
+  cell; a basic mechanical pipe emptying one of our fluid output hatches into a fluid input
+  hatch. The same two faces broken on purpose turned both red with their own messages (9 of
+  the run's tests failed with them). And a Surge Bank pushing into a basic universal cable
+  into a basic energy cube, read against a second line where a creative cell feeds the same
+  cable and cube: the bank delivered 330 FE/t where the line carries 3,200. The cable takes its
+  rate a TICK and refuses the second call, so a pass every tenth tick carried a tenth of it,
+  and every face and hatch of ours did the same (`knowledge/machine-framework.md`, "A door whose
+  other side takes a tick's worth a tick"). Fixed with `machine/PerTickDoors`: 3,200 of
+  3,200. With the fix broken (`PerTickDoors.after` never adding a door) the bank's test was red
+  at 320 FE/t with its own message, beside the four `PerTickStoreTests` readings of the time at
+  10 %.
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost. And out of AE2
   (`anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`): a player opens the interface with an
@@ -365,15 +379,17 @@ is enabled, a source is a channel on EXPORT, and a new channel is batch 8, delay
 
 ## The pack's NeoForge: 21.1.236
 
-The dev build is on NeoForge 21.1.249; Infinity Legacy II 4.3 runs 21.1.236. A run on the
-pack's NeoForge needs no edit of `gradle.properties`: `-Pneo_version=21.1.236` overrides it for
-that one call. On its own that run dies in mod loading, before its first test, because the dev
+Since a54bd31 (2026-12-12) the build, every run and CI are on the pack's versions
+(`gradle.properties`, `knowledge/integrations.md`), so the compat run is on 21.1.236 too and
+the loader range is `[21.1.236,)` (gate `checkTheLoaderRangeStartsWhereItWasBuilt`). The story of
+how that was found: the dev build was on NeoForge 21.1.249 while Infinity Legacy II 4.3 runs
+21.1.236. A `-P` override runs the other version for one call. On its own that run dies in mod loading, before its first test, because the dev
 JEI (19.51) asks for 21.1.238 or later; the `doLast` of `runGameTestServer` reports it as "never
 got as far as its tests" instead of a pass. With the pack's own versions beside it,
 `-Pneo_version=21.1.236 -Pjei_version=19.27.0.346 "-Pjade_version=15.10.5+neoforge"
 -Pguideme_version=21.1.17`, the mod compiles against them and all 349 gametests passed on
-2026-12-12, as they did with `-Pbare` on 21.1.236. `neo_version_range` stays `[21.1.0,)`:
-nothing below 21.1.236 was run.
+2026-12-12, as they did with `-Pbare` on 21.1.236; the compat run followed the same evening
+(467 green) and the versions became the build's.
 
 ## NOT covered
 
@@ -384,12 +400,11 @@ nothing below 21.1.236 was run.
 - Almost Unified is not in the run: what it does in the pack is read from its config and its
   classes ("Almost Unified in Infinity Legacy II" above), never seen.
 - Industrial Foregoing's machines: table rows only.
-- The compat mods on the pack's NeoForge 21.1.236: the compat run is on 21.1.249; on .236 only
-  the plain and the bare run were (the section above).
 - A whole AE2 crafting job (a crafting CPU and a request): the pattern-provider tests call
   `pushPattern` themselves.
-- Other mods' pipes and cables on OUR machines' faces beyond Pipez: Mekanism's transporters
-  and cables, XNet, Super Factory Manager, Integrated Tunnels, Oritech's pipes, Create's funnels.
+- Other mods' pipes and cables on OUR machines' faces beyond Pipez and Mekanism: XNet, Super
+  Factory Manager, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
+  rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.
 - The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted

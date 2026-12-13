@@ -191,7 +191,11 @@ moves on by no more than a tick at its new speed when they go in or come out, an
 fitted then bare is paid each share at its own rate), `OwnPassTests` (every machine that moves
 items or fluids, found by a walk over the registry, fed out of a drawer that hands out a stack a
 call and emptied by nothing but its own pass, works nine ticks in ten and a multiblock runs nine
-tenths of its batch), `HatchIntakeTests` (every controller that takes an item input hatch,
+tenths of its batch; the face machines again between two belts that take a tick's worth a
+tick), `PerTickStoreTests` (every face of every machine that pushes or pulls power, found by a
+walk over the registry, and an energy, item and fluid hatch each way, against a cable, belt or
+pipe that takes or gives a tick's worth a tick however often it is asked: nine tenths of its
+rate arrives), `HatchIntakeTests` (every controller that takes an item input hatch,
 found by a walk over the registry, its hatch beside one store holding what a recipe takes and
 what none does: the hatch's own pull takes one recipe's ingredients in that recipe's ratio and
 nothing else, keeps a slot for an ingredient not there yet, and the controller works),
@@ -278,6 +282,11 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
   (face, cell, sprite) quad once (`ConnectedCasingModel.Cell`). Both were found by reading
   (`knowledge/review-2026-12-12.md`), and whether a change helped is read off a spark profile; a
   client gametest would be the gate.
+- *A model's `getModelData` reads no block more than two from its own*: Sodium builds chunks
+  from a slice that holds no more, so a farther read is air in the pack and the real block in
+  a dev client (`knowledge/integrations.md`). None; the model is client-only. A read of
+  `ShellPattern`'s level helpers through a recording `BlockGetter` in a gametest would gate
+  the shared half.
 - *The Crude Blast Furnace stokes before it takes the lot*, so a fuel that is also an
   ingredient is not counted twice: no test, since no shipped recipe takes a fuel. A gametest with
   a recipe that does would be the gate.
@@ -577,6 +586,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   fluids `OwnPassTests` (every machine that moves them, found by a walk over the registry, fed
   out of a drawer and emptied into a store by nothing but its own pass: it works nine ticks in
   ten, and a multiblock runs nine tenths of its batch; `knowledge/machine-framework.md`).
+  **A door whose other side takes or gives a tick's worth a TICK is served every tick**
+  (`machine/PerTickDoors`): a cable network refuses the second call of a tick, so a pass every
+  tenth tick carried a tenth of it (a Surge Bank into a Mekanism basic cable, 330 of 3,200 FE/t;
+  every face and hatch of ours at 10 %). A door whose other side took some and then stopped
+  while ours could go on gets one call (a hatch's items or fluid: one pass of that door) on
+  every tick until a tick moves nothing; never saved — gate `PerTickStoreTests` (every row
+  under nine tenths of the cable, belt or pipe is red) and, among Mekanism itself (`-Pcompat`),
+  `CompatTests.aSurgeBankPushesIntoAMekanismCableAndItReachesACube`. A face machine's items
+  keep up with a belt through the slot hurry — gate the between-belts readings of
+  `OwnPassTests`.
 - **A machine that stopped on a full buffer wakes when room is made in it**, whoever made
   it (its own pass, a hatch, a pad, another mod's cable): `MachineEnergyStorage.lower` on
   the edge from full to not full, `MachineBlockEntity.onBufferHasRoom`. Never a poll, never
