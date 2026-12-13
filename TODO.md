@@ -131,6 +131,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
    for: "6 yes but we need to review everything before that"; what was reviewed and the day's
    steps are in `design/release-0.1.md`, "The freeze day").
+   - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
+     below, then the jar in his world for the 2 h session; the freeze on the day his world gets
+     the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for
+     him to pick from; the `[balance]` table read by him later (sent to him 2026-12-13).
    - Done 2026-12-09: the README's status and roster match what is built (the three unbuilt
      generators came off: "the ones currenlly built are the one we will have"); the Field
      Projector came off on 2026-12-12 ("remove it idk what it even supposed to be"). Read

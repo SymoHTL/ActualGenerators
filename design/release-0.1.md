@@ -108,6 +108,17 @@ The review before it:
 On the day: back up the world (as before every jar), set `frozen_since`, then commit and push.
 The CI step then prints "frozen since <date>" instead of its NOT ACTIVE warning.
 
+His picks of 2026-12-13 (four questions, his options as he picked them):
+
+- The client: "Dev client, then jar". `runClient -Pcompat` for the "In game, not yet seen"
+  list first, then the jar into his Infinity Legacy II world, backed up, for the 2 h session.
+- The freeze: "When I start the world". He names the day his world first gets the jar, and
+  `frozen_since` is set to it then.
+- The textures: "Claude polishes first". A scripted pass over the weakest mockups, sent as
+  candidate sheets for him to pick from; his redraw of the finals stays.
+- The `[balance]` table: "Read it later". He was sent the table (every machine bare and fitted)
+  and names the numbers to move in his own time.
+
 ## The store pages (drafts, 2026-12-12)
 
 Drafts only. The upload, the accounts and the go are his (his "public release github modrinth,
