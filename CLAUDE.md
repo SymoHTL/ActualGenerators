@@ -243,7 +243,9 @@ generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
 `art/mockups/generate_shell_variants.py` `check()` (the generated models' shares and glow,
 every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
 (fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
-`--selftest` (eight cases, each RED) and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
+`--selftest` (eight cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
+two texture scripts or other than committed) and `--selftest` (five cases, three mutations RED)
+and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
 
 **HAZARD** (rules below with no gate today, and the cheapest one each):
 
@@ -725,7 +727,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     script's `check()` (every colour on its ramp; an `*_ingot.png` it does not write is
     refused) and `--selftest`. Symo, after three hand-drawn ingots: "basically every mod just
     picks iron and changes its color, why dont we do that?" The rule above is about other
-    MODS. A texture has ONE script that writes it. `knowledge/ores.md`.
+    MODS. **A texture has ONE script that writes it, and the committed file is what that script
+    writes**: two writers and the last one run wins over his pick (the steel ingot and the
+    hammer; on 2026-12-13 still the Tesla coil, the capacitance cage and the Polymer Decking)
+    — gate `art/mockups/check_texture_owners.py`, by hand after a texture script changed (every
+    `generate_*.py` run in a throwaway copy of the tree; `--selftest`, five cases, three
+    mutations RED). `knowledge/ores.md`.
   - Shapes small enough to see at once are written as a pixel map (`Canvas.paint`, digits index the
     ramp) rather than derived from rules — a heap of powder has no formula, and procedural grain
     scatter turns into a visible lattice at 16x.

@@ -234,6 +234,10 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- Four new item textures (2026-12-13, his picks off `art/mockups/candidates/tools.png`): the
+  Machine Frame a steel cage seen at an angle with a dark back panel, the Wrench one open jaw
+  with a red grip, the Linking Tool a nickel tool with a purple grip and a blue lens, the Filter
+  a round steel sieve with one lit cell. In the inventory, in a hand and in JEI.
 - AE2 and Metallurgic Infusers (2026-12-13, run on the server only, his question in
   `design/pads-and-ae2-patterns.md`): a pattern provider with blocking on, one pad on a side
   (I/O network) and one on its top (infusing network); three or more infusers, each with a pad
@@ -644,8 +648,10 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - Textures: every texture is still a mockup. Finals are hand-drawn in Aseprite (`art/README.md`).
   - His "Claude polishes first" (2026-12-13), first sheet: the four weakest item mockups, the
     Machine Frame, the Wrench, the Linking Tool and the Filter, each as now and three candidates
-    (`art/mockups/candidates/tools.png`, from `art/mockups/generate_tool_candidates.py`). Sent
-    2026-12-13; his pick per item goes into the script that owns that texture.
+    (`art/mockups/candidates/tools.png`, from `art/mockups/generate_tool_candidates.py`). His
+    picks (2026-12-13): "machine frame C, Wrench B, linking tool C, filter B", in the scripts
+    that own them. Next sheet when he wants one: the weakest blocks (the plain Machine Casing,
+    the Capacitance Cage's top, the plain Geothermal Casing).
 
 ## After 0.1
 

@@ -110,7 +110,14 @@ came from is about other MODS' art. What holds now (CLAUDE.md has it as a rule):
 - **A file has one script that writes it.** Until 2026-12-08 the blast furnace script and the
   steel-and-hammer script both wrote `steel_ingot.png` and `hammer.png`; running the first
   would have put the first drawings back over his picks. The ore script now refuses an
-  `*_ingot.png` it does not write.
+  `*_ingot.png` it does not write. It was not the last: on 2026-12-13, baking his picks of the
+  frame, wrench, linking tool and filter into their scripts, `generate_item_mockups.py`'s
+  `main()` also wrote its first Tesla coil and capacitance cage over `generate_tesla_textures.py`'s
+  picks, and an older `generate_decking_texture.py` its own Polymer Decking. Found because the
+  run left six files changed besides the four; both writers removed. The class has a gate now,
+  `art/mockups/check_texture_owners.py`: every `generate_*.py` run in a throwaway copy of the
+  tree, a file two scripts write or one written other than committed is red, a script that
+  dies is NOT RUN.
 - **A sheet with the game's pixels on it goes under `build/ore-preview/`**, never
   `art/mockups/candidates/` (tracked by git).
 - `python art/mockups/generate_ore_textures.py` writes after `check()`; `--preview` and
