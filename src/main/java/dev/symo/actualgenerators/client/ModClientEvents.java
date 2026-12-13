@@ -125,4 +125,14 @@ public final class ModClientEvents {
     public static void onRegisterGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
         event.register(ConnectedCasingModel.ID, ConnectedCasingModel.LOADER);
     }
+
+    /**
+     * The models were baked again (F3+T, a resource pack switched): the hologram's ghosts were
+     * baked from the old ones and their sprites, so they go and the next frame bakes them anew.
+     * Fired on the render thread, where the ghosts' buffers live.
+     */
+    @SubscribeEvent
+    public static void onModelsBaked(ModelEvent.BakingCompleted event) {
+        MultiblockPreviewRenderer.forgetAll();
+    }
 }

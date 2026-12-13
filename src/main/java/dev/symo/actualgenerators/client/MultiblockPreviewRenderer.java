@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
@@ -118,6 +119,24 @@ public final class MultiblockPreviewRenderer {
     private static final Map<BlockPos, Shell> SHELLS = new HashMap<>();
 
     private MultiblockPreviewRenderer() {
+    }
+
+    /**
+     * Leaving a world: the pictures' GPU buffers go now. Nothing renders on the title screen, so
+     * left to {@link #forget} they lived until the next world's first frame.
+     */
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        forgetAll();
+    }
+
+    /**
+     * Every picture and shell dropped, on the render thread: the next frame bakes what is still
+     * shown from the models as they are then. Called on leaving a world and when the models were
+     * baked again (F3+T, a resource pack), whose ghosts were baked from the old sprites.
+     */
+    static void forgetAll() {
+        forget(null);
     }
 
     @SubscribeEvent
