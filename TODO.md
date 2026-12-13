@@ -642,6 +642,10 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   one we will have, if you have good ideas that fit we can build them later too"). Portal Flux
   Generator, Storm Capacitor and Crystal Resonator are not planned.
 - Textures: every texture is still a mockup. Finals are hand-drawn in Aseprite (`art/README.md`).
+  - His "Claude polishes first" (2026-12-13), first sheet: the four weakest item mockups, the
+    Machine Frame, the Wrench, the Linking Tool and the Filter, each as now and three candidates
+    (`art/mockups/candidates/tools.png`, from `art/mockups/generate_tool_candidates.py`). Sent
+    2026-12-13; his pick per item goes into the script that owns that texture.
 
 ## After 0.1
 
