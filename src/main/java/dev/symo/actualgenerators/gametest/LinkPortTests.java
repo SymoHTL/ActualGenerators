@@ -42,12 +42,15 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.CompressionDecoder;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -2740,6 +2743,50 @@ public final class LinkPortTests {
             if (manager.exists(id)) {
                 helper.assertTrue(manager.delete(id, player), "cleanup: " + manager.networkName(id) + " is forgotten");
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The picker's opening data has no length of its own: an operator opens it with every network
+     * on the server in it. NeoForge 21.1.236 sends a window's opening data as a byte array without
+     * a limit ({@code AdvancedOpenScreenPayload}) and splits any packet past what a frame carries
+     * ({@code GenericPacketSplitter}), both read from its sources on 2026-12-13. What is ours is
+     * the codec: a snapshot of 30,000 networks and 1,000 members, more than a frame's 2 MiB, comes
+     * back from it as it went in. A test player's connection drops what it is sent, so the split
+     * itself does not run here.
+     */
+    @GameTest(template = PLATFORM)
+    public static void thePickersOpeningDataCarriesMoreNetworksThanOneFrameHolds(GameTestHelper helper) {
+        List<LinkNetworkManager.Summary> choices = new ArrayList<>();
+        for (int n = 0; n < 30_000; n++) {
+            choices.add(new LinkNetworkManager.Summary(new UUID(n, -n),
+                    String.format(java.util.Locale.ROOT, "a network with a name as long as a player types %05d", n),
+                    n * 31, n % 97, n % 5, new LinkNetworkManager.Access("player_" + n % 50, n % 2 == 0, n % 3 == 0)));
+        }
+        List<LinkNetworkManager.Member> members = new ArrayList<>();
+        for (int n = 0; n < 1_000; n++) {
+            members.add(new LinkNetworkManager.Member(new UUID(-n, n), "member_" + n));
+        }
+        NetworkPickerMenu.Snapshot sent = new NetworkPickerMenu.Snapshot(choices, Optional.of(choices.get(7).id()), true,
+                members, Optional.of(choices.get(0).id()));
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            try {
+                NetworkPickerMenu.Snapshot.STREAM_CODEC.encode(buffer, sent);
+            } catch (RuntimeException refused) {
+                throw new GameTestAssertException("the picker's codec refuses " + choices.size() + " networks and "
+                        + members.size() + " members: " + refused.getMessage());
+            }
+            int bytes = buffer.readableBytes();
+            helper.assertTrue(bytes > CompressionDecoder.MAXIMUM_COMPRESSED_LENGTH, "the rig: the snapshot is " + bytes
+                    + " bytes, not more than a frame's " + CompressionDecoder.MAXIMUM_COMPRESSED_LENGTH);
+            NetworkPickerMenu.Snapshot read = NetworkPickerMenu.Snapshot.STREAM_CODEC.decode(buffer);
+            helper.assertTrue(read.equals(sent), "the snapshot comes back as it went in, but " + read.choices().size()
+                    + " networks and " + read.members().size() + " members came back");
+            helper.assertValueEqual(buffer.readableBytes(), 0, "bytes left after the snapshot");
+        } finally {
+            buffer.release();
         }
         helper.succeed();
     }

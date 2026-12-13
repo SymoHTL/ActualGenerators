@@ -196,9 +196,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`), and a hatch crafted into
      another keeps its fluid (gate `aHatchCraftedIntoAnotherKeepsWhatItCarries`).
    - Open from that review, each with its reason:
-     - the picker's opening packet with thousands of networks (an op opens every network;
-       NeoForge sends the open data unbounded, so a very large server could exceed the packet
-       limit; HAZARD, not seen);
+     - closed 2026-12-13: the picker's opening packet with thousands of networks is no
+       defect. NeoForge sends a window's opening data unbounded and splits it past a frame (read
+       from its sources), and our codec carries 30,000 networks (gate `LinkPortTests.
+       thePickersOpeningDataCarriesMoreNetworksThanOneFrameHolds`, `knowledge/review-2026-12-12.md`);
      - closed 2026-12-13, untested in game (client only, no gate): the hologram's GPU buffers
        and the storm's slabs now go when the player leaves a world, not at the next world's
        first frame, and the ghosts are baked again after F3+T or a resource pack switch
