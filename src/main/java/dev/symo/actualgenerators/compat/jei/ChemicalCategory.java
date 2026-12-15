@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.compat.jei;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -19,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
@@ -138,9 +138,8 @@ public class ChemicalCategory implements IRecipeCategory<RecipeHolder<ChemicalRe
 
     /** The server's figure once a world is joined (server configs ride the login), the default before. */
     private int energyPerTick() {
-        ModConfigSpec.IntValue value = kind == ChemicalRecipe.Kind.REFINING
-                ? ServerConfig.REFINERY_ENERGY_PER_OPERATION_TICK
-                : ServerConfig.REACTOR_ENERGY_PER_OPERATION_TICK;
-        return ServerConfig.SPEC.isLoaded() ? value.get() : value.getDefault();
+        return EnergyTier.perTick(kind == ChemicalRecipe.Kind.REFINING
+                ? ServerConfig.REFINERY_ENERGY_TIER
+                : ServerConfig.REACTOR_ENERGY_TIER, 3);
     }
 }

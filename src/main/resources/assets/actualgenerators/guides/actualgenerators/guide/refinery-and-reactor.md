@@ -111,8 +111,8 @@ starts turning its water into salt.
 
 ## Doors, power and upgrades
 
-An **Energy Input Hatch** brings the FE: 10 FE a tick for every operation in the Refinery's
-lot, 20 in the Reactor's. **Item** and **Fluid Input Hatches** take the charge in, and **Item**
+An **Energy Input Hatch** brings the FE: 2,000 FE a tick for every operation in the lot, in
+either plant. **Item** and **Fluid Input Hatches** take the charge in, and **Item**
 and **Fluid Output Hatches** take the products out. A fluid output hatch holds one fluid, so
 ethylene, which comes with water, wants two of them. A **Redstone Hatch** works as on every box.
 

@@ -694,9 +694,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 .pattern(" B ")
                 .pattern(" A ")
                 .define('I', Tags.Items.INGOTS_IRON)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('A', Tags.Items.GEMS_AMETHYST)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
         row(output, ModItems.FILTER.get())
@@ -719,22 +719,22 @@ public class ModRecipeProvider extends RecipeProvider {
 
         machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "ARA")
                 .define('A', Tags.Items.GEMS_AMETHYST)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('R', Blocks.REDSTONE_BLOCK)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_frame", hasFrame())
                 .save(output);
 
-        // Logistics. Ports are made four at a time from one circuit board, because a base needs
-        // one per machine face, and a network that costs a board per end would never get built.
+        // Logistics. Ports are made four at a time, because a base needs one per machine face,
+        // and a network that costs a lot per end would never get built.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PORT.get(), 4)
                 .pattern(" A ")
                 .pattern("IBI")
                 .pattern(" R ")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('I', Tags.Items.INGOTS_IRON)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('R', Tags.Items.DUSTS_REDSTONE)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
         row(output, ModItems.LINK_RANGE_UPGRADE.get())

@@ -38,11 +38,12 @@ delay are all optional.
 A pad can be set up completely before it is on any network. The network line reads red until it
 is on one, and the first network the pad joins takes what its channels were told to carry.
 
-## Wireless costs FE
+## Wireless costs FE for things, not for power
 
-An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for everything
-that network moves. A network with no injector, or with empty ones, moves nothing at all. Prices
-per item, per bucket and per thousand FE are server config.
+An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items
+and fluids that network moves; the prices per item and per bucket are server config. Energy moves
+free, so a network whose injectors are flat still carries power, and nothing else. Every network
+needs an injector all the same: its reach is fitted there.
 
 ## Pushing into a pad
 

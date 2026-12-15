@@ -91,13 +91,16 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_HEAT;
     public static final ModConfigSpec.LongValue EBF_CAPACITY;
     public static final ModConfigSpec.IntValue EBF_ENERGY_PER_ITEM_TICK_PER_HEAT;
+    public static final ModConfigSpec.IntValue EBF_ENERGY_TIER;
     public static final ModConfigSpec.IntValue EBF_COPPER_COIL_HEAT;
     public static final ModConfigSpec.IntValue EBF_CONSTANTAN_COIL_HEAT;
 
     public static final ModConfigSpec.LongValue REFINERY_CAPACITY;
     public static final ModConfigSpec.IntValue REFINERY_ENERGY_PER_OPERATION_TICK;
+    public static final ModConfigSpec.IntValue REFINERY_ENERGY_TIER;
     public static final ModConfigSpec.LongValue REACTOR_CAPACITY;
     public static final ModConfigSpec.IntValue REACTOR_ENERGY_PER_OPERATION_TICK;
+    public static final ModConfigSpec.IntValue REACTOR_ENERGY_TIER;
 
     public static final ModConfigSpec.IntValue MULTIBLOCK_BUILD_PER_TICK;
     /** What a hatch of each grade lends the controller behind it, by tier ordinal. */
@@ -123,6 +126,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue TESLA_CAPACITY;
 
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_TICK;
+    public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_TICK_AT_15;
     public static final ModConfigSpec.IntValue GEOTHERMAL_MAX_SIZE;
     public static final ModConfigSpec.IntValue GEOTHERMAL_FULL_DEPTH;
     public static final ModConfigSpec.IntValue GEOTHERMAL_REACH;
@@ -134,6 +138,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue GEOTHERMAL_CAPACITY;
 
     public static final ModConfigSpec.IntValue CRUSHER_FE_PER_TICK;
+    public static final ModConfigSpec.IntValue CRUSHER_ENERGY_TIER;
     public static final ModConfigSpec.IntValue CRUSHER_TICKS;
     public static final ModConfigSpec.IntValue CRUSHER_CALIBRATION_MULTIPLIER;
     public static final ModConfigSpec.IntValue CRUSHER_BONUS_PERMILLE;
@@ -167,6 +172,9 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue LINK_INJECTOR_TRANSFER;
 
     public static final ModConfigSpec SPEC;
+
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> ENERGY_TIER_PER_TICK;
+    public static final ModConfigSpec.IntValue CRYSTAL_CHARGER_AT_ONCE;
 
     private static volatile MachineTuning cachedTuning;
 
@@ -276,6 +284,17 @@ public final class ServerConfig {
 
         BUILDER.comment("Ticks an idle machine waits before looking for work again.");
         IDLE_RECHECK_TICKS = BUILDER.defineInRange("idleRecheckTicks", 20, 1, 200);
+
+        BUILDER.pop();
+
+        BUILDER.comment(
+                "What the machines that make things draw. Each of them names its tier (energyTier in",
+                "its own section), 1 the simplest to 5 the hardest, and draws that tier's FE a tick",
+                "for one operation, bare: a multiblock draws it for every item of its lot, and speed,",
+                "overclock and the tier upgrade scale on top.").push("energy_tiers");
+        BUILDER.comment("FE a tick of one operation at tiers 1 to 5:");
+        ENERGY_TIER_PER_TICK = BUILDER.<Number>defineList("energyPerTick",
+                List.of(20, 200, 2_000, 20_000, 200_000), entry -> entry instanceof Number);
 
         BUILDER.pop();
 
@@ -495,13 +514,16 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Internal FE buffer per block of interior. The interior is the lot, so a bigger furnace",
                 "holds the same seconds of its own work.");
-        EBF_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 8_000L, 0L, Long.MAX_VALUE);
+        EBF_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 400_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
+        EBF_ENERGY_PER_ITEM_TICK_PER_HEAT = BUILDER.defineInRange("energyPerItemTickPerHeat", 20, 1, 1_000_000);
 
         BUILDER.comment(
-                "FE a tick for every item in the lot and every step of the furnace's heat, before upgrades.",
-                "A hotter furnace runs a recipe faster by the ratio of the heats, so the FE an item comes",
-                "to this times the recipe's heat times its ticks, whatever the coils.");
-        EBF_ENERGY_PER_ITEM_TICK_PER_HEAT = BUILDER.defineInRange("energyPerItemTickPerHeat", 20, 1, 1_000_000);
+                "Its tier in energy_tiers. It draws the tier's FE a tick for every item of the lot on",
+                "copper coils and more on hotter ones by the ratio of the heats; a hotter furnace runs a",
+                "recipe faster by the same ratio, so an item costs the same whatever the coils.");
+        EBF_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
 
         BUILDER.comment(
                 "The heat each grade of coil gives; the furnace runs at its worst coil's. Blast smelting",
@@ -516,24 +538,30 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Internal FE buffer per block of interior. The interior is the lot, so a bigger column",
                 "holds the same seconds of its own work.");
-        REFINERY_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 8_000L, 0L, Long.MAX_VALUE);
+        REFINERY_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 1_600_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
+        REFINERY_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 10, 1, 1_000_000);
 
         BUILDER.comment(
-                "FE a tick for every operation in the lot, before upgrades. An operation's FE is this",
-                "times its recipe's ticks, whatever the stop.");
-        REFINERY_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 10, 1, 1_000_000);
+                "Its tier in energy_tiers: the tier's FE a tick for every operation in the lot. An",
+                "operation's FE is that times its recipe's ticks, whatever the stop.");
+        REFINERY_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
 
         BUILDER.pop();
 
         BUILDER.push("chemical_reactor");
 
         BUILDER.comment("Internal FE buffer per block of interior.");
-        REACTOR_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 8_000L, 0L, Long.MAX_VALUE);
+        REACTOR_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 800_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
+        REACTOR_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 20, 1, 1_000_000);
 
         BUILDER.comment(
-                "FE a tick for every operation in the lot, before upgrades. An operation's FE is this",
-                "times its recipe's ticks, whatever the stop.");
-        REACTOR_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 20, 1, 1_000_000);
+                "Its tier in energy_tiers: the tier's FE a tick for every operation in the lot. An",
+                "operation's FE is that times its recipe's ticks, whatever the stop.");
+        REACTOR_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
 
         BUILDER.pop();
 
@@ -642,10 +670,14 @@ public final class ServerConfig {
 
         BUILDER.push("geothermal_tap");
 
-        BUILDER.comment(
-                "FE/t per block of Geothermal Casing in the plate, at full depth with heat in the pocket,",
-                "before the warm-up ramp. The smallest plate is 5x5.");
+        BUILDER.comment("No longer read since 2026-12-15: energyPerTickAt15x15 sets the rating.");
         GEOTHERMAL_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 300, 0, 1_000_000);
+
+        BUILDER.comment(
+                "FE/t of a 15x15 plate at full depth with heat in the pocket, before the warm-up ramp.",
+                "Another plate makes this times (its blocks / 225) squared: a 5x5 makes an 81st of it,",
+                "so a small tap starts a base and only a wide one runs it.");
+        GEOTHERMAL_FE_PER_TICK_AT_15 = BUILDER.defineInRange("energyPerTickAt15x15", 67_500, 0, 100_000_000);
 
         BUILDER.comment("The widest the plate may be on a side. Odd, so the cap sits centred; an even value rounds down.");
         GEOTHERMAL_MAX_SIZE = BUILDER.defineInRange("maxSize", 15, 5, 31);
@@ -678,11 +710,14 @@ public final class ServerConfig {
 
         BUILDER.push("resonance_crusher");
 
+        BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
+        CRUSHER_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 40, 0, 1_000_000);
+
         BUILDER.comment(
-                "FE/t drawn while crushing, before speed and batch scaling.",
+                "Its tier in energy_tiers: the tier's FE a tick while crushing, before speed and batch.",
                 "Speed costs power superlinearly and batching costs it linearly, so a crusher run",
                 "wide is far cheaper per item than one run fast -- which is the whole trade.");
-        CRUSHER_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 40, 0, 1_000_000);
+        CRUSHER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
 
         BUILDER.comment("Ticks one operation takes at base speed, for recipes that do not set their own.");
         CRUSHER_TICKS = BUILDER.defineInRange("ticksPerOperation", 100, 1, 72000);
@@ -751,15 +786,22 @@ public final class ServerConfig {
 
         BUILDER.push("crystal_charger");
 
-        BUILDER.comment("FE buffer, before energy upgrades. Only has to cover a tick's transfer.");
-        CRYSTAL_CHARGER_CAPACITY = BUILDER.defineInRange("capacity", 8_000_000L, 0L, Long.MAX_VALUE);
+        BUILDER.comment(
+                "FE buffer, before energy upgrades. Fitted it holds two ticks of its largest lot (ten",
+                "default crystals filled in a tick), so a charger fed every tick never waits on its buffer.");
+        CRYSTAL_CHARGER_CAPACITY = BUILDER.defineInRange("capacity", 16_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment(
                 "FE/t it moves in or out of crystals, before energy upgrades.",
                 "This is the machine's whole speed: it neither converts nor loses anything, so the",
-                "only thing upgrades buy here is throughput. At 5,000 a default crystal fills in",
-                "40 ticks, and a stack of 64 in about 43 minutes.");
+                "only thing upgrades buy here is throughput. At 100,000 a default crystal fills in",
+                "50 ticks, and a stack of 64 in about 2.7 minutes.");
         CRYSTAL_CHARGER_TRANSFER = BUILDER.defineInRange("transferRate", 100_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "The most crystals it works on at once. It takes one while its rate is under a crystal a",
+                "tick and as many as its rate covers past that, so only energy upgrades reach this.");
+        CRYSTAL_CHARGER_AT_ONCE = BUILDER.defineInRange("crystalsAtOnce", 10, 1, 64);
 
         BUILDER.pop();
 
@@ -826,9 +868,7 @@ public final class ServerConfig {
         BUILDER.comment("FE spent per bucket of fluid moved. Charged per millibucket, so a trickle still pays.");
         LINK_FE_PER_BUCKET = BUILDER.defineInRange("energyPerBucket", 10, 0, 1_000_000);
 
-        BUILDER.comment(
-                "Cut taken out of FE moved across a network, in permille. 20 means moving 1000 FE",
-                "costs 20 FE out of the injectors, so a wireless power link is lossy on purpose.");
+        BUILDER.comment("No longer read since 2026-12-15: moving energy across a network is free.");
         LINK_FE_PERMILLE_OF_ENERGY = BUILDER.defineInRange("energyTollPermille", 20, 0, 1000);
 
         BUILDER.comment("FE an Energy Injector holds.");

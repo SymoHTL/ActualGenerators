@@ -1330,16 +1330,16 @@ def thermal_probe():
 
 LINKING_TOOL = (
     "................",
-    "..........rn....",
-    ".........ron....",
-    "........ron.....",
-    "........qon..rn.",
-    "........qppqqon.",
-    "........qoooon..",
-    ".......rednnn...",
-    "......rbdc......",
-    ".....ronb.......",
-    "....zwn.........",
+    "........c.....d.",
+    "...........e....",
+    "..........edc...",
+    ".........ddccb..",
+    ".........4ccb...",
+    "........410a....",
+    ".......410....c.",
+    "......410.......",
+    ".....z10........",
+    "....zwv.........",
     "...zwv..........",
     "..zwv...........",
     ".zwv............",
@@ -1351,7 +1351,7 @@ LINKING_TOOL = (
 def linking_tool():
     """Working note."""
     c = Canvas()
-    c.paint_ramps(LINKING_TOOL, {"nopqr": NICKEL, "vwxyz": VOID, "abcde": FLUX})
+    c.paint_ramps(LINKING_TOOL, {"01234": STEEL, "vwxyz": VOID, "abcde": FLUX})
     c.save("linking_tool")
 
 

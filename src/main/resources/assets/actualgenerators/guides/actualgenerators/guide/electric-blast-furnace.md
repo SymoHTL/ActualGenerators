@@ -56,8 +56,9 @@ window's first line says the heat. A recipe runs at or under the furnace's heat,
 furnace runs it faster: the recipe's time times its heat over the furnace's. Steel takes 20 s in
 the Crude Blast Furnace, 10 s on copper coils and under 7 s on constantan.
 
-FE is drawn while it works, 20 FE a tick for every item in the lot and every step of heat, so an
-item costs the same on either coil: the hotter furnace is faster, not cheaper.
+FE is drawn while it works, 2,000 FE a tick for every item in the lot on copper coils and that
+times the heat over copper's on hotter ones, so an item costs the same on either coil: the hotter
+furnace is faster, not cheaper.
 
 <RecipeFor id="actualgenerators:constantan_heating_coil" />
 

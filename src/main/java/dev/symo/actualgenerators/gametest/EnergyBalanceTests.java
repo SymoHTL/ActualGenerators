@@ -298,7 +298,8 @@ public final class EnergyBalanceTests {
 
         measure(helper, helper.startSequence().thenExecute(rig.surround()),
                 "crystal_charger", WINDOW, charger::get, rig.place(), rig.upkeep(),
-                rate -> "empty flux crystals, one at a time at " + rate(charger.get().ratePerTick()) + " FE/t",
+                rate -> "empty flux crystals, " + charger.get().crystalsAtOnce(FluxCrystalItem.capacity())
+                        + " at a time at " + rate(charger.get().ratePerTick()) + " FE/t",
                 Expect.SPENDS, below(helper, MACHINE, Expect.SPENDS))
                 .thenSucceed();
     }
@@ -401,9 +402,12 @@ public final class EnergyBalanceTests {
                 rate -> {
                     GeothermalTapBlockEntity plate = generator.get();
                     int widest = plate.maxSize(MultiblockControllerBlockEntity.Extent.WIDTH);
+                    // The rating grows with the square of the plate, so the largest is not a multiple.
                     return "5×5 plate, " + plate.plates() + " plates, depth "
                             + Math.round(plate.depthFactor() * 100) + "%, "
-                            + ceiling(rate, plate.plates(), widest * widest, "plates");
+                            + String.format(Locale.ROOT, "%,.0f FE/t at the largest, %d plates",
+                            GeothermalTapBlockEntity.ratingAtFullDepth(widest * widest) * plate.depthFactor(),
+                            widest * widest);
                 },
                 Expect.MAKES, outlet)
                 .thenSucceed();
@@ -604,12 +608,11 @@ public final class EnergyBalanceTests {
             fit(injector, fitted);
             note("energy_injector", fitted ? "max" : "bare",
                     String.format(Locale.ROOT, "buffer %,d   face %s   %,d FE an item, %,d FE a bucket, "
-                                    + "%d‰ of every FE sent",
+                                    + "energy free",
                             injector.energyStorage().capacity(),
                             rate(injector.energyStorage().getMaxExtract()),
                             ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10),
-                            ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10),
-                            ServerConfig.valueOr(ServerConfig.LINK_FE_PERMILLE_OF_ENERGY, 20)));
+                            ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10)));
         }
 
         helper.assertTrue(injector.energyStorage().capacity() > 0, "an injector without a buffer pays for nothing");

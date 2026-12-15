@@ -42,8 +42,9 @@ any other.
 <BlockImage id="actualgenerators:crystal_charger" scale="4" />
 
 Charges crystals from its buffer, or discharges them into it; the mode button flips it round. It
-works on one crystal at a time and outputs each as it finishes, so a stack trickles out rather than
-landing in a lump. A partly charged crystal goes in and comes out normalised. The crystal leaves the
+works on one crystal at a time while its rate is under a crystal a tick, and on as many as its rate
+fills in a tick past that, up to ten with a full slot of energy upgrades. Each lot comes out as it
+finishes, so a stack trickles out rather than landing in a lump. A partly charged crystal goes in and comes out normalised. The crystal leaves the
 input slot before an FE moves and its charge is written back exactly, so breaking the block mid-charge
 can neither mint energy nor lose it.
 
