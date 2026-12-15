@@ -42,6 +42,12 @@ upgraded crafted (all base materials + how long for a max size/upgraded machine)
    ones.
 7. **Moving energy**: free. Items and fluids still pay the injector (10 FE an item, 10 FE a
    bucket); energy pays nothing. A network still needs an injector: the reach is fitted in it.
+8. **The largest fitted plants draw more than any generator makes** (the table of 2026-12-15):
+   the Electric Blast Furnace at stop 3 on constantan 382.7M FE/t, the Refinery 328M, the Reactor
+   182M, against 68.16M from the largest Tesla Array in a storm; fitted costs about 9.3x bare an
+   item. Asked: (a) leave it, a full fit is a choice and a smaller box or fewer upgrades runs;
+   (b) cap what fitted costs an item at a multiple of bare; (c) cap the lot at what a stormed
+   array feeds. His answer: "a".
 
 ## 3. How it is built
 
