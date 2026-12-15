@@ -167,6 +167,9 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> GEOTHERMAL_CASING =
             ITEMS.registerSimpleBlockItem(ModBlocks.GEOTHERMAL_CASING);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> EXTREME_TEMPERATURE_CASING =
+            ITEMS.registerSimpleBlockItem(ModBlocks.EXTREME_TEMPERATURE_CASING);
+
     public static final DeferredItem<net.minecraft.world.item.BlockItem> POLYMER_DECKING =
             ITEMS.registerSimpleBlockItem(ModBlocks.POLYMER_DECKING);
 

@@ -56,6 +56,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.LOGIC_PORT.get(), "Logic Port");
         add(ModBlocks.MACHINE_CASING.get(), "Machine Casing");
         add(ModBlocks.GEOTHERMAL_CASING.get(), "Geothermal Casing");
+        add(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "Extreme Temperature Casing");
         add(ModBlocks.REDSTONE_HATCH.get(), "Redstone Hatch");
         for (var holder : ModBlocks.allHatches()) {
             HatchBlock hatch = holder.get();

@@ -6,6 +6,7 @@ navigation:
 item_ids:
   - actualgenerators:machine_casing
   - actualgenerators:geothermal_casing
+  - actualgenerators:extreme_temperature_casing
   - actualgenerators:redstone_hatch
   - actualgenerators:item_input_hatch
   - actualgenerators:item_output_hatch
@@ -52,10 +53,10 @@ item_ids:
 # Multiblocks
 
 The late-game generators are structures you build, not blocks you place. Every one is made of
-**Machine Casing** with one controller set into it, facing out, and every one has a shape of
-its own: the Annihilation Furnace is a hollow box, three to seven blocks wide and deep and
-seven to fifteen tall, so 3×7×3 is the smallest furnace and 5×7×5 or 3×15×3 are as good as
-7×15×7; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
+a casing with one controller set into it, facing out, and every one has a shape of its own:
+the Annihilation Furnace is a hollow box of **Extreme Temperature Casing**, three to seven
+blocks wide and deep and seven to fifteen tall, so 3×7×3 is the smallest furnace and 5×7×5 or
+3×15×3 are as good as 7×15×7; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
 Casing on top; the Tesla Array is a hexagonal deck with one huge coil standing on it. Each size
 has its own limits, and the controller's window shows the shape before you place a single block.
 

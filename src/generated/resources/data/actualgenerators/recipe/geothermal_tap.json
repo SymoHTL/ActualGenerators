@@ -8,14 +8,14 @@
     "F": {
       "item": "actualgenerators:machine_frame"
     },
-    "M": {
-      "item": "minecraft:magma_block"
+    "G": {
+      "item": "actualgenerators:geothermal_casing"
     }
   },
   "pattern": [
-    " M ",
+    " G ",
     "CFC",
-    " M "
+    " G "
   ],
   "result": {
     "count": 1,

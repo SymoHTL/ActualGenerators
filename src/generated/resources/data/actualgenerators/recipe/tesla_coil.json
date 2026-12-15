@@ -7,12 +7,15 @@
     },
     "E": {
       "item": "minecraft:echo_shard"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
     }
   },
   "pattern": [
-    "CCC",
-    "CEC",
-    "CCC"
+    "CXC",
+    "XEX",
+    "CXC"
   ],
   "result": {
     "count": 8,

@@ -5,20 +5,23 @@
     "C": {
       "item": "actualgenerators:machine_casing"
     },
+    "H": {
+      "item": "actualgenerators:copper_heating_coil"
+    },
     "M": {
       "item": "minecraft:magma_block"
     },
     "P": {
-      "tag": "c:ingots/copper"
+      "item": "actualgenerators:polymer"
     }
   },
   "pattern": [
-    "PCP",
+    "PHP",
     "CMC",
-    "PCP"
+    "PHP"
   ],
   "result": {
-    "count": 4,
+    "count": 1,
     "id": "actualgenerators:geothermal_casing"
   }
 }

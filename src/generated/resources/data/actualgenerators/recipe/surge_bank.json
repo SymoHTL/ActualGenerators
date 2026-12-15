@@ -2,8 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
     "F": {
       "item": "actualgenerators:machine_frame"
+    },
+    "K": {
+      "item": "actualgenerators:constantan_heating_coil"
     },
     "L": {
       "tag": "c:storage_blocks/lead"
@@ -16,9 +22,9 @@
     }
   },
   "pattern": [
-    "PRP",
+    "PBP",
     "LFL",
-    "PRP"
+    "KRK"
   ],
   "result": {
     "count": 1,

@@ -163,9 +163,9 @@ and the height the box's floor has to be at or below for the full rating. Walk, 
 <BlockImage id="actualgenerators:annihilation_furnace" scale="4" />
 
 Mass into energy: feed it blocks and it pays by their hardness, at an efficiency set by the
-heat on its floor and how its slots are managed. It is a multiblock, a tall box of Machine
-Casing whose size is its grade, fed and drained through hatches, heated by Corium. See
-[Multiblocks](multiblocks.md) for the box, the heat, the hatches and the numbers.
+heat on its floor and how its slots are managed. It is a multiblock, a tall box of Extreme
+Temperature Casing whose size is its grade, fed and drained through hatches, heated by Corium.
+See [Multiblocks](multiblocks.md) for the box, the heat, the hatches and the numbers.
 
 ## Tesla Array
 

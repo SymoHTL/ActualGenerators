@@ -175,6 +175,7 @@ minecraft:block actualgenerators:energy_input_hatch
 minecraft:block actualgenerators:energy_output_hatch
 minecraft:block actualgenerators:ethanol
 minecraft:block actualgenerators:ethylene
+minecraft:block actualgenerators:extreme_temperature_casing
 minecraft:block actualgenerators:fluid_input_hatch
 minecraft:block actualgenerators:fluid_output_hatch
 minecraft:block actualgenerators:geothermal_casing
@@ -317,6 +318,7 @@ minecraft:item actualgenerators:energy_output_hatch
 minecraft:item actualgenerators:energy_upgrade
 minecraft:item actualgenerators:ethanol_bucket
 minecraft:item actualgenerators:ethylene_bucket
+minecraft:item actualgenerators:extreme_temperature_casing
 minecraft:item actualgenerators:filter
 minecraft:item actualgenerators:fluid_input_hatch
 minecraft:item actualgenerators:fluid_output_hatch
@@ -601,6 +603,8 @@ state actualgenerators:ethylene level=6
 state actualgenerators:ethylene level=7
 state actualgenerators:ethylene level=8
 state actualgenerators:ethylene level=9
+state actualgenerators:extreme_temperature_casing formed=false
+state actualgenerators:extreme_temperature_casing formed=true
 state actualgenerators:fluid_input_hatch facing=east
 state actualgenerators:fluid_input_hatch facing=north
 state actualgenerators:fluid_input_hatch facing=south
