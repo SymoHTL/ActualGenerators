@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "I": {
-      "tag": "c:ingots/gold"
+      "tag": "c:ingots/silver"
     },
     "O": {
       "item": "minecraft:ender_pearl"

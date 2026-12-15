@@ -33,8 +33,8 @@ public record InviteMemberPayload(int containerId, String name) implements Custo
     /** Applied on the server, and only through the picker the player actually has open. */
     public static void handle(InviteMemberPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player().containerMenu instanceof NetworkPickerMenu menu
-                    && menu.containerId == payload.containerId()) {
+            NetworkPickerMenu menu = ModNetwork.openWindow(context.player(), payload.containerId(), NetworkPickerMenu.class);
+            if (menu != null) {
                 menu.invite(context.player(), payload.name());
             }
         });

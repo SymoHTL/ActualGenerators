@@ -6,7 +6,9 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.Movers;
+import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -14,6 +16,10 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import net.minecraft.core.component.DataComponentMap;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -93,6 +99,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     @SuppressWarnings("unchecked")
     private final BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidsBeside =
             new BlockCapabilityCache[Direction.values().length];
+    /** The faces whose other side takes or gives power a tick's worth a tick; not saved. */
+    @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
+    private final PerTickDoors perTick = new PerTickDoors();
 
     public HatchBlockEntity(BlockPos pos, BlockState state) {
         // No buffer and no face rate of its own: an energy hatch hands out its controller's.
@@ -416,50 +425,118 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             boolean pullHere = inward && mode.canInput();
             boolean pushHere = !inward && mode.canOutput();
             if (!pullHere && !pushHere) {
+                perTick.drop(side, !inward);
                 continue;
             }
-            switch (kind) {
-                case ITEM -> {
-                    IItemHandler theirs = beside(Capabilities.ItemHandler.BLOCK, itemsBeside, level, side);
-                    if (theirs == null) {
-                        continue;
-                    }
-                    if (pullHere && Movers.pullItems(items, theirs)) {
-                        controller.wake();
-                    }
-                    if (pushHere) {
-                        Movers.pushItems(items, theirs);
-                    }
-                }
-                case ENERGY -> {
-                    IEnergyStorage mine = controller.hatchEnergy();
-                    IEnergyStorage theirs = beside(Capabilities.EnergyStorage.BLOCK, energyBeside, level, side);
-                    if (mine == null || theirs == null) {
-                        continue;
-                    }
-                    int span = Math.max(ticks, 1);
-                    if (pullHere && Movers.moveEnergy(theirs, mine, (long) controller.hatchEnergyRate(false) * span, ticks) > 0) {
-                        controller.wake();
-                    }
-                    if (pushHere) {
-                        Movers.moveEnergy(mine, theirs, (long) controller.hatchEnergyRate(true) * span, ticks);
-                    }
-                }
-                case FLUID -> {
-                    IFluidHandler theirs = beside(Capabilities.FluidHandler.BLOCK, fluidsBeside, level, side);
-                    if (theirs == null) {
-                        continue;
-                    }
-                    if (pullHere && Movers.moveFluid(theirs, tank)) {
-                        controller.wake();
-                    }
-                    if (pushHere) {
-                        Movers.moveFluid(tank, theirs);
-                    }
-                }
-                case REDSTONE -> {
-                }
+            through(level, controller, kind, side, inward, ticks);
+        }
+    }
+
+    /**
+     * Whatever this hatch carries through one face, against what stands past it; a controller
+     * that got some is woken. A face whose other side takes or gives a tick's worth a tick is
+     * served every tick from then on ({@link PerTickDoors}).
+     */
+    private void through(ServerLevel level, MultiblockControllerBlockEntity controller, TransferKind kind,
+                         Direction side, boolean inward, int ticks) {
+        switch (kind) {
+            case ITEM -> itemsThrough(level, controller, side, inward);
+            case ENERGY -> energyThrough(level, controller, side, inward, ticks);
+            case FLUID -> fluidThrough(level, controller, side, inward);
+            case REDSTONE -> {
             }
+        }
+    }
+
+    /**
+     * Items: the intake's pull, or everything the other side takes. The other side stopped
+     * while ours could go on when it took some and ours still holds some, or gave some and ours
+     * still has room.
+     */
+    private void itemsThrough(ServerLevel level, MultiblockControllerBlockEntity controller, Direction side,
+                              boolean inward) {
+        IItemHandler theirs = beside(Capabilities.ItemHandler.BLOCK, itemsBeside, level, side);
+        if (theirs == null) {
+            perTick.drop(side, !inward);
+            return;
+        }
+        boolean moved;
+        boolean stopped;
+        if (inward) {
+            moved = controller.hatchIntake(level).pull(items, theirs);
+            if (moved) {
+                controller.wake();
+            }
+            stopped = moved && Movers.hasRoom(items);
+        } else {
+            moved = Movers.pushItems(items, theirs);
+            stopped = moved && !Movers.isEmpty(items);
+        }
+        perTick.after(side, !inward, moved ? 1 : 0, stopped);
+    }
+
+    /** Fluid: as much as the other side takes or gives in one go, judged as items are. */
+    private void fluidThrough(ServerLevel level, MultiblockControllerBlockEntity controller, Direction side,
+                              boolean inward) {
+        IFluidHandler theirs = beside(Capabilities.FluidHandler.BLOCK, fluidsBeside, level, side);
+        if (theirs == null) {
+            perTick.drop(side, !inward);
+            return;
+        }
+        boolean moved = inward ? Movers.moveFluid(theirs, tank) : Movers.moveFluid(tank, theirs);
+        if (moved && inward) {
+            controller.wake();
+        }
+        boolean stopped = moved && (inward ? tank.getFluidAmount() < tank.getCapacity() : !tank.isEmpty());
+        perTick.after(side, !inward, moved ? 1 : 0, stopped);
+    }
+
+    /** Power through one face of an energy hatch, the controller's buffer against what stands past it. */
+    private void energyThrough(ServerLevel level, MultiblockControllerBlockEntity controller, Direction side,
+                               boolean inward, int ticks) {
+        IEnergyStorage mine = controller.hatchEnergy();
+        IEnergyStorage theirs = beside(Capabilities.EnergyStorage.BLOCK, energyBeside, level, side);
+        if (mine == null || theirs == null) {
+            perTick.drop(side, !inward);
+            return;
+        }
+        if (inward) {
+            if (Movers.moveEnergy(theirs, mine, controller.hatchEnergyRate(false), ticks, perTick, side, false) > 0) {
+                controller.wake();
+            }
+        } else {
+            Movers.moveEnergy(mine, theirs, controller.hatchEnergyRate(true), ticks, perTick, side, true);
+        }
+    }
+
+    /** Whether a face of this hatch is served every tick ({@link PerTickDoors}). */
+    boolean servedEveryTick() {
+        return perTick.any();
+    }
+
+    /**
+     * Those faces' tick, on a tick with no pass: the same checks as the pass, through those
+     * faces alone. A face that is shut, looks into the structure or moved nothing leaves the set.
+     */
+    void everyTick(ServerLevel level, MultiblockControllerBlockEntity controller) {
+        TransferKind kind = transferKind();
+        MultiblockControllerBlockEntity.Structure box = controller.structure();
+        if (kind == null || kind == TransferKind.REDSTONE || !auto() || box == null) {
+            perTick.clear();
+            return;
+        }
+        Direction facing = facing();
+        boolean inward = direction() == HatchDirection.INPUT;
+        for (Direction side : Direction.values()) {
+            if (!perTick.has(side, !inward)) {
+                continue;
+            }
+            IoMode mode = sideConfig.get(kind, facing, side);
+            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.canInput() : mode.canOutput())) {
+                perTick.drop(side, !inward);
+                continue;
+            }
+            through(level, controller, kind, side, inward, 1);
         }
     }
 
@@ -530,13 +607,43 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
                 : new HatchMenu(containerId, playerInventory, this);
     }
 
-    /** What is in the slots, on the floor; the tank's contents go with the block. */
+    /** What is in the slots, on the floor; the tank's contents go with the block (below). */
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
         for (int slot = 0; slot < items.getSlots(); slot++) {
             spill(level, pos, items.getStackInSlot(slot));
         }
+    }
+
+    /**
+     * The tank rides on the hatch's item: the loot table copies this off the block entity
+     * ({@code copy_components}), and a swap or a Resize hands back the same through
+     * {@link MultiblockControllerBlockEntity#asItem}. Gate
+     * {@code MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack}.
+     */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (!tank.isEmpty()) {
+            components.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(tank.getFluid())));
+        }
+    }
+
+    /** A hatch placed from an item that carries a tank holds it again, past its capacity if the config shrank. */
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        List<SimpleFluidContent> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+        if (!held.isEmpty() && kind() == HatchKind.FLUID) {
+            tank.setFluid(held.get(0).copy());
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_TANK);
     }
 
     // ------------------------------------------------------------------ persistence and sync

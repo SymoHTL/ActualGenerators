@@ -1,8 +1,18 @@
 {
   "loader": "actualgenerators:connected_casing",
+  "shares": [
+    60,
+    15,
+    15,
+    10
+  ],
   "textures": {
     "frame": "actualgenerators:block/refractory_bricks_formed",
     "panel": "actualgenerators:block/refractory_bricks_panel",
-    "particle": "actualgenerators:block/refractory_bricks_formed"
-  }
+    "particle": "actualgenerators:block/refractory_bricks_formed",
+    "variant_1": "actualgenerators:block/refractory_bricks_panel_1",
+    "variant_2": "actualgenerators:block/refractory_bricks_panel_2",
+    "variant_3": "actualgenerators:block/refractory_bricks_panel_3"
+  },
+  "variants": 3
 }

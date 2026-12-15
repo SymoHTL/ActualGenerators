@@ -36,7 +36,7 @@ replacing one is a drop-in — no code or datagen changes.
 
 ## Rules
 
-- **`palette.gpl` is the palette.** Ten ramps of five shades. Stay inside them
+- **`palette.gpl` is the palette.** Sixteen ramps of five shades. Stay inside them
   so every machine reads as one family; add a ramp rather than a stray colour.
 - **Light comes from the upper left.** Lightest shade top-left, darkest
   bottom-right, outline in the ramp's darkest shade.

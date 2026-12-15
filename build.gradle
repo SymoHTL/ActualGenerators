@@ -24,6 +24,11 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
+    // The pack's mods that only CurseForge carries, for the compat run alone (compat_curse_mods)
+    maven {
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
 }
 
 base {
@@ -32,6 +37,33 @@ base {
 
 // Mojang ships Java 21 to end users starting in 1.20.5, so mods must target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// `-Pcompat` puts the pack's mods (gradle.properties, compat_mods) beside ours, at run time only:
+// `./gradlew runGameTestServer -Pcompat` runs every gametest among them plus gametest/CompatTests,
+// `./gradlew runClient -Pcompat` is a dev client with them in. Their own game directories, so a
+// world with another mod's blocks in it is never opened without that mod.
+// `./gradlew runClient -Pshowroom` is that client opening the showroom (bench/Showroom): a normal
+// world of its own, made the first time, with every machine of the mod standing in it, set up and
+// running, laid new on every launch. It brings `-Pcompat` with it.
+def showroom = providers.gradleProperty('showroom').isPresent()
+def compat = providers.gradleProperty('compat').isPresent() || showroom
+// `-Pbare` leaves JEI, Jade, GuideME and spark off the run: `./gradlew runGameTestServer -Pbare`
+// is a server with our jar alone, which is what "never a hard dependency" has to survive.
+def bare = providers.gradleProperty('bare').isPresent()
+// `-Pbench` is the comparison run, `./gradlew runGameTestServer -Pbench`: the pack's mods in the
+// room and gametest/PipeBenchmark alone on the server (its tests are the only ones in the
+// namespace the run enables), so nothing else ticks beside what is being timed.
+def bench = providers.gradleProperty('bench').isPresent()
+// -Pwriteids: the gametest run writes frozen-ids.txt from what is registered instead of checking
+// it, and fails for it (gametest/FrozenIdTests).
+def writeIds = providers.gradleProperty('writeids').isPresent()
+// `./gradlew runClient -Pbench` is the bench world (package bench): a dev client among the pack's
+// mods that makes a flat world for the run, builds the stations of gametest/BenchStations in it and
+// times the server and the frames at each. Its own game directory. The spark profile every dev
+// session gets is left off there, because its sampler stops the two threads the rows time;
+// `-Pprofile` beside `-Pbench` turns it back on, for a profile of the tour instead of clean rows.
+def profile = providers.gradleProperty('profile').isPresent()
+def gametestDirectory = bench ? 'run/gametest-bench' : compat ? 'run/gametest-compat' : 'run/gametest'
 
 neoForge {
     version = project.neo_version
@@ -47,6 +79,25 @@ neoForge {
         client {
             client()
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            if (compat) {
+                gameDirectory = file('run/compat-client')
+            }
+            if (compat || bench) {
+                // Names the pack's mods leave out, which Jade refuses in a dev run (bench/DevPackFixes).
+                systemProperty 'actualgenerators.devresources', file('src/devrun/resources').absolutePath
+            }
+            if (showroom && !bench) {
+                // bench/Showroom and bench/ShowroomClient do nothing without this.
+                systemProperty 'actualgenerators.showroom', 'true'
+            }
+            if (bench) {
+                gameDirectory = file('run/bench-client')
+                // bench/BenchWorld does nothing without this.
+                systemProperty 'actualgenerators.benchworld', 'true'
+                if (!profile) {
+                    systemProperty 'actualgenerators.noprofile', 'true'
+                }
+            }
         }
 
         server {
@@ -62,8 +113,21 @@ neoForge {
         // file was first written (a changed default is never applied to an existing value).
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = file('run/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            gameDirectory = file(gametestDirectory)
+            systemProperty 'neoforge.enabledGameTestNamespaces', bench ? "${project.mod_id}_bench" : project.mod_id
+            if (bench) {
+                // Registers gametest/PipeBenchmark; no other test is in its namespace.
+                systemProperty 'actualgenerators.bench', 'true'
+            }
+            if (compat && !bench) {
+                // Registers gametest/CompatTests, every one of which fails when its mod is missing.
+                systemProperty 'actualgenerators.compat', 'true'
+            }
+            // Every id a world keeps by name, checked by gametest/FrozenIdTests.
+            systemProperty 'actualgenerators.frozenIds', file('frozen-ids.txt').absolutePath
+            if (writeIds) {
+                systemProperty 'actualgenerators.writeFrozenIds', 'true'
+            }
         }
 
         data {
@@ -86,10 +150,422 @@ neoForge {
 
 tasks.named('runGameTestServer') {
     // A plain File, captured outside the closure: the configuration cache allows nothing else in it.
-    def world = layout.projectDirectory.dir('run/gametest/world').asFile
-    def config = layout.projectDirectory.dir('run/gametest/config').asFile
-    doFirst { world.deleteDir(); config.deleteDir() }
+    def directory = gametestDirectory
+    def world = layout.projectDirectory.dir("${directory}/world").asFile
+    def config = layout.projectDirectory.dir("${directory}/config").asFile
+    def log = layout.projectDirectory.file("${directory}/logs/latest.log").asFile
+    doFirst { world.deleteDir(); config.deleteDir(); log.delete() }
+    // A server that dies before its first test leaves with exit code 0: vanilla's Main logs
+    // "Failed to start the minecraft server" and returns, so a mod that cannot load looked exactly
+    // like a green run, here and in CI. The run is green only when its own log says tests passed.
+    doLast {
+        def passed = log.exists() ? (log.text =~ /All (\d+) required tests passed/) : null
+        if (passed == null || !passed.find() || passed.group(1).toInteger() == 0) {
+            throw new GradleException("runGameTestServer: no 'All N required tests passed' in ${log}; the server never got as far as its tests")
+        }
+    }
 }
+
+// Every dev client and the dev server start on the code's server config. NeoForge keeps every value
+// it can read from a file that exists, so a default changed in code never reached a dev run: the
+// clients ran on tier lists from before the Ultimate tier and an injector a hundred and sixty times
+// too small (knowledge/stale-server-config.md; Symo, 2026-12-12, "3 yes"). The client config, which
+// holds the player's own choices, stays.
+def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' : 'run'
+[runClient: clientDirectory, runServer: 'run'].each { task, directory ->
+    tasks.named(task) {
+        def stale = layout.projectDirectory.file("${directory}/config/actualgenerators-server.toml").asFile
+        doFirst { stale.delete() }
+    }
+}
+
+// The bench world (package bench) builds in a world without asking anybody. It is a dev tool: it
+// is not in the jar, and nothing that is in the jar may name a class of it.
+def benchPackage = 'dev/symo/actualgenerators/bench/'
+tasks.named('jar') {
+    exclude "${benchPackage}**"
+}
+def checkJarHasNoBenchWorld = tasks.register('checkJarHasNoBenchWorld') {
+    def builtJar = tasks.named('jar').flatMap { it.archiveFile }
+    def needle = benchPackage
+    inputs.file(builtJar)
+    doLast {
+        def offenders = []
+        def classes = 0
+        def zip = new java.util.zip.ZipFile(builtJar.get().asFile)
+        try {
+            for (entry in java.util.Collections.list(zip.entries())) {
+                if (entry.name.startsWith(needle)) {
+                    offenders << "${entry.name} is in the jar"
+                } else if (entry.name.endsWith('.class')) {
+                    classes++
+                    // A class names another by its path, in plain ASCII, wherever it uses it.
+                    if (new String(zip.getInputStream(entry).bytes, 'ISO-8859-1').contains(needle)) {
+                        offenders << "${entry.name} names a class of the bench package"
+                    }
+                }
+            }
+        } finally {
+            zip.close()
+        }
+        if (classes == 0) {
+            throw new GradleException("checkJarHasNoBenchWorld: no class found in ${builtJar.get().asFile}; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkJarHasNoBenchWorld: the bench world must not ship:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkJarHasNoBenchWorld: ${classes} classes in the jar, none of or naming ${needle}")
+    }
+}
+tasks.named('check') { dependsOn checkJarHasNoBenchWorld }
+
+// Every stack of ours is read back from a save by machine/OversizedStacks and nowhere else.
+// Vanilla's stack codec throws on a count over 99, and a machine's slots, a hatch's slots and a
+// furnace's lot hold more: the Electric Blast Furnace's largest lot could neither be saved nor
+// sent to a player (2026-12-09). A read anywhere else is a save that went round the helper; a
+// save that went round it without its read is caught by gametest/Saves on every balance row.
+def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def home = 'OversizedStacks.java'
+        def pattern = ~/ItemStack\s*\.\s*(parse|parseOptional)\s*\(|\.saveOptional\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            if (file.name != home) {
+                file.readLines('UTF-8').eachWithIndex { line, i ->
+                    if (line =~ pattern) {
+                        offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
+                    }
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkStacksAreSavedOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkStacksAreSavedOneWay: a stack is saved or read past machine/OversizedStacks "
+                    + "(a count over 99 throws there):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkStacksAreSavedOneWay: ${files} sources, every stack read through machine/OversizedStacks")
+    }
+}
+tasks.named('check') { dependsOn checkStacksAreSavedOneWay }
+
+// The jar claims only the loader it was built and tested on: the lower end of neo_version_range is
+// neo_version itself, and that is Infinity Legacy II's NeoForge (21.1.236 on 2026-12-12; JEI, Jade
+// and GuideME are the pack's too). Built on 21.1.249, the jar said [21.1.0,) and nothing had run
+// on the pack's loader. knowledge/integrations.md, "The versions we build on".
+def checkTheLoaderRangeStartsWhereItWasBuilt = tasks.register('checkTheLoaderRangeStartsWhereItWasBuilt') {
+    def built = project.neo_version.toString()
+    def range = project.neo_version_range.toString()
+    inputs.property('built', built)
+    inputs.property('range', range)
+    doLast {
+        def lower = (range =~ /^\[([^,\]]+),/)
+        if (!lower.find()) {
+            throw new GradleException("checkTheLoaderRangeStartsWhereItWasBuilt: neo_version_range ${range} has no "
+                    + "inclusive lower end; nothing was checked")
+        }
+        if (lower.group(1).trim() != built) {
+            throw new GradleException("checkTheLoaderRangeStartsWhereItWasBuilt: neo_version_range ${range} starts at "
+                    + "${lower.group(1).trim()}, but the jar is built and tested on NeoForge ${built}")
+        }
+        logger.lifecycle("checkTheLoaderRangeStartsWhereItWasBuilt: ${range} starts at the NeoForge it is built on")
+    }
+}
+tasks.named('check') { dependsOn checkTheLoaderRangeStartsWhereItWasBuilt }
+
+// The README's table and the newest section of the CHANGELOG name the NeoForge the jar is built
+// and tested on, and a pack author reads them: on 2026-12-13 both still said 21.1.249, a day
+// after the build moved to the pack's 21.1.236. Older CHANGELOG sections keep what they said.
+def checkTheDocsNameTheNeoForgeItIsBuiltOn = tasks.register('checkTheDocsNameTheNeoForgeItIsBuiltOn') {
+    def built = project.neo_version.toString()
+    def readme = file('README.md')
+    def changelog = file('CHANGELOG.md')
+    inputs.property('built', built)
+    inputs.files(readme, changelog)
+    doLast {
+        def line = built.substring(0, built.lastIndexOf('.') + 1)
+        def named = ~/NeoForge\s+(${java.util.regex.Pattern.quote(line)}\d+)/
+        def sections = changelog.getText('UTF-8').split(/(?m)^## /)
+        if (sections.length < 2) {
+            throw new GradleException("checkTheDocsNameTheNeoForgeItIsBuiltOn: CHANGELOG.md has no '## ' section; nothing was checked")
+        }
+        def docs = ['README.md': readme.getText('UTF-8'), 'CHANGELOG.md, its newest section': sections[1]]
+        def wrong = []
+        docs.each { name, text ->
+            def found = (text =~ named).collect { it[1] }
+            if (found.isEmpty()) {
+                wrong << "${name} names no NeoForge ${line}x, so nothing in it was checked"
+            }
+            found.findAll { it != built }.unique().each { wrong << "${name} names NeoForge ${it}" }
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkTheDocsNameTheNeoForgeItIsBuiltOn: the jar is built and tested on NeoForge "
+                    + "${built}, but " + wrong.join('; '))
+        }
+        logger.lifecycle("checkTheDocsNameTheNeoForgeItIsBuiltOn: the README and the newest CHANGELOG section name NeoForge ${built}")
+    }
+}
+tasks.named('check') { dependsOn checkTheDocsNameTheNeoForgeItIsBuiltOn }
+
+// A number a player reads is written in Locale.ROOT: a German client's default locale wrote
+// 1,000 FE as "1.000" and 1.5 as "1,5". Grouped digits go through Numbers.grouped and nowhere
+// else, and every String.format / formatted in the code a player sees names Locale.ROOT first.
+def checkNumbersAreWrittenOneWay = tasks.register('checkNumbersAreWrittenOneWay') {
+    def sources = fileTree('src/main/java') {
+        include '**/*.java'
+        exclude '**/gametest/**', '**/bench/**', '**/datagen/**'
+    }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def home = 'Numbers.java'
+        def grouped = ~/%,d/
+        def format = ~/String\.format\s*\(\s*(?!(java\.util\.)?Locale\.ROOT\b)|\.formatted\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            file.readLines('UTF-8').eachWithIndex { line, i ->
+                if ((file.name != home && line =~ grouped) || line =~ format) {
+                    offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkNumbersAreWrittenOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNumbersAreWrittenOneWay: a number written in the player's locale, or grouped "
+                    + "past Numbers.grouped:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNumbersAreWrittenOneWay: ${files} sources, every number in Locale.ROOT")
+    }
+}
+tasks.named('check') { dependsOn checkNumbersAreWrittenOneWay }
+
+// An empty text splits into no lines, and font.split(...).get(0) on it threw in the middle of a
+// frame (a filter entry whose item has an empty name). The first line of a split goes through
+// Chrome.firstLine and nowhere else.
+def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def pattern = ~/\.split\s*\((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*\)\s*\.get\s*\(\s*0\s*\)/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def matcher = code =~ pattern
+            while (matcher.find()) {
+                offenders << "${root.relativize(file.toPath())}: ${matcher.group().replaceAll(~/\s+/, ' ')}"
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkNoFirstLineOfASplit: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNoFirstLineOfASplit: the first line of a split taken past Chrome.firstLine "
+                    + "(an empty text has none):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNoFirstLineOfASplit: ${files} sources, no first line of a split taken by hand")
+    }
+}
+tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
+
+// A payload a client sends is not a click: vanilla asks a window's stillValid (and refuses a
+// spectator) before it hands it a button, and nothing asks for a payload. A picker left open by a
+// guest the owner had taken off the network took a new name and moved the owner's pad (2026-12-12).
+// Every payload ModNetwork registers playToServer finds its window through ModNetwork.openWindow,
+// never by reading the player's containerMenu itself.
+def checkPayloadsFindTheirWindowThroughModNetwork = tasks.register('checkPayloadsFindTheirWindowThroughModNetwork') {
+    def network = file('src/main/java/dev/symo/actualgenerators/network')
+    inputs.dir(network)
+    doLast {
+        def registry = new File(network, 'ModNetwork.java').getText('UTF-8')
+        def toServer = (registry =~ /playToServer\(\s*(\w+)\.TYPE/).collect { it[1] }
+        if (toServer.isEmpty()) {
+            throw new GradleException("checkPayloadsFindTheirWindowThroughModNetwork: ModNetwork registers no "
+                    + "playToServer payload; nothing was checked")
+        }
+        def offenders = []
+        toServer.each { name ->
+            def source = new File(network, "${name}.java")
+            if (!source.exists()) {
+                offenders << "${name}: registered, but network/${name}.java is not there to be read"
+                return
+            }
+            def code = source.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            if (code.contains('containerMenu')) {
+                offenders << "${name}: reads the player's containerMenu itself"
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPayloadsFindTheirWindowThroughModNetwork: a client's payload that skips "
+                    + "ModNetwork.openWindow (stillValid, the id, no spectator):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPayloadsFindTheirWindowThroughModNetwork: ${toServer.size()} payloads a client sends, "
+                + "each through ModNetwork.openWindow")
+    }
+}
+tasks.named('check') { dependsOn checkPayloadsFindTheirWindowThroughModNetwork }
+
+// What a world keeps of a block, a network or an item besides its id is its save keys: the KEY_
+// constants every save of ours is written and read through, the field names of every codec of
+// ours (data components, and the recipe types a datapack writes) and the names of our SavedData.
+// From the pack world's first day they freeze with the ids (frozen-ids.txt): a key whose value is
+// renamed in code is data every world has under the old name and nothing reads any more.
+// frozen-save-keys.txt lists them; a line that is gone is red, and so is a key with no line. A key
+// this scan cannot see is red too: a tag is written and read through a KEY_ constant, never a
+// string literal or a constant named otherwise (vanilla's spawner keys excepted, read only).
+// -Pwriteids writes the list and fails, as the gametest run does for frozen-ids.txt.
+def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
+    def sources = fileTree('src/main/java') {
+        include '**/*.java'
+        exclude '**/gametest/**', '**/bench/**', '**/datagen/**', '**/compat/**'
+    }
+    def list = file('frozen-save-keys.txt')
+    def root = projectDir.toPath()
+    def write = writeIds
+    inputs.files(sources)
+    inputs.files(list)
+    doLast {
+        def keyConstant = ~/static\s+final\s+String\s+(KEY_\w+)\s*=\s*"([^"]*)"/
+        def codecField = ~/(?:optionalFieldOf|fieldOf)\(\s*"([^"]+)"/
+        def savedData = ~/static\s+final\s+String\s+NAME\s*=\s*ActualGenerators\.MODID\s*\+\s*"([^"]+)"/
+        def stringConstant = ~/static\s+final\s+String\s+([A-Z][A-Z0-9_]*)\s*=/
+        def tagCall = ~/\.(?:put|get)(?:Int|Long|String|Boolean|Byte|Short|Float|Double|IntArray|LongArray|ByteArray|List|Compound|UUID)\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*[,)]|\.put\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*,|\.contains\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*,/
+        def allowed = ['SpawnerSiphonBlockEntity.SPAWNER_', 'SparkAutoProfiler.OFF']
+        def lines = new TreeSet<String>()
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def text = file.getText('UTF-8')
+            def owner = file.name - '.java'
+            (text =~ keyConstant).each { match -> lines << "key ${owner} ${match[2]}" }
+            (text =~ codecField).each { match -> lines << "field ${owner} ${match[1]}" }
+            if (text.contains('extends SavedData')) {
+                (text =~ savedData).each { match -> lines << "saveddata actualgenerators${match[1]}" }
+            }
+            def strings = (text =~ stringConstant).collect { it[1] } as Set
+            file.readLines('UTF-8').eachWithIndex { line, i ->
+                (line =~ tagCall).each { match ->
+                    def key = match[1] ?: match[2] ?: match[3]
+                    def named = "${owner}.${key}"
+                    def literal = key.startsWith('"')
+                    if (literal || (strings.contains(key) && !key.startsWith('KEY_') && !allowed.any { named.startsWith(it) })) {
+                        offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
+                    }
+                }
+            }
+        }
+        if (files == 0 || lines.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: ${files} sources and ${lines.size()} keys found; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: a save key that is not a KEY_ constant, which this "
+                    + "check cannot see:\n  " + offenders.join('\n  '))
+        }
+        if (write) {
+            list.write('# Every save key of Actual Generators a world keeps: "key <class> <value>" a KEY_ constant,\n'
+                    + '# "field <class> <name>" a codec field (data components, recipe json), "saveddata <name>" a SavedData file.\n'
+                    + '# Checked by checkSaveKeysAreFrozen in ./gradlew build; written by ./gradlew build -Pwriteids (which fails).\n'
+                    + '# From the day the pack world is made a line here is never deleted: the key stays written and read.\n'
+                    + lines.join('\n') + '\n', 'UTF-8')
+            throw new GradleException("checkSaveKeysAreFrozen: wrote ${lines.size()} lines to ${list.name}; a run that writes the list checks nothing")
+        }
+        def frozen = list.exists() ? list.readLines('UTF-8').collect { it.trim() }.findAll { it && !it.startsWith('#') } as Set : [] as Set
+        if (frozen.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: ${list.name} lists nothing, so nothing was checked")
+        }
+        def gone = frozen - lines
+        def unlisted = lines - frozen
+        def wrong = []
+        if (!gone.isEmpty()) {
+            wrong << ("${gone.size()} save keys of the frozen list are no longer in the code, and a world that has them loses what "
+                    + "they held:\n  " + gone.sort().join('\n  '))
+        }
+        if (!unlisted.isEmpty()) {
+            wrong << ("${unlisted.size()} save keys are in the code but not in ${list.name}; add them in the same commit:\n  "
+                    + unlisted.sort().join('\n  '))
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkSaveKeysAreFrozen: " + wrong.join('\n'))
+        }
+        logger.lifecycle("checkSaveKeysAreFrozen: ${files} sources, ${lines.size()} save keys, every one in ${list.name}")
+    }
+}
+tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
+
+// The pad window draws no text but through Chrome.drawLine, so every line it draws is one of the
+// menu's PadWindowText lines, with its box, and PadWindowTests.everyLineOfThePadWindowFits
+// measures what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
+// is drawn in a BOX"; knowledge/windows-and-ui.md).
+def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
+    def screen = file('src/main/java/dev/symo/actualgenerators/client/LinkPortScreen.java')
+    inputs.file(screen)
+    doLast {
+        def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
+        def offenders = []
+        def lines = screen.exists() ? screen.readLines('UTF-8') : []
+        lines.eachWithIndex { line, i ->
+            if (line =~ pattern) {
+                offenders << "client/LinkPortScreen.java:${i + 1}: ${line.trim()}"
+            }
+        }
+        if (lines.isEmpty()) {
+            throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPadWindowTextIsFitted: the pad window draws text past Chrome.drawLine, "
+                    + "where no test measures it:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPadWindowTextIsFitted: ${lines.size()} lines of the pad window, every string through Chrome.drawLine")
+    }
+}
+tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
+
+// Every item of ours is named in some guide page's item_ids (CLAUDE.md, "Integrations": every
+// feature gets a page), and every structure a page imports is one runData wrote. The list of
+// items is datagen's item models, since every item we register gets one.
+def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') {
+    def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
+    def pages = fileTree("src/main/resources/${guide}") { include '*.md' }
+    def models = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
+    def written = file("src/generated/resources/${guide}")
+    inputs.files(pages, models)
+    doLast {
+        def named = [] as Set
+        def imported = [] as Set
+        pages.each { page ->
+            def text = page.getText('UTF-8')
+            def front = text.startsWith('---') ? text.split('---', 3)[1] : ''
+            (front =~ /actualgenerators:([a-z0-9_]+)/).each { named << it[1] }
+            (text =~ /ImportStructure src="([^"]+)"/).each { imported << it[1] }
+        }
+        def items = models.files.collect { it.name - '.json' }
+        if (pages.isEmpty() || items.isEmpty()) {
+            throw new GradleException("checkTheGuideNamesEveryItem: ${pages.files.size()} pages and ${items.size()} item models found; nothing was checked")
+        }
+        def unnamed = items.findAll { !named.contains(it) }.sort()
+        def missing = imported.findAll { !new File(written, it).exists() }.sort()
+        if (!unnamed.isEmpty() || !missing.isEmpty()) {
+            throw new GradleException("checkTheGuideNamesEveryItem:"
+                    + (unnamed ? "\n  no guide page names these items in its item_ids: " + unnamed.join(', ') : '')
+                    + (missing ? "\n  a page imports a structure runData did not write: " + missing.join(', ') : ''))
+        }
+        logger.lifecycle("checkTheGuideNamesEveryItem: ${items.size()} items, each named by one of ${pages.files.size()} pages; ${imported.size()} structures imported, each written")
+    }
+}
+tasks.named('check') { dependsOn checkTheGuideNamesEveryItem }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -104,17 +580,33 @@ dependencies {
     // and the mod runs perfectly well with neither installed.
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${jei_minecraft_version}-neoforge-api:${jei_version}"
-    localRuntime "mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}"
-
     compileOnly "maven.modrinth:jade:${jade_version}"
-    localRuntime "maven.modrinth:jade:${jade_version}"
+    // AE2's crafting-machine hook (compat/ae2): the AE2 of the pack's list, compiled against and
+    // never a dependency; the mod loads it only when AE2 is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
 
-    // GuideME: the in-game guide is data (markdown pages), so the mod never compiles against it.
-    localRuntime "maven.modrinth:guideme:${guideme_version}"
+    if (!bare) {
+        localRuntime "mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}"
+        localRuntime "maven.modrinth:jade:${jade_version}"
 
-    // spark: the dev client profiles every play session through it (client/SparkAutoProfiler) so
-    // two playtests can be compared number for number. Never compiled against, never shipped.
-    localRuntime "maven.modrinth:spark:${spark_version}"
+        // GuideME: the in-game guide is data (markdown pages), so the mod never compiles against it.
+        localRuntime "maven.modrinth:guideme:${guideme_version}"
+
+        // spark: the dev client profiles every play session through it (client/SparkAutoProfiler) so
+        // two playtests can be compared number for number. Never compiled against, never shipped.
+        localRuntime "maven.modrinth:spark:${spark_version}"
+    }
+
+    // The pack's mods: at run time only, and on no classpath without -Pcompat or -Pbench (AE2's
+    // API is compiled against above).
+    if (compat || bench) {
+        project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
+    }
+    // The pack's CurseForge-only mods: the compat run and its client, never the bench, whose
+    // rows are compared run to run with the room as it was.
+    if (compat && !bench) {
+        project.compat_curse_mods.split(',').each { localRuntime "curse.maven:${it.trim()}" }
+    }
 }
 
 // Expands the properties below into everything under src/main/templates.

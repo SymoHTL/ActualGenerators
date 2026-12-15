@@ -16,8 +16,19 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -27,12 +38,15 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The Tesla Array: the field of towers, what the sky over it is worth, and the cloud seeding.
  *
  * <p>What matters: a decked hexagon with a rod standing on it is an array, and anything missing
  * is not; a rod with something over it stops counting; the rating climbs with height, so an array
- * on the world floor is worth nothing at all; the buffer and the hatch rate follow the coil count;
+ * on the world floor is worth nothing at all; the buffer follows the coil count;
  * and a seeding spends the tank and the buffer, puts a storm over the field and then holds the
  * array off for the cooldown.
  *
@@ -49,7 +63,7 @@ public final class TeslaArrayTests {
     private static final BlockPos CENTRE = new BlockPos(12, 1, 12);
 
     /** Matches the config defaults. */
-    private static final long CAPACITY_PER_COIL = 25_000L;
+    private static final long CAPACITY_PER_COIL = 400_000L;
     private static final int SEED_WATER = 64_000;
     private static final long SEED_ENERGY = 10_000_000L;
     private static final double RAIN_FACTOR = 2.0;
@@ -64,6 +78,35 @@ public final class TeslaArrayTests {
             return array;
         }
         throw new IllegalStateException("no tesla array at " + pos);
+    }
+
+    /**
+     * The world's weather pays only where the sky has weather, in every dimension the server
+     * has: the Nether's and the End's level data is the overworld's, and an array in the Nether
+     * was paid the storm rate whenever the overworld stormed. Its own seeded cell pays anywhere.
+     */
+    @GameTest(template = ARENA)
+    public static void theWorldsWeatherPaysOnlyWhereTheSkyHasWeather(GameTestHelper helper) {
+        double storm = TeslaArrayBlockEntity.weatherFactor(true, true, false, false);
+        helper.assertTrue(storm > 1.0, "a storm pays more than a clear sky");
+        int walked = 0;
+        for (ServerLevel level : helper.getLevel().getServer().getAllLevels()) {
+            boolean sky = level.dimensionType().hasSkyLight();
+            double natural = TeslaArrayBlockEntity.weatherFactor(false, sky, true, true);
+            String name = level.dimension().location().toString();
+            if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+                helper.assertValueEqual(natural, storm, name + ": the overworld's storm pays");
+            }
+            if (level.dimension() == net.minecraft.world.level.Level.NETHER
+                    || level.dimension() == net.minecraft.world.level.Level.END) {
+                helper.assertValueEqual(natural, 1.0, name + ": the overworld's storm pays nothing here");
+            }
+            helper.assertValueEqual(TeslaArrayBlockEntity.weatherFactor(true, sky, false, false), storm,
+                    name + ": the array's own cell pays wherever it stands");
+            walked++;
+        }
+        helper.assertTrue(walked >= 3, "the overworld, the Nether and the End were walked, not " + walked);
+        helper.succeed();
     }
 
     /**
@@ -94,6 +137,52 @@ public final class TeslaArrayTests {
                 TeslaShape.Part.COIL, "and coil round the outside of it");
         helper.assertValueEqual(TeslaShape.layout(1).rods().size(), 1, "the smallest build is one rod");
         helper.assertValueEqual(TeslaShape.layout(2).rods().size(), 7, "and the next adds the six round it");
+        helper.succeed();
+    }
+
+    /**
+     * Every block of a rod has decking under its column, and the shape is its own mirror image
+     * east to west and north to south, at every stop; no world involved.
+     *
+     * <p>The satellites were once placed by an angle, rounded: half of an odd ring radius landed a
+     * block further out on three corners than on the fourth, and at the fifth stop that put three
+     * coil columns in the air beside the deck. Nothing that lays an array from its floor up ever
+     * laid them, so the largest array never formed for the rigs here, and no test had built one
+     * larger than the second stop.
+     */
+    @GameTest(template = ARENA)
+    public static void everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int size = TeslaShape.MIN_SIZE; size <= TeslaShape.MAX_SIZE; size++) {
+            TeslaShape.Layout layout = TeslaShape.layout(size);
+            // Past the box by a satellite's width: a rod that left the floor is what is looked for.
+            int reach = layout.radius() + TeslaShape.satelliteSide(size);
+            int offTheDeck = 0;
+            int unmirrored = 0;
+            String first = "";
+            for (int x = -reach; x <= reach; x++) {
+                for (int z = -reach; z <= reach; z++) {
+                    for (int y = 0; y < layout.height(); y++) {
+                        TeslaShape.Part part = layout.partAt(x, y, z);
+                        boolean inTheAir = y == 1 && part != TeslaShape.Part.NONE
+                                && layout.partAt(x, 0, z) != TeslaShape.Part.DECK;
+                        boolean lopsided = part != layout.partAt(-x, y, z) || part != layout.partAt(x, y, -z);
+                        offTheDeck += inTheAir ? 1 : 0;
+                        unmirrored += lopsided ? 1 : 0;
+                        if ((inTheAir || lopsided) && first.isEmpty()) {
+                            first = ", the first at " + x + ", " + y + ", " + z + " from the middle of the floor";
+                        }
+                    }
+                }
+            }
+            if (offTheDeck > 0 || unmirrored > 0) {
+                wrong.add("size " + size + ": " + offTheDeck + " rod columns with no decking under them and "
+                        + unmirrored + " positions that are not their mirror image" + first);
+            }
+        }
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(String.join("; ", wrong));
+        }
         helper.succeed();
     }
 
@@ -354,5 +443,90 @@ public final class TeslaArrayTests {
                 })
                 .thenExecute(() -> helper.getLevel().setWeatherParameters(6_000, 0, false, false))
                 .thenSucceed();
+    }
+
+    /**
+     * The seeding cooldown rides on the controller's item: broken with a pickaxe and placed back,
+     * the array seeds no sooner than it would have (before, the block entity was new and a rebuild
+     * after every storm kept the array in one), and an item that says later than one whole
+     * cooldown, as one carried in from a younger world would, waits one cooldown at most.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 300, skyAccess = true)
+    public static void aControllerBrokenAndPlacedBackSeedsNoSooner(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(SEED_SIZE).radius() - 1);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        long cooldown = ServerConfig.TESLA_SEED_COOLDOWN.get();
+        long[] leftBefore = {0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> !pos.equals(hatch));
+                    helper.setBlock(hatch, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "a size two array stands");
+                    entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    entity.energyStorage().generate(SEED_ENERGY);
+                    // The world's weather is every test's: cleared in the tick the button is pressed.
+                    helper.getLevel().setWeatherParameters(6_000, 0, false, false);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    LinkPortTests.rightClick(helper, player, controller, false);
+                    helper.assertTrue(player.containerMenu instanceof TeslaArrayMenu,
+                            "a click on the controller opens its window");
+                    player.containerMenu.clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED);
+                    player.closeContainer();
+                    helper.assertTrue(entity.hasLocalStorm(), "the window's button seeds a storm");
+                    leftBefore[0] = entity.seedCooldownLeft();
+                    helper.assertTrue(leftBefore[0] > 0, "and the clouds are spent for a while");
+
+                    placeBack(helper, player, controller, breakAndPickUp(helper, player, controller));
+                })
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(entity.isFormed(), "the array stands again round the controller placed back");
+                    long left = entity.seedCooldownLeft();
+                    helper.assertTrue(left > 0 && left >= leftBefore[0] - 20,
+                            "a controller broken and placed back seeds no sooner: " + left
+                                    + " ticks of cooldown left, " + leftBefore[0] + " before the break");
+
+                    ItemStack fromAYoungerWorld = breakAndPickUp(helper, player, controller);
+                    fromAYoungerWorld.set(ModDataComponents.NEXT_SEED.get(), helper.getLevel().getGameTime() + 100 * cooldown);
+                    placeBack(helper, player, controller, fromAYoungerWorld);
+                    long waits = array(helper, controller).seedCooldownLeft();
+                    helper.assertTrue(waits <= cooldown, "an item that says later than a whole cooldown waits one "
+                            + "cooldown at most: " + waits + " ticks left, the cooldown is " + cooldown);
+                })
+                .thenSucceed();
+    }
+
+    /** The controller broken by the player with a pickaxe, and the item it dropped picked up off the floor. */
+    private static ItemStack breakAndPickUp(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        BlockPos at = helper.absolutePos(pos);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+        player.gameMode.destroyBlock(at);
+        ItemStack dropped = ItemStack.EMPTY;
+        for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2))) {
+            if (entity.getItem().is(ModBlocks.TESLA_ARRAY.get().asItem())) {
+                dropped = entity.getItem().copy();
+                entity.discard();
+            }
+        }
+        helper.assertTrue(!dropped.isEmpty(), "the controller broken with a pickaxe drops itself");
+        return dropped;
+    }
+
+    /**
+     * The item placed by the player against the side of the deck block east of it, facing north as
+     * the rig lays it (the deck lies in the template's floor, so nothing stands under it).
+     */
+    private static void placeBack(GameTestHelper helper, ServerPlayer player, BlockPos pos, ItemStack item) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        player.setShiftKeyDown(false);
+        BlockPos beside = helper.absolutePos(pos.east());
+        InteractionResult result = player.gameMode.useItemOn(player, helper.getLevel(), item, InteractionHand.MAIN_HAND,
+                new BlockHitResult(beside.getCenter().relative(Direction.WEST, 0.5), Direction.WEST, beside, false));
+        helper.assertTrue(helper.getBlockState(pos).is(ModBlocks.TESLA_ARRAY.get()), "and goes back where it stood: the click "
+                + result + ", " + helper.getBlockState(pos) + " there, " + helper.getBlockState(pos.east()) + " east of it");
     }
 }

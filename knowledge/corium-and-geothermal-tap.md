@@ -1,6 +1,6 @@
 ---
 name: corium-and-geothermal-tap
-description: "Corium the fluid, the tap as a plate controller over per-chunk heat pockets, corium collection into fluid output hatches, and tanks as framework"
+description: "Corium the fluid, the tap as a plate controller over per-chunk heat pockets, brine (once corium) collection into fluid output hatches, and tanks as framework"
 metadata:
   type: project
 ---
@@ -16,8 +16,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (`canConvertToSource(false)`), with a `LiquidBlock` (`CORIUM`, skipped by the pickaxe tag
   loop, particle-only model) and a plain `BucketItem` (NeoForge gives every exact `BucketItem`
   the fluid item capability itself; the bucket model is `neoforge:item/bucket` through
-  `DynamicFluidContainerModelBuilder`). The bucket is exempt in `everythingTheModAddsCanBeMade`:
-  the tap makes it, and a recipe would be a recipe for the furnace's fuel. Registration order is
+  `DynamicFluidContainerModelBuilder`). Since 2026-12-09 the tap brings up **Thermal Brine**
+  and Corium is the Chemical Reactor's, out of the Thermal Sludge the Refinery leaves of the
+  brine, four buckets of brine to one (Symo's call 5 a, `knowledge/refinery-and-reactor.md`); the
+  bucket's exemption in `everythingTheModAddsCanBeMade` went when the walk learned fluids. Registration order is
   FLUID before BLOCK, so `new LiquidBlock(ModFluids.CORIUM.get(), props)` inside the block
   supplier is safe; `ModFluids.register` runs first in the mod ctor. **The tap is a multiblock
   controller** (Symo: "the geothermal thingy should be a multiblock", then "like a flat
@@ -28,8 +30,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `structure().min().getY()`, so a plate on bedrock earns the rating), nothing at all unformed;
   `maxBatch()` = plates so the buffer, hatch rate and tank follow the plate through
   `workFactor()`. Hatches go in the cap. Paid out of the pockets of EVERY chunk the plate lies
-  in (`tappedChunks`, up to four, cached per structure; `drawShared` takes an even share from
-  each and then the shortfall from whichever has it, so a dry chunk costs only its share; the
+  in (`tappedChunks`, up to four, cached per structure; a tick draws the rating or the buffer's
+  room, whichever is less (`drawFor`; before 2026-12-11 the tick that filled the buffer threw the
+  rest of its draw away, gate `aTapDrawsNoMoreThanItsBufferHasRoomFor`), and `drawShared` takes an
+  even share from each and then the shortfall from whichever has it, so a dry chunk costs only its share; the
   gauge sums them; Symo: "when the fissure is placed in like 4 chunks (cross intersection) it
   should be able to tap all 4 chunks"): `HeatPockets` is one `SavedData` per level, a
   pocket rolled once per chunk from the seed (`pocketChancePercent`, `pocketMinEnergy..
@@ -38,15 +42,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   pocket makes NOTHING (relocate). The **Thermal Probe** (`ThermalProbeItem`, `use()`, action
   bar) reads a chunk's pocket before anything is built; Symo: "an item where the player can
   read the geothermal heat of a junk before". Every FE made adds to a fee and every
-  `energyPerCoriumMillibucket` of it is a millibucket of corium in the fluid OUTPUT hatches'
-  tanks (`collectCorium` fills `outputTanks()`; the tap has had no tank of its own since the
+  `energyPerBrineMillibucket` of it is a millibucket of Thermal Brine in the fluid OUTPUT
+  hatches' tanks (`collectBrine` fills `outputTanks()`; until 2026-12-09 it was Corium, through
+  `energyPerCoriumMillibucket`; the tap has had no tank of its own since the
   hatch windows of 2026-09-11, and its window shows none). A hatch's tank overrides `fill` to
   `setCapacity` first, because `FluidTank.fill` reads the FIELD and an overridden
   `getCapacity()` alone shipped a tank that took one millibucket and never another (Symo's "it
   make 1mb and then never more"); a window's tank draws from the SYNCED amount
   (`HatchMenu.tankFluid`), never the client BE's copy, which is refreshed on chunk load and
-  hardly ever after and "reports wrong values". Corium is dear, `energyPerCoriumMillibucket`
-  100k (Symo: "make it like 100 000 FE per mb", a big plate makes it too easy); full hatch
+  hardly ever after and "reports wrong values". Corium is dear: the setting was 100k FE a
+  millibucket of Corium (Symo: "make it like 100 000 FE per mb", a big plate makes it too easy)
+  and is 100k a millibucket of brine now, so a millibucket of Corium is 400k FE of tap work; full hatch
   tanks stop collecting; energy hatches hand the buffer out OUTPUT-only. **Tanks are
   framework**: `MachineBlockEntity.fluidTank()`
   (null for the many without one) is gated per face by `fluidsForSide(side)` through

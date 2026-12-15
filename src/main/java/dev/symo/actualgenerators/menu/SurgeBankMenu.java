@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.Block;
 
 /** A battery with nothing to put in it: upgrades, energy, and what it is bleeding away. */
 public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
-    /** FE lost per second at the current charge. A long, so four slots. */
+    /** FE lost per tick at the current charge. A long, so four slots. */
     public static final int DATA_LEAK = BASE_DATA_SIZE;
     /** Whether it is actually bleeding, rather than merely capable of it. */
     public static final int DATA_LEAKING = BASE_DATA_SIZE + 4;
@@ -68,8 +68,8 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
         return ModBlocks.SURGE_BANK.get();
     }
 
-    /** FE it loses per second at the charge it is holding. */
-    public long leakPerSecond() {
+    /** FE it loses per tick at the charge it is holding. */
+    public long leakPerTick() {
         return huge(DATA_LEAK);
     }
 
@@ -92,7 +92,7 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
         @Override
         protected int extra(int index) {
             if (index >= DATA_LEAK && index < DATA_LEAK + 4) {
-                return pieceOf(machine.leakPerSecond(), DATA_LEAK, index);
+                return pieceOf(machine.leakPerTick(), DATA_LEAK, index);
             }
             return index == DATA_LEAKING && machine.isLeaking() ? 1 : 0;
         }
@@ -104,7 +104,7 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
                 Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
                 Component.translatable("gui.actualgenerators.charge", (int) Math.round(chargeFraction() * 100)),
                 isLeaking()
-                        ? Component.translatable("gui.actualgenerators.leaking", TextWidth.number(leakPerSecond()))
+                        ? Component.translatable("gui.actualgenerators.leaking", TextWidth.number(leakPerTick()))
                                 .withStyle(ChatFormatting.DARK_RED)
                         : Component.translatable("gui.actualgenerators.holding"));
     }

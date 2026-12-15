@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/copper_heating_coil_top",
+    "side": "actualgenerators:block/copper_heating_coil"
+  }
+}

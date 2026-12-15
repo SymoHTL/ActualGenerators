@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/constantan_heating_coil"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/constantan_heating_coil_formed"
+    }
+  }
+}

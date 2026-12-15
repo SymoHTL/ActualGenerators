@@ -26,6 +26,8 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
@@ -93,10 +95,25 @@ public abstract class MachineBlockEntity extends BlockEntity {
     };
 
     private MachineTuning appliedTuning = MachineTuning.DEFAULT;
+    /**
+     * The redstone the machine last heard. Read when it is placed, when a neighbour changes and
+     * on its first tick after a load ({@link #powerUnread}): a save would be a lie about a lever
+     * moved while the chunk was away, and without the read a machine set to run with a signal
+     * stood still beside a lever that was on after every relog (2026-12-13).
+     */
+    @NotSaved("read from the world again on the first tick after a load")
     private boolean powered;
+    @NotSaved("true on every load, so the first tick reads the redstone again")
+    private boolean powerUnread = true;
     private boolean working;
+    @NotSaved("the auto-I/O clock: a load starts with a pass")
     private int autoIoCooldown;
+    @NotSaved("the auto-I/O clock: a load starts with a pass")
     private int ticksSinceAutoIo;
+    /** Faces whose neighbour takes or gives power a tick's worth a tick: served every tick. */
+    @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
+    private final PerTickDoors perTick = new PerTickDoors();
+    @NotSaved("the idle back-off: a load starts awake and looks for work at once")
     private int workCooldown;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
@@ -112,7 +129,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
         this.upgrades = new UpgradeInventory(this::acceptsUpgrade, this::maxUpgrades, this::onUpgradesChanged);
 
         int rate = baseTransferRate.getAsInt();
-        this.energy = new MachineEnergyStorage(baseCapacity.getAsLong(), rate, rate, this::onEnergyChanged);
+        this.energy = new MachineEnergyStorage(baseCapacity.getAsLong(), rate, rate,
+                this::onEnergyChanged, this::onBufferHasRoom, this::wake);
     }
 
     // ------------------------------------------------------------------ subclass contract
@@ -346,6 +364,33 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return tuning().ticksForOperation(baseTicks, totalSpeedMultiplier());
     }
 
+    /**
+     * One operation, in the parts its progress is counted in. Progress is a share of the
+     * operation, never a count of ticks: a tick moves it on by {@link #tickOf} the operation at
+     * the speed the machine runs THEN, and pays or charges that tick's rate, so every share of
+     * the work is paid at the speed it ran at. Counted in ticks against a length read again each
+     * tick, a speed upgrade swapped in or out mid-way was paid both ways: a burn started fitted
+     * and finished bare paid about a quarter over its item, and a lot run bare to the fitted
+     * length finished at once at the bare price when the upgrades went in (the review of
+     * 2026-12-12).
+     */
+    public static final int WHOLE_OPERATION = 100_000_000;
+
+    /**
+     * The share of {@link #WHOLE_OPERATION} one tick does of an operation {@code baseTicks} long
+     * before upgrades, at the speed the machine runs now; rounded up, so an operation of N ticks
+     * at a steady speed still takes N.
+     */
+    public int tickOf(int baseTicks) {
+        long ticks = Math.max(1, ticksForOperation(baseTicks));
+        return (int) Math.max(1, (WHOLE_OPERATION + ticks - 1) / ticks);
+    }
+
+    /** How far along an operation counted in {@link #WHOLE_OPERATION} parts is, from 0 to 1. */
+    protected static double shareDone(int progress) {
+        return Math.clamp(progress / (double) WHOLE_OPERATION, 0.0, 1.0);
+    }
+
     public MachineEnergyStorage energyStorage() {
         return energy;
     }
@@ -380,16 +425,24 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
         applyTuningIfChanged();
+        if (powerUnread) {
+            powerUnread = false;
+            powered = readPower();
+        }
 
         boolean allowed = redstoneMode.canRun(powered);
         boolean didWork = false;
+        long workedEnergy = 0;
 
         if (allowed) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
+                long before = energy.stored();
                 didWork = tickWork(level, pos, state);
-                if (!didWork) {
+                if (didWork) {
+                    workedEnergy = energy.stored() - before;
+                } else {
                     // Nothing to do: back off instead of retrying every tick.
                     workCooldown = ServerConfig.idleRecheckTicks();
                 }
@@ -403,6 +456,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
         if (didWork) {
             hurryTransferIfSlotsAreTight();
+            hurryTransferIfBufferIsTight(workedEnergy);
         }
 
         ticksSinceAutoIo++;
@@ -413,6 +467,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
             // unloaded chunk empties a stale gap at the rated speed rather than in one burst.
             autoIo(level, pos, state, Math.min(ticksSinceAutoIo, autoIoCooldown));
             ticksSinceAutoIo = 0;
+        } else if (perTick.any() || doorsBeyondFacesEveryTick()) {
+            // A cable takes a tick's worth a tick: between passes, its door gets its tick (PerTickDoors).
+            autoIoEveryTick(level, pos, state);
         }
 
         if (didWork != working) {
@@ -429,6 +486,25 @@ public abstract class MachineBlockEntity extends BlockEntity {
     /** Clears the idle back-off. Anything that could give the machine work calls this. */
     public void wake() {
         workCooldown = 0;
+    }
+
+    /**
+     * Pays one tick of work out of the buffer, or says it cannot. A machine that cannot pay
+     * backs off {@code idleRecheckTicks} like any idle one, and the power that makes the step
+     * payable ends that wait: the buffer is asked to wake it once it holds {@code cost}
+     * ({@link MachineEnergyStorage#wakeOnceItHolds}). Until 2026-12-09 nothing did, and a
+     * consumer given power every fifth tick worked on the tick after one fill in ten
+     * ({@code EnergyBalanceTests}, the fifth reading of every consumer row). A consumer with a
+     * fixed price a tick pays through here; one that takes whatever the buffer holds (the
+     * Crystal Charger) asks for the wake at its first FE itself.
+     */
+    protected final boolean pay(long cost) {
+        if (!energy.hasEnergy(cost)) {
+            energy.wakeOnceItHolds(cost);
+            return false;
+        }
+        energy.consume(cost);
+        return true;
     }
 
     /** Makes the next tick run an automatic transfer pass instead of waiting for the interval. */
@@ -465,6 +541,61 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * The same for power: brings the next transfer pass forward when the buffer cannot take
+     * another tick like the one just worked.
+     *
+     * <p>A pass every tenth tick carries ten ticks' worth, which is only the rate a player gets
+     * while ten ticks' worth FIT the buffer. A Tesla Array under its own storm made four fifths
+     * of the buffer it then had a tick ({@code capacityPerCoil} 25k): it filled in two ticks,
+     * stopped on the full buffer, backed off, and its energy hatch delivered 7 % of the
+     * 10,240,000 FE/t it was making (2026-12-08, read off the first run of the balance table's
+     * push row). So the measure of "tight" is the tick's own work: room for less than what this
+     * tick made, or less stored than what this tick spent, and the pass happens now and carries
+     * one tick. No buffer the config ships with is that tight any more; a pack that shrinks one
+     * or stretches the interval is, and {@code EnergyBalanceTests} holds every row there itself
+     * (its fourth reading).
+     *
+     * <p>Not when the machine's door is narrower than its work: a bare machine that makes more
+     * than its face lets out is capped by the face at any interval, and a pass every tick would
+     * move the same FE for ten times the looking. Not when the machine does not go out itself
+     * (both auto flags off, a multiblock without a hatch): then the pace is the neighbour's.
+     *
+     * <p>Only ever called on a tick the machine did work. A machine with room costs one
+     * comparison; one that is tight costs a pass a tick, which is a cached capability and one
+     * transfer call for every open face, or one block-entity lookup for every hatch.
+     *
+     * @param worked what the tick's work added to the buffer, negative for what it took
+     */
+    private void hurryTransferIfBufferIsTight(long worked) {
+        if (autoIoCooldown <= 1 || worked == 0) {
+            return;
+        }
+        boolean push = worked > 0;
+        long step = Math.abs(worked);
+        long slack = push ? energy.room() : energy.stored();
+        if (slack < step && step <= ownEnergyRate(push) && movesEnergyItself(push)) {
+            requestAutoIo();
+        }
+    }
+
+    /**
+     * Whether this machine's own transfer pass moves power the given way: out of the buffer for
+     * {@code push}, into it otherwise. For a machine with faces that is the auto flag of the way;
+     * a multiblock answers for its hatches.
+     */
+    protected boolean movesEnergyItself(boolean push) {
+        return sideConfig.auto(TransferKind.ENERGY, push);
+    }
+
+    /**
+     * FE a tick this machine's own transfer pass may carry through ONE of its doors: a face's
+     * rate, or for a multiblock a hatch's. What a balance row prints as "face".
+     */
+    public int ownEnergyRate(boolean push) {
+        return push ? energy.getMaxExtract() : energy.getMaxReceive();
+    }
+
     /** True when some output slot has room for less than one more batch. */
     public static boolean outputIsBackedUp(IItemHandler outputs, int batch) {
         for (int slot = 0; slot < outputs.getSlots(); slot++) {
@@ -492,12 +623,41 @@ public abstract class MachineBlockEntity extends BlockEntity {
         // A kind with both auto flags off is nobody's business but the neighbours': the faces stay
         // open for anything that comes looking, and the machine itself does not go out.
         if (sideConfig.hasAny(TransferKind.ENERGY) && sideConfig.autoAny(TransferKind.ENERGY)) {
-            autoIoEnergy(level, pos, facing, ticks);
+            autoIoEnergy(level, pos, facing, ticks, false);
+        } else {
+            perTick.clear();
         }
         if (sideConfig.hasAny(TransferKind.ITEM) && sideConfig.autoAny(TransferKind.ITEM)) {
             autoIoItems(level, pos, facing);
         }
         autoIoBeyondFaces(level, ticks);
+    }
+
+    /**
+     * A tick between two passes: every door whose other side takes or gives a tick's worth a tick
+     * gets that tick ({@link PerTickDoors}): power through the faces, and whatever a hatch carries.
+     * A cable or a pipe beside the machine would make the same call on its own tick.
+     */
+    private void autoIoEveryTick(ServerLevel level, BlockPos pos, BlockState state) {
+        if (perTick.any()) {
+            if (sideConfig.hasAny(TransferKind.ENERGY) && sideConfig.autoAny(TransferKind.ENERGY)) {
+                autoIoEnergy(level, pos, facing(state), 1, true);
+            } else {
+                perTick.clear();
+            }
+        }
+        if (doorsBeyondFacesEveryTick()) {
+            autoIoBeyondFacesEveryTick(level);
+        }
+    }
+
+    /** Whether a door that is not one of the six faces (a hatch) is served every tick. */
+    protected boolean doorsBeyondFacesEveryTick() {
+        return false;
+    }
+
+    /** Those doors' tick, on a tick with no pass. Nothing by default. */
+    protected void autoIoBeyondFacesEveryTick(ServerLevel level) {
     }
 
     /**
@@ -507,23 +667,33 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected void autoIoBeyondFaces(ServerLevel level, int ticks) {
     }
 
-    private void autoIoEnergy(ServerLevel level, BlockPos pos, Direction facing, int ticks) {
+    /**
+     * Power through every open face, or with {@code everyTickOnly} through the faces served every
+     * tick alone. A face that is shut, has nothing beside it or has nothing to move leaves
+     * {@link #perTick}.
+     */
+    private void autoIoEnergy(ServerLevel level, BlockPos pos, Direction facing, int ticks, boolean everyTickOnly) {
         boolean push = sideConfig.autoPush(TransferKind.ENERGY);
         boolean pull = sideConfig.autoPull(TransferKind.ENERGY);
         for (Direction side : Direction.values()) {
+            boolean pushHere = push && (!everyTickOnly || perTick.has(side, true));
+            boolean pullHere = pull && (!everyTickOnly || perTick.has(side, false));
+            if (!pushHere && !pullHere) {
+                perTick.drop(side, true);
+                perTick.drop(side, false);
+                continue;
+            }
             IoMode mode = sideConfig.get(TransferKind.ENERGY, facing, side);
-            if (!mode.isActive()) {
-                continue;
+            IEnergyStorage neighbour = mode.isActive() ? energyNeighbour(level, pos, side) : null;
+            if (neighbour != null && pushHere && mode.canOutput() && energy.canExtract()) {
+                pushEnergy(neighbour, side, ticks);
+            } else {
+                perTick.drop(side, true);
             }
-            IEnergyStorage neighbour = energyNeighbour(level, pos, side);
-            if (neighbour == null) {
-                continue;
-            }
-            if (push && mode.canOutput() && energy.canExtract()) {
-                pushEnergy(neighbour, budget(energy.getMaxExtract(), ticks), ticks);
-            }
-            if (pull && mode.canInput() && !energy.isFull()) {
-                pullEnergy(neighbour, budget(energy.getMaxReceive(), ticks), ticks);
+            if (neighbour != null && pullHere && mode.canInput() && !energy.isFull()) {
+                pullEnergy(neighbour, side, ticks);
+            } else {
+                perTick.drop(side, false);
             }
         }
     }
@@ -545,32 +715,46 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * single call carrying ten ticks' worth moves a tenth of it: a 1,000 FE/t generator fed a
      * 1,000 FE/t crusher at 100 FE/t, and read in the world as "it only transfers every second".
      * As many calls as ticks is what a cable ticking beside the machine would have made; the loop
-     * ends at the first call that moves nothing, so a full neighbour costs one call.
+     * ends at the first call that moves nothing, so a full neighbour costs one call. A neighbour
+     * that took some and then nothing with more on offer takes a tick's worth a tick, and its face
+     * gets one call every tick from then on ({@link PerTickDoors}).
      */
-    private void pushEnergy(IEnergyStorage neighbour, long budget, int ticks) {
-        long remaining = Math.min(budget, energy.stored());
-        for (int call = 0; call < Math.max(ticks, 1) && remaining > 0; call++) {
+    private void pushEnergy(IEnergyStorage neighbour, Direction side, int ticks) {
+        int calls = perTick.calls(side, true, ticks);
+        long remaining = Math.min(budget(energy.getMaxExtract(), calls), energy.stored());
+        long moved = 0;
+        boolean stopped = false;
+        for (int call = 0; call < calls && remaining > 0; call++) {
             int accepted = neighbour.receiveEnergy(offerable(remaining), false);
             if (accepted <= 0) {
-                return;
+                stopped = true;
+                break;
             }
             energy.consume(accepted);
             remaining -= accepted;
+            moved += accepted;
         }
+        perTick.after(side, true, moved, stopped);
     }
 
     /** The same, drawing: a neighbour's {@code extractEnergy} is capped per call just the same. */
-    private void pullEnergy(IEnergyStorage neighbour, long budget, int ticks) {
-        long remaining = Math.min(budget, energy.room());
-        for (int call = 0; call < Math.max(ticks, 1) && remaining > 0; call++) {
+    private void pullEnergy(IEnergyStorage neighbour, Direction side, int ticks) {
+        int calls = perTick.calls(side, false, ticks);
+        long remaining = Math.min(budget(energy.getMaxReceive(), calls), energy.room());
+        long moved = 0;
+        boolean stopped = false;
+        for (int call = 0; call < calls && remaining > 0; call++) {
             int drawn = neighbour.extractEnergy(offerable(remaining), false);
             if (drawn <= 0) {
-                return;
+                stopped = true;
+                break;
             }
             energy.generate(drawn);
             remaining -= drawn;
+            moved += drawn;
             wake();
         }
+        perTick.after(side, false, moved, stopped);
     }
 
     private void autoIoItems(ServerLevel level, BlockPos pos, Direction facing) {
@@ -723,6 +907,35 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /**
+     * The buffer was full and something took from it: a pipe or a pad at a face, anything at an
+     * energy hatch, a seeding, the machine's own transfer pass.
+     *
+     * <p>A generator's work stops on a full buffer and the machine then backs off for
+     * {@code idleRecheckTicks}. Room in the buffer is the event that ends that wait, so the
+     * next tick works. Until 2026-12-09 nothing said so: a generator drained every fifth tick
+     * worked on the tick after one draw in ten and slept through the other nine
+     * ({@code EnergyBalanceTests}, the fifth reading of every generator row).
+     *
+     * <p>Only the edge wakes. A machine that is running and never full costs the comparison in
+     * {@link MachineEnergyStorage}; one that sits full and is never drained costs nothing; one
+     * that is full and drained every tick works every tick, which is what it is for.
+     */
+    private void onBufferHasRoom() {
+        if (stopsOnAFullBuffer()) {
+            wake();
+        }
+    }
+
+    /**
+     * True for a machine whose work stops while its buffer is full, so that room made in it is
+     * a reason to look again now. A block that only holds power says no: its idle interval is
+     * the pace it is built for.
+     */
+    protected boolean stopsOnAFullBuffer() {
+        return true;
+    }
+
+    /**
      * Tells the world that this machine's faces now expose different capabilities, so
      * neighbours re-resolve theirs instead of holding a stale view.
      */
@@ -746,6 +959,14 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     public void setPowered(boolean powered) {
         this.powered = powered;
+    }
+
+    /**
+     * Whether redstone reaches the block now, read from the world: what {@link #isPowered} holds
+     * between reads. A ticking block's neighbours are loaded, so the read never loads a chunk.
+     */
+    public boolean readPower() {
+        return level != null && level.hasNeighborSignal(worldPosition);
     }
 
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */
@@ -819,6 +1040,18 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * and the change is meant to be permanent.
      */
     public void onRemovedFromWorld(Level level, BlockPos pos) {
+    }
+
+    /**
+     * The fluid this machine holds that has nowhere to go when its block comes off, handed over
+     * ONCE: whatever asks for it owns it, and the machine forgets it. The block puts it on its
+     * own item ({@code MachineBlock.getDrops}); placing that item gives it back. A machine whose
+     * fluid all fits somewhere else (a plant's lot into its hatches) hands that over first.
+     * Called before {@link #onRemovedFromWorld} or after it, depending on how the block came
+     * off, so both orders must give it out once. None by default.
+     */
+    public List<FluidStack> fluidsLeavingWithTheBlock() {
+        return List.of();
     }
 
     /** Drops the upgrade slots and the tier when the machine is broken. */

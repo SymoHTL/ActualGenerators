@@ -1,8 +1,20 @@
 {
   "loader": "actualgenerators:connected_casing",
+  "shares": [
+    70,
+    10,
+    8,
+    7,
+    5
+  ],
   "textures": {
     "frame": "actualgenerators:block/geothermal_casing_plate",
     "panel": "actualgenerators:block/geothermal_casing_plate",
-    "particle": "actualgenerators:block/geothermal_casing_plate"
-  }
+    "particle": "actualgenerators:block/geothermal_casing_plate",
+    "variant_1": "actualgenerators:block/geothermal_casing_plate_1",
+    "variant_2": "actualgenerators:block/geothermal_casing_plate_2",
+    "variant_3": "actualgenerators:block/geothermal_casing_plate_3",
+    "variant_4": "actualgenerators:block/geothermal_casing_plate_4"
+  },
+  "variants": 4
 }

@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_frame": {
+    "has_circuit_board": {
       "conditions": {
         "items": [
           {
-            "items": "actualgenerators:machine_frame"
+            "items": "actualgenerators:circuit_board"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_frame"
+      "has_circuit_board"
     ]
   ],
   "rewards": {

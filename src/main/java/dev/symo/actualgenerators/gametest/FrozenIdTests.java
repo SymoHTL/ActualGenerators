@@ -1,0 +1,173 @@
+package dev.symo.actualgenerators.gametest;
+
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ClientConfig;
+import dev.symo.actualgenerators.config.ServerConfig;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.SortedSet;
+import java.util.TreeSet;
+
+/**
+ * What a world keeps of the mod by name stays there: every id of ours in every registry (blocks,
+ * items, fluids, block entities, menus, recipe types, data components, attachments, anything
+ * registered under {@code actualgenerators}) and every value of every block state property of
+ * ours. A saved chunk names its blocks and their states, a saved stack its item and its
+ * components; an id that is gone takes what a player built or held with it, without a word.
+ * And every key of our two config files with the type of its value: a file that exists is read
+ * as it is, a key the code no longer has stays in it, and a key defined again under that name, or
+ * with another type, reads the old value or loses it ({@code knowledge/stale-server-config.md}).
+ * So a key no longer used stays defined, its comment saying it does nothing.
+ * Symo's terms for the first release: ids and save formats freeze from the pack world's first
+ * day. The list is {@code frozen-ids.txt} in the project; a line that is no longer registered is
+ * red, and so is an id registered without a line, so a new id goes into the list in the same
+ * commit and a removed one shows as a deleted line in its diff.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class FrozenIdTests {
+    private static final String EMPTY = "empty";
+    private static final String LIST = "actualgenerators.frozenIds";
+    private static final String WRITE = "actualgenerators.writeFrozenIds";
+    private static final int SHOWN = 25;
+    private static final String HEADER = """
+            # Every id of Actual Generators a world keeps by name: one line a registered id
+            # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
+            # and one a config key with its type ("config <server|client> <path> <type>").
+            # Checked by gametest/FrozenIdTests on every gametest run; written by
+            # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
+            # From the day the pack world is made a line here is never deleted: the id stays registered.
+            """;
+
+    private FrozenIdTests() {
+    }
+
+    @GameTest(template = EMPTY)
+    public static void everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered(GameTestHelper helper) {
+        String path = System.getProperty(LIST);
+        if (path == null) {
+            throw new GameTestAssertException("no -D" + LIST + ": the frozen list was not read, so nothing was checked");
+        }
+        Path file = Path.of(path);
+        SortedSet<String> now = registered();
+        if (Boolean.getBoolean(WRITE)) {
+            try {
+                Files.writeString(file, HEADER + String.join("\n", now) + "\n", StandardCharsets.UTF_8);
+            } catch (IOException failed) {
+                throw new GameTestAssertException("could not write " + file + ": " + failed);
+            }
+            throw new GameTestAssertException("wrote " + now.size() + " lines to " + file
+                    + "; a run that writes the list checks nothing");
+        }
+        SortedSet<String> frozen = new TreeSet<>();
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String trimmed = line.strip();
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                    frozen.add(trimmed);
+                }
+            }
+        } catch (IOException failed) {
+            throw new GameTestAssertException("could not read " + file + ": " + failed);
+        }
+        if (frozen.isEmpty()) {
+            throw new GameTestAssertException(file + " lists nothing, so nothing was checked");
+        }
+        List<String> gone = new ArrayList<>(frozen);
+        gone.removeAll(now);
+        List<String> unlisted = new ArrayList<>(now);
+        unlisted.removeAll(frozen);
+        List<String> wrong = new ArrayList<>();
+        if (!gone.isEmpty()) {
+            wrong.add(gone.size() + " lines of the frozen list are no longer registered or defined, and a world that"
+                    + " has them loses them: " + shown(gone));
+        }
+        if (!unlisted.isEmpty()) {
+            wrong.add(unlisted.size() + " lines are registered or defined but not in frozen-ids.txt; add them in the same commit: "
+                    + shown(unlisted));
+        }
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(String.join(" | ", wrong));
+        }
+        helper.succeed();
+    }
+
+    /** Every id of ours in every built-in registry, and every value of every state property of our blocks. */
+    static SortedSet<String> registered() {
+        SortedSet<String> lines = new TreeSet<>();
+        for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
+            String kind = registry.key().location().toString();
+            for (ResourceLocation id : registry.keySet()) {
+                if (id.getNamespace().equals(ActualGenerators.MODID)) {
+                    lines.add(kind + " " + id);
+                }
+            }
+        }
+        for (Block block : BuiltInRegistries.BLOCK) {
+            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+            if (!id.getNamespace().equals(ActualGenerators.MODID)) {
+                continue;
+            }
+            for (Property<?> property : block.getStateDefinition().getProperties()) {
+                values(lines, "state " + id + " ", property);
+            }
+        }
+        configKeys(lines, "config server ", ServerConfig.SPEC.getSpec());
+        configKeys(lines, "config client ", ClientConfig.SPEC.getSpec());
+        return lines;
+    }
+
+    /** Every key under {@code level}, by its dotted path, with the type of its default. */
+    private static void configKeys(SortedSet<String> lines, String prefix, UnmodifiableConfig level) {
+        for (Map.Entry<String, Object> entry : level.valueMap().entrySet()) {
+            if (entry.getValue() instanceof ModConfigSpec.ValueSpec spec) {
+                lines.add(prefix + entry.getKey() + " " + typeOf(spec.getDefault()));
+            } else if (entry.getValue() instanceof UnmodifiableConfig section) {
+                configKeys(lines, prefix + entry.getKey() + ".", section);
+            }
+        }
+    }
+
+    private static String typeOf(Object value) {
+        return switch (value) {
+            case Integer ignored -> "int";
+            case Long ignored -> "long";
+            case Double ignored -> "double";
+            case Boolean ignored -> "boolean";
+            case String ignored -> "string";
+            case List<?> ignored -> "list";
+            case Enum<?> constant -> "enum " + constant.getDeclaringClass().getSimpleName();
+            default -> value.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        };
+    }
+
+    private static <T extends Comparable<T>> void values(SortedSet<String> lines, String prefix, Property<T> property) {
+        for (T value : property.getPossibleValues()) {
+            lines.add(prefix + property.getName() + "=" + property.getName(value));
+        }
+    }
+
+    private static String shown(List<String> lines) {
+        List<String> head = lines.subList(0, Math.min(SHOWN, lines.size()));
+        return String.join("; ", head) + (lines.size() > SHOWN ? "; and " + (lines.size() - SHOWN) + " more" : "");
+    }
+}

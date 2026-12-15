@@ -26,5 +26,8 @@ public class ModFluidTagsProvider extends FluidTagsProvider {
         // What heats an Annihilation Furnace: corium fully, lava poorly. Packs add their own.
         tag(ModTags.Fluids.ANNIHILATION_HEAT_STRONG).add(ModFluids.CORIUM.get(), ModFluids.CORIUM_FLOWING.get());
         tag(ModTags.Fluids.ANNIHILATION_HEAT_WEAK).addTag(FluidTags.LAVA);
+        tag(ModTags.Fluids.ETHANOL).add(ModFluids.ETHANOL.source().get(), ModFluids.ETHANOL.flowing().get());
+        tag(ModTags.Fluids.ETHYLENE).add(ModFluids.ETHYLENE.source().get(), ModFluids.ETHYLENE.flowing().get());
+        tag(ModTags.Fluids.BRINE).add(ModFluids.THERMAL_BRINE.source().get(), ModFluids.THERMAL_BRINE.flowing().get());
     }
 }

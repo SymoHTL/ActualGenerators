@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -11,10 +12,12 @@ import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -72,6 +75,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     private static final String KEY_NEXT_SEED = "NextSeed";
     private static final String KEY_SEED_MODE = "SeedMode";
     private static final String KEY_STORM = "StormUntil";
+    private static final String KEY_LAST_SIGNAL = "LastSignal";
 
     /** How the seeding fires without a click, if at all. */
     public enum SeedMode {
@@ -95,12 +99,18 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
     /** Coil blocks in rods whose cages can see the sky, as of the last look. */
+    @NotSaved("looked at again on the first tick after a load (nextSkyAt)")
     private int coilsWithSky;
     /** Game time the next seeding is allowed. */
     private long nextSeedAt;
     private SeedMode seedMode = SeedMode.OFF;
+    /**
+     * The signal on the last tick, for the edge that seeds with a signal. Saved: a lever held on
+     * through a reload read as a new edge and seeded again (2026-12-13).
+     */
     private boolean lastSignal;
     /** Game time the sky over the cages is next looked at. */
+    @NotSaved("a load looks at the sky at once")
     private long nextSkyAt;
     /** Game time this field's own seeded storm blows out. Rides the update tag: the client draws it. */
     private long stormUntil;
@@ -109,8 +119,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super(ModBlockEntities.TESLA_ARRAY.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.TESLA_CAPACITY, 200_000L),
-                () -> ServerConfig.valueOr(ServerConfig.TESLA_TRANSFER, 2_000));
+                () -> ServerConfig.valueOr(ServerConfig.TESLA_CAPACITY, 400_000L));
     }
 
     // ------------------------------------------------------------------ the shape
@@ -144,7 +153,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     }
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         TeslaShape.Layout biggest = TeslaShape.layout(TeslaShape.MAX_SIZE);
         return extent == Extent.HEIGHT ? biggest.height() : biggest.across();
     }
@@ -417,15 +426,25 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
      * is the interpolated level a client draws and climbs over about a hundred ticks. A player who
      * has just spent sixty-four buckets and ten million FE on a seeding should be paid for it on
      * the tick the storm lands, and everything else here reads the flags too.
+     *
+     * <p>The world's weather counts only under a sky that has weather: the Nether's and the End's
+     * level data is the overworld's, so a storm over the overworld paid an array in the Nether
+     * twenty times its rating.
      */
     public double weatherFactor() {
         if (level == null) {
             return 1.0;
         }
-        if (hasLocalStorm() || level.getLevelData().isThundering()) {
+        return weatherFactor(hasLocalStorm(), level.dimensionType().hasSkyLight(),
+                level.getLevelData().isThundering(), level.getLevelData().isRaining());
+    }
+
+    /** {@link #weatherFactor()} from what it reads, for the test that walks every dimension. */
+    public static double weatherFactor(boolean ownStorm, boolean skyHasWeather, boolean thundering, boolean raining) {
+        if (ownStorm || skyHasWeather && thundering) {
             return ServerConfig.valueOr(ServerConfig.TESLA_STORM_PERMILLE, 20_000) / 1000.0;
         }
-        if (level.getLevelData().isRaining()) {
+        if (skyHasWeather && raining) {
             return ServerConfig.valueOr(ServerConfig.TESLA_RAIN_PERMILLE, 2_000) / 1000.0;
         }
         return 1.0;
@@ -550,7 +569,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         return level != null
                 && isFormed()
                 && size() >= seedSize()
-                && !level.getLevelData().isThundering()
+                && !(level.dimensionType().hasSkyLight() && level.getLevelData().isThundering())
                 && !hasLocalStorm()
                 && seedCooldownLeft() <= 0
                 && waterHeld() >= seedWater()
@@ -622,12 +641,48 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
 
     // ------------------------------------------------------------------ persistence
 
+    /**
+     * The seeding cooldown rides on the controller's item (its loot table copies this off the
+     * block entity): broken and placed back, the array seeds no sooner. Before, a rebuild after
+     * every storm kept the array in one. Gate
+     * {@code TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner}.
+     */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (seedCooldownLeft() > 0) {
+            components.set(ModDataComponents.NEXT_SEED.get(), nextSeedAt);
+        }
+    }
+
+    /**
+     * Placed from an item that carries a cooldown, the array waits it out; never longer than one
+     * whole cooldown from now, since a game time from another world (a younger one) means nothing
+     * here.
+     */
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        Long carried = input.get(ModDataComponents.NEXT_SEED.get());
+        if (carried != null) {
+            nextSeedAt = level == null ? carried
+                    : Math.min(carried, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_NEXT_SEED);
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putLong(KEY_NEXT_SEED, nextSeedAt);
         tag.putLong(KEY_STORM, stormUntil);
         tag.putString(KEY_SEED_MODE, seedMode.name());
+        tag.putBoolean(KEY_LAST_SIGNAL, lastSignal);
     }
 
     @Override
@@ -635,6 +690,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super.loadAdditional(tag, registries);
         nextSeedAt = tag.getLong(KEY_NEXT_SEED);
         stormUntil = tag.getLong(KEY_STORM);
+        lastSignal = tag.getBoolean(KEY_LAST_SIGNAL);
         if (tag.contains(KEY_SEED_MODE)) {
             try {
                 seedMode = SeedMode.valueOf(tag.getString(KEY_SEED_MODE));

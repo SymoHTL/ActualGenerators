@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
+import com.mojang.authlib.GameProfile;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -18,11 +20,17 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A block that grazes on light.
@@ -41,18 +49,31 @@ import java.util.List;
  * sides — it only runs when the machine has eaten everything it knew about, only when there is
  * room in the buffer for more power, and never more often than {@code scanIntervalTicks}. What it
  * finds is cached and worked through one meal at a time, so a scan is rare rather than routine.
+ *
+ * <p>A meal is a block broken in the world, so it asks first, as the player who placed the
+ * machine would ({@link #mayEat}): a torch in a claim its placer may not break stays lit, and so
+ * does one under spawn protection.
  */
 public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProvider {
     private static final String KEY_PROGRESS = "Progress";
+    private static final String KEY_PLACER = "Placer";
+    /** The name the placer's stand-in carries when the claim mods look at who is breaking. */
+    private static final String STAND_IN_NAME = "[Photovore]";
 
     /** Bounds both the memory this holds and the work of sorting a scan's results. */
     private static final int MAX_REMEMBERED = 32;
 
+    @NotSaved("the larder: an empty one is found again by the first scan")
     private final List<BlockPos> food = new ArrayList<>();
     private int progress;
+    @NotSaved("a load scans at once")
     private long nextScanTick;
     /** Whether the last sweep found anything, which is what decides if the next one may be immediate. */
+    @NotSaved("says only whether the next scan may come at once, and a load scans at once")
     private boolean foundLast;
+    /** Who placed it; its meals are asked for in that player's name. Null for one no player placed. */
+    @Nullable
+    private UUID placer;
 
     public PhotovoreBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PHOTOVORE.get(),
@@ -130,7 +151,9 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             return false;
         }
 
-        if (++progress < ticksForOperation(baseGrazeTicks())) {
+        // A share of the graze at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
+        progress += tickOf(baseGrazeTicks());
+        if (progress < WHOLE_OPERATION) {
             setChanged();
             return true;
         }
@@ -138,9 +161,10 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         progress = 0;
         int earned = eat(level);
         if (earned <= 0) {
-            // Everything it remembered had already been taken; look again rather than idling on
-            // a stale list.
+            // Everything it remembered had been taken or was refused; look again after the
+            // interval, since a sweep now would only find the refused ones again.
             food.clear();
+            foundLast = false;
             return false;
         }
         energy.generate(earned);
@@ -162,7 +186,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         while (eaten < batch && !food.isEmpty()) {
             BlockPos target = food.remove(0);
             BlockState state = level.getBlockState(target);
-            if (!isFood(state)) {
+            if (!isFood(state) || !mayEat(level, target, state)) {
                 continue;
             }
             worth += worthOf(state);
@@ -175,6 +199,25 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         }
         double scaled = worth * tuning().generatorEfficiency(totalSpeedMultiplier());
         return (int) Math.min(Integer.MAX_VALUE, Math.ceil(scaled));
+    }
+
+    /**
+     * Whether its placer may break the block, asked the way a player's break is asked: the world
+     * border, spawn protection, then the break event every claim mod listens to, fired by a
+     * stand-in carrying the placer's id (one no player placed asks as NeoForge's own stand-in).
+     * The event comes right before the block goes, never as a question without a break.
+     */
+    private boolean mayEat(ServerLevel level, BlockPos target, BlockState state) {
+        FakePlayer standIn = placer == null ? FakePlayerFactory.getMinecraft(level)
+                : FakePlayerFactory.get(level, new GameProfile(placer, STAND_IN_NAME));
+        return standIn.mayInteract(level, target)
+                && !CommonHooks.fireBlockBreak(level, GameType.SURVIVAL, standIn, target, state).isCanceled();
+    }
+
+    /** Called when a player places it; its meals are asked for in their name from then on. */
+    public void setPlacer(@Nullable UUID placer) {
+        this.placer = placer;
+        setChanged();
     }
 
     /** What one meal would earn right now, for the screen. */
@@ -203,6 +246,11 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
 
     public int progress() {
         return progress;
+    }
+
+    /** How far the graze towards the next meal is, from 0 to 1, for the window's gauge. */
+    public double grazeDone() {
+        return shareDone(progress);
     }
 
     /**
@@ -266,6 +314,9 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt(KEY_PROGRESS, progress);
+        if (placer != null) {
+            tag.putUUID(KEY_PLACER, placer);
+        }
         // The remembered positions are a cache, not state -- they are rebuilt on the first tick.
     }
 
@@ -273,5 +324,6 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         progress = tag.getInt(KEY_PROGRESS);
+        placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
     }
 }

@@ -27,9 +27,10 @@ import java.util.List;
  * Furnace will fire 2 and up, reading the same list, so a pack adds a recipe once and the right
  * furnace picks it up.
  *
- * <p>Fluids ride along on both sides from the start, empty for every recipe of this furnace: the
- * Refinery and the Reactor read the same shape (two fluids in, an item and a fluid, and so on),
- * and a second recipe type for that would be the same thing under another name.
+ * <p>Fluids ride along on both sides, empty for every recipe of this furnace. The Refinery and the
+ * Reactor read the same lists without the heat, as {@link ChemicalRecipe}, under types of their
+ * own so each machine and each JEI page has its own list (Symo's picks,
+ * {@code design/refinery-and-reactor.md}).
  */
 public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
                                   List<SizedFluidIngredient> fluidIngredients,
@@ -39,6 +40,11 @@ public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
                                   int heat) implements Recipe<MultiblockRecipeInput> {
 
     public static final int DEFAULT_TICKS = 400;
+
+    /** Whether nothing in it is a fluid: the only recipes a furnace with no fluid hatch runs. */
+    public boolean itemsOnly() {
+        return fluidIngredients.isEmpty() && fluidResults.isEmpty();
+    }
 
     /** Whether the lot covers one operation. Fluids too, once a furnace has tanks. */
     @Override

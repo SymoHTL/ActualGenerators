@@ -1,0 +1,487 @@
+---
+name: pack-compat-run
+description: "The gametests among the pack's real mods (`runGameTestServer -Pcompat`): what CompatTests covers (an AE2 pattern provider pushing into a pad among it and a whole AE2 crafting job through pads and a crusher, FTB Chunks claims, a dank in its dock), how to read the [compat] table, what the pack's tags and recipes do with our materials, what another mod's block needs before a test can talk to it, the Dank dock that changes its inventory without telling the capability system, the Ender IO capacitor bank that crashes the server on a chunk unload, and what the run does NOT cover"
+metadata:
+  type: project
+---
+
+# The compat run: the pads against the pack's own jars
+
+LIVING: when `CompatTests` or `compat_mods` changes, this file changes in the same commit.
+The first half of the story (stand-ins, no other mod loaded) is `pads-and-foreign-inventories.md`.
+
+`./gradlew runGameTestServer -Pcompat` puts the mods named in `compat_mods` (gradle.properties,
+Modrinth `slug:version`, at the versions Infinity Legacy II 4.3 ships; ATM10 8.7's until
+2026-12-12, when Symo made that pack the test pack) on the run as `localRuntime`, never on
+the compile classpath, and sets the system property that registers `gametest/CompatTests`. The
+class has no `@GameTestHolder`: a plain run does not carry it, and where it is registered
+`everyModOfThePackIsInTheRoom` fails for every expected mod that is missing. Its game directory
+is `run/gametest-compat`; `./gradlew runClient -Pcompat` is a dev client with the same mods in
+`run/compat-client`. Nothing in `CompatTests` is compiled against another mod: a block is
+fetched by registry id, placed by a player's click and spoken to through the capabilities a
+pad uses.
+
+In the run today, from Modrinth (`compat_mods`): Sophisticated Storage, Functional Storage,
+Industrial Foregoing, AE2, Refined Storage, Mekanism, Create, Powah, Ender IO, Immersive
+Engineering, Modern Industrialization, RFTools Power, Pipez, Logistics Network. From
+CurseForge through cursemaven (`compat_curse_mods`, `curse.maven:<slug>-<project id>:<file
+id>`, since 2026-12-12), the pack's mods that are not on Modrinth and two that are: FTB Chunks
+(with FTB Library, FTB Teams and Architectury), Flux Networks, Dank Storage, ProjectE, LaserIO,
+Just Dire Things, Entangled (with SuperMartijn642's Core Lib and Config Lib) and Apothic
+Spawners (with Placebo); since the same evening DimStorage (EdivadLib), Draconic Evolution
+(CodeChicken Lib, Brandon's Core), Super Factory Manager, Integrated Dynamics and Integrated
+Tunnels (Cyclops Core, Common Capabilities), Oritech (GeckoLib, Athena), RFTools Storage and
+XNet. Every one of those jars was checked by sha1 against the jar in the
+pack's own instance; a file id that is not the pack's is a different mod for this run's
+purpose. The libraries the Modrinth mods need come with them.
+2026-12-12, at Infinity Legacy II's versions: 460 required tests green, the 394 of the plain
+run among those mods plus 62 of `CompatTests` and 4 of `FtbChunksClaimTests`.
+
+The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
+asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
+barrel's and our own deep-slot "gives" red, but not Modern Industrialization's barrels, which
+hand a whole send in one call; capping a send at 64 items turned every barrel and bin rig red,
+MI's included; asking a source for one FE more than the budget turned the Immersive creative
+capacitor red only once a second Energy Injector stood on the network (one injector's 32 M FE
+keeps the budget under `Integer.MAX_VALUE`, so the pad never asked the top tier). The same run
+turned up a picker bug of ours: with the four hundred tests' networks left behind, the overview
+test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
+buttons have their ids to themselves").
+
+## What the 66 tests do
+
+- Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
+  box, Create's item vault, AE2's sky stone chest.
+- A nearly full pooled store costs no items (`aSophisticatedBarrelWithRoomForTenCostsNoItems`).
+- Deep slots give and take a whole send every send: a Functional drawer, a Mekanism bin, a
+  Sophisticated limited barrel; a send out of the 4,096 slots of an armory cabinet stays cheap
+  (a `[perf]` row, 75 µs that day).
+- Fluids there and back: Mekanism, Create, Ender IO and AE2 tanks, a Functional fluid drawer;
+  a lava filter finds the lava behind the water in a two-fluid drawer.
+- Energy there and back: a Powah cell, an Ender IO capacitor bank; a Mekanism cube gives from
+  its front and takes on its back.
+- The door: a Powah cell and a Mekanism cube push their charge through a pad on their own.
+- A machine: a Mekanism smelter fed and emptied through pads on its faces.
+- Another mod's pipes on OUR faces, laid by a player's clicks, nothing of ours set to move on
+  its own: a Resonance Crusher between a Pipez item pipe pulling out of a barrel of raw iron
+  above it and one pulling out of its bottom into a barrel below, powered by a Pipez energy
+  pipe pulling out of a creative Powah cell; the dust arrives below, no ore is pulled out of
+  the bottom face, nothing lands on the floor. And a Pipez fluid pipe pulling out of one of our
+  fluid output hatches, placed carrying four buckets of water, into a fluid input hatch: every
+  millibucket arrives. Broken on purpose 2026-12-12 and restored: a face of ours that hands out
+  no item (`SidedItemHandler.extractItem`) and none of its fluid (`SidedFluidHandler.drain`)
+  turned each red with its own message ("iron dust arrives in the barrel under the crusher",
+  "all the water arrives", 0 of 4,000). The energy pipe was not broken on its own: without
+  power the crusher test fails at the same line as without the item face.
+- The same with Mekanism (2026-12-12): a Resonance Crusher between two basic logistical
+  transporters set to pull (one out of a barrel of raw iron above it, one out of its bottom
+  into a barrel below) and powered by a basic universal cable pulling out of a creative Powah
+  cell; a basic mechanical pipe emptying one of our fluid output hatches into a fluid input
+  hatch. The same two faces broken on purpose turned both red with their own messages (9 of
+  the run's tests failed with them). And a Surge Bank pushing into a basic universal cable
+  into a basic energy cube, read against a second line where a creative cell feeds the same
+  cable and cube: the bank delivered 330 FE/t where the line carries 3,200. The cable takes its
+  rate a TICK and refuses the second call, so a pass every tenth tick carried a tenth of it,
+  and every face and hatch of ours did the same (`knowledge/machine-framework.md`, "A door whose
+  other side takes a tick's worth a tick"). Fixed with `machine/PerTickDoors`: 3,200 of
+  3,200. With the fix broken (`PerTickDoors.after` never adding a door) the bank's test was red
+  at 320 FE/t with its own message, beside the four `PerTickStoreTests` readings of the time at
+  10 %.
+- Flux Networks (2026-12-13, `aSurgeBankFeedsAFluxNetworkAndAFluxPointFillsABank`): a Surge Bank
+  fed by a creative cell pushes into a Flux Plug, and a Flux Point on the same network fills a
+  second Surge Bank through its back; the networks are made with `FluxNetworkData.createNetwork`
+  and the devices joined with `TileFluxDevice.connect`, the calls Flux's own window makes. 20,000
+  FE/t arrive, a bank's face rate, the same as a second line fed by the creative cell alone. A
+  plug takes a whole pass into its buffer (800,000 FE a tick as the pack ships it), so this is
+  not a per-tick door. Green on its first run; a pass cut to one tick's worth did not turn it red
+  (the bank's buffer then fills and the tight-buffer hurry brings every pass forward), and a
+  bank that takes half its face rate a call did, with "fills at 10000 FE/t, where a bank's face
+  moves 20000 FE/t" (both lines fell to 10,000, so the test reads the face rate as well as the
+  plain line).
+- LaserIO (2026-12-13, `aSurgeBankFeedsALaserNodeAndALinkedNodeFillsABank`): a Surge Bank fed by
+  a creative cell has its front at a laser node with an energy card set to extract on that side;
+  a second node, linked by `BaseLaserBE.handleConnection` (the wrench's call), has one set to
+  insert on its side toward a second bank's back. The cards go into the node's side slots
+  (`nodeSideCaches[side].itemHandler`, what its window fills), with nothing else set: an energy
+  card moves up to `max_fe_tick`, 1,000,000 as the pack ships it, every tick. 20,000 FE/t
+  arrive, a bank's face rate, the same as the line fed by the creative cell alone. The node
+  PULLS out of the bank: with the bank's `extractEnergy` halved the row read 10,000 against the
+  plain line's 20,000 and was red with its own message, while the Flux row beside it stayed at
+  20,000 (there the bank pushes, and the tight-buffer hurry makes up for a halved call).
+- Super Factory Manager (2026-12-13, `aSuperFactoryManagerFeedsPowersAndEmptiesACrusherAndAHatch`):
+  a manager and a line of its cables, beside them a barrel of 64 raw iron, a Resonance Crusher,
+  a barrel for the dust, a creative Powah cell, a fluid output hatch placed with four buckets of
+  water and a fluid input hatch. The labels go onto the disk through `LabelPositionHolder` (what
+  the label gun writes), the program through `DiskItem.setProgram` (what the disk's editor
+  writes), and the disk into the manager's slot. The program names no side, so SFM asks every
+  block with a null side (`SideQualifier.DEFAULT`): ore into the crusher and the crusher into the
+  dust barrel `EVERY 20 TICKS`, the water across `EVERY 20 TICKS`, `fe::` from the cell to the
+  crusher `EVERY TICK` (the pack's `sfm-server.toml` allows a trigger under 20 ticks only when
+  it moves energy alone). Our blocks with no side: a machine takes into its inputs and gives
+  from its outputs (`SidedItemHandler`, the face config not asked), a hatch keeps its null side
+  open, the energy and the tank are the block's own. Read: all 64 ore taken, 2 dust out by the
+  time the water had all arrived, 99,960 FE in the crusher, no ore past the crusher, none on the
+  floor. Green on its first run; with `SidedItemHandler.extractItem` letting the input slots
+  give, the manager carried all 64 ore through the crusher into the dust barrel and the test was
+  red with its own message ("no ore is carried out of the crusher's inputs into the dust barrel
+  ... was 64"; that check stands first in the wait, so a wait that runs out says it). A pad has
+  no door for a null side (`LinkPortBlockEntity.passthrough(null)` is null): SFM moves nothing
+  through one.
+- Networks: an AE2 and a Refined Storage interface take a send into their network; with no
+  network behind them nothing is lost. And out of AE2
+  (`anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad`): a player opens the interface with an
+  empty hand and clicks its first config slot with 64 cobblestone on the cursor (the server
+  half of AE2's own click packet, `AEBaseMenu.doAction`), the pad on the interface sends, and
+  all 192 the rig put into the network come out into the barrel, none left in the interface.
+  Green on its first run, and a send of one item a pass did not turn it red (192 sends fit
+  its time); with the config click taken out it was red with "every item comes out of the
+  network through the interface into the barrel", 0 of 192, and restored. The same out of
+  Refined Storage (`aRefinedStorageInterfaceSetToExportHandsTheNetworksGoodsToAPad`): the
+  barrel's 192 go into the network through the interface, the player's click sets its first
+  export slot to 64 cobblestone (the server half of RS's slot packet,
+  `handleResourceSlotChange`), and the pad turned round sends all 192 back. Green on its
+  first run; with the click taken out, red with the same message, 0 of 192, and restored.
+- An AE2 pattern provider pushing into a pad's open door (Symo, 2026-12-08: "did you test
+  with ae2 pattern provider pushing into it?"). One `pushPattern` of 100 cobblestone and 3
+  iron ingot arrives whole at the receiver behind the network, all of it in the call. With one
+  free slot in the receiver (since 2026-12-13, the whole-pattern push) the pad refuses the
+  pattern: nothing moves, the provider keeps nothing and stays free, and with a second slot free
+  the same pattern goes whole (before, 64 arrived and 36 waited in the provider's own send
+  list). The provider is driven
+  by reflection (`PatternProviderLogic.pushPattern`, a processing pattern from
+  `PatternDetailsHelper`); with the door shut both tests fail at "the provider pushes its
+  pattern into the pad".
+- And a whole AE2 crafting job (2026-12-13,
+  `anAe2CraftingJobCrushesItsOreThroughThePadsAndGetsItsDustBack`): the provider on an ad-hoc
+  network with a creative energy cell, a drive holding a 1k cell and one 1k crafting storage as
+  the CPU, a processing pattern of one raw iron for two iron dust; the provider's pad a door on
+  one channel to a pad on a Resonance Crusher's top, and a receiver on a second channel on which
+  a pad under the crusher sends. Eight raw iron go into the network, four dust are asked for as
+  a terminal asks (`beginCraftingCalculation`, then `submitJob` with no requester and no CPU
+  named): done 525 ticks after it was submitted, 4 dust and 6 ore in the network, nothing in the
+  provider or on the floor. With the door's real insert taking nothing (its simulation still
+  promising) it was red with its own message, "the crafting job finishes: 0 dust in the network,
+  ... busy true". Three things the rig needed: the calculation reads the network's stock as it
+  was last cached, once a tick, so ore put in on the tick of the request is missing; a request
+  whose `ICraftingSimulationRequester.getGridNode` is null builds no crafting tree at all and
+  reports the whole order missing (the rig gives it the provider's node, a terminal gives its
+  own); and a job with no requester has no link, so it is done when no CPU is busy.
+- His twenty Metallurgic Infusers as four (2026-12-13,
+  `anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`, his question in
+  `design/pads-and-ae2-patterns.md`): a provider with blocking on and two pads, one on its south
+  face on an I/O network and one on its top on an infusing network; every infuser has a pad on
+  the face that takes copper and not redstone (I/O, also sending the alloy back), one on the
+  infusion face (infusing) and output pads on the rest, all six faces (the infusion face is the
+  bottom as Mekanism ships it, so the infusers stand one block over the floor); a pattern of one
+  copper ingot and one redstone for an infused alloy (Mekanism 10.7's recipe; the rig asked for
+  iron first, which the input slot takes for other recipes and which makes nothing with
+  redstone), a job for four. Red before the change with "0 alloy in the network" (no face took
+  the whole pattern, so AE2 never pushed); green after, every infuser fed one pattern and never
+  more than one copper at once.
+- Infinity Legacy II's others (2026-12-12): an Immersive crate and a Modern Industrialization
+  configurable chest take a send and give it back; MI's bronze barrel (2,048 a slot) and
+  quantum barrel (one slot of `Integer.MAX_VALUE`) give and take a whole send every send; MI's
+  bronze tank and nine-tank configurable tank take fluid and give it back; an Immersive barrel
+  takes through a pad on its lid and gives through a pad underneath; an Immersive capacitor
+  takes charge on its top; an RFTools cell takes charge on a face its Smart Wrench set to
+  input (`wrench`, a standing click with the other mod's own wrench); an Immersive creative
+  capacitor fills a receiver at the ultimate tier, `Integer.MAX_VALUE` asked and answered,
+  with nothing in the sum overflowing.
+- FTB Chunks' claims (`FtbChunksClaimTests`, each in a batch of its own whose `@AfterBatch`
+  gives every claim back): a stranger's config card sets up no pad in the owner's claim and the
+  owner's does; a stranger's Photovore eats no light in the owner's claim and the owner's own
+  Photovore does; a stranger's Build lays nothing in a claim whose blocks everyone may use (so
+  the window opens) and the owner's lays the box. Broken on purpose 2026-12-12, each red with
+  its own message: the card's claim check answering yes (`ConfigCardItem.mayTouch`), the
+  Photovore asking `mayInteract` only, the build skipping the place event, and the Photovore's
+  stand-in made the game's own fake player instead of one with its placer's id (red for the
+  owner's Photovore and for `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`).
+- Stores of the pack's CurseForge mods there and back: a ProjectE alchemical chest; a dank in
+  its dock; an Entangled block bound to a barrel, the send landing in the barrel.
+- The second half of the pack's CurseForge mods there and back (2026-12-12 evening): a
+  DimStorage dimensional chest and tank, a Draconium chest (unpowered, so its own furnace
+  leaves the cobblestone alone), an Oritech tank, an Integrated Dynamics battery. Their other
+  blocks are table rows; Oritech's small storage block takes FE on five faces and gives on its
+  front only, so it has no there-and-back rig. All five were green on their first run;
+  broken on purpose in `LinkTransfer` (a send of one item, one millibucket, no FE) each was red
+  with its own "all of it arrives" or "charge arrives", and restored.
+- Apothic Spawners: the Spawner Siphon reads a spawner a player raised with a fermented
+  spider eye (more than vanilla's four a spawn) and is rated by it; a spawner a nether star
+  made run without a player near it spawns nothing while a siphon stands beside it.
+- The other movers' stations of the bench world do the matched job
+  (`pipezDoesTheMatchedJobAtItsStation`, `logisticsNetworkDoesTheMatchedJobAtItsStation`):
+  the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
+  failed under 90 % of 3,200 items a tick. They test the RIG, not the pads: a station that
+  moves nothing would put a meaningless row into a bench run (`bench-world.md`).
+- A report, not a gate: `theTableOfWhatThePacksRecipesDoWithOurMaterials` (the next section).
+
+## The table
+
+`theTableOfWhatEachBlockPutsBehindAFace` logs one `[compat]` row per block, placed facing
+south: `grep -a -o "\[compat\].*" <log> | sort`. A row reads `id state | faces: what`, where
+`-` is the capability asked for no side and `DUNSWE` the six sides; faces with the same answer
+share a group. The rigs were built from these rows, and a row that changes with a mod's version
+is the first thing to read when a compat test turns red. What the rows said that shaped a rig:
+
+- Mekanism shows everything to no side and ONE slot to each side (its side config), and the
+  no-side energy view can be read and not written: a rig charges a Mekanism block through a
+  real side.
+- Network blocks show nothing until they are on a network: AE2's energy cell, every Refined
+  Storage storage block, importer, exporter and external storage, Pipez pipes, Mekanism's
+  entangloporter, Sophisticated Storage's IO block. Both storage controllers show 0 slots
+  with nothing linked.
+- Immersive Engineering's barrels hand their tank to the top and the bottom and to no side,
+  and as placed the top only takes and the bottom only gives (its `IOSideConfig`; a hammer
+  changes it). Its capacitors take on the top only and give on no face until a hammer says
+  so; the creative capacitor gives on every face.
+- The table's `in` and `out` are `canReceive()` and `canExtract()`, which a block may answer
+  without meaning it: an RFTools cell reads `in` on all six faces and, as placed, takes on
+  none (every face NONE until its Smart Wrench sets one). gt98 was red on exactly that.
+- Modern Industrialization's `lv_storage_unit` shows nothing on any face as placed; not looked
+  into, no rig.
+- Industrial Foregoing 3.6.38, the 1.21 line, registers no black hole unit, tank or
+  controller: the lang and the models ship, the blocks do not. Five of its machines are in the
+  table instead (items, one or two tanks and a 10,000 FE buffer on every face); no rig of them.
+- Flux Networks' plug and point show 0 of 800,000 FE on every face with no network; its
+  storage and controller show nothing: a plug moves nothing until it is on a network. The rig
+  (`aSurgeBankFeedsAFluxNetworkAndAFluxPointFillsABank`, above) makes one through
+  `FluxNetworkData.createNetwork`, which Flux's own window calls.
+- Dank Storage's dock shows 0 slots until a dank is in it, and a dank that was never opened
+  has no frequency and so no store: the rig opens it once (a right-click in the air), then
+  docks it with a plain click.
+- LaserIO's laser node shows its 25 card slots (8 each) on every face: a pad set to take from a
+  node takes its cards, as a hopper under it would. Its connector shows nothing.
+- ProjectE: the alchemical chest 104 slots, the condenser 91; collectors, relays and the dark
+  matter furnace show fewer slots to each side than to no side; the transmutation table shows
+  nothing.
+- Just Dire Things: the experience holder one tank of `Integer.MAX_VALUE`, the inventory
+  holder 41 slots, its generators 1,000,000 and 5,000,000 FE that only give.
+- An Entangled block shows nothing until it is bound, then what its bound block shows.
+- Depth: an oak drawer 2,048 a slot, a compacting drawer 41,472, an ultimate bin 262,144, an
+  XP obelisk's tank `Integer.MAX_VALUE`; an AE2 or RS interface is nine slots and nine tanks.
+
+## Our materials in the pack: tags and recipes
+
+`theTableOfWhatThePacksRecipesDoWithOurMaterials` logs three kinds of `[compat]` row: `tag`
+(every `c:` item tag an item of ours is in, the other mods' items beside it), `takes` (every
+recipe of another mod that takes an item of ours, by type, with what it gives) and `makes`
+(every recipe of another mod whose result is in one of those tags). A recipe is read through
+its ingredient list, or, when it has none, by asking it whether it matches one stack of each
+of our materials; a recipe whose input is not one stack is counted by its type in the last
+row ("not read"), and so is one whose result cannot be read ("no result to read": most of
+Ender IO's, Mekanism's chemical ones). On 2026-12-12 it read 11,411 of the run's recipes.
+It asserts only that the walk saw something (a shared tag, a recipe taking our lead ingot).
+
+What it found at Infinity Legacy II's versions, 2026-12-12:
+- Every metal tag of ours is shared: lead and silver with Immersive Engineering, Mekanism
+  (lead) and Modern Industrialization; nickel and constantan with IE (and MI for nickel);
+  aluminium with IE and MI; tungsten with MI alone; steel with IE, Mekanism and MI.
+  `c:dusts/salt` holds Mekanism's salt and MI's salt dust beside ours, `c:ores/salt` MI's salt
+  ore; `c:silicon` holds AE2's, Ender IO's and Refined Storage's.
+- No furnace or blast-furnace recipe of the run takes our raw bauxite, raw wolframite, their
+  ores or our aluminium and tungsten dust: the "stop at the raw lump" of `design/ores.md`
+  holds for OUR items. Other mods' machines and hammers take them: Create's crushing wheels,
+  Ender IO's SAG mill, MI's macerator, packer and blast furnace, IE's hand hammer and its
+  crusher and arc furnace. IE's hammer, crusher and arc furnace give OUR tungsten dust and
+  ingot (IE picks the tag's first item where it has none of its own).
+- So the re-gated recipes' aluminium, steel and silicon are within reach without our blast
+  furnaces in this pack: IE's aluminium ore smelts in a furnace, IE's coke-fired blast furnace
+  makes steel, AE2's silicon is smelted. Tungsten comes from IE's arc furnace or MI's late
+  machines. That is the rule "Tags over items" doing what it is for (CLAUDE.md, "Progression
+  gating: hybrid ... rushable"); written down so nobody reads it as a leak to fix.
+- Not read: the pack's KubeJS scripts (Infinity Legacy II changes recipes with them, aluminium
+  among them; they are not in the run) and every mod of the pack not in the run.
+- With Oritech in the run (2026-12-12 evening), a block of our raw nickel crafted alone gave
+  nine of Oritech's raw nickel: Oritech's uncrafting recipe takes `c:storage_blocks/raw_nickel`,
+  which holds our block, and the game takes the first recipe that matches in its recipe map,
+  whose order is not ours to set. `OreTests.nineMakeABlockAndTheBlockGivesNineBack` now asks
+  three things: nine make a block of the tag, OUR recipe gives nine of ours, and whichever
+  recipe the game picks gives nine of the same `c:` tag; a pick that is not ours is a
+  `[compat]` row ("another mod's recipe over ... is picked"). Tags over items.
+- A recipe with no ingredient list is read by asking it about one stack; some of Oritech's
+  (its coolers and generators) say yes to any stack. The table asks a barrier first and counts
+  a recipe that takes one as "takes anything", not read.
+
+### Almost Unified in Infinity Legacy II (read from the pack's config and AU's classes, not run)
+
+The pack runs Almost Unified 1.4.2 (`config/almostunified/`): `mod_priorities` minecraft,
+kubejs, alltheores, crafttweaker, create, immersiveengineering, mekanism, modern_industrialization,
+oritech, and `actualgenerators` not among them; the unified tags are `c:dusts`, `c:gears`,
+`c:gems`, `c:ingots`, `c:nuggets`, `c:ores`, `c:plates`, `c:raw_materials`, `c:rods`,
+`c:storage_blocks` (and `raw_`), `c:wires` of each material in `placeholders.json` (lead, nickel,
+silver, tungsten, aluminum, steel, constantan among them; salt is not);
+`recipe_viewer_hiding: true`, `loot_unification: false`, `world_gen_unification: true`. What
+that does to us in his world, as far as reading tells:
+
+- Every recipe RESULT in one of those tags becomes the dominant mod's item. AllTheOres 3.2.0
+  is in the pack (`mods/`, CurseForge 405593) and third in the list after minecraft and
+  kubejs, so that is AllTheOres' lead, nickel, silver, aluminium, constantan and steel, and
+  Modern Industrialization's tungsten (AllTheOres has none). Our machines take tags (the
+  generated recipes read: `c:raw_materials/aluminum` and `/tungsten`, `c:dusts/iron`,
+  `c:storage_blocks/tungsten`, `c:ingots/tungsten`, `c:ingots/aluminum`), so they run on those.
+- Our items of those tags are hidden in JEI.
+- AU's world-gen unifier (`unification/worldgen/WorldGenUnifier.handleTargetState`) removes
+  every ore target whose block is not its tag's dominant one, and a feature left with no
+  target. Our lead, nickel, silver, wolframite (`c:ores/tungsten`) and bauxite
+  (`c:ores/aluminum`) veins would not be laid; Rock Salt would (salt is not in
+  `placeholders.json`).
+- The metals are still in his world: AllTheOres lays its lead, nickel, silver and aluminium
+  ores by biome modifier in the overworld, the nether and the end; Modern Industrialization
+  lays its tungsten ore in the overworld (`neoforge/biome_modifier/ore_generator_tungsten`
+  and `deepslate_...`, nothing in the pack turns them off); the pack's mining dimension
+  (`kubejs/server_scripts/atm/mining_dimension_generation.js`) lays Allthemodium's tungsten
+  ore where MI's would be. So every recipe of ours can be fed, and only our metal ore blocks
+  never exist there.
+- Loot is not unified, so our ores' drops (where an ore of ours already stands) stay ours.
+- Adding `actualgenerators` to `mod_priorities` before `alltheores` in his world's config
+  would turn it round. His pick, 2026-12-12: "Pack as shipped" (`design/ores.md`, "In
+  Infinity Legacy II").
+
+## What another mod's block needs before a test can talk to it
+
+Each of these was a red or crashed run:
+
+- **A player's placement.** A block put down with `setBlock` is not the block a player gets:
+  Mekanism's sides come from the item. `place` clicks with the item, crouching for the two
+  whose item does something else on a plain click (`PLACED_CROUCHING`).
+- **A profile cache on the server.** The gametest server has none and Mekanism runs into a
+  null there; the compat run puts one on by reflection.
+- **A connection on the test player.** Refined Storage and Mekanism need one on the player
+  who places; the mock player gets a connection that swallows every packet.
+- **A tick between two network blocks.** Refined Storage refuses a network block placed beside
+  one that was placed in the same tick.
+- **Distance for energy.** A Powah cell pushes into every neighbour that takes energy, so an
+  energy rig stands apart from the source (`APART`) or its charge is back before it is counted.
+- **The floor.** Helper-relative y 1 is the platform's floor layer and below it is air: a rig
+  that pours anything closes the block underneath.
+- **A player of exactly `ServerPlayer`, logged into FTB Teams, for a claim.** Architectury,
+  which FTB Chunks asks, counts every subclass of `ServerPlayer` as a fake player, and the
+  pack's `fake_players: "check"` then judges the test player as a fake one. The FTB tests make
+  exact `ServerPlayer`s, give them a connection and log them into FTB Teams
+  (`TeamManagerImpl.playerLoggedIn`) before they claim or act.
+- **The other mod's own gesture first.** FTB Chunks cancels a stranger's crouch-click with a
+  hatch on a claimed wall at the right-click itself (a hatch is a block item), before our swap
+  runs; so the swap's claim check is tested through the events (`HatchTierTests`), not under
+  FTB. The config card's paste never reaches FTB at all: it is a payload
+  (`ApplyPadConfigPayload`), so `ConfigCardItem.mayTouch` is the only check it meets.
+- **The right face, not the first that fits.** A Mekanism machine's energy slot takes redstone
+  (Mekanism burns it for power) and keeps it while the buffer is full, so "the face that takes
+  redstone and not the metal" can be the energy face: the infuser rig fed every infuser its
+  pattern there and none made an alloy (2026-12-13, "iron/redstone/alloy in the infusers 1/1/0"
+  four times). The infusing face is the one that also takes coal (`CompatTests.faceThatTakes`),
+  and on an infuser that is the bottom. And read the other mod's recipe before the pattern: the
+  same rig then asked for iron + redstone, which Mekanism 10.7 does not make into anything (its
+  infused alloy is copper), and the redstone was turned into infusion and sat there.
+
+`powah:reactor_starter` was in the table once and could not be placed by one click; it was
+taken out, the cause not looked into.
+
+## A block that changes its inventory without telling: the Dank dock
+
+The dock rig was red on its first two runs with 0 of 192 arrived, and the dank's frequency was
+fine. A dock hands out an empty store until a dank is in it and the dank's store once it is,
+and it says so only by changing its own block state (`setBlockAndUpdate`, its tier), never by
+`invalidateCapabilities`. NeoForge invalidates a position's capabilities when the block or
+its block entity changes, not when the state of the same block does; a pad's
+`BlockCapabilityCache` made before the dank went in kept the empty store for good. In a world
+that is a pad on a dock that never moves anything, with nothing to say why.
+
+Since 2026-12-12 a block update at the block behind a pad drops that face's caches
+(`LinkPortBlock.neighborChanged` → `LinkPortBlockEntity.blockBehindChanged`), and the next pass
+asks the block again. A block that changes its capability with no block update at all is
+still read as cached; nothing short of a poll would see it. The class test is
+`ForeignInventoryTests.aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`: a stand-in
+swaps its store with only a block update (`ForeignInventories.swapQuietly`), the send has to
+arrive in the new store, and once the stand-in offers nothing again nothing more may go into
+the old one. Seen red before the fix: "Expected ... 192, but was 0".
+
+## A block that outlives its chunk: the Ender IO capacitor bank
+
+One compat run in four died on 2026-12-08 with the server down and no test named:
+`IllegalStateException: Do not call getCapability on an invalid cache or from the invalidation
+listener!` out of Ender IO's `CapacitorBankBlockEntity.getValidPushTargets`. The same tree
+passed on the next run. No pad is in that stack, and no cache of ours can throw it: all six of
+ours are made with the four-argument `BlockCapabilityCache.create`, whose owner is always
+valid.
+
+What happens, read in Ender IO 8.2.14-beta's bytecode (the run is on the pack's 8.2.11-beta
+since 2026-12-12, which was not read: treat it as having the same) and NeoForge 21.1.249's source: a
+capacitor bank joins a level-wide network of banks and leaves it only when the BLOCK is broken
+(`CapacitorBankBlock.onRemove`). Its block entity does nothing on `setRemoved` or on a chunk
+unload, so a bank whose chunk unloads is still ticked by that network. Each bank keeps six
+energy caches whose owner is "this block entity is not removed". A bank on a chunk border
+whose own chunk and the neighbouring chunk unload in the same tick ends with a removed owner
+and a cache that was told about the second unload: NeoForge leaves such a cache unusable for
+good, and the network's next tick asks it. How many chunks unload in one tick depends on the
+tick's time budget, which is why it was one run in four. The rig's bank stood at chunk-local
+x 15, and a finished gametest batch lets go of fifty rigs' chunks at once.
+
+Upstream it is [Team-EnderIO/EnderIO#1512](https://github.com/Team-EnderIO/EnderIO/issues/1512),
+open, reported against Ender IO 9.0.7-alpha on Minecraft 26.1.2; that it is in 8.2.14-beta on
+1.21.1 as well is this file's finding, not the issue's.
+
+On our side: `CompatTests.place` notes every block named in `OUTLIVES_ITS_CHUNK` (the three
+capacitor banks), and `nothingOutlivesItsBatch`, an `@AfterBatch` function, breaks them before
+the batch's chunks are released. It logs `[rig] broken before the batch's chunks go: N of M
+placed`. It names those three blocks and no others on purpose: every other foreign block in a
+rig still goes through the chunk unload it would see in a world.
+
+HAZARD: no gate. The crash is a race inside another mod; eight runs with the take-down had no
+crash, and eight clean runs at one in four happen by luck one time in ten. If a compat run
+dies with that exception again, read which block entity is in the stack before anything else.
+
+In a pack world the same crash needs none of our blocks: with Ender IO 8.2.14-beta a
+capacitor bank on a chunk border can take the server down when its chunks unload. Until Ender
+IO fixes it, banks stand off chunk borders (F3+G shows them) or in loaded chunks.
+
+## Logistics Network: in the room, with nothing behind a face
+
+Logistics Network 1.21.1-1.16.2 (Modrinth `logisticsnetwork`, mod id `logisticsnetworks`) is in
+`compat_mods` since 2026-12-08, on Symo's word ("2 pull it"), for the comparison run
+(`pipe-benchmark.md`). Infinity Legacy II does not ship it, nor Refined Storage: both stay
+for the comparison and for packs that have them. Its licence is all rights reserved: the jar is a
+local dev runtime download and is never redistributed or copied from.
+
+`CompatTests` has no rig of it against a PAD and needs none: its node is an ENTITY that sits
+on another mod's block, so it puts nothing behind a face a pad could be on. What the compat
+run does check is that it loaded (`everyModOfThePackIsInTheRoom`), that the other tests stay
+green with its optional mixins into Create and Functional Storage applied, and that its
+station of the bench world moves the matched job
+(`logisticsNetworkDoesTheMatchedJobAtItsStation`).
+
+What a rig for it needs is in `PipeBenchmark.LogisticsNetwork`, all by reflection: a node is
+placed by a crouch-click with `logisticsnetworks:logistics_node` on the barrel, the network
+comes from `NetworkRegistry.get(overworld).createNetwork`, a channel carries nothing until it
+is enabled, a source is a channel on EXPORT, and a new channel is batch 8, delay 20, PRIORITY
+(16 is the cap of an un-upgraded node, not what it is set to).
+
+## The pack's NeoForge: 21.1.236
+
+Since a54bd31 (2026-12-12) the build, every run and CI are on the pack's versions
+(`gradle.properties`, `knowledge/integrations.md`), so the compat run is on 21.1.236 too and
+the loader range is `[21.1.236,)` (gate `checkTheLoaderRangeStartsWhereItWasBuilt`). The story of
+how that was found: the dev build was on NeoForge 21.1.249 while Infinity Legacy II 4.3 runs
+21.1.236. A `-P` override runs the other version for one call. On its own that run dies in mod loading, before its first test, because the dev
+JEI (19.51) asks for 21.1.238 or later; the `doLast` of `runGameTestServer` reports it as "never
+got as far as its tests" instead of a pass. With the pack's own versions beside it,
+`-Pneo_version=21.1.236 -Pjei_version=19.27.0.346 "-Pjade_version=15.10.5+neoforge"
+-Pguideme_version=21.1.17`, the mod compiles against them and all 349 gametests passed on
+2026-12-12, as they did with `-Pbare` on 21.1.236; the compat run followed the same evening
+(467 green) and the versions became the build's.
+
+## NOT covered
+
+- Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
+  2026-12-12 evening. Table rows only, no rig: Just Dire Things, Integrated Tunnels, XNet,
+  Oritech's small storage and machines, and RFTools
+  Storage (its modular storage holds nothing until a module goes in through its window).
+- Almost Unified is not in the run: what it does in the pack is read from its config and its
+  classes ("Almost Unified in Infinity Legacy II" above), never seen.
+- Industrial Foregoing's machines: table rows only.
+- Other mods' pipes and cables on OUR machines' faces beyond Pipez, Mekanism, Flux Networks,
+  LaserIO and Super Factory Manager: XNet, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
+  rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.
+- CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
+- Anything a client shows: the run is a server.
+- The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted
+  per type in its last row).

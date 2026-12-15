@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -154,6 +155,10 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         long step = Math.min(ratePerTick(), needed - moved);
         step = discharging ? Math.min(step, energy.room()) : Math.min(step, energy.stored());
         if (step <= 0) {
+            if (!discharging) {
+                // It takes whatever the buffer holds, so the first FE that arrives is its next step.
+                energy.wakeOnceItHolds(1);
+            }
             return false;
         }
 
@@ -323,7 +328,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         super.saveAdditional(tag, registries);
         tag.put(KEY_INPUT, inputs.serializeNBT(registries));
         tag.put(KEY_OUTPUT, outputs.serializeNBT(registries));
-        tag.put(KEY_PROCESSING, processing.saveOptional(registries));
+        tag.put(KEY_PROCESSING, OversizedStacks.write(processing, registries));
         tag.putLong(KEY_MOVED, moved);
         tag.putLong(KEY_NEEDED, needed);
         tag.putLong(KEY_STARTED, started);
@@ -339,7 +344,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         if (tag.contains(KEY_OUTPUT)) {
             outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
         }
-        processing = ItemStack.parseOptional(registries, tag.getCompound(KEY_PROCESSING));
+        processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         moved = tag.getLong(KEY_MOVED);
         needed = tag.getLong(KEY_NEEDED);
         started = tag.getLong(KEY_STARTED);

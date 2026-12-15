@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
@@ -79,27 +80,6 @@ public class FluxCrystalItem extends Item {
         return stack;
     }
 
-    /**
-     * Spending a crystal in a recipe hands the empty one back, the way a milk bucket hands back
-     * the bucket. That is what makes energy a craftable ingredient rather than a consumable: the
-     * vessel survives, only the charge is spent.
-     *
-     * <p>An already-empty crystal has nothing to spend, so it has no remainder — otherwise a
-     * recipe using empties as a material would duplicate them.
-     */
-    @Override
-    public boolean hasCraftingRemainingItem(ItemStack stack) {
-        return energyOf(stack) > 0;
-    }
-
-    @Override
-    public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        if (energyOf(stack) <= 0) {
-            return ItemStack.EMPTY;
-        }
-        return withEnergy(stack, 1, 0);
-    }
-
     @Override
     public boolean isBarVisible(ItemStack stack) {
         // Always: the charge is the whole point of the item, not an exception like damage.
@@ -124,6 +104,6 @@ public class FluxCrystalItem extends Item {
     }
 
     private static String formatNumber(long value) {
-        return String.format("%,d", value);
+        return Numbers.grouped(value);
     }
 }

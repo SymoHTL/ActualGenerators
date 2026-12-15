@@ -27,6 +27,11 @@ HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 8
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
+# What the Crude Blast Furnace makes, cooler and darker than Silver. Defined here because the
+# frame and the filter are steel; generate_blast_furnace_textures.py imports it from here.
+STEEL = [(44, 48, 56), (78, 84, 94), (118, 126, 138), (160, 168, 180), (206, 212, 222)]
+# The ultimate tier, made with a Nether Star: its pale violet glow.
+STAR = [(64, 40, 96), (112, 76, 160), (168, 128, 210), (216, 190, 240), (250, 240, 255)]
 
 SIZE = 16
 TRANSPARENT = (0, 0, 0, 0)
@@ -63,6 +68,15 @@ class Canvas:
             for x, char in enumerate(row):
                 if char != ".":
                     self.dot(ox + x, oy + y, ramp[int(char)])
+
+    def paint_ramps(self, art, ramps, ox=0, oy=0):
+        """paint() over several ramps in one map: `ramps` maps five characters, darkest first,
+        to a ramp, so "01234" can be the steel and "abcde" the flux of the same drawing."""
+        key = {ch: ramp[i] for chars, ramp in ramps.items() for i, ch in enumerate(chars)}
+        for y, row in enumerate(art):
+            for x, char in enumerate(row):
+                if char != ".":
+                    self.dot(ox + x, oy + y, key[char])
 
     def save(self, name, directory=OUT_DIR):
         directory.mkdir(parents=True, exist_ok=True)
@@ -635,53 +649,9 @@ def geothermal_casing_ring_corner():
     c.save("geothermal_casing_ring_corner", BLOCK_DIR)
 
 
-def tesla_coil_block(formed=False):
-    """The Tesla Array's tower segment: a solenoid, copper turns round a steel core, four to a
-    block and edge to edge, so a tower reads as one unbroken winding. Formed, the turns are live."""
-    c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[2])
-    c.vline(0, 0, 15, CASING[1])
-    c.vline(1, 0, 15, CASING[3])
-    c.vline(14, 0, 15, CASING[1])
-    c.vline(15, 0, 15, CASING[0])
-    for y in range(0, 16, 4):
-        c.hline(1, 14, y, COPPER[4] if formed else COPPER[3])
-        c.hline(1, 14, y + 1, COPPER[2] if formed else COPPER[1])
-        c.dot(2, y, FLUX[4] if formed else COPPER[4])
-    c.save("tesla_coil_formed" if formed else "tesla_coil", BLOCK_DIR)
-
-
-def tesla_coil_top(formed=False):
-    """A tower segment from above: the turns as rings round the core."""
-    c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[1])
-    c.rect(2, 2, 13, 13, COPPER[1])
-    c.rect(3, 3, 12, 12, CASING[2])
-    c.rect(5, 5, 10, 10, COPPER[2])
-    c.rect(6, 6, 9, 9, CASING[3])
-    c.rect(7, 7, 8, 8, FLUX[4] if formed else COPPER[4])
-    c.save("tesla_coil_top_formed" if formed else "tesla_coil_top", BLOCK_DIR)
-
-
-def capacitance_cage(formed=False):
-    """The top load a tower ends in: a cage of bars round a spark gap. Formed, the arc stands in it."""
-    c = machine_casing()
-    c.rect(2, 2, 13, 13, CASING[0])
-    c.hline(2, 13, 2, SILVER[3])
-    c.hline(2, 13, 13, SILVER[1])
-    for x in (3, 6, 9, 12):
-        c.vline(x, 2, 13, SILVER[2])
-    c.rect(7, 3, 8, 5, SILVER[4])
-    c.rect(7, 10, 8, 12, SILVER[4])
-    arc = FLUX[4] if formed else FLUX[1]
-    trail = FLUX[2] if formed else FLUX[0]
-    for y, x in ((6, 7), (7, 8), (8, 7), (9, 8)):
-        c.dot(x, y, arc)
-        c.dot(x + 1 if x == 7 else x - 1, y, trail)
-    if formed:
-        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-            c.dot(x, y, HEAT[3])
-    c.save("capacitance_cage_formed" if formed else "capacitance_cage", BLOCK_DIR)
+# The Tesla coil and the capacitance cage were first drawn here and are not any more: their
+# textures are generate_tesla_textures.py's, from Symo's picks, and a file has ONE script that
+# writes it (check_texture_owners.py).
 
 
 def tesla_array_front(formed=False):
@@ -1362,77 +1332,109 @@ def thermal_probe():
     c.save("thermal_probe")
 
 
+LINKING_TOOL = (
+    "................",
+    "..........rn....",
+    ".........ron....",
+    "........ron.....",
+    "........qon..rn.",
+    "........qppqqon.",
+    "........qoooon..",
+    ".......rednnn...",
+    "......rbdc......",
+    ".....ronb.......",
+    "....zwn.........",
+    "...zwv..........",
+    "..zwv...........",
+    ".zwv............",
+    ".vv.............",
+    "................",
+)
+
+
 def linking_tool():
-    """A stubby wrench with a linking head: the jaw says tool, the lens says what it links."""
+    """Symo's pick C of candidates/tools.png (2026-12-13): a stubby nickel tool with an open
+    jaw, a void grip, and a flux lens at the neck, the half a wrench does not have."""
     c = Canvas()
-    # Handle, running bottom-left to upper-right with the light on its upper-left edge.
-    for i in range(6):
-        x, y = 3 + i, 12 - i
-        c.dot(x, y, NICKEL[1])
-        c.dot(x, y - 1, NICKEL[3])
-        c.dot(x + 1, y, NICKEL[0])
-    # Grip wrap.
-    for i in range(2):
-        c.dot(3 + i, 12 - i, VOID[2])
-        c.dot(4 + i, 12 - i, VOID[3])
-    # Open jaw at the head.
-    c.rect(9, 4, 12, 7, NICKEL[2])
-    c.hline(9, 12, 4, NICKEL[4])
-    c.vline(12, 4, 7, NICKEL[0])
-    c.rect(10, 5, 11, 6, TRANSPARENT)
-    c.dot(9, 7, NICKEL[0])
-    # The linking lens, lit because that is the half a wrench does not have.
-    c.dot(8, 8, FLUX[2])
-    c.dot(9, 9, FLUX[3])
-    c.dot(8, 9, FLUX[1])
+    c.paint_ramps(LINKING_TOOL, {"nopqr": NICKEL, "vwxyz": VOID, "abcde": FLUX})
     c.save("linking_tool")
 
 
+FILTER = (
+    "................",
+    ".....433330.....",
+    "...4300000030...",
+    "..410ff1ff1010..",
+    "..301111111100..",
+    ".40f1de1ff1ff30.",
+    ".30f1dc1ff1ff30.",
+    ".30111111111130.",
+    ".30f1ff1ff1ff30.",
+    ".30f1ff1ff1ff30.",
+    ".00111111111130.",
+    "..301ff1ff1f40..",
+    "..010ff1ff1410..",
+    "...0033333300...",
+    ".....000000.....",
+    "................",
+)
+
+
 def filter_item():
-    """A punched plate: a grid of holes is the oldest picture of a filter there is."""
+    """Symo's pick B of candidates/tools.png (2026-12-13): a round sieve, a steel rim over a
+    dark mesh, one cell lit so it reads as something that lets a chosen thing through."""
     c = Canvas()
-    c.paint((
-        "................",
-        "....33333333....",
-        "...3444444443...",
-        "...3411411443...",
-        "...3411411443...",
-        "...3444444443...",
-        "...3411411443...",
-        "...3411411443...",
-        "...3444444443...",
-        "...3411411443...",
-        "...3411411443...",
-        "...3444444443...",
-        "...2222222222...",
-        "....22222222....",
-        "................",
-        "................",
-    ), NICKEL)
-    # One lit hole, so it reads as something that lets a chosen thing through.
-    c.dot(5, 6, FLUX[3])
-    c.dot(6, 6, FLUX[2])
-    c.dot(5, 7, FLUX[2])
-    c.dot(6, 7, FLUX[1])
+    c.paint_ramps(FILTER, {"01234": STEEL, "fghij": CASING, "abcde": FLUX})
     c.save("filter")
 
 
+MACHINE_FRAME = (
+    "................",
+    ".....4333333331.",
+    "....32fffffff21.",
+    "...3.2ffffff2f1.",
+    "..3..2fffff2ff1.",
+    ".r44444444qfff1.",
+    ".4322222210fff1.",
+    ".42..2fff10fff1.",
+    ".42..2fff10fff1.",
+    ".42..2fff10fff1.",
+    ".42..2111101111.",
+    ".42......10..1..",
+    ".42......10.1...",
+    ".42222222101....",
+    ".p00000000o.....",
+    "................",
+)
+
+
 def machine_frame():
-    """An empty casing: four bars, corner plates, and nothing inside yet."""
+    """Symo's pick C of candidates/tools.png (2026-12-13): the empty cage seen at an angle,
+    steel bars with nickel corner plates and a dark casing panel at its back."""
     c = Canvas()
-    c.rect(2, 2, 13, 13, CASING[1])
-    c.rect(3, 3, 12, 12, TRANSPARENT)
-    c.hline(2, 13, 2, CASING[3])
-    c.vline(2, 2, 13, CASING[3])
-    c.hline(2, 13, 13, CASING[0])
-    c.vline(13, 2, 13, CASING[0])
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        c.dot(x, y, NICKEL[3])
-    # Cross braces, so it reads as a frame rather than a picture border.
-    for i in range(4):
-        c.dot(4 + i, 4 + i, CASING[2])
-        c.dot(11 - i, 4 + i, CASING[2])
+    c.paint_ramps(MACHINE_FRAME, {"01234": STEEL, "fghij": CASING, "nopqr": NICKEL})
     c.save("machine_frame")
+
+
+# The heap every dust is poured as; the ramp tells the metals apart.
+METAL_DUST_ART = (
+    "................",
+    "................",
+    "................",
+    "................",
+    "......43........",
+    ".....3432.......",
+    "....334221......",
+    "....3322211.....",
+    "...334222211....",
+    "...3224222111...",
+    "..33222212110...",
+    "..324222211110..",
+    ".1211211110100..",
+    ".1.00000000.0.1.",
+    "................",
+    "................",
+)
 
 
 def metal_dust(name, ramp):
@@ -1443,27 +1445,12 @@ def metal_dust(name, ramp):
     placed by hand instead of scattered by rule: an even sprinkle turns into a visible lattice at
     this size, which is exactly what a powder must not look like.
     """
-    metal_dust.ART = (
-        "................",
-        "................",
-        "................",
-        "................",
-        "......43........",
-        ".....3432.......",
-        "....334221......",
-        "....3322211.....",
-        "...334222211....",
-        "...3224222111...",
-        "..33222212110...",
-        "..324222211110..",
-        ".1211211110100..",
-        ".1.00000000.0.1.",
-        "................",
-        "................",
-    )
     c = Canvas()
-    c.paint(metal_dust.ART, ramp)
+    c.paint(METAL_DUST_ART, ramp)
     c.save(name)
+
+
+metal_dust.ART = METAL_DUST_ART
 
 
 def machine_gui():
@@ -1637,6 +1624,7 @@ def main():
     tier_upgrade("gold_tier_upgrade", GOLD)
     tier_upgrade("diamond_tier_upgrade", FLUX)
     tier_upgrade("netherite_tier_upgrade", TRIM)
+    tier_upgrade("ultimate_tier_upgrade", STAR)
     config_card()
     linking_tool()
     thermal_probe()
@@ -1719,12 +1707,6 @@ def main():
     geothermal_casing_ring_corner()
     for mode in ('input', 'output', 'both'):
         hatch_marker(mode)
-    tesla_coil_block()
-    tesla_coil_block(True)
-    tesla_coil_top()
-    tesla_coil_top(True)
-    capacitance_cage()
-    capacitance_cage(True)
     tesla_array_front()
     tesla_array_front(True)
     annihilation_furnace_front(False)

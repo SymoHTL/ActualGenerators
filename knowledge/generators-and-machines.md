@@ -1,6 +1,6 @@
 ---
 name: generators-and-machines
-description: "Resonance Crusher, Surge Bank, Crystal Charger, Field Projector, Flux Crystals and the Coupler, the item-hosted-menu trap, and the per-generator implementation notes"
+description: "Resonance Crusher, Surge Bank, Crystal Charger, Flux Crystals and the Coupler, the item-hosted-menu trap, and the per-generator implementation notes"
 metadata:
   type: project
 ---
@@ -11,11 +11,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
 
 - Machine concepts stay novel too: Resonance Crusher (frequency-tuned ore processing, tune 1×/ore,
   rides config card), Surge Bank (burst multiblock storage, idle leak) vs Crystal Charger
-  (FE⇄Flux Crystal items; craftable-ingredient energy), Field Projector (holographic work zones, no machine rows).
+  (FE⇄Flux Crystal items; craftable-ingredient energy). The Field Projector of the early README
+  (holographic farm zones) was never built and came out on 2026-12-12 (Symo: "remove it idk what it
+  even supposed to be").
   - Flux Crystals = ONE item exposing standard FE ITEM capability (fixed capacity) → any mod's
     battery slot/charger works with them; never a proprietary cell. Capability active only at
     stack size 1 (battery-item convention); full & empty states have identical components so each
-    stacks. Recipes consume full crystal, return empty via crafting remainder (milk-bucket style).
+    stacks. A crystal in a crafting grid is used up, charged or not: the milk-bucket remainder (a
+    charged one handed back empty) went on 2026-12-12, since no recipe spends charge and it made
+    the Flux Coupler's crystal free when charged (gate
+    `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`).
     Crystal Charger = charge/discharge + accepts partials to normalize them.
     AE2 works natively: export bus feeds it furnace-style, processing pattern empty→full =
     autocraftable energy. NO AE2 integration code.
@@ -45,7 +50,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `slot < contents.getSlots()`.
 - Generator implementation notes:
   - Spawner Siphon reads generic `BaseSpawner` stats (delays, counts) — never hardcode vanilla
-    values, so Apothic Spawners upgrades raise FE output for free.
+    values, so Apothic Spawners upgrades raise FE output for free. Siphons on one spawner share
+    it: each is paid the spawner's worth divided by the siphons on it (six were each paid in
+    full until 2026-12-12).
+  - The Photovore eats as its placer (`KEY_PLACER`): a fake player standing in for the placer
+    must be allowed to break the light (`mayInteract`, the break event), so a claim keeps its
+    torches. The Impact Dynamo salvages nothing vanilla would not drop
+    (`FallingBlockEntity.cancelDrop`: suspicious sand and gravel, an anvil that broke) and saves
+    its warm window. The Tesla Array is paid weather only where its dimension has weather.
   - Photovore eats light-source blocks (event-clean); NO light-engine modification/darkness aura.
   - Hydrostatic Generator counts only *still* water above it (sources incl. waterlogged blocks),
     capped by config; measured on a game-time interval + immediately on neighbour change, never
@@ -67,6 +79,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     recipe id*, never stored, so a pack's new recipe has one for free. The first run on an
     unknown recipe is a calibration — `calibrationMultiplier` times as long, no bonus — and then
     the recipe id joins the machine's `learned()` list, which `MachineConfigSnapshot` copies.
+    An operation's lot is fixed when it starts (`KEY_LOT`): a slot filled near the end used to
+    finish the whole batch for what one ore paid.
     Bonus yield is a config permille, never a recipe field: recipes say what a material *is*,
     config says what it is *worth*. Batch room must reserve the bonus too (`result + 1` per item)
     or a full slot loses items. Progress is keyed to the recipe id — swapping the input resets it,

@@ -41,6 +41,16 @@ public class ModGameTestStructureProvider implements DataProvider {
     /** A 24x22x24 floored box: a Tesla Array at its second size is twenty-one blocks across. */
     public static final String FIELD = "field";
 
+    /**
+     * The namespace of the comparison run ({@code ./gradlew runGameTestServer -Pbench}). A gametest
+     * server runs the tests of the namespaces it is told, and telling it this one is how that run
+     * gets {@code gametest/PipeBenchmark} and nothing else.
+     */
+    public static final String BENCH_NAMESPACE = ActualGenerators.MODID + "_bench";
+
+    /** A 24x6x8 floored hall: three hundred barrels in two walls, four high, and a mover between them. */
+    public static final String HALL = "hall";
+
     private static final String FLOOR_BLOCK = "minecraft:polished_andesite";
 
     private final PackOutput.PathProvider structures;
@@ -57,11 +67,16 @@ public class ModGameTestStructureProvider implements DataProvider {
             write(output, TOWER, platformStructure(5, 24, 5));
             write(output, ARENA, platformStructure(10, 10, 10));
             write(output, FIELD, platformStructure(24, 22, 24));
+            write(output, BENCH_NAMESPACE, HALL, platformStructure(24, 6, 8));
         });
     }
 
     private void write(CachedOutput output, String name, CompoundTag tag) {
-        Path target = structures.file(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name), "nbt");
+        write(output, ActualGenerators.MODID, name, tag);
+    }
+
+    private void write(CachedOutput output, String namespace, String name, CompoundTag tag) {
+        Path target = structures.file(ResourceLocation.fromNamespaceAndPath(namespace, name), "nbt");
         try {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             NbtIo.writeCompressed(tag, buffer);

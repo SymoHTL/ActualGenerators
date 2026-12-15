@@ -1,0 +1,12 @@
+{
+  "values": [
+    "actualgenerators:lead_ore",
+    "actualgenerators:deepslate_lead_ore",
+    "actualgenerators:raw_lead_block",
+    "actualgenerators:lead_block",
+    "actualgenerators:bauxite_ore",
+    "actualgenerators:deepslate_bauxite_ore",
+    "actualgenerators:raw_bauxite_block",
+    "actualgenerators:aluminum_block"
+  ]
+}

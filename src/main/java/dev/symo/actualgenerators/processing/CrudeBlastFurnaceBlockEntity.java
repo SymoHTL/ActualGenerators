@@ -1,9 +1,11 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
@@ -74,7 +76,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
 
     public CrudeBlastFurnaceBlockEntity(BlockPos pos, BlockState state) {
         // No buffer and no face rate: nothing electric happens in a brick furnace.
-        super(ModBlockEntities.CRUDE_BLAST_FURNACE.get(), pos, state, () -> 0L, () -> 0);
+        super(ModBlockEntities.CRUDE_BLAST_FURNACE.get(), pos, state, () -> 0L);
     }
 
     // ------------------------------------------------------------------ config
@@ -99,7 +101,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     // ------------------------------------------------------------------ the structure's say
 
     @Override
-    public int maxSize(Extent extent) {
+    protected int longestSize(Extent extent) {
         return extent == Extent.HEIGHT ? ServerConfig.valueOr(ServerConfig.CRUDE_FURNACE_MAX_HEIGHT, 4) : 3;
     }
 
@@ -123,6 +125,19 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
         return kind == HatchKind.ITEM || kind == HatchKind.REDSTONE;
+    }
+
+    /** Its hatches pull what the recipes at its heat take, in their ratio, and coal into one slot. */
+    @Override
+    protected HatchIntake buildIntake(ServerLevel level) {
+        int heat = heat();
+        return HatchIntake.recipesAndFuel(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
+                recipe -> runs(recipe, heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
+    }
+
+    @Override
+    protected int intakeKey() {
+        return heat();
     }
 
     /** Operations at a time: one per block of interior. */
@@ -194,9 +209,24 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         progress++;
         if (progress >= duration) {
             deliver();
+            if (!pending.isEmpty()) {
+                // Done, and the products wait for room in the output hatches: the furnace sleeps
+                // like any idle machine instead of asking every tick.
+                setChanged();
+                return false;
+            }
         }
         setChanged();
         return true;
+    }
+
+    /**
+     * Whether the furnace runs a recipe at all: at or under its heat, and items only, since it
+     * has no fluid hatch to take a fluid from or put one in. A pack's recipe with a fluid would
+     * otherwise eat its charge and never give the fluid.
+     */
+    public static boolean runs(BlastSmeltingRecipe recipe, int heat) {
+        return recipe.heat() <= heat && recipe.itemsOnly();
     }
 
     /**
@@ -210,7 +240,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
-            if (recipe.heat() > heat) {
+            if (!runs(recipe, heat)) {
                 continue;
             }
             int batch = Math.min(maxBatch(), input.coverage(recipe));
@@ -218,6 +248,15 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 batch = Math.min(batch, outputItems().roomFor(result) / Math.max(1, result.getCount()));
             }
             if (batch <= 0 || !stoke(fuelTicksPerItem() * batch)) {
+                continue;
+            }
+            // The fuel came out of the same hatches as the charge: a recipe that takes coal may
+            // have lost part of its lot to the fire. The lot is what is left after the burn, and
+            // the fire's ticks for the part that is not there go back into the pool.
+            int left = Math.min(batch, MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(recipe));
+            fuelPool += fuelTicksPerItem() * (batch - left);
+            batch = left;
+            if (batch <= 0) {
                 continue;
             }
             for (SizedIngredient ingredient : recipe.ingredients()) {
@@ -290,11 +329,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        ListTag lot = new ListTag();
-        for (ItemStack stack : pending) {
-            lot.add(stack.save(registries));
-        }
-        tag.put(KEY_PENDING, lot);
+        tag.put(KEY_PENDING, OversizedStacks.writeAll(pending, registries));
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_DURATION, duration);
         tag.putInt(KEY_FUEL, fuelPool);
@@ -304,9 +339,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         pending.clear();
-        for (Tag entry : tag.getList(KEY_PENDING, Tag.TAG_COMPOUND)) {
-            ItemStack.parse(registries, entry).ifPresent(pending::add);
-        }
+        OversizedStacks.readAll(tag.getList(KEY_PENDING, Tag.TAG_COMPOUND), registries, pending::add);
         progress = tag.getInt(KEY_PROGRESS);
         duration = tag.getInt(KEY_DURATION);
         fuelPool = tag.getInt(KEY_FUEL);

@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -44,6 +45,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.RandomAccess;
 import java.util.Set;
@@ -87,6 +89,8 @@ public class LinkNetworkManager extends SavedData {
     private static final String KEY_COLOUR = "Colour";
     private static final String KEY_PORTS = "Ports";
     private static final String KEY_INJECTORS = "Injectors";
+    private static final String KEY_RANGE = "Range";
+    private static final String KEY_UNBOUND = "Unbound";
     private static final String KEY_CHANNELS = "Channels";
     private static final String KEY_DIMENSION = "Dim";
     private static final String KEY_X = "X";
@@ -169,6 +173,14 @@ public class LinkNetworkManager extends SavedData {
         private final List<PortFace>[] senders = newSenderLists();
         private final List<PortChannel> cachers = new ArrayList<>();
         private final Set<GlobalPos> injectors = new LinkedHashSet<>();
+        /**
+         * What each injector is fitted with, by where it stands, saved with it: an injector whose
+         * chunk is away still lends its range upgrades and its card, so the reach does not shrink
+         * every time somebody walks off.
+         */
+        private final Map<GlobalPos, LinkReach> fittings = new HashMap<>();
+        /** The best of {@link #fittings}: the reach of every pad on the network. */
+        private LinkReach reach = LinkReach.NONE;
         /** The settings every label stands for, by label: what a pad wearing one takes when it joins or loads. */
         private final Map<String, CompoundTag> labels = new HashMap<>();
         /** The injectors in loaded chunks, kept like {@link #loaded}. */
@@ -333,7 +345,7 @@ public class LinkNetworkManager extends SavedData {
         for (PortRef ref : network.ports) {
             PortFace face = byRef.get(ref);
             if (face == null) {
-                pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), false, false, 0, List.of(), ""));
+                pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), false, false, network.reach, List.of(), ""));
                 continue;
             }
             List<NetworkOverview.Link> links = new ArrayList<>();
@@ -346,7 +358,7 @@ public class LinkNetworkManager extends SavedData {
                     }
                 }
             }
-            pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), true, face.inReach(), face.range(), links, face.label()));
+            pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), true, face.inReach(), network.reach, links, face.label()));
         }
         List<EnergyInjectorBlockEntity> loadedInjectors = loadedInjectors(network);
         List<NetworkOverview.Injector> injectors = new ArrayList<>(network.injectors.size());
@@ -636,6 +648,7 @@ public class LinkNetworkManager extends SavedData {
         network.changed();
         injector.setNetworkId(joined);
         injector.setNetworkInfo(network.name, network.colour);
+        fit(network, injector.globalPos(), injector.fitting());
         setDirty();
         wake(joined);
         return joined;
@@ -650,6 +663,7 @@ public class LinkNetworkManager extends SavedData {
         if (network != null) {
             network.injectors.remove(injector.globalPos());
             network.changed();
+            fit(network, injector.globalPos(), null);
         }
         injector.setNetworkId(null);
         setDirty();
@@ -691,7 +705,7 @@ public class LinkNetworkManager extends SavedData {
         }
         network.ports.add(face.ref());
         network.changed();
-        face.setNetworkInfo(network.name, network.colour, network.home, network.center);
+        face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
         adoptLabel(network, face);
     }
 
@@ -729,6 +743,58 @@ public class LinkNetworkManager extends SavedData {
         network.injectors.add(injector.globalPos());
         network.changed();
         injector.setNetworkInfo(network.name, network.colour);
+        fit(network, injector.globalPos(), injector.fitting());
+    }
+
+    /** An injector's range upgrades or card went in or came out: its network's reach follows. */
+    public void refitted(EnergyInjectorBlockEntity injector) {
+        Network network = injector.networkId() == null ? null : networks.get(injector.networkId());
+        if (network != null && network.injectors.contains(injector.globalPos())) {
+            fit(network, injector.globalPos(), injector.fitting());
+        }
+    }
+
+    /** Whether an injector on the network, other than the one standing at {@code except}, holds the card. */
+    public boolean hasOtherCard(@Nullable UUID id, GlobalPos except) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null) {
+            return false;
+        }
+        for (Map.Entry<GlobalPos, LinkReach> entry : network.fittings.entrySet()) {
+            if (entry.getValue().unbound() && !entry.getKey().equals(except)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** How far the network's pads reach: the best its injectors are fitted with. */
+    public LinkReach reach(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        return network == null ? LinkReach.NONE : network.reach;
+    }
+
+    /**
+     * Writes down what the injector at {@code at} is fitted with (null: it left), and when that
+     * changes the network's reach, tells every loaded pad and runs a pass, since a pad that was
+     * out of reach may be in it now.
+     */
+    private void fit(Network network, GlobalPos at, @Nullable LinkReach fitting) {
+        LinkReach before = fitting == null ? network.fittings.remove(at) : network.fittings.put(at, fitting);
+        if (Objects.equals(before, fitting)) {
+            return;
+        }
+        setDirty();
+        LinkReach reach = LinkReach.NONE;
+        for (LinkReach each : network.fittings.values()) {
+            reach = reach.best(each);
+        }
+        if (!reach.equals(network.reach)) {
+            network.reach = reach;
+            network.touch();
+            broadcast(network);
+            network.nextPassAt = 0;
+        }
     }
 
     /** Recomputes the centre and tells every loaded pad and injector on the network about it. */
@@ -740,7 +806,7 @@ public class LinkNetworkManager extends SavedData {
     /** Every loaded pad and injector hears the network's name, colour and centre. */
     private void broadcast(Network network) {
         for (PortFace face : loadedPorts(network)) {
-            face.setNetworkInfo(network.name, network.colour, network.home, network.center);
+            face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
         }
         for (EnergyInjectorBlockEntity injector : loadedInjectors(network)) {
             injector.setNetworkInfo(network.name, network.colour);
@@ -823,6 +889,26 @@ public class LinkNetworkManager extends SavedData {
         List<String> labels = new ArrayList<>(network.labels.keySet());
         labels.sort(String.CASE_INSENSITIVE_ORDER);
         return labels;
+    }
+
+    /**
+     * A pad changed by hand outside its window, an upgrade crouch-used onto it: the same
+     * {@link #publish} the window's slots make, so the other pads wearing its label follow, and
+     * what they could not be given said after {@code done} on the action bar, since no window is
+     * open to carry the banner.
+     *
+     * @return {@code done}, with the shortfall after it when there was one
+     */
+    public static Component changedByHand(PortFace face, ServerPlayer player, Component done) {
+        if (face.label().isEmpty()) {
+            return done;
+        }
+        PadSnapshot.Applied applied = get(player.serverLevel().getServer()).publish(face, player);
+        if (applied.missingUpgrades() <= 0) {
+            return done;
+        }
+        return Component.empty().append(done).append(" · ").append(Component.translatable(
+                "gui.actualgenerators.link.label.banner.upgrades", applied.missingUpgrades()).withStyle(ChatFormatting.RED));
     }
 
     /**
@@ -917,6 +1003,33 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
+    /** The sixteen channels' names, empty where nobody named one; {@link #noChannelNames} for no network. */
+    public List<String> channelNames(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null) {
+            return noChannelNames();
+        }
+        List<String> names = new ArrayList<>(PortFace.CHANNELS);
+        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            names.add(network.channel(channel).name());
+        }
+        return names;
+    }
+
+    /** Sixteen empty names: what a pad on no network shows. */
+    public static List<String> noChannelNames() {
+        return Collections.nCopies(PortFace.CHANNELS, "");
+    }
+
+    /** Names a channel for every pad on the network; nothing moves, so nothing is woken. */
+    public void setChannelName(@Nullable UUID id, int channel, @Nullable String name) {
+        Network network = id == null ? null : networks.get(id);
+        if (network != null) {
+            network.channel(channel).setName(name);
+            setDirty();
+        }
+    }
+
     public Distribution channelDistribution(@Nullable UUID id, int channel, TransferKind kind) {
         Network network = id == null ? null : networks.get(id);
         return network == null ? Distribution.NEAREST_FIRST : network.channel(channel).distribution(kind);
@@ -929,26 +1042,6 @@ public class LinkNetworkManager extends SavedData {
             setDirty();
             wake(id);
         }
-    }
-
-    /**
-     * How many <em>other</em> pads on this network are holding an unbound card.
-     *
-     * <p>The card is the trade-off upgrade: unlimited reach inside one dimension, and a network
-     * tolerates exactly one of them.
-     */
-    public int unboundPortCount(@Nullable UUID id, PortRef except) {
-        Network network = id == null ? null : networks.get(id);
-        if (network == null || server == null) {
-            return 0;
-        }
-        int found = 0;
-        for (PortFace face : loadedPorts(network)) {
-            if (!face.ref().equals(except) && face.isUnbound()) {
-                found++;
-            }
-        }
-        return found;
     }
 
     // ------------------------------------------------------------------ ticking
@@ -1266,7 +1359,8 @@ public class LinkNetworkManager extends SavedData {
 
     // ------------------------------------------------------------------ persistence
 
-    private static LinkNetworkManager load(CompoundTag tag, HolderLookup.Provider registries) {
+    /** Public for the test that saves a network and reads it back; the game only gets here through {@link #get}. */
+    public static LinkNetworkManager load(CompoundTag tag, HolderLookup.Provider registries) {
         LinkNetworkManager manager = new LinkNetworkManager();
         for (Tag entry : tag.getList(KEY_NETWORKS, Tag.TAG_COMPOUND)) {
             CompoundTag networkTag = (CompoundTag) entry;
@@ -1304,9 +1398,13 @@ public class LinkNetworkManager extends SavedData {
                 }
             }
             for (Tag injectorEntry : networkTag.getList(KEY_INJECTORS, Tag.TAG_COMPOUND)) {
-                GlobalPos at = readPos((CompoundTag) injectorEntry);
+                CompoundTag injectorTag = (CompoundTag) injectorEntry;
+                GlobalPos at = readPos(injectorTag);
                 if (at != null) {
                     network.injectors.add(at);
+                    LinkReach fitting = new LinkReach(injectorTag.getInt(KEY_RANGE), injectorTag.getBoolean(KEY_UNBOUND));
+                    network.fittings.put(at, fitting);
+                    network.reach = network.reach.best(fitting);
                 }
             }
             ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
@@ -1372,7 +1470,11 @@ public class LinkNetworkManager extends SavedData {
 
             ListTag injectors = new ListTag();
             for (GlobalPos at : network.injectors) {
-                injectors.add(writePos(at));
+                CompoundTag injectorTag = writePos(at);
+                LinkReach fitting = network.fittings.getOrDefault(at, LinkReach.NONE);
+                injectorTag.putInt(KEY_RANGE, fitting.upgrades());
+                injectorTag.putBoolean(KEY_UNBOUND, fitting.unbound());
+                injectors.add(injectorTag);
             }
             networkTag.put(KEY_INJECTORS, injectors);
 

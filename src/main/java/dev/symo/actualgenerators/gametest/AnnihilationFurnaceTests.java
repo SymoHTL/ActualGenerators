@@ -70,15 +70,15 @@ import java.util.function.Predicate;
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class AnnihilationFurnaceTests {
-    private static final String ARENA = "arena";
+    static final String ARENA = "arena";
 
     /** The box's near corner; the arena's floor is y=1 and the shell's bottom layer replaces it. */
-    private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    static final BlockPos CORNER = new BlockPos(1, 1, 1);
 
     /** The smallest furnace: one column of five over one floor block. */
-    private static final int WIDTH = 3;
-    private static final int HEIGHT = 7;
-    private static final int DEPTH = 3;
+    static final int WIDTH = 3;
+    static final int HEIGHT = 7;
+    static final int DEPTH = 3;
     private static final int TALL_BATCH = 5;
     /** The one floor block of a 3x7x3. */
     private static final BlockPos FLOOR = CORNER.offset(1, 1, 1);
@@ -203,7 +203,8 @@ public final class AnnihilationFurnaceTests {
                     helper.assertValueEqual(furnace.interiorVolume(), batch, "forty-five blocks inside");
                     helper.assertValueEqual(furnace.maxBatch(), batch, "so forty-five items an operation");
                     helper.assertValueEqual(furnace.energyStorage().capacity(), batch * 1_000_000L, "the buffer follows the interior");
-                    helper.assertValueEqual(furnace.energyStorage().getMaxExtract(), batch * 10_000, "as does the hatch rate");
+                    helper.assertValueEqual(furnace.energyStorage().getMaxExtract(), Integer.MAX_VALUE,
+                            "and the buffer has no rate of its own: its doors are hatches, never throttled");
                     helper.assertValueEqual(furnace.heatPermille(), 1000, "nine buckets on nine floor blocks is full heat");
 
                     ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE, batch), false);
@@ -600,7 +601,7 @@ public final class AnnihilationFurnaceTests {
         player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
     }
 
-    private static AnnihilationFurnaceBlockEntity furnace(GameTestHelper helper, BlockPos pos) {
+    static AnnihilationFurnaceBlockEntity furnace(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof AnnihilationFurnaceBlockEntity furnace) {
             return furnace;
         }
@@ -731,7 +732,7 @@ public final class AnnihilationFurnaceTests {
      * stands in the box's bottom layer, and a build skips what is in the way rather than breaking
      * it.
      */
-    private static void clearBox(GameTestHelper helper) {
+    static void clearBox(GameTestHelper helper) {
         for (int x = 0; x < WIDTH; x++) {
             for (int y = 0; y < HEIGHT; y++) {
                 for (int z = 0; z < DEPTH; z++) {
@@ -824,6 +825,46 @@ public final class AnnihilationFurnaceTests {
      * it gone the old side and back walls come back to the player, the new walls go up out of
      * the inventory, and the bigger box stands. Every press is the window's own button.
      */
+    /**
+     * A press that walks the box cannot be sent faster than the controller answers it: a client
+     * sending the plan button every packet walked the whole old box and the new shape each time
+     * (tens of thousands of positions at the biggest array; review, 2026-12-12). Past the budget
+     * a press waits, and the last one is still answered once a walk comes back.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aPressThatWalksTheBoxIsAnsweredAtTheControllersPace(GameTestHelper helper) {
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        BlockPos stone = CORNER.offset(1, 2, 3);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), WIDTH, HEIGHT, DEPTH, pos -> true);
+                    helper.setBlock(stone, Blocks.STONE);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the small box stands");
+                    machine.setPreviewSize(Extent.WIDTH, 5);
+                    machine.setPreviewSize(Extent.DEPTH, 5);
+                    for (int press = 0; press < 10 * MultiblockControllerBlockEntity.WALKS_AT_ONCE; press++) {
+                        press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    }
+                    helper.assertValueEqual(machine.planBlocked(), 1, "the plan counts the stone");
+                    helper.setBlock(stone, Blocks.AIR);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    helper.assertValueEqual(machine.planBlocked(), 1,
+                            "past the budget a press waits: the plan still counts the stone it walked last");
+                })
+                .thenExecuteAfter(MultiblockControllerBlockEntity.TICKS_PER_WALK + 1, () ->
+                        helper.assertValueEqual(furnace(helper, controller).planBlocked(), 0,
+                                "and the press that waited is answered once a walk comes back"))
+                .thenSucceed();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest(GameTestHelper helper) {
         ServerPlayer player = LinkPortTests.testPlayer(helper);

@@ -1,0 +1,20 @@
+{
+  "type": "actualgenerators:blast_smelting",
+  "heat": 2,
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:gems/quartz"
+    },
+    {
+      "count": 2,
+      "tag": "c:dusts/coal"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:silicon"
+    }
+  ]
+}

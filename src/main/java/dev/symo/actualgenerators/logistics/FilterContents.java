@@ -3,7 +3,9 @@ package dev.symo.actualgenerators.logistics;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -209,6 +211,22 @@ public record FilterContents(List<Entry> entries) {
             return entry;
         }
 
+        /**
+         * An entry as a client sent it, made into one the server keeps: one of the item, a
+         * bucket of the fluid, and {@link #EMPTY} for anything the save could not write (a count
+         * past 99, a component value its codec refuses). An honest window sends {@link #ofItem}'s
+         * one; a modified client sent 100, which went into a pad and threw every time its chunk was
+         * sent to a player, and the server stopped. Every entry that comes over the wire passes
+         * here before anything keeps it. Gate {@code FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite}.
+         */
+        public Entry asSentByAClient(HolderLookup.Provider registries) {
+            Entry entry = new Entry(item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1),
+                    fluid.isEmpty() ? FluidStack.EMPTY : fluid.copyWithAmount(1000),
+                    kind, key, matchComponents, receive, send, blacklist);
+            return CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), entry).result().isPresent()
+                    ? entry : EMPTY;
+        }
+
         /** An item entry, on both lists, letting exactly the item through. */
         public static Entry ofItem(ItemStack stack) {
             return stack.isEmpty() ? EMPTY : new Entry(stack.copyWithCount(1), FluidStack.EMPTY, Kind.EXACT, Optional.empty(),
@@ -394,6 +412,57 @@ public record FilterContents(List<Entry> entries) {
         List<Entry> copy = new ArrayList<>(entries);
         copy.add(entry);
         return new FilterContents(copy);
+    }
+
+    /**
+     * Every item of {@code stacks} on the end of the list as an exact entry on both lists, in
+     * order: each once, none an exact item entry already lets through, until the list is full.
+     * What a filter crouch-used on a chest or a machine writes (Symo's pick 8,
+     * {@code design/pad-window.md}).
+     */
+    public FilterContents withItemsOf(Iterable<ItemStack> stacks) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (ItemStack stack : stacks) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (!stack.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && !entry.isFluid() && entry.matches(stack))) {
+                copy.add(Entry.ofItem(stack));
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
+    /** {@link #withItemsOf} for the fluids in a block's tanks: each an exact fluid entry on both lists. */
+    public FilterContents withFluidsOf(Iterable<FluidStack> fluids) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (FluidStack fluid : fluids) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (!fluid.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && entry.isFluid() && entry.matches(fluid))) {
+                copy.add(Entry.ofFluid(fluid));
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
+    /**
+     * Another filter's entries on the end of this list, each as it is written there and none
+     * this list already has, until the list is full: a filter crouch-used on a pad, which adds
+     * to what is set and never writes over it.
+     */
+    public FilterContents withEntriesOf(FilterContents other) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (Entry entry : other.entries) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (!entry.isEmpty() && !copy.contains(entry)) {
+                copy.add(entry);
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
     }
 
     /** Replaces a line; an empty entry removes it, an index past the end adds it. */

@@ -96,7 +96,7 @@ public class CorrosionCellMenu extends MachineMenu<CorrosionCellBlockEntity> {
         @Override
         protected int extra(int index) {
             return index == DATA_PROGRESS_PERMILLE
-                    ? permille(machine.progress() / (double) machine.ticksForOperation(machine.baseTicksPerStage()))
+                    ? permille(machine.progressFraction())
                     : 0;
         }
     }

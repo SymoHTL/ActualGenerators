@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:blast_smelting",
+  "heat": 3,
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:dusts/tungsten"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/coal"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:tungsten_ingot"
+    }
+  ],
+  "ticks": 1200
+}

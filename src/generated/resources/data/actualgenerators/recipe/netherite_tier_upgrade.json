@@ -5,12 +5,15 @@
     "C": {
       "item": "actualgenerators:diamond_tier_upgrade"
     },
+    "G": {
+      "tag": "c:ingots/tungsten"
+    },
     "M": {
       "tag": "c:ingots/netherite"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

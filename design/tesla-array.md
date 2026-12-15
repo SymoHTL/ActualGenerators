@@ -84,6 +84,44 @@ all built, **none yet seen in game**:
   corrugated iron at deck scale, and C's strands stepped at the seams while the lean was not a
   multiple of the strand gap. He reads a sheet at wall scale, so lay it at 3-4x AND 1x.
 
+**2026-12-08, two calls made without asking (his to overturn).** Both came out of the bench
+world, the first thing that ever built the array at size 5 and ran it in a storm.
+
+- **Three satellites at each of sizes 4 and 5 moved one block inward.** At size 5 three coil
+  columns of the diagonal satellites stood past the edge of the deck, so the largest array
+  could not form, and at sizes 4 and 5 one diagonal satellite was a block off its mirror
+  image. Taken: the six corners laid by halves and mirrors (`TeslaShape.compute`); the deck,
+  the box, the block counts, the coil count and the rating are what they were. Not taken:
+  the deck grown by one block at size 5 so the old positions stand on it (more decking, the
+  asymmetry stays). An array of size 4 or 5 built to the old hologram is unformed until the
+  three satellites are moved. The shape at every size as it is now:
+  `art/mockups/candidates/tesla_shape_final.png` (regenerated from `TeslaShape`).
+- **The storm's power leaves the array as fast as it is made.** A storm tick is four fifths
+  of the buffer (`capacityPerCoil` 25k), the hatch pushed every tenth tick, and 7 % of the
+  storm's rating arrived (measured at size 2: 737,195 of 10,240,000 FE/t). Taken: the
+  framework brings the transfer pass forward when the buffer is tight, for every machine; no
+  number of his changed. Not taken, and his to add beside it: a larger `capacityPerCoil` (ten
+  storm ticks would be 200k a coil, 682M at size 5). What the buffer still decides is how
+  much one visit of a puller that does not come every tick can carry, and an energy hatch's
+  grade already lends 16M to 8,192M FE for that.
+
+**2026-12-09, his answers to the two calls** (verbatim, the whole line: "1 ok, 2 ok, 3 also
+raise the buffer, 4 yes next 5 ok idc?").
+
+- "2 ok": the satellites stay where the halves and mirrors put them.
+- "3 also raise the buffer": the pass coming forward stays AND the buffer grows. He gave no
+  number. `capacityPerCoil` went from 25,000 to **400,000, a number of mine and his to
+  change**: one second of the array's own storm (twenty storm ticks at 1,000 x 20 a coil,
+  twenty seconds of a clear sky), which is what the ladder asks of every buffer ("buffers
+  hold seconds of the work"). By size: 22.4M FE at size 1, 204.8M at size 2, 1,363.2M at
+  size 5, which another mod still reads to the FE through the int interface (the line is
+  2,147M). Not taken: 200,000 (ten storm ticks, 681.6M at size 5) and 2,000,000 (five
+  seconds of storm, 6.8 billion at size 5, past the int line, so a foreign meter reads a
+  fraction). A server config written before the change keeps the 25000 it has: the default
+  only reaches a world whose config file does not carry the line yet.
+- "4 yes next": the wake he said yes to is in `knowledge/energy-and-balance.md` (room made
+  in a full buffer wakes the machine).
+
 Related: `design/multiblock-rounds.md` for the framework the array's shape hooks into,
 `knowledge/design-before-build.md` for why the sheet goes first, `knowledge/read-the-constants-first.md` for the
 button hunt.

@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -20,8 +22,8 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -36,6 +38,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
 import dev.symo.actualgenerators.machine.OverclockState;
@@ -48,6 +51,10 @@ import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -62,6 +69,9 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -436,6 +446,46 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /**
+     * A machine that could not pay its next step asks its buffer to say when it can
+     * ({@code MachineBlockEntity.pay}); every way the buffer goes up says so, once, and only at
+     * the amount asked for. The balance table's fifth reading gates the wake through a face and
+     * a hatch; this is the buffer's own three ways up, the one the table cannot reach included.
+     */
+    @GameTest(template = EMPTY)
+    public static void aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor(GameTestHelper helper) {
+        int[] told = new int[1];
+        MachineEnergyStorage storage = new MachineEnergyStorage(10_000, 1_000, 1_000, () -> {
+        }, () -> {
+        }, () -> told[0]++);
+
+        storage.receiveEnergy(500, false);
+        helper.assertValueEqual(told[0], 0, "nobody waits, so nobody is told");
+
+        storage.wakeOnceItHolds(1_200);
+        storage.receiveEnergy(600, true);
+        helper.assertValueEqual(told[0], 0, "a simulated insert gives nothing");
+        storage.receiveEnergy(600, false);
+        helper.assertValueEqual(told[0], 0, "1,100 is short of the 1,200 it waits for");
+        storage.receiveEnergy(100, false);
+        helper.assertValueEqual(told[0], 1, "an insert that reaches it tells");
+        storage.receiveEnergy(100, false);
+        helper.assertValueEqual(told[0], 1, "once");
+
+        storage.setEnergy(0);
+        storage.wakeOnceItHolds(300);
+        storage.generate(300);
+        helper.assertValueEqual(told[0], 2, "the machine's own pull, or a hatch, tells as well");
+
+        storage.setEnergy(0);
+        storage.wakeOnceItHolds(300);
+        storage.setEnergy(299);
+        helper.assertValueEqual(told[0], 2, "a level set short of it does not tell");
+        storage.setEnergy(5_000);
+        helper.assertValueEqual(told[0], 3, "and one set past it does");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public static void facesOnlyAllowWhatTheyAreConfiguredFor(GameTestHelper helper) {
         MachineEnergyStorage storage = new MachineEnergyStorage(10_000, 100, 100, () -> {
@@ -695,11 +745,18 @@ public final class MachineFrameworkTests {
      * read at full size.
      */
     /** The same, for a machine standing in the world: opens its window and measures what it says. */
+    /**
+     * The window of what stands at {@code pos}, checked whole: its text in every language and
+     * nothing drawn over anything else. The layout test builds controllers unformed, so a
+     * formed window (the Electric Blast Furnace's upgrade row) is checked where a test has one.
+     */
     static void assertWindowFits(GameTestHelper helper, BlockPos pos, String what) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         if (helper.getBlockEntity(pos) instanceof MenuProvider provider
                 && provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu) {
-            assertLinesFit(helper, what, menu);
+            assertWindow(helper, what, menu);
+        } else {
+            helper.fail(what + ": no machine window at " + pos);
         }
     }
 
@@ -739,6 +796,9 @@ public final class MachineFrameworkTests {
                 ModBlocks.ENCHANTMENT_COMBUSTOR,
                 ModBlocks.ANNIHILATION_FURNACE,
                 ModBlocks.CRUDE_BLAST_FURNACE,
+                ModBlocks.ELECTRIC_BLAST_FURNACE,
+                ModBlocks.REFINERY,
+                ModBlocks.CHEMICAL_REACTOR,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
@@ -786,16 +846,22 @@ public final class MachineFrameworkTests {
         port.addFace(Direction.DOWN);
         LinkPortMenu portMenu = new LinkPortMenu(1, player.getInventory(), port, Direction.DOWN);
         // Sixteen filter slots share one spot and only the chosen channel's is active, so the
-        // check sees the window as it is drawn.
-        assertNothingOverlaps(helper, "logic_port", LinkPortMenu.chrome(),
-                portMenu.slots.stream().filter(Slot::isActive).toList(),
-                LinkPortMenu.WIDTH + LinkPortMenu.BAY_WIDTH, LinkPortMenu.HEIGHT);
+        // check sees the window as it is drawn; and every tab, since the redstone one trades
+        // Push and the spread for the sources. The tabs are opened the way the player opens them.
+        for (TransferKind kind : TransferKind.all()) {
+            portMenu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + kind.ordinal());
+            assertNothingOverlaps(helper, "logic_port " + kind, LinkPortMenu.chrome(kind),
+                    portMenu.slots.stream().filter(Slot::isActive).toList(),
+                    LinkPortMenu.WIDTH + LinkPortMenu.BAY_WIDTH, LinkPortMenu.HEIGHT);
+        }
 
         // The filter item's window and the tool's picker are windows too.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         FilterMenu filter = new FilterMenu(1, player.getInventory(), 0);
-        assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_tag_entry", FilterMenu.tagEntryChrome(), filter.slots,
@@ -845,9 +911,6 @@ public final class MachineFrameworkTests {
                 chrome.add(line.box());
             }
         }
-        if (menu instanceof EnergyInjectorMenu) {
-            chrome.add(EnergyInjectorMenu.NETWORK_BUTTON);
-        }
         int width = MachineLayout.WIDTH;
         if (menu instanceof MultiblockControllerMenu) {
             // A controller's Build tab hangs off the right edge, so its window is that much wider.
@@ -857,7 +920,13 @@ public final class MachineFrameworkTests {
             chrome.add(MachineLayout.SIDE_PANEL);
             width = Math.max(width, MachineLayout.SIDE_PANEL.x() + MachineLayout.SIDE_PANEL.width());
         }
-        assertNothingOverlaps(helper, name, chrome, menu.slots, width, MachineLayout.HEIGHT);
+        // A text line drawn in a box the menu also lists is one thing, not two (the Annihilation
+        // Furnace's heat line): the same box twice is dropped, a different one in the same place is not.
+        // A slot the window does not show is neither drawn nor clicked: the Electric Blast
+        // Furnace's upgrade row is the preview's while nothing stands.
+        assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
+                menu.slots.stream().filter(Slot::isActive).toList(),
+                width, MachineLayout.HEIGHT);
         assertLinesFit(helper, name, menu);
     }
 
@@ -1181,6 +1250,29 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * Every rate a player reads is per tick (Symo, 2026-12-12: "in mc everyone cares about /t",
+     * then "yes FE/t" for the Surge Bank's leak, the last figure shown per second). Walks every
+     * string of every shipped language for a rate over a second.
+     */
+    @GameTest(template = EMPTY)
+    public static void noRateIsShownPerSecond(GameTestHelper helper) {
+        java.util.regex.Pattern perSecond = java.util.regex.Pattern.compile(
+                "(?i)(FE|RF|mB|items?|ops?|operations?)\\s*/\\s*(s|sec|second)\\b|\\bper second\\b");
+        List<String> found = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            for (Map.Entry<String, String> entry : language.getValue().entrySet()) {
+                if (perSecond.matcher(entry.getValue()).find()) {
+                    found.add(language.getKey() + " " + entry.getKey() + " = \"" + entry.getValue() + "\"");
+                }
+            }
+        }
+        if (!found.isEmpty()) {
+            helper.fail("rates shown per second, not per tick: " + String.join("; ", found));
+        }
+        helper.succeed();
+    }
+
+    /**
      * No two buttons in one window share an id.
      *
      * <p>A window's buttons all arrive at {@code clickMenuButton} as one number, and the most
@@ -1248,7 +1340,408 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
-    private static String camel(String path) {
+    /**
+     * Every block of ours that has a block entity, freshly placed, saves, syncs and loads back
+     * as it was ({@link Saves}). The worst case of each machine (fitted, mid-work, the most it
+     * holds) is the same check on every balance row, in {@code EnergyBalanceTests}; this one
+     * reaches what has no row (hatches, pads, injectors, banks) and a load that needs a level.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyBlockEntityOfOursComesBackFromASave(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        int checked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            BlockEntity entity = helper.getBlockEntity(spot);
+            helper.assertTrue(entity != null, entry.getId() + " has a block entity once placed");
+            // An item hatch with every slot at its limit: 1,024 a slot at netherite, past vanilla's 99.
+            MachineItemHandler slots = entity instanceof HatchBlockEntity hatch ? hatch.items() : null;
+            for (int slot = 0; slots != null && slot < slots.getSlots(); slot++) {
+                slots.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, slots.getSlotLimit(slot)));
+            }
+            Saves.survivesASave(helper, entry.getId() + (slots != null && slots.getSlots() > 0 ? " full" : ""), entity);
+            for (int slot = 0; slots != null && slot < slots.getSlots(); slot++) {
+                slots.setStackInSlot(slot, ItemStack.EMPTY);
+            }
+            helper.setBlock(spot, Blocks.AIR);
+            checked++;
+        }
+        helper.assertTrue(checked > 20, "the walk found the blocks with block entities: " + checked);
+        helper.succeed();
+    }
+
+    /**
+     * No face of ours hands out more than a stack a call. Our slots hold past 64 (a fitted
+     * crusher's output, 1,024 a slot in a netherite hatch), and the item handler's contract says
+     * that what {@code extractItem} returns is never more than the item's stack: a mod that trusts
+     * it drops or slots what it got, and an item entity of 100 or more is a chunk that cannot be
+     * saved ({@link #aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks}). Every block of ours with
+     * a block entity, its output slots filled past a stack with an item of 64 and one of 16,
+     * asked for everything through every face and through none, as another mod asks.
+     */
+    @GameTest(template = EMPTY)
+    public static void noFaceOfOursHandsOutMoreThanAStackACall(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        int asked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot) instanceof MachineBlockEntity machine
+                    && outputsOf(machine) instanceof IItemHandlerModifiable outputs) {
+                for (Direction side : FACES_AND_NONE) {
+                    for (int slot = 0; slot < outputs.getSlots(); slot++) {
+                        outputs.setStackInSlot(slot, slot % 2 == 0
+                                ? new ItemStack(Items.COBBLESTONE, 200) : new ItemStack(Items.ENDER_PEARL, 40));
+                    }
+                    IItemHandler view = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, at, side);
+                    for (int slot = 0; view != null && slot < view.getSlots(); slot++) {
+                        for (boolean simulate : new boolean[] {true, false}) {
+                            ItemStack got = view.extractItem(slot, Integer.MAX_VALUE, simulate);
+                            if (got.getCount() > got.getMaxStackSize()) {
+                                throw new GameTestAssertException(entry.getId() + " handed out " + got.getCount()
+                                        + " " + BuiltInRegistries.ITEM.getKey(got.getItem()) + " in one "
+                                        + (simulate ? "simulated " : "") + "call through face " + side
+                                        + ", slot " + slot + ": a stack is " + got.getMaxStackSize());
+                            }
+                            asked += got.isEmpty() ? 0 : 1;
+                        }
+                    }
+                }
+                for (int slot = 0; slot < outputs.getSlots(); slot++) {
+                    outputs.setStackInSlot(slot, ItemStack.EMPTY);
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(asked > 20, "the walk took something out of the blocks that hand things out: " + asked);
+        helper.succeed();
+    }
+
+    /** Every face, then no face: how another mod may ask. */
+    private static final Direction[] FACES_AND_NONE = {
+            null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+
+    /** The slots a machine hands out of, which only the machine names ({@code autoOutputHandler}). */
+    private static @org.jetbrains.annotations.Nullable IItemHandler outputsOf(MachineBlockEntity machine) {
+        try {
+            java.lang.reflect.Method method = MachineBlockEntity.class.getDeclaredMethod("autoOutputHandler");
+            method.setAccessible(true);
+            return (IItemHandler) method.invoke(machine);
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("the walk cannot read a machine's output slots: " + e);
+        }
+    }
+
+    /**
+     * Every block of ours that holds a fluid gives it back when it comes off. Broken by a player
+     * with a pickaxe, its item carries the fluid ({@code ModDataComponents.FLUIDS}) and placing
+     * that item fills it again; swapped out of a wall by a crouch-click with another hatch, the
+     * item handed back carries it the same. A fluid has no floor to go to: the first version gave
+     * a fluid hatch back empty all three ways.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyBlockOfOursThatHoldsAFluidGivesItBack(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 2, 1);
+        BlockPos at = helper.absolutePos(spot);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        helper.setBlock(spot.below(), Blocks.STONE);
+        List<String> wrong = new ArrayList<>();
+        List<String> checked = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            net.minecraft.world.level.block.Block block = entry.get();
+            if (!block.defaultBlockState().hasBlockEntity() || block.asItem() == Items.AIR) {
+                continue;
+            }
+            helper.setBlock(spot, block.defaultBlockState());
+            int filled = fillWithWater(helper, spot);
+            if (filled == 0) {
+                helper.setBlock(spot, Blocks.AIR);
+                continue;
+            }
+            checked.add(entry.getId().getPath());
+
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+            player.gameMode.destroyBlock(at);
+            ItemStack dropped = ItemStack.EMPTY;
+            for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2))) {
+                if (entity.getItem().is(block.asItem())) {
+                    dropped = entity.getItem().copy();
+                }
+                entity.discard();
+            }
+            String carried = describeFluids(dropped);
+            if (!carried.equals(filled + " mB of minecraft:water")) {
+                wrong.add(entry.getId() + " broken with a pickaxe dropped an item carrying " + carried + ", not " + filled + " mB of water");
+            }
+            if (!dropped.isEmpty()) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, dropped);
+                LinkPortTests.rightClick(helper, player, spot.below(), false);
+                String held = describeTank(helper, spot);
+                if (!held.equals(filled + " mB of minecraft:water")) {
+                    wrong.add(entry.getId() + " placed back from that item holds " + held + ", not " + filled + " mB of water");
+                }
+            }
+
+            if (block instanceof dev.symo.actualgenerators.machine.multiblock.HatchBlock) {
+                // Through air first: the same block set over the one placed back above keeps its
+                // block entity and the water it already holds.
+                helper.setBlock(spot, Blocks.AIR);
+                helper.setBlock(spot, block.defaultBlockState());
+                int refilled = fillWithWater(helper, spot);
+                net.minecraft.world.level.block.Block other = ModBlocks.allHatches().stream().map(hatch -> (net.minecraft.world.level.block.Block) hatch.get())
+                        .filter(hatch -> hatch != block).findFirst().orElseThrow();
+                player.getInventory().clearContent();
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(other));
+                LinkPortTests.rightClick(helper, player, spot, true);
+                player.setShiftKeyDown(false);
+                if (!helper.getBlockState(spot).is(other)) {
+                    wrong.add(entry.getId() + " was not swapped for " + BuiltInRegistries.BLOCK.getKey(other) + " by a crouch-click");
+                } else {
+                    ItemStack back = ItemStack.EMPTY;
+                    for (ItemStack stack : player.getInventory().items) {
+                        if (stack.is(block.asItem())) {
+                            back = stack;
+                        }
+                    }
+                    String swapped = describeFluids(back);
+                    if (!swapped.equals(refilled + " mB of minecraft:water")) {
+                        wrong.add(entry.getId() + " swapped out of a wall came back carrying " + swapped + ", not " + refilled + " mB of water");
+                    }
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(checked.size() >= 2, "the walk found the blocks that hold a fluid: " + checked);
+        helper.assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+        helper.succeed();
+    }
+
+    /** Water into the block's own tank, as much as one fill takes up to a bucket; 0 for a block with none. */
+    private static int fillWithWater(GameTestHelper helper, BlockPos spot) {
+        net.neoforged.neoforge.fluids.capability.IFluidHandler tank =
+                helper.getBlockEntity(spot) instanceof MachineBlockEntity machine ? machine.fluidsForSide(null) : null;
+        return tank == null ? 0 : tank.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1_000),
+                net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+    }
+
+    private static String describeTank(GameTestHelper helper, BlockPos spot) {
+        net.neoforged.neoforge.fluids.capability.IFluidHandler tank =
+                helper.getBlockEntity(spot) instanceof MachineBlockEntity machine ? machine.fluidsForSide(null) : null;
+        if (tank == null) {
+            return "no tank";
+        }
+        net.neoforged.neoforge.fluids.FluidStack fluid = tank.getFluidInTank(0);
+        return fluid.isEmpty() ? "nothing" : fluid.getAmount() + " mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid());
+    }
+
+    private static String describeFluids(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return "no item at all";
+        }
+        List<net.neoforged.neoforge.fluids.SimpleFluidContent> fluids =
+                stack.getOrDefault(dev.symo.actualgenerators.registry.ModDataComponents.FLUIDS.get(), List.of());
+        return fluids.isEmpty() ? "nothing" : String.join(", ", fluids.stream()
+                .map(fluid -> fluid.getAmount() + " mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid())).toList());
+    }
+
+    /**
+     * Every window of ours, every slot of its block, shift-clicked both ways the way a player
+     * does it ({@code clicked} with {@code QUICK_MOVE}, which repeats the move as vanilla does).
+     * <ul>
+     * <li>A click that changed what the block holds has told the block: its chunk is marked to
+     * be saved before the click returns. Vanilla's move shrinks the slot's own stack in place and
+     * calls {@code Slot.setChanged}, which a {@code SlotItemHandler} passes to nobody; a chunk
+     * nobody marks is not saved, and on the next load the block has the items back while the
+     * player keeps them.</li>
+     * <li>Nothing goes into a slot that refuses it. Vanilla's move merges into any slot that
+     * already holds the same item and asks {@code mayPlace} only of empty ones, so an output
+     * slot holding dust took dust from the inventory.</li>
+     * <li>No click makes or loses an item: the window's slots and the cursor hold as many of
+     * it after as before.</li>
+     * </ul>
+     */
+    @GameTest(template = EMPTY)
+    public static void everyWindowTellsItsBlockWhatAShiftClickMoved(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(at);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        int clicks = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            BlockEntity entity = helper.getBlockEntity(spot);
+            LinkPortTests.rightClick(helper, player, spot, false);
+            if (player.containerMenu != player.inventoryMenu && entity != null) {
+                String name = entry.getId().getPath();
+                windows.add(name);
+                clicks += walkWindow(helper, player, entity, chunk, registries, name, wrong);
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+
+        // A pad's window: a pad on a barrel, opened from above, the way a player opens it.
+        BlockPos padAt = spot.above();
+        helper.setBlock(spot, Blocks.BARREL);
+        LinkPortTests.placePad(helper, player, spot, Direction.UP);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        LinkPortTests.rightClick(helper, player, padAt, false);
+        helper.assertTrue(player.containerMenu instanceof LinkPortMenu,
+                "a click on the pad opened its window, not " + player.containerMenu.getClass().getSimpleName());
+        windows.add("logic_port pad");
+        clicks += walkWindow(helper, player, helper.getBlockEntity(padAt), chunk, registries, "logic_port pad", wrong);
+        helper.setBlock(padAt, Blocks.AIR);
+        helper.setBlock(spot, Blocks.AIR);
+
+        ActualGenerators.LOGGER.info("[shift-click] {} clicks in {} windows: {}", clicks, windows.size(), String.join(", ", windows));
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[shift-click] {}", line);
+        }
+        helper.assertTrue(windows.size() > 10, "the walk opened the windows: " + windows.size());
+        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + clicks + " shift-clicks in " + windows.size()
+                + " windows went wrong, every one in the log as [shift-click]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** Every slot of the block in the open window, shifted out full and in onto one; how many clicks that took. */
+    private static int walkWindow(GameTestHelper helper, ServerPlayer player, BlockEntity entity,
+                                  net.minecraft.world.level.chunk.LevelChunk chunk, HolderLookup.Provider registries,
+                                  String name, List<String> wrong) {
+        AbstractContainerMenu window = player.containerMenu;
+        int clicks = 0;
+        for (int index = 0; index < window.slots.size(); index++) {
+            Slot slot = window.getSlot(index);
+            if (slot.container == player.getInventory()) {
+                continue;
+            }
+            ItemStack kind = somethingFor(slot);
+            int most = Math.min(slot.getMaxStackSize(), 2 * kind.getMaxStackSize());
+
+            // Out: the block's slot full, the player's inventory with room for one more.
+            if (most >= 2) {
+                emptyInventory(player);
+                fillInventory(player, kind);
+                slot.set(kind.copyWithCount(most));
+                clicks++;
+                shiftClick(window, player, index, entity, chunk, registries, kind,
+                        name + " slot " + index + " out (" + kind.getHoverName().getString() + ")", wrong);
+                slot.set(ItemStack.EMPTY);
+            }
+
+            // In: one in the block's slot, a few of the same in the inventory.
+            emptyInventory(player);
+            slot.set(kind.copyWithCount(1));
+            int from = firstPlayerSlot(window, player);
+            window.getSlot(from).set(kind.copyWithCount(Math.min(4, kind.getMaxStackSize())));
+            boolean refuses = !slot.mayPlace(kind.copyWithCount(1));
+            clicks++;
+            shiftClick(window, player, from, entity, chunk, registries, kind,
+                    name + " slot " + index + " in (" + kind.getHoverName().getString() + ")", wrong);
+            if (refuses && slot.getItem().getCount() > 1) {
+                wrong.add(name + " slot " + index + " refuses " + kind.getHoverName().getString()
+                        + " and a shift-click from the inventory put " + (slot.getItem().getCount() - 1) + " in it");
+            }
+            for (Slot other : window.slots) {
+                if (other.container != player.getInventory()) {
+                    other.set(ItemStack.EMPTY);
+                }
+            }
+        }
+        emptyInventory(player);
+        window.setCarried(ItemStack.EMPTY);
+        player.closeContainer();
+        return clicks;
+    }
+
+    /** A stackable item the slot takes, or cobblestone where it takes none (then its refusal is what is checked). */
+    private static ItemStack somethingFor(Slot slot) {
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            ItemStack one = new ItemStack(entry.get());
+            if (one.getMaxStackSize() > 1 && slot.mayPlace(one)) {
+                return one;
+            }
+        }
+        for (net.minecraft.world.item.Item item : List.of(Items.RAW_IRON, Items.IRON_INGOT, Items.COAL, Items.QUARTZ,
+                Items.GLOWSTONE, Items.END_CRYSTAL)) {
+            ItemStack one = new ItemStack(item);
+            if (slot.mayPlace(one)) {
+                return one;
+            }
+        }
+        return new ItemStack(Items.COBBLESTONE);
+    }
+
+    /** One shift-click on {@code index}, then the three checks of {@link #everyWindowTellsItsBlockWhatAShiftClickMoved}. */
+    private static void shiftClick(AbstractContainerMenu window, ServerPlayer player, int index,
+                                   BlockEntity entity, net.minecraft.world.level.chunk.LevelChunk chunk,
+                                   HolderLookup.Provider registries, ItemStack kind, String what, List<String> wrong) {
+        CompoundTag before = entity.saveWithoutMetadata(registries);
+        int had = countIn(window, kind);
+        chunk.setUnsaved(false);
+        window.clicked(index, 0, ClickType.QUICK_MOVE, player);
+        boolean told = chunk.isUnsaved();
+        CompoundTag after = entity.saveWithoutMetadata(registries);
+        if (!after.equals(before) && !told) {
+            wrong.add(what + ": the block's contents changed and it was not told; the chunk would not save them");
+        }
+        int has = countIn(window, kind);
+        if (has != had) {
+            wrong.add(what + ": " + had + " before the click, " + has + " after");
+        }
+        chunk.setUnsaved(true);
+    }
+
+    private static int countIn(AbstractContainerMenu window, ItemStack kind) {
+        int count = ItemStack.isSameItemSameComponents(window.getCarried(), kind) ? window.getCarried().getCount() : 0;
+        for (Slot slot : window.slots) {
+            if (ItemStack.isSameItemSameComponents(slot.getItem(), kind)) {
+                count += slot.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    private static int firstPlayerSlot(AbstractContainerMenu window, ServerPlayer player) {
+        for (int index = 0; index < window.slots.size(); index++) {
+            if (window.getSlot(index).container == player.getInventory()
+                    && window.getSlot(index).getContainerSlot() < player.getInventory().items.size()) {
+                return index;
+            }
+        }
+        throw new GameTestAssertException("the window has no slot of the player's inventory");
+    }
+
+    private static void emptyInventory(ServerPlayer player) {
+        player.getInventory().clearContent();
+    }
+
+    /** Every slot of the inventory full of something else, but one holding one short of a stack of {@code kind}. */
+    private static void fillInventory(ServerPlayer player, ItemStack kind) {
+        var items = player.getInventory().items;
+        for (int slot = 0; slot < items.size(); slot++) {
+            items.set(slot, new ItemStack(Items.STRUCTURE_VOID, 64));
+        }
+        items.set(0, kind.copyWithCount(kind.getMaxStackSize() - 1));
+    }
+
+    static String camel(String path) {
         StringBuilder out = new StringBuilder();
         boolean up = false;
         for (char c : path.toCharArray()) {

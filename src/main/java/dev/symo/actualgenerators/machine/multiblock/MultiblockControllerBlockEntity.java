@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import net.minecraft.world.item.ItemStack;
 
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.RecipeManager;
 
 import net.minecraft.sounds.SoundSource;
 
@@ -28,6 +29,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -41,6 +43,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -50,10 +53,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -113,16 +116,46 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** What the last plan the window asked for found: blocks down, blocks up, spots in the way. */
+    @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planDown;
+    @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planUp;
+    @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planBlocked;
 
+    /**
+     * A press that walks the box (Build, Rebuild, the rebuild plan) spends one of
+     * {@link #WALKS_AT_ONCE}, and they come back one every {@link #TICKS_PER_WALK}. A press with
+     * none left waits, the last one kept (a plan never displaces a build), and is answered on the
+     * tick one comes back: a client sending the button every tick costs a walk every quarter
+     * second, never one a packet. At the biggest Tesla Array a walk is tens of thousands of
+     * positions (review, 2026-12-12).
+     */
+    public static final int WALKS_AT_ONCE = 8;
+    public static final int TICKS_PER_WALK = 5;
+    @NotSaved("the press budget: a load starts it full")
+    private int walksLeft = WALKS_AT_ONCE;
+    @NotSaved("the press budget: a load starts it full")
+    private long walksCountedAt;
+    private @Nullable Waiting waiting;
+
+    private enum Walk { BUILD, REBUILD, PLAN }
+
+    private record Waiting(Walk walk, ServerPlayer player) {
+    }
+
     private @Nullable Structure structure;
+    /** The hatches with a face served every tick ({@link dev.symo.actualgenerators.machine.PerTickDoors}); not saved. */
+    @NotSaved("found again by the next auto-I/O pass")
+    private final List<BlockPos> everyTickHatches = new ArrayList<>();
+    @NotSaved("set by onLoad: a load always looks at the structure again")
     private boolean revalidate;
     /** Never saved: a build that is interrupted is pressed again, and the walk is cheap enough once. */
     private @Nullable Build building;
+    @NotSaved("the last build's count for its answer; a build is not saved either")
     private int blockedByBuild;
     /** Spots something else's protection refused, and the chunks it refused them in. */
+    @NotSaved("the last build's count for its answer; a build is not saved either")
     private int refusedByBuild;
     private final LongSet refusedChunks = new LongOpenHashSet();
     /**
@@ -132,6 +165,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     private final int[] preview = new int[Extent.values().length];
     /** FE the graded energy hatches in the shell lend the buffer. Added up on every validation, never saved. */
+    @NotSaved("added up again by the validation every load starts")
     private long hatchEnergyBonus;
     /**
      * The item and fluid hatches of a standing structure by what they do, and the views over
@@ -149,19 +183,32 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final HatchFluidView inputTanks = new HatchFluidView(fluidInputHatches);
     private final HatchFluidView outputTanks = new HatchFluidView(fluidOutputHatches);
 
+    /**
+     * The buffer has no transfer rate: its only doors are hatches and they are never throttled
+     * ({@link #hatchEnergyRate}). Three settings once claimed to cap a hatch here and capped
+     * nothing a player could reach; they were taken out on 2026-12-09.
+     */
     protected MultiblockControllerBlockEntity(BlockEntityType<?> type,
                                               BlockPos pos,
                                               BlockState state,
-                                              LongSupplier baseCapacity,
-                                              IntSupplier baseTransferRate) {
-        super(type, pos, state, baseCapacity, baseTransferRate,
+                                              LongSupplier baseCapacity) {
+        super(type, pos, state, baseCapacity, () -> Integer.MAX_VALUE,
                 SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED));
     }
 
     // ------------------------------------------------------------------ subclass contract
 
-    /** The longest a box may be along one extent, outer casing to outer casing. */
-    public abstract int maxSize(Extent extent);
+    /**
+     * The longest a box may be along one extent, outer casing to outer casing: what the machine
+     * allows, never under its shortest. A server config whose maximum is set under its minimum
+     * would otherwise make a machine nobody can build (a Crude Blast Furnace, and with it steel).
+     */
+    public final int maxSize(Extent extent) {
+        return Math.max(minSize(extent), longestSize(extent));
+    }
+
+    /** The longest the machine allows along one extent; {@link #maxSize} holds it to {@link #minSize}. */
+    protected abstract int longestSize(Extent extent);
 
     /** The shortest, never under three: a wall, something inside, a wall. */
     public int minSize(Extent extent) {
@@ -273,6 +320,41 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return false;
     }
 
+    private @Nullable HatchIntake intake;
+    private @Nullable RecipeManager intakeRecipes;
+    @NotSaved("a cache: the intake is built again for the recipes the level has")
+    private int intakeBuiltFor;
+
+    /**
+     * What an item input hatch of this controller pulls of its own accord ({@link HatchIntake}):
+     * worked out once, and again only when the recipes are reloaded or {@link #intakeKey()}
+     * changes. Pipes, pads and hands put anything in whatever this says.
+     */
+    public final HatchIntake hatchIntake(ServerLevel level) {
+        RecipeManager recipes = level.getRecipeManager();
+        int key = intakeKey();
+        if (intake == null || intakeRecipes != recipes || intakeBuiltFor != key) {
+            intake = buildIntake(level);
+            intakeRecipes = recipes;
+            intakeBuiltFor = key;
+        }
+        return intake;
+    }
+
+    /**
+     * What this controller's item input hatches take: by default anything, which is right only
+     * for a controller that takes no item input hatch (gate: {@code HatchIntakeTests.
+     * everyControllerWithAnItemInputHatchHasAnIntakeTest}).
+     */
+    protected HatchIntake buildIntake(ServerLevel level) {
+        return HatchIntake.ANYTHING;
+    }
+
+    /** What {@link #buildIntake} depends on besides the recipes: a furnace's heat. */
+    protected int intakeKey() {
+        return 0;
+    }
+
     /** What a position inside a structure's bounding box has to hold. */
     public enum Requirement {
         /** Machine Casing, a hatch, or the controller itself. */
@@ -373,13 +455,43 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** Every hatch set to pull or push does so, through its faces that are not part of the structure. */
     @Override
     protected void autoIoBeyondFaces(ServerLevel level, int ticks) {
+        everyTickHatches.clear();
         if (structure == null) {
             return;
         }
         for (BlockPos pos : structure.hatches()) {
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            // A hatch in a chunk that is not loaded is passed over: getBlockEntity would load it.
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                 hatch.autoTransfer(level, this, ticks);
+                if (hatch.servedEveryTick()) {
+                    everyTickHatches.add(pos);
+                }
             }
+        }
+    }
+
+    @Override
+    protected boolean doorsBeyondFacesEveryTick() {
+        return !everyTickHatches.isEmpty();
+    }
+
+    /** The hatches whose other side takes or gives a tick's worth a tick get that tick. */
+    @Override
+    protected void autoIoBeyondFacesEveryTick(ServerLevel level) {
+        if (structure == null) {
+            everyTickHatches.clear();
+            return;
+        }
+        Iterator<BlockPos> hatches = everyTickHatches.iterator();
+        while (hatches.hasNext()) {
+            BlockPos pos = hatches.next();
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+                hatch.everyTick(level, this);
+                if (hatch.servedEveryTick()) {
+                    continue;
+                }
+            }
+            hatches.remove();
         }
     }
 
@@ -392,6 +504,23 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     public int hatchEnergyRate(boolean push) {
         return Integer.MAX_VALUE;
+    }
+
+    /** A controller's faces move nothing: its door is a hatch. */
+    @Override
+    public int ownEnergyRate(boolean push) {
+        return hatchEnergyRate(push);
+    }
+
+    /**
+     * A standing structure with a hatch in its walls may be moving power through one. Which kind
+     * each hatch is and whether its auto flag is on is the hatch's to say, and asking them all is
+     * the pass itself; so a structure whose buffer is tight gets its pass, and a hatch that is
+     * switched off returns from it at its first line.
+     */
+    @Override
+    protected boolean movesEnergyItself(boolean push) {
+        return structure != null && !structure.hatches().isEmpty();
     }
 
     // ------------------------------------------------------------------ what stands
@@ -413,6 +542,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * The controller's own neighbours, or any control hatch in the shell. Hatches are never read:
      * a reporting hatch beside the controller would otherwise switch on the thing it reports on.
      */
+    @Override
     public boolean readPower() {
         Level level = this.level;
         if (level == null) {
@@ -423,7 +553,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (structure != null) {
             for (BlockPos pos : structure.redstoneHatches()) {
-                if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch
+                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch
                         && hatch.mode() == HatchSignal.CONTROL
                         && signalAround(level, pos) > 0) {
                     return true;
@@ -473,7 +603,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         for (BlockPos pos : structure.redstoneHatches()) {
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
                 hatch.emit(report(hatch.mode()));
             }
         }
@@ -496,6 +626,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (building != null) {
             buildTick(level);
+        }
+        if (waiting != null) {
+            answerTheWaitingPress(level);
         }
         super.serverTick(level, pos, state);
         refreshSignals();
@@ -532,6 +665,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             player.displayClientMessage(Component.translatable(rebuildWanted()
                     ? "message.actualgenerators.build.standing"
                     : "message.actualgenerators.build.nothing"), true);
+            return;
+        }
+        if (!mayWalk(server, Walk.BUILD, player)) {
             return;
         }
         BlockPos[] corners = bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT),
@@ -614,6 +750,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
+        if (!mayWalk(server, Walk.REBUILD, player)) {
+            return;
+        }
         Rebuild plan = rebuildPlan(server, player);
         if (plan == null) {
             startBuild(player);
@@ -649,9 +788,51 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * blocks in the way and just started building"). One walk per ask, never per tick.
      */
     public void planRebuild(ServerPlayer player) {
-        if (level instanceof ServerLevel server) {
+        if (level instanceof ServerLevel server && mayWalk(server, Walk.PLAN, player)) {
             remember(rebuildPlan(server, player));
             setChanged();
+        }
+    }
+
+    /** Spends a walk if one is left; otherwise keeps the press to answer once one comes back. */
+    private boolean mayWalk(ServerLevel server, Walk walk, ServerPlayer player) {
+        countWalksBack(server.getGameTime());
+        if (walksLeft > 0) {
+            walksLeft--;
+            return true;
+        }
+        if (waiting == null || walk != Walk.PLAN || waiting.walk() == Walk.PLAN) {
+            waiting = new Waiting(walk, player);
+        }
+        return false;
+    }
+
+    private void countWalksBack(long now) {
+        if (walksLeft >= WALKS_AT_ONCE) {
+            walksCountedAt = now;
+            return;
+        }
+        long back = (now - walksCountedAt) / TICKS_PER_WALK;
+        if (back > 0) {
+            walksLeft = (int) Math.min(WALKS_AT_ONCE, walksLeft + back);
+            walksCountedAt += back * TICKS_PER_WALK;
+        }
+    }
+
+    private void answerTheWaitingPress(ServerLevel server) {
+        countWalksBack(server.getGameTime());
+        if (walksLeft <= 0) {
+            return;
+        }
+        Waiting press = waiting;
+        waiting = null;
+        if (press.player().hasDisconnected()) {
+            return;
+        }
+        switch (press.walk()) {
+            case BUILD -> startBuild(press.player());
+            case REBUILD -> startRebuild(press.player());
+            case PLAN -> planRebuild(press.player());
         }
     }
 
@@ -908,12 +1089,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             refused(chunk);
             return false;
         }
-        ItemStack back = new ItemStack(there.getBlock());
+        ItemStack back = asItem(there, level.getBlockEntity(pos));
         level.removeBlock(pos, false);
         if (!player.isCreative() && !player.getInventory().add(back)) {
             Block.popResource(level, worldPosition.above(), back);
         }
         return true;
+    }
+
+    /**
+     * The item a player gets back for a block of a structure that a Resize took down or a held
+     * hatch swapped out: the block, with what its block entity carries on its item (a fluid
+     * hatch's tank), the same as its loot table gives a pickaxe. Read before the block goes.
+     */
+    public static ItemStack asItem(BlockState state, @Nullable BlockEntity entity) {
+        ItemStack stack = new ItemStack(state.getBlock());
+        if (entity != null && !stack.isEmpty()) {
+            stack.applyComponents(entity.collectComponents());
+        }
+        return stack;
     }
 
     /** Whether the player still has one of that block to give. */

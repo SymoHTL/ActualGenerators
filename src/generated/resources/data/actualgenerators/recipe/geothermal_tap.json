@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "C": {
-      "tag": "c:ingots/copper"
+      "item": "actualgenerators:polymer"
     },
     "F": {
       "item": "actualgenerators:machine_frame"

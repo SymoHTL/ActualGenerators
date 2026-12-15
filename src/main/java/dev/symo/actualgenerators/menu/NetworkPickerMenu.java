@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
@@ -45,25 +46,39 @@ import java.util.UUID;
  * packet. A choice is checked against the live record when it arrives, and an owner's action
  * sends a fresh snapshot down rather than opening the window again: a reopened window puts the
  * cursor back in the middle of the screen.
+ *
+ * <p>The network the Linking Tool in the viewer's hands last put a block on comes first in the list
+ * and is the snapshot's {@code remembered}, when the viewer may still use it and the block is not on
+ * it already; the screen frames that row and Enter picks it (Symo's pick 5). Every pick and every
+ * new network is remembered by the tool in hand.
  */
 public class NetworkPickerMenu extends AbstractContainerMenu {
+    /**
+     * The ids each list's buttons have to themselves. The networks a player may use and the
+     * players a network lets on grow with the world, so a list's rows start at a multiple of this
+     * and a row at or past it is no row: no list reaches it, and none runs into the next. The
+     * bases were once a few dozen apart, and with 65 networks the eye on row 64 was the delete of
+     * row 0 (gate {@code LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre}).
+     * A button id travels as a var-int, so the wide ids cost nothing.
+     */
+    public static final int LIST_ROOM = 1 << 16;
     public static final int BUTTON_LEAVE = 0;
-    /** {@code BUTTON_PICK_BASE + n} joins the n-th network in the list. */
-    public static final int BUTTON_PICK_BASE = 1;
     /** {@code BUTTON_COLOUR_BASE + dye} paints the current network a dye's colour. */
     public static final int BUTTON_COLOUR_BASE = 64;
     /** Opens the current network to everyone, or closes it again. */
     public static final int BUTTON_SHARED = 80;
     /** Makes a network nobody owns the player's. */
     public static final int BUTTON_CLAIM = 81;
+    /** {@code BUTTON_PICK_BASE + n} joins the n-th network in the list. */
+    public static final int BUTTON_PICK_BASE = LIST_ROOM;
     /** {@code BUTTON_MEMBER_BASE + n} takes the n-th invited player off the current network. */
-    public static final int BUTTON_MEMBER_BASE = 82;
+    public static final int BUTTON_MEMBER_BASE = 2 * LIST_ROOM;
     /** {@code BUTTON_TRANSFER_BASE + n} hands the network to the n-th invited player. */
-    public static final int BUTTON_TRANSFER_BASE = 128;
+    public static final int BUTTON_TRANSFER_BASE = 3 * LIST_ROOM;
     /** {@code BUTTON_VIEW_BASE + n} opens the n-th network's overview, without joining it. */
-    public static final int BUTTON_VIEW_BASE = 192;
+    public static final int BUTTON_VIEW_BASE = 4 * LIST_ROOM;
     /** {@code BUTTON_DELETE_BASE + n} forgets the n-th network: its owner's call, and only while nothing is on it. */
-    public static final int BUTTON_DELETE_BASE = 256;
+    public static final int BUTTON_DELETE_BASE = 5 * LIST_ROOM;
 
     public static final int WIDTH = MachineLayout.WIDTH;
     public static final int HEIGHT = 234;
@@ -154,26 +169,39 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /**
      * Everything the window shows, as of the last time the server looked: the networks the viewer
-     * may use, the one the block is on, whether the viewer owns that one, and who is invited to it.
+     * may use, the one the block is on, whether the viewer owns that one, who is invited to it, and
+     * the one the viewer's Linking Tool remembers, first in {@code choices} when there is one.
      */
     public record Snapshot(List<LinkNetworkManager.Summary> choices,
                            Optional<UUID> current,
                            boolean owns,
-                           List<LinkNetworkManager.Member> members) {
-        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of());
+                           List<LinkNetworkManager.Member> members,
+                           Optional<UUID> remembered) {
+        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of(), Optional.empty());
 
         public static final StreamCodec<ByteBuf, Snapshot> STREAM_CODEC = StreamCodec.composite(
                 LinkNetworkManager.Summary.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::choices,
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Snapshot::current,
                 ByteBufCodecs.BOOL, Snapshot::owns,
                 LinkNetworkManager.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::members,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Snapshot::remembered,
                 Snapshot::new);
 
         static Snapshot of(LinkNetworkManager manager, ServerPlayer player, ServerLevel level, BlockPos pos,
                            @Nullable Direction face) {
             UUID current = currentNetwork(level, pos, face);
-            return new Snapshot(manager.summaries(player), Optional.ofNullable(current),
-                    current != null && manager.isOwner(current, player), manager.members(current));
+            List<LinkNetworkManager.Summary> choices = manager.summaries(player);
+            UUID last = LinkingToolItem.remembered(player);
+            Optional<UUID> remembered = Optional.empty();
+            for (int index = 0; last != null && !last.equals(current) && index < choices.size(); index++) {
+                if (choices.get(index).id().equals(last)) {
+                    choices.addFirst(choices.remove(index));
+                    remembered = Optional.of(last);
+                    break;
+                }
+            }
+            return new Snapshot(choices, Optional.ofNullable(current),
+                    current != null && manager.isOwner(current, player), manager.members(current), remembered);
         }
     }
 
@@ -214,6 +242,10 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
      */
     public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, @Nullable Direction face,
                             boolean returnToBlock) {
+        // Every way in asks (the overview's Back too): the block's network as it is now.
+        if (!LinkNetworkManager.admits(player, currentNetwork(level, pos, face))) {
+            return;
+        }
         Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, pos, face);
         Component title = face == null
                 ? Component.translatable("gui.actualgenerators.picker.title.injector")
@@ -249,6 +281,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     public @Nullable UUID current() {
         return snapshot.current().orElse(null);
+    }
+
+    /** The network the viewer's Linking Tool remembers, first in {@link #choices()}; null without one. */
+    public @Nullable UUID remembered() {
+        return snapshot.remembered().orElse(null);
     }
 
     public boolean isInjector() {
@@ -288,6 +325,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (!(player.level() instanceof ServerLevel level)) {
             return false;
         }
+        if (!mayChange(player)) {
+            return false;
+        }
         LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
         UUID current = current();
         if (id == BUTTON_LEAVE) {
@@ -317,30 +357,34 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             return true;
         }
         List<LinkNetworkManager.Member> members = members();
-        if (id >= BUTTON_MEMBER_BASE && id < BUTTON_MEMBER_BASE + members.size()) {
-            if (current == null || !manager.removeMember(current, player, members.get(id - BUTTON_MEMBER_BASE).id())) {
+        int member = row(id, BUTTON_MEMBER_BASE, members.size());
+        if (member >= 0) {
+            if (current == null || !manager.removeMember(current, player, members.get(member).id())) {
                 return false;
             }
             resend(player, level);
             return true;
         }
-        if (id >= BUTTON_TRANSFER_BASE && id < BUTTON_TRANSFER_BASE + members.size()) {
-            if (current == null || !manager.transfer(current, player, members.get(id - BUTTON_TRANSFER_BASE).id())) {
+        int heir = row(id, BUTTON_TRANSFER_BASE, members.size());
+        if (heir >= 0) {
+            if (current == null || !manager.transfer(current, player, members.get(heir).id())) {
                 return false;
             }
             resend(player, level);
             return true;
         }
         List<LinkNetworkManager.Summary> choices = choices();
-        if (id >= BUTTON_DELETE_BASE && id < BUTTON_DELETE_BASE + choices.size()) {
-            if (!manager.delete(choices.get(id - BUTTON_DELETE_BASE).id(), player)) {
+        int forgotten = row(id, BUTTON_DELETE_BASE, choices.size());
+        if (forgotten >= 0) {
+            if (!manager.delete(choices.get(forgotten).id(), player)) {
                 return false;
             }
             resend(player, level);
             return true;
         }
-        if (id >= BUTTON_VIEW_BASE && id < BUTTON_VIEW_BASE + choices.size()) {
-            UUID chosen = choices.get(id - BUTTON_VIEW_BASE).id();
+        int viewed = row(id, BUTTON_VIEW_BASE, choices.size());
+        if (viewed >= 0) {
+            UUID chosen = choices.get(viewed).id();
             NetworkOverview overview = manager.canAccess(chosen, player) ? manager.overview(chosen) : null;
             if (overview == null || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
@@ -348,25 +392,37 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             NetworkOverviewMenu.open(serverPlayer, pos, face, returnToBlock, overview);
             return true;
         }
-        int index = id - BUTTON_PICK_BASE;
-        if (index >= 0 && index < choices.size()) {
+        int index = row(id, BUTTON_PICK_BASE, choices.size());
+        if (index >= 0) {
             UUID chosen = choices.get(index).id();
             // The list is a snapshot; the network is asked again now, in case it closed meanwhile.
             if (!manager.canAccess(chosen, player)) {
                 return false;
             }
             join(manager, level, chosen);
+            LinkingToolItem.remember(player, chosen);
             finish(player);
             return true;
         }
         return false;
     }
 
+    /** The row of a list a button id presses, or -1 when the id is not one of that list's rows. */
+    private static int row(int id, int base, int size) {
+        int at = id - base;
+        return at >= 0 && at < Math.min(size, LIST_ROOM) ? at : -1;
+    }
+
     /** Makes a new network with the given name, owned by the player, and puts the block on it. */
     public void create(Player player, String name) {
+        if (!mayChange(player)) {
+            return;
+        }
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
-            join(manager, level, manager.create(name, level.dimension(), player));
+            UUID made = manager.create(name, level.dimension(), player);
+            join(manager, level, made);
+            LinkingToolItem.remember(player, made);
         }
         finish(player);
     }
@@ -374,7 +430,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Invites a player by name onto the current network; the owner's call. */
     public void invite(Player player, String name) {
         UUID current = current();
-        if (current != null && player.level() instanceof ServerLevel level
+        if (current != null && mayChange(player) && player.level() instanceof ServerLevel level
                 && LinkNetworkManager.get(level.getServer()).invite(current, player, name)) {
             resend(player, level);
         }
@@ -437,6 +493,20 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.canInteractWithBlock(pos, 4.0);
+        return player.canInteractWithBlock(pos, 4.0) && mayChange(player);
+    }
+
+    /**
+     * Whether the player may still take the block off its network or put it on another: asked of
+     * the block's network as it is NOW, never of the snapshot the window opened with. A guest
+     * the owner took off the network while this window was open had Leave and every row still
+     * working, and took the owner's pad with them.
+     */
+    private boolean mayChange(Player player) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        UUID now = currentNetwork(level, pos, face);
+        return now == null || LinkNetworkManager.get(level.getServer()).canAccess(now, player);
     }
 }

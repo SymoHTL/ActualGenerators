@@ -1,0 +1,19 @@
+{
+  "type": "actualgenerators:refining",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "c:ethanol"
+    }
+  ],
+  "fluid_results": [
+    {
+      "amount": 125,
+      "id": "actualgenerators:ethylene"
+    },
+    {
+      "amount": 125,
+      "id": "minecraft:water"
+    }
+  ]
+}

@@ -1,16 +1,19 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "actualgenerators:hatch_shaped",
   "category": "misc",
   "key": {
     "C": {
       "item": "actualgenerators:gold_fluid_input_hatch"
+    },
+    "G": {
+      "item": "actualgenerators:polymer"
     },
     "M": {
       "tag": "c:gems/diamond"
     }
   },
   "pattern": [
-    " M ",
+    "GM ",
     "MCM",
     " M "
   ],

@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
@@ -120,6 +121,24 @@ public final class MultiblockPreviewRenderer {
     private MultiblockPreviewRenderer() {
     }
 
+    /**
+     * Leaving a world: the pictures' GPU buffers go now. Nothing renders on the title screen, so
+     * left to {@link #forget} they lived until the next world's first frame.
+     */
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        forgetAll();
+    }
+
+    /**
+     * Every picture and shell dropped, on the render thread: the next frame bakes what is still
+     * shown from the models as they are then. Called on leaving a world and when the models were
+     * baked again (F3+T, a resource pack), whose ghosts were baked from the old sprites.
+     */
+    static void forgetAll() {
+        forget(null);
+    }
+
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
@@ -148,6 +167,7 @@ public final class MultiblockPreviewRenderer {
         Map<BlockPos, MultiblockPreview.Size> shown = MultiblockPreview.all();
         forget(shown);
         if (shown.isEmpty() && !hatchInHand) {
+            SHELLS.clear();
             return;
         }
         Camera camera = event.getCamera();
@@ -200,7 +220,10 @@ public final class MultiblockPreviewRenderer {
                 shellOf(controller, box).collect(cam, hatchSpots);
             }
         } else if (!SHELLS.isEmpty()) {
-            SHELLS.clear();
+            // Only the shells no preview reads: a picture over a standing structure asks for its
+            // shell on every re-read, and clearing them all re-walked the whole box (some 57k
+            // positions at the biggest array) twice a second (review, 2026-12-12).
+            SHELLS.keySet().retainAll(shown.keySet());
         }
         if (!hatchSpots.isEmpty()) {
             // Fetched after the tiles: the shared buffer source ends one render type's buffer when

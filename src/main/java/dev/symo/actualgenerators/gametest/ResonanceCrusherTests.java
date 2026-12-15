@@ -236,6 +236,47 @@ public final class ResonanceCrusherTests {
     }
 
     /**
+     * The batch is what the operation started with. Sized afresh every tick, an operation begun
+     * on one ore paid one ore's power for all but its last tick and then crushed the whole batch
+     * a pad had just topped the slot up to: the batch could grow and the bill could not.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void anOperationCrushesTheBatchItStartedWith(GameTestHelper helper) {
+        int[] batch = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
+                    crusher.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
+                    crusher.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(),
+                            new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
+                    batch[0] = crusher.maxBatch();
+                    helper.assertTrue(batch[0] > 1, "a fitted crusher runs a real batch, got " + batch[0]);
+                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
+                })
+                .thenExecuteFor(3, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
+                    helper.assertTrue(crusher.progress() > 0 && crusher.currentBatch() == 1,
+                            "one ore is under way as a batch of one");
+                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, batch[0] - 1), false);
+                    helper.assertValueEqual(crusher.currentBatch(), 1, "and a top-up does not join it");
+                })
+                .thenWaitUntil(() -> {
+                    keepPowered(helper, MACHINE);
+                    helper.assertTrue(!crusher(helper, MACHINE).outputHandler().getStackInSlot(0).isEmpty(),
+                            "the operation has not finished yet");
+                })
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
+                    helper.assertValueEqual(crusher.outputHandler().getStackInSlot(0).getCount(), 2,
+                            "the operation gave one ore's raw iron (a calibration, so no bonus)");
+                    helper.assertValueEqual(crusher.inputHandler().getStackInSlot(0).getCount(), batch[0] - 1,
+                            "and the top-up waits for the next one");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Progress belongs to the material it was earned on.
      *
      * <p>Otherwise a player could nearly finish a cheap crush, swap in something expensive, and
@@ -262,12 +303,38 @@ public final class ResonanceCrusherTests {
                 .thenExecuteFor(2, () -> keepPowered(helper, MACHINE))
                 .thenExecute(() -> {
                     ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertTrue(crusher.progress() <= 2,
+                    helper.assertTrue(crusher.progress() <= 2 * crusher.tickOf(crusher.baseTicksPerOperation()),
                             "swapping the material starts the clock again, it does not inherit it");
                     helper.assertTrue(crusher.progressFraction() < 0.1,
                             "so the readout starts over with it");
                     helper.assertTrue(crusher.outputHandler().getStackInSlot(0).isEmpty(),
                             "so nothing falls out for free");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A crush keeps its progress through a chunk unload and load. The progress was saved and the
+     * recipe it was earned on was not, so the first tick after every load took it for another
+     * material's and started the operation again (found by {@code SavedFieldTests}, 2026-12-13):
+     * a long calibration under a player who walks away and back never finished.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void anOperationKeepsItsProgressThroughAReload(GameTestHelper helper) {
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> place(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 4), false))
+                .thenExecuteFor(60, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    before[0] = crusher(helper, MACHINE).progress();
+                    helper.assertTrue(before[0] > 10, "the rig: the cobble is well under way, " + before[0]);
+                    Saves.reload(helper, MACHINE);
+                })
+                .thenExecuteFor(2, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    int after = crusher(helper, MACHINE).progress();
+                    helper.assertTrue(after >= before[0], "a reload keeps the operation's progress: "
+                            + before[0] + " before, " + after + " two ticks after");
                 })
                 .thenSucceed();
     }

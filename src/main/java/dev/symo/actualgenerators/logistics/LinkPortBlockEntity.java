@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,6 +48,12 @@ public class LinkPortBlockEntity extends BlockEntity {
     private static final Set<LinkPortBlockEntity> CLIENT_PORTS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final Map<Direction, PortFace> faces = new EnumMap<>(Direction.class);
+    /**
+     * The redstone the block last heard. Read when a pad goes on, when a neighbour changes and on
+     * a block tick {@link #onLoad} asks for: a pad whose channel runs with a signal stood still
+     * after every relog beside a lever that was on (2026-12-13).
+     */
+    @NotSaved("read from the world again on the block tick a load asks for")
     private boolean powered;
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
@@ -82,7 +89,12 @@ public class LinkPortBlockEntity extends BlockEntity {
 
     /** Adds a pad. It does nothing on any channel until a player says otherwise. */
     public PortFace addFace(Direction direction) {
-        PortFace face = faces.computeIfAbsent(direction, side -> new PortFace(this, side));
+        PortFace face = faces.get(direction);
+        if (face == null) {
+            face = new PortFace(this, direction);
+            faces.put(direction, face);
+            face.lookAtHost();
+        }
         setChanged();
         syncToClients();
         if (level != null) {
@@ -91,17 +103,28 @@ public class LinkPortBlockEntity extends BlockEntity {
         return face;
     }
 
-    /** Takes a pad off, leaving its network first so the record does not go stale. */
-    public void removeFace(Direction direction) {
+    /**
+     * Takes a pad off: it leaves its network, so the record does not go stale, and what it held
+     * (its filters, its upgrades) is put on the floor, because the pad they were in is gone and
+     * nothing else will ever hand them back. Says whether there was a pad, so whoever drops the
+     * pad itself drops it once.
+     */
+    public boolean removeFace(Direction direction) {
         PortFace face = faces.remove(direction);
-        if (face != null && level instanceof ServerLevel serverLevel) {
+        if (face == null) {
+            return false;
+        }
+        if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager.get(serverLevel.getServer()).leave(face);
+            drop(serverLevel, worldPosition, face.upgradeHandler());
+            drop(serverLevel, worldPosition, face.filterHandler());
         }
         setChanged();
         syncToClients();
         if (level != null) {
             invalidateCapabilities();
         }
+        return true;
     }
 
     /** What a block pushing into one of this block's faces talks to: the pad on that face, or nothing. */
@@ -138,6 +161,9 @@ public class LinkPortBlockEntity extends BlockEntity {
             // The network may have been renamed or recentred while this chunk was away.
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::refresh);
+            // And a lever may have moved: the block's tick reads the redstone again. A tick, not
+            // here: it runs only where the neighbours are loaded, and outside a network's pass.
+            serverLevel.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
         }
     }
 
@@ -216,8 +242,19 @@ public class LinkPortBlockEntity extends BlockEntity {
         }
     }
 
-    public void invalidateTargets() {
-        faces.values().forEach(PortFace::invalidateTargets);
+    /**
+     * The block behind a pad sent a block update, so what it hands out is asked for again on the
+     * next pass instead of read out of the cache. A block that hands out another inventory when
+     * its state changes and never calls {@code invalidateCapabilities} (Dank Storage's dock, a
+     * dank put in or taken out) is otherwise read as it was when the pad first looked, for good.
+     * Only the face whose block it was; a new cache is made when that face is next used.
+     */
+    void blockBehindChanged(BlockPos neighbour) {
+        for (PortFace face : faces.values()) {
+            if (face.targetPos().equals(neighbour)) {
+                face.invalidateTargets();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ contents

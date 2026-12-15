@@ -5,6 +5,10 @@ import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +16,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.function.Consumer;
 
 /**
  * Tests for the generator that eats the room's lighting.
@@ -22,8 +28,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class PhotovoreTests {
-    private static final String TOWER = "tower";
-    private static final BlockPos PHOTOVORE = new BlockPos(2, 1, 2);
+    static final String TOWER = "tower";
+    static final BlockPos PHOTOVORE = new BlockPos(2, 1, 2);
 
     /** Matches the config default. */
     private static final int FE_PER_LIGHT = 600;
@@ -153,6 +159,46 @@ public final class PhotovoreTests {
                     helper.assertBlockPresent(Blocks.GLOWSTONE, far);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A meal is a break in the world, so it is asked for as its placer would ask: a claim that
+     * refuses the placer the nearer light keeps it lit, and the machine eats the farther one
+     * instead of waiting on the refused one. The claim here is a break listener that refuses
+     * the placer at one position, which is what a claim mod is to the game.
+     */
+    @GameTest(template = TOWER, timeoutTicks = 300)
+    public static void eatsNothingItsPlacerMayNotBreak(GameTestHelper helper) {
+        // PHOTOVORE is a floor block the other tests set over; a player's click on the floor lays
+        // it on top, one higher.
+        BlockPos placed = PHOTOVORE.above();
+        BlockPos near = placed.above();
+        BlockPos far = placed.above(4);
+        ServerPlayer placer = LinkPortTests.testPlayer(helper, "photovore-placer");
+        BlockPos claimed = helper.absolutePos(near);
+        Consumer<BlockEvent.BreakEvent> claim = event -> {
+            if (event.getPos().equals(claimed) && event.getPlayer().getUUID().equals(placer.getUUID())) {
+                event.setCanceled(true);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    placer.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
+                    LinkPortTests.rightClick(helper, placer, PHOTOVORE, false);
+                    helper.assertBlockPresent(ModBlocks.PHOTOVORE.get(), placed);
+                    helper.setBlock(near, Blocks.GLOWSTONE);
+                    helper.setBlock(far, Blocks.GLOWSTONE);
+                    NeoForge.EVENT_BUS.addListener(claim);
+                })
+                .thenIdle(230)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(claim);
+                    helper.assertBlockPresent(Blocks.GLOWSTONE, near);
+                    helper.assertBlockPresent(Blocks.AIR, far);
+                })
+                .thenSucceed();
+        // A failed run leaves the listener registered; it refuses one position to one player
+        // nobody else is, so it cannot touch another test.
     }
 
     @GameTest(template = TOWER, timeoutTicks = 200)

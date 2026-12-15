@@ -38,6 +38,7 @@ public class LinkPortStatusProvider implements IBlockComponentProvider, IServerD
     private static final String KEY_INSERT = "Insert";
     private static final String KEY_EXTRACT = "Extract";
     private static final String KEY_SIGNAL = "Signal";
+    private static final String KEY_PAUSED = "Paused";
 
     @Override
     public ResourceLocation getUid() {
@@ -63,6 +64,9 @@ public class LinkPortStatusProvider implements IBlockComponentProvider, IServerD
             }
             if (face.signalOut() > 0) {
                 pad.putByte(KEY_SIGNAL, (byte) face.signalOut());
+            }
+            if (face.paused()) {
+                pad.putBoolean(KEY_PAUSED, true);
             }
             ListTag channels = new ListTag();
             for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
@@ -95,6 +99,9 @@ public class LinkPortStatusProvider implements IBlockComponentProvider, IServerD
             tooltip.add(pad.contains(KEY_NETWORK)
                     ? Component.translatable("jade.actualgenerators.link.pad", facing, pad.getString(KEY_NETWORK))
                     : Component.translatable("jade.actualgenerators.link.pad.unlinked", facing).withStyle(ChatFormatting.GRAY));
+            if (pad.getBoolean(KEY_PAUSED)) {
+                tooltip.add(Component.translatable("jade.actualgenerators.link.paused").withStyle(ChatFormatting.RED));
+            }
             if (pad.contains(KEY_SIGNAL)) {
                 tooltip.add(Component.translatable("jade.actualgenerators.link.signal", pad.getByte(KEY_SIGNAL))
                         .withStyle(ChatFormatting.RED));

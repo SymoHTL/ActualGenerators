@@ -3,50 +3,608 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
-## Progression (Symo, 2026-09-09)
+## The first release (Symo, 2026-12-08; his words and answers in `design/release-0.1.md`)
 
-- **An actual progression system.** Today the Tesla Array can be a player's first generator on
-  farmed vanilla alone: every tier is gated by material cost only, and every material in every
-  recipe is vanilla. Machine-made intermediates have to gate the tiers.
-- **Real-world research first**: what minerals and materials each machine would need in reality
-  (windings, casings, insulation, refractories, electrodes, semiconductors), then spec that down to
-  Minecraft items and `c:` tags. The research note drives the whole chain below; no material is
-  registered until a recipe in that chain needs it.
-- **A blast furnace machine** that makes steel, and whatever alloys the research names.
-- **Corium through a refiner**: the Geothermal Fissure Tap's byproduct becomes a raw output that a
-  refiner turns into Corium, rather than Corium landing straight in the tap's tank.
-- **The Tesla Array needs a byproduct of another machine** that is not built yet, so the endgame
-  sits behind the chain rather than behind a farm.
-- **Polymer**, the new item Polymer Decking is pressed from (Symo, 2026-09-09: the item is called
-  Polymer, icon C of `art/mockups/candidates/polymer.png`, a ring of eight Polymer round an empty
-  centre makes four decking). Which machine makes it is decided by the chain above, so it is built
-  with the chain, not before it.
-- **Order and length**: research first (`design/materials-research.md`, done), then the machines
-  and the progression (`design/progression.md`, calls answered), then builds, one design note
-  per machine, the basic Blast Furnace first (`design/blast-furnace.md`). Playthrough target:
-  near Mekanism's length, tens of hours.
-- **Crude Blast Furnace**: built 2026-09-09 to the go (3x3x3 to 3x4x3, strapped brick, no slots
-  in the controller, any coal, plain hatches cheap, no slag); untested in game. Next in the chain:
-  the EBF note (drawn at its three sizes), the Refinery, the Chemical Reactor, the ores.
-- **Every new multiblock takes several inputs** (two fluids, an item and a fluid); **the EBF is
-  one slider with three stops, two up and one to each side per stop**, drawn before built.
-- **Decided 2026-09-09**: sugar cane route with more steps; steel from 2 iron dust + 1 calcite
-  blend in a basic Blast Furnace, later an EBF with upgrades, both multiblocks, frames, casings
-  and hatches made from its steel in the crafting grid, never smelted (his in-game correction
-  the same night: "should not get crafted in the fucking blast furnace"); a magnet item; salt and saltwater; tungsten and aluminium, probably
-  nickel, lead and silver; the Annihilation Furnace takes water and steam turbine blocks; Corium
-  from a brine-only intermediate or renamed; tiers take two of the tier below plus a gate item.
+In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoForge 21.1.236, his world, his "yes" of 2026-12-12) by about
+2026-12-18, then public on GitHub, Modrinth and CurseForge.
+
+1. **The pads against other mods.**
+   - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
+     - the movers and the door against inventories that are not vanilla's
+       (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 66 tests
+       over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
+       Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
+       Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
+       CurseForge mods: FTB Chunks, Dank Storage, ProjectE, Entangled, Apothic Spawners,
+       DimStorage, Draconic Evolution, Oritech and Integrated Dynamics in rigs, Flux Networks,
+       LaserIO and Super Factory Manager in rigs since 2026-12-13, Just Dire Things, Integrated
+       Tunnels, XNet and RFTools Storage in the table only;
+       `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
+       (his question: "did you test with ae2 pattern provider pushing into it?"), since
+       2026-12-13 a whole AE2 crafting job through pads and a Resonance Crusher, and an AE2
+       interface set to stock and a Refined Storage interface set to export handing their
+       network's goods to a pad;
+     - found by that run 2026-12-12 and fixed, not yet seen in a client: a dank docked under a
+       pad that was already on the dock was never seen by the pad (the dock changes what it
+       hands out without telling NeoForge); a pad now asks again after a block update at its
+       block (`knowledge/pack-compat-run.md`, "the Dank dock");
+     - a pad on a host swapped for another block (his "3 make it drop"; the rule and the two
+       calls made for him in `knowledge/pad-breaking-and-drops.md`);
+     - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
+       load, a chunk away and back and water had none (`PadLifecycleTests`; breaking destroyed
+       a pad's filter and upgrades, `knowledge/pad-breaking-and-drops.md`), five thin ones
+       got a test of their own;
+     - the gametests on a server with none of JEI, Jade, GuideME and spark (`-Pbare`).
+   - Fixed 2026-12-09, found by reading, not yet seen in a client: a shift-click that moved
+     PART of a stack out of any window of ours (machine, hatch, a pad's range slot) or onto a
+     stack already in it never told the block, so after a reload the block had the items
+     back; and a shift-click topped up slots that refuse the item, result slots among them
+     (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
+   - NOT RUN against the pads: Just Dire Things in a rig (table rows only; Flux Networks and
+     LaserIO have had one each since 2026-12-13, a Surge Bank into a plug or a node and a point or
+     a linked node into a bank, both at the bank's full 20,000 FE/t; Super Factory Manager one
+     since the same day, feeding, powering and emptying a crusher and a hatch with no side named),
+     Integrated Tunnels and XNet as movers, RFTools modular
+     storage (it needs a module put in through its window), Industrial
+     Foregoing's machines; Almost Unified (read from the pack's config, not run); other mods' pipes and cables on our
+     machines' faces beyond Pipez, Mekanism, Flux, LaserIO and SFM (Pipez item, energy and fluid pipes on a
+     Resonance Crusher and two fluid hatches ran 2026-12-12; Mekanism transporters, a universal
+     cable and a mechanical pipe the same day, and a Surge Bank into a universal cable at the
+     cable's full 3,200 FE/t once `machine/PerTickDoors` was in; it had been 330). Functional Storage is the pack's 1.5.7 in the run
+     (read off the instance's mods folder 2026-12-12).
+   - FTB Chunks claims, run on the server among FTB Chunks 2026-12-12 with his world's
+     settings (`fake_players: "check"`, `def_fake_player_ids: true`), not yet seen in a
+     client: a stranger's config card, Photovore and Build change nothing in a claim and the
+     owner's do (`FtbChunksClaimTests`). A Photovore with no placer (one placed before
+     `KEY_PLACER` existed, or by a machine) is `FakePlayerFactory.getMinecraft` and eats in no
+     claim. A stranger's crouch-click hatch swap is refused by FTB itself at the click.
+   - For the pack world, not ours to fix: with Ender IO 8.2.14-beta a capacitor bank on a
+     chunk border can take the server down when its chunks unload (upstream
+     Team-EnderIO/EnderIO#1512, open; `knowledge/pack-compat-run.md`). Banks off chunk
+     borders or in loaded chunks until Ender IO ships a fix.
+2. **Ores and materials** (lead, nickel, silver, rock salt, wolframite, bauxite;
+   datapack-disableable), in before the pack world exists. Symo, 2026-12-08, on the proposal
+   (ore, raw, dust and ingot per metal; rock salt found like coal and dropping salt;
+   wolframite and bauxite through the Electric Blast Furnace only): "2 go however we should
+   have block form of the Ores, rock salt". Read as: a storage block per raw ore and per
+   metal, a block of salt, and the salt is named Rock Salt (`design/ores.md`, with the
+   twelve calls made for him).
+   - Built 2026-12-08 and green locally on all three runs (284 plain, 284 bare, 317
+     among the pack's mods), on pull request 2 as `33ec059` (its CI run is the gate),
+     not yet seen in a client: the ores and their worldgen, drops, recipes, tags, blocks,
+     the guide page, `OreTests`.
+   - Since the re-gating (aca999a, 2026-12-11) every metal and the salt go into a recipe (gate
+     `CraftingTests.everyMaterialOfOursIsUsed`), and the guide's ores page sends wolframite and
+     bauxite to the Electric Blast Furnace. Open: a world made before the ores has none in its
+     old chunks (no retrogen).
+   - Read 2026-12-12 among the pack's mods (`knowledge/pack-compat-run.md`, "Our materials in
+     the pack"): Mekanism's and MI's salt share `c:dusts/salt` with ours; IE's and MI's
+     aluminium share every aluminium tag; no furnace recipe of the run takes our raw bauxite or
+     wolframite, while other mods' machines and IE's hammer do. In this pack IE's aluminium ore
+     smelts in a furnace, so the re-gated recipes' aluminium does not wait for our Electric
+     Blast Furnace there (tags over items, as CLAUDE.md wants it).
+   - Almost Unified in Infinity Legacy II, read from its config and classes, not run
+     (`knowledge/pack-compat-run.md`): `actualgenerators` is not in its `mod_priorities`, so
+     recipes give AllTheOres' lead, nickel, silver, aluminium, steel and constantan and MI's
+     tungsten instead of ours, ours are hidden in JEI, and its worldgen pass takes our five
+     metal veins out (Rock Salt stays); AllTheOres and MI lay those metals instead, and every
+     recipe of ours takes the tag. Decided 2026-12-12, Symo: "Pack as shipped"
+     (`design/ores.md`). Not seen in his world yet.
+   - A recipe over a shared tag can win over ours: in the compat run Oritech's uncrafting of
+     `c:storage_blocks/raw_nickel` gives Oritech's raw nickel for our raw nickel block.
+     `OreTests` now holds our own recipes to 9 of ours and the game's pick to 9 of the tag,
+     with a `[compat]` row when another mod's recipe is picked.
+   - Not checked: the guide page in a client (GuideME does not load on the gametest server); the
+     pack's KubeJS recipe changes.
+3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
+   tier re-gated (`design/progression.md`). One design note and his go per machine.
+   - Electric Blast Furnace: his calls 2026-12-09 ("EBF: 1 A, 2 2, 3 b, 4 Electric Blast
+     Furnace, 5 c, 6 ok, 7 ok, 8 a"); built the same day, committed in 432aef3 with CI
+     green, not yet seen in a client (`design/electric-blast-furnace.md` section 8,
+     `knowledge/electric-blast-furnace.md`). Defaults taken there for him to overrule: no
+     fluid hatch until a recipe has a fluid; the coil names "Copper / Constantan Heating
+     Coil"; a build lays copper coils only.
+     Built the same day, not yet seen in a client: the furnace in JEI's blast-smelting
+     catalysts (the category's heat line was there), the guide page and its three scenes,
+     Jade's heat line (432aef3 shipped it as the raw key `jade.actualgenerators.coil_heat`,
+     its lang file not regenerated; fixed 2026-12-09,
+     `knowledge/datagen-drift.md`). Silicon, aluminium and tungsten have had uses past the
+     second coil since the re-gating (aca999a).
+     Fixed the same day, before any client: a lot over 99 (1,575 steel at stop 3 fitted)
+     could not be saved or sent to a player. Every stack now goes through
+     `machine/OversizedStacks`, and every machine is saved, synced and loaded mid-work in the
+     gametests (`knowledge/oversized-stacks-in-saves.md`).
+   - Refinery and Chemical Reactor: built 2026-12-11 to his calls in
+     `design/refinery-and-reactor.md` section 8, committed in aca999a, not seen in a client
+     (`knowledge/refinery-and-reactor.md`). The Tap brings up Thermal Brine now and Corium
+     comes out of the Reactor. Defaults he read and let stand (2026-12-11, "everythign else
+     seems ok"): the crafting recipes of the Distillation Tray, the Reactor Glass, both
+     controllers and the Polymer Decking; the brine price, 100,000 FE of tap work a millibucket
+     (so 400,000 a millibucket of Corium). Leftover water turning into salt once the sugar is
+     gone stays (his call 11, 2026-12-11).
+4. **Before the release**: his review of the `[balance]` table; a performance pass read off
+   spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
+   textures before release"); block ids and save formats frozen from the day the pack world
+   is created (the ids, save keys, codec fields, `SavedData` names and config keys are listed and
+   gated since 2026-12-12, `knowledge/frozen-ids.md`; on the day his world gets the jar,
+   `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
+   for: "6 yes but we need to review everything before that"; what was reviewed and the day's
+   steps are in `design/release-0.1.md`, "The freeze day").
+   - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
+     below, then the jar in his world for the 2 h session; the freeze on the day his world gets
+     the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for
+     him to pick from; the `[balance]` table read by him later (sent to him 2026-12-13).
+   - Done 2026-12-09: the README's status and roster match what is built (the three unbuilt
+     generators came off: "the ones currenlly built are the one we will have"); the Field
+     Projector came off on 2026-12-12 ("remove it idk what it even supposed to be"). Read
+     through once more against the code after the Refinery and the Reactor on 2026-12-12
+     (`dbfbef7`, with the changelog for 0.1.0).
+   - The numbers he asked for ("can we get number for pipez and by Almana21 Logistics
+     Network", "pipe benchmark we need"): measured 2026-12-08, `knowledge/pipe-benchmark.md`.
+   - The test world he asked for ("can you actually programatically build me a test world? so
+     we can debug/test performance in a stable manner?", "i also want the test world"): built
+     2026-12-08, `./gradlew runClient -Pbench`, `knowledge/bench-world.md`. Its server half is
+     gated. First client run 2026-12-09 (`run/bench-client/bench/world-2026-12-09_17.38.58.txt`,
+     the numbers in `knowledge/bench-world.md`): 15 rows of 16 ok, the even split INVALID
+     (the window was not in front); its server time read 4.2 ms against about 1.0 for the
+     other spreads, which a valid row has to confirm before anything is changed.
+   - Fixed 2026-12-09: **a dev client among the pack's mods crashed the first time it reached
+     the title screen** (`runClient -Pcompat` at launch, the bench client on Save and Quit,
+     after the save). Seen 2026-12-13 for the launch: the `-Pshowroom` client (the `-Pcompat`
+     set) reached its title screen, went into its world and quit without a crash (Symo:
+     "fine"); the bench client's Save and Quit not yet. Jade checks every plugin setting for a
+     translation in a dev run only (`CommonProxy.isDevEnv()`) and Pipez 1.2.31 has none
+     for `config.jade.plugin_pipez.pipe`. Never in a released pack; nothing of ours is in it.
+     Those two runs now get a resource pack from `src/devrun/resources` that names it
+     (`bench/DevPackFixes`; nothing of it is in the jar). The click list has the check.
+   - Built 2026-12-09: a machine that SPENDS and stopped on an empty buffer is woken by the
+     power for its next step arriving (`knowledge/energy-and-balance.md`; the charger and
+     the largest furnace fitted lost about 2 % at the worst before). Looked at on
+     2026-12-12 and left as it is: a generator stopped on a full buffer, beside a neighbour that
+     took nothing, asks that neighbour again only at its interval pass, up to ten ticks late.
+     That pass carries the whole interval's worth (`autoIo`, `ticksSinceAutoIo`), so the
+     neighbour gets the same FE. What is lost is what the generator could have made while
+     everything downstream was full, which is a surplus nobody could take. Waking it sooner
+     would need a listener on another mod's buffer.
+   - Built 2026-12-12 on Symo's pick ("Ingredients + free slot", `design/hatch-directions-and-windows.md`),
+     not yet seen in a client: an item input hatch's own pull takes only what a recipe of its
+     controller uses, in that recipe's ratio, a slot kept free per ingredient nobody has
+     brought yet (`HatchIntake`, gate `HatchIntakeTests`). Before, beside one store holding
+     iron dust and calcite blend it filled every slot with whichever came first and the lot
+     never started.
+   - Built 2026-12-12 on the pack's versions: the jar, the dev runs and CI now use Infinity
+     Legacy II's NeoForge 21.1.236, JEI 19.27, Jade 15.10.5 and GuideME 21.1.17 (it was built on
+     newer ones, so a method the pack does not have yet would only have failed in his world), and
+     the loader range says `[21.1.236,)` (`knowledge/integrations.md`). No client has run on them.
+   - Fixed 2026-12-12, not yet seen in a client: a Tesla Array controller broken and placed back
+     seeded again at once, so a rebuild after every storm kept the array in one; the cooldown now
+     rides on the controller's item (gate `TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner`).
+   - Fixed 2026-12-12, not yet seen in a client: a machine face or a hatch pulling out of a
+     store whose slot hands out a stack a call (a drawer, a stack-upgraded chest, most of the
+     pack's storage) got 64 items a pass from it, so the largest Electric Blast Furnace ran
+     lots of 44 where it takes 1,575 and the largest Refinery 69 of 2,025. The pass now asks a
+     slot again while the other side takes all it gave (`machine/Movers`, gate `OwnPassTests`,
+     which also reads what every machine hands on by its own pass and its lot).
+   - The review before the freeze (his "6 yes but we need to review everything before that"):
+     four read-only reviewers on 2026-12-12, about thirty findings. Fixed the same day, each with
+     its test seen red, not yet seen in a client: fluids that had nowhere to go, the crusher's
+     growing batch, overlapping ingredients counted twice, the Flux Coupler's stale charge, six
+     siphons on one spawner, the array's weather in the End, the dynamo's suspicious sand, three
+     gestures that asked no claim (the Photovore, the card's flood, the hatch swap), a filter
+     entry a modified client could send, a picker left open by a removed guest, an empty item
+     name that crashed the filter window, numbers in a German client, the Resize popover's
+     walks, Keep counting a store for every slot. The story, and which test guards each, is in
+     `knowledge/review-2026-12-12.md`; the click list below has what to look at.
+   - Fixed the same evening, not yet seen in a client: speed upgrades swapped in or out in the
+     middle of an operation (seven machines take them) no longer jump its progress; a book half
+     burnt fitted and finished bare paid about 40 % extra. Progress is now a share of the whole
+     (`MachineBlockEntity.WHOLE_OPERATION`, gate `SpeedSwapTests`). A charged Flux Crystal
+     in the Flux Coupler's recipe no longer comes back empty (gate
+     `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`), and a hatch crafted into
+     another keeps its fluid (gate `aHatchCraftedIntoAnotherKeepsWhatItCarries`).
+   - Fixed 2026-12-13, found by reading, not yet seen in a client: a face of ours handed out a
+     whole slot in one call (1,024 cobblestone from a netherite hatch) to a mod that asked for
+     everything, where the item handler's contract allows a stack; a mod that then drops it
+     makes a chunk that cannot be saved. A face now hands out a stack a call (gate
+     `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall`); all three runs stayed
+     green and the compat run's 525 table rows came out the same.
+   - Open from that review, each with its reason:
+     - closed 2026-12-13: the picker's opening packet with thousands of networks is no
+       defect. NeoForge sends a window's opening data unbounded and splits it past a frame (read
+       from its sources), and our codec carries 30,000 networks (gate `LinkPortTests.
+       thePickersOpeningDataCarriesMoreNetworksThanOneFrameHolds`, `knowledge/review-2026-12-12.md`);
+     - closed 2026-12-13, untested in game (client only, no gate): the hologram's GPU buffers
+       and the storm's slabs now go when the player leaves a world, not at the next world's
+       first frame, and the ghosts are baked again after F3+T or a resource pack switch
+       (`ModelEvent.BakingCompleted`, fired on the render thread after the atlas upload).
+5. **After the release**: the port to Minecraft 26.1.2 (FTB Evolution 2 and ATM11 run there;
+   the trial compile and what it found are in `design/release-0.1.md`). The trial copy is a
+   local worktree, `ActualGenerators-port`, branch `port/26.1`, never pushed.
+
+## Progression (Symo, 2026-09-09; `design/progression.md`)
+
+The chain he asked for is built: the research (`design/materials-research.md`), the Crude Blast
+Furnace, the Electric Blast Furnace, the Refinery, the Chemical Reactor, the ores and the
+re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from it:
+
+- **Playthrough length**: his target is "near Mekanism's length, tens of hours". Not measured;
+  his pack session is the first reading.
+- **The Annihilation Furnace takes water and turbine blocks** ("the matter burns in the liquid,
+  heats water to steam, the steam turns the turbines", `design/progression.md` line 33): no
+  Steam Turbine in 0.1 (`design/re-gating.md` section 4), so after the release.
 
 ## In game, not yet seen
 
+- Across a relog (2026-12-13, run on the server only): a Resonance Crusher partway through a
+  crush (its arrow part full), leave the world and load it again: the arrow is where it was
+  and the crush finishes. A machine set to run with a signal beside a lever that is on, and a
+  pad whose channel runs with a signal: after the relog both run with the lever untouched, and
+  a machine set to run without one stays stopped. A Tesla Array seeding on a signal, a lever
+  held on beside it: loading the world seeds no storm.
+- Four new item textures (2026-12-13, his picks off `art/mockups/candidates/tools.png`): the
+  Machine Frame a steel cage seen at an angle with a dark back panel, the Wrench one open jaw
+  with a red grip, the Linking Tool a nickel tool with a purple grip and a blue lens, the Filter
+  a round steel sieve with one lit cell. In the inventory, in a hand and in JEI.
+- AE2 and Metallurgic Infusers (2026-12-13, run on the server only, his question in
+  `design/pads-and-ae2-patterns.md`): a pattern provider with blocking on, one pad on a side
+  (I/O network) and one on its top (infusing network); three or more infusers, each with a pad
+  on the face that takes the copper (I/O, IN, and sending the alloy back) and one on the
+  infusion face (infusing, IN; the bottom as Mekanism ships it, not the energy face, which
+  takes redstone too and burns it); a processing pattern of copper ingot + redstone for infused
+  alloy, a job for several. Every infuser gets one whole pattern (copper and redstone in the
+  same machine), never two at once while blocking is on; the alloys come back and the job finishes.
+  The provider's terminal lists the pads as Logic Ports under the network's name.
+- Flux Networks and LaserIO (2026-12-13, read on the server only): a generator of ours with its
+  front at a Flux Plug, a Flux Point beside a machine of ours: Flux's window shows the
+  generator's whole output going in, and the machine fills at its face rate (a Surge Bank
+  20,000 FE/t). The same with a laser node at the generator's front holding an energy card set
+  to extract, and a linked node beside the machine with one set to insert.
+- Super Factory Manager (2026-12-13, read on the server only): a manager with cables to a chest
+  of raw iron, a Resonance Crusher, a chest for the dust and a power cell, its program naming no
+  side (`INPUT FROM ore OUTPUT TO crusher`, `INPUT FROM crusher OUTPUT TO dust`,
+  `INPUT fe:: FROM cell OUTPUT fe:: TO crusher` every tick): the ore goes in, the dust comes
+  out, no ore lands in the dust chest, the crusher's power bar fills.
+- After F3+T, and after switching a resource pack, with a hologram shown (2026-12-13): the
+  ghosts are the blocks' own textures again, not stretched or wrong pieces of the atlas. Quit to
+  the title screen with a hologram and a Tesla storm on screen and join again: both draw as
+  before.
+- A door that a cable takes a tick's worth a tick (2026-12-12/13, `machine/PerTickDoors`): a
+  Surge Bank with a Mekanism basic universal cable on its front into a basic energy cube. The
+  cube fills at about 3,200 FE/t (Mekanism's own readout: 8 kJ/t), where it was a tenth of
+  that. The same with a Mekanism mechanical pipe on a Refinery's fluid output hatch set to
+  OUT: the pipe carries its full rate, not a tenth.
+- The pack's versions (2026-12-12): the jar built on NeoForge 21.1.236, JEI 19.27, Jade 15.10.5
+  and GuideME 21.1.17 in his Infinity Legacy II instance: JEI shows our recipe categories, Jade
+  our bars, the guide book opens.
+- Our rendering among the pack's Sodium and Iris (2026-12-12, `knowledge/integrations.md`; read
+  in Sodium's jar, never run): in his world, a formed Crude and Electric Blast Furnace and a
+  Refinery show joined walls, detail tiles, glowing coil runs and the hatch markers; the
+  hologram, the link overlay of a held Linking Tool and a Tesla storm draw. Then the same once
+  with a shader pack on (Iris): anything missing, black or drawn through the world is a report.
+- A Tesla Array that seeded a storm (2026-12-12): after the storm ends, break the controller and
+  place it back; the seed button's tooltip still counts the cooldown down and a click on it
+  seeds nothing.
+- An item input hatch's own pull (2026-12-12, `design/hatch-directions-and-windows.md`): a
+  Crude Blast Furnace with ONE item input hatch set to IN, a chest beside it holding dirt, iron
+  dust, calcite blend and coal. The hatch takes dust and blend two to one, coal into one slot,
+  never the dirt, and the furnace makes steel. Take the blend out of the chest and empty the
+  hatch: it takes dust and coal and leaves a slot empty; put the blend back and it goes into
+  that slot. On an Electric Blast Furnace a chest of raw bauxite, iron dust and blend: only
+  the dust and the blend. A pipe or a pad into the same hatch still puts in anything.
+- The review's fixes (2026-12-12, `knowledge/review-2026-12-12.md`). In survival unless it says:
+  - A fluid input hatch with a bucket of water in it: mine it with a pickaxe; the item's tooltip
+    says "Holds 1,000 mB of Water"; place it, and its window shows the water again. Crouch-click
+    a gold fluid hatch onto a full iron one in a wall: the iron one comes back carrying its
+    water. Resize a box smaller so a full fluid hatch comes down: the same.
+  - A Refinery mid-lot (sugar and water in, no power), its input hatch then filled with lava:
+    break the controller. The sugar drops, the controller's tooltip holds the water; place it back
+    in its gap and the water goes into the output hatch.
+  - The Flux Coupler with a charged crystal, working: click around in its window and close it;
+    the crystal's charge only goes down.
+  - A network picker open on a guest's screen while the owner removes them: the guest's
+    Leave and rows do nothing any more.
+  - The config card used on a pad whose flood reaches pads inside an FTB Chunks claim of
+    another player (in the pack world): those pads are left as they were.
+  - Two Spawner Siphons on one spawner: each shows half of what one alone makes.
+  - The Resonance Crusher: one ore in, let it run, fill the slot just before the end: that
+    operation gives one ore's worth; the next one takes the full batch.
+  - A Photovore placed beside another player's claim with torches inside: the torches stay.
+  - A Crude Blast Furnace whose output hatch is full: it shows it waits (no flicker, no work).
+  - Suspicious sand dropped onto an Impact Dynamo: nothing in its output slots; normal sand:
+    sand in them. Quit and rejoin within the warm window: the rate stays up.
+  - The Resize popover: step a slider quickly ten times; the plan follows within a second, and
+    every press shows its answer.
+  - The formed casings and hatches look exactly as before (the model now shares its quads); the
+    hologram over a standing structure, an eye switched on and something other than a hatch
+    in hand: no hitch (read it off the session's spark profile against the last one).
+  - A crouch-click with a hatch on another player's hatch inside their claim: nothing happens.
+  - A Dank Storage dock with a pad on it set to receive items, the dank opened once and then
+    put into the dock: a send from another pad lands in the dank; take the dank out and the
+    pad sends nothing more there (2026-12-12, the pad asks again on a block update).
+  - A pad with Keep set on a big drawer or barrel wall: it still keeps the number, and the
+    spark profile shows less of `LinkTransfer` than before.
+  - The numbers in every window read 1,000 FE and 1.5, also on a Windows whose region format is
+    German (Java takes its locale from there, not from the game's language).
+- The own pass out of a drawer (2026-12-12, `knowledge/machine-framework.md`), in the pack world:
+  an Electric Blast Furnace at its largest, fitted, a netherite item input hatch with IN on
+  beside a Functional Storage or Storage Drawers drawer of iron dust, a second beside a drawer
+  of calcite blend, the output hatch with OUT on beside a chest: Jade or the window shows lots
+  of 1,575 (not a few dozen), and the drawers go down by thousands a minute. A Resonance Crusher
+  with its bottom face pulling from a drawer of ore: it never stops for want of ore.
+  - An Enchantment Combustor with four speed upgrades, a Sharpness V book half burnt: take the
+    upgrades out. The arrow stays at half and then crawls; put them back and it runs again from
+    where it was. The same on a Resonance Crusher, a Photovore's graze bar and an Electric Blast
+    Furnace mid-lot. Hovering the arrow gives the percentage.
+  - A Flux Coupler crafted with a charged crystal: nothing stays in the grid, and JEI shows the
+    recipe as before.
+  - A fluid input hatch holding a bucket of water, crafted into an output hatch, and an iron one
+    with water crafted up to gold: the new hatch's tooltip still says it holds the water, and
+    placed, its window shows it. JEI shows the hatch recipes as before (shaped and shapeless).
+
+- The re-gated recipes (2026-12-11, `design/re-gating.md`). In JEI, look up each and see the new
+  ingredient: Logic Port (a Circuit Board, makes four), Linking Tool and Energy Injector (a
+  board), Flux Coupler (a board at the bottom), Corrosion Cell (gold on top, salt below),
+  Photovore (silicon), Surge Bank (lead blocks, Polymer corners), Geothermal Tap (Polymer),
+  Tesla Array (a tungsten block), Capacitance Cage (aluminium), Link Range Upgrade (silver), the
+  gold / diamond / netherite tier upgrades (Polymer / board / tungsten ingot), and a gold energy
+  and fluid hatch (Lithium Carbonate / Polymer). The guide's Getting started, Ores ("What they
+  are for") and Refinery pages say the same.
+- The Refinery and the Chemical Reactor (built 2026-12-11). In creative:
+  - Both controllers, the Distillation Tray, the Reactor Glass, Polymer, Lithium Carbonate, the
+    Circuit Board and the four new buckets are in the creative tab, each with its texture.
+  - Place a Refinery controller, open it: the hologram at stop 1 (3x7x3), trays on the second
+    and fourth course; Build with the blocks in the inventory lays it; the slider to 3 shows
+    7x11x7 and Resize grows it. The same for the Reactor (glass in the faces, casing on the
+    edges).
+  - Formed: the walls one surface, the trays' details on their lowest course only, the glass's
+    now and then.
+  - Hatches: an energy input, an item and a fluid input, an item and two fluid outputs. Sugar
+    and water in: the window says "Making Ethanol", the bar fills, ethanol lands in the output
+    tank. Ethanol in: ethylene and water in two output hatches. Ethylene into a Reactor:
+    Polymer. Brine from a tap: sludge, salt and Lithium Carbonate; sludge into a Reactor:
+    Corium.
+  - The window's three lines (Batch, the box's size, Making ...) fit, also at stop 3 fitted.
+  - Break a controller mid-lot: the items drop, the fluids are back in their input hatches.
+  - JEI: a Refining and a Reacting page with every recipe; Jade on the controller says what it
+    makes.
+  - The guide: the page "Refinery and Chemical Reactor" with its four scenes; the Generators
+    page says the tap brings up brine.
+
+- The new pad window (built 2026-12-11, `design/pad-window.md`; the mockup's section 2). Open a
+  pad on a network:
+  - 240 tall, no "Inventory" word over your slots; the network line (name, pads, injectors) in
+    that row. Nothing anywhere draws outside its box, also with a 24-letter network name, a
+    24-letter label and a 16-letter channel name.
+  - The palette is one row of 16; the picked colour hangs a little lower; ▲/▼ show this pad's
+    part. The band under it reads "Channel name: none (Red)"; click it, type a name, Enter: every
+    pad of the network shows it.
+  - Four tabs with a box each: click the box, the channel carries that kind (a tick); click again,
+    it stops. On a kind the channel does not carry, one click on In (or Out, or Push) turns the
+    role on AND carries the kind.
+  - Redstone, source and spread are rows of segments, the picked one lit; hover says "In use".
+  - The four numbers have - and + beside them (click 1, shift or right 8, ctrl 64); a click on
+    the value types it, Enter sets, Esc leaves; "2G", "1.5B" on fluid.
+  - The rate line under them per tick, no "=" and no per second; untiered "0.4 items/t
+    (4/10t)", "256 mB/t (2.56B/10t)", "2,048 FE/t (20k/10t)".
+  - The bay on the right: export, import, pause (the pad stops moving and the tab turns
+    red with a play glyph; again runs it), reset (one click arms it for three seconds, the second blanks the
+    pad and hands back its filters and upgrades).
+  - Close and reopen: the window opens on the channel and tab you left.
+  - Jade on a paused pad says "Paused: moves nothing".
+  - The tier upgrade's tooltip gives the pad's items per tick ("0.4 items/t" untiered).
+- Reach is the network's, in the Energy Injector (built 2026-12-12):
+  - The injector's window: two new slots after the energy upgrade's, a faded range upgrade and
+    a faded card in them while empty, and a line "Reach: 16 blocks" over the slot row.
+  - Crouch and use a stack of Link Range Upgrades on the injector: the slot fills to 21, the
+    action bar says "Installed 21 -- now 21 / 21"; again: "That injector already holds all it
+    will count". The line reads "Reach: the whole dimension"; with 3 in, "Reach: 128 blocks".
+  - Every pad's network tooltip in the pad window says the same reach; a held Linking Tool
+    draws no globe while the network reaches its whole dimension.
+  - An Unbound Link Card into the injector: "Reach: every dimension"; a pad in the Nether on
+    the network sends. A second injector on that network refuses a second card ("This network
+    already has one").
+  - Crouch-use a range upgrade on a pad: red "Reach goes in the network's Energy Injector",
+    and it stays in hand. The tooltips say "Doubles the network's reach..." and to crouch-use
+    it on an Energy Injector.
+  - Break the injector: the range upgrades and the card lie on the floor and the pads' reach
+    is 16 again.
+- Upgrades by crouch-use on a pad (built 2026-12-11, pick 9):
+  - Two pads wearing one label: crouch-use a tier on one, and the other has it too, taken
+    from your inventory; with none left the action bar ends "1 pads: no upgrade".
+  - The guide's Pad upgrades page reads items per tick (0.4 /t untiered).
+- A Filter crouch-used on a chest (built 2026-12-11, pick 8): every item in it goes on the list
+  as an item entry, the action bar says "Listed 3 -- now 3 / 64"; again: "Everything in it is
+  on the list already"; on an empty chest "Nothing in it to list". On a furnace's top the fuel
+  and the result go on too.
+- The same on a tank and on a pad (built 2026-12-12): crouch-use a blank filter on a lava
+  cauldron or a machine's tank: the fluid goes on ("Listed 1"). On a pad with a filter, a blank
+  one becomes its copy, and a set one keeps its list with the pad's on the end; open the pad's
+  window on another channel's filter, close it, and that filter is the one copied. On a pad with
+  no filter: "This pad holds no set filter". Hold three blanks: one set filter comes off into
+  the inventory, two blanks stay in hand.
+- The filter window's Reset tab (built 2026-12-12): open a set filter; the arrow tab hangs off
+  the window's right edge, JEI's list stays clear of it. One click turns it red ("Reset: armed");
+  wait three seconds and it goes back. Two clicks: the list reads "No entries: anything passes", and the
+  filter in hand stacks with a blank one. On an entry's page the tab is not drawn.
+- JEI onto the pad window's filter slot (built 2026-12-11, C6): with a Filter in the open slot,
+  drag cobblestone out of JEI onto it; the slot lights up as a target while dragging, and the
+  filter's window afterwards lists cobblestone once (a second drop adds nothing). On the fluids
+  tab drag a water bucket: it goes on as water. An empty slot, and the energy tab, take no drop.
+- The Linking Tool remembers its last network (built 2026-12-11, pick 5): make a network with the
+  tool on one pad, use the tool on a second unlinked pad; that network is the first row, framed
+  white, its tooltip says "This tool's last network"; Enter puts the pad on it and closes the
+  picker. Type a name first and Enter makes a new network instead.
+- A Config Card in the off hand while placing pads (built 2026-12-11, pick 6): copy a set-up pad
+  with the card (crouch-use), put the card in the off hand, place pads with the main hand; each
+  goes on already on the network, labelled and set up, the action bar says "Applied to 1 pads",
+  a blank filter leaves the inventory for each filter. Without a card the pads go on blank.
+  With a second player: a card copied off their private network (hand it over) sets up
+  nothing, placed with it in the off hand or used on a pad of yours; the action bar says
+  "Settings from a network that is not yours: nothing changed". Export their pad's text and
+  Import it on yours: the same (built 2026-12-12).
+- The pad rates and the Ultimate tier (built 2026-12-11, Symo's numbers):
+  - The creative tab has the Ultimate Tier Upgrade (violet) and six ultimate hatches; JEI shows
+    each made from the netherite one and a Nether Star.
+  - A tier upgrade's tooltip reads its machine speed and batch, then the pad's items/t, mB/t
+    and FE/t; the ultimate one "2.1G FE/t".
+  - An untiered item pad moves four items every half second; a pad window's Amount reads 4 and
+    Delay 10 ticks, with iron and up Delay 5. An ultimate energy pad's Amount fits its box.
+  - An Energy Injector next to a big generator takes all it is given in a tick.
+  - An ultimate machine and an ultimate hatch: the window shows the grade, and Jade the buffer.
+
+- The showroom's mods area (built 2026-12-13, his "can you also put all these test rigs into the
+  one world?"; the base, the tap, the light, the product chest and a fresh world each launch were
+  seen 2026-12-13, his "fine i think"). `./gradlew runClient -Pshowroom`, then `/showroom go mods`:
+  south of the base, every other-mods rig of the click list running on the base's power and
+  stock, a sign at each: Mekanism's cable, cube and pipe, Flux, LaserIO, SFM, Create's funnel
+  under a fitted crusher (flip the lever OFF and the dust drops into the hopper), AE2 with a
+  terminal (ask for 4 Iron Dust and 4 Infused Alloy: both jobs finish, the alloy through four
+  infusers with two pads each on two networks), and pads on a Sophisticated barrel, a dank in
+  its dock, a Functional drawer, a Mekanism bin, a hopper, an Energized Smelter and a Powah
+  cell, everything ending in the out chest at the right. The steps are part 5 of the click
+  list. `design/showroom-mods.md`.
+  - Still wanted back from the showroom: whether the controller windows should now be unified
+    (the mockup comes first).
+- The walls' detail tiles and the coils' glow (built 2026-12-09, committed in ede7cfe). Build an
+  Electric Blast Furnace at stop 3, copper coils first, then constantan, and walk round it.
+  - Bricks now and then cracked, scorched or with a band tensioner; no sight hole.
+  - Coils now and then with a clamp, a lead or a thermocouple. Coils glow in runs of two to
+    four along a course, never one alone; the glow fades at a run's ends and goes on round
+    a corner; it is the dim glow of the first sheet.
+  - Casing and deck look as they did.
+  - A Tesla Array at its largest: about one tower coil in ten wears a detail.
+  - A tap's plate: vents, an inspection hatch, a brine pipe or salt crust on about a third.
+  - Jade on a coil of a standing furnace: "Heat 2" (or 3), not a raw key.
+- Shift-clicks (fixed 2026-12-09). Fill the inventory but for a few spaces, shift-click a
+  Resonance Crusher's input out, and shift-click a second Link Range Upgrade into an Energy
+  Injector that holds one. Save and quit, load again: the crusher holds only what stayed in
+  it, the injector holds both upgrades. Shift-click dust from the inventory onto the crusher's result slot
+  holding the same dust: nothing goes in.
+- The Electric Blast Furnace (built 2026-12-09). Wanted back: what looked wrong, and the
+  window at each step.
+  - Craft a Copper Heating Coil (eight copper round a Refractory Bricks, two a craft) and the
+    furnace (a Machine Frame, two coils, two bricks). Place it, open it: three lines, the
+    preview row, the Build tab; no upgrade slots while nothing stands.
+  - Slider at stop 1, casings, bricks and coils in the inventory, Build: it lays casing
+    below, brick, coil, brick, casing on top, round the controller, from the ground up.
+  - Standing: the window shows "Heat 2", the box, the batch 3, the four upgrade slots and the
+    ramp in the bottom row; shift-click an upgrade in. The hologram off and on again shows the
+    coils green where they stand.
+  - An energy input hatch and item input and output hatches into the casing courses (a fluid
+    hatch should be refused, red in the hologram). Feed FE, 2 iron dust + 1 Calcite Blend:
+    steel in 200 ticks at 40 FE a tick. The controller's front turns to its hot look when
+    the box forms (it does not change while it works, as the crude furnace's does not).
+  - Silicon (quartz + 2 coal dust) and constantan (copper + nickel ingot) on copper coils;
+    four constantan, four silicon round a copper coil make a Constantan Heating Coil; swap
+    every coil for it: "Heat 3", tungsten from raw wolframite + coal dust starts.
+  - Resize from the tab to stop 2 and 3: the plan's counts, the old cap comes down, the bigger
+    box goes up, the constantan coils that stood stay.
+  - The textures of the two coils, the front (cold and lit), silicon, constantan, the
+    tungsten and aluminium dust, ingots and blocks (mockups, for his redraw; aluminium dust
+    sits close to iron and silver, silicon shares tungsten's blue-grey).
+  - JEI: the furnace among the blast-smelting catalysts, a tungsten recipe saying heat 3;
+    the guide's Electric Blast Furnace page and its three scenes; Jade looking at the
+    standing controller: a "Heat 3" line.
+  - Stop 3 with every upgrade in, mid-lot: save and quit, load the world again. The lot, its
+    progress and the hatches' contents are as they were, and nothing was logged as dropped.
+- The bench world (first run 2026-12-09: the tour went through and wrote 15 rows of 16;
+  whether everything below LOOKED right is not yet reported). `./gradlew runClient -Pbench`,
+  the window left in front and nothing touched for eight to nine minutes:
+  - The client goes from the title screen into a new flat level by itself (noon, no mobs).
+  - About five seconds after landing chat says "bench: 17 measurements at 12 stops. Hands
+    off the mouse and keyboard until it says it is over." and the player is flown to eleven
+    stops and held still at each (the rows go to the log and the file, not to chat).
+    Expected at the stops: an empty plain; a hall of barrels with pads (five times,
+    the fifth with a Linking Tool in the hand and the network drawn); tanks and batteries
+    on pads; the largest Annihilation Furnace burning; the tallest Crude Blast Furnace; the
+    largest Electric Blast Furnace on constantan coils (new since the first run); the
+    15x15 Geothermal Tap; the size 5 Tesla Array, first under a clear sky, then with its
+    storm cloud, rain and bolts over it; a hall of every machine running; a controller with
+    its largest build hologram; the Pipez hall; the Logistics Network hall.
+  - At the end chat reads `[bench] run over: rows=17 ok=… invalid=… not_run=… file=…`.
+    Wanted back: that line; the rows are in `run/bench-client/bench/world-<stamp>.txt`.
+  - Afterwards the player is free; `/bench go <stop>`, `/bench run <stop>`, `/bench tour`.
+  - Leaving by Save and Quit reaches the title screen without a crash (the dev-run names
+    pack, 2026-12-09).
+  - Seen in that run: the level is made from the title screen, the flight, a row going
+    INVALID when the window loses focus (the even split's). Wanted: `/bench run pads_items`
+    once more with the window in front, and what the stops looked like.
+- The Tesla Array after 2026-12-08:
+  - Sizes 4 and 5: the hologram shows three of the six satellites one block further in than
+    before, and the built array FORMS at size 5 (it could not before: three coil columns
+    hung beside the deck). An array of size 4 or 5 standing in an old world is unformed
+    until those three satellites are moved to where the hologram shows them.
+  - An array with an energy output hatch set to OUT beside something that takes power (a
+    Surge Bank, another mod's cell): under its seeded storm the hatch hands on twenty times
+    the clear-sky figure, not about one and a half times.
+  - The buffer (2026-12-09, `capacityPerCoil` 25,000 to 400,000): the array's window and
+    Jade show a bar of 22.4M FE at size 1, 204.8M at size 2, 1,363.2M at size 5. A world
+    whose server config was written before keeps 25000 until the line is edited.
+  - A full array with its hatch's OUT toggle off and another mod's cable or a pad with a
+    Delay taking the power: the bar starts to climb again on the tick after each visit,
+    not up to a second later (hard to see by eye; what the other end receives over a
+    minute is the thing to read).
+- The ores (built 2026-12-08, 284 tests green, no client run and no chunk generated in
+  a test). In a NEW world, creative first:
+  - Spectator under the ground: lead around y 16, nickel and silver around y -16,
+    wolframite at the bottom of the world, bauxite around y 48, pink Rock Salt in stone
+    around y 96 (mountains). Each in stone and, below y 0, in deepslate with the deepslate
+    showing through; Rock Salt in stone only. None in the Nether or the End.
+  - The look: an ore block is the game's stone or deepslate with our nuggets on it; a
+    resource pack's stone shows through. The raw lumps, ingots (steel too), blocks and raw
+    blocks are the game's iron ones in each metal's colours.
+  - Survival: lead and bauxite give nothing to a wooden pickaxe and a raw lump to a stone
+    one; nickel, silver and wolframite need iron; Rock Salt gives Salt to any pickaxe.
+    Fortune gives more, Silk Touch the block.
+  - Raw lead, lead ore and lead dust each smelt and blast into a lead ingot; the Resonance
+    Crusher makes two dust of a lump or an ore, and two Salt of a silk-touched Rock Salt;
+    the Hammer makes one dust of a lump or an ingot.
+  - Nine lumps, nine ingots, nine Salt make their block, and each block gives nine back.
+  - Raw wolframite and raw bauxite: no furnace takes them, JEI shows only the block recipe.
+  - JEI: every new item has its recipes; the guide (G on an ore) opens the Ores page, its
+    table and block pictures draw.
+  - The creative tab has all 32 new items.
+- The pads after the 2026-12-08 hardening (311 tests green among the pack's mods, no client
+  run; `./gradlew runClient -Pcompat` is the dev client with those mods):
+  - A pad on a chest: replace the chest with stone in one step (`/setblock` on its position,
+    or another mod's swapping tool; a piston does not move a chest). About a quarter of a second later the pad and what it held
+    lie on the floor. Replace a chest with a barrel the same way: the pad stays.
+  - A pad on a cauldron: fill it with lava and empty it again. The pad stays both times.
+  - A pad on a waterlogged block (a chest under water): break the chest. The pad drops; it
+    does not stay hanging on the water.
+  - Try to place a pad against water, tall grass or a snow layer: it does not place.
+  - An AE2 pattern provider facing a pad whose channel has PU on, a processing pattern in it,
+    and a craft requested: the ingredients arrive in the machine at the other end of the
+    network, all at once; when that machine cannot take the whole pattern nothing moves and
+    the job waits in the network until it can (since 2026-12-13).
+    The whole job (2026-12-13, run on the server only): a processing pattern of one raw iron
+    for two iron dust, the provider's pad pushing on one channel to a pad on a Resonance
+    Crusher's top and taking in on a second from a pad under it; ask a terminal for four
+    dust: the job finishes by itself, two ore spent, the dust in the network.
+  - Break a machine that has a pad with a filter and a tier upgrade on it: the pad, the
+    filter and the upgrade lie on the floor.
+  - A port block between two machines with a pad on each: break one machine, that pad and
+    what it held drop, the other pad stays and keeps sending. Break the port block itself:
+    two pads drop.
+  - Pour a bucket of water over a pad and let water run past one: it stays, and keeps sending.
+  - A pad on a nearly full Sophisticated barrel or drawer controller: nothing vanishes, what
+    does not fit stays in the source.
+  - A pad on a Functional drawer or a Mekanism bin as the source: a send is the pad's whole
+    Amount, not one stack.
+  - A hopper, a Powah cell and a Mekanism energy cube pointed at a pad with PU on: they empty
+    through it.
+  - A Mekanism smelter with one pad feeding ore and one taking ingots.
+  - Leave the world and come back: every pad setting, filter, upgrade, network name, colour,
+    channel setup and label is as it was, and sending resumes.
 - Hatch windows (built 2026-09-11, 245 tests green, no client run): every item and fluid
   hatch holds its own goods and opens its own window (Symo, 2026-09-09 night: "the hatches
   item and fluid NEED to have their own UI"); the controller windows have no slots and no
   tank any more; an energy hatch's window shows the structure's buffer and what the hatch
   lends; the controller's name at the top of a hatch window opens the controller's window;
   the tap's corium and the array's water now live in fluid hatches (a bucket on the hatch or
-  on the window's tank); new steel ingot and hammer textures (picks C and C off
-  `art/mockups/candidates/steel_hammer.png`); no redstone button on a hatch window (a hatch
+  on the window's tank); the hammer texture (pick C off
+  `art/mockups/candidates/steel_hammer.png`; the steel ingot is with the ores above); no redstone button on a hatch window (a hatch
   has no redstone mode); an output hatch's slots give only, by hand or shift-click.
 - The Crude Blast Furnace: the brick wall and the strap when formed, the controller's glowing
   tap hole, the window (no energy bar, flame beside the arrow), coal and dust through an input
@@ -70,11 +628,18 @@ number gets a design note and a go before it is built (CLAUDE.md, "Design before
 
 ## Content
 
-- Generators not built: Portal Flux Generator, Storm Capacitor, Crystal Resonator. The README lists
-  them as ideas, not commitments; whether the array is the last generator is Symo's call.
+- Generators: the nine built are the roster (Symo, 2026-12-08: "the ones currenlly built are the
+  one we will have, if you have good ideas that fit we can build them later too"). Portal Flux
+  Generator, Storm Capacitor and Crystal Resonator are not planned.
 - Textures: every texture is still a mockup. Finals are hand-drawn in Aseprite (`art/README.md`).
+  - His "Claude polishes first" (2026-12-13), first sheet: the four weakest item mockups, the
+    Machine Frame, the Wrench, the Linking Tool and the Filter, each as now and three candidates
+    (`art/mockups/candidates/tools.png`, from `art/mockups/generate_tool_candidates.py`). His
+    picks (2026-12-13): "machine frame C, Wrench B, linking tool C, filter B", in the scripts
+    that own them. Next sheet when he wants one: the weakest blocks (the plain Machine Casing,
+    the Capacitance Cage's top, the plain Geothermal Casing).
 
 ## After 0.1
 
 - EMI beside JEI and Jade.
-- CurseForge and Modrinth, a showcase clip of the generators.
+- A showcase video of the generators (his: "i will probably also have to make a yt video").

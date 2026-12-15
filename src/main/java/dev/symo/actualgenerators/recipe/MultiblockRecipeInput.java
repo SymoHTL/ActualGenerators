@@ -60,18 +60,93 @@ public record MultiblockRecipeInput(List<ItemStack> items, List<FluidStack> flui
     }
 
     /**
-     * How many times over the lot covers a recipe: the least, over every ingredient, of what is
-     * here divided by what one operation takes. Zero when anything is short. Two ingredients
-     * that both accept the same item count it twice; no recipe of ours asks that.
+     * How many times over the lot covers a recipe: the most operations whose charge the hatches
+     * can hand over whole. Zero when anything is short.
      */
     public int coverage(BlastSmeltingRecipe recipe) {
+        return coverage(recipe.ingredients(), recipe.fluidIngredients());
+    }
+
+    /**
+     * The same over any recipe's two lists: the blast furnaces', the Refinery's and the Reactor's.
+     *
+     * <p>Each ingredient alone gives a ceiling, what is here over what one operation takes. Two
+     * ingredients that accept the same item ({@code #c:dusts} and {@code #c:dusts/iron} in a
+     * pack's recipe) would each count it, and a lot sized by that ceiling was taken short and
+     * paid out whole. So the ceiling is checked by handing the charge out the way the hatches
+     * take it ({@link #handsOver}), and lowered until it can be.
+     */
+    public int coverage(List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluidIngredients) {
         int times = Integer.MAX_VALUE;
-        for (SizedIngredient ingredient : recipe.ingredients()) {
+        for (SizedIngredient ingredient : ingredients) {
             times = Math.min(times, count(ingredient) / Math.max(1, ingredient.count()));
         }
-        for (SizedFluidIngredient ingredient : recipe.fluidIngredients()) {
+        for (SizedFluidIngredient ingredient : fluidIngredients) {
             times = Math.min(times, amount(ingredient) / Math.max(1, ingredient.amount()));
         }
-        return times == Integer.MAX_VALUE ? 0 : times;
+        if (times == Integer.MAX_VALUE || times <= 0) {
+            return 0;
+        }
+        if (handsOver(ingredients, fluidIngredients, times)) {
+            return times;
+        }
+        // Handing over is monotone (a smaller lot takes a prefix of what a bigger one took), so
+        // the most that can be handed over is found by halving: a few walks, never one a lot.
+        int can = 0;
+        int cannot = times;
+        while (cannot - can > 1) {
+            int middle = (can + cannot) >>> 1;
+            if (handsOver(ingredients, fluidIngredients, middle)) {
+                can = middle;
+            } else {
+                cannot = middle;
+            }
+        }
+        return can;
+    }
+
+    /**
+     * Whether {@code times} operations can be taken out of this lot the way the hatches take a
+     * charge: ingredient by ingredient in the recipe's order, slot by slot (tank by tank), each
+     * out of what the ones before it left.
+     */
+    public boolean handsOver(List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluidIngredients, int times) {
+        long[] left = new long[items.size()];
+        for (int slot = 0; slot < left.length; slot++) {
+            left[slot] = items.get(slot).getCount();
+        }
+        for (SizedIngredient ingredient : ingredients) {
+            long need = (long) ingredient.count() * times;
+            for (int slot = 0; slot < left.length && need > 0; slot++) {
+                ItemStack stack = items.get(slot);
+                if (left[slot] > 0 && !stack.isEmpty() && ingredient.ingredient().test(stack)) {
+                    long taken = Math.min(need, left[slot]);
+                    left[slot] -= taken;
+                    need -= taken;
+                }
+            }
+            if (need > 0) {
+                return false;
+            }
+        }
+        long[] fluidLeft = new long[fluids.size()];
+        for (int tank = 0; tank < fluidLeft.length; tank++) {
+            fluidLeft[tank] = fluids.get(tank).getAmount();
+        }
+        for (SizedFluidIngredient ingredient : fluidIngredients) {
+            long need = (long) ingredient.amount() * times;
+            for (int tank = 0; tank < fluidLeft.length && need > 0; tank++) {
+                FluidStack stack = fluids.get(tank);
+                if (fluidLeft[tank] > 0 && !stack.isEmpty() && ingredient.ingredient().test(stack)) {
+                    long taken = Math.min(need, fluidLeft[tank]);
+                    fluidLeft[tank] -= taken;
+                    need -= taken;
+                }
+            }
+            if (need > 0) {
+                return false;
+            }
+        }
+        return true;
     }
 }

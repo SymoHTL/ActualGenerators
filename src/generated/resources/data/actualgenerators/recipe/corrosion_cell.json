@@ -9,13 +9,16 @@
       "item": "actualgenerators:machine_frame"
     },
     "G": {
-      "tag": "c:glass_blocks"
+      "tag": "c:ingots/gold"
+    },
+    "S": {
+      "tag": "c:dusts/salt"
     }
   },
   "pattern": [
-    " C ",
+    " G ",
     "CFC",
-    " G "
+    " S "
   ],
   "result": {
     "count": 1,

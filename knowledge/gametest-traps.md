@@ -21,6 +21,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (`makeMockServerPlayerInLevel` runs the whole join, and Jade's greeting payload kills it). It
     also overrides `openMenu` to set `containerMenu` without a packet, so a click that opens a
     window (the tool's picker, the pad's window) can be followed by `clickMenuButton` calls.
+    A click whose answer is a packet needs `LinkPortTests.withAConnection` around it, and a
+    refused break is one: `CommonHooks.fireBlockBreak` sends the block back to the client when
+    a listener cancels it. The claim tests of the hatch swap were green under their mutation
+    (the swap asked nothing, so nothing was refused) and red unmutated on that null
+    (2026-12-12): the unmutated run is the one that finds a rig like this.
   - This shipped a linking tool that could only ever UNLINK, past 124 green tests.
 - **Build the rig the way a player builds it.** A gametest that calls `setBlock` and the manager
   proves the arithmetic and nothing else; `aPlayerCanBuildAWorkingLinkWithNothingButTheItems`
@@ -42,3 +47,61 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   running beside it**: the array's balance row once set the altitude heights for the length of
   its reading and the seeding test, running at the same time, found its buffer refilled and
   failed one run in three. Read the number, never set it.
+- **A server that dies before its first test leaves with exit code 0.** Vanilla's `Main` logs
+  "Failed to start the minecraft server" and returns, so `./gradlew runGameTestServer` was
+  green, here and in CI, for a mod that could not load at all. Found 2026-12-08 by putting a
+  hard reference to a Jade class into the mod's constructor on a run without Jade: the crash
+  was in the log and Gradle said success. The task now fails unless its own `logs/latest.log`
+  says "All N required tests passed" with N above zero (`build.gradle`, `doLast`; the log is
+  deleted before the run so an old one cannot answer). Seen red with the same mutation.
+- **`-Pbare` is the run without JEI, Jade, GuideME and spark** (`build.gradle`; CI runs it as
+  its own step): the gametest server is a dedicated-server distribution, so this is our jar
+  alone loading, registering, reading its data and running every test. It is what "never a
+  hard dependency" is checked by.
+- **A test that was green on its first run has shown nothing yet.** Break the line it is named
+  for and watch it fail (`pad-breaking-and-drops.md`: nine mutations, and the one test that
+  stayed green had a rig in which the thing it guards could not happen).
+- **Water that cannot flow tests nothing.** A bucket emptied into a closed space stands still;
+  no neighbour changes and no block is ever asked whether it survives. A water rig needs a
+  source with ONE way out, through the block under test, and glass round the rest so no other
+  test's platform gets wet. Helper-relative y 1 is the floor layer: close the block below too.
+- **A network's name is cut at 24 characters** (`LinkNetworkManager.MAX_NAME_LENGTH`): a
+  test that names its network with a UUID and looks it up by name never finds it. Find by id.
+- **Other mods' blocks** need a player's placement, a profile cache, a connection and more
+  before a test can talk to them: `pack-compat-run.md`.
+- **`GameTestHelper.relativePos` is not the inverse of `absolutePos`.** It turns the rotation
+  by a further 180 degrees before it transforms, so on an unrotated test
+  `relativePos(absolutePos(p))` is `(-p.x, p.y, -p.z)`; `relativeVec` is no better. The
+  showroom's base put every pad on a machine's top through it and they all stood in the air
+  south-west of the room, out of reach, and nothing moved (2026-12-11, four runs to find). Keep
+  the room positions you built from, or take `abs.subtract(helper.absolutePos(BlockPos.ZERO))`.
+- **A chunk's heat pocket is shared with the test next door.** A batch's tests stand in a grid a
+  few blocks apart, so the chunk under one test's tap can be under its neighbour's tap too, and
+  both draw on the one pocket. `aFormedTapDrawsOnItsChunksPocketAndBringsUpBrine` asserted the
+  pocket went down by no more than its tap made; it was green through 144 runs and red in the
+  -Pbare run of 2026-12-11, whose test sat on the last column of a chunk. Exact sums over a
+  pocket go on a chunk no rig reaches (`ChunkPos(100_000, ...)`, the way
+  `aPocketIsDrawnDownAndRegrowsAtATrickle` does); a rig's own pocket is only ever asserted to have
+  gone down. The same holds for anything else kept per chunk or per position. HAZARD: no gate.
+- **Three helper calls that do less than their names say** (2026-12-12, three new tests red with
+  none of their code broken, so they had never been green):
+  - `GameTestHelper.destroyBlock` is `level.destroyBlock(pos, false, null)`: it drops NOTHING. A
+    test of what a block leaves behind when the world breaks it (an explosion, another mod's
+    block breaker) calls `helper.getLevel().destroyBlock(helper.absolutePos(pos), true)`.
+  - `helper.setBlock` with the block that already stands there keeps its block entity: vanilla
+    only removes one when the block changes. A rig that sets a hatch over the hatch it just placed
+    and fills it again holds twice what it filled (`everyBlockOfOursThatHoldsAFluidGivesItBack`
+    read 2000 mB as a dupe). Set air first.
+  - The templates' floor is at relative y 1 (the template's y 0 sits one above the structure
+    block), and the world under it is air. A rig whose bottom course replaces the floor has air
+    under it, and `LinkPortTests.rightClick` on that air places INTO it, one lower: the
+    controller put back under the plant's front wall missed its gap. Click the side of a
+    neighbour crouching, the way a player puts a block into a gap in a wall.
+  HAZARD: no gate; each showed as a red run with nothing broken, which is why a new test runs
+  once before its mutation run.
+- **The dev server config is the code's, and some of its operations are long.** An Enchantment
+  Combustor takes 1,000 ticks a Sharpness V book bare (112 fully fitted), so three burns one
+  after another in one test ran past a 1,200-tick timeout and were red at "the fitted burn
+  finishes" (2026-12-12, `SpeedSwapTests.aBurnFinishedBareAfterAFittedStartIsPaidEachShareAtItsRate`).
+  Rigs that are compared go side by side and start in the same tick; a timeout is sized from the
+  config's numbers, read in the rig (`baseTicksPerItem()`), never from a guess. HAZARD: no gate.

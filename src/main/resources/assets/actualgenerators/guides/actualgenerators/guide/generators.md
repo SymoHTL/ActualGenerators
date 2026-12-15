@@ -11,7 +11,6 @@ item_ids:
   - actualgenerators:spawner_siphon
   - actualgenerators:enchantment_combustor
   - actualgenerators:geothermal_tap
-  - actualgenerators:corium_bucket
   - actualgenerators:thermal_probe
   - actualgenerators:tesla_array
 ---
@@ -130,20 +129,20 @@ default, so the smallest tap, 5×5, makes 7,500 FE/t at full depth and a 15×15 
 buffer and the hatch rate grow with it, and so does the draw on the pocket.
 Depth is measured at the plate, so dig: a plate laid on bedrock earns the whole rating. Nothing
 is made before the plate and the cap stand. No upgrades and no tier; a warm-up ramp, like every
-generator paid by the world. Energy leaves through **Energy Hatches** and corium through
+generator paid by the world. Energy leaves through **Energy Hatches** and brine through
 **Fluid Hatches**, set anywhere in the cap.
 
 The window's eye and steppers preview the plate before the first casing; once it stands, the
 gauge shows the pocket, the lines the pocket, the plate with its depth, and the output.
 
-As it works it leaves **Corium** behind, a millibucket for every hundred thousand FE, in the
-tanks of its **Fluid Output Hatches**: a plain hatch holds eight buckets, a netherite one over
-a thousand, and more hatches hold more. A bucket used on the hatch takes a bucket's worth out,
-and so does a bucket, or any fluid container, clicked on the tank in the hatch's window; the
-hatch's faces are the door for a pad or a pipe. Nothing puts anything in, and full tanks stop
-collecting. Corium is the heat the [Annihilation Furnace](multiblocks.md) runs on.
-It behaves like lava in the world, burns like it, and never makes new source blocks, so what
-you pour is what you have.
+As it works it brings up **Thermal Brine**, a millibucket for every hundred thousand FE, into
+the tanks of its **Fluid Output Hatches**: a plain hatch holds eight buckets, a netherite one
+over a thousand, and more hatches hold more. A bucket used on the hatch takes a bucket's worth
+out, and so does a bucket, or any fluid container, clicked on the tank in the hatch's window;
+the hatch's faces are the door for a pad or a pipe. Nothing puts anything in, and full tanks
+stop collecting. A [Refinery](refinery-and-reactor.md) splits the brine into salt, Lithium
+Carbonate and Thermal Sludge, and a Chemical Reactor turns the sludge into **Corium**, four
+buckets of brine to one of Corium: the heat the [Annihilation Furnace](multiblocks.md) runs on.
 
 <RecipeFor id="actualgenerators:geothermal_tap" />
 <RecipeFor id="actualgenerators:geothermal_casing" />

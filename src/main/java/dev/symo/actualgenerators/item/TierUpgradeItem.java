@@ -1,13 +1,17 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
 import dev.symo.actualgenerators.logistics.PortFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -24,12 +28,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A tier of the block itself: iron, gold, diamond, netherite. One goes into a machine or a pad and
- * the block is a better block, Mekanism's installer by another name.
+ * A tier of the block itself: iron, gold, diamond, netherite, ultimate. One goes into a machine or
+ * a pad and the block is a better block, Mekanism's installer by another name.
  *
  * <p>In a machine it multiplies speed and batch at the same FE per operation, which is exactly
- * what a speed upgrade does not do. In a pad it multiplies what one send carries and lowers how
- * few ticks may pass between sends. The numbers are config, read through {@link MachineTier}.
+ * what a speed upgrade does not do. In a pad it is the rate per kind (items a second in the config,
+ * shown a tick like mB and FE). The numbers are config, read through {@link MachineTier}.
  *
  * <p>Crouch and use it on the block, the way the other upgrades go in: a higher tier swaps in and
  * hands the fitted one back, a lower or equal one is refused. Generators refuse every tier, since
@@ -57,17 +61,17 @@ public class TierUpgradeItem extends Item {
         return value == Math.rint(value) ? String.valueOf((long) value) : String.format(Locale.ROOT, "%.1f", value);
     }
 
-    /** Where a tier goes in a block: the handler and the slot in it. */
-    private record TierSlot(IItemHandler handler, int slot) {
+    /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */
+    private record TierSlot(IItemHandler handler, int slot, @Nullable PortFace pad) {
     }
 
     private static @Nullable TierSlot tierSlotAt(Level level, BlockPos pos, Direction clickedFace) {
         if (level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
-            return machine.acceptsTier() ? new TierSlot(machine.tierSlot(), 0) : null;
+            return machine.acceptsTier() ? new TierSlot(machine.tierSlot(), 0, null) : null;
         }
         if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
             PortFace face = port.faceFor(clickedFace);
-            return face == null ? null : new TierSlot(face.upgradeHandler(), PortFace.SLOT_TIER);
+            return face == null ? null : new TierSlot(face.upgradeHandler(), PortFace.SLOT_TIER, face);
         }
         return null;
     }
@@ -91,6 +95,11 @@ public class TierUpgradeItem extends Item {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        // A pad on a network is its players' alone, as its window is.
+        ServerPlayer serverPlayer = player instanceof ServerPlayer server ? server : null;
+        if (target.pad() != null && (serverPlayer == null || !LinkNetworkManager.admits(serverPlayer, target.pad().networkId()))) {
+            return InteractionResult.CONSUME;
+        }
 
         ItemStack held = context.getItemInHand();
         ItemStack fitted = target.handler().getStackInSlot(target.slot());
@@ -112,8 +121,10 @@ public class TierUpgradeItem extends Item {
             player.getInventory().placeItemBackInInventory(old);
         }
         level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
-        player.displayClientMessage(Component.translatable("item.actualgenerators.tier_upgrade.installed",
-                tier.displayName()), true);
+        Component installed = Component.translatable("item.actualgenerators.tier_upgrade.installed", tier.displayName());
+        // A labelled pad hands its new tier on to every pad wearing the label, as the window's slot does.
+        player.displayClientMessage(target.pad() == null || serverPlayer == null ? installed
+                : LinkNetworkManager.changedByHand(target.pad(), serverPlayer, installed), true);
         return InteractionResult.CONSUME;
     }
 
@@ -121,7 +132,10 @@ public class TierUpgradeItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip",
                 multiplier(tier.speedMultiplier()), tier.batchMultiplier(),
-                tier.linkAmountMultiplier(), tier.linkDelayTicks()).withStyle(ChatFormatting.GRAY));
+                // Per tick, as the pad window's rate line says it (Symo: "in mc everyone cares about /t").
+                PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0),
+                PadWindowText.compact(tier.linkRate(TransferKind.FLUID)),
+                PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

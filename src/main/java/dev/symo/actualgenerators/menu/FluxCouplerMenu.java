@@ -12,6 +12,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -36,7 +37,10 @@ import java.util.List;
  * silently destroys items for a component-backed handler, because what it hands out is a copy of
  * something immutable. So the container holds the live stacks, every change is written straight
  * back onto the item, and anything the coupler does to the component while the window is open is
- * read back in on the next tick.
+ * read back in before anything writes the container again: on every tick, every click and the
+ * close. The coupler's pass runs in the player's own tick, AFTER this menu's tick, so a click
+ * that arrives between the two found the view one pass old and wrote it back over the pass,
+ * and the FE the pass had handed to the gear was made twice.
  */
 public class FluxCouplerMenu extends AbstractContainerMenu {
     /** Flips the coupler on or off. Same id as the machine menus use, for one habit rather than two. */
@@ -187,7 +191,7 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
      * Picks up anything the coupler did to itself since the last tick.
      *
      * <p>It goes on working while its window is open, so the component can change under the
-     * container. Reloading first means a click never writes a stale view back over it.
+     * container. {@link #clicked} and {@link #removed} reload too: the pass comes after this.
      */
     @Override
     public void broadcastChanges() {
@@ -197,8 +201,16 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
 
     @Override
     public void removed(Player player) {
+        contents.refreshFromItem();
         super.removed(player);
         contents.writeToItem();
+    }
+
+    /** Every click (a shift-click comes through here too) starts from what is on the item now. */
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        contents.refreshFromItem();
+        super.clicked(slotId, button, clickType, player);
     }
 
     @Override

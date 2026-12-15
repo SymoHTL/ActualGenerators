@@ -11,6 +11,8 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 import java.util.concurrent.CompletableFuture;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModOres;
+import net.neoforged.neoforge.common.Tags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 
@@ -37,6 +39,8 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                 Blocks.END_ROD,
                 Blocks.OCHRE_FROGLIGHT, Blocks.VERDANT_FROGLIGHT, Blocks.PEARLESCENT_FROGLIGHT);
 
+        tag(ModTags.Blocks.HEATING_COILS).add(ModBlocks.COPPER_HEATING_COIL.get(), ModBlocks.CONSTANTAN_HEATING_COIL.get());
+
         tag(ModTags.Blocks.TESLA_CORE).add(
                 Blocks.COPPER_BLOCK, Blocks.EXPOSED_COPPER, Blocks.WEATHERED_COPPER, Blocks.OXIDIZED_COPPER,
                 Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_EXPOSED_COPPER, Blocks.WAXED_WEATHERED_COPPER,
@@ -59,6 +63,43 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
             if (!(holder.value() instanceof LiquidBlock)) {
                 tag(BlockTags.MINEABLE_WITH_PICKAXE).add((Block) holder.value());
             }
+        }
+        ores();
+    }
+
+    /**
+     * The ores under the common tags, so another mod's lead is lead and a pack's ore processing
+     * takes ours, and under the pickaxe each asks for. A block of nine asks for its ore's.
+     */
+    private void ores() {
+        for (ModOres.Metal metal : ModOres.METALS) {
+            Block ore = metal.ore().get();
+            Block deepslateOre = metal.deepslateOre().get();
+            tag(metal.oreBlocks()).add(ore, deepslateOre);
+            tag(Tags.Blocks.ORES).addTag(metal.oreBlocks());
+            tag(Tags.Blocks.ORES_IN_GROUND_STONE).add(ore);
+            tag(Tags.Blocks.ORES_IN_GROUND_DEEPSLATE).add(deepslateOre);
+            tag(Tags.Blocks.ORE_RATES_SINGULAR).add(ore, deepslateOre);
+            tag(metal.rawStorageBlocks()).add(metal.rawBlock().get());
+            tag(Tags.Blocks.STORAGE_BLOCKS).addTag(metal.rawStorageBlocks());
+            pick(metal.pick(), ore, deepslateOre, metal.rawBlock().get());
+            tag(metal.storageBlocks()).add(metal.block().get());
+            tag(Tags.Blocks.STORAGE_BLOCKS).addTag(metal.storageBlocks());
+            pick(metal.pick(), metal.block().get());
+        }
+        tag(ModOres.SALT_ORE_BLOCKS).add(ModOres.ROCK_SALT.get());
+        tag(Tags.Blocks.ORES).addTag(ModOres.SALT_ORE_BLOCKS);
+        tag(Tags.Blocks.ORES_IN_GROUND_STONE).add(ModOres.ROCK_SALT.get());
+        tag(Tags.Blocks.ORE_RATES_SINGULAR).add(ModOres.ROCK_SALT.get());
+        tag(ModOres.SALT_STORAGE_BLOCKS).add(ModOres.SALT_BLOCK.get());
+        tag(Tags.Blocks.STORAGE_BLOCKS).addTag(ModOres.SALT_STORAGE_BLOCKS);
+    }
+
+    private void pick(ModOres.Pick pick, Block... blocks) {
+        if (pick == ModOres.Pick.STONE) {
+            tag(BlockTags.NEEDS_STONE_TOOL).add(blocks);
+        } else if (pick == ModOres.Pick.IRON) {
+            tag(BlockTags.NEEDS_IRON_TOOL).add(blocks);
         }
     }
 }

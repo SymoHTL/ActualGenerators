@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
@@ -18,9 +19,11 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -40,12 +43,21 @@ import java.util.WeakHashMap;
  * <p>It is a buffer and nothing else: no recipe, no speed, no work. Energy upgrades only, same as
  * every other block that stores rather than converts. It keeps a copy of its network's name and
  * colour for its window and for the overlay, the way a pad does.
+ *
+ * <p>And it holds the network's reach (Symo, 2026-12-12): range upgrades, each doubling how far
+ * the pads reach from their centre, a full slot the whole home dimension, and the Unbound Link
+ * Card, every dimension ({@link LinkReach}). The injector itself needs no reach: it pays from
+ * wherever it stands, and it does not pull on the centre.
  */
 public class EnergyInjectorBlockEntity extends MachineBlockEntity implements MenuProvider {
     private static final String KEY_NETWORK = "Network";
     private static final String KEY_NETWORK_NAME = "NetworkName";
     private static final String KEY_NETWORK_COLOUR = "NetworkColour";
     private static final String KEY_PLACER = "Placer";
+    private static final String KEY_LINK_UPGRADES = "LinkUpgrades";
+
+    public static final int SLOT_RANGE = 0;
+    public static final int SLOT_CARD = 1;
 
     /** Client side only: every loaded injector, for the overlay a held linking tool draws. */
     private static final Set<EnergyInjectorBlockEntity> CLIENT_INJECTORS =
@@ -56,12 +68,30 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     private String networkName = "";
     private int networkColour;
 
+    /** The range upgrades and the card, which make the reach of the network this injector is on. */
+    private final ItemStackHandler linkUpgrades = new ItemStackHandler(2) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return slot == SLOT_RANGE ? stack.is(ModItems.LINK_RANGE_UPGRADE.get()) : mayTakeCard(stack);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return slot == SLOT_RANGE ? LinkReach.maxUpgrades() : 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            refitted();
+        }
+    };
+
     public EnergyInjectorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ENERGY_INJECTOR.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_CAPACITY, 200_000L),
-                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_TRANSFER, 5_000),
+                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_CAPACITY, 32_000_000L),
+                () -> ServerConfig.valueOr(ServerConfig.LINK_INJECTOR_TRANSFER, Integer.MAX_VALUE),
                 defaultSides());
     }
 
@@ -88,6 +118,44 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     public boolean acceptsUpgrade(UpgradeType type) {
         return type == UpgradeType.ENERGY;
+    }
+
+    // ------------------------------------------------------------------ reach
+
+    public ItemStackHandler linkUpgrades() {
+        return linkUpgrades;
+    }
+
+    /** What this injector's own slots give its network; the network takes the best of its injectors. */
+    public LinkReach fitting() {
+        return new LinkReach(linkUpgrades.getStackInSlot(SLOT_RANGE).getCount(),
+                !linkUpgrades.getStackInSlot(SLOT_CARD).isEmpty());
+    }
+
+    /**
+     * The card, refused outright when another injector on the network already holds one, rather
+     * than taken and doing nothing.
+     */
+    private boolean mayTakeCard(ItemStack stack) {
+        return stack.is(ModItems.UNBOUND_LINK_CARD.get())
+                && (!(level instanceof ServerLevel serverLevel) || networkId == null
+                || !LinkNetworkManager.get(serverLevel.getServer()).hasOtherCard(networkId, globalPos()));
+    }
+
+    private void refitted() {
+        sync();
+        if (level instanceof ServerLevel serverLevel) {
+            LinkNetworkManager.get(serverLevel.getServer()).refitted(this);
+        }
+    }
+
+    /** Broken: the energy upgrades, the range upgrades and the card all come out. */
+    @Override
+    public void dropContents(Level level, BlockPos pos) {
+        super.dropContents(level, pos);
+        for (int slot = 0; slot < linkUpgrades.getSlots(); slot++) {
+            spill(level, pos, linkUpgrades.getStackInSlot(slot));
+        }
     }
 
     @Override
@@ -218,6 +286,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         if (placer != null) {
             tag.putUUID(KEY_PLACER, placer);
         }
+        tag.put(KEY_LINK_UPGRADES, linkUpgrades.serializeNBT(registries));
     }
 
     @Override
@@ -227,5 +296,8 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         networkName = tag.getString(KEY_NETWORK_NAME);
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
+        if (tag.contains(KEY_LINK_UPGRADES)) {
+            linkUpgrades.deserializeNBT(registries, tag.getCompound(KEY_LINK_UPGRADES));
+        }
     }
 }

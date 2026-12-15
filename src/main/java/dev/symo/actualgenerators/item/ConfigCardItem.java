@@ -24,7 +24,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -41,7 +44,9 @@ import java.util.Set;
  * placed. A pad's ({@link PadSnapshot}) is everything the pad is: links, kinds, filters, upgrades,
  * label and network. Used on a pad, the card asks ({@link dev.symo.actualgenerators.client.PadApplyScreen})
  * whether it means this pad or this pad and every neighbour with a pad on the same face, neighbour
- * to neighbour and never diagonally; {@link #applyPad} is the answer.
+ * to neighbour and never diagonally; {@link #applyPad} is the answer. A card holding a pad in the
+ * OFF hand while a pad is placed is applied to the new pad at once ({@link #applyOnPlacing}, Symo's
+ * pick 6), filters and upgrades out of the inventory as with every apply.
  */
 public class ConfigCardItem extends Item {
     /** How many port blocks one paste may walk out to: a wall of pads, not a whole base. */
@@ -138,11 +143,14 @@ public class ConfigCardItem extends Item {
      * The card's question answered, on the server: the pad on {@code face} of the block at
      * {@code pos}, and with {@code flood} every port block reachable from it face to face that has
      * a pad on the same side. A block with no pad on that side ends the walk there, a pad on a
-     * network the player may not use is skipped and counted, and the card has to be in a hand.
+     * network the player may not use or where the player may not right-click is skipped and
+     * counted, and the card has to be in a hand.
      */
     public static void applyPad(ServerPlayer player, BlockPos pos, Direction face, boolean flood) {
+        InteractionHand hand = InteractionHand.MAIN_HAND;
         PadSnapshot snapshot = player.getMainHandItem().get(ModDataComponents.PAD_CONFIG.get());
         if (snapshot == null) {
+            hand = InteractionHand.OFF_HAND;
             snapshot = player.getOffhandItem().get(ModDataComponents.PAD_CONFIG.get());
         }
         if (snapshot == null || !player.canInteractWithBlock(pos, 4.0)) {
@@ -166,8 +174,12 @@ public class ConfigCardItem extends Item {
             if (pad == null) {
                 continue;
             }
-            if (pad.networkId() == null || manager.canAccess(pad.networkId(), player)) {
+            if (mayTouch(player, hand, at, face)
+                    && (pad.networkId() == null || manager.canAccess(pad.networkId(), player))) {
                 applied = applied.plus(snapshot.applyTo(pad, player, true));
+                if (applied.locked()) {
+                    break;
+                }
             } else {
                 refused++;
             }
@@ -181,6 +193,42 @@ public class ConfigCardItem extends Item {
                 }
             }
         }
+        player.displayClientMessage(pasted(applied, refused), true);
+    }
+
+    /**
+     * Whether the player may use the pad at {@code at} the way a right-click on it would: spawn
+     * protection and the world border ({@code mayInteract}), and whatever a claim mod answers to
+     * a right-click there (FTB Chunks and Open Parties and Claims both cancel
+     * {@code RightClickBlock}). Asked of every pad, the clicked one too: the flood reaches pads
+     * the player never clicked, and the payload names a position its client chose.
+     */
+    private static boolean mayTouch(ServerPlayer player, InteractionHand hand, BlockPos at, Direction face) {
+        if (!player.mayInteract(player.level(), at)) {
+            return false;
+        }
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(at), face, at, false);
+        return !CommonHooks.onRightClickBlock(player, hand, at, hit).isCanceled();
+    }
+
+    /**
+     * A pad was just placed by {@code player}: a card holding a pad in their off hand is applied to
+     * it, network included, and the action bar says so as a paste does. A card off a network
+     * they may not use puts nothing on it ({@link PadSnapshot#mayBeUsedBy}).
+     */
+    public static void applyOnPlacing(ServerPlayer player, PortFace face) {
+        ItemStack card = player.getOffhandItem();
+        PadSnapshot snapshot = card.getItem() instanceof ConfigCardItem ? card.get(ModDataComponents.PAD_CONFIG.get()) : null;
+        if (snapshot == null) {
+            return;
+        }
+        player.displayClientMessage(pasted(snapshot.applyTo(face, player, true), 0), true);
+    }
+
+    private static MutableComponent pasted(PadSnapshot.Applied applied, int refused) {
+        if (applied.locked()) {
+            return Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED);
+        }
         MutableComponent message = Component.translatable("item.actualgenerators.config_card.pad.pasted", applied.pads());
         if (applied.lacksAnything()) {
             message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.missing",
@@ -189,7 +237,7 @@ public class ConfigCardItem extends Item {
         if (refused > 0) {
             message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.refused", refused));
         }
-        player.displayClientMessage(message, true);
+        return message;
     }
 
     @Override

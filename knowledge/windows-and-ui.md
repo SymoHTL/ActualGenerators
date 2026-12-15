@@ -37,6 +37,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   always counts), three for one followed by a percent sign. A tank plus a gauge leaves about
   fifteen characters, which is why the strings are as short as they are -- shorten the string,
   never widen the box.
+- **The pad window fits its text before it draws it** (2026-12-11, after "some text gets
+  rendered outside" on the new pad window). Every line is a `PadWindowText.Line`: its box out of
+  `LinkPortMenu.chrome(kind)`, its tone, and its forms from longest to shortest; `fit` takes the
+  first form that fits and then cuts a name with "...". The screen draws only through
+  `Chrome.drawLine`, never a `drawString` (`checkPadWindowTextIsFitted` in the build, red once
+  with one `drawString` put back). `PadWindowTests.everyLineOfThePadWindowFits` measures every
+  line the window can draw, built by the same methods the screen calls, in every shipped
+  language: numbers swept over every m·10^e, the one under it and four-digit mantissas at the
+  rounding edges (round values alone let a "123.4k" through), names of '@' and full-width
+  glyphs at their longest, and the real window on every tab with every line inside a box of its
+  chrome. One failure is reported per box, so a run names every box that overflows. Red once
+  (2026-12-11) with three breakages at once: one decimal up to 999 in the short number, the Delay
+  caption two letters short, and the label shown without its cut. Numbers are per tick, no "="
+  and no per-second figure (Symo: "in mc everyone cares about /t"); `compact` gives "158k",
+  `buckets` "1.25B", G for billions.
 - **A button id belongs to ONE window in the chain** (`MultiblockControllerMenu.
   SUBCLASS_BUTTON_START` 600; the guard is `everyMenuButtonHasItsOwnId`, which reflects over every
   `BUTTON_*` in every menu class the mod ships -- `MenuClasses` walks the package the way
@@ -49,6 +64,20 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   clash). A concrete window numbers its own buttons from `SUBCLASS_BUTTON_START`; the chassis
   buttons in `MachineMenu` may be reused deliberately (the coupler's on/off IS the mode button)
   and nothing else may be. Two hours went into the packet layer before the constants were read.
+- **A list's buttons have their ids to themselves** (`NetworkPickerMenu.LIST_ROOM`, 65,536 a
+  list). A row's button is `BASE + row`, and the walker above sees only the bases, never how far a
+  range runs. The picker's bases were 1, 82, 128, 192 and 256, a few dozen apart, over lists the
+  world grows: once a player could use 65 networks the eye on row 64 was the DELETE of row 0, the
+  pick on row 63 painted the first colour, and past 46 members the hand-over to the first was the
+  removal of the 47th. No player saw it; the compat run did (2026-12-12): its four hundred tests
+  leave that many networks behind, and the overview test's eye, past row 64 in that order, came
+  back "the eye is a button" false. Each list now starts at a multiple of `LIST_ROOM` and its
+  dispatch reads only rows under it (`NetworkPickerMenu.row`); a button id is a var-int on the
+  wire (`ServerboundContainerButtonClickPacket`), so the wide ids cost nothing. Gate
+  `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (300 networks, 50
+  members, the rows past every old edge; red with the old bases on the eye deleting row 36).
+  Ranges over a fixed set (the pad window's enums and channels, the filter's 64 entries, the
+  chassis' sides) sit a fixed width apart and nothing measures that width.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
   `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LinkPortScreen`): JEI knows
   only the rectangle it can read off `AbstractContainerScreen`, and lays its item list from
@@ -85,7 +114,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     captions included, not just buttons. The priority readout that overlapped the tab button was
     a `drawString` the test could not see.
   - A window must fit 1080p at auto GUI scale, which is scale 4 = 270 logical pixels tall: keep
-    HEIGHT ≤ ~240. The pad window is 236: palette, one channel band, three kind tabs, one row of
+    HEIGHT ≤ ~240. The pad window is 240 (no "Inventory" caption): palette, one channel band, four kind tabs, one row of
     switches and a 2×2 of numbers, and that is all that fits.
   - Every slot says what it is: upgrade and filter slots draw a faded hint sprite, never a bare
     square the player has to guess at.

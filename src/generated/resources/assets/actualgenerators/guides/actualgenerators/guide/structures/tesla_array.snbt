@@ -129,8 +129,8 @@
     palette: [
         "actualgenerators:polymer_decking{formed:true}",
         "actualgenerators:tesla_coil{formed:true}",
-        "minecraft:copper_block",
         "actualgenerators:capacitance_cage{formed:true}",
+        "minecraft:copper_block",
         "actualgenerators:tesla_array{facing:north,formed:true}",
         "actualgenerators:energy_output_hatch{facing:north,formed:true}",
         "actualgenerators:fluid_input_hatch{facing:north,formed:true}"

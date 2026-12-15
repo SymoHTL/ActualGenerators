@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_amethyst": {
+    "has_circuit_board": {
       "conditions": {
         "items": [
           {
-            "items": "#c:gems/amethyst"
+            "items": "actualgenerators:circuit_board"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_amethyst"
+      "has_circuit_board"
     ]
   ],
   "rewards": {

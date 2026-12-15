@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -37,16 +38,22 @@ import net.minecraft.world.level.block.state.BlockState;
  * on: it takes energy upgrades only, which is exactly what a battery wants anyway.
  */
 public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProvider {
-    /** A second of game time; the leak and the rate readout are both per-second figures. */
+    /** A second of game time: the bank leaks once a second, and its window shows the leak per tick. */
     private static final int SECOND = 20;
 
     /** The charge as it was last looked at, so the bank can tell movement from its own leak. */
+    @NotSaved("-1 on a load starts the idle clock again: a bank counts idle time while loaded, and an unloaded one does not leak")
     private long seenEnergy = -1;
+    @NotSaved("the idle clock, started again by a load")
     private long idleSinceTick;
+    @NotSaved("the idle clock, started again by a load")
     private long nextLeakTick;
 
+    @NotSaved("the window's rate: the first sample after a load starts it again")
     private int netRate;
+    @NotSaved("the window's rate: a gap over ten seconds starts it again")
     private long lastSampleTick;
+    @NotSaved("the window's rate: a gap over ten seconds starts it again")
     private long lastSampleEnergy;
 
     public SurgeBankBlockEntity(BlockPos pos, BlockState state) {
@@ -105,6 +112,16 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         return false;
     }
 
+    /**
+     * No: the work above IS the idle interval's (a share-out, a rate averaged over the gap, the
+     * leak). A full bank with power running through it loses its fullness every tick, and woken
+     * on that it would share out and sample every tick instead of once an interval.
+     */
+    @Override
+    protected boolean stopsOnAFullBuffer() {
+        return false;
+    }
+
     // ------------------------------------------------------------------ sharing with neighbours
 
     private void balanceWithNeighbours(ServerLevel level, BlockPos pos, BlockState state) {
@@ -160,6 +177,15 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
             return 0;
         }
         return Math.max(1, stored / 1000L * permille + stored % 1000L * permille / 1000L);
+    }
+
+    /**
+     * The leak as the window shows it: FE a tick, rounded up so a bank that leaks at all never
+     * reads 0. The bank loses it in one lump a second ({@link #leakPerSecond}); the window
+     * speaks per tick like every other figure in the mod.
+     */
+    public long leakPerTick() {
+        return (leakPerSecond() + SECOND - 1) / SECOND;
     }
 
     /** Whether it is actually bleeding right now, rather than merely capable of it. */

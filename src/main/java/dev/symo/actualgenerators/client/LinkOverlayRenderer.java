@@ -43,8 +43,9 @@ import java.util.function.DoubleFunction;
 
 /**
  * What a held linking tool shows: a box round every pad and injector in view with the name of its
- * network and the pad's label; the centre of each network and a line from it to each pad; and, for
- * every distinct range among the pads, the sphere a pad has to stand inside, drawn as a globe.
+ * network and the pad's label; the centre of each network and a line from it to each pad; and the
+ * network's reach, the sphere a pad has to stand inside, drawn as a globe (none for a network that
+ * reaches its whole dimension or every one).
  * Each of the three is a switch in the client config, flipped by crouching with the tool
  * ({@link LinkOverlayOptionsScreen}), and a fourth says whether pads, centres and lines show
  * through walls. The globe never does: a sphere drawn over everything from the inside is a
@@ -120,7 +121,10 @@ public final class LinkOverlayRenderer {
         final Vec3 center;
         final boolean centerIsHere;
         final List<Vec3> pads = new ArrayList<>();
-        /** Every distinct reach among the pads seen: the radius of the sphere each has to stand inside. */
+        /**
+         * The network's reach as its pads report it: one radius, two only for the moment a refit is
+         * still reaching the client's copies of the pads.
+         */
         final Set<Integer> ranges = new TreeSet<>();
 
         Seen(PortFace face, Level level) {
@@ -240,7 +244,7 @@ public final class LinkOverlayRenderer {
                 }
                 Seen seen = networks.computeIfAbsent(id, key -> new Seen(face, level));
                 seen.pads.add(at);
-                if (!face.isUnbound()) {
+                if (!face.reach().wholeDimension()) {
                     seen.ranges.add(face.range());
                 }
                 if (showPads) {

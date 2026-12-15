@@ -185,6 +185,12 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
     }
 
+    /** A controller that takes upgrades shows them in the preview's row, so only once its structure stands. */
+    @Override
+    protected boolean upgradeSlotsShown() {
+        return formed();
+    }
+
     public boolean formed() {
         return machine.isFormed();
     }

@@ -5,13 +5,16 @@
     "A": {
       "tag": "c:gems/amethyst"
     },
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
     "I": {
       "tag": "c:ingots/iron"
     }
   },
   "pattern": [
     "I I",
-    " I ",
+    " B ",
     " A "
   ],
   "result": {

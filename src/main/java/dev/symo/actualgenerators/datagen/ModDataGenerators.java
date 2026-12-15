@@ -8,6 +8,8 @@ import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import dev.symo.actualgenerators.worldgen.ModOreGeneration;
+import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 
@@ -44,6 +46,9 @@ public final class ModDataGenerators {
         generator.addProvider(event.includeServer(), new ModFluidTagsProvider(output, registries, existingFileHelper));
         generator.addProvider(event.includeServer(), new ModRecipeProvider(output, registries));
         generator.addProvider(event.includeServer(), new ModGameTestStructureProvider(output));
+        // The ores' veins and the biome modifier each is added by: worldgen is data.
+        generator.addProvider(event.includeServer(), new DatapackBuiltinEntriesProvider(
+                output, registries, ModOreGeneration.BUILDER, Set.of(ActualGenerators.MODID)));
         generator.addProvider(event.includeServer(), new LootTableProvider(
                 output,
                 Set.of(),

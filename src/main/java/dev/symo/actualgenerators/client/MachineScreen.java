@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -476,7 +477,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     /** Grouped digits, because six-figure FE numbers are unreadable without them. */
     protected static String formatNumber(long value) {
-        return String.format(java.util.Locale.ROOT, "%,d", value);
+        return Numbers.grouped(value);
     }
 
     protected static String formatMultiplier(double value) {
@@ -490,7 +491,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     private void renderSlotFrames(GuiGraphics graphics) {
         for (Slot slot : menu.slots) {
-            if (!(slot instanceof SlotItemHandler)) {
+            if (!(slot instanceof SlotItemHandler) || !slot.isActive()) {
                 continue;
             }
             graphics.blit(texture(), leftPos + slot.x - 1, topPos + slot.y - 1,
@@ -614,7 +615,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     /** The upgrade slot under the cursor, if any — empty or not. */
     private MachineMenu.@org.jetbrains.annotations.Nullable UpgradeSlot hoveredUpgradeSlot(int mouseX, int mouseY) {
         for (Slot slot : menu.slots) {
-            if (slot instanceof MachineMenu.UpgradeSlot upgradeSlot
+            if (slot instanceof MachineMenu.UpgradeSlot upgradeSlot && slot.isActive()
                     && isOver(mouseX, mouseY, leftPos + slot.x, topPos + slot.y, GHOST_SIZE, GHOST_SIZE)) {
                 return upgradeSlot;
             }

@@ -33,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
@@ -103,6 +104,15 @@ public final class TeslaStormRenderer {
     private static final float RAIN_B = 0.84F;
 
     private TeslaStormRenderer() {
+    }
+
+    /**
+     * Leaving a world: the slabs' GPU buffers go now. Nothing renders on the title screen, so
+     * left to {@link #forgetSlabs} they lived until the next world's first frame.
+     */
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        forgetSlabs(null);
     }
 
     @SubscribeEvent

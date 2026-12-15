@@ -36,7 +36,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   the way a hopper feeds a chest from above and draws from below; every grade converts to the
   other direction shapelessly
   (`hatch/<id>_from_<direction>`), and the crafting ladder (`tier`, four of the metal round
-  the rung below) runs for both. Old worlds lose their hatches (pre-release, Symo's call).
+  the rung below) runs for both. A hatch made out of a hatch by either keeps everything the
+  one that went in carried, its fluid above all (`recipe/HatchRecipe`, 2026-12-12; gate
+  `CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries`). Old worlds lose their hatches (pre-release, Symo's call).
   Gametests: `AutoIoTests`.
   **A hatch is a machine face and is set up in the machine's own side panel** (`HatchBlock.
   FACING` set on placement like a machine's, `HatchBlockEntity.sides` a `SideConfig`, every face
@@ -69,8 +71,28 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   ticks. The movers are static in
   `machine/Movers` (items as the chassis always did them, energy one capped call per tick
   covered, fluids whole through `FluidUtil.tryFluidTransfer`); the energy budget is
-  `hatchEnergyRate(push)`, the chassis rate. Jade shows the face you look at
-  (`HatchStatusProvider`). **A held hatch swaps into a wall on a CROUCH-click** (`HatchBlockItem.onItemUseFirst`
+  `hatchEnergyRate(push)`, the chassis rate. **An item input hatch's own pull takes only what
+  its controller uses** (2026-12-12, `machine/multiblock/HatchIntake`, asked through
+  `MultiblockControllerBlockEntity.hatchIntake`, built by each controller's `buildIntake` and
+  kept until the recipes reload or the heat changes): one recipe a pass, the one whose
+  ingredients the store offers most kinds of, topped up to the largest whole multiple of it
+  that the store hands over and the hatch has room for; one empty slot kept for every
+  ingredient nobody has brought yet (and for the Crude Blast Furnace's coal while the hatch
+  holds none, coal going into one slot at most); the Annihilation Furnace's hatches take what
+  it burns into every slot. Before, beside one chest of dust and blend the hatch filled every
+  slot with whichever came first and the lot never started. Pipes, pads and hands still put
+  anything in. Gates `HatchIntakeTests` (a test a controller, the walker
+  `everyControllerWithAnItemInputHatchHasAnIntakeTest`); the picks in
+  `design/hatch-directions-and-windows.md`. Jade shows the face you look at
+  (`HatchStatusProvider`). **A hatch's tank leaves with it** (2026-12-12): mined, swapped or
+  taken down by a Resize, its item carries the fluid in `ModDataComponents.FLUIDS`
+  (`collectImplicitComponents`; the loot table copies it), the tooltip says what it holds, and
+  placing it fills the tank again (`everyBlockOfOursThatHoldsAFluidGivesItBack`). Before, every
+  one of the three gave a full hatch back empty. **A swap is a break and a place by the player**:
+  `CommonHooks.fireBlockBreak` first (a refusal leaves the wall as it was), then
+  `EventHooks.onBlockPlace` (a refusal lets the old hatch off as a pickaxe takes it and keeps the
+  held one), so a claim hears both (`HatchTierTests.aHatchSwapTheClaimRefuses...`).
+  **A held hatch swaps into a wall on a CROUCH-click** (`HatchBlockItem.onItemUseFirst`
   on a casing or a hatch of another kind, Symo 2026-09-08: a plain click places it against the
   casing like any other block, and taking the clicked block's place is the other way round: the old block comes back to the player; Symo: "when i
   have a hatch in my hand there should be a green outline where i could place it, even if there
