@@ -1,0 +1,16 @@
+{
+  "values": [
+    "actualgenerators:nickel_ore",
+    "actualgenerators:deepslate_nickel_ore",
+    "actualgenerators:raw_nickel_block",
+    "actualgenerators:nickel_block",
+    "actualgenerators:silver_ore",
+    "actualgenerators:deepslate_silver_ore",
+    "actualgenerators:raw_silver_block",
+    "actualgenerators:silver_block",
+    "actualgenerators:wolframite_ore",
+    "actualgenerators:deepslate_wolframite_ore",
+    "actualgenerators:raw_wolframite_block",
+    "actualgenerators:tungsten_block"
+  ]
+}

@@ -6,6 +6,8 @@ navigation:
 item_ids:
   - actualgenerators:linking_tool
   - actualgenerators:energy_injector
+  - actualgenerators:link_range_upgrade
+  - actualgenerators:unbound_link_card
 ---
 
 # Networks, the injector and the tool
@@ -19,11 +21,15 @@ pad or injector and the **network picker** opens: type a name and press Create, 
 from the list. Use it on a linked one and the block's own window opens; its network line picks
 (left click) or leaves (right click).
 
+The tool remembers the last network it put a block on. The picker lists that one first, framed in
+white, and **Enter** puts the block on it, so linking a row of pads is a click and Enter each. Type
+a name first and Enter makes that network instead.
+
 Hold the tool and every pad and injector in view is drawn through walls, in its network's colour,
 with the network's name; each network's centre is drawn too, with a line from it to each pad. Round
-the centre, for every reach the network's pads have, a globe of lines marks the sphere a pad has to
-stand inside, with the reach written at the top; the world hides it, so inside a base it stays out
-of the way. **Crouch and use** the tool to choose what it draws: pads, centres and lines, the reach,
+the centre a globe of lines marks the sphere a pad has to stand inside, with the reach written at
+the top; the world hides it, so inside a base it stays out of the way. A network that reaches its
+whole dimension has no globe. **Crouch and use** the tool to choose what it draws: pads, centres and lines, the reach,
 and whether the first two show through walls.
 
 ## A network is a named, coloured thing you make
@@ -58,12 +64,30 @@ one click makes it yours, and private.
 ## Reach is measured from the centre
 
 A network's centre is the mean position of its pads in its home dimension, the one with the most
-pads, moved every time a pad joins or leaves. A pad takes part while it is within its own range of
-that centre, so a network grows from the middle out rather than from whichever pad was placed
-first. Range is upgraded per pad; see [pad upgrades](pad-upgrades.md). A pad in another dimension
-than the centre needs the top range tier.
+pads, moved every time a pad joins or leaves. Every pad of the network reaches as far from that
+centre as the network does, so a network grows from the middle out rather than from whichever pad
+was placed first. The injectors do not count: one pays from anywhere while its chunk is loaded.
+
+A network reaches 16 blocks until its reach is fitted in an **Energy Injector** on it: put Range
+Upgrades and the card in the injector's window, or crouch and use them on the injector. With more
+than one injector on the network, the best one counts. Break an injector and it drops what it held,
+and the network loses that reach.
 
 The pad window's network line turns red with "out of reach" when a pad is too far.
+
+### Range Upgrade
+
+<RecipeFor id="actualgenerators:link_range_upgrade" />
+
+Each one doubles the reach: 32 blocks with one, 256 with four, 16,384 with ten. A full slot, 21 of
+them, reaches every pad in the network's home dimension, however far.
+
+### Unbound Link Card
+
+<RecipeFor id="actualgenerators:unbound_link_card" />
+
+Every dimension, at any distance: the only way a pad in the Nether joins a network centred in the
+Overworld. A network takes one card; every other injector on it refuses a second.
 
 ## The Energy Injector
 
@@ -75,6 +99,8 @@ Wireless costs FE, and the injector is what pays. Link it onto a network with th
 same two clicks as a pad. Every send is paid for out of the injectors on the network: a price per
 item, per bucket, and a cut in permille of any FE moved. Every budget is clamped to what the network
 can afford before anything moves, so a network with no injector, or with flat ones, moves nothing.
+
+It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 
 The injector is the one block in the mod that **auto-pulls energy by default**. The network that
 would carry FE to an injector is the network the injector has to pay for first, so a buffer that

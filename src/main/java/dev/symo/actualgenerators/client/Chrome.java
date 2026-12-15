@@ -14,6 +14,10 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -122,9 +126,63 @@ final class Chrome {
         graphics.drawString(font, text, left + box.x(), top + box.y(), colour, false);
     }
 
+    /**
+     * A line of the pad window, in the form that fits its box, at its alignment, in its tone.
+     * The form is picked by the font that draws it; should a language the test never measured
+     * still overflow, the run is cut at the box rather than drawn past it. Returns where the run
+     * starts on screen, for the picture a line with a lead draws before its text.
+     */
+    static int drawLine(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line) {
+        Component text = line.fit(font::width);
+        int width = font.width(text);
+        FormattedCharSequence run;
+        if (width > line.room()) {
+            run = Language.getInstance().getVisualOrder(FormattedText.composite(
+                    font.substrByWidth(text, line.room() - font.width(PadWindowText.CUT)),
+                    FormattedText.of(PadWindowText.CUT)));
+            width = line.room();
+        } else {
+            run = text.getVisualOrderText();
+        }
+        int x = left + line.x(width);
+        graphics.drawString(font, run, x + line.lead(), top + line.box().y(), line.tone().colour, line.tone().shadow);
+        return x;
+    }
+
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {
         return mouseX >= left + box.x() && mouseX < left + box.x() + box.width()
                 && mouseY >= top + box.y() && mouseY < top + box.y() + box.height();
+    }
+
+    /** The Reset tab's picture, on the pad window and the filter window: an arrow coming round on itself. */
+    static final String[] RESET_GLYPH = {
+            "..###.#",
+            ".#...##",
+            "#...###",
+            "#......",
+            "#.....#",
+            ".#...#.",
+            "..###.."};
+    /** How long a Reset tab stays armed for its second click. */
+    static final long RESET_ARMED_MILLIS = 3000;
+
+    /**
+     * One tab of a window's bay: a small panel hanging off the window's right edge with a 7x7
+     * glyph in the middle, lit when {@code fill} is not zero.
+     */
+    static void bayTab(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, String[] glyph, int fill,
+                       boolean hovered) {
+        int x = left + tab.x() - 4;
+        int y = top + tab.y();
+        panel(graphics, x, y, tab.width() + 4, tab.height());
+        if (fill != 0) {
+            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, fill);
+        }
+        glyph(graphics, glyph, left + tab.x() + (tab.width() - 7) / 2, y + (tab.height() - 7) / 2,
+                fill != 0 ? inkFor(fill) : INK_DARK);
+        if (hovered) {
+            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, HOVER);
+        }
     }
 
     /** A picture drawn from rows of '#', one pixel per character. */
@@ -153,8 +211,9 @@ final class Chrome {
         return 0xFF000000 | DyeColor.byId(channel).getTextureDiffuseColor();
     }
 
+    /** A channel's dye, in the pad window's own words, so every language we ship names all sixteen. */
     static Component channelName(int channel) {
-        return Component.translatable("color.minecraft." + DyeColor.byId(channel).getName());
+        return PadWindowText.colourName(channel);
     }
 
     /** A network's colour as the manager hands it down (RGB), made opaque for drawing. */
@@ -268,6 +327,16 @@ final class Chrome {
     }
 
     /** What an entry stands for, in a few words: the thing's name, or the group it stands for. */
+    /**
+     * The part of a text that fits the width, the rest cut off. Never {@code font.split(...).get(0)}:
+     * an empty text splits into no lines at all and that throws in the middle of a frame (a filter
+     * entry whose item has an empty name). Gate {@code checkNoFirstLineOfASplit} in {@code ./gradlew build}.
+     */
+    static FormattedCharSequence firstLine(Font font, FormattedText text, int width) {
+        java.util.List<FormattedCharSequence> lines = font.split(text, Math.max(1, width));
+        return lines.isEmpty() ? FormattedCharSequence.EMPTY : lines.get(0);
+    }
+
     static Component entryLabel(FilterContents.Entry entry) {
         return switch (entry.kind()) {
             case EXACT -> entry.matchComponents()

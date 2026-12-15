@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.registry.ModCreativeTabs;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -22,6 +23,8 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.fml.ModList;
+import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
 import org.slf4j.Logger;
 
 @Mod(ActualGenerators.MODID)
@@ -31,6 +34,8 @@ public class ActualGenerators {
 
     // FML injects the mod event bus and the mod container based on the parameter types.
     public ActualGenerators(IEventBus modEventBus, ModContainer modContainer) {
+        // The ores add themselves to the block and item registers below, so they load first.
+        ModOres.init();
         ModFluids.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
@@ -46,6 +51,10 @@ public class ActualGenerators {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(ModBlockEntities::registerCapabilities);
         modEventBus.addListener(ModItems::registerCapabilities);
+        // A pattern provider pushes a pattern whole into a pad (compat/ae2); AE2 is never needed.
+        if (ModList.get().isLoaded("ae2")) {
+            Ae2Compat.init(modEventBus);
+        }
         modEventBus.addListener(ActualGenerators::onConfigLoad);
         modEventBus.addListener(ActualGenerators::onConfigReload);
     }

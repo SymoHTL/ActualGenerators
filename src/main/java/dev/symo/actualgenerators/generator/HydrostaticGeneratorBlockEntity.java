@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -45,6 +46,7 @@ public class HydrostaticGeneratorBlockEntity extends MachineBlockEntity implemen
     private static final String KEY_COLUMN = "Column";
 
     private int column;
+    @NotSaved("a load measures the water at once")
     private long nextMeasureTick;
 
     public HydrostaticGeneratorBlockEntity(BlockPos pos, BlockState state) {

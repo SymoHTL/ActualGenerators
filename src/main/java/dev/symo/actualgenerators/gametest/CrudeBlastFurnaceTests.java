@@ -3,6 +3,9 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -11,11 +14,18 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+
+import java.util.List;
 
 /**
  * The first machine of the progression. What matters: a 3x3 box of refractory bricks three or
@@ -104,6 +114,98 @@ public final class CrudeBlastFurnaceTests {
                             "the output hatch's face hands the steel out");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A lot that is done waits for room in the output hatches asleep, as every idle machine does,
+     * and goes out once there is room. The crude furnace asked every tick while it waited.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 700)
+    public static void aFinishedLotWaitsForRoomAsleep(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(2, () -> {
+                    IItemHandler door = door(helper, WEST_HATCH);
+                    ItemHandlerHelper.insertItem(door, new ItemStack(Items.COAL), false);
+                    ItemHandlerHelper.insertItem(door, new ItemStack(ModItems.IRON_DUST.get(), 4), false);
+                    ItemHandlerHelper.insertItem(door, new ItemStack(ModItems.CALCITE_BLEND.get(), 2), false);
+                })
+                .thenExecuteAfter(3, () -> {
+                    helper.assertTrue(furnace(helper).duration() > 0, "the lot is under way");
+                    IItemHandler out = hatch(helper, EAST_HATCH).items();
+                    for (int slot = 0; slot < out.getSlots(); slot++) {
+                        for (int tries = 0; tries < 1000
+                                && out.insertItem(slot, new ItemStack(Items.COBBLESTONE, 64), false).isEmpty(); tries++) {
+                        }
+                    }
+                })
+                .thenExecuteAfter(310, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    helper.assertTrue(furnace.duration() > 0, "the lot is done and has nowhere to go");
+                    helper.assertTrue(!furnace.isWorking(), "so it waits asleep instead of asking every tick");
+                    IItemHandler out = hatch(helper, EAST_HATCH).items();
+                    for (int slot = 0; slot < out.getSlots(); slot++) {
+                        for (int tries = 0; tries < 1000 && !out.extractItem(slot, 64, false).isEmpty(); tries++) {
+                        }
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    ItemStack steel = hatch(helper, EAST_HATCH).items().getStackInSlot(0);
+                    helper.assertTrue(steel.is(ModItems.STEEL_INGOT.get()) && steel.getCount() == 2,
+                            "and the steel goes out once there is room; got " + steel);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Neither furnace has a fluid hatch, so neither runs a recipe with a fluid in it: a pack's
+     * recipe that makes one would eat its charge and never give the fluid. One question,
+     * {@link BlastSmeltingRecipe#itemsOnly}, asked by both.
+     */
+    @GameTest(template = ARENA)
+    public static void aFurnaceRunsNoRecipeWithAFluidItHasNoHatchFor(GameTestHelper helper) {
+        List<SizedIngredient> dust = List.of(new SizedIngredient(Ingredient.of(ModItems.IRON_DUST.get()), 2));
+        List<ItemStack> steel = List.of(new ItemStack(ModItems.STEEL_INGOT.get()));
+        BlastSmeltingRecipe plain = new BlastSmeltingRecipe(dust, List.of(), steel, List.of(), 400, 1);
+        BlastSmeltingRecipe makesAFluid = new BlastSmeltingRecipe(dust, List.of(), steel,
+                List.of(new FluidStack(Fluids.LAVA, 100)), 400, 1);
+        BlastSmeltingRecipe takesAFluid = new BlastSmeltingRecipe(dust,
+                List.of(SizedFluidIngredient.of(Fluids.WATER, 100)), steel, List.of(), 400, 1);
+        helper.assertTrue(CrudeBlastFurnaceBlockEntity.runs(plain, 1) && ElectricBlastFurnaceBlockEntity.runs(plain, 1),
+                "both furnaces run an items-only recipe at their heat");
+        for (BlastSmeltingRecipe recipe : List.of(makesAFluid, takesAFluid)) {
+            helper.assertTrue(!CrudeBlastFurnaceBlockEntity.runs(recipe, 1),
+                    "the crude furnace runs no recipe with a fluid in it");
+            helper.assertTrue(!ElectricBlastFurnaceBlockEntity.runs(recipe, 3),
+                    "nor does the electric one");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A lot is sized by what the hatches can hand over, not by each ingredient counted alone: two
+     * ingredients that accept the same item (a pack's {@code #c:dusts} beside
+     * {@code #c:dusts/iron}) counted it twice, and the lot was taken short and paid out whole.
+     */
+    @GameTest(template = ARENA)
+    public static void aLotIsSizedByWhatTheHatchesCanHandOverNotByEachIngredientAlone(GameTestHelper helper) {
+        Ingredient ironDust = Ingredient.of(ModItems.IRON_DUST.get());
+        List<SizedIngredient> both = List.of(new SizedIngredient(ironDust, 2), new SizedIngredient(ironDust, 2));
+        MultiblockRecipeInput three = new MultiblockRecipeInput(
+                List.of(new ItemStack(ModItems.IRON_DUST.get(), 3)), List.of());
+        helper.assertValueEqual(three.coverage(both, List.of()), 0,
+                "three dust is not two and two");
+        MultiblockRecipeInput nine = new MultiblockRecipeInput(
+                List.of(new ItemStack(ModItems.IRON_DUST.get(), 5), new ItemStack(ModItems.IRON_DUST.get(), 4)), List.of());
+        helper.assertValueEqual(nine.coverage(both, List.of()), 2,
+                "nine dust over two slots is two lots of two and two");
+        MultiblockRecipeInput water = new MultiblockRecipeInput(List.of(),
+                List.of(new FluidStack(Fluids.WATER, 1000), new FluidStack(Fluids.WATER, 500)));
+        List<SizedFluidIngredient> twoWaters = List.of(SizedFluidIngredient.of(Fluids.WATER, 500),
+                SizedFluidIngredient.of(Fluids.WATER, 250));
+        helper.assertValueEqual(water.coverage(List.of(), twoWaters), 2,
+                "and the same for fluids: 1500 mB is two lots of 500 and 250");
+        helper.succeed();
     }
 
     /** A box of the given height, an item input hatch in the west wall and an item output hatch in the east. */

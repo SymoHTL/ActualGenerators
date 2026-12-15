@@ -1,0 +1,7 @@
+{
+  "parent": "actualgenerators:block/ore",
+  "textures": {
+    "base": "minecraft:block/deepslate",
+    "overlay": "actualgenerators:block/wolframite_ore"
+  }
+}

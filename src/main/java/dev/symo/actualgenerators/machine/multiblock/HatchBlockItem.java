@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.machine.multiblock;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -11,7 +12,11 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
 
 /**
  * A hatch in the hand: used on a casing or on a hatch of another kind, it takes that block's
@@ -52,18 +57,44 @@ public class HatchBlockItem extends BlockItem {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        if (!(player instanceof ServerPlayer taker)) {
+            return InteractionResult.PASS;
+        }
+        // A swap is a break and a place by this player, and a claim mod hears both: the break
+        // first, while nothing has changed yet, so a refusal leaves the wall as it was.
+        if (CommonHooks.fireBlockBreak(level, taker.gameMode.getGameModeForPlayer(), taker, pos, there).isCanceled()) {
+            return InteractionResult.FAIL;
+        }
+        BlockEntity was = level.getBlockEntity(pos);
+        ItemStack old = MultiblockControllerBlockEntity.asItem(there, was);
+        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
         BlockState placed = getBlock().defaultBlockState()
                 .setValue(HatchBlock.FACING, player.getDirection().getOpposite());
         level.setBlock(pos, placed, Block.UPDATE_ALL);
+        if (EventHooks.onBlockPlace(player, snapshot, context.getClickedFace())) {
+            // The break was allowed and the place is not: the old block came off the way a
+            // pickaxe takes it (its slots on the floor, its tank on its item), the held hatch
+            // stays in hand and the spot stays empty. Never the snapshot back: its slots are
+            // already on the floor, and restoring them would make them twice.
+            level.removeBlock(pos, false);
+            giveBack(player, old);
+            return InteractionResult.FAIL;
+        }
         SoundType sound = placed.getSoundType(level, pos, player);
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
-        ItemStack old = new ItemStack(there.getBlock());
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
-            if (!player.getInventory().add(old)) {
-                player.drop(old, false);
-            }
         }
+        giveBack(player, old);
         return InteractionResult.CONSUME;
+    }
+
+    private static void giveBack(Player player, ItemStack old) {
+        if (player.getAbilities().instabuild) {
+            return;
+        }
+        if (!player.getInventory().add(old)) {
+            player.drop(old, false);
+        }
     }
 }

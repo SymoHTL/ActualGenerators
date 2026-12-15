@@ -4,8 +4,13 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
@@ -36,7 +41,13 @@ import java.util.concurrent.CompletableFuture;
 public class ModGuideStructureProvider implements DataProvider {
     public static final String ANNIHILATION_FURNACE = "annihilation_furnace";
     public static final String CRUDE_BLAST_FURNACE = "crude_blast_furnace";
+    /** One per stop: {@code electric_blast_furnace_1} to {@code _3}. */
+    public static final String ELECTRIC_BLAST_FURNACE = "electric_blast_furnace_";
     public static final String GEOTHERMAL_TAP = "geothermal_tap";
+    /** One per stop: {@code refinery_1} to {@code _3}. */
+    public static final String REFINERY = "refinery_";
+    /** One per stop: {@code chemical_reactor_1} to {@code _3}. */
+    public static final String CHEMICAL_REACTOR = "chemical_reactor_";
     public static final String TESLA_ARRAY = "tesla_array";
 
     private final PackOutput.PathProvider structures;
@@ -51,6 +62,13 @@ public class ModGuideStructureProvider implements DataProvider {
         return CompletableFuture.runAsync(() -> {
             write(output, ANNIHILATION_FURNACE, furnace());
             write(output, CRUDE_BLAST_FURNACE, crude());
+            for (int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP; stop <= ElectricBlastFurnaceBlockEntity.MAX_STOP; stop++) {
+                write(output, ELECTRIC_BLAST_FURNACE + stop, electric(stop));
+            }
+            for (int stop = ChemicalPlantBlockEntity.MIN_STOP; stop <= ChemicalPlantBlockEntity.MAX_STOP; stop++) {
+                write(output, REFINERY + stop, refinery(stop));
+                write(output, CHEMICAL_REACTOR + stop, reactor(stop));
+            }
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
         });
@@ -73,6 +91,104 @@ public class ModGuideStructureProvider implements DataProvider {
         box.put(2, 1, 1, formed(ModBlocks.ITEM_OUTPUT_HATCH.get()));
         box.put(1, 1, 2, formed(ModBlocks.REDSTONE_HATCH.get()));
         return box;
+    }
+
+    /**
+     * The Electric Blast Furnace at a stop: casing below and above, brick and coil courses
+     * between (brick first), the controller in the front of the bottom course, an item hatch in
+     * each side wall and an energy hatch behind. Copper coils at the first two stops and
+     * constantan at the third, so the page shows both grades.
+     */
+    private static Structure electric(int stop) {
+        int across = ElectricBlastFurnaceBlockEntity.side(stop);
+        int tall = ElectricBlastFurnaceBlockEntity.tall(stop);
+        Block coil = stop == ElectricBlastFurnaceBlockEntity.MAX_STOP
+                ? ModBlocks.CONSTANTAN_HEATING_COIL.get() : ModBlocks.COPPER_HEATING_COIL.get();
+        Structure box = new Structure(across, tall, across);
+        for (int x = 0; x < across; x++) {
+            for (int y = 0; y < tall; y++) {
+                for (int z = 0; z < across; z++) {
+                    boolean cap = y == 0 || y == tall - 1;
+                    if (!cap && x != 0 && z != 0 && x != across - 1 && z != across - 1) {
+                        continue;
+                    }
+                    Block block = cap ? ModBlocks.MACHINE_CASING.get()
+                            : y % 2 == 0 ? coil : ModBlocks.REFRACTORY_BRICKS.get();
+                    box.put(x, y, z, formed(block));
+                }
+            }
+        }
+        int middle = across / 2;
+        box.put(middle, 0, 0, controller(ModBlocks.ELECTRIC_BLAST_FURNACE.get()));
+        box.put(0, 0, middle, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
+        box.put(across - 1, 0, middle, formed(ModBlocks.ITEM_OUTPUT_HATCH.get()));
+        box.put(middle, 0, across - 1, formed(ModBlocks.ENERGY_INPUT_HATCH.get()));
+        return box;
+    }
+
+    /**
+     * The Refinery at a stop: casing in the two bottom and two top courses, tray and casing
+     * courses in turn between ({@link RefineryBlockEntity#trayCourse}), and the hatches where the
+     * test rigs put them ({@link #plantHatches}).
+     */
+    private static Structure refinery(int stop) {
+        int across = RefineryBlockEntity.side(stop);
+        int tall = RefineryBlockEntity.tall(stop);
+        Structure box = new Structure(across, tall, across);
+        for (int x = 0; x < across; x++) {
+            for (int y = 0; y < tall; y++) {
+                for (int z = 0; z < across; z++) {
+                    if (x != 0 && z != 0 && x != across - 1 && z != across - 1 && y != 0 && y != tall - 1) {
+                        continue;
+                    }
+                    boolean wall = x == 0 || z == 0 || x == across - 1 || z == across - 1;
+                    Block block = wall && RefineryBlockEntity.trayCourse(y, tall)
+                            ? ModBlocks.DISTILLATION_TRAY.get() : ModBlocks.MACHINE_CASING.get();
+                    box.put(x, y, z, formed(block));
+                }
+            }
+        }
+        plantHatches(box, across, tall, 1);
+        box.put(across / 2, 0, 0, controller(ModBlocks.REFINERY.get()));
+        box.put(across / 2, tall - 1, across - 1, formed(ModBlocks.FLUID_OUTPUT_HATCH.get()));
+        return box;
+    }
+
+    /** The Chemical Reactor at a stop: casing on the twelve edges, Reactor Glass in the six faces. */
+    private static Structure reactor(int stop) {
+        int across = ChemicalReactorBlockEntity.side(stop);
+        Structure box = new Structure(across, across, across);
+        BlockPos min = BlockPos.ZERO;
+        BlockPos max = new BlockPos(across - 1, across - 1, across - 1);
+        for (int x = 0; x < across; x++) {
+            for (int y = 0; y < across; y++) {
+                for (int z = 0; z < across; z++) {
+                    if (x != 0 && y != 0 && z != 0 && x != across - 1 && y != across - 1 && z != across - 1) {
+                        continue;
+                    }
+                    Block block = ChemicalReactorBlockEntity.onEdge(min, max, new BlockPos(x, y, z))
+                            ? ModBlocks.MACHINE_CASING.get() : ModBlocks.REACTOR_GLASS.get();
+                    box.put(x, y, z, formed(block));
+                }
+            }
+        }
+        plantHatches(box, across, across, across - 1);
+        box.put(across / 2, 0, 0, controller(ModBlocks.CHEMICAL_REACTOR.get()));
+        return box;
+    }
+
+    /**
+     * A plant's doors where {@code gametest/MultiblockRigs.PlantHatches} puts them: items in and
+     * out in the middle of the west and east walls' bottom course, fluids in and out above them
+     * in the course {@code fluidY}, power in the back wall's bottom course.
+     */
+    private static void plantHatches(Structure box, int across, int tall, int fluidY) {
+        int middle = across / 2;
+        box.put(0, 0, middle, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
+        box.put(across - 1, 0, middle, formed(ModBlocks.ITEM_OUTPUT_HATCH.get()));
+        box.put(0, fluidY, middle, formed(ModBlocks.FLUID_INPUT_HATCH.get()));
+        box.put(across - 1, fluidY, middle, formed(ModBlocks.FLUID_OUTPUT_HATCH.get()));
+        box.put(middle, 0, across - 1, formed(ModBlocks.ENERGY_INPUT_HATCH.get()));
     }
 
     /** A 3×7×3 furnace on a bucket of corium, an item hatch left, an energy hatch right, a redstone hatch behind. */
@@ -123,7 +239,12 @@ public class ModGuideStructureProvider implements DataProvider {
         TeslaShape.Layout layout = TeslaShape.layout(TeslaShape.MIN_SIZE);
         int radius = layout.radius();
         Structure field = new Structure(layout.across(), layout.height(), layout.across());
-        for (long cell : layout.floorCells()) {
+        // In order: the shape keeps its cells in a set that hands them out differently in every
+        // JVM, and the palette is written in the order its blocks are first put.
+        List<Long> cells = new ArrayList<>();
+        layout.floorCells().forEach(cells::add);
+        cells.sort(null);
+        for (long cell : cells) {
             int x = TeslaShape.keyX(cell);
             int z = TeslaShape.keyZ(cell);
             for (int y = 0; y < layout.height(); y++) {

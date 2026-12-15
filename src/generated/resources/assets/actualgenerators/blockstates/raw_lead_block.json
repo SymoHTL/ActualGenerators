@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "actualgenerators:block/raw_lead_block"
+    }
+  }
+}

@@ -22,6 +22,7 @@ lives.
 - [Generators](generators.md): what each one is paid by, and what it refuses.
 - [Multiblocks](multiblocks.md): boxes of casing with hatches for doors. The box is the grade.
 - [Crude Blast Furnace](crude-blast-furnace.md): the first machine. Coal, bricks, steel, and the parts every other machine is built from.
+- [Ores](ores.md): lead, nickel, silver, wolframite, bauxite and rock salt. Where each is and which pickaxe takes it.
 - [The Resonance Crusher](resonance-crusher.md): frequency-tuned ore processing.
 - [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Charger and the Coupler.
 - [Logic Ports](logic-ports.md): wireless items, fluids and energy. Two clicks to a working link.

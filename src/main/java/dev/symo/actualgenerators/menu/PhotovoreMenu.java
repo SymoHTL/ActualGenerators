@@ -92,8 +92,7 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
         @Override
         protected int extra(int index) {
             return switch (index) {
-                case DATA_PROGRESS_PERMILLE -> permille(
-                        machine.progress() / (double) machine.ticksForOperation(machine.baseGrazeTicks()));
+                case DATA_PROGRESS_PERMILLE -> permille(machine.grazeDone());
                 case DATA_FOOD -> machine.foodInRange();
                 case DATA_MEAL_ENERGY_LO -> low(machine.nextMealEnergy());
                 case DATA_MEAL_ENERGY_HI -> high(machine.nextMealEnergy());

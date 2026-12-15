@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "actualgenerators:refractory_bricks"
+    },
+    "C": {
+      "item": "actualgenerators:copper_heating_coil"
+    },
+    "F": {
+      "item": "actualgenerators:machine_frame"
+    }
+  },
+  "pattern": [
+    " C ",
+    "BFB",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:electric_blast_furnace"
+  }
+}

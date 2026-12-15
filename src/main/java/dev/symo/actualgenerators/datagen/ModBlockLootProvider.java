@@ -1,10 +1,23 @@
 package dev.symo.actualgenerators.datagen;
 
+import dev.symo.actualgenerators.logistics.LinkPortBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModOres;
+import net.minecraft.advancements.critereon.StatePropertiesPredicate;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.CopyComponentsFunction;
+import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePropertyCondition;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 
 import java.util.Set;
 
@@ -31,20 +44,79 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.ENERGY_INJECTOR.get());
         dropSelf(ModBlocks.CRYSTAL_CHARGER.get());
         dropSelf(ModBlocks.RESONANCE_CRUSHER.get());
-        dropSelf(ModBlocks.LOGIC_PORT.get());
+        add(ModBlocks.LOGIC_PORT.get(), this::aPadForEveryFace);
         dropSelf(ModBlocks.MACHINE_CASING.get());
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
         dropSelf(ModBlocks.REDSTONE_HATCH.get());
         for (var hatch : ModBlocks.allHatches()) {
-            dropSelf(hatch.get());
+            add(hatch.get(), this::itselfWithItsFluid);
         }
         dropSelf(ModBlocks.ANNIHILATION_FURNACE.get());
         dropSelf(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        dropSelf(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        dropSelf(ModBlocks.COPPER_HEATING_COIL.get());
+        dropSelf(ModBlocks.CONSTANTAN_HEATING_COIL.get());
         dropSelf(ModBlocks.REFRACTORY_BRICKS.get());
-        dropSelf(ModBlocks.TESLA_ARRAY.get());
+        dropSelf(ModBlocks.REFINERY.get());
+        dropSelf(ModBlocks.DISTILLATION_TRAY.get());
+        dropSelf(ModBlocks.CHEMICAL_REACTOR.get());
+        dropSelf(ModBlocks.REACTOR_GLASS.get());
+        add(ModBlocks.TESLA_ARRAY.get(), block -> itselfCarrying(block, ModDataComponents.NEXT_SEED.get()));
         dropSelf(ModBlocks.POLYMER_DECKING.get());
         dropSelf(ModBlocks.TESLA_COIL.get());
         dropSelf(ModBlocks.CAPACITANCE_CAGE.get());
+        ores();
+    }
+
+    /**
+     * A hatch drops itself with its tank on the item ({@code FLUIDS}, which only a fluid hatch's
+     * block entity sets), the way a shulker box keeps its name: a fluid has no floor to go to.
+     */
+    private LootTable.Builder itselfWithItsFluid(Block block) {
+        return itselfCarrying(block, ModDataComponents.FLUIDS.get());
+    }
+
+    /**
+     * The block itself with one component its block entity puts on its item: a hatch's tank, a
+     * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner).
+     */
+    private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
+        return LootTable.lootTable().withPool(applyExplosionCondition(block, LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1))
+                .add(LootItem.lootTableItem(block)
+                        .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
+                                .include(carried)))));
+    }
+
+    /**
+     * An ore drops its raw lump the way iron ore does (more with Fortune, itself with Silk
+     * Touch); Rock Salt drops Salt the same way. A block of nine is a block and drops itself.
+     */
+    private void ores() {
+        for (ModOres.Metal metal : ModOres.METALS) {
+            add(metal.ore().get(), block -> createOreDrop(block, metal.raw().get()));
+            add(metal.deepslateOre().get(), block -> createOreDrop(block, metal.raw().get()));
+            dropSelf(metal.rawBlock().get());
+            dropSelf(metal.block().get());
+        }
+        add(ModOres.ROCK_SALT.get(), block -> createOreDrop(block, ModOres.SALT.get()));
+        dropSelf(ModOres.SALT_BLOCK.get());
+    }
+
+    /**
+     * A port block is as many pads as it has faces and gives every one back: one stack, a pad
+     * counted in for each face that is set, the way vanilla counts glow lichen. It dropped
+     * itself once, whatever it carried, and a block of two pads gave one.
+     */
+    private LootTable.Builder aPadForEveryFace(Block block) {
+        return LootTable.lootTable().withPool(applyExplosionCondition(block, LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1.0F))
+                .add(LootItem.lootTableItem(block)
+                        .apply(Direction.values(), direction -> SetItemCountFunction.setCount(ConstantValue.exactly(1.0F), true)
+                                .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
+                                        .setProperties(StatePropertiesPredicate.Builder.properties()
+                                                .hasProperty(LinkPortBlock.FACE_PROPERTIES.get(direction), true))))
+                        .apply(SetItemCountFunction.setCount(ConstantValue.exactly(-1.0F), true)))));
     }
 
     @Override

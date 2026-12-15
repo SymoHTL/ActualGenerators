@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
@@ -176,7 +177,11 @@ public final class TextWidth {
                 index++;
             }
         } else {
-            out.append(component.getString());
+            // The contents only: getString() would bring the siblings along, and they follow below.
+            component.getContents().visit(text -> {
+                out.append(text);
+                return java.util.Optional.empty();
+            });
         }
         for (Component sibling : component.getSiblings()) {
             append(sibling, lang, out, widest);
@@ -221,6 +226,6 @@ public final class TextWidth {
 
     /** Numbers in a readout are grouped, so a million reads as one. */
     public static String number(long value) {
-        return String.format(Locale.ROOT, "%,d", value);
+        return Numbers.grouped(value);
     }
 }

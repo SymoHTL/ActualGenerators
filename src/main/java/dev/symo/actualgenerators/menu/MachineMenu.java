@@ -30,7 +30,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /**
  * The menu every machine shares: upgrade slots, the player's inventory, and the synced values a
@@ -127,10 +126,19 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                 continue;
             }
             addSlot(new UpgradeSlot(machine.upgradeInventory(), type,
-                    UPGRADE_SLOT_X + shown * 18, UPGRADE_SLOT_Y));
+                    UPGRADE_SLOT_X + shown * 18, UPGRADE_SLOT_Y, this::upgradeSlotsShown));
             shown++;
         }
         upgradeSlotCount = shown;
+    }
+
+    /**
+     * Whether the upgrade row is there right now. Always on a chassis; the Electric Blast
+     * Furnace's row is the preview controls' while nothing stands, and an inactive slot is
+     * neither drawn nor clicked nor filled by a shift-click.
+     */
+    protected boolean upgradeSlotsShown() {
+        return true;
     }
 
     /** How many upgrade slots this menu actually shows. */
@@ -157,7 +165,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * behaves. Shift-clicking is unaffected: it fills the player's slots a stack at a time
      * anyway.
      */
-    public static class MachineSlot extends SlotItemHandler {
+    public static class MachineSlot extends BlockSlot {
         public MachineSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
@@ -169,7 +177,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /** The one slot that holds the block's own tier; the screen hints and explains it. */
-    public static class TierSlot extends SlotItemHandler {
+    public static class TierSlot extends BlockSlot {
         TierSlot(IItemHandler handler, int x, int y) {
             super(handler, 0, x, y);
         }
@@ -180,12 +188,25 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /** An upgrade slot that knows what belongs in it, so the screen can label and hint it. */
-    public static class UpgradeSlot extends SlotItemHandler {
+    public static class UpgradeSlot extends BlockSlot {
         private final UpgradeType type;
 
-        UpgradeSlot(UpgradeInventory inventory, UpgradeType type, int x, int y) {
+        private final java.util.function.BooleanSupplier shown;
+
+        UpgradeSlot(UpgradeInventory inventory, UpgradeType type, int x, int y, java.util.function.BooleanSupplier shown) {
             super(inventory, type.ordinal(), x, y);
             this.type = type;
+            this.shown = shown;
+        }
+
+        @Override
+        public boolean isActive() {
+            return shown.getAsBoolean();
+        }
+
+        @Override
+        public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
+            return shown.getAsBoolean() && super.mayPlace(stack);
         }
 
         public UpgradeType upgradeType() {

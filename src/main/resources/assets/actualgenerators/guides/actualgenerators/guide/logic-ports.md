@@ -59,12 +59,20 @@ fluids and energy all go through this way.
 **PU** is its own switch beside IN and EX. EX is the timed pull from the block behind the pad, and a
 hopper there would be pulled from as well as pushing, so leave EX off unless you want both.
 
+An AE2 pattern provider's pattern goes whole to ONE machine. Every pad on the provider's faces is
+one door, and all the pattern's ingredients go to a single block whose pads take every one of them
+(a hatch counts as its structure's controller). A Metallurgic Infuser with one pad for the metal and
+one for the infusing item gets both; two pads on the provider, on two networks, work the same. A
+pattern no machine can take whole is refused, and AE2 keeps the ingredients until one can. With
+AE2's blocking mode on, a machine that still holds ingredients of a pattern gets no second one, so
+twenty patterns go to twenty idle machines.
+
 ## Pages
 
 - [Channels](channels.md): sixteen colours, any set of kinds, a tab per kind, spread and redstone.
 - [The four numbers](pad-numbers.md): priority, keep, amount, delay, and typing them.
 - [Redstone over the network](redstone.md): a level read at one pad and put out at another, for free.
 - [Filters](filters.md): a filter item per channel and kind, a list of item and tag entries, each allowing or blocking.
-- [The injector and the tool](injector-and-tool.md): networks, names, colours, reach, the overlay, the overview.
-- [Pad upgrades](pad-upgrades.md): range, the unbound card, and tiers.
+- [The injector and the tool](injector-and-tool.md): networks, names, colours, reach and its upgrades, the overlay, the overview.
+- [Pad upgrades](pad-upgrades.md): the tier of a pad.
 - [Labels, the card and the clipboard](labels-and-cards.md): the same settings on many pads at once.

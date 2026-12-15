@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -79,6 +81,57 @@ public final class ImpactDynamoTests {
                             "and that is what should be in the buffer");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Suspicious sand falls with its drop cancelled: vanilla neither places nor drops it, its loot
+     * stays behind in the block entity. A dynamo that handed it back as an item minted a block a
+     * survival player cannot otherwise hold, without its loot (review 2026-12-12).
+     */
+    @GameTest(template = TOWER, timeoutTicks = 200)
+    public static void aBlockVanillaWouldNeverDropLeavesNothingInTheDynamo(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(DYNAMO, ModBlocks.IMPACT_DYNAMO.get());
+                    helper.setBlock(DROP_FROM, Blocks.SUSPICIOUS_SAND);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    ImpactDynamoBlockEntity dynamo = dynamo(helper);
+                    helper.assertBlockPresent(Blocks.AIR, DROP_FROM);
+                    helper.assertBlockPresent(Blocks.AIR, LANDING);
+                    helper.assertItemEntityCountIs(Items.SUSPICIOUS_SAND, LANDING, 4.0, 0);
+                    helper.assertTrue(dynamo.lastFallDistance() > 0,
+                            "the dynamo should still have caught the fall and been paid for it");
+                    for (int slot = 0; slot < dynamo.outputHandler().getSlots(); slot++) {
+                        ItemStack held = dynamo.outputHandler().getStackInSlot(slot);
+                        helper.assertTrue(held.isEmpty(),
+                                "a block vanilla would never drop must leave nothing behind, slot " + slot
+                                        + " holds " + held);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** The warm window is part of what a dynamo is: a save inside it must not cool it at once. */
+    @GameTest(template = PLATFORM)
+    public static void theWarmWindowComesBackFromASave(GameTestHelper helper) {
+        helper.setBlock(DYNAMO, ModBlocks.IMPACT_DYNAMO.get());
+        ImpactDynamoBlockEntity dynamo = dynamo(helper);
+        FallingBlockEntity falling = FallingBlockEntity.fall(
+                helper.getLevel(), helper.absolutePos(new BlockPos(2, 3, 2)), Blocks.SAND.defaultBlockState());
+        falling.discard();
+        helper.assertTrue(dynamo.absorb(falling, 10.0F), "it should take the drop");
+        helper.assertTrue(dynamo.warmTicksLeft() > 0, "a landing should open the warm window");
+
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        BlockEntity copy = BlockEntity.loadStatic(dynamo.getBlockPos(), dynamo.getBlockState(),
+                dynamo.saveWithFullMetadata(registries), registries);
+        helper.assertTrue(copy instanceof ImpactDynamoBlockEntity loaded
+                        && loaded.warmTicksLeft() == dynamo.warmTicksLeft(),
+                "the warm window should come back from a save, it came back as "
+                        + (copy instanceof ImpactDynamoBlockEntity loaded ? loaded.warmTicksLeft() : copy));
+        helper.succeed();
     }
 
     @GameTest(template = TOWER, timeoutTicks = 200)

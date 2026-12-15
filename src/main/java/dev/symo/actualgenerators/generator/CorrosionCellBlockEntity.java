@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.generator;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -112,11 +113,9 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
-        int duration = ticksForOperation(baseTicksPerStage());
-
         // A finished batch with nowhere to go blocks the cell: it must not be paid for a second
         // time, and it must not evaporate, so nothing else happens until the output has room.
-        if (!processing.isEmpty() && progress >= duration) {
+        if (!processing.isEmpty() && progress >= WHOLE_OPERATION) {
             return deliver();
         }
         // A full buffer means the reaction has nowhere to go; idle rather than waste copper.
@@ -127,10 +126,11 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
             return false;
         }
 
+        // Each tick does its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         energy.generate(generatedEnergyPerTick(processing.getCount()));
-        progress++;
+        progress += tickOf(baseTicksPerStage());
         setChanged();
-        if (progress >= duration) {
+        if (progress >= WHOLE_OPERATION) {
             deliver();
         }
         return true;
@@ -249,6 +249,11 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
     }
 
     @Override
+    public double progressFraction() {
+        return processing.isEmpty() ? 0 : shareDone(progress);
+    }
+
+    @Override
     protected @Nullable IItemHandler autoInputHandler() {
         return inputs;
     }
@@ -296,7 +301,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         super.saveAdditional(tag, registries);
         tag.put(KEY_INPUT, inputs.serializeNBT(registries));
         tag.put(KEY_OUTPUT, outputs.serializeNBT(registries));
-        tag.put(KEY_PROCESSING, processing.saveOptional(registries));
+        tag.put(KEY_PROCESSING, OversizedStacks.write(processing, registries));
         tag.putInt(KEY_PROGRESS, progress);
     }
 
@@ -309,7 +314,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         if (tag.contains(KEY_OUTPUT)) {
             outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
         }
-        processing = ItemStack.parseOptional(registries, tag.getCompound(KEY_PROCESSING));
+        processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         progress = tag.getInt(KEY_PROGRESS);
     }
 }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "C": {
+      "item": "actualgenerators:copper_heating_coil"
+    },
+    "K": {
+      "tag": "c:ingots/constantan"
+    },
+    "S": {
+      "tag": "c:silicon"
+    }
+  },
+  "pattern": [
+    "KSK",
+    "SCS",
+    "KSK"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:constantan_heating_coil"
+  }
+}

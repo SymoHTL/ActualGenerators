@@ -2,6 +2,10 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.RefineryBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,6 +13,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -52,6 +57,18 @@ final class MultiblockRigs {
                          int height,
                          int depth,
                          Predicate<BlockPos> place) {
+        buildBox(helper, corner, controllerBlock, pos -> shellBlock, width, height, depth, place);
+    }
+
+    /** The same box with the shell block chosen by position: the Electric Blast Furnace's courses. */
+    static void buildBox(GameTestHelper helper,
+                         BlockPos corner,
+                         Block controllerBlock,
+                         Function<BlockPos, Block> shellBlock,
+                         int width,
+                         int height,
+                         int depth,
+                         Predicate<BlockPos> place) {
         BlockPos controller = controllerPos(corner, width);
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -66,10 +83,110 @@ final class MultiblockRigs {
                         helper.setBlock(pos, controllerBlock.defaultBlockState()
                                 .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     } else {
-                        helper.setBlock(pos, shellBlock);
+                        helper.setBlock(pos, shellBlock.apply(pos));
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The Electric Blast Furnace at a stop, as its hologram lays it: Machine Casing in the bottom
+     * and top course, Refractory Bricks and {@code coil} in the courses between, a brick course
+     * first, the controller in the middle of the bottom course of the front wall.
+     */
+    static void buildElectricFurnace(GameTestHelper helper, BlockPos corner, int stop, Block coil,
+                                     Predicate<BlockPos> place) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        int tall = ElectricBlastFurnaceBlockEntity.tall(stop);
+        buildBox(helper, corner, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), pos -> {
+            int course = pos.getY() - corner.getY();
+            if (course == 0 || course == tall - 1) {
+                return ModBlocks.MACHINE_CASING.get();
+            }
+            return course % 2 == 0 ? coil : ModBlocks.REFRACTORY_BRICKS.get();
+        }, side, tall, side, place);
+    }
+
+    /** The middle of an Electric Blast Furnace's west wall in its bottom course: the rigs' item input hatch. */
+    static BlockPos furnaceInlet(BlockPos corner, int stop) {
+        return corner.offset(0, 0, ElectricBlastFurnaceBlockEntity.side(stop) / 2);
+    }
+
+    /** The middle of its east wall in the bottom course: the item output hatch. */
+    static BlockPos furnaceOutlet(BlockPos corner, int stop) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        return corner.offset(side - 1, 0, side / 2);
+    }
+
+    /** The middle of its back wall in the bottom course, its face south to the open: the energy input hatch. */
+    static BlockPos furnacePower(BlockPos corner, int stop) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        return corner.offset(side / 2, 0, side - 1);
+    }
+
+    /**
+     * The Refinery at a stop, as its hologram lays it: Machine Casing in the two bottom and two
+     * top courses and between the tray courses, Distillation Trays in every even course between,
+     * the controller in the middle of the bottom course of the front wall.
+     */
+    static void buildRefinery(GameTestHelper helper, BlockPos corner, int stop, Predicate<BlockPos> place) {
+        int side = RefineryBlockEntity.side(stop);
+        int tall = RefineryBlockEntity.tall(stop);
+        buildBox(helper, corner, ModBlocks.REFINERY.get(),
+                pos -> RefineryBlockEntity.trayCourse(pos.getY() - corner.getY(), tall)
+                        ? ModBlocks.DISTILLATION_TRAY.get() : ModBlocks.MACHINE_CASING.get(),
+                side, tall, side, place);
+    }
+
+    /** The Chemical Reactor at a stop: a cube, Machine Casing along its twelve edges and Reactor Glass in its faces. */
+    static void buildReactor(GameTestHelper helper, BlockPos corner, int stop, Predicate<BlockPos> place) {
+        int side = ChemicalReactorBlockEntity.side(stop);
+        BlockPos far = corner.offset(side - 1, side - 1, side - 1);
+        buildBox(helper, corner, ModBlocks.CHEMICAL_REACTOR.get(),
+                pos -> ChemicalReactorBlockEntity.onEdge(corner, far, pos)
+                        ? ModBlocks.MACHINE_CASING.get() : ModBlocks.REACTOR_GLASS.get(),
+                side, side, side, place);
+    }
+
+    /** The plant that runs a kind of chemical recipe, at a stop. */
+    static void buildPlant(GameTestHelper helper, BlockPos corner, ChemicalRecipe.Kind kind, int stop,
+                           Predicate<BlockPos> place) {
+        if (kind == ChemicalRecipe.Kind.REFINING) {
+            buildRefinery(helper, corner, stop, place);
+        } else {
+            buildReactor(helper, corner, stop, place);
+        }
+    }
+
+    static int plantSide(ChemicalRecipe.Kind kind, int stop) {
+        return kind == ChemicalRecipe.Kind.REFINING ? RefineryBlockEntity.side(stop) : ChemicalReactorBlockEntity.side(stop);
+    }
+
+    static int plantTall(ChemicalRecipe.Kind kind, int stop) {
+        return kind == ChemicalRecipe.Kind.REFINING ? RefineryBlockEntity.tall(stop) : ChemicalReactorBlockEntity.side(stop);
+    }
+
+    /**
+     * Where the rigs put a plant's hatches, every one in casing at every stop: the item doors in
+     * the middle of the west and east walls' bottom course, the fluid doors above them (the
+     * Refinery's second casing course, the Reactor's top edge), a second fluid output in the back
+     * wall's top casing course for a recipe that makes two fluids, and the energy input in the
+     * middle of the back wall's bottom course, its face south to the open.
+     */
+    record PlantHatches(BlockPos itemIn, BlockPos fluidIn, BlockPos itemOut, BlockPos fluidOut, BlockPos secondFluidOut,
+                        BlockPos power) {
+        static PlantHatches of(BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
+            int side = plantSide(kind, stop);
+            int tall = plantTall(kind, stop);
+            int fluid = kind == ChemicalRecipe.Kind.REFINING ? 1 : tall - 1;
+            return new PlantHatches(
+                    corner.offset(0, 0, side / 2),
+                    corner.offset(0, fluid, side / 2),
+                    corner.offset(side - 1, 0, side / 2),
+                    corner.offset(side - 1, fluid, side / 2),
+                    corner.offset(side / 2, tall - 1, side - 1),
+                    corner.offset(side / 2, 0, side - 1));
         }
     }
 

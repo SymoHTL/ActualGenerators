@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.TransferKind;
+import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +19,10 @@ public final class ChannelSettings {
     private static final String KEY_DISTRIBUTIONS = "Distributions";
     /** The shape written when spread was one setting for the whole channel. */
     private static final String KEY_LEGACY_DISTRIBUTION = "Distribution";
+    private static final String KEY_NAME = "Name";
+
+    /** A channel's name is typed once for the whole network; the window cuts what does not fit. */
+    public static final int MAX_NAME_LENGTH = 16;
 
     /** Every kind at once. */
     public static final int ALL_KINDS = (1 << TransferKind.all().length) - 1;
@@ -25,6 +30,8 @@ public final class ChannelSettings {
     /** One bit per kind, by ordinal. */
     private int kinds;
     private final Distribution[] distributions = new Distribution[TransferKind.all().length];
+    /** What the network calls this channel; empty shows the dye's name. */
+    private String name = "";
 
     public ChannelSettings() {
         Arrays.fill(distributions, Distribution.NEAREST_FIRST);
@@ -70,8 +77,26 @@ public final class ChannelSettings {
         distributions[kind.ordinal()] = distribution;
     }
 
+    public String name() {
+        return name;
+    }
+
+    public void setName(@Nullable String name) {
+        this.name = cleanName(name);
+    }
+
+    /** No formatting codes, no edge spaces, at most {@link #MAX_NAME_LENGTH} characters. */
+    public static String cleanName(@Nullable String name) {
+        String clean = name == null ? null : ChatFormatting.stripFormatting(name);
+        clean = clean == null ? "" : clean.strip();
+        return clean.length() > MAX_NAME_LENGTH ? clean.substring(0, MAX_NAME_LENGTH).strip() : clean;
+    }
+
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
+        if (!name.isEmpty()) {
+            tag.putString(KEY_NAME, name);
+        }
         tag.putByte(KEY_KINDS, (byte) kinds);
         byte[] spread = new byte[distributions.length];
         for (int kind = 0; kind < spread.length; kind++) {
@@ -83,6 +108,7 @@ public final class ChannelSettings {
 
     public static ChannelSettings load(CompoundTag tag) {
         ChannelSettings settings = new ChannelSettings();
+        settings.setName(tag.getString(KEY_NAME));
         if (tag.contains(KEY_KINDS, Tag.TAG_BYTE)) {
             settings.setKinds(tag.getByte(KEY_KINDS));
         } else if (tag.contains(KEY_LEGACY_KIND, Tag.TAG_BYTE) && tag.getByte(KEY_LEGACY_KIND) >= 0) {

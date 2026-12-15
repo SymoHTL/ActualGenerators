@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +17,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Tests for the generator that repurposes a mob spawner.
@@ -165,6 +169,40 @@ public final class SpawnerSiphonTests {
                     helper.assertValueEqual(menu.upgradeSlotCount(), 1, "one upgrade slot, not four");
                     helper.assertValueEqual(siphon.maxUpgrades(UpgradeType.SPEED), 0,
                             "speed upgrades would conjure spawns that never happened");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Six siphons round one spawner share it: together they make what one makes alone, never six
+     * times that. Each used to read the whole spawner, and one spawner in a cage of siphons was
+     * worth six.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void sixSiphonsOnOneSpawnerShareOneSpawnersWorth(GameTestHelper helper) {
+        List<BlockPos> around = new ArrayList<>();
+        for (Direction side : Direction.values()) {
+            around.add(SPAWNER.relative(side));
+        }
+        int alone = FE_PER_SPAWN * VANILLA_SPAWN_COUNT / VANILLA_AVERAGE_DELAY;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPAWNER, Blocks.SPAWNER);
+                    for (BlockPos at : around) {
+                        helper.setBlock(at, ModBlocks.SPAWNER_SIPHON.get());
+                    }
+                })
+                .thenIdle(150)
+                .thenExecute(() -> {
+                    int total = 0;
+                    for (BlockPos at : around) {
+                        SpawnerSiphonBlockEntity siphon = (SpawnerSiphonBlockEntity) helper.getBlockEntity(at);
+                        helper.assertTrue(siphon.hasSpawner() && siphon.ratedEnergyPerTick() > 0,
+                                "every siphon works the spawner, " + at.toShortString() + " too");
+                        total += siphon.ratedEnergyPerTick();
+                    }
+                    helper.assertTrue(total <= alone, "six siphons make " + total + " FE/t; one alone makes " + alone);
+                    helper.assertTrue(total >= alone - around.size(), "and between them all of it, not " + total);
                 })
                 .thenSucceed();
     }

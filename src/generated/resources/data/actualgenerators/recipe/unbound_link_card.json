@@ -2,20 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": {
-      "item": "minecraft:amethyst_block"
-    },
     "E": {
       "item": "minecraft:ender_eye"
     },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
     "R": {
       "item": "actualgenerators:link_range_upgrade"
+    },
+    "S": {
+      "item": "minecraft:shulker_shell"
     }
   },
   "pattern": [
-    " E ",
-    "ARA",
-    " E "
+    "ESE",
+    "RNR",
+    "ESE"
   ],
   "result": {
     "count": 1,

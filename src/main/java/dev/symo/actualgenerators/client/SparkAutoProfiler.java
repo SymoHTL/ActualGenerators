@@ -30,6 +30,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class SparkAutoProfiler {
 
+    /**
+     * A system property that leaves the session unprofiled. The bench world's run sets it
+     * (build.gradle, {@code runClient -Pbench}): the sampler stops both threads that run times.
+     */
+    public static final String OFF = "actualgenerators.noprofile";
     /** Client ticks between landing in a world and the first sample. */
     private static final int START_DELAY_TICKS = 100;
     /** How long to keep asking for spark's commands before giving up on the session. */
@@ -52,7 +57,7 @@ public final class SparkAutoProfiler {
     }
 
     private static boolean enabled() {
-        return !FMLEnvironment.production && ModList.get().isLoaded("spark");
+        return !FMLEnvironment.production && !Boolean.getBoolean(OFF) && ModList.get().isLoaded("spark");
     }
 
     @SubscribeEvent

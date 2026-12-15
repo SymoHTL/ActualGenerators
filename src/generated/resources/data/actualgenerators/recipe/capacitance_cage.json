@@ -6,7 +6,7 @@
       "tag": "c:gems/amethyst"
     },
     "B": {
-      "item": "minecraft:iron_bars"
+      "tag": "c:ingots/aluminum"
     }
   },
   "pattern": [

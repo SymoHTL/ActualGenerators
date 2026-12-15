@@ -1,0 +1,26 @@
+{
+  "type": "actualgenerators:refining",
+  "fluid_ingredients": [
+    {
+      "amount": 4000,
+      "tag": "c:brine"
+    }
+  ],
+  "fluid_results": [
+    {
+      "amount": 1000,
+      "id": "actualgenerators:thermal_sludge"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "actualgenerators:salt"
+    },
+    {
+      "count": 1,
+      "id": "actualgenerators:lithium_carbonate"
+    }
+  ],
+  "ticks": 400
+}

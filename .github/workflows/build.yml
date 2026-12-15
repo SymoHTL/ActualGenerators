@@ -20,8 +20,51 @@ jobs:
       - name: Build
         run: ./gradlew build
 
+      # What is committed in src/generated is what datagen writes now. A line added to a
+      # provider and never generated shipped as a raw key: the coils' Jade heat line, 432aef3.
+      # The .cache files carry the time of the run, so they are left out.
+      - name: Generated resources are datagen's
+        run: |
+          ./gradlew runData
+          changed=$(git status --porcelain -- src/generated ':(exclude)src/generated/resources/.cache')
+          if [ -n "$changed" ]; then
+            echo "runData changes what is committed in src/generated; run it and commit the result:"
+            echo "$changed"
+            git diff -- src/generated ':(exclude)src/generated/resources/.cache' | head -100
+            exit 1
+          fi
+
+      # From the freeze day on (frozen_since in gradle.properties) a line of frozen-ids.txt or
+      # frozen-save-keys.txt is never deleted. The gametest and the build check stay green when an id
+      # or a key goes together with its line, so the deletion is read here, against the commit the
+      # push or the pull request starts from.
+      - name: Frozen lists only grow
+        run: |
+          since=$(sed -n 's/^frozen_since=//p' gradle.properties | tr -d '[:space:]')
+          if [ -z "$since" ]; then
+            echo "::warning::NOT ACTIVE: frozen_since is empty in gradle.properties, so a line of the frozen lists may still be deleted"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            git fetch --depth=1 origin main && base=FETCH_HEAD
+          else
+            git fetch --depth=1 origin "$base"
+          fi
+          deleted=$(git diff "$base" HEAD -- frozen-ids.txt frozen-save-keys.txt | grep -E '^-[^-#]' || true)
+          if [ -n "$deleted" ]; then
+            echo "Frozen since $since, and this deletes lines a world keeps by name:"
+            echo "$deleted"
+            exit 1
+          fi
+          echo "frozen since $since: no line of the frozen lists deleted against $base"
+
       - name: GameTests
         run: ./gradlew runGameTestServer
+
+      # The same tests on a server with our jar alone: no JEI, no Jade, no GuideME, no spark.
+      - name: GameTests without the optional mods
+        run: ./gradlew runGameTestServer -Pbare
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
