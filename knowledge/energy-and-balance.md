@@ -1,6 +1,6 @@
 ---
 name: energy-and-balance
-description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer, a draw from a full one and a fill of an empty one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer and when power reaches a consumer that stopped for it, and Symo's ladder of where a new machine lands before it is built"
+description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer, a draw from a full one and a fill of an empty one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer and when power reaches a consumer that stopped for it, and Symo's ladder of where a new machine lands before it is built, and the bill (BillTests): every machine at its largest and fitted down to what the ground gives"
 metadata:
   type: project
 ---
@@ -142,6 +142,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   still a millibucket per `energyPerBrineMillibucket` FE, so one Lithium Carbonate takes about
   5 minutes on a 15x15 and 6.7 hours on a 5x5. The first table
   (corrosion cell 97 fitted, array 0) cost four messages of corrections.
+- **The bill is the second table** (`gametest/BillTests`, Symo's call 6 of
+  `design/energy-tiers.md`): what every machine costs at its largest and fully fitted, down to
+  what the ground gives, and the machine time to make it on the smallest bare machines and on
+  maxed ones; `grep -o "\[bill\].*" gametest.log`. It reads the same figures the machines
+  run on (`MultiblockControllerBlockEntity.previewBounds` and `wantedAt`, the furnaces'
+  `batchFor`, `ticksAtHeat`, `ticksAtHeight`, the plants' `lotTicksFor`, the crusher's
+  `knownTicks`), so a config or recipe change moves the bill with it. Its assertion is the
+  walk's: a thing of ours left as "gathered" that the overworld does not lay (a recipe gone, a
+  recipe type the walk no longer reads) is red, naming the machine and the part; seen red with
+  the Chemical Reactor's recipes dropped from the walk ("needs actualgenerators:polymer, which
+  nothing makes out of what the ground gives", and corium and the Circuit Board). Two traps of
+  its first run: water comes out of the Refinery's ethylene recipe, so water, ethanol and every polymer thing
+  sat in one circle and were all taken as gathered (water and lava are gathered now, and a
+  circle of vanilla things is let go before one of ours); and a raw iron block undone into nine
+  was cheaper than nine raw iron (a block undone into its nine is never a route).
 - **The FE capability reads the FRACTION past two billion** (`MachineEnergyStorage.
   getEnergyStored` scales what is held by `Integer.MAX_VALUE / capacity` once the capacity is
   bigger than an int): a plain clamp read "full" from two billion up whatever the buffer held,

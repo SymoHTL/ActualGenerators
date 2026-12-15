@@ -670,8 +670,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (!mayWalk(server, Walk.BUILD, player)) {
             return;
         }
-        BlockPos[] corners = bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT),
-                previewSize(Extent.DEPTH));
+        BlockPos[] corners = previewBounds();
         Plan plan = plan(server, player, corners[0], corners[1], Set.of());
         building = plan.wanted().isEmpty() ? null
                 : new Build(player, null, new ArrayList<>(), plan.wanted(), corners[0], corners[1]);
@@ -848,8 +847,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (old == null) {
             return null;
         }
-        BlockPos[] corners = bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT),
-                previewSize(Extent.DEPTH));
+        BlockPos[] corners = previewBounds();
         BlockPos min = corners[0];
         BlockPos max = corners[1];
         List<BlockPos> down = new ArrayList<>();
@@ -938,8 +936,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return Component.literal(width + "×" + height + "×" + depth);
     }
 
-    /** What the shape wants at a position, or null where it wants nothing in particular. */
-    private @Nullable Block wantedAt(BlockPos min, BlockPos max, BlockPos pos) {
+    /**
+     * The box Build lays and Resize plans: the size the preview shows, standing on this
+     * controller. The bill of a size ({@code BillTests}) is read off the same box.
+     */
+    public final BlockPos[] previewBounds() {
+        return bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT), previewSize(Extent.DEPTH));
+    }
+
+    /**
+     * What the shape wants at a position, or null where it wants nothing in particular: the
+     * block Build lays there, and what a bill of the box counts.
+     */
+    public @Nullable Block wantedAt(BlockPos min, BlockPos max, BlockPos pos) {
         return switch (requirementAt(min, max, pos)) {
             case SHELL -> shellCasing();
             case SPECIAL -> specialCasing(min, max, pos);

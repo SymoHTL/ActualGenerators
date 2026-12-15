@@ -1,0 +1,710 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.HeatingCoilBlock;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModRecipes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * What every machine costs at its largest and fully fitted, down to what a player gathers, and
+ * how long the machines take to make it (Symo, 2026-12-15: "a second table what each of them
+ * cost in raw materials + time for max upgraded crafted").
+ *
+ * <p>A machine's parts are the machine itself, a full slot of every upgrade it takes and the
+ * best tier when it takes one; a multiblock adds every block Build lays for its largest box
+ * ({@link MultiblockControllerBlockEntity#previewBounds}, {@link
+ * MultiblockControllerBlockEntity#wantedAt}), its coils the hottest, one plain hatch of every
+ * kind and way it takes in place of a casing (a redstone hatch is never needed), and a furnace's
+ * floor a bucket of Corium a block. Each part is then made by the recipe of ours or vanilla that
+ * takes the fewest gathered things, down to what has no recipe: ores and their drops, mob drops,
+ * logs, water, lava and the tap's brine. A tool that comes back worn is not counted, and neither
+ * is fuel or FE.
+ *
+ * <p>The time is the machines' own figures for every step, each kind of machine one of them,
+ * one after the other: once on the smallest bare machine that runs the step, once on the largest
+ * fully fitted one. Crafting by hand is free, and a vanilla furnace's smelts are counted, not
+ * timed. The crusher's bonus and its first-run calibration are left out.
+ *
+ * <p>The assertion is the walk's: no item of ours stays a "gathered" thing unless the overworld
+ * lays the block it comes from, so a part no recipe makes is red. The numbers are logged as
+ * {@code [bill]} rows, never asserted, as the {@code [balance]} rows are.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class BillTests {
+    private static final String PLATFORM = "platform";
+    private static final BlockPos PART = new BlockPos(2, 1, 2);
+    private static final BlockPos CRUSHER_BARE = new BlockPos(0, 1, 0);
+    private static final BlockPos CRUSHER_MAXED = new BlockPos(2, 1, 0);
+    private static final BlockPos EBF_BARE = new BlockPos(4, 1, 0);
+    private static final BlockPos EBF_MAXED = new BlockPos(0, 1, 4);
+    private static final BlockPos REFINERY_BARE = new BlockPos(2, 1, 4);
+    private static final BlockPos REFINERY_MAXED = new BlockPos(4, 1, 4);
+    private static final BlockPos REACTOR_BARE = new BlockPos(0, 1, 2);
+    private static final BlockPos REACTOR_MAXED = new BlockPos(4, 1, 2);
+    private static final BlockPos CRUDE = new BlockPos(2, 3, 2);
+
+    /** A millibucket counts as a thousandth of a gathered thing when the walk picks a route. */
+    private static final double PER_MILLIBUCKET = 1 / 1000.0;
+
+    /**
+     * Gathered as they are, though a recipe makes them too: a bill that turned leather into
+     * rabbit hide or a magma block into slime and blaze powder would describe nobody's route,
+     * and water and lava come out of the world, never out of a plant.
+     */
+    private static final Set<Object> GATHERED = Set.of(Items.LEATHER, Items.MAGMA_BLOCK, Fluids.WATER, Fluids.LAVA);
+
+    /**
+     * What a thing made only out of itself counts as when it is taken as gathered (a honey
+     * bottle, a smithing template): dearer than a thing nothing makes, so the walk takes it only
+     * where there is no other way.
+     */
+    private static final double IN_A_CIRCLE = 4;
+
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void everyMachinesBillComesDownToWhatTheGroundGives(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Ways ways = new Ways(level);
+        Makers bare = Makers.place(helper, false);
+        Makers maxed = Makers.place(helper, true);
+        Set<Item> ground = new HashSet<>();
+        for (Block block : OreTests.laidInTheOverworld(level)) {
+            ground.add(block.asItem());
+            for (ItemStack drop : CraftingTests.drops(level, block)) {
+                ground.add(drop.getItem());
+            }
+        }
+
+        List<String> wrong = new ArrayList<>();
+        int machines = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof MachineBlock)) {
+                continue;
+            }
+            machines++;
+            String name = entry.getId().getPath();
+            Parts parts = parts(helper, entry.get());
+            Expansion bill = ways.expand(parts.demand());
+            for (Object node : bill.gathered().keySet()) {
+                if (node instanceof Item item && ours(BuiltInRegistries.ITEM.getKey(item).getNamespace())
+                        && !ground.contains(item)) {
+                    wrong.add(name + " needs " + BuiltInRegistries.ITEM.getKey(item)
+                            + ", which nothing makes out of what the ground gives");
+                }
+                if (node instanceof Fluid fluid && ours(BuiltInRegistries.FLUID.getKey(fluid).getNamespace())
+                        && !fluid.isSame(ModFluids.THERMAL_BRINE.source().get())) {
+                    wrong.add(name + " needs " + BuiltInRegistries.FLUID.getKey(fluid)
+                            + ", which nothing makes out of what the ground gives");
+                }
+            }
+            Time slow = bill.time(bare);
+            Time fast = bill.time(maxed);
+            ActualGenerators.LOGGER.info(String.format(Locale.ROOT,
+                    "[bill] %s | %s | parts %s | gathered %s | bare %d ticks | maxed %d ticks | smelts %d | waits %s",
+                    name, parts.size(), described(parts.demand()), described(bill.gathered()),
+                    slow.ticks(), fast.ticks(), slow.smelts(), String.join("; ", slow.cannot())));
+            ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[bill-steps] %s | %s", name,
+                    String.join("; ", bill.steps(bare, maxed))));
+        }
+        ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[bill-circles] %s",
+                ways.onlyInCircles.stream().map(BillTests::nameOf).toList()));
+        if (machines == 0) {
+            throw new GameTestAssertException("no machine found to bill");
+        }
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(String.join("\n", wrong));
+        }
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ parts
+
+    private record Parts(String size, Map<Object, Long> demand) {
+    }
+
+    /** The machine at its largest and fully fitted, part by part. */
+    private static Parts parts(GameTestHelper helper, Block block) {
+        helper.setBlock(PART, Blocks.AIR);
+        helper.setBlock(PART, block);
+        MachineBlockEntity machine = (MachineBlockEntity) helper.getBlockEntity(PART);
+        Map<Object, Long> demand = new LinkedHashMap<>();
+        demand.put(block.asItem(), 1L);
+        for (UpgradeType type : UpgradeType.all()) {
+            int most = machine.maxUpgrades(type);
+            if (most > 0) {
+                demand.merge(ModItems.upgradeItem(type).get(), (long) most, Long::sum);
+            }
+        }
+        if (machine.acceptsTier()) {
+            demand.merge(ModItems.ULTIMATE_TIER_UPGRADE.get(), 1L, Long::sum);
+        }
+        if (!(machine instanceof MultiblockControllerBlockEntity controller)) {
+            return new Parts("one block", demand);
+        }
+        for (Extent extent : controller.sliders()) {
+            controller.setPreviewSize(extent, controller.sliderMax(extent));
+        }
+        BlockPos[] box = controller.previewBounds();
+        HeatingCoilBlock hottest = hottestCoil();
+        Map<Block, Long> blocks = new LinkedHashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(box[0], box[1])) {
+            if (pos.equals(controller.getBlockPos())) {
+                continue;
+            }
+            Block wanted = controller.wantedAt(box[0], box[1], pos);
+            if (wanted instanceof HeatingCoilBlock) {
+                wanted = hottest;
+            }
+            if (wanted != null) {
+                blocks.merge(wanted, 1L, Long::sum);
+            }
+        }
+        long hatches = 0;
+        for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.FLUID, HatchKind.ENERGY)) {
+            for (HatchDirection direction : HatchDirection.values()) {
+                if (controller.acceptsHatch(kind, direction)) {
+                    demand.merge(ModItems.HATCH_ITEMS.get(kind).get(direction).get(MachineTier.NONE).get(), 1L, Long::sum);
+                    hatches++;
+                }
+            }
+        }
+        // A hatch takes a casing's place in the wall.
+        long casings = blocks.getOrDefault(controller.shellCasing(), 0L);
+        if (casings > 0) {
+            blocks.put(controller.shellCasing(), Math.max(0, casings - hatches));
+        }
+        blocks.forEach((wanted, count) -> demand.merge(wanted.asItem(), count, Long::sum));
+        Structure standing = new Structure(box[0], box[1], List.of(), List.of());
+        if (controller.floorTakesFluid()) {
+            demand.merge(ModFluids.CORIUM.get(), standing.floorArea() * 1000L, Long::sum);
+        }
+        String size = controller.sizeName(controller.previewSize(Extent.WIDTH), controller.previewSize(Extent.HEIGHT),
+                controller.previewSize(Extent.DEPTH)).getString();
+        return new Parts(size, demand);
+    }
+
+    private static HeatingCoilBlock hottestCoil() {
+        return coils().getLast();
+    }
+
+    /** Every grade of coil, coolest first. */
+    private static List<HeatingCoilBlock> coils() {
+        List<HeatingCoilBlock> coils = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (entry.get() instanceof HeatingCoilBlock coil) {
+                coils.add(coil);
+            }
+        }
+        coils.sort(Comparator.comparingInt(HeatingCoilBlock::heat));
+        return coils;
+    }
+
+    // ------------------------------------------------------------------ the machines that make it
+
+    /** One column's machines: the smallest bare ones, or the largest fully fitted. */
+    private record Makers(boolean maxed, MachineBlockEntity crusher, ElectricBlastFurnaceBlockEntity furnace,
+                          int furnaceInterior, ChemicalPlantBlockEntity refinery, int refineryInterior,
+                          ChemicalPlantBlockEntity reactor, int reactorInterior, int crudeInterior, int crudeHeight) {
+
+        static Makers place(GameTestHelper helper, boolean maxed) {
+            MachineBlockEntity crusher = machine(helper, maxed ? CRUSHER_MAXED : CRUSHER_BARE,
+                    ModBlocks.RESONANCE_CRUSHER.get(), maxed);
+            ElectricBlastFurnaceBlockEntity furnace = (ElectricBlastFurnaceBlockEntity) machine(helper,
+                    maxed ? EBF_MAXED : EBF_BARE, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), maxed);
+            ChemicalPlantBlockEntity refinery = (ChemicalPlantBlockEntity) machine(helper,
+                    maxed ? REFINERY_MAXED : REFINERY_BARE, ModBlocks.REFINERY.get(), maxed);
+            ChemicalPlantBlockEntity reactor = (ChemicalPlantBlockEntity) machine(helper,
+                    maxed ? REACTOR_MAXED : REACTOR_BARE, ModBlocks.CHEMICAL_REACTOR.get(), maxed);
+            CrudeBlastFurnaceBlockEntity crude = (CrudeBlastFurnaceBlockEntity) machine(helper, CRUDE,
+                    ModBlocks.CRUDE_BLAST_FURNACE.get(), false);
+            Structure crudeBox = box(crude, false);
+            return new Makers(maxed, crusher, furnace, box(furnace, maxed).interior(), refinery,
+                    box(refinery, maxed).interior(), reactor, box(reactor, maxed).interior(),
+                    crudeBox.interior(), crudeBox.sizeY());
+        }
+
+        private static MachineBlockEntity machine(GameTestHelper helper, BlockPos pos, Block block, boolean maxed) {
+            helper.setBlock(pos, Blocks.AIR);
+            helper.setBlock(pos, block);
+            MachineBlockEntity machine = (MachineBlockEntity) helper.getBlockEntity(pos);
+            EnergyBalanceTests.fit(machine, maxed);
+            // Running without a break, as a machine making a long bill does: the ramp at its top.
+            EnergyBalanceTests.prime(machine);
+            return machine;
+        }
+
+        /** The controller's box at its smallest or largest, as Build would lay it. */
+        private static Structure box(MultiblockControllerBlockEntity controller, boolean largest) {
+            for (Extent extent : controller.sliders()) {
+                controller.setPreviewSize(extent, largest ? controller.sliderMax(extent) : controller.sliderMin(extent));
+            }
+            BlockPos[] box = controller.previewBounds();
+            return new Structure(box[0], box[1], List.of(), List.of());
+        }
+
+        /** Operations a lot and ticks an operation for one run of a step, or null where no machine of the column runs it. */
+        long[] rate(Way way) {
+            Recipe<?> recipe = way.holder().value();
+            return switch (way.kind()) {
+                case CRUSH -> new long[]{crusher.maxBatch(),
+                        crusher.ticksForOperation(ResonanceCrusherBlockEntity.knownTicks((CrushingRecipe) recipe))};
+                case BLAST -> blast((BlastSmeltingRecipe) recipe);
+                case REFINE -> new long[]{refinery.batchFor(refineryInterior),
+                        refinery.ticksForOperation(ChemicalPlantBlockEntity.lotTicksFor((ChemicalRecipe) recipe))};
+                case REACT -> new long[]{reactor.batchFor(reactorInterior),
+                        reactor.ticksForOperation(ChemicalPlantBlockEntity.lotTicksFor((ChemicalRecipe) recipe))};
+                case CRAFT, SMELT -> new long[]{1, 0};
+            };
+        }
+
+        /**
+         * A blast recipe bare runs in the Crude Blast Furnace when it needs no more heat than that
+         * gives, else in the smallest Electric Blast Furnace on the first coil hot enough; fitted,
+         * every one runs in the largest on the hottest coil.
+         */
+        private long[] blast(BlastSmeltingRecipe recipe) {
+            if (!maxed && recipe.heat() <= 1) {
+                return new long[]{CrudeBlastFurnaceBlockEntity.batchFor(crudeInterior),
+                        CrudeBlastFurnaceBlockEntity.ticksAtHeight(recipe.ticks(), crudeHeight)};
+            }
+            HeatingCoilBlock coil = null;
+            for (HeatingCoilBlock grade : coils()) {
+                if (grade.heat() >= recipe.heat()) {
+                    coil = grade;
+                    if (!maxed) {
+                        break;
+                    }
+                }
+            }
+            if (coil == null) {
+                return null;
+            }
+            return new long[]{furnace.batchFor(furnaceInterior), furnace.ticksForOperation(
+                    ElectricBlastFurnaceBlockEntity.ticksAtHeat(recipe.ticks(), recipe.heat(), coil.heat()))};
+        }
+    }
+
+    private record Time(long ticks, long smelts, List<String> cannot) {
+    }
+
+    // ------------------------------------------------------------------ the recipes
+
+    private enum Kind {
+        CRAFT, SMELT, CRUSH, BLAST, REFINE, REACT
+    }
+
+    /** One choice among options (a tag, or a fluid tag), so many of it a run. */
+    private record Input(List<Object> options, long amount) {
+    }
+
+    private record Way(Kind kind, RecipeHolder<?> holder, List<Input> inputs, Map<Object, Long> outputs) {
+    }
+
+    /** Every recipe of a kind a player runs without another mod's machine, by what it makes. */
+    private static final class Ways {
+        private final Map<Object, List<Way>> byOutput = new HashMap<>();
+        private final Map<Object, Double> cost = new HashMap<>();
+        private final Map<Object, Way> chosen = new HashMap<>();
+        /** Things a recipe makes only out of themselves, taken as gathered. */
+        final Set<Object> onlyInCircles = new java.util.TreeSet<>(Comparator.comparing(BillTests::nameOf));
+
+        Ways(ServerLevel level) {
+            List<Way> all = new ArrayList<>();
+            for (RecipeHolder<?> holder : level.getRecipeManager().getRecipes()) {
+                String namespace = holder.id().getNamespace();
+                if (!namespace.equals("minecraft") && !ours(namespace)) {
+                    continue;
+                }
+                Way way = way(level, holder);
+                if (way != null) {
+                    all.add(way);
+                }
+            }
+            for (Way way : all) {
+                if (unpacks(way, all)) {
+                    continue;
+                }
+                for (Object output : way.outputs().keySet()) {
+                    byOutput.computeIfAbsent(output, key -> new ArrayList<>()).add(way);
+                }
+            }
+            GATHERED.forEach(byOutput::remove);
+            // A circle of vanilla things is let go first: a thing of ours caught only behind one
+            // gets its way then, and one of ours still in a circle after is the test's red.
+            while (true) {
+                cheapest();
+                List<Object> stuck = new ArrayList<>();
+                for (Object node : byOutput.keySet()) {
+                    if (!cost.containsKey(node)) {
+                        stuck.add(node);
+                    }
+                }
+                List<Object> vanilla = stuck.stream().filter(node -> !ours(namespaceOf(node))).toList();
+                List<Object> letGo = vanilla.isEmpty() ? stuck : vanilla;
+                if (letGo.isEmpty()) {
+                    break;
+                }
+                for (Object node : letGo) {
+                    byOutput.remove(node);
+                    onlyInCircles.add(node);
+                }
+            }
+        }
+
+        /**
+         * A block or a lump undone into its nine: the packing has a recipe back, and a bill that
+         * mined raw iron blocks to undo them would describe nobody's route.
+         */
+        private static boolean unpacks(Way way, List<Way> all) {
+            if (way.kind() != Kind.CRAFT || way.inputs().size() != 1 || way.inputs().getFirst().amount() != 1
+                    || way.outputs().size() != 1 || way.outputs().values().iterator().next() < 2) {
+                return false;
+            }
+            Object made = way.outputs().keySet().iterator().next();
+            for (Way back : all) {
+                if (back.kind() == Kind.CRAFT && back.inputs().stream().allMatch(input -> input.options().contains(made))
+                        && back.outputs().keySet().stream().anyMatch(way.inputs().getFirst().options()::contains)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** The cheapest way to each thing, in gathered things, until nothing gets cheaper. */
+        private void cheapest() {
+            boolean cheaper = true;
+            for (int pass = 0; cheaper && pass < 64; pass++) {
+                cheaper = false;
+                for (var entry : byOutput.entrySet()) {
+                    for (Way way : entry.getValue()) {
+                        double total = 0;
+                        for (Input input : way.inputs()) {
+                            total += input.amount() * costOf(pick(input));
+                        }
+                        double each = total / way.outputs().get(entry.getKey());
+                        Object node = entry.getKey();
+                        if (each < costOf(node) * (1 - 1e-9) && !reaches(way, node, new HashSet<>())) {
+                            cost.put(node, each);
+                            chosen.put(node, way);
+                            cheaper = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        private static Way way(ServerLevel level, RecipeHolder<?> holder) {
+            Recipe<?> recipe = holder.value();
+            RecipeType<?> type = recipe.getType();
+            List<Input> inputs = new ArrayList<>();
+            Map<Object, Long> outputs = new LinkedHashMap<>();
+            Kind kind;
+            if (type == RecipeType.CRAFTING) {
+                if (recipe.isSpecial() || !(recipe instanceof CraftingRecipe)) {
+                    return null;
+                }
+                kind = Kind.CRAFT;
+                for (Ingredient ingredient : recipe.getIngredients()) {
+                    addItem(inputs, ingredient, 1);
+                }
+            } else if (type == RecipeType.SMELTING) {
+                kind = Kind.SMELT;
+                addItem(inputs, recipe.getIngredients().getFirst(), 1);
+            } else if (recipe instanceof CrushingRecipe crushing) {
+                kind = Kind.CRUSH;
+                addItem(inputs, crushing.input(), crushing.inputCount());
+            } else if (recipe instanceof BlastSmeltingRecipe blast) {
+                kind = Kind.BLAST;
+                sized(inputs, blast.ingredients(), blast.fluidIngredients());
+                blast.results().forEach(result -> outputs.merge(result.getItem(), (long) result.getCount(), Long::sum));
+                blast.fluidResults().forEach(result -> outputs.merge(result.getFluid(), (long) result.getAmount(), Long::sum));
+            } else if (recipe instanceof ChemicalRecipe chemical) {
+                kind = chemical.kind() == ChemicalRecipe.Kind.REFINING ? Kind.REFINE : Kind.REACT;
+                sized(inputs, chemical.ingredients(), chemical.fluidIngredients());
+                chemical.results().forEach(result -> outputs.merge(result.getItem(), (long) result.getCount(), Long::sum));
+                chemical.fluidResults().forEach(result -> outputs.merge(result.getFluid(), (long) result.getAmount(), Long::sum));
+            } else {
+                return null;
+            }
+            if (outputs.isEmpty()) {
+                ItemStack result = recipe.getResultItem(level.registryAccess());
+                if (result.isEmpty()) {
+                    return null;
+                }
+                outputs.put(result.getItem(), (long) result.getCount());
+            }
+            return new Way(kind, holder, inputs, outputs);
+        }
+
+        private static void sized(List<Input> inputs, List<SizedIngredient> items, List<SizedFluidIngredient> fluids) {
+            for (SizedIngredient ingredient : items) {
+                addItem(inputs, ingredient.ingredient(), ingredient.count());
+            }
+            for (SizedFluidIngredient ingredient : fluids) {
+                List<Object> options = new ArrayList<>();
+                for (FluidStack option : ingredient.getFluids()) {
+                    Fluid fluid = still(option.getFluid());
+                    if (!options.contains(fluid)) {
+                        options.add(fluid);
+                    }
+                }
+                preferOursAndVanilla(options);
+                if (!options.isEmpty()) {
+                    inputs.add(new Input(options, ingredient.amount()));
+                }
+            }
+        }
+
+        /**
+         * An item ingredient: a tool that comes back worn is not counted, and a bucket of a fluid
+         * is the fluid, the bucket coming back.
+         */
+        private static void addItem(List<Input> inputs, Ingredient ingredient, long count) {
+            if (ingredient.isEmpty()) {
+                return;
+            }
+            ItemStack[] options = ingredient.getItems();
+            if (options.length > 0 && java.util.Arrays.stream(options).allMatch(ItemStack::isDamageableItem)) {
+                return;
+            }
+            List<Object> picks = new ArrayList<>();
+            long millibuckets = 0;
+            for (ItemStack option : options) {
+                FluidStack held = option.is(Items.BUCKET) ? FluidStack.EMPTY
+                        : FluidUtil.getFluidContained(option).orElse(FluidStack.EMPTY);
+                Object pick = held.isEmpty() ? option.getItem() : still(held.getFluid());
+                if (!held.isEmpty()) {
+                    millibuckets = held.getAmount();
+                }
+                if (!option.is(Items.BARRIER) && !picks.contains(pick)) {
+                    picks.add(pick);
+                }
+            }
+            preferOursAndVanilla(picks);
+            if (!picks.isEmpty()) {
+                inputs.add(new Input(picks, millibuckets > 0 ? count * millibuckets : count));
+            }
+        }
+
+        private static Fluid still(Fluid fluid) {
+            return fluid instanceof FlowingFluid flowing ? flowing.getSource() : fluid;
+        }
+
+        /** A tag's own and vanilla members when it has any: the bill is this mod's, not the pack's. */
+        private static void preferOursAndVanilla(List<Object> options) {
+            List<Object> home = options.stream().filter(option -> {
+                String namespace = namespaceOf(option);
+                return namespace.equals("minecraft") || ours(namespace);
+            }).toList();
+            if (!home.isEmpty()) {
+                options.retainAll(home);
+            }
+        }
+
+        /** Whether making the way's inputs comes round to the node again. */
+        private boolean reaches(Way way, Object node, Set<Object> seen) {
+            for (Input input : way.inputs()) {
+                Object pick = pick(input);
+                if (pick.equals(node)) {
+                    return true;
+                }
+                Way next = chosen.get(pick);
+                if (next != null && seen.add(pick) && reaches(next, node, seen)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private double costOf(Object node) {
+            Double known = cost.get(node);
+            if (known != null) {
+                return known;
+            }
+            if (byOutput.containsKey(node)) {
+                return Double.POSITIVE_INFINITY;
+            }
+            double each = onlyInCircles.contains(node) ? IN_A_CIRCLE : 1;
+            return node instanceof Fluid ? each * PER_MILLIBUCKET : each;
+        }
+
+        private Object pick(Input input) {
+            Object best = input.options().getFirst();
+            for (Object option : input.options()) {
+                if (costOf(option) < costOf(best)) {
+                    best = option;
+                }
+            }
+            return best;
+        }
+
+        /** The parts made down to what is gathered: every recipe run so many times. */
+        Expansion expand(Map<Object, Long> demand) {
+            List<Object> order = new ArrayList<>();
+            Set<Object> seen = new HashSet<>();
+            for (Object node : demand.keySet()) {
+                visit(node, seen, order);
+            }
+            Map<Object, Long> need = new HashMap<>(demand);
+            Map<Object, Long> spare = new HashMap<>();
+            Map<Object, Long> gathered = new LinkedHashMap<>();
+            Map<Way, Long> runs = new LinkedHashMap<>();
+            // Every user of a thing comes before it, so its whole need is known when it is made.
+            for (Object node : order.reversed()) {
+                long wanted = need.getOrDefault(node, 0L) - spare.getOrDefault(node, 0L);
+                if (wanted <= 0) {
+                    continue;
+                }
+                Way way = chosen.get(node);
+                if (way == null) {
+                    gathered.merge(node, wanted, Long::sum);
+                    continue;
+                }
+                long times = Math.ceilDiv(wanted, way.outputs().get(node));
+                runs.merge(way, times, Long::sum);
+                for (Input input : way.inputs()) {
+                    need.merge(pick(input), input.amount() * times, Long::sum);
+                }
+                for (var output : way.outputs().entrySet()) {
+                    long made = output.getValue() * times;
+                    spare.merge(output.getKey(), output.getKey().equals(node) ? made - wanted : made, Long::sum);
+                }
+            }
+            return new Expansion(gathered, runs);
+        }
+
+        private void visit(Object node, Set<Object> seen, List<Object> order) {
+            if (!seen.add(node)) {
+                return;
+            }
+            Way way = chosen.get(node);
+            if (way != null) {
+                for (Input input : way.inputs()) {
+                    visit(pick(input), seen, order);
+                }
+            }
+            order.add(node);
+        }
+    }
+
+    private record Expansion(Map<Object, Long> gathered, Map<Way, Long> runs) {
+
+        /** Every step on this column's machines, one machine of a kind, one step after the other. */
+        Time time(Makers makers) {
+            long ticks = 0;
+            long smelts = 0;
+            List<String> cannot = new ArrayList<>();
+            for (var step : runs.entrySet()) {
+                Way way = step.getKey();
+                if (way.kind() == Kind.SMELT) {
+                    smelts += step.getValue();
+                    continue;
+                }
+                long[] rate = makers.rate(way);
+                if (rate == null) {
+                    cannot.add(way.holder().id().toString());
+                    continue;
+                }
+                ticks += Math.ceilDiv(step.getValue(), Math.max(1, rate[0])) * rate[1];
+            }
+            return new Time(ticks, smelts, cannot);
+        }
+
+        List<String> steps(Makers bare, Makers maxed) {
+            List<String> out = new ArrayList<>();
+            for (var step : runs.entrySet()) {
+                Way way = step.getKey();
+                long[] slow = bare.rate(way);
+                long[] fast = maxed.rate(way);
+                out.add(String.format(Locale.ROOT, "%s %s x%d (bare %s, maxed %s)", way.kind().name().toLowerCase(Locale.ROOT),
+                        way.holder().id(), step.getValue(), ticksOf(step.getValue(), slow), ticksOf(step.getValue(), fast)));
+            }
+            return out;
+        }
+
+        private static String ticksOf(long runs, long[] rate) {
+            return rate == null ? "none" : Math.ceilDiv(runs, Math.max(1, rate[0])) * rate[1] + "t";
+        }
+    }
+
+    // ------------------------------------------------------------------ writing it down
+
+    private static String described(Map<Object, Long> things) {
+        List<String> out = new ArrayList<>();
+        things.forEach((node, count) -> {
+            if (count > 0) {
+                out.add(nameOf(node) + (node instanceof Fluid ? " " + count + " mB" : " x" + count));
+            }
+        });
+        return String.join(", ", out);
+    }
+
+    private static String namespaceOf(Object node) {
+        return node instanceof Fluid fluid
+                ? BuiltInRegistries.FLUID.getKey(fluid).getNamespace()
+                : BuiltInRegistries.ITEM.getKey((Item) node).getNamespace();
+    }
+
+    private static String nameOf(Object node) {
+        return node instanceof Fluid fluid
+                ? BuiltInRegistries.FLUID.getKey(fluid).toString()
+                : BuiltInRegistries.ITEM.getKey((Item) node).toString();
+    }
+
+    private static boolean ours(String namespace) {
+        return namespace.equals(ActualGenerators.MODID);
+    }
+}

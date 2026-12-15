@@ -275,7 +275,17 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** The interior is the lot, and stack upgrades multiply it as they multiply a chassis' batch. */
     @Override
     public int maxBatch() {
-        return Math.max(1, interiorVolume()) * tuning().maxBatch(stackUpgrades());
+        return batchFor(interiorVolume());
+    }
+
+    /** The lot of a box with this interior, with the upgrades in now. */
+    public int batchFor(int interior) {
+        return Math.max(1, interior) * tuning().maxBatch(stackUpgrades());
+    }
+
+    /** Ticks a recipe's lot takes before upgrades, whatever its size. */
+    public static int lotTicksFor(ChemicalRecipe recipe) {
+        return Math.max(1, recipe.ticks());
     }
 
     // ------------------------------------------------------------------ work
@@ -391,7 +401,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
                     : recipe.results().isEmpty() ? null : BuiltInRegistries.ITEM.getKey(recipe.results().get(0).getItem());
             lot = batch;
             progress = 0;
-            lotTicks = Math.max(1, recipe.ticks());
+            lotTicks = lotTicksFor(recipe);
             return true;
         }
         return false;

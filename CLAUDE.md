@@ -148,6 +148,9 @@ block and back, nothing of ours smelts wolframite or bauxite),
 window's text in every shipped language at worst-case numbers), `everyMenuButtonHasItsOwnId`,
 `noWindowDrawsTwoThingsInTheSamePlace` and `everyMachineHasABalanceRow` (all in
 `MachineFrameworkTests`, the last over the `[balance]` rows `EnergyBalanceTests` logs),
+`BillTests.everyMachinesBillComesDownToWhatTheGroundGives` (every machine at its largest and
+fitted, walked through the recipes of ours and vanilla down to what is gathered: a thing of ours
+left over that the overworld does not lay is red; its `[bill]` rows are the cost table),
 `PadWindowTests.everyLineOfThePadWindowFits` (every line the pad window can draw, in every
 shipped language, over swept numbers, the widest names a player can type and every tab of the
 real window, each inside its box),

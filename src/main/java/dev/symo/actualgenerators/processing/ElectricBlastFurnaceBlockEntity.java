@@ -290,7 +290,12 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     /** The interior is the lot, and stack upgrades multiply it as they multiply a chassis' batch. */
     @Override
     public int maxBatch() {
-        return Math.max(1, interiorVolume()) * tuning().maxBatch(stackUpgrades());
+        return batchFor(interiorVolume());
+    }
+
+    /** The lot of a box with this interior, with the upgrades in now. */
+    public int batchFor(int interior) {
+        return Math.max(1, interior) * tuning().maxBatch(stackUpgrades());
     }
 
     /** Its hatches pull what the recipes at the worst coil's heat take, in their ratio. */
@@ -372,6 +377,11 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
      * furnace's, so a hotter furnace is faster and an item costs the same FE on any coil.
      */
     public int lotTicksFor(int recipeTicks, int recipeHeat) {
+        return ticksAtHeat(recipeTicks, recipeHeat, heat);
+    }
+
+    /** The same on a furnace of the given heat, before upgrades. */
+    public static int ticksAtHeat(int recipeTicks, int recipeHeat, int heat) {
         return (int) Math.max(1, (long) recipeTicks * recipeHeat / Math.max(1, heat));
     }
 

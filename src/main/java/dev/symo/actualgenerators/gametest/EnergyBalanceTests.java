@@ -1137,7 +1137,7 @@ public final class EnergyBalanceTests {
     }
 
     /** Empties the upgrade slots, or fills every one the machine will count and installs the top tier. */
-    private static void fit(MachineBlockEntity machine, boolean everything) {
+    static void fit(MachineBlockEntity machine, boolean everything) {
         for (UpgradeType type : UpgradeType.all()) {
             int max = everything ? machine.maxUpgrades(type) : 0;
             machine.upgradeInventory().setStackInSlot(type.ordinal(), max <= 0

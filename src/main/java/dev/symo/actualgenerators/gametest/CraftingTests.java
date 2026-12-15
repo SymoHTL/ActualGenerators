@@ -323,6 +323,24 @@ public final class CraftingTests {
         return result.isEmpty() ? List.of() : List.of(result);
     }
 
+    /** What a block drops to a netherite pickaxe, and to one with silk touch. */
+    static List<ItemStack> drops(ServerLevel level, Block block) {
+        ItemStack silk = new ItemStack(Items.NETHERITE_PICKAXE);
+        silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH), 1);
+        return drops(level, List.of(new ItemStack(Items.NETHERITE_PICKAXE), silk), block);
+    }
+
+    private static List<ItemStack> drops(ServerLevel level, List<ItemStack> pickaxes, Block block) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack pickaxe : pickaxes) {
+            out.addAll(block.defaultBlockState().getDrops(new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                    .withParameter(LootContextParams.TOOL, pickaxe)));
+        }
+        return out;
+    }
+
     /** Everything a survival player can come to hold, and for what he cannot, why not. */
     private static final class Reach {
         private final ServerLevel level;
@@ -572,13 +590,7 @@ public final class CraftingTests {
         }
 
         private List<ItemStack> drops(Block block) {
-            List<ItemStack> out = new ArrayList<>();
-            for (ItemStack pickaxe : pickaxes) {
-                out.addAll(block.defaultBlockState().getDrops(new LootParams.Builder(level)
-                        .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
-                        .withParameter(LootContextParams.TOOL, pickaxe)));
-            }
-            return out;
+            return CraftingTests.drops(level, pickaxes, block);
         }
 
         private static boolean ours(ResourceLocation id) {

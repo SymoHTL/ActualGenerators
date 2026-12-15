@@ -66,3 +66,24 @@ upgraded crafted (all base materials + how long for a max size/upgraded machine)
   least one, and never more than the output slot has room for; they share one charge, and every
   step is a whole multiple of their count, so each crystal's charge stays exact.
 - The pads, the injector and the tool: `Tags.Items.INGOTS_COPPER` where the board was.
+
+## 4. The bill (call 6)
+
+`gametest/BillTests` writes it: one `[bill]` row a machine (`grep -o "\[bill\].*" gametest.log`)
+and one `[bill-steps]` row with every recipe run and its time on both columns.
+
+- **The parts**: the machine, a full slot of every upgrade it takes, the Ultimate tier when it
+  takes a tier; a multiblock adds every block Build lays for the largest box (the coils the
+  hottest grade), one plain hatch of each kind and way it takes in place of a casing, and the
+  Annihilation Furnace a bucket of Corium on every floor block.
+- **Down to what a player gathers**: each part through the recipe of ours or vanilla that needs
+  the fewest gathered things in all (a millibucket counts a thousandth), so an ore crushed for
+  two dusts beats its lump smelted. An `_ore` in the bill is the block, mined with Silk Touch and
+  crushed. A block undone into its nine is never a route; leather and magma blocks are gathered
+  as they are, and so are water and lava; a vanilla thing made only out of itself (honey, the
+  smithing templates) counts as four. A worn tool, fuel and FE are not counted.
+- **The two times**: every machine step one after the other, one machine of each kind. Bare:
+  the smallest bare machine that runs it (a blast recipe of heat 1 in the Crude Blast Furnace,
+  a hotter one in the smallest Electric Blast Furnace on the first coil hot enough); maxed: the
+  largest, fitted. Crafting by hand is free; a vanilla furnace's smelts are counted, not timed.
+  The crusher's bonus and its first-run calibration are left out.

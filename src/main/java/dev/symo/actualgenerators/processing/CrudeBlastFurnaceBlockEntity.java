@@ -143,7 +143,17 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     /** Operations at a time: one per block of interior. */
     @Override
     public int maxBatch() {
-        return Math.max(1, interiorVolume());
+        return batchFor(interiorVolume());
+    }
+
+    /** The lot of a box with this interior. */
+    public static int batchFor(int interior) {
+        return Math.max(1, interior);
+    }
+
+    /** Ticks an operation takes in a box this tall: the recipe's, scaled by the draft. */
+    public static int ticksAtHeight(int recipeTicks, int height) {
+        return Math.max(1, recipeTicks * minHeight() / Math.max(1, height));
     }
 
     @Override
@@ -266,7 +276,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 pending.add(result.copyWithCount(result.getCount() * batch));
             }
             progress = 0;
-            duration = Math.max(1, recipe.ticks() * minHeight() / Math.max(1, structure().sizeY()));
+            duration = ticksAtHeight(recipe.ticks(), structure().sizeY());
             return true;
         }
         return false;
