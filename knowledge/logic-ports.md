@@ -9,10 +9,11 @@ metadata:
 
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
 
-- **The network comes after the Chemical Reactor** (Symo's call 1 b, `design/re-gating.md`,
-  2026-12-11): the Linking Tool, the Energy Injector and the pads (four from one board) take a
-  Circuit Board. Before it, energy goes face to face through the chassis' auto push. The Config
-  Card stays paper and redstone.
+- **The network comes with the first steel** (Symo, 2026-12-15, `design/energy-tiers.md`): the
+  Linking Tool, the Energy Injector (on a Machine Frame) and the pads (four at a time) take a
+  copper ingot. From 2026-12-11 to 12-15 they took a Circuit Board (call 1 b,
+  `design/re-gating.md`), which put the network behind the Chemical Reactor, a tier 3 machine;
+  he undid it in the balance review. The Config Card stays paper and redstone.
 
 - Logistics = **Logic Ports**: wireless networks (items/fluids/energy — ALL THREE from v0.1 — and
   a redstone level as a fourth kind),
@@ -50,17 +51,22 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     each with its own network, filters, upgrades and switches, so one block in a gap serves the
     machines on both sides. The network addresses `PortRef(GlobalPos, Direction)`, never a bare
     position. Waterlogged; water never washes a pad off.
-  - **Wireless costs FE.** The Energy Injector (`EnergyInjectorBlockEntity`) is linked onto a
-    network with the same two clicks as a pad and pays for every pass out of its buffer; a network
-    with no injector, or with flat ones, moves NOTHING. It is the ONE block that auto-pulls energy
-    by default, and that is not a mistake to tidy up: the network that would carry FE to an
-    injector is the network the injector has to pay for first, so a buffer that waited to be
-    pushed into could never be filled at all. Prices are config
-    (`LINK_FE_PER_ITEM`, `LINK_FE_PER_BUCKET`, `LINK_FE_PERMILLE_OF_ENERGY`), and every budget is
-    clamped to what the network can afford before anything moves. A fluid or energy toll is
-    rounded UP (`Math.ceilDiv`), so a send worth less than one FE pays one; it was rounded down
-    and a 50 mB sender moved water free for ever (gates
-    `aSendWorthLessThanOneFeOfTollStillPaysOne`, `anEnergySendWorthLessThanOneFeOfTollStillPaysOne`).
+  - **Moving things costs FE; moving energy is free** (Symo, 2026-12-15: "it shouldnt cost
+    energy to move energy"). The Energy Injector (`EnergyInjectorBlockEntity`) is linked onto a
+    network with the same two clicks as a pad and pays for every pass of items and fluids out of
+    its buffer; a network with no injector, or with flat ones, moves no items and no fluids, and
+    still moves energy (`LinkNetworkManager.runPass` skips only the paid kinds when the network
+    cannot pay; a network with no injector has no reach either, `LinkReach.NONE`). It is the ONE
+    block that auto-pulls energy by default. Until 2026-12-15 energy paid a permille toll, which is
+    why the injector had to pull for itself: the network that would carry FE to it was the network
+    it had to pay for first. Prices are config (`LINK_FE_PER_ITEM`, `LINK_FE_PER_BUCKET`;
+    `energyTollPermille` stays defined and unread), and every budget is clamped to what the network
+    can afford before anything moves. A fluid toll is rounded UP (`Math.ceilDiv`), so a send worth
+    less than one FE pays one; it was rounded down and a 50 mB sender moved water free for ever
+    (gate `aSendWorthLessThanOneFeOfTollStillPaysOne`). Energy free is gated by
+    `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing` and
+    `aNetworkWithAFlatInjectorStillCarriesEnergy`; that a flat network still moves no items, by
+    `LinkPortTests.aNetworkWithNothingPayingForItMovesNothing`.
   - **Channels are XNet's, not EnderIO's — widened, then split per kind.** A network has sixteen
     channels (dye colours); each channel carries ANY SET of items, fluids, energy and redstone
     (`ChannelSettings.kinds`, a bitmask, network-wide; Symo: "we should be able to have items,

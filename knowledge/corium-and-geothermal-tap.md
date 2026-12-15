@@ -25,8 +25,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   controller** (Symo: "the geothermal thingy should be a multiblock", then "like a flat
   multiblock, like 5x5 then 3x3 ontop"; `GeothermalTapBlock extends MultiblockControllerBlock`,
   plate 5..`GEOTHERMAL_MAX_SIZE` on a side, odd, height 2): a passive generator (warm-up ramp,
-  no upgrades, no tier) rated `energyPerTick` x `plates()` (plate area) x `depthFactor(y,
-  minBuildHeight)` (full within `fullDepth` of the floor, nothing at `reach`, y = the PLATE
+  no upgrades, no tier) rated `ratingAtFullDepth(plates())` x `depthFactor(y,
+  minBuildHeight)`, where the rating at full depth is `energyPerTickAt15x15` (67,500) x
+  (plates / 225) squared (Symo, 2026-12-15: "way to strong for early game, it needs to scale
+  better"; 833 at 5x5, 3,201 at 7x7, 8,748 at 9x9; `design/energy-tiers.md`; before that
+  `energyPerTick` 300 a plate block, 7,500 at 5x5, now defined and unread) (full within `fullDepth` of the floor, nothing at `reach`, y = the PLATE
   `structure().min().getY()`, so a plate on bedrock earns the rating), nothing at all unformed;
   `maxBatch()` = plates so the buffer, hatch rate and tank follow the plate through
   `workFactor()`. Hatches go in the cap. Paid out of the pockets of EVERY chunk the plate lies

@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
@@ -118,7 +119,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     @Override
     protected int baseEnergyPerTick() {
-        return ServerConfig.valueOr(ServerConfig.CRUSHER_FE_PER_TICK, 120);
+        return EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1);
     }
 
     /** Ticks one operation takes at base speed, for whatever the crusher is chewing on. */

@@ -93,13 +93,9 @@ public final class LinkTransfer {
                 if (energy == null) {
                     yield false;
                 }
-                int permille = ServerConfig.valueOr(ServerConfig.LINK_FE_PERMILLE_OF_ENERGY, 20);
-                long rated = link.amount();
-                // Moving FE costs a cut of itself, and that cut comes out of the injectors too.
-                long budget = permille <= 0 ? rated : Math.min(rated, power.available() * 1000L / permille);
-                long carried = moveEnergy(distribution, energy, receivers, channel, budget, link.delayTicks());
-                // Rounded up like the fluid toll, and as it, never past what was affordable.
-                power.spend(Math.ceilDiv(carried * permille, 1000L));
+                // Moving energy is free (Symo, 2026-12-15: "it shouldnt cost energy to move
+                // energy"); only items and fluids pay the injectors. design/energy-tiers.md.
+                long carried = moveEnergy(distribution, energy, receivers, channel, link.amount(), link.delayTicks());
                 yield carried > 0;
             }
         };

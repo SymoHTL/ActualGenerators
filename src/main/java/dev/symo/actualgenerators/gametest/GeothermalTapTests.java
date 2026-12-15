@@ -54,8 +54,12 @@ public final class GeothermalTapTests {
     /** The plate's near corner; the arena's floor is y=1 and the plate replaces it. */
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
 
-    /** Matches the config defaults. */
-    private static final int FE_PER_PLATE = 300;
+    /**
+     * The rating of a 5x5 and of a 7x7 plate at full depth at the config defaults: 67,500 FE/t
+     * of a 15x15 times (plates / 225) squared.
+     */
+    private static final int RATED_5X5 = 833;
+    private static final int RATED_7X7 = 3_201;
     /** The plain fluid hatch's tank. */
     private static final int HATCH_TANK = 8_000;
     private static final long CAPACITY_PER_PLATE = 40_000L;
@@ -209,7 +213,7 @@ public final class GeothermalTapTests {
                 .thenExecuteAfter(100, () -> {
                     GeothermalTapBlockEntity entity = tap(helper, tap);
                     // The gametest world is flat and its structures stand a few blocks over the floor: full depth.
-                    helper.assertValueEqual(entity.ratedEnergyPerTick(), FE_PER_PLATE * 25, "twenty-five plates at full depth");
+                    helper.assertValueEqual(entity.ratedEnergyPerTick(), RATED_5X5, "twenty-five plates at full depth");
                     long stored = entity.energyStorage().stored();
                     long made = stored - storedAtStart[0];
                     helper.assertTrue(made > 0, "a hundred ticks over a pocket made something");
@@ -269,7 +273,8 @@ public final class GeothermalTapTests {
                     helper.assertTrue(entity.isFormed(), "a 7x7 plate stands");
                     helper.assertValueEqual(entity.plates(), plates, "forty-nine plates");
                     helper.assertValueEqual(entity.structure().describe(), "7×2×7", "two high: the plate and the cap");
-                    helper.assertValueEqual(entity.ratedEnergyPerTick(), FE_PER_PLATE * plates, "and every one is a share of the rating");
+                    helper.assertValueEqual(entity.ratedEnergyPerTick(), RATED_7X7,
+                            "and the rating grows with the square of the plate, not with the plate");
                     helper.assertValueEqual(entity.energyStorage().capacity(), CAPACITY_PER_PLATE * plates, "and the buffer grows with the plate");
                 })
                 .thenSucceed();

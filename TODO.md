@@ -244,8 +244,16 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   held on beside it: loading the world seeds no storm.
 - Four new item textures (2026-12-13, his picks off `art/mockups/candidates/tools.png`): the
   Machine Frame a steel cage seen at an angle with a dark back panel, the Wrench one open jaw
-  with a red grip, the Linking Tool a nickel tool with a purple grip and a blue lens, the Filter
-  a round steel sieve with one lit cell. In the inventory, in a hand and in JEI.
+  with a red grip, the Linking Tool (A since 2026-12-15) a steel wand on a purple grip with a
+  blue crystal and three sparks at the tip, the Filter a round steel sieve with one lit cell. In
+  the inventory, in a hand and in JEI.
+- The balance review (2026-12-15, `design/energy-tiers.md`, run on the server only): the pads,
+  the injector and the Linking Tool crafted with a copper ingot (JEI shows copper, no board); a
+  pad network with its injector drained still moves energy and stops moving items; a 5x5 tap on
+  bedrock reads 833 FE/t at the top of its ramp (it read 7,500); a Crystal Charger with sixteen
+  energy upgrades fills ten crystals a tick; the Electric Blast Furnace on copper draws 2,000 FE
+  a tick for each item of its lot, the Refinery and the Reactor 2,000 an operation, the crusher
+  20 bare.
 - AE2 and Metallurgic Infusers (2026-12-13, run on the server only, his question in
   `design/pads-and-ae2-patterns.md`): a pattern provider with blocking on, one pad on a side
   (I/O network) and one on its top (infusing network); three or more infusers, each with a pad
@@ -636,7 +644,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     Machine Frame, the Wrench, the Linking Tool and the Filter, each as now and three candidates
     (`art/mockups/candidates/tools.png`, from `art/mockups/generate_tool_candidates.py`). His
     picks (2026-12-13): "machine frame C, Wrench B, linking tool C, filter B", in the scripts
-    that own them. Next sheet when he wants one: the weakest blocks (the plain Machine Casing,
+    that own them; on 2026-12-15 "lets switch the linking tool to version A" (the wand), in
+    `generate_item_mockups.py`. Next sheet when he wants one: the weakest blocks (the plain Machine Casing,
     the Capacitance Cage's top, the plain Geothermal Casing).
 
 ## After 0.1

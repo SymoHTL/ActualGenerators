@@ -6,7 +6,7 @@
       "tag": "c:gems/amethyst"
     },
     "B": {
-      "item": "actualgenerators:circuit_board"
+      "tag": "c:ingots/copper"
     },
     "F": {
       "item": "actualgenerators:machine_frame"

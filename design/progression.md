@@ -45,8 +45,8 @@ No gate is reachable on farmed vanilla alone from the second one up.
 | Gate | What opens it | What it unlocks |
 |---|---|---|
 | 0. Bricks and iron | A hammer (hand-made dusts) and the **basic Blast Furnace**, a box of refractory bricks fired with coal, no FE | Steel; sintered magnets; frames, casings, hatches |
-| 1. Steel | Steel from the basic furnace | The Resonance Crusher (dusts in bulk with bonus); the early generators; salt from boiled water; lead for the first battery tier; the Surge Bank waits for Polymer |
-| 2. Polymer and silicon | The **Fermenter**, **Refinery** and **Chemical Reactor** running on cane; the **EBF** (FE, copper coils, refractory) making silicon | Polymer, circuit boards, Photovore, Logic Ports and the Energy Injector, Flux Coupler, Surge Bank, the Geothermal Tap (Polymer piping) |
+| 1. Steel | Steel from the basic furnace | The Resonance Crusher (dusts in bulk with bonus); the early generators; salt from boiled water; lead for the first battery tier; Logic Ports, the Energy Injector and the Linking Tool (since 2026-12-15, `design/energy-tiers.md`); the Surge Bank waits for Polymer |
+| 2. Polymer and silicon | The **Fermenter**, **Refinery** and **Chemical Reactor** running on cane; the **EBF** (FE, copper coils, refractory) making silicon | Polymer, circuit boards, Photovore, Flux Coupler, Surge Bank, the Geothermal Tap (Polymer piping) |
 | 3. Brine | A tap running: thermal brine through the Refinery and the Reactor | Corium, lithium, the Annihilation Furnace, the Li-ion crystal tier, nickel for the mid tier |
 | 4. Tungsten and aluminium | Wolframite and bauxite through the EBF | The Tesla Array: tungsten spark gaps, aluminium top loads, Polymer decking and insulation, silicon switch modules, the nether star and dragon's breath |
 
@@ -97,7 +97,7 @@ New, all need-driven, with the recipe that needs them:
 | **Ethanol**, **Ethylene** (fluids) | fermenter, refinery | Polymer |
 | **Polymer** | reactor; ring of eight round an empty centre makes four decking | decking, coil insulation, capacitor dielectric, circuit boards, tap piping, tier gates |
 | **Silicon** | EBF, quartz + coal | Photovore, circuit boards, switch modules |
-| **Circuit board** | reactor, Polymer + glass + copper | Logic Ports, Energy Injector, Linking Tool, Config Card (with ender pearls), Flux Coupler |
+| **Circuit board** | reactor, Polymer + glass + copper | Flux Coupler, the diamond tier (the network's three took it from 2026-12-11 to 12-15) |
 | **Thermal brine** (fluid) | the tap, in place of Corium | refinery |
 | **Magmatic residue** | refinery, from brine only | Corium |
 | **Lithium** | refinery, from brine; an ore is section 6 | Li-ion crystal tier, energy hatch grades |

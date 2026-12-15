@@ -13,8 +13,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Corrosion Cell**: weathers copper one stage at a time and harvests the reaction.
 - **Spawner Siphon**: holds a spawner's countdown and banks FE for every spawn it denies.
 - **Enchantment Combustor**: burns the enchantments off gear and hands the gear back.
-- **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers;
-  brings up Thermal Brine.
+- **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
+  its rating growing with the square of the plate; brings up Thermal Brine.
 - **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava.
 - **Tesla Array**: the endgame. A hexagonal deck under one huge coil, paid day and night, double
   in rain, twenty times in a storm, and it can seed a storm over itself.
@@ -24,9 +24,12 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
   **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
-  calibrates), **Surge Bank**, **Crystal Charger**, **Flux Crystal** and **Flux Coupler**.
+  calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten crystals a tick), **Flux
+  Crystal** and **Flux Coupler**.
 - One chassis for every machine: input and output per side, redstone modes, the config card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers.
+- Machines that make things draw on five energy tiers, 20 to 200,000 FE a tick an operation:
+  the crusher on the first, the Electric Blast Furnace and both plants on the third.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate.
 
@@ -35,7 +38,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Logic Ports**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays the network's way, and its range upgrades set the reach.
+  pays for the items and fluids a network moves (energy moves free), and its range upgrades set
+  the reach. The pads, the injector and the Linking Tool are made from copper, iron and
+  amethyst, so a network is there from the first steel.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
   per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.

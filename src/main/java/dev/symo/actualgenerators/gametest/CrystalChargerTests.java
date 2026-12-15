@@ -196,9 +196,10 @@ public final class CrystalChargerTests {
     }
 
     /**
-     * The reason it takes one crystal at a time: a stack feeds through steadily. Charged crystals
-     * appear in the output while the rest of the stack is still queued, rather than the whole lot
-     * vanishing into the machine and reappearing minutes later.
+     * The reason it takes one crystal at a time while its rate is under a crystal a tick: a stack
+     * feeds through steadily. Charged crystals appear in the output while the rest of the stack is
+     * still queued, rather than the whole lot vanishing into the machine and reappearing minutes
+     * later.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void crystalsComeOutOneAtATimeRatherThanAllAtOnce(GameTestHelper helper) {
@@ -225,6 +226,45 @@ public final class CrystalChargerTests {
                             "and what has come out is finished, not part way");
                     helper.assertValueEqual(machine.processing().getCount(), 1,
                             "with exactly one crystal in hand at a time");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Fitted, it fills as many crystals a tick as its rate covers, up to {@code crystalsAtOnce}
+     * (ten by default): ten times what one crystal at a time gave a full slot of energy upgrades
+     * (Symo, 2026-12-15: "crystal charger fitted rate needs to be 10x"). The buffer is topped up
+     * every tick, so the reading is the charger's own pace, and every crystal that comes out is
+     * full and came out with the nine others of its lot.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aFittedChargerFillsTenCrystalsATick(GameTestHelper helper) {
+        int ticks = 5;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(MACHINE, ModBlocks.CRYSTAL_CHARGER.get());
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    IItemHandler upgrades = machine.upgradeInventory();
+                    upgrades.insertItem(UpgradeType.ENERGY.ordinal(),
+                            new ItemStack(ModItems.ENERGY_UPGRADE.get(), machine.maxUpgrades(UpgradeType.ENERGY)), false);
+                    machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
+                    machine.inputHandler().insertItem(0, ModItems.FLUX_CRYSTAL.toStack(64), false);
+                })
+                .thenExecuteFor(ticks, () -> {
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
+                    machine.wake();
+                })
+                .thenExecute(() -> {
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    ItemStack output = machine.outputHandler().getStackInSlot(0);
+                    helper.assertValueEqual(machine.crystalsAtOnce(FluxCrystalItem.capacity()), 10,
+                            "a full slot of energy upgrades fills ten empty crystals a tick");
+                    helper.assertTrue(output.getCount() >= 10 * (ticks - 2),
+                            "ten crystals a tick in " + ticks + " ticks, got " + output.getCount());
+                    helper.assertValueEqual(output.getCount() % 10, 0, "each lot comes out whole");
+                    helper.assertValueEqual(FluxCrystalItem.energyOf(output), FluxCrystalItem.capacity(),
+                            "and what has come out is full");
                 })
                 .thenSucceed();
     }

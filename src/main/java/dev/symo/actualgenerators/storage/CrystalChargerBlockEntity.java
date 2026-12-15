@@ -31,10 +31,13 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The bulk charger and discharger for flux crystals.
  *
- * <p>It takes one crystal at a time out of whatever stack is waiting and drops each finished one
- * straight into the output slot, so a stack feeds through steadily rather than disappearing for
- * minutes and coming back all at once. The cost to the server is one component write per tick
- * whatever is queued behind it.
+ * <p>It takes one crystal at a time out of whatever stack is waiting while its rate is under a
+ * crystal a tick, and as many as its rate fills in a tick past that, up to {@code crystalsAtOnce}
+ * (Symo, 2026-12-15: "crystal charger fitted rate needs to be 10x"; {@code design/energy-tiers.md}).
+ * Each finished lot drops straight into the output slot, so a stack feeds through steadily rather
+ * than disappearing for minutes and coming back all at once. The crystals taken together came out
+ * of one stack, so they share one charge and one component; the cost to the server is one
+ * component write per tick whatever is queued behind it.
  *
  * <p>It runs one way or the other, not both. In charge mode it spends its buffer to fill crystals;
  * in discharge mode it empties them back into its buffer. Partly-charged crystals are welcome in
@@ -79,13 +82,16 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         }
     };
 
-    /** The one crystal taken out of the input slot, its charge written in as the work goes on. */
+    /**
+     * The crystals taken out of the input slot together, their one charge written in as the work
+     * goes on. Their count is the lot's size, fixed when it was taken.
+     */
     private ItemStack processing = ItemStack.EMPTY;
-    /** FE moved into or out of that crystal so far, and what it needs in total. */
+    /** FE moved into or out of those crystals so far, and what they need in total; whole multiples of the count. */
     private long moved;
     private long needed;
 
-    /** The crystal's charge when it was committed, so the running total writes back exactly. */
+    /** Each crystal's charge when they were committed, so the running total writes back exactly. */
     private long started;
 
     private boolean discharging;
@@ -94,8 +100,8 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         super(ModBlockEntities.CRYSTAL_CHARGER.get(),
                 pos,
                 state,
-                () -> ServerConfig.valueOr(ServerConfig.CRYSTAL_CHARGER_CAPACITY, 400_000L),
-                () -> ServerConfig.valueOr(ServerConfig.CRYSTAL_CHARGER_TRANSFER, 5_000),
+                () -> ServerConfig.valueOr(ServerConfig.CRYSTAL_CHARGER_CAPACITY, 16_000_000L),
+                () -> ServerConfig.valueOr(ServerConfig.CRYSTAL_CHARGER_TRANSFER, 100_000),
                 defaultSides());
     }
 
@@ -134,6 +140,32 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         return energy.getMaxExtract();
     }
 
+    /**
+     * How many crystals that each need {@code needEach} it takes at once: as many as its rate fills
+     * in one tick, never fewer than one and never more than {@code crystalsAtOnce}. Whole crystals a
+     * tick and not one more: a lot its rate cannot finish in a tick finishes in two and moves fewer.
+     */
+    public int crystalsAtOnce(long needEach) {
+        int most = Math.max(1, ServerConfig.valueOr(ServerConfig.CRYSTAL_CHARGER_AT_ONCE, 10));
+        if (needEach <= 0) {
+            return most;
+        }
+        return (int) Math.clamp(ratePerTick() / needEach, 1L, most);
+    }
+
+    /** The crystals the next lot takes, so the item pass comes forward before the slot runs short of them. */
+    @Override
+    protected int inputsPerBatchItem() {
+        ItemStack input = inputs.getStackInSlot(0);
+        long charge = input.getItem() instanceof FluxCrystalItem ? FluxCrystalItem.energyOf(input) : 0;
+        return crystalsAtOnce(discharging ? charge : FluxCrystalItem.capacity() - charge);
+    }
+
+    @Override
+    protected int outputsPerBatchItem() {
+        return inputsPerBatchItem();
+    }
+
     @Override
     public int displayedEnergyRate() {
         if (processing.isEmpty()) {
@@ -152,12 +184,15 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
             return false;
         }
 
+        int count = processing.getCount();
         long step = Math.min(ratePerTick(), needed - moved);
         step = discharging ? Math.min(step, energy.room()) : Math.min(step, energy.stored());
+        // Whole FE for every crystal of the lot, so each one's charge is exactly started +- moved / count.
+        step -= step % count;
         if (step <= 0) {
             if (!discharging) {
-                // It takes whatever the buffer holds, so the first FE that arrives is its next step.
-                energy.wakeOnceItHolds(1);
+                // It takes whatever the buffer holds, an FE for each crystal, so that is its next step.
+                energy.wakeOnceItHolds(count);
             }
             return false;
         }
@@ -168,7 +203,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
             energy.consume(step);
         }
         moved += step;
-        FluxCrystalItem.setEnergy(processing, discharging ? started - moved : started + moved);
+        FluxCrystalItem.setEnergy(processing, discharging ? started - moved / count : started + moved / count);
         setChanged();
 
         if (moved >= needed) {
@@ -178,12 +213,13 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     }
 
     /**
-     * Takes one crystal out of the input slot before a single FE moves.
+     * Takes the next lot out of the input slot before a single FE moves: one crystal, or as many as
+     * the rate fills in a tick ({@link #crystalsAtOnce}).
      *
-     * <p>One at a time, even when a whole stack is waiting: a finished crystal drops into the
-     * output slot as soon as it is done, so a stack trickles through instead of disappearing for
-     * minutes and landing in a lump. It costs nothing to do it this way — the throughput is the FE
-     * rate either way, and a crystal is one component write per tick whatever is queued behind it.
+     * <p>Never the whole stack: a finished lot drops into the output slot as soon as it is done, so
+     * a stack trickles through instead of disappearing for minutes and landing in a lump. It costs
+     * nothing to do it this way: the throughput is the FE rate either way, and a lot is one
+     * component write per tick whatever is queued behind it.
      *
      * <p>The crystal leaves the slot first, as in every other machine here: whatever is being paid
      * for has to be committed up front, or a player can bank most of a charge and pull it back out.
@@ -195,14 +231,19 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         }
         long charge = FluxCrystalItem.energyOf(input);
         long need = discharging ? charge : FluxCrystalItem.capacity() - charge;
-        if (need <= 0 || !hasRoomInOutput(input)) {
+        if (need <= 0) {
+            return false;
+        }
+        // Room for a smaller lot is not waited out: the output's room is the lot.
+        int count = roomInOutput(input, Math.min(crystalsAtOnce(need), input.getCount()));
+        if (count <= 0) {
             return false;
         }
 
-        processing = inputs.extractItem(0, 1, false);
+        processing = inputs.extractItem(0, count, false);
         started = charge;
         moved = 0;
-        needed = need;
+        needed = need * processing.getCount();
         return !processing.isEmpty();
     }
 
@@ -221,10 +262,10 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         return true;
     }
 
-    /** Whether a finished crystal would fit in the output slot, which is what gates the next one. */
-    private boolean hasRoomInOutput(ItemStack template) {
-        ItemStack finished = FluxCrystalItem.withEnergy(template, 1, discharging ? 0 : FluxCrystalItem.capacity());
-        return outputs.insertItem(0, finished, true).isEmpty();
+    /** How many of {@code count} finished crystals the output slot takes, which is what gates the next lot. */
+    private int roomInOutput(ItemStack template, int count) {
+        ItemStack finished = FluxCrystalItem.withEnergy(template, count, discharging ? 0 : FluxCrystalItem.capacity());
+        return count - outputs.insertItem(0, finished, true).getCount();
     }
 
     // ------------------------------------------------------------------ mode

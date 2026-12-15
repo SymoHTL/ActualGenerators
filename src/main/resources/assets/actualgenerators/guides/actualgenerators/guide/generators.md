@@ -124,9 +124,10 @@ top of it, and the tap in the middle of one of the cap's sides, facing out.
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-The plate is the bore. Every plate block is one more share of the rating, 300 FE/t each by
-default, so the smallest tap, 5×5, makes 7,500 FE/t at full depth and a 15×15 makes 67,500; the
-buffer and the hatch rate grow with it, and so does the draw on the pocket.
+The plate is the bore, and the rating grows with the square of it: a 15×15 makes 67,500 FE/t at
+full depth, a 9×9 8,748 and the smallest, 5×5, 833. A plate three times as wide makes eighty-one
+times the power, so the tap is worth building big; the buffer and the hatch rate grow with the
+plate, and so does the draw on the pocket.
 Depth is measured at the plate, so dig: a plate laid on bedrock earns the whole rating. Nothing
 is made before the plate and the cap stand. No upgrades and no tier; a warm-up ramp, like every
 generator paid by the world. Energy leaves through **Energy Hatches** and brine through

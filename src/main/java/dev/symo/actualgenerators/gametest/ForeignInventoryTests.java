@@ -224,9 +224,9 @@ public final class ForeignInventoryTests {
     }
 
     /**
-     * A trickle pays. The toll is priced by the bucket and by the thousand FE, and what a send
-     * owes is rounded UP: it was rounded down, so a sender of fifty millibuckets, or of forty FE,
-     * at a time moved them for nothing for ever.
+     * A trickle pays. The fluid toll is priced by the bucket, and what a send owes is rounded UP:
+     * it was rounded down, so a sender of fifty millibuckets at a time moved them for nothing for
+     * ever.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aSendWorthLessThanOneFeOfTollStillPaysOne(GameTestHelper helper) {
@@ -246,22 +246,41 @@ public final class ForeignInventoryTests {
                 .thenSucceed();
     }
 
-    /** The same for energy: forty FE owe less than one FE of toll at the shipped cut, and pay one. */
+    /**
+     * Moving energy is free (Symo, 2026-12-15: "it shouldnt cost energy to move energy"): what a
+     * send carries arrives whole and the injector pays nothing for it. It paid a cut in permille.
+     */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void anEnergySendWorthLessThanOneFeOfTollStillPaysOne(GameTestHelper helper) {
-        int permille = ServerConfig.valueOr(ServerConfig.LINK_FE_PERMILLE_OF_ENERGY, 20);
-        behindAPad(helper, SOURCE, new Battery(1_000, 40, 1_000));
-        Battery cell = behindAPad(helper, NEAR, new Battery(1_000, 0, 1_000));
+    public static void anEnergySendCostsTheInjectorNothing(GameTestHelper helper) {
+        behindAPad(helper, SOURCE, new Battery(100_000, 40_000, 100_000));
+        Battery cell = behindAPad(helper, NEAR, new Battery(100_000, 0, 100_000));
         helper.startSequence()
                 .thenExecute(() -> {
-                    helper.assertTrue(permille > 0 && 40L * permille < 1_000,
-                            "the rig: forty FE owe less than one FE of toll on this server");
                     send(helper, TransferKind.ENERGY);
                     LinkPortTests.injector(helper).energyStorage().setEnergy(1_000);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(cell.stored(), 40L, "the forty FE arrive"))
-                .thenExecute(() -> helper.assertValueEqual(LinkPortTests.injector(helper).energyStorage().stored(), 999L,
-                        "and they cost one FE, not nothing"))
+                .thenWaitUntil(() -> helper.assertValueEqual(cell.stored(), 40_000L, "the forty thousand FE arrive"))
+                .thenExecute(() -> helper.assertValueEqual(LinkPortTests.injector(helper).energyStorage().stored(), 1_000L,
+                        "and the injector paid nothing for them"))
+                .thenSucceed();
+    }
+
+    /**
+     * So a network whose injector is flat still carries energy. Items on it still stop
+     * ({@code LinkPortTests.aNetworkWithNothingPayingForItMovesNothing}); it is the injector's
+     * reach the pads need, not its charge.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aNetworkWithAFlatInjectorStillCarriesEnergy(GameTestHelper helper) {
+        behindAPad(helper, SOURCE, new Battery(100_000, 40_000, 100_000));
+        Battery cell = behindAPad(helper, NEAR, new Battery(100_000, 0, 100_000));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    send(helper, TransferKind.ENERGY);
+                    LinkPortTests.injector(helper).energyStorage().setEnergy(0);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(cell.stored(), 40_000L,
+                        "the forty thousand FE arrive with nothing in the injector"))
                 .thenSucceed();
     }
 

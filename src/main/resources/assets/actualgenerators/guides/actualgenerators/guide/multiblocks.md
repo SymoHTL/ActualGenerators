@@ -74,7 +74,7 @@ has its own limits, and the controller's window shows the shape before you place
 **The size is the grade.** There are no upgrade slots and no tier on a controller. Every block
 inside the furnace's shell is one more item per operation, so a 5×7×5 with forty-five blocks
 inside does forty-five times the work of a 3×7×3 in the same time, and makes forty-five times
-the FE/t; every block in the tap's plate is one more share of its rating. The buffer and the
+the FE/t; the tap's rating grows with the square of its plate. The buffer and the
 hatch rate grow with it, the way they grow with the batch on a single-block machine. Want more?
 Build bigger.
 
@@ -279,8 +279,8 @@ the FE bar on an energy hatch.
 
 A plate, not a box: a square of **Geothermal Casing** on the ground, five to fifteen on a side
 and always odd, with a 3×3 cap of Machine Casing centred on top of it and the tap in the middle
-of one of the cap's sides, facing out. Hatches go in the cap. Every plate block is a share of
-the rating and the plate is what has to lie deep, so dig to bedrock and lay it there. See
+of one of the cap's sides, facing out. Hatches go in the cap. The rating grows with the square
+of the plate and the plate is what has to lie deep, so dig to bedrock and lay it there. See
 [Generators](generators.md) for what it makes and the heat it draws on.
 
 <RecipeFor id="actualgenerators:geothermal_casing" />

@@ -695,16 +695,17 @@ public class ModRecipeProvider extends RecipeProvider {
         guide(output);
 
         // The tool, the filter, and the two items that carry energy around.
-        // The network opens with the Chemical Reactor: a circuit board in the tool, the injector
-        // and every fourth pad (Symo, 2026-12-11, design/re-gating.md 1 b).
+        // A copper ingot where the circuit board was in the tool, the injector and the pads: the
+        // board is the Chemical Reactor's, a tier 3 machine, and the network is wanted before it
+        // (Symo, 2026-12-15, design/energy-tiers.md; it undoes design/re-gating.md 1 b).
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.LINKING_TOOL.get())
                 .pattern("I I")
                 .pattern(" B ")
                 .pattern(" A ")
                 .define('I', Tags.Items.INGOTS_IRON)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('A', Tags.Items.GEMS_AMETHYST)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
         row(output, ModItems.FILTER.get())
@@ -727,22 +728,22 @@ public class ModRecipeProvider extends RecipeProvider {
 
         machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "ARA")
                 .define('A', Tags.Items.GEMS_AMETHYST)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('R', Blocks.REDSTONE_BLOCK)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_frame", hasFrame())
                 .save(output);
 
-        // Logistics. Ports are made four at a time from one circuit board, because a base needs
-        // one per machine face, and a network that costs a board per end would never get built.
+        // Logistics. Ports are made four at a time, because a base needs one per machine face,
+        // and a network that costs a lot per end would never get built.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PORT.get(), 4)
                 .pattern(" A ")
                 .pattern("IBI")
                 .pattern(" R ")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('I', Tags.Items.INGOTS_IRON)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('R', Tags.Items.DUSTS_REDSTONE)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
         row(output, ModItems.LINK_RANGE_UPGRADE.get())

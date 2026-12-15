@@ -35,8 +35,8 @@ flat pads stuck onto a face, put on a named network with the Linking Tool. A wor
 pads, one Energy Injector, and two clicks in the pad window. The pages under Logic Ports walk
 through it, and the Linking Tool draws the whole network in the world while you hold it.
 
-The pads, the injector and the tool are made with **Circuit Boards** from the
-[Chemical Reactor](refinery-and-reactor.md). Until then, a machine set to push on a face hands its
+The pads, the injector and the tool take copper, amethyst and iron, and the injector a Machine
+Frame, so a network is there from the first steel. A machine set to push on a face also hands its
 energy to the block beside it (see [the machine chassis](machines.md)).
 
 ## What to read next

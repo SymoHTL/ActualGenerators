@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
@@ -53,8 +54,9 @@ import java.util.List;
  * <p><b>Heat</b> is the worst coil's ({@link HeatingCoilBlock#heat()}), looked at whenever the
  * structure is validated. A recipe runs where its heat is at most the furnace's, and an operation
  * takes the recipe's ticks times the recipe's heat over the furnace's: a hotter furnace is
- * faster, never cheaper. FE is drawn every working tick, {@code energyPerItemTickPerHeat} times
- * the heat times the lot, so an item costs the same FE on any coil.
+ * faster, never cheaper. FE is drawn every working tick, the furnace's energy tier
+ * ({@link EnergyTier}) times the lot on copper coils and more on hotter ones by the ratio of the
+ * heats, so an item costs the same FE on any coil.
  *
  * <p><b>Upgrades</b>: the one controller that takes the four upgrade items (Symo, call 3 b).
  * Speed and overclock shorten an operation as on any machine, at the chassis' superlinear FE;
@@ -98,7 +100,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
 
     public ElectricBlastFurnaceBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ELECTRIC_BLAST_FURNACE.get(), pos, state,
-                () -> ServerConfig.valueOr(ServerConfig.EBF_CAPACITY, 8_000L));
+                () -> ServerConfig.valueOr(ServerConfig.EBF_CAPACITY, 400_000L));
     }
 
     // ------------------------------------------------------------------ the shape
@@ -347,14 +349,17 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
 
     // ------------------------------------------------------------------ work
 
-    public static int energyPerItemTickPerHeat() {
-        return ServerConfig.valueOr(ServerConfig.EBF_ENERGY_PER_ITEM_TICK_PER_HEAT, 20);
+    /** FE a tick for one item on copper coils, before upgrades: the furnace's energy tier. */
+    public static int energyPerItemTickOnCopper() {
+        return EnergyTier.perTick(ServerConfig.EBF_ENERGY_TIER, 3);
     }
 
     /** FE a tick for one item at this heat (the running lot's own), before upgrades. */
     @Override
     protected int baseEnergyPerTick() {
-        return energyPerItemTickPerHeat() * Math.max(1, lot > 0 ? lotHeat : heat);
+        int at = Math.max(1, lot > 0 ? lotHeat : heat);
+        int copper = Math.max(1, ServerConfig.valueOr(ServerConfig.EBF_COPPER_COIL_HEAT, 2));
+        return (int) Math.min(Integer.MAX_VALUE, (long) energyPerItemTickOnCopper() * at / copper);
     }
 
     /** Ticks the running lot takes with the upgrades in now; zero between lots. */

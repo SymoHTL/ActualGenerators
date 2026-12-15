@@ -386,10 +386,11 @@ public final class LinkPortTests {
     }
 
     /**
-     * Wireless is not free, and a network nothing is paying for is not a network.
+     * Moving things is not free, and a network nothing is paying for moves no items.
      *
-     * <p>This is the whole reason the Energy Injector exists, so it is checked from the empty side:
-     * the same rig that works above moves nothing at all once the injector is drained.
+     * <p>Checked from the empty side: the same rig that works above moves nothing at all once the
+     * injector is drained. Energy is the exception and moves free
+     * ({@code ForeignInventoryTests.aNetworkWithAFlatInjectorStillCarriesEnergy}).
      */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aNetworkWithNothingPayingForItMovesNothing(GameTestHelper helper) {

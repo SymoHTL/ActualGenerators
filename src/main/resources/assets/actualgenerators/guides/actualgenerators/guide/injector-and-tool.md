@@ -95,16 +95,17 @@ Overworld. A network takes one card; every other injector on it refuses a second
 
 <RecipeFor id="actualgenerators:energy_injector" />
 
-Wireless costs FE, and the injector is what pays. Link it onto a network with the same tool and the
-same two clicks as a pad. Every send is paid for out of the injectors on the network: a price per
-item, per bucket, and a cut in permille of any FE moved. Every budget is clamped to what the network
-can afford before anything moves, so a network with no injector, or with flat ones, moves nothing.
+Moving things costs FE, and the injector is what pays. Link it onto a network with the same tool and
+the same two clicks as a pad. Every send of items or fluids is paid for out of the injectors on the
+network, a price per item and per bucket, and every budget is clamped to what the network can afford
+before anything moves, so a network with flat injectors moves no items and no fluids. Energy moves
+free: moving power costs no power.
 
 It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 
-The injector is the one block in the mod that **auto-pulls energy by default**. The network that
-would carry FE to an injector is the network the injector has to pay for first, so a buffer that
-waited to be pushed into could never fill.
+The injector is the one block in the mod that **auto-pulls energy by default**: set beside a
+generator or a bank, it fills without a pad. A pad on the same network can feed it too, since
+energy moves free.
 
 Injectors are drawn by the tool like pads, but they are not part of the reach and get no line to
 the centre.

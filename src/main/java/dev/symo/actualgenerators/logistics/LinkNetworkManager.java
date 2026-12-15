@@ -1080,6 +1080,15 @@ public class LinkNetworkManager extends SavedData {
         return network != null && runPass(network, time);
     }
 
+    private static boolean carriesEnergy(Network network) {
+        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            if ((network.channel(channel).kinds() & ChannelSettings.bit(TransferKind.ENERGY)) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean runPass(Network network, long time) {
         List<PortFace> ports = loadedPorts(network);
         runSignals(network, ports, time);
@@ -1087,7 +1096,10 @@ public class LinkNetworkManager extends SavedData {
             return false;
         }
         PowerBank power = new PowerBank(loadedInjectors(network));
-        if (power.available() <= 0) {
+        // Items and fluids pay the injectors; energy moves free, so a network whose injectors
+        // are flat still carries energy (design/energy-tiers.md).
+        boolean paid = power.available() > 0;
+        if (!paid && !carriesEnergy(network)) {
             return false;
         }
 
@@ -1099,7 +1111,7 @@ public class LinkNetworkManager extends SavedData {
                 continue;
             }
             for (TransferKind kind : TransferKind.material()) {
-                if ((kinds & ChannelSettings.bit(kind)) == 0) {
+                if ((kinds & ChannelSettings.bit(kind)) == 0 || !paid && kind != TransferKind.ENERGY) {
                     continue;
                 }
                 Distribution distribution = settings.distribution(kind);

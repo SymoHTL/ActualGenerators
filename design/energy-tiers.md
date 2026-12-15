@@ -1,0 +1,68 @@
+# Energy tiers, free energy on the pads, the tap and the charger (2026-12-15)
+
+Symo's balance review of the `[balance]` table of 2026-12-13. Recipes and config are not save
+data, so all of this can still change after the pack world's first day; the new config keys are
+frozen names (`frozen-ids.txt`).
+
+## 1. What he said (2026-12-15, verbatim)
+
+"energy_injector, it shouldnt cost energy to move energy
+basically all machines that are directly for producing stuff should use around the same amount of
+energy like mekanism does it, however we will have like 5 tiers of energy usage where the simpler
+machines sit in tier 1 and the hardest in tier 5
+crystal charger fitted rate needs to be 10x
+wait the ebf_largest_constantan does 105 items per tick, damn, i sadly dont think we have a recepie
+that expensive yet, but i like it
+geothermal_tap needs adjustment i think it is currently way to strong for early game, it needs to
+scale better
+otherwise looks good, maybe a second table what each of them cost in raw materials + time for max
+upgraded crafted (all base materials + how long for a max size/upgraded machine)"
+
+## 2. The calls and his answers (2026-12-15, through the question tool)
+
+1. **Tier FE/t**: "20/200/2k/20k/200k". FE a tick for ONE operation, bare; a multiblock pays it
+   for every item of its lot; speed, overclock and the tier upgrade scale on top as before.
+2. **Which machine sits where**: "Crusher 1, everything else 3, but now i think we have to tweak
+   the pad recepie since it basically needs a tier 3 power consuming machine". The Resonance
+   Crusher is tier 1; the Electric Blast Furnace, the Refinery and the Chemical Reactor tier 3.
+   Tiers 2, 4 and 5 have no machine yet.
+3. **The pads**: "Whole network, no board". The pads, the Energy Injector and the Linking Tool
+   take a copper ingot where they took a Circuit Board; the board stays in the diamond tier
+   upgrade and the Flux Coupler. This undoes call 1 b of `design/re-gating.md` for the network.
+4. **The tap**: "Grows with area squared". The rating is the 15x15 plate's 67,500 FE/t times
+   (plates / 225) squared, times the depth as before: 833 at 5x5, 3,201 at 7x7, 8,748 at 9x9,
+   19,521 at 11x11, 38,083 at 13x13, 67,500 at 15x15.
+5. **The charger**: "10 crystals at once". Bare it fills one crystal at a time as now; once its
+   rate passes a crystal a tick it takes as many crystals at once as the rate covers, up to ten
+   (`crystalsAtOnce`). A crystal still holds 5,000,000 FE; fitted, ten a tick is 50,000,000 FE/t.
+   The buffer doubles with it (8M to 16M bare, 144M fitted) so a fitted tick fits in it twice.
+6. **The second table**: "Both columns". Every machine at its largest, every upgrade slot full,
+   the best tier and the cheapest hatches it needs, in the materials a player mines; and the time
+   the machines of the mod take to make it, once on the smallest bare machines and once on maxed
+   ones.
+7. **Moving energy**: free. Items and fluids still pay the injector (10 FE an item, 10 FE a
+   bucket); energy pays nothing. A network still needs an injector: the reach is fitted in it.
+
+## 3. How it is built
+
+- `machine/EnergyTier`: the five FE/t figures are one server-config list
+  (`energy_tiers.energyPerTick`), and each machine that makes things names its tier
+  (`energyTier` in its section). The old per-machine figures (`energyPerTick` of the crusher,
+  `energyPerItemTickPerHeat` of the furnace, `energyPerOperationTick` of the plants) stay defined
+  and unread, their comments saying so (CLAUDE.md, "What a world keeps by name stays
+  registered").
+- The Electric Blast Furnace draws its tier on copper coils and more on hotter ones by the ratio
+  of the heats (`tier x heat / copper heat` an item), and finishes sooner by the same ratio, so an
+  item still costs the same on any coil.
+- The buffers keep their seconds of work: the furnace, the Refinery and the Reactor hold the same
+  number of ticks of their own bare work as before.
+- The tap reads `energyPerTickAt15x15`; the old `energyPerTick` (per plate) stays defined and
+  unread. Brine stays one millibucket per `energyPerBrineMillibucket` FE, so a small tap makes
+  brine as slowly as it makes FE: a Lithium Carbonate (4,000 mB) is about 5 minutes of the largest
+  tap, 38 of a 9x9 and 6.7 hours of a 5x5.
+- The energy toll (`energyTollPermille`) stays defined and unread. A network whose injectors
+  are flat still runs its energy channels (`LinkNetworkManager.runPass`) and skips the rest.
+- The charger takes `min(crystalsAtOnce, rate / need)` crystals of the input stack at once, at
+  least one, and never more than the output slot has room for; they share one charge, and every
+  step is a whole multiple of their count, so each crystal's charge stays exact.
+- The pads, the injector and the tool: `Tags.Items.INGOTS_COPPER` where the board was.

@@ -2307,11 +2307,10 @@ public final class CompatTests {
     }
 
     /**
-     * A source that never runs dry behind an ultimate pad whose network can pay the toll on
-     * {@code Integer.MAX_VALUE} FE, so the pad asks for all of that in one call and the
-     * capacitor answers it in full: the receiver fills to its brim and nothing in the sum
-     * overflows. Two injectors, because one full one pays the toll on less than that at the
-     * shipped config, and a pad never asks for more than its network can pay for.
+     * A source that never runs dry behind an ultimate pad, so the pad asks for
+     * {@code Integer.MAX_VALUE} FE in one call and the capacitor answers it in full: the receiver
+     * fills to its brim and nothing in the sum overflows. The second injector is from when moving
+     * energy paid a toll (until 2026-12-15) and one full one paid it on less than that.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
     public static void anImmersiveCreativeCapacitorFillsAReceiverAtTheTopTier(GameTestHelper helper) {

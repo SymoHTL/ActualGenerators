@@ -56,7 +56,7 @@ Nine, every one of them built:
 | Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
 | Early | Photovore | Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
 | Early | Corrosion Cell | A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
-| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — every plate block is another share of the rating, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
+| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
 | Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Machine Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
@@ -93,6 +93,11 @@ Every machine in the mod ships with the same chassis:
   old one back. Each rung up to netherite is four of its material round the rung
   below, plus a gate item from gold up; ultimate is a netherite tier and a nether
   star.
+- **Five energy tiers** — a machine that makes things draws 20, 200, 2,000,
+  20,000 or 200,000 FE a tick for one operation bare, the simplest machines on
+  the first tier and the hardest on the fifth, a multiblock for every item of its
+  lot; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
+  Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3.
 - **Persistent overclock** — the overclock ramps up while the machine works and
   does **not** reset between recipes; it only decays when the machine runs out
   of work or power. Keep the supply chain fed and the machine stays hot.
@@ -261,9 +266,10 @@ tick.
   and lossless while solid — the opposite pole from the Surge Bank. Strictly
   optional: energy *transport* runs through Logic Ports — crystals are the big
   dumb battery, never a toll gate. It takes one crystal at a time out of whatever
-  stack is waiting and drops each finished one straight into the output, so a
-  stack feeds through steadily instead of vanishing for minutes and landing in a
-  lump. Energy upgrades only, since a lossless transfer has no speed to buy,
+  stack is waiting, or as many as its rate fills in a tick (up to ten, with a full
+  slot of energy upgrades), and drops each finished lot straight into the output,
+  so a stack feeds through steadily instead of vanishing for minutes and landing
+  in a lump. Energy upgrades only, since a lossless transfer has no speed to buy,
   only throughput. A button flips it between filling crystals and emptying them,
   and partly-charged ones are welcome either way, which is how a mixed pile gets
   normalised back into something that stacks.
@@ -375,10 +381,10 @@ keeps its setup) and, clicked twice, **reset** it: blank, its filters and
 upgrades back to you. A channel can be **named** in the band over the tabs, for
 the whole network, by anyone who may change it.
 
-Wireless is not free. An **Energy Injector** is linked onto a network the same
-way a pad is, and pays FE for every send the network makes; redstone and what
-a block pushes into a pad are free. A network with nothing powering it sends
-nothing at all.
+Moving things is not free. An **Energy Injector** is linked onto a network the
+same way a pad is, and pays FE for every send of items or fluids the network
+makes; energy, redstone and what a block pushes into a pad are free. A network
+whose injectors are flat sends no items and no fluids, and still carries power.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**
@@ -459,9 +465,9 @@ gold, copper and salt for the Corrosion Cell, pistons and iron for the Impact
 Dynamo, lead blocks and Polymer for the Surge Bank — so rebalancing a whole tier
 means editing one recipe rather than nine. What the later machines make gates
 what comes after them: Circuit Boards out of the Chemical Reactor go into the
-Linking Tool, the Energy Injector and the pads (one board makes four), Polymer
-into the Geothermal Tap and the Surge Bank, Lithium Carbonate into the graded
-energy hatches. Upgrades are single-row recipes because they are made by the
+Flux Coupler and the diamond tier, Polymer into the Geothermal Tap and the Surge
+Bank, Lithium Carbonate into the graded energy hatches. The network comes with
+the first steel: the pads, the injector and the tool take copper. Upgrades are single-row recipes because they are made by the
 handful; a tier is four of its material round the rung below it, iron round a
 frame, and from gold up one gate item besides (Polymer, a Circuit Board, a
 tungsten ingot), and ultimate a nether star. Ingredients come from `c:` common tags wherever a tag exists, so

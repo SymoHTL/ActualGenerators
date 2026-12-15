@@ -1334,16 +1334,16 @@ def thermal_probe():
 
 LINKING_TOOL = (
     "................",
-    "..........rn....",
-    ".........ron....",
-    "........ron.....",
-    "........qon..rn.",
-    "........qppqqon.",
-    "........qoooon..",
-    ".......rednnn...",
-    "......rbdc......",
-    ".....ronb.......",
-    "....zwn.........",
+    "........c.....d.",
+    "...........e....",
+    "..........edc...",
+    ".........ddccb..",
+    ".........4ccb...",
+    "........410a....",
+    ".......410....c.",
+    "......410.......",
+    ".....z10........",
+    "....zwv.........",
     "...zwv..........",
     "..zwv...........",
     ".zwv............",
@@ -1353,10 +1353,10 @@ LINKING_TOOL = (
 
 
 def linking_tool():
-    """Symo's pick C of candidates/tools.png (2026-12-13): a stubby nickel tool with an open
-    jaw, a void grip, and a flux lens at the neck, the half a wrench does not have."""
+    """Symo's pick A of candidates/tools.png (2026-12-15, in place of C of 2026-12-13): a wand,
+    a steel rod on a void grip with a flux crystal at the tip and three sparks round it."""
     c = Canvas()
-    c.paint_ramps(LINKING_TOOL, {"nopqr": NICKEL, "vwxyz": VOID, "abcde": FLUX})
+    c.paint_ramps(LINKING_TOOL, {"01234": STEEL, "vwxyz": VOID, "abcde": FLUX})
     c.save("linking_tool")
 
 

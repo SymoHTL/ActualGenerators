@@ -25,7 +25,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     AE2 works natively: export bus feeds it furnace-style, processing pattern empty→full =
     autocraftable energy. NO AE2 integration code.
     Crystals OPTIONAL always — energy transport = Logic Ports; crystals never required as medium.
-    Charger works ONE crystal at a time and outputs each as it finishes, so a stack trickles
+    Charger works ONE crystal at a time while its rate is under a crystal a tick, and past that
+    as many as the rate fills in a tick, up to `crystalsAtOnce` (10; Symo 2026-12-15, "crystal
+    charger fitted rate needs to be 10x": a full energy slot went from one crystal a tick to ten,
+    gate `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). A lot is crystals of one
+    stack, so one charge and one component; a step is a whole multiple of the lot's count, so each
+    crystal's charge is exact. Its buffer went from 8M to 16M FE bare (144M fitted) with it: ten
+    crystals are 50M FE a tick, and 72M fitted held under two ticks of that, so the balance meter
+    (pinned at half) read the row as clipped. Each lot comes out as it finishes, so a stack trickles
     out rather than landing in a lump; ENERGY upgrades only — a lossless transfer has no speed
     to buy, only throughput, and a batch upgrade would only delay the output. Mode button
     (`hasModeButton`) flips charge/discharge; consume-first like every other machine — the crystal

@@ -161,7 +161,8 @@ against what other mods put behind a face: nothing a pad carries is ever destroy
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
 takes none of an item is asked about it once a send, a store keeps one part-filled stack per
-item whether it is sent to or pushed into, a send worth less than one FE of toll pays one,
+item whether it is sent to or pushed into, a fluid send worth less than one FE of toll pays
+one, an energy send costs the injector nothing and a flat injector still carries energy,
 a block that offers another store after a block update is asked again),
 `PatternPushTests` (a pattern pushed into a pad goes whole to one machine or nowhere, over two
 networks, blocking per machine, two parts packed slot by slot, the spread's turn kept),
@@ -254,6 +255,9 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 
 - *Balance numbers live in server config, never hardcoded*: none; a scan of `generator/`,
   `processing/` and `machine/` for numeric literals fed into FE arithmetic would be the shape.
+- *A machine that makes things draws on an energy tier* (`machine/EnergyTier`, 2026-12-15):
+  none; a walker over every processing machine reading its bare draw an operation against
+  `EnergyTier.perTick` of its `energyTier` key would be the gate.
 - *Multiplayer-safe, no client-only state in game logic*: half a gate, since the gametest
   server loads no client classes and logic that touches one crashes it; a client-side FIELD read
   on the server is not caught.
@@ -456,7 +460,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   over the `[balance]` rows `EnergyBalanceTests` logs (`grep -o "\[balance\].*" gametest.log |
   sort` is the whole table); the assertions are only "still makes" / "still spends", never the
   numbers. A new machine is placed on Symo's ladder BEFORE it is built, bare and fitted, in its
-  design note; the ladder and the meter are in `knowledge/energy-and-balance.md`.
+  design note; the ladder and the meter are in `knowledge/energy-and-balance.md`. **A machine
+  that makes things draws on one of the five energy tiers** (20 / 200 / 2k / 20k / 200k FE a
+  tick of one operation, bare, a multiblock per item of its lot; Symo, 2026-12-15), read
+  through `machine/EnergyTier` from its own `energyTier` key, never a FE figure of its own.
+  HAZARD: no gate; a walker over every processing machine of the registry reading its bare
+  draw a operation against `EnergyTier.perTick` of its key would be one
+  (`design/energy-tiers.md`).
 - **No diagnosis text.** The window states facts (network name and size, reach, what the channel
   carries, what the pad does on it); the `LinkProblem` list was removed at Symo's request and
   stays out.
@@ -642,7 +652,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   built, and what not to undo:
   - A pad is a FACE (`PortFace`, up to six per block, addressed as `PortRef(GlobalPos,
     Direction)`); waterlogged, never washed off.
-  - Wireless costs FE: an Energy Injector on the network pays every pass; it is the ONE block
+  - Moving items and fluids costs FE, paid by the network's Energy Injectors; moving energy is
+    free and runs on a network whose injectors are flat (Symo, 2026-12-15: "it shouldnt cost
+    energy to move energy"). RETIRED that day for energy: "an Energy Injector pays every pass",
+    and with it the permille toll (`energyTollPermille`, defined and unread) — gates
+    `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,
+    `aNetworkWithAFlatInjectorStillCarriesEnergy`, and for items
+    `LinkPortTests.aNetworkWithNothingPayingForItMovesNothing`. The injector is the ONE block
     that auto-pulls energy by default.
   - Sixteen channels, each carrying any set of kinds, every setting per kind (`PortChannel`);
     redstone is the fourth kind, free, read on every pass, every port block muted while any one
@@ -758,7 +774,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   lives on the block entity; Jade shows the same bars the window does.
 - Machine concepts stay novel too (`knowledge/generators-and-machines.md`): Resonance Crusher
   (frequency derived from the recipe id, the first run calibrates, bonus yield is config), Surge
-  Bank, Crystal Charger (one crystal at a time, ENERGY upgrades only). Flux
+  Bank, Crystal Charger (one crystal at a time while its rate is under a crystal a tick, as
+  many as the rate fills in a tick past that up to `crystalsAtOnce`, a lot one charge; ENERGY
+  upgrades only; gate `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). Flux
   Crystals are ONE item with the standard FE item capability at stack size 1, optional always and
   never a required medium; the Flux Coupler has NO internal buffer and draws straight from the
   working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler

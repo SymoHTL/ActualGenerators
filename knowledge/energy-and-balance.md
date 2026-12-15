@@ -21,7 +21,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   and negative is spent), top the inputs up and empty the outputs every tick, and hold the ramp at
   the top so a generator reads at its rating. It lands within a tick of the real figure (a 5k FE/t
   charger reads 4,875 over 40 ticks). A new machine adds its own row; one paid in lumps -- the
-  dynamo's landings, the injector's per-item toll, a block that only holds power -- logs what it is
+  dynamo's landings, the injector's per-item toll (energy moves free since 2026-12-15), a block that only holds power -- logs what it is
   worth per lump instead of a per-tick lie. The Tesla Array has two rows, a size 2 under a clear
   sky and the same array under its own seeded storm (`teslaArrayStormRate`). The assertions are
   "still makes" or "still spends", never the numbers: asserting on the numbers would break the
@@ -122,14 +122,25 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   pulls for itself wakes it at once).
   **The ladder (Symo's, 2026-09-07/08) is where a new machine lands BEFORE it is built**, stated
   bare and fitted in its design note: early generators tens to hundreds FE/t bare (hydrostatic
-  32, corrosion cell 33, photovore 180, a vanilla spawner 400); mid a few thousand fitted
-  (combustor 3,750, photovore 4,120, tap 7,500 at 5x5); late tens of thousands to a few hundred
-  thousand (tap 67k at 15x15, a maxed Apotheosis spawner 80k, the furnace 250k on obsidian at
+  32, corrosion cell 33, photovore 180, a vanilla spawner 400, tap 833 at 5x5); mid a few
+  thousand fitted (combustor 3,750, photovore 4,120, tap 8,748 at 9x9); late tens of thousands
+  to a few hundred thousand (tap 67.5k at 15x15, a maxed Apotheosis spawner 80k, the furnace 250k on obsidian at
   3x7x3); endgame millions (the array 56k to 3.4M, x20 in a storm, measured at size 2 as 512k
   and 10.24M, and at size 5 by the bench world's station as 3.4M and 68M; the furnace 16M at
-  7x15x7 on obsidian). Consumers: the crusher fully fitted about 1M FE/t at 27 items a tick, the charger
-  5M; Mekanism ultimate's ~43k FE an item is the reference for a processing machine. Buffers
-  hold seconds of the work; hatches and a full energy slot are uncapped. The first table
+  7x15x7 on obsidian). Consumers: the charger 50M fitted (ten crystals a tick, 2026-12-15; 5M
+  before). Buffers hold seconds of the work; hatches and a full energy slot are uncapped.
+  **The machines that MAKE things draw on five energy tiers** (Symo, 2026-12-15, "like
+  mekanism does it", `design/energy-tiers.md`): `energy_tiers.energyPerTick` 20 / 200 / 2,000 /
+  20,000 / 200,000 FE a tick of one operation, bare; a multiblock pays it for every item of its
+  lot (the EBF on copper coils, times heat over copper's on hotter ones); upgrades and tiers
+  scale on top as before. Each machine names its tier in its own `energyTier` key (crusher 1;
+  EBF, Refinery, Reactor 3), read through `machine/EnergyTier`; the old per-machine FE keys stay
+  defined and unread. The buffers were raised with it so each keeps its seconds of work (EBF
+  400k an interior block, Refinery 1.6M, Reactor 800k). The tap's rating grows with the SQUARE
+  of its plate (`energyPerTickAt15x15` 67,500 times (plates / 225) squared: 833 at 5x5, 3,201
+  at 7x7, 8,748 at 9x9), so it is no longer a 7,500 FE/t generator on the first day; brine is
+  still a millibucket per `energyPerBrineMillibucket` FE, so one Lithium Carbonate takes about
+  5 minutes on a 15x15 and 6.7 hours on a 5x5. The first table
   (corrosion cell 97 fitted, array 0) cost four messages of corrections.
 - **The FE capability reads the FRACTION past two billion** (`MachineEnergyStorage.
   getEnergyStored` scales what is held by `Integer.MAX_VALUE / capacity` once the capacity is
