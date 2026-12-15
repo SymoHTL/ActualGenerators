@@ -68,8 +68,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened` are the rigs.
 - **Multiblocks are boxes, and the box is the grade** (`machine/multiblock/`, Symo: "structure
   size replaces tiers", "like Modern Industrialization ... like Extreme Reactors, ports for
-  energy, I/O, redstone", "i want really good multiblocks"). A hollow cuboid of `machine_casing`
-  (`MultiblockCasingBlock`, no BE, never ticks, `PushReaction.BLOCK`) with ONE
+  energy, I/O, redstone", "i want really good multiblocks"). A hollow cuboid of the
+  controller's `shellCasing()` (`machine_casing`; the Annihilation Furnace's
+  `extreme_temperature_casing` since 2026-12-15, `design/cost-ladder.md`;
+  `MultiblockCasingBlock`, no BE, never ticks, `PushReaction.BLOCK`) with ONE
   `MultiblockControllerBlock` in the front wall facing out, every edge between `minSize(extent)`
   and `maxSize(extent)` PER EXTENT (`Extent` WIDTH/HEIGHT/DEPTH; the furnace is 3..7 wide and
   deep and 7..15 tall, Symo's "3x3x7 minimum where 7 is the height"), not necessarily a cube.

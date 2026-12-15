@@ -6,19 +6,22 @@
       "item": "actualgenerators:circuit_board"
     },
     "C": {
-      "tag": "c:ingots/copper"
+      "item": "actualgenerators:constantan_heating_coil"
     },
-    "I": {
-      "tag": "c:ingots/iron"
+    "G": {
+      "item": "actualgenerators:reactor_glass"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
     },
     "X": {
       "item": "actualgenerators:flux_crystal"
     }
   },
   "pattern": [
-    " C ",
-    "IXI",
-    " B "
+    "PCP",
+    "GXG",
+    "PBP"
   ],
   "result": {
     "count": 1,

@@ -8,14 +8,14 @@
     "N": {
       "tag": "c:ingots/netherite"
     },
-    "O": {
-      "tag": "c:obsidians"
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
     }
   },
   "pattern": [
-    " O ",
+    " X ",
     "NFN",
-    " O "
+    " X "
   ],
   "result": {
     "count": 1,

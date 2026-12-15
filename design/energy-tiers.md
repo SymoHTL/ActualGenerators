@@ -22,6 +22,8 @@ upgraded crafted (all base materials + how long for a max size/upgraded machine)
 
 1. **Tier FE/t**: "20/200/2k/20k/200k". FE a tick for ONE operation, bare; a multiblock pays it
    for every item of its lot; speed, overclock and the tier upgrade scale on top as before.
+   Lowered the same day to 20/100/500/5k/50k, his "Smaller ladder" with the plants kept at tier
+   3 (`design/cost-ladder.md`), the buffers by the same factor.
 2. **Which machine sits where**: "Crusher 1, everything else 3, but now i think we have to tweak
    the pad recepie since it basically needs a tier 3 power consuming machine". The Resonance
    Crusher is tier 1; the Electric Blast Furnace, the Refinery and the Chemical Reactor tier 3.

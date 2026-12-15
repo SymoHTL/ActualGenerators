@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "G": {
+      "item": "actualgenerators:geothermal_casing"
+    },
+    "O": {
+      "tag": "c:obsidians"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "OTO",
+    "GTG",
+    "OTO"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:extreme_temperature_casing"
+  }
+}

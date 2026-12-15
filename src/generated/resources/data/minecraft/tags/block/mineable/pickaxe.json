@@ -14,6 +14,7 @@
     "actualgenerators:energy_injector",
     "actualgenerators:machine_casing",
     "actualgenerators:geothermal_casing",
+    "actualgenerators:extreme_temperature_casing",
     "actualgenerators:redstone_hatch",
     "actualgenerators:item_input_hatch",
     "actualgenerators:iron_item_input_hatch",

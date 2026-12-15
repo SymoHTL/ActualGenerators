@@ -350,13 +350,13 @@ public final class AutoIoTests {
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
                     // A plain click is a plain block placement against the casing, not a swap.
                     LinkPortTests.rightClick(helper, player, casing, false);
-                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), casing);
+                    helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), casing);
 
                     LinkPortTests.rightClick(helper, player, casing, true);
                     helper.assertBlockPresent(ModBlocks.ENERGY_OUTPUT_HATCH.get(), casing);
                     // The casing comes back into the first free slot, which is the emptied hand: a bucket's way.
                     helper.assertTrue(!player.getMainHandItem().is(ModItems.ENERGY_OUTPUT_HATCH.get()), "the hatch left the hand");
-                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), 1, "and the casing came back");
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 1, "and the casing came back");
                 })
                 .thenExecuteAfter(5, () -> {
                     AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));

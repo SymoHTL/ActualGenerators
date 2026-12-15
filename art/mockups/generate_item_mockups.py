@@ -24,6 +24,8 @@ COPPER = [(92, 45, 28), (138, 71, 41), (184, 105, 61), (216, 143, 92), (235, 179
 VERDIGRIS = [(32, 74, 62), (46, 105, 86), (66, 139, 112), (94, 172, 141), (130, 200, 170)]
 FLUX = [(10, 48, 70), (16, 88, 128), (26, 138, 190), (62, 194, 236), (146, 236, 255)]
 HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 84)]
+# The Extreme Temperature Casing: steel burnt dark, a warm brown-grey under the heat's glow.
+SCORCH = [(30, 24, 24), (52, 42, 40), (76, 62, 58), (104, 86, 78), (140, 118, 104)]
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
@@ -160,17 +162,17 @@ def config_card():
     c.save("config_card")
 
 
-def machine_casing():
+def machine_casing(ramp=CASING):
     """The shared machine shell every block face starts from: bevelled panel with rivets."""
     c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[1])
-    c.rect(1, 1, 14, 14, CASING[2])
-    c.hline(1, 14, 1, CASING[3])
-    c.vline(1, 1, 14, CASING[3])
-    c.hline(1, 14, 14, CASING[0])
-    c.vline(14, 1, 14, CASING[0])
+    c.rect(0, 0, 15, 15, ramp[1])
+    c.rect(1, 1, 14, 14, ramp[2])
+    c.hline(1, 14, 1, ramp[3])
+    c.vline(1, 1, 14, ramp[3])
+    c.hline(1, 14, 14, ramp[0])
+    c.vline(14, 1, 14, ramp[0])
     for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        c.dot(x, y, CASING[4])
+        c.dot(x, y, ramp[4])
     return c
 
 
@@ -551,21 +553,23 @@ class Sheet:
 GUI_WIDTH, GUI_HEIGHT = 176, 194
 
 
-def machine_casing_block(formed=False):
+def machine_casing_block(formed=False, ramp=CASING, name="machine_casing", brace=None):
     """The wall block of every multiblock. Loose, the casing with a cross brace; formed, the
     bevelled plate whose rim the connected model shows where a structure ends (its middle is
-    drawn from the panel tiles, so it stays plain)."""
-    c = machine_casing()
+    drawn from the panel tiles, so it stays plain). The Extreme Temperature Casing is the same
+    block on the Scorch ramp, its brace a seam of heat (`brace`, two shades of a glow ramp)."""
+    c = machine_casing(ramp)
     if formed:
         for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
             c.dot(x, y, HEAT[3])
     else:
-        c.hline(3, 12, 7, CASING[1])
-        c.hline(3, 12, 8, CASING[3])
-        c.vline(7, 3, 12, CASING[1])
-        c.vline(8, 3, 12, CASING[3])
-        c.rect(7, 7, 8, 8, CASING[0])
-    c.save("machine_casing_formed" if formed else "machine_casing", BLOCK_DIR)
+        dark, light = brace or (ramp[1], ramp[3])
+        c.hline(3, 12, 7, dark)
+        c.hline(3, 12, 8, light)
+        c.vline(7, 3, 12, dark)
+        c.vline(8, 3, 12, light)
+        c.rect(7, 7, 8, 8, ramp[0] if brace is None else HEAT[4])
+    c.save(name + "_formed" if formed else name, BLOCK_DIR)
 
 
 def geothermal_casing_block():
@@ -579,36 +583,37 @@ def geothermal_casing_block():
     c.save("geothermal_casing", BLOCK_DIR)
 
 
-def machine_casing_panel():
+def machine_casing_panel(ramp=CASING, name="machine_casing"):
     """The plain plate of a formed wall: what a casing shows between the rims, and most of the
     wall's middles. Flat on purpose; the detail tiles carry the interest."""
     c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[2])
-    c.save("machine_casing_panel", BLOCK_DIR)
+    c.rect(0, 0, 15, 15, ramp[2])
+    c.save(name + "_panel", BLOCK_DIR)
 
 
-def machine_casing_panel_detail(index):
+def machine_casing_panel_detail(index, ramp=CASING, name="machine_casing", vent=None):
     """One of the detail tiles a formed wall's middles are picked from by position: bolts, a
-    vent, a recessed panel, a pilot light. Each sits inside the rim, so it never meets a seam."""
+    vent, a recessed panel, a pilot light. Each sits inside the rim, so it never meets a seam.
+    `vent` gives the vent's slits a glow (the Extreme Temperature Casing's, HEAT)."""
     c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[2])
+    c.rect(0, 0, 15, 15, ramp[2])
     if index == 1:
         for x, y in ((4, 4), (11, 4), (4, 11), (11, 11)):
-            c.dot(x, y, CASING[4])
-            c.dot(x + 1, y + 1, CASING[1])
+            c.dot(x, y, ramp[4])
+            c.dot(x + 1, y + 1, ramp[1])
     elif index == 2:
         for y in (5, 8, 11):
-            c.hline(3, 12, y, CASING[0])
-            c.hline(3, 12, y + 1, CASING[1])
+            c.hline(3, 12, y, ramp[0] if vent is None else vent[1])
+            c.hline(3, 12, y + 1, ramp[1] if vent is None else vent[0])
     elif index == 3:
-        c.rect(3, 3, 12, 12, CASING[1])
-        c.rect(4, 4, 11, 11, CASING[2])
-        c.hline(4, 11, 4, CASING[3])
-        c.vline(4, 4, 11, CASING[3])
+        c.rect(3, 3, 12, 12, ramp[1])
+        c.rect(4, 4, 11, 11, ramp[2])
+        c.hline(4, 11, 4, ramp[3])
+        c.vline(4, 4, 11, ramp[3])
     else:
-        c.rect(6, 6, 9, 9, CASING[0])
+        c.rect(6, 6, 9, 9, ramp[0])
         c.rect(7, 7, 8, 8, HEAT[3])
-    c.save("machine_casing_panel_%d" % index, BLOCK_DIR)
+    c.save("%s_panel_%d" % (name, index), BLOCK_DIR)
 
 
 # The fins of the plate's rings: three light fins between dark grooves, edge to edge. The rows
@@ -882,9 +887,10 @@ def geothermal_tap_bottom():
 
 
 def annihilation_furnace_front(formed):
-    """The controller: a viewing port on to the void inside. Formed, the rim burns."""
-    c = machine_casing()
-    c.rect(3, 3, 12, 12, CASING[0])
+    """The controller: a viewing port on to the void inside, set in the Extreme Temperature
+    Casing it stands in. Formed, the rim burns."""
+    c = machine_casing(SCORCH)
+    c.rect(3, 3, 12, 12, SCORCH[0])
     c.paint([
         "00000000",
         "01111110",
@@ -1711,6 +1717,12 @@ def main():
     tesla_array_front(True)
     annihilation_furnace_front(False)
     annihilation_furnace_front(True)
+    # The Annihilation Furnace's own wall (Symo, 2026-12-15, design/cost-ladder.md).
+    machine_casing_block(False, SCORCH, "extreme_temperature_casing", (HEAT[0], HEAT[2]))
+    machine_casing_block(True, SCORCH, "extreme_temperature_casing")
+    machine_casing_panel(SCORCH, "extreme_temperature_casing")
+    for index in (1, 2, 3, 4):
+        machine_casing_panel_detail(index, SCORCH, "extreme_temperature_casing", (HEAT[0], HEAT[2]))
     corium_still()
     corium_flow()
     geothermal_tap_side()

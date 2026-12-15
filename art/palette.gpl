@@ -5,7 +5,7 @@ Columns: 5
 # Load in Aseprite: Palette menu > Load Palette. Also readable by Pixelorama,
 # LibreSprite, GIMP and Blockbench.
 #
-# Twenty-five ramps of five shades, dark to light. Light comes from the upper left:
+# Ramps of five shades, dark to light. Light comes from the upper left:
 # lightest shade top-left, darkest bottom-right, outline in the ramp's darkest.
 # Stay inside these ramps so machines read as one family; add a ramp rather
 # than a stray colour.
@@ -198,3 +198,9 @@ Columns: 5
  48  92 200	Blue 3
  88 136 232	Blue 4
 150 190 248	Blue 5
+# --- Scorch: the Extreme Temperature Casing, steel burnt dark ---
+ 30  24  24	Scorch 1
+ 52  42  40	Scorch 2
+ 76  62  58	Scorch 3
+104  86  78	Scorch 4
+140 118 104	Scorch 5

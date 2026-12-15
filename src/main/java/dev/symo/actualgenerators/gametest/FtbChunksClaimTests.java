@@ -202,14 +202,14 @@ public final class FtbChunksClaimTests {
                     for (ServerPlayer player : List.of(owner, stranger)) {
                         player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
                         // Past the hotbar, so the hand that opens the window is empty.
-                        player.getInventory().setItem(9, new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                        player.getInventory().setItem(9, new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
                     }
                     pressBuild(helper, stranger, controller);
                 })
                 .thenExecuteAfter(20, () -> {
                     AnnihilationFurnaceBlockEntity furnace = AnnihilationFurnaceTests.furnace(helper, controller);
                     helper.assertValueEqual(casingInTheBox(helper), 0, "blocks the stranger's build laid in the owner's claim");
-                    helper.assertValueEqual(stranger.getInventory().countItem(ModItems.MACHINE_CASING.get()), 64,
+                    helper.assertValueEqual(stranger.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 64,
                             "casing left in the stranger's inventory");
                     helper.assertTrue(furnace.buildRefused() > 0, "the window says the stranger's build was refused");
                     helper.assertTrue(!furnace.isFormed(), "so nothing stands");
@@ -342,7 +342,7 @@ public final class FtbChunksClaimTests {
         for (int x = 0; x < AnnihilationFurnaceTests.WIDTH; x++) {
             for (int y = 0; y < AnnihilationFurnaceTests.HEIGHT; y++) {
                 for (int z = 0; z < AnnihilationFurnaceTests.DEPTH; z++) {
-                    if (helper.getBlockState(AnnihilationFurnaceTests.CORNER.offset(x, y, z)).is(ModBlocks.MACHINE_CASING.get())) {
+                    if (helper.getBlockState(AnnihilationFurnaceTests.CORNER.offset(x, y, z)).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get())) {
                         found++;
                     }
                 }

@@ -59,7 +59,7 @@ Nine, every one of them built:
 | Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
 | Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
-| Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Machine Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
+| Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Extreme Temperature Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
 | Endgame | Tesla Array | Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: fill its tank with water and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and then sits spent for twice that. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
 
 ### The machine framework
@@ -93,8 +93,8 @@ Every machine in the mod ships with the same chassis:
   old one back. Each rung up to netherite is four of its material round the rung
   below, plus a gate item from gold up; ultimate is a netherite tier and a nether
   star.
-- **Five energy tiers** — a machine that makes things draws 20, 200, 2,000,
-  20,000 or 200,000 FE a tick for one operation bare, the simplest machines on
+- **Five energy tiers** — a machine that makes things draws 20, 100, 500,
+  5,000 or 50,000 FE a tick for one operation bare, the simplest machines on
   the first tier and the hardest on the fifth, a multiblock for every item of its
   lot; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
   Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3.
@@ -124,7 +124,7 @@ Seven machines are structures, not blocks, built the way Modern Industrializatio
 Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical Reactor, the
 Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
 a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
-is a hollow box of **Machine Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
+is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
 Polymer Decking with one huge coil rod standing on it. Place the last block and it forms on the
 next tick, every casing and hatch lighting its seams; break one and it all goes dark the same
@@ -472,8 +472,15 @@ handful; a tier is four of its material round the rung below it, iron round a
 frame, and from gold up one gate item besides (Polymer, a Circuit Board, a
 tungsten ingot), and ultimate a nether star. Ingredients come from `c:` common tags wherever a tag exists, so
 another mod's copper is the same as vanilla's.
+Each tier of machine costs about five times the one below it: a tier's wall
+blocks are crafted out of the tier below's and the tier's own product (Machine
+Casing into Reactor Glass and Distillation Trays, those plants' Polymer into
+Geothermal Casing, that into the Annihilation Furnace's Extreme Temperature
+Casing, and that into the Tesla Array's coil, cage and deck). The largest Crude
+Blast Furnace is about 230 raw items and the largest Tesla Array about 140,000.
 A gametest fails the build if anything the mod registers cannot be made from
-the ground up, and another if a material of ours goes into no recipe.
+the ground up, another if a material of ours goes into no recipe, and another
+if a tier of machine costs under two and a half times the one below.
 
 ### Materials
 

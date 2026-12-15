@@ -130,13 +130,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   7x15x7 on obsidian). Consumers: the charger 50M fitted (ten crystals a tick, 2026-12-15; 5M
   before). Buffers hold seconds of the work; hatches and a full energy slot are uncapped.
   **The machines that MAKE things draw on five energy tiers** (Symo, 2026-12-15, "like
-  mekanism does it", `design/energy-tiers.md`): `energy_tiers.energyPerTick` 20 / 200 / 2,000 /
-  20,000 / 200,000 FE a tick of one operation, bare; a multiblock pays it for every item of its
+  mekanism does it", `design/energy-tiers.md`): `energy_tiers.energyPerTick` 20 / 100 / 500 /
+  5,000 / 50,000 FE a tick of one operation, bare (his "Smaller ladder" the same day, from
+  20 / 200 / 2k / 20k / 200k, `design/cost-ladder.md`); a multiblock pays it for every item of its
   lot (the EBF on copper coils, times heat over copper's on hotter ones); upgrades and tiers
   scale on top as before. Each machine names its tier in its own `energyTier` key (crusher 1;
   EBF, Refinery, Reactor 3), read through `machine/EnergyTier`; the old per-machine FE keys stay
-  defined and unread. The buffers were raised with it so each keeps its seconds of work (EBF
-  400k an interior block, Refinery 1.6M, Reactor 800k). The tap's rating grows with the SQUARE
+  defined and unread. The buffers follow it so each keeps its seconds of work (EBF 100k an
+  interior block, Refinery 400k, Reactor 200k); the smallest bare EBF draws 1,500 FE/t, the
+  Refinery 2,500, the Reactor 500, and the largest fitted EBF on constantan 95.7M. The tap's rating grows with the SQUARE
   of its plate (`energyPerTickAt15x15` 67,500 times (plates / 225) squared: 833 at 5x5, 3,201
   at 7x7, 8,748 at 9x9), so it is no longer a 7,500 FE/t generator on the first day; brine is
   still a millibucket per `energyPerBrineMillibucket` FE, so one Lithium Carbonate takes about
@@ -157,6 +159,18 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   sat in one circle and were all taken as gathered (water and lava are gathered now, and a
   circle of vanilla things is let go before one of ours); and a raw iron block undone into nine
   was cheaper than nine raw iron (a block undone into its nine is never a route).
+- **The cost ladder** (`BillTests.everyCostTierCostsSeveralTimesTheOneBelow`, Symo 2026-12-15,
+  `design/cost-ladder.md`): every machine has a cost tier in `BillTests.COST_TIER`, and each
+  tier costs about five times the one below, in raw items with fluids left out. A multiblock is
+  priced at its largest and fitted, a one-block machine and the Flux Coupler alone. There are
+  two ladders (multiblocks, single blocks), and each compares a tier against the nearest lower
+  tier present: at least 2.5 times its dearest, the dearest at most 10 times. The figures on
+  2026-12-15: crude 228, plants 1,039 to 1,556, tap 6,497, Annihilation 26,047, Tesla 140,239.
+  `[ladder]` rows carry them, `[bill-unit]` rows what one of each item of ours costs. The price
+  climbs by the chain: a tier's wall block is crafted out of the tier below's and the tier's
+  product, so a recipe change at the bottom moves every tier above it. Seen red with the EBF
+  moved to tier 1, the array to tier 4, the charger's entry removed, a name that is nothing of
+  ours, and the Flux Coupler at 61 items before its recipe was raised.
 - **The FE capability reads the FRACTION past two billion** (`MachineEnergyStorage.
   getEnergyStored` scales what is held by `Integer.MAX_VALUE / capacity` once the capacity is
   bigger than an int): a plain clamp read "full" from two billion up whatever the buffer held,

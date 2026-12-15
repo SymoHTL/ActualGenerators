@@ -39,6 +39,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
      */
     /** The casing and the deck: bolts, a vent, a recessed panel, a pilot light. */
     private static final int[] CASING_SHARES = {55, 17, 12, 10, 6};
+    /** The walls a hatch is let into besides the machine casing's, each rimming it with its own plate. */
+    private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing"};
     /** Cracked brick, scorched brick, band tensioner (the sight hole was sent back). */
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
     /** Clamp, lead, thermocouple; the glow comes in runs on top of them (ShellPattern.glows). */
@@ -155,6 +157,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
      */
     private void multiblock() {
         casing(ModBlocks.MACHINE_CASING.get(), "machine_casing", "machine_casing", CASING_SHARES);
+        // The Annihilation Furnace's wall: the casing's plate and tiles, soot-dark and glowing.
+        casing(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "extreme_temperature_casing", "extreme_temperature_casing", CASING_SHARES);
         coil(ModBlocks.GEOTHERMAL_CASING.get(), "geothermal_casing");
         // Four detail tiles, the casing's own trick: a deck is thousands of blocks and one
         // motif repeated that many times reads as a grid.
@@ -165,9 +169,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
         casing(ModBlocks.DISTILLATION_TRAY.get(), "distillation_tray", "distillation_tray", TRAY_SHARES, true);
         casing(ModBlocks.REACTOR_GLASS.get(), "reactor_glass", "reactor_glass", GLASS_SHARES, false);
         // A hatch stands in a casing wall or in the array's deck, and is rimmed with whichever.
-        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", NO_DETAILS, "polymer_decking", "refractory_bricks");
+        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", NO_DETAILS, HATCH_JOINS);
         for (var hatch : ModBlocks.allHatches()) {
-            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", NO_DETAILS, "polymer_decking", "refractory_bricks");
+            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", NO_DETAILS, HATCH_JOINS);
         }
 
         ModelFile tapIdle = models().orientableWithBottom(
@@ -180,11 +184,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
         ModelFile furnaceIdle = models().orientableWithBottom(
                 "annihilation_furnace",
-                modLoc("block/machine_casing"),
+                modLoc("block/extreme_temperature_casing"),
                 modLoc("block/annihilation_furnace_front"),
-                modLoc("block/machine_casing"),
-                modLoc("block/machine_casing"));
-        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed", "machine_casing", NO_DETAILS);
+                modLoc("block/extreme_temperature_casing"),
+                modLoc("block/extreme_temperature_casing"));
+        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed",
+                "extreme_temperature_casing", NO_DETAILS);
 
         ModelFile crudeIdle = models().orientableWithBottom(
                 "crude_blast_furnace",

@@ -56,4 +56,6 @@ Design notes (`design/`):
 - [hatch-directions-and-windows.md](../design/hatch-directions-and-windows.md) — input/output hatches and the wrench, then model B: hatches hold their own slots and tanks and open their own windows, no redstone mode (built 2026-09-11)
 - [ores.md](../design/ores.md) — the ores and Rock Salt: what Symo was shown and said ("2 go however we should have block form of the Ores, rock salt"), where each is found, drops, tags, the look and his five texture messages, the twelve calls made for him
 - [release-0.1.md](../design/release-0.1.md) — the 2026-12-08 lock-in: Symo's order for the first release, his five answers, the 26.1.2 finding and his call to finish on 1.21.1 first
+- [energy-tiers.md](../design/energy-tiers.md) — the 2026-12-15 balance review: five energy tiers, free energy on the pads, the tap squared, ten crystals a tick, the bill; his answers verbatim
+- [cost-ladder.md](../design/cost-ladder.md) — the 2026-12-15 cost ladder: each machine tier about five times the one below by chained recipes, the smaller energy ladder 20/100/500/5k/50k, the Extreme Temperature Casing; his answers verbatim and the measured bill
 - [pad-config.md](../design/pad-config.md) — Logic Port labels, config card flood and clipboard export/import (2026-09-05), his answers to the open questions

@@ -215,6 +215,16 @@ public final class ModBlocks {
             GeothermalCasingBlock::new,
             shell());
 
+    /**
+     * The Annihilation Furnace's wall: the fourth tier of the cost ladder, made out of Geothermal
+     * Casing (Symo, 2026-12-15: "Extreme Temperatur Casing smth like that", design/cost-ladder.md).
+     * Its own surface, so a hatch let into it is rimmed with its plate.
+     */
+    public static final DeferredBlock<MultiblockCasingBlock> EXTREME_TEMPERATURE_CASING = BLOCKS.registerBlock(
+            "extreme_temperature_casing",
+            properties -> new MultiblockCasingBlock(properties, "extreme_temperature_casing"),
+            shell());
+
     /** A redstone signal for the controller, read where the hatch is. */
     public static final DeferredBlock<HatchBlock> REDSTONE_HATCH = BLOCKS.registerBlock(
             "redstone_hatch",

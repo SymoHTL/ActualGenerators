@@ -251,9 +251,18 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   the injector and the Linking Tool crafted with a copper ingot (JEI shows copper, no board); a
   pad network with its injector drained still moves energy and stops moving items; a 5x5 tap on
   bedrock reads 833 FE/t at the top of its ramp (it read 7,500); a Crystal Charger with sixteen
-  energy upgrades fills ten crystals a tick; the Electric Blast Furnace on copper draws 2,000 FE
-  a tick for each item of its lot, the Refinery and the Reactor 2,000 an operation, the crusher
-  20 bare.
+  energy upgrades fills ten crystals a tick; the Electric Blast Furnace on copper draws 500 FE
+  a tick for each item of its lot (1,500 at the smallest stop), the Refinery and the Reactor 500
+  an operation, the crusher 20 bare (the smaller ladder of `design/cost-ladder.md`).
+- The cost ladder (2026-12-15, `design/cost-ladder.md`, run on the server only): JEI shows the
+  new recipes (Reactor Glass and Distillation Trays out of Machine Casing and silicon, Geothermal
+  Casing out of Machine Casing, Polymer, copper coils and magma, the Extreme Temperature Casing
+  out of Geothermal Casing, tungsten and obsidian, the Tesla's coil, cage and deck out of that,
+  the Surge Bank, Photovore and Flux Coupler dearer). The Extreme Temperature Casing in the
+  inventory and laid loose: a brown-grey scorched steel; an Annihilation Furnace built of it
+  forms, its walls one surface with glowing vents, its hatches joining the wall, the hologram
+  and Build asking for the new casing. A furnace standing in an old world of Machine Casing no
+  longer forms until its walls are swapped.
 - AE2 and Metallurgic Infusers (2026-12-13, run on the server only, his question in
   `design/pads-and-ae2-patterns.md`): a pattern provider with blocking on, one pad on a side
   (I/O network) and one on its top (infusing network); three or more infusers, each with a pad

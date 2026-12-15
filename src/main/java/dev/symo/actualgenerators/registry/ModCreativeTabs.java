@@ -49,6 +49,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.TESLA_COIL.get());
                         output.accept(ModItems.CAPACITANCE_CAGE.get());
                         output.accept(ModItems.GEOTHERMAL_CASING.get());
+                        output.accept(ModItems.EXTREME_TEMPERATURE_CASING.get());
                         output.accept(ModItems.REDSTONE_HATCH.get());
                         for (var hatch : ModItems.allHatchItems()) {
                             output.accept(hatch.get());

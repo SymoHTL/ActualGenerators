@@ -47,6 +47,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         add(ModBlocks.LOGIC_PORT.get(), this::aPadForEveryFace);
         dropSelf(ModBlocks.MACHINE_CASING.get());
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
+        dropSelf(ModBlocks.EXTREME_TEMPERATURE_CASING.get());
         dropSelf(ModBlocks.REDSTONE_HATCH.get());
         for (var hatch : ModBlocks.allHatches()) {
             add(hatch.get(), this::itselfWithItsFluid);

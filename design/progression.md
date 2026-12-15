@@ -160,3 +160,11 @@ fluid hatch Polymer.
 
 Ores: lead, nickel, silver, rock salt, wolframite, bauxite. Fluids: ethanol, ethylene, thermal
 brine, Thermal Sludge (or an item), Corium (exists).
+
+## 7. The cost ladder (2026-12-15)
+
+Symo found the machines too cheap ("modern industrialization is waaaaaaay more exponential in
+the progression"). Each machine has a cost tier, and each tier costs about five times the one
+below it, through chained recipes: a tier's wall block is crafted out of the tier below's and the
+tier's own product. The Annihilation Furnace has its own Extreme Temperature Casing. His answers,
+the tiers and the measured bill are in `design/cost-ladder.md`.

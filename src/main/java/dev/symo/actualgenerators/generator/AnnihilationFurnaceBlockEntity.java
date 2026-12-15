@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -125,6 +126,12 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     public int minSize(Extent extent) {
         return extent == Extent.HEIGHT ? ServerConfig.valueOr(ServerConfig.ANNIHILATION_MIN_HEIGHT, 7) : 3;
+    }
+
+    /** Its walls are the fourth tier's own casing, not the Machine Casing of the boxes below it. */
+    @Override
+    public Block shellCasing() {
+        return ModBlocks.EXTREME_TEMPERATURE_CASING.get();
     }
 
     /** Air anywhere; on the floor, any heating fluid too, poured or spread. */

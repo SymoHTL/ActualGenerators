@@ -27,6 +27,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -114,6 +115,33 @@ public final class BillTests {
      */
     private static final double IN_A_CIRCLE = 4;
 
+    /**
+     * The cost tier of every machine, and of the Flux Coupler, which is carried rather than
+     * placed (Symo, 2026-12-15, design/cost-ladder.md: "modern industrialization is waaaaaaay
+     * more exponential in the progression", and for the factor "idk maybe 5x?"): the tier whose
+     * gate opens it. 1 is what comes before the Electric Blast Furnace, 2 the furnace and the
+     * plants, 3 what the plants' products open, 4 the Annihilation Furnace, 5 the Tesla Array.
+     */
+    private static final Map<String, Integer> COST_TIER = Map.ofEntries(
+            Map.entry("crude_blast_furnace", 1), Map.entry("resonance_crusher", 1),
+            Map.entry("corrosion_cell", 1), Map.entry("hydrostatic_generator", 1),
+            Map.entry("impact_dynamo", 1), Map.entry("spawner_siphon", 1),
+            Map.entry("enchantment_combustor", 1), Map.entry("crystal_charger", 1),
+            Map.entry("energy_injector", 1),
+            Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
+            Map.entry("geothermal_tap", 3), Map.entry("surge_bank", 3), Map.entry("photovore", 3),
+            Map.entry("flux_coupler", 3),
+            Map.entry("annihilation_furnace", 4),
+            Map.entry("tesla_array", 5));
+
+    /**
+     * Every machine of a cost tier costs at least this many times the dearest of the tier below
+     * it, and the dearest of a tier at most {@link #LADDER_CEILING} times: five times was his
+     * pick, and the two bounds are half and twice that.
+     */
+    private static final double LADDER_FLOOR = 2.5;
+    private static final double LADDER_CEILING = 10;
+
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void everyMachinesBillComesDownToWhatTheGroundGives(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -161,6 +189,15 @@ public final class BillTests {
         }
         ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[bill-circles] %s",
                 ways.onlyInCircles.stream().map(BillTests::nameOf).toList()));
+        // What one of each thing of ours costs by the cheapest way, a bucket counted as one thing:
+        // the figures a recipe is tuned with.
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            double each = ways.costOf(entry.get());
+            if (Double.isFinite(each)) {
+                ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[bill-unit] %s | %.2f",
+                        entry.getId().getPath(), each));
+            }
+        }
         if (machines == 0) {
             throw new GameTestAssertException("no machine found to bill");
         }
@@ -170,9 +207,101 @@ public final class BillTests {
         helper.succeed();
     }
 
+    /**
+     * The cost ladder: a multiblock at its largest and fully fitted, a one-block machine alone
+     * (its upgrades are the same for every machine and would flatten the ladder), each in items
+     * gathered, fluids left out; a carried thing {@link #COST_TIER} names is priced alone with
+     * the one-block machines. Within each of the two, every machine of a cost tier costs at
+     * least {@link #LADDER_FLOOR} times the dearest machine of the nearest tier below that has
+     * one, and the dearest at most {@link #LADDER_CEILING} times; a machine with no tier is red.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void everyCostTierCostsSeveralTimesTheOneBelow(GameTestHelper helper) {
+        Ways ways = new Ways(helper.getLevel());
+        List<String> wrong = new ArrayList<>();
+        Map<Boolean, java.util.TreeMap<Integer, List<Priced>>> ladders = new HashMap<>();
+        Set<String> machines = new HashSet<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof MachineBlock)) {
+                continue;
+            }
+            String name = entry.getId().getPath();
+            machines.add(name);
+            Parts parts = parts(helper, entry.get());
+            Map<Object, Long> demand = parts.multiblock() ? parts.demand() : Map.of(entry.get().asItem(), 1L);
+            long items = gatheredItems(ways, demand);
+            Integer tier = COST_TIER.get(name);
+            ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[ladder] %s | tier %s | %s | %d items",
+                    name, tier == null ? "none" : tier, parts.multiblock() ? "multiblock" : "one block", items));
+            if (tier == null) {
+                wrong.add(name + " has no cost tier in BillTests.COST_TIER");
+                continue;
+            }
+            ladders.computeIfAbsent(parts.multiblock(), key -> new java.util.TreeMap<>())
+                    .computeIfAbsent(tier, key -> new ArrayList<>()).add(new Priced(name, tier, items));
+        }
+        for (var named : COST_TIER.entrySet()) {
+            String name = named.getKey();
+            if (machines.contains(name)) {
+                continue;
+            }
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name);
+            if (!BuiltInRegistries.ITEM.containsKey(id)) {
+                wrong.add("BillTests.COST_TIER names " + name + ", which is nothing of ours");
+                continue;
+            }
+            Map<Object, Long> alone = Map.of(BuiltInRegistries.ITEM.get(id), 1L);
+            long items = gatheredItems(ways, alone);
+            ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[ladder] %s | tier %d | carried | %d items",
+                    name, named.getValue(), items));
+            ladders.computeIfAbsent(false, key -> new java.util.TreeMap<>())
+                    .computeIfAbsent(named.getValue(), key -> new ArrayList<>())
+                    .add(new Priced(name, named.getValue(), items));
+        }
+        for (var ladder : ladders.values()) {
+            Priced below = null;
+            for (List<Priced> tier : ladder.values()) {
+                Priced dearest = tier.stream().max(Comparator.comparingLong(Priced::items)).orElseThrow();
+                if (below != null) {
+                    for (Priced machine : tier) {
+                        if (machine.items() < LADDER_FLOOR * below.items()) {
+                            wrong.add(String.format(Locale.ROOT, "%s costs under %s times %s", machine, LADDER_FLOOR, below));
+                        }
+                    }
+                    if (dearest.items() > LADDER_CEILING * below.items()) {
+                        wrong.add(String.format(Locale.ROOT, "%s costs over %s times %s", dearest, LADDER_CEILING, below));
+                    }
+                }
+                below = dearest;
+            }
+        }
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(String.join("\n", wrong));
+        }
+        helper.succeed();
+    }
+
+    /** What a player gathers for {@code demand}, in items: fluids left out. */
+    private static long gatheredItems(Ways ways, Map<Object, Long> demand) {
+        long items = 0;
+        for (var gathered : ways.expand(demand).gathered().entrySet()) {
+            if (gathered.getKey() instanceof Item) {
+                items += gathered.getValue();
+            }
+        }
+        return items;
+    }
+
+    private record Priced(String name, int tier, long items) {
+        @Override
+        public String toString() {
+            return String.format(Locale.ROOT, "%s (cost tier %d, %d items)", name, tier, items);
+        }
+    }
+
     // ------------------------------------------------------------------ parts
 
-    private record Parts(String size, Map<Object, Long> demand) {
+    private record Parts(String size, Map<Object, Long> demand, boolean multiblock) {
     }
 
     /** The machine at its largest and fully fitted, part by part. */
@@ -192,7 +321,7 @@ public final class BillTests {
             demand.merge(ModItems.ULTIMATE_TIER_UPGRADE.get(), 1L, Long::sum);
         }
         if (!(machine instanceof MultiblockControllerBlockEntity controller)) {
-            return new Parts("one block", demand);
+            return new Parts("one block", demand, false);
         }
         for (Extent extent : controller.sliders()) {
             controller.setPreviewSize(extent, controller.sliderMax(extent));
@@ -233,7 +362,7 @@ public final class BillTests {
         }
         String size = controller.sizeName(controller.previewSize(Extent.WIDTH), controller.previewSize(Extent.HEIGHT),
                 controller.previewSize(Extent.DEPTH)).getString();
-        return new Parts(size, demand);
+        return new Parts(size, demand, true);
     }
 
     private static HeatingCoilBlock hottestCoil() {

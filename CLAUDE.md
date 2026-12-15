@@ -151,6 +151,9 @@ window's text in every shipped language at worst-case numbers), `everyMenuButton
 `BillTests.everyMachinesBillComesDownToWhatTheGroundGives` (every machine at its largest and
 fitted, walked through the recipes of ours and vanilla down to what is gathered: a thing of ours
 left over that the overworld does not lay is red; its `[bill]` rows are the cost table),
+`BillTests.everyCostTierCostsSeveralTimesTheOneBelow` (every machine of ours, and the Flux
+Coupler, on its cost tier: at least 2.5 times the dearest of the tier below on its own ladder,
+multiblocks largest and fitted, one blocks alone; a machine with no tier is red),
 `PadWindowTests.everyLineOfThePadWindowFits` (every line the pad window can draw, in every
 shipped language, over swept numbers, the widest names a player can type and every tab of the
 real window, each inside its box),
@@ -464,12 +467,17 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   sort` is the whole table); the assertions are only "still makes" / "still spends", never the
   numbers. A new machine is placed on Symo's ladder BEFORE it is built, bare and fitted, in its
   design note; the ladder and the meter are in `knowledge/energy-and-balance.md`. **A machine
-  that makes things draws on one of the five energy tiers** (20 / 200 / 2k / 20k / 200k FE a
-  tick of one operation, bare, a multiblock per item of its lot; Symo, 2026-12-15), read
+  that makes things draws on one of the five energy tiers** (20 / 100 / 500 / 5k / 50k FE a
+  tick of one operation, bare, a multiblock per item of its lot; Symo, 2026-12-15, his
+  "Smaller ladder" of `design/cost-ladder.md`), read
   through `machine/EnergyTier` from its own `energyTier` key, never a FE figure of its own.
   HAZARD: no gate; a walker over every processing machine of the registry reading its bare
   draw a operation against `EnergyTier.perTick` of its key would be one
-  (`design/energy-tiers.md`).
+  (`design/energy-tiers.md`). **And every machine COSTS its cost tier**, five times the tier
+  below (Symo, 2026-12-15, "idk maybe 5x?"): a tier's wall blocks are crafted out of the tier
+  below's plus the tier's own product, and a one-block machine costs the tier whose gate opens
+  it — gate `BillTests.everyCostTierCostsSeveralTimesTheOneBelow`; a new machine gets its line
+  in `COST_TIER` (`design/cost-ladder.md`).
 - **No diagnosis text.** The window states facts (network name and size, reach, what the channel
   carries, what the pad does on it); the `LinkProblem` list was removed at Symo's request and
   stays out.
@@ -808,7 +816,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   sentinel is `now - CHECK_INTERVAL`, never `Long.MIN_VALUE`); ghosts are the block's own model,
   red through walls on what is in the way, green frames only where the HELD hatch fits, no gold
   frames. The preview switch is client-only, its SIZE is the controller's. The Annihilation
-  Furnace runs on heat and pays by efficiency (heat × load scales what a lot PAYS, never its
+  Furnace's shell is the Extreme Temperature Casing (`shellCasing()`); it runs on heat and pays
+  by efficiency (heat × load scales what a lot PAYS, never its
   duration); the floor is poured through the controller; Corium on the floor never cools.
 - **The Tesla Array is the third shape** (`generator/TeslaShape`,
   `knowledge/tesla-array-implementation.md`; Symo's picks in `design/tesla-array.md`): one huge

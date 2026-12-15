@@ -294,7 +294,7 @@ public final class ServerConfig {
                 "overclock and the tier upgrade scale on top.").push("energy_tiers");
         BUILDER.comment("FE a tick of one operation at tiers 1 to 5:");
         ENERGY_TIER_PER_TICK = BUILDER.<Number>defineList("energyPerTick",
-                List.of(20, 200, 2_000, 20_000, 200_000), entry -> entry instanceof Number);
+                dev.symo.actualgenerators.machine.EnergyTier.shipped(), entry -> entry instanceof Number);
 
         BUILDER.pop();
 
@@ -514,7 +514,7 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Internal FE buffer per block of interior. The interior is the lot, so a bigger furnace",
                 "holds the same seconds of its own work.");
-        EBF_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 400_000L, 0L, Long.MAX_VALUE);
+        EBF_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 100_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
         EBF_ENERGY_PER_ITEM_TICK_PER_HEAT = BUILDER.defineInRange("energyPerItemTickPerHeat", 20, 1, 1_000_000);
@@ -538,7 +538,7 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Internal FE buffer per block of interior. The interior is the lot, so a bigger column",
                 "holds the same seconds of its own work.");
-        REFINERY_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 1_600_000L, 0L, Long.MAX_VALUE);
+        REFINERY_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 400_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
         REFINERY_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 10, 1, 1_000_000);
@@ -553,7 +553,7 @@ public final class ServerConfig {
         BUILDER.push("chemical_reactor");
 
         BUILDER.comment("Internal FE buffer per block of interior.");
-        REACTOR_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 800_000L, 0L, Long.MAX_VALUE);
+        REACTOR_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 200_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment("No longer read since the energy tiers (2026-12-15): energyTier sets what it draws.");
         REACTOR_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 20, 1, 1_000_000);
