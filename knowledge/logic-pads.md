@@ -10,10 +10,13 @@ metadata:
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
 
 - **The network comes with the first steel** (Symo, 2026-12-15, `design/energy-tiers.md`): the
-  Linking Tool, the Energy Injector (on a Machine Frame) and the pads (four at a time) take a
+  Linking Tool, the Energy Injector (on a Machine Casing) and the pads (four at a time) take a
   copper ingot. From 2026-12-11 to 12-15 they took a Circuit Board (call 1 b,
   `design/re-gating.md`), which put the network behind the Chemical Reactor, a tier 3 machine;
-  he undid it in the balance review. The Config Card stays paper and redstone.
+  he undid it in the balance review. Since 2026-12-16 each of the three also takes an ender
+  pearl (his words of 2026-09-09, `design/progression.md` 1: "as mapped, plus ender pearls";
+  the pads two copper under it). The Config Card stays paper and redstone: his "R2 stays" of
+  2026-12-11 is later than the pearl.
 
 - Logistics = **Logic Pads**: wireless networks (items/fluids/energy — ALL THREE from v0.1 — and
   a redstone level as a fourth kind),

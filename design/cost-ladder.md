@@ -133,3 +133,55 @@ nothing else went red:
 When the Flux Coupler was added, a second run was red twice. The bogus name `no_such_thing` gave
 "names no_such_thing, which is nothing of ours". The coupler's old recipe gave "flux_coupler
 (cost tier 3, 61 items) costs under 2.5 times resonance_crusher".
+
+## 5. The frame is the casing (2026-12-16)
+
+His review of 2026-12-15: "i think we should remove the machine frame and replace it with the
+machine casing". Asked what should happen to the cost (the frame was 8 steel, a casing is a
+quarter of "4 steel round a Refractory Bricks block make 4"), he answered "wtf do you mean the
+machine casing is 4 steel", which is no pick. Built as a plain swap: the frame item is gone and
+every machine recipe has a Machine Casing in its middle. What one casing costs is his to change.
+
+In the same commit the first machines got his recipe words of 2026-09-09
+(`design/progression.md` 1): the Impact Dynamo amethyst or quartz, steel and copper; the
+Enchantment Combustor nether bricks, an enchanting table and an enchanted book; the Resonance
+Crusher a Magnet, sticky pistons, copper and steel; the pads, the Energy Injector and the
+Linking Tool an ender pearl each. The Config Card of that sentence stays paper and redstone
+(his "R2 stays", 2026-12-11).
+
+The gate went red on it: "photovore (cost tier 3, 77 items) costs under 2.5 times
+enchantment_combustor (cost tier 1, 57 items)". A machine alone is counted in whole crafts, so
+one casing brings a craft of four and the bricks under it, and the first machines went from
+13-28 gathered items to 42-57. The gate was not touched. The third rung's three one-blocks each
+take four Geothermal Casings now, the rung's own block, which carry the Polymer:
+
+| Machine | Was | Is |
+|---|---|---|
+| Photovore | 4 Reactor Glass, glowstone, 2 silicon, a board | 2 Reactor Glass (two silicon in each), glowstone, 4 Geothermal Casings, a board |
+| Surge Bank | 4 Polymer, a board, 2 lead blocks, 2 constantan coils, a redstone block | 4 Geothermal Casings (four Polymer in each), a board, 2 lead blocks, 1 constantan coil |
+| Flux Coupler | a constantan coil, 4 Polymer, 2 Reactor Glass, a board, the crystal | the coil, 4 Geothermal Casings, 2 Reactor Glass, a board, the crystal |
+
+The `[ladder]` rows, gathered items for one machine alone, before the swap and after:
+
+| Machine | Tier | Before | After |
+|---|---|---|---|
+| Corrosion Cell | 1 | 13 | 42 |
+| Crystal Charger | 1 | 13 | 42 |
+| Impact Dynamo | 1 | 23 | 44 |
+| Hydrostatic Generator | 1 | 17 | 46 |
+| Energy Injector | 1 | 19 | 48 |
+| Spawner Siphon | 1 | 23 | 51 |
+| Enchantment Combustor | 1 | 19 | 57 |
+| Resonance Crusher | 1 | 28 | 57 |
+| Photovore | 3 | 86 | 151 |
+| Surge Bank | 3 | 91 | 157 |
+| Flux Coupler | 3 | 92 | 164 |
+
+The multiblocks moved by under one percent (the controller's middle only): the largest Crude
+Blast Furnace 228, Refinery 1,030, Chemical Reactor 1,268, Electric Blast Furnace 1,546,
+Geothermal Tap 6,491, Annihilation Furnace 26,041, Tesla Array 140,235.
+
+Made in numbers, as the `[bill-unit]` rows have it (one of a thing at the scale of many, so a
+casing counts as a quarter of its craft): a Machine Casing 2.2 gathered items where the frame
+was 9.5, so a first machine made by the dozen is about 7 items cheaper than before, and a
+third-rung one-block about 127 to 137 where it was 47 to 57.

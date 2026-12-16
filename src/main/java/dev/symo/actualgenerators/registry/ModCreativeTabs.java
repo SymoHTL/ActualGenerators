@@ -60,7 +60,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CRYSTAL_CHARGER.get());
                         output.accept(ModItems.FLUX_CRYSTAL.get());
                         output.accept(ModItems.FLUX_COUPLER.get());
-                        output.accept(ModItems.MACHINE_FRAME.get());
                         output.accept(ModItems.IRON_DUST.get());
                         output.accept(ModItems.COAL_DUST.get());
                         output.accept(ModItems.CALCITE_DUST.get());

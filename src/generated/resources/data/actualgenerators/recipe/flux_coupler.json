@@ -11,17 +11,17 @@
     "G": {
       "item": "actualgenerators:reactor_glass"
     },
-    "P": {
-      "item": "actualgenerators:polymer"
-    },
     "X": {
       "item": "actualgenerators:flux_crystal"
+    },
+    "Z": {
+      "item": "actualgenerators:geothermal_casing"
     }
   },
   "pattern": [
-    "PCP",
+    "ZCZ",
     "GXG",
-    "PBP"
+    "ZBZ"
   ],
   "result": {
     "count": 1,

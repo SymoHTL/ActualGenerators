@@ -16,7 +16,7 @@ lives.
 
 ## Where to start
 
-- [Getting started](getting-started.md): the Machine Frame, your first generator, your first pad.
+- [Getting started](getting-started.md): the Machine Casing, your first generator, your first pad.
 - [The machine chassis](machines.md): faces, redstone, the config card. Every machine works the same way.
 - [Upgrades](upgrades.md) and [tiers](tiers.md): two ways to make a machine better, priced very differently.
 - [Generators](generators.md): what each one is paid by, and what it refuses.

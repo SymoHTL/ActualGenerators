@@ -13,7 +13,7 @@ The steel ingot and the hammer were first drawn here and are not any more: a fil
 script that writes it, or the last one run wins and a pick is gone. The steel ingot is
 generate_ore_textures.py's bar, the hammer generate_steel_and_hammer.py's pick. WOOD stays
 here, and so does the name STEEL, which five scripts import from here; STEEL itself is defined
-in generate_item_mockups.py, whose Machine Frame and Filter are steel and which cannot import
+in generate_item_mockups.py, whose Filter is steel and which cannot import
 from this script (this one imports from it). The wrench is Symo's pick B of
 candidates/tools.png (2026-12-13).
 """

@@ -1,11 +1,13 @@
-"""Candidates for the four weakest item mockups: the Machine Frame, the Wrench, the Linking Tool
-and the Filter (Symo's pick of 2026-12-13, "Claude polishes first": a scripted pass over the
-weakest mockups, sent as candidate sheets for him to pick from).
+"""Candidates for the weakest item mockups: the Wrench, the Linking Tool and the Filter (Symo's
+pick of 2026-12-13, "Claude polishes first": a scripted pass over the weakest mockups, sent as
+candidate sheets for him to pick from). The Machine Frame was the fourth; the item went on
+2026-12-16 (the Machine Casing stands where it stood), so its three drawings are kept below and
+no longer on the sheet.
 
 Writes art/mockups/candidates/tools.png only: each item as it is now and three candidates, at
 10x on a slot's grey and in a vanilla inventory slot at GUI scale 3 and 1. Nothing here writes a
 texture: the picked drawing goes into the script that owns that texture (generate_item_mockups.py
-for the frame, the linking tool and the filter, generate_blast_furnace_textures.py for the
+for the linking tool and the filter, generate_blast_furnace_textures.py for the
 wrench). Shapes are masks shaded with the light from the upper left and the outline darkest on
 the lower right, as art/palette.gpl says; check() refuses a candidate with a colour off the
 ramps below or with nothing drawn, and `--selftest` shows it refusing both.
@@ -367,7 +369,6 @@ def filter_c():
 
 
 ITEMS = [
-    ("machine_frame", [frame_a, frame_b, frame_c]),
     ("wrench", [wrench_a, wrench_b, wrench_c]),
     ("linking_tool", [link_a, link_b, link_c]),
     ("filter", [filter_a, filter_b, filter_c]),

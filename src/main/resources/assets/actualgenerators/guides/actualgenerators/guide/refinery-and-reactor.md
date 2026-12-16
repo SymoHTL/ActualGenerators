@@ -102,11 +102,12 @@ starts turning its water into salt.
 
 ## What the products open
 
-- **Circuit Boards**: the Linking Tool, the Energy Injector and the pads (one board makes four),
-  so the Reactor comes before the first wireless network. Also the Flux Coupler and the diamond
+- **Circuit Boards**: the Photovore, the Surge Bank, the Flux Coupler and the diamond
   [tier](tiers.md) upgrade.
-- **Polymer**: the Geothermal Tap, the Surge Bank, the gold tier upgrade, fluid hatches from gold
-  up, and the Tesla Array's decking.
+- **Polymer**: Geothermal Casing (the Geothermal Tap's plate, and four each in the Photovore, the
+  Surge Bank and the Flux Coupler), the tap's controller, the gold tier upgrade, fluid hatches
+  from gold up, and the Tesla Array's decking.
+- **Reactor Glass**: the Chemical Reactor's own walls, the Photovore and the Flux Coupler.
 - **Lithium Carbonate**: energy hatches from gold up.
 
 ## Doors, power and upgrades

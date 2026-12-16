@@ -2507,7 +2507,7 @@ public final class LogicPadTests {
 
         FilterContents byMod = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(iron).withMod("minecraft"));
         helper.assertTrue(byMod.allowsItem(new ItemStack(Items.COBBLESTONE), true), "a minecraft entry passes cobblestone");
-        helper.assertTrue(!byMod.allowsItem(ModItems.MACHINE_FRAME.toStack(), true), "and stops a Machine Frame");
+        helper.assertTrue(!byMod.allowsItem(ModItems.MACHINE_CASING.toStack(), true), "and stops a Machine Casing");
 
         FluidStack water = new FluidStack(Fluids.WATER, 1000);
         FilterContents fluids = FilterContents.EMPTY.add(FilterContents.Entry.ofFluid(water).withTag(Tags.Fluids.WATER.location()));

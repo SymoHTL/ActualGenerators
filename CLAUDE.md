@@ -491,10 +491,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `CraftingTests.everyMaterialOfOursIsUsed` (red on 2026-12-11 for the Circuit Board, Lithium
   Carbonate, salt, tungsten, aluminium, lead and silver; the calls that use them are
   `design/re-gating.md`). Machines are one
-  `MACHINE_FRAME` plus what says what they do: two flavour ingredients for the first machines,
-  a furnace's or a plant's product for the later ones; the frame is eight steel in a ring, steel comes
-  out of the Crude Blast Furnace and nowhere else, and the frame, casing, magnet and graded
-  hatches are CRAFTED from that steel, never smelted (`design/progression.md`). Ingredients use
+  `MACHINE_CASING` plus what says what they do: two flavour ingredients for the first machines,
+  a furnace's or a plant's product for the later ones (the third rung's one-block machines four
+  Geothermal Casings); the casing is four steel round a Refractory Bricks block, four a craft,
+  steel comes out of the Crude Blast Furnace and nowhere else, and the casing, magnet and graded
+  hatches are CRAFTED from that steel, never smelted (`design/progression.md`). RETIRED
+  2026-12-16 on Symo's word: the Machine Frame, and with it "the frame is eight steel in a
+  ring". Ingredients use
   `c:` tags wherever one exists. `knowledge/crude-blast-furnace.md`.
 - **An ore is data, and everything about a metal follows from `ModOres.METALS`** — gates
   `OreTests` (above). Veins are `ModOreGeneration` records written by `runData`, one biome

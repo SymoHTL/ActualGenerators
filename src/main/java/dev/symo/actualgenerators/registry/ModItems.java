@@ -99,9 +99,6 @@ public final class ModItems {
     /** Crouch-click a hatch face: that face moves things itself, or stops. */
     public static final DeferredItem<WrenchItem> WRENCH = ITEMS.registerItem("wrench", WrenchItem::new);
 
-    /** The casing every machine is built around: one recipe to rebalance, not nine. */
-    public static final DeferredItem<Item> MACHINE_FRAME = ITEMS.registerSimpleItem("machine_frame");
-
     /** Puts pads and injectors on networks, and shows every network in view while held. */
     public static final DeferredItem<LinkingToolItem> LINKING_TOOL =
             ITEMS.registerItem("linking_tool", LinkingToolItem::new);

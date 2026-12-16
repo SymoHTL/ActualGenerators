@@ -9,19 +9,19 @@
       "item": "minecraft:glowstone"
     },
     "F": {
-      "item": "actualgenerators:machine_frame"
-    },
-    "G": {
-      "tag": "c:silicon"
+      "item": "actualgenerators:machine_casing"
     },
     "K": {
       "item": "actualgenerators:reactor_glass"
+    },
+    "X": {
+      "item": "actualgenerators:geothermal_casing"
     }
   },
   "pattern": [
     "KDK",
-    "GFG",
-    "KBK"
+    "XFX",
+    "XBX"
   ],
   "result": {
     "count": 1,

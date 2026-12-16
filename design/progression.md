@@ -28,6 +28,8 @@ section 6 is what is still his to call.
   bricks, an enchanting table, any enchanted book. Resonance Crusher: steel, copper and something
   for the vibration, sticky pistons on a machine frame. Logic Ports, Energy Injector, Linking
   Tool, Config Card: as mapped, plus ender pearls.
+  (Built 2026-12-16, on the Machine Casing that took the frame's place that day; the Config
+  Card without the pearl, his "R2 stays" of 2026-12-11, `design/re-gating.md`.)
 - **Corium**: either something only thermal brine gives through the refinery, from which Corium is
   then made, or Corium is renamed to something the brine can plausibly give.
 - **Annihilation Furnace** also takes **water**, and wants **turbine blocks inside at the top**:

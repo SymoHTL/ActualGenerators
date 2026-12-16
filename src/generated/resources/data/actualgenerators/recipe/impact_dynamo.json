@@ -2,20 +2,28 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
-    "I": {
-      "tag": "c:ingots/iron"
-    },
-    "P": {
-      "item": "minecraft:piston"
+    "Q": [
+      {
+        "tag": "c:gems/amethyst"
+      },
+      {
+        "tag": "c:gems/quartz"
+      }
+    ],
+    "S": {
+      "tag": "c:ingots/steel"
     }
   },
   "pattern": [
-    " P ",
-    "IFI",
-    " P "
+    "CQC",
+    "SFS",
+    "CQC"
   ],
   "result": {
     "count": 1,

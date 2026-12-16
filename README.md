@@ -205,8 +205,8 @@ tick.
 
 - **Crude Blast Furnace** — **Built.** The first machine, and the one every other
   machine is built from: a coal-fired 3×3 box of Refractory Bricks, three or four
-  tall, that makes steel from iron dust and calcite blend. The Machine Frame and
-  Machine Casing are crafted from that steel; the plain hatches are bricks, iron
+  tall, that makes steel from iron dust and calcite blend. The Machine Casing is
+  crafted from that steel; the plain hatches are bricks, iron
   and a hopper, so the first furnace stands before there is any steel. No FE
   anywhere in it. The controller has no slots: coal, dust and flux
   sit in the item input hatches, the steel lands in the item output hatches, and
@@ -458,18 +458,21 @@ first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket.
 
 ### Crafting
 
-Everything routes through one **Machine Frame**: eight steel in a ring, and steel
-comes out of the Crude Blast Furnace and nowhere else, which is the first gate of
-the progression. A machine is that frame plus the things that say what it does —
-gold, copper and salt for the Corrosion Cell, pistons and iron for the Impact
-Dynamo, lead blocks and Polymer for the Surge Bank — so rebalancing a whole tier
-means editing one recipe rather than nine. What the later machines make gates
-what comes after them: Circuit Boards out of the Chemical Reactor go into the
-Flux Coupler and the diamond tier, Polymer into the Geothermal Tap and the Surge
-Bank, Lithium Carbonate into the graded energy hatches. The network comes with
-the first steel: the pads, the injector and the tool take copper. Upgrades are single-row recipes because they are made by the
+Everything routes through one **Machine Casing**: four steel round a Refractory
+Bricks block make four, and steel comes out of the Crude Blast Furnace and nowhere
+else, which is the first gate of the progression. A machine is a casing plus the
+things that say what it does — gold, copper and salt for the Corrosion Cell,
+amethyst or quartz, copper and steel for the Impact Dynamo, a Magnet and sticky
+pistons for the Resonance Crusher, an enchanting table and an enchanted book for
+the Enchantment Combustor — and the same casing is the wall of the multiblocks.
+What the later machines make gates what comes after them: Circuit Boards out of
+the Chemical Reactor go into the Photovore, the Surge Bank, the Flux Coupler and
+the diamond tier, Polymer into the Geothermal Casing (the tap's plate, and four
+in each of those three), Lithium Carbonate into the graded energy hatches. The
+network comes with the first steel: the pads, the injector and the tool take
+copper, amethyst and an ender pearl. Upgrades are single-row recipes because they are made by the
 handful; a tier is four of its material round the rung below it, iron round a
-frame, and from gold up one gate item besides (Polymer, a Circuit Board, a
+casing, and from gold up one gate item besides (Polymer, a Circuit Board, a
 tungsten ingot), and ultimate a nether star. Ingredients come from `c:` common tags wherever a tag exists, so
 another mod's copper is the same as vanilla's.
 Each tier of machine costs about five times the one below it: a tier's wall

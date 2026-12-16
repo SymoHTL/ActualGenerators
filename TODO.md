@@ -18,9 +18,13 @@ frozen yet i havent played in my world so you can change as you please").
   (`everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`, red before: 142 wrong on 41 pages).
 - [x] "it doesnt say how much input and output is needed for a recepie": an amount on every item
   and fluid slot. Done 2026-12-16, the same test.
-- [ ] "remove the machine frame and replace it with the machine casing". His answer to the cost
-  question was "wtf do you mean the machine casing is 4 steel" (4 steel around a Refractory
-  Brick make 4): what ONE casing costs is his to change.
+- [x] "remove the machine frame and replace it with the machine casing". Done 2026-12-16: the
+  frame item is gone, every machine recipe has a Machine Casing in its middle, a plain swap.
+  His answer to the cost question was "wtf do you mean the machine casing is 4 steel": one craft
+  is 4 steel round a Refractory Bricks block and gives 4 casings, so ONE casing is 1 steel and
+  a quarter of a brick block where the frame was 8 steel. What one casing costs is his to
+  change. The first machines' own parts and the third rung's three one-blocks changed with it
+  so the cost ladder stays green (`design/cost-ladder.md` section 5).
 - [x] "hide the frequency from JEI since the user has no control over it". Done 2026-12-16: the
   crusher's page says FE/t and seconds there.
 - [x] "why does the ultimate tier upgrade say 409.6 ingame?": no fraction of an item on a tier.
@@ -71,16 +75,24 @@ code (2026-12-15) found these, none of them built:
 
 - [ ] A Guide tab in the pad window's bay (`art/mockups/candidates/pad-window.html`, "The bay
   gets three tabs under Export and Import: Pause, Reset and the Guide page").
-- [ ] Enchantment Combustor: "nether bricks, an enchanting table, any enchanted book"
-  (`design/progression.md`).
-- [ ] Resonance Crusher: "steel, copper and something for the vibration, sticky pistons".
-- [ ] Impact Dynamo "as the research note maps them": amethyst or quartz, steel, copper.
-- [ ] Logic Pads, Energy Injector, Linking Tool: "as mapped, plus ender pearls".
-- [ ] Extreme Temperature Casing: his pick's text was "Geothermal Casing plus lithium or
-  corium"; it is tungsten and obsidian.
+- [x] Enchantment Combustor: "nether bricks, an enchanting table, any enchanted book"
+  (`design/progression.md`). Done 2026-12-16: the book on top, nether bricks beside the casing,
+  the table below.
+- [x] Resonance Crusher: "steel, copper and something for the vibration, sticky pistons".
+  Done 2026-12-16: a Magnet on top (the vibration), sticky pistons beside the casing, copper,
+  steel, copper below.
+- [x] Impact Dynamo "as the research note maps them": amethyst or quartz, steel, copper. Done
+  2026-12-16: amethyst or quartz above and below, steel beside the casing, copper corners.
+- [x] Logic Pads, Energy Injector, Linking Tool: "as mapped, plus ender pearls". Done
+  2026-12-16: one pearl in each. The Config Card of the same sentence stays paper and redstone,
+  his later "R2 stays" (2026-12-11, `design/re-gating.md`).
+- [x] Extreme Temperature Casing: his pick's text was "Geothermal Casing plus lithium or
+  corium"; it is tungsten and obsidian. Left as it is, said to him again on 2026-12-16
+  (`design/cost-ladder.md`, "Lithium and Corium stay out of the wall blocks"); his to change.
 - [ ] "Battery chemistries as the crystal tiers" (lead, nickel, lithium): tracked nowhere until
   now. Not started; whether it is in 0.1 is his.
-- [ ] The guide's first page calls the frame "Iron, copper and a little redstone".
+- [x] The guide's first page calls the frame "Iron, copper and a little redstone". Gone with
+  the frame, 2026-12-16: the page opens on the Machine Casing and its recipe.
 
 **4) Multiblocks**
 
@@ -355,6 +367,24 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The frame is the casing, and his recipe words of 2026-09-09 (2026-12-16, run on the server
+  only). In JEI, survival:
+  - No Machine Frame anywhere: not in the creative tab, not in JEI.
+  - Every machine's recipe has a Machine Casing in the middle. The casing itself: four steel
+    round a Refractory Bricks block, four casings.
+  - Impact Dynamo: amethyst OR quartz above and below (JEI cycles the two), steel left and
+    right, copper corners. Enchantment Combustor: an enchanted book on top (any enchantment),
+    nether bricks left and right, an enchanting table below. Resonance Crusher: a Magnet on
+    top, sticky pistons left and right, copper, steel, copper below.
+  - Logic Pad (four): amethyst on top, iron, an ender pearl, iron, then copper, redstone,
+    copper. Linking Tool: the pearl between the two iron prongs. Energy Injector: the pearl
+    bottom middle. Config Card: paper, redstone, paper, no pearl.
+  - Photovore: Reactor Glass, glowstone, Reactor Glass over four Geothermal Casings and a
+    Circuit Board. Surge Bank: four Geothermal Casings in the corners, a board on top, lead
+    blocks left and right, a Constantan Heating Coil below. Flux Coupler: four Geothermal
+    Casings in the corners, the coil on top, Reactor Glass either side of the crystal, a
+    board below.
+  - The guide's first page opens on the Machine Casing and shows its recipe.
 - His review's fixes (2026-12-16, run on the server only). Survival, the showroom world:
   - A Crude Blast Furnace with nothing in it: the red line right of "Inventory" says "Nothing to
     work on". Coal alone: the same. Coal, ONE iron dust and a blend: "Needs more input". A
@@ -390,8 +420,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   pad whose channel runs with a signal: after the relog both run with the lever untouched, and
   a machine set to run without one stays stopped. A Tesla Array seeding on a signal, a lever
   held on beside it: loading the world seeds no storm.
-- Four new item textures (2026-12-13, his picks off `art/mockups/candidates/tools.png`): the
-  Machine Frame a steel cage seen at an angle with a dark back panel, the Wrench one open jaw
+- Three new item textures (2026-12-13, his picks off `art/mockups/candidates/tools.png`; the
+  fourth, the Machine Frame, left the mod on 2026-12-16): the Wrench one open jaw
   with a red grip, the Linking Tool (A since 2026-12-15) a steel wand on a purple grip with a
   blue crystal and three sparks at the tip, the Filter a round steel sieve with one lit cell. In
   the inventory, in a hand and in JEI.
@@ -649,7 +679,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - The Electric Blast Furnace (built 2026-12-09). Wanted back: what looked wrong, and the
   window at each step.
   - Craft a Copper Heating Coil (eight copper round a Refractory Bricks, two a craft) and the
-    furnace (a Machine Frame, two coils, two bricks). Place it, open it: three lines, the
+    furnace (a Machine Casing, two coils, two bricks). Place it, open it: three lines, the
     preview row, the Build tab; no upgrade slots while nothing stands.
   - Slider at stop 1, casings, bricks and coils in the inventory, Build: it lays casing
     below, brick, coil, brick, casing on top, round the controller, from the ground up.
@@ -800,7 +830,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - His "Claude polishes first" (2026-12-13), first sheet: the four weakest item mockups, the
     Machine Frame, the Wrench, the Linking Tool and the Filter, each as now and three candidates
     (`art/mockups/candidates/tools.png`, from `art/mockups/generate_tool_candidates.py`). His
-    picks (2026-12-13): "machine frame C, Wrench B, linking tool C, filter B", in the scripts
+    picks (2026-12-13): "machine frame C, Wrench B, linking tool C, filter B" (the frame
+    removed 2026-12-16), in the scripts
     that own them; on 2026-12-15 "lets switch the linking tool to version A" (the wand), in
     `generate_item_mockups.py`. Next sheet when he wants one: the weakest blocks (the plain Machine Casing,
     the Capacitance Cage's top, the plain Geothermal Casing).

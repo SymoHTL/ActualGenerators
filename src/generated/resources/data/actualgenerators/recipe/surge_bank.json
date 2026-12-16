@@ -6,7 +6,7 @@
       "item": "actualgenerators:circuit_board"
     },
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
     "K": {
       "item": "actualgenerators:constantan_heating_coil"
@@ -14,17 +14,14 @@
     "L": {
       "tag": "c:storage_blocks/lead"
     },
-    "P": {
-      "item": "actualgenerators:polymer"
-    },
-    "R": {
-      "item": "minecraft:redstone_block"
+    "X": {
+      "item": "actualgenerators:geothermal_casing"
     }
   },
   "pattern": [
-    "PBP",
+    "XBX",
     "LFL",
-    "KRK"
+    "XKX"
   ],
   "result": {
     "count": 1,
