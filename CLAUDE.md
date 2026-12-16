@@ -158,6 +158,9 @@ multiblocks largest and fitted, one blocks alone; a machine with no tier is red)
 shipped language, over swept numbers, the widest names a player can type and every tab of the
 real window, each inside its box),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
+`BuildInterruptionTests` (a build, a resize coming down and a resize going up, each losing its
+player seven ways: it stops, says why, makes and loses no block, and the next press of the tab
+finishes it),
 `LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap`,
 `LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
 past every other range, with 300 networks and 50 members),
@@ -337,6 +340,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   a dev client (`knowledge/integrations.md`). None; the model is client-only. A read of
   `ShellPattern`'s level helpers through a recording `BlockGetter` in a gametest would gate
   the shared half.
+- *A press that starts a build, and the resize popover coming up, switch the hologram on*
+  (`MultiblockPreviewRow`): none. What is in the way is marked red only on a hologram that is
+  shown, and the message says "marked red" (Symo, 2026-12-15: "why do i not see the blocks i
+  need to excavate for the autobuild when i press the button?"). The screen is client code no
+  gametest loads; a client gametest would be the gate.
 - *A right click on a cycling button sends the back id*: half a gate. What the menu does with
   the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
   sends the back id on a right click is client code no gametest loads. A client gametest would
@@ -608,6 +616,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   while anything foreign stands in the new footprint
   (`aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest`,
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened`). `knowledge/multiblocks.md`.
+- **A build or a resize that loses its player stops, says why, and the next press finishes
+  it**: `buildTick` stops for a player who is not alive (`build.stopped`), in another dimension
+  or past `reach() + BUILD_REACH` (`build.tooFar`), and says nothing to one who has
+  disconnected. From the first old wall a resize takes down, the controller keeps the old box
+  (`halfDown`, saved) until a structure stands again, and the next press of the tab, by
+  anyone, takes the rest of it down before it lays. A dead player went on building for a
+  second and a resize handed the old walls to an inventory just dropped; a resize that stopped
+  part-way for ANY reason left its old walls counted "in the way" for good; no stop said why
+  (Symo, 2026-12-15: "what happens when a player leaves while it is building? or gets kicked
+  from a team while building all of that needs to be thourogly tested too") — gates
+  `BuildInterruptionTests` (the player logs out, dies, is in another dimension, walks off, the
+  controller is saved and loaded, the claim starts refusing, the tab is pressed again; each in
+  a build, a resize coming down and a resize going up: nothing moves after the loss, no casing
+  is made or lost, the reason is the last thing told, the next press finishes the box) and,
+  among FTB Chunks and FTB Teams (`-Pcompat` only), `FtbChunksClaimTests.
+  aBuilderKickedFromTheTeamLaysNothingMoreAndTheOwnerFinishesIt`.
 - **The layers are fixed and `MachineScreen.render` is FINAL**: `renderBg`, vanilla slots and
   labels, the side panel, `renderOverlay` at `OVERLAY_Z` 300 (where a popover goes), tooltips. A
   window never overrides `render`.

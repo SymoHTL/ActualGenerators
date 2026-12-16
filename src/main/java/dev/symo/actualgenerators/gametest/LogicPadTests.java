@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.logistics.PadAction;
+import java.util.HashMap;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -3218,6 +3220,14 @@ public final class LogicPadTests {
         return testPlayer(helper, "actualgenerators-test");
     }
 
+    /** The keys of every line a {@link #testPlayer} was told on the action bar or in chat, oldest first. */
+    private static final Map<UUID, List<String>> HEARD = new HashMap<>();
+
+    /** What a {@link #testPlayer} was told so far: the translation keys, oldest first. */
+    static List<String> heard(ServerPlayer player) {
+        return List.copyOf(HEARD.getOrDefault(player.getUUID(), List.of()));
+    }
+
     static ServerPlayer testPlayer(GameTestHelper helper, String name) {
         return testPlayer(helper, name, 0);
     }
@@ -3235,6 +3245,9 @@ public final class LogicPadTests {
 
             @Override
             public void displayClientMessage(Component message, boolean actionBar) {
+                if (message.getContents() instanceof TranslatableContents told) {
+                    HEARD.computeIfAbsent(getUUID(), id -> new ArrayList<>()).add(told.getKey());
+                }
             }
 
             @Override

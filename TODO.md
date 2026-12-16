@@ -108,11 +108,15 @@ code (2026-12-15) found these, none of them built:
 
 **4) Multiblocks**
 
-- [ ] "what happens when a player leaves while it is building? or gets kicked from a team while
+- [x] "what happens when a player leaves while it is building? or gets kicked from a team while
   building all of that needs to be thourogly tested too": log out, die, change dimension, kicked
   from the claim's team, a save and a load, each in the middle of a build and of a rebuild.
-- [ ] "why do i not see the blocks i need to excavate for the autobuild when i press the
-  button?"
+  Done 2026-12-16: `BuildInterruptionTests` (21) and the FTB Teams kick under `-Pcompat`. Three
+  defects found and fixed (a dead player kept building; a resize stopped part-way could never
+  be finished; no stop said why); `knowledge/multiblocks.md`. Not run: a real portal trip.
+- [x] "why do i not see the blocks i need to excavate for the autobuild when i press the
+  button?" Done 2026-12-16: the press switches the hologram on, what is in the way is red on
+  it, and the message says so. Client code: untested in game, on the click list.
 - [x] "the crude blast furnance says "No fire" but i have all the inputs it needs (coald irondust
   and calcite blend": why his did not light, as a test of his setup. Done 2026-12-16 as far as
   it can be: coal, dust and blend clicked into the hatch by hand light the furnace within four
@@ -384,6 +388,21 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- Building and resizing when something interrupts it (2026-12-16, run on the server only):
+  - A controller with the hologram OFF and a dirt block where a wall goes: press Build. The
+    hologram comes on, the dirt is red, the bar reads "1 block in the way, marked red; dig it
+    out first" (or "Building N blocks" with the red mark still showing when other blocks can
+    be laid).
+  - A standing furnace, the Resize tab: the popover opens AND the hologram shows the new size,
+    amber on what comes down. Cancel with nothing in the way: the hologram goes. Cancel with
+    "N in the way" in red: the hologram stays, so the red blocks can be dug.
+  - Start a big build and walk away past the box: "Build stopped: you are too far away". Come
+    back, press Build: it goes on where it was.
+  - Start a resize to a bigger box, press the tab again while the old walls come down ("Build
+    stopped"). Press it once more: "Rebuilding: N down, M up", the rest of the old walls come
+    down and the new box forms. The same after leaving the world mid-resize and coming back.
+  - Die beside a running build: nothing more is laid, and nothing of the old walls is taken
+    after the death; everything carried lies where it was dropped.
 - The pads' redstone per job, the spread per pad, buttons that cycle both ways (2026-12-16, run
   on the server only). Survival, the showroom world:
   - A pad's window, items tab: under In, Out and Push a torch button each, right of them the

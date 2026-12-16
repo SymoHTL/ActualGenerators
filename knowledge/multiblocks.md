@@ -66,6 +66,44 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   red only on what is foreign. The buffer keeps what it held through the unform (see "Hatches
   come in grades"). `aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest` and
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened` are the rigs.
+  **A build or a resize that loses its player** (2026-12-16; Symo's review: "what happens when
+  a player leaves while it is building? or gets kicked from a team while building all of that
+  needs to be thourogly tested too"). Nothing had tested it, and reading `buildTick` found
+  three defects, each then seen red in `BuildInterruptionTests` before the fix. (1) The stop
+  asked `isRemoved()`, and a player who dies is not removed for twenty ticks: the build went on
+  (the test read "Out of casings" as the last thing a dead player was told), and a resize's
+  take-down handed the old walls to an inventory that had just been dropped. The check is
+  `isAlive()`. (2) A resize that stopped after its first block for ANY reason (logout, death,
+  walking off, a portal, a server stop, a claim refusing, running out of blocks, a second
+  press) left old walls inside the new box: the structure no longer stood, so the next press
+  was a plain build, the old walls were foreign to it, and it answered "9 blocks in the way"
+  for good ("138 of 129 casings stand, 9 in the way" in the test). The controller now keeps
+  the old box's corners from the first block down (`halfDown`, save key `HalfDown`, cleared in
+  `validate` once anything stands, or by `rebuildPlan` once none of its walls is left) and
+  `startBuild` on an unformed controller plans from it: the rest comes down first, for whoever
+  presses, each block asked as that player. It is saved because in single player a logout IS
+  a server stop. It is not refused for foreign blocks the way a fresh resize is: the structure
+  is already apart. (3) No stop said why; a player walked back to half a box and no word.
+  `build.stopped` for a dead player, `build.tooFar` for another dimension or past
+  `reach() + BUILD_REACH`, nothing to one who has disconnected. What the tests are: seven
+  losses times a build, a resize one tick in (16 of 25 old walls down) and a resize three
+  ticks in (laying), each asserting nothing moves after the loss, standing + carried + on the
+  ground is what was given, the last key told, and that the next press finishes the box. The
+  test player records what it is told (`LogicPadTests.heard`). Not covered: the trip through
+  a real portal (the test sets the player's level), and a controller BROKEN while a resize is
+  part-way forgets the old box with its block entity, so those old walls are dug by hand.
+  Under FTB Chunks the kick is a real one, through FTB Teams' own `createParty`, `invite`,
+  `join` and `kick` (`FtbChunksClaimTests.aBuilderKickedFromTheTeamLaysNothingMoreAndThe
+  OwnerFinishesIt`): the kicked builder's next block is refused, the build ends with "You may
+  not build there", and the owner's press finishes it.
+  **What is in the way is shown when the press is made** (same review: "why do i not see the
+  blocks i need to excavate for the autobuild when i press the button?"). The hologram always
+  marked foreign blocks red, walls and interior, but only while the eye was on, and Build
+  answered "3 blocks in the way; dig them out first" with nothing to dig by. A press that
+  starts a build and the resize popover coming up now switch the hologram on
+  (`MultiblockPreviewRow.clickBuildTab`); Cancel and closing the popover switch it off only
+  while nothing is in the way; the message says "marked red". Client code, no gate (CLAUDE.md,
+  HAZARD).
 - **Multiblocks are boxes, and the box is the grade** (`machine/multiblock/`, Symo: "structure
   size replaces tiers", "like Modern Industrialization ... like Extreme Reactors, ports for
   energy, I/O, redstone", "i want really good multiblocks"). A hollow cuboid of the

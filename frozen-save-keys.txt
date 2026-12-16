@@ -130,6 +130,7 @@ key MachineEnergyStorage Energy
 key MachineItemHandler Items
 key MachineItemHandler Size
 key MachineItemHandler Slot
+key MultiblockControllerBlockEntity HalfDown
 key MultiblockControllerBlockEntity Hatches
 key MultiblockControllerBlockEntity Max
 key MultiblockControllerBlockEntity Min

@@ -68,11 +68,13 @@ public final class FtbChunksClaimTests {
     private static final String TEAMS = "dev.ftb.mods.ftbteams.data.TeamManagerImpl";
     private static final String TEAM = "dev.ftb.mods.ftbteams.api.Team";
     private static final String PRIVACY = "dev.ftb.mods.ftbteams.api.property.PrivacyMode";
+    private static final String PARTY = "dev.ftb.mods.ftbteams.data.PartyTeam";
 
     private static final String CARD = "ftbchunks_card";
     private static final String STRANGERS_PHOTOVORE = "ftbchunks_strangers_photovore";
     private static final String OWNERS_PHOTOVORE = "ftbchunks_owners_photovore";
     private static final String BUILD = "ftbchunks_build";
+    private static final String KICKED = "ftbchunks_kicked";
 
     private FtbChunksClaimTests() {
     }
@@ -221,6 +223,69 @@ public final class FtbChunksClaimTests {
                     unclaimEverything(helper.getLevel().getServer());
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A member of the owner's party presses Build in the party's claim and is kicked out of the
+     * party while it lays (Symo, 2026-12-15: "or gets kicked from a team while building"): from
+     * the kick on nothing more is laid, what was laid stands, the rest of the casing is still the
+     * kicked player's, the window counts the refusals, and the owner's press finishes the box.
+     * The party is made, joined and left through FTB Teams' own calls, the ones its commands make.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = AnnihilationFurnaceTests.ARENA, batch = KICKED,
+            timeoutTicks = 300)
+    public static void aBuilderKickedFromTheTeamLaysNothingMoreAndTheOwnerFinishesIt(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "ftb_owner");
+        ServerPlayer member = player(helper, "ftb_member");
+        BlockPos controller = MultiblockRigs.controllerPos(AnnihilationFurnaceTests.CORNER, AnnihilationFurnaceTests.WIDTH);
+        int[] laid = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    AnnihilationFurnaceTests.clearBox(helper);
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    Object party = CompatTests.call(TEAMS, staticField(TEAMS, "INSTANCE"), "createParty", owner, "builders");
+                    CompatTests.call(PARTY, party, "invite", owner, List.of(member.getGameProfile()));
+                    CompatTests.call(PARTY, party, "join", member);
+                    helper.assertTrue(teamOf(member) == teamOf(owner), "the rig: the member is in the owner's party");
+                    claimTheTest(helper, owner);
+                    for (ServerPlayer player : List.of(owner, member)) {
+                        player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                        // Past the hotbar, so the hand that opens the window is empty.
+                        player.getInventory().setItem(9, new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                    }
+                    pressBuild(helper, member, controller);
+                })
+                .thenExecuteAfter(1, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = AnnihilationFurnaceTests.furnace(helper, controller);
+                    laid[0] = casingInTheBox(helper);
+                    helper.assertTrue(laid[0] > 0 && furnace.isBuilding(),
+                            "the rig: a member's build lays in the party's claim and is mid-way one tick in (" + laid[0] + " laid)");
+                    CompatTests.call(PARTY, teamOf(owner), "kick", owner.createCommandSourceStack(),
+                            List.of(member.getGameProfile()));
+                    helper.assertTrue(teamOf(member) != teamOf(owner), "the rig: the kick took the member out of the party");
+                })
+                .thenExecuteAfter(3, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = AnnihilationFurnaceTests.furnace(helper, controller);
+                    helper.assertValueEqual(casingInTheBox(helper), laid[0],
+                            "casings standing after the builder was kicked from the team (nothing more is laid)");
+                    helper.assertValueEqual(member.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()),
+                            64 - laid[0], "casing left with the kicked builder");
+                    helper.assertTrue(furnace.buildRefused() > 0, "the window says the rest of the build was refused");
+                    helper.assertTrue(!furnace.isBuilding(), "and the build is over");
+                    pressBuild(helper, owner, controller);
+                })
+                .thenExecuteAfter(20, () -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, controller).isFormed(),
+                            "the owner's press did not finish the box the kicked builder began");
+                    unclaimEverything(helper.getLevel().getServer());
+                })
+                .thenSucceed();
+    }
+
+    @AfterBatch(batch = KICKED)
+    public static void takeBackTheKickedBuildersClaims(ServerLevel level) {
+        takeBackEveryClaim(level, KICKED);
     }
 
     @AfterBatch(batch = CARD)

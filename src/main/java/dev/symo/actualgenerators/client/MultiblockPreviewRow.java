@@ -26,6 +26,12 @@ import java.util.Locale;
  * sticks through the window closing, the preview being switched off and the structure coming
  * and going. Only the switch is the client's: the hologram is drawn from {@link
  * MultiblockPreview}, which follows the synced size while the window is open.
+ *
+ * <p>A press that starts a build, and the resize popover coming up, switch the hologram ON: what
+ * is in the way is marked red on it, and a player told "3 blocks in the way" with the hologram
+ * off had nothing to dig by (Symo, 2026-12-15: "why do i not see the blocks i need to excavate
+ * for the autobuild when i press the button?"). Cancel switches it off again only while nothing
+ * is in the way: with something there the player leaves the window to dig, and digs by the marks.
  */
 final class MultiblockPreviewRow {
     /** The arrows' column inside a stepper: where a click steps rather than reads. */
@@ -115,6 +121,10 @@ final class MultiblockPreviewRow {
         }
         screen.playClick();
         if (!menu.formed()) {
+            if (menu.buildLeft() == 0) {
+                // A press that starts a build shows what it lays and, in red, what is in its way.
+                MultiblockPreview.show(controller(), size());
+            }
             screen.pressButton(MultiblockControllerMenu.BUTTON_BUILD);
         } else if (menu.buildLeft() > 0) {
             // A rebuild on its way: the tab stops it, as Build stops a build.
@@ -122,7 +132,10 @@ final class MultiblockPreviewRow {
         } else {
             resizing = !resizing;
             if (resizing) {
+                MultiblockPreview.show(controller(), size());
                 screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+            } else if (menu.planBlocked() == 0) {
+                MultiblockPreview.hide(controller());
             }
         }
         return true;
@@ -299,6 +312,9 @@ final class MultiblockPreviewRow {
             if (button == 0 && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.CANCEL_BUTTON)) {
                 screen.playClick();
                 resizing = false;
+                if (menu.planBlocked() == 0) {
+                    MultiblockPreview.hide(controller());
+                }
                 return true;
             }
             if (clickRow(mouseX, mouseY, button) || clickBuildTab(mouseX, mouseY, button)) {
