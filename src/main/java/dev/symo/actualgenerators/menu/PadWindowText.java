@@ -298,8 +298,8 @@ public final class PadWindowText {
 
     /** A number's caption; Keep's on the redstone tab is the stock source's "Full". */
     public static Line caption(MachineLayout.Box box, int field, TransferKind kind) {
-        boolean applies = LinkPortMenu.fieldApplies(field, kind);
-        String key = field == LinkPortMenu.FIELD_KEEP && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
+        boolean applies = LogicPadMenu.fieldApplies(field, kind);
+        String key = field == LogicPadMenu.FIELD_KEEP && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
         return line(box, applies ? Tone.MUTED : Tone.NA, tr(key));
     }
 
@@ -308,21 +308,21 @@ public final class PadWindowText {
      * kind, white when the player set it.
      */
     public static Line value(MachineLayout.Box box, int field, TransferKind kind, int value, boolean auto) {
-        boolean applies = LinkPortMenu.fieldApplies(field, kind);
-        boolean quiet = !applies || auto || (field == LinkPortMenu.FIELD_KEEP && value == 0);
+        boolean applies = LogicPadMenu.fieldApplies(field, kind);
+        boolean quiet = !applies || auto || (field == LogicPadMenu.FIELD_KEEP && value == 0);
         return aligned(box, Align.RIGHT, 0, quiet ? Tone.FADED : Tone.LIGHT,
                 applies ? valueText(field, kind, value) : literal("-"));
     }
 
     /** A number as its box shows it: "64", "40t", "1.5k", "250mB", "off". */
     public static Component valueText(int field, TransferKind kind, int value) {
-        if (field == LinkPortMenu.FIELD_PRIORITY) {
+        if (field == LogicPadMenu.FIELD_PRIORITY) {
             return literal(String.valueOf(value));
         }
-        if (field == LinkPortMenu.FIELD_DELAY) {
+        if (field == LogicPadMenu.FIELD_DELAY) {
             return literal(value + "t");
         }
-        if (field == LinkPortMenu.FIELD_KEEP && value == 0) {
+        if (field == LogicPadMenu.FIELD_KEEP && value == 0) {
             return tr(kind == TransferKind.REDSTONE ? "value.any" : "value.off");
         }
         return literal(kind == TransferKind.FLUID ? buckets(value) : compact(value));

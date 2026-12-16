@@ -25,7 +25,7 @@ import dev.symo.actualgenerators.generator.ImpactDynamoBlock;
 import dev.symo.actualgenerators.generator.PhotovoreBlock;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlock;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlock;
 import dev.symo.actualgenerators.storage.CrystalChargerBlock;
 import dev.symo.actualgenerators.storage.SurgeBankBlock;
@@ -181,9 +181,9 @@ public final class ModBlocks {
                     .sound(SoundType.METAL));
 
     /** One end of a wireless network, stuck flat to the face of whatever it moves things for. */
-    public static final DeferredBlock<LinkPortBlock> LOGIC_PORT = BLOCKS.registerBlock(
-            "logic_port",
-            LinkPortBlock::new,
+    public static final DeferredBlock<LogicPadBlock> LOGIC_PAD = BLOCKS.registerBlock(
+            "logic_pad",
+            LogicPadBlock::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_LIGHT_BLUE)
                     .strength(1.5F)

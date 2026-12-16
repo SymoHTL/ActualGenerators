@@ -177,8 +177,8 @@ public class HatchTierTests {
         BlockPos at = helper.absolutePos(spot);
         // A connection, because NeoForge answers a refused break with a packet that puts the
         // block back on the client (CommonHooks.fireBlockBreak).
-        ServerPlayer player = LinkPortTests.withAConnection(helper,
-                LinkPortTests.testPlayer(helper, refuseTheBreak ? "hatch-breaker" : "hatch-placer"));
+        ServerPlayer player = LogicPadTests.withAConnection(helper,
+                LogicPadTests.testPlayer(helper, refuseTheBreak ? "hatch-breaker" : "hatch-placer"));
         Consumer<BlockEvent.BreakEvent> breaks = event -> {
             if (refuseTheBreak && event.getPos().equals(at) && event.getPlayer() == player) {
                 event.setCanceled(true);
@@ -196,7 +196,7 @@ public class HatchTierTests {
         NeoForge.EVENT_BUS.addListener(breaks);
         NeoForge.EVENT_BUS.addListener(places);
         try {
-            LinkPortTests.rightClick(helper, player, spot, true);
+            LogicPadTests.rightClick(helper, player, spot, true);
             player.setShiftKeyDown(false);
             if (refuseTheBreak) {
                 helper.assertBlockPresent(ModBlocks.FLUID_INPUT_HATCH.get(), spot);

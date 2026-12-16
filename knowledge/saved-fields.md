@@ -22,10 +22,10 @@ bugs:
 - **Every machine and every pad**: whether the block had a redstone signal (`powered`) was not
   saved and was read only on a neighbour change. After a load, a machine set to "with signal"
   beside a lever that stayed on stood still until something next to it changed, and one set
-  to "without signal" ran. A pad's channel reads the same flag (`PortChannel.canRun`). Saving
+  to "without signal" ran. A pad's channel reads the same flag (`PadChannel.canRun`). Saving
   the flag would be wrong too (the lever may have moved while the chunk was away), so the world
   is read again: a machine on its first tick after a load (`MachineBlockEntity.powerUnread`,
-  `readPower`), a port block in a block tick its `onLoad` schedules (`LinkPortBlock.tick`).
+  `readPower`), a pad block in a block tick its `onLoad` schedules (`LogicPadBlock.tick`).
 - **Tesla Array**: seeding "with signal" fires on the rising edge of the signal, and the last
   tick's signal (`lastSignal`) was not saved. A lever held on through a reload read as a new
   edge, and the array seeded a storm, paid its water and FE and started its cooldown. Now saved
@@ -38,7 +38,7 @@ bugs:
 **What holds it now.**
 
 - `SavedFieldTests.everyFieldOfABlockEntityComesBackFromASaveOrSaysWhyNot` walks every block of
-  ours with a block entity (a port block with a pad on a barrel), every non-static field of ours
+  ours with a block entity (a pad block with a pad on a barrel), every non-static field of ours
   and, three deep, the fields of what it holds. Each field it can set is set to another value
   its type can take, never the value a fresh load would give anyway, then saved, loaded and
   read back. A field that comes back on no block and has no `@NotSaved("why")`
@@ -52,7 +52,7 @@ bugs:
 - The mutations seen red on 2026-12-13, each with its own message: the crusher's `WorkingOn`
   write taken out (the progress test, and the walker naming `workingOn`), the siphon's
   `SpawnerSide` write taken out (the walker naming `spawnerSide`), the machine's power re-read
-  taken out (18 of 18 blocks deaf), the pad's scheduled tick taken out (`logic_port` in that
+  taken out (18 of 18 blocks deaf), the pad's scheduled tick taken out (`logic_pad` in that
   list), and `@NotSaved` put on the saved `lastSignal` ("take the mark off").
 
 **What it does not see.** The `[fields]` row of every run lists what was not walked, by type:

@@ -8,7 +8,7 @@ metadata:
 # A pad that comes off: what dropped, what did not, and a test that guarded nothing
 
 Symo, 2026-12-08: "fully test the item "portals" ... and all their QOL features". The audit
-was a list of every pad feature in `logic-ports.md` against the name of the gametest that
+was a list of every pad feature in `logic-pads.md` against the name of the gametest that
 covers it. Four things a player does on the first evening had NO test: breaking a pad or the
 block it is on, saving and loading, a chunk going away and coming back, and water.
 
@@ -23,8 +23,8 @@ Tests written first and seen red against the code as it was (`PadLifecycleTests`
 | What the player does | What should lie on the floor | What lay there |
 |---|---|---|
 | Breaks the machine a fitted pad is on | 1 pad, 1 filter, 1 range upgrade | 1 pad, 0 filter, 0 range upgrade |
-| Breaks one of two machines a port block serves | 1 pad, 1 filter, 1 range upgrade | 0 pad, 0 filter, 0 range upgrade |
-| Breaks a port block that carries two pads | 2 pad, 2 filter, 1 range upgrade | 1 pad, 2 filter, 1 range upgrade |
+| Breaks one of two machines a pad block serves | 1 pad, 1 filter, 1 range upgrade | 0 pad, 0 filter, 0 range upgrade |
+| Breaks a pad block that carries two pads | 2 pad, 2 filter, 1 range upgrade | 1 pad, 2 filter, 1 range upgrade |
 
 Three causes. `updateShape` took the face out of the block entity before anything had
 dropped, so the drop found an empty block entity. Nothing dropped an item when the block
@@ -36,7 +36,7 @@ pickaxe that ate a player's upgrades would be a bug" about machines; the pads ha
 What changed: `updateShape` only decides the STATE (the block without that face, or air). The
 consequences are in `onRemove`, which runs on the server only: block gone, every face leaves
 its network and drops what it held; block still there, each lost face is taken out
-(`LinkPortBlockEntity.removeFace`, which drops that face's filters and upgrades) and one pad is
+(`LogicPadBlockEntity.removeFace`, which drops that face's filters and upgrades) and one pad is
 popped. The loot table counts a pad per face (`ModBlockLootProvider.aPadForEveryFace`, vanilla's
 multiface pattern: one more per face, then one less). The client's block entity is no longer
 changed by a break the server may still refuse.
@@ -53,13 +53,13 @@ place, off our own hatch swapped into a wall and off copper as it weathers. So t
 two conditions, and both are calls made without asking, his to overturn:
 
 - **A pad comes off a swapped block when it had something to move there and the new block
-  offers nothing.** `PortFace` remembers the block it stands on (`hostBlock`) and whether it
+  offers nothing.** `PadFace` remembers the block it stands on (`hostBlock`) and whether it
   ever saw an item, fluid or energy capability behind its face (`served`; sticky, saved as
   `Host` and `Served`). `lostItsHost()` is true when the block is a different `Block`, the pad
   had served, and the new block offers none of the three kinds on that face. A state change
   of the same block is never a swap; barrel to chest, cauldron to lava cauldron and hatch to
   hatch keep the pad; a pad that never moved anything stays (the copper).
-- **Nothing to stand on is air or anything replaceable** (`LinkPortBlock.nothingToStandOn`):
+- **Nothing to stand on is air or anything replaceable** (`LogicPadBlock.nothingToStandOn`):
   water left behind by a broken waterlogged host, fire, grass, a snow layer. Such a host takes
   the pad off at once, served or not, and a pad cannot be placed against one.
 
@@ -71,7 +71,7 @@ same `onRemove` path as a break: the pad, its filters and its upgrades drop.
 arrives looking like a swap.
 
 Seen red on the code before the change (four tests of `PadLifecycleTests`, the pad still
-standing in each): a swap to stone, one of two hosts of a port block swapped, the water a
+standing in each): a swap to stone, one of two hosts of a pad block swapped, the water a
 broken waterlogged host leaves, and a swap after a save and load.
 
 Two mutation runs over the finished code, files restored and compared by hash afterwards:
@@ -79,7 +79,7 @@ Two mutation runs over the finished code, files restored and compared by hash af
 | Mutation | Red with |
 |---|---|
 | `lostItsHost` ignores what the new block offers | cauldron, hatch-to-hatch and barrel-to-chest: "the pad stands after ..., but there is Block{minecraft:air}" |
-| `nothingToStandOn` is air only | `aPadDoesNotStayOnTheWaterItsBlockLeftBehind`: "on the water there is Block{actualgenerators:logic_port}" |
+| `nothingToStandOn` is air only | `aPadDoesNotStayOnTheWaterItsBlockLeftBehind`: "on the water there is Block{actualgenerators:logic_pad}" |
 | `Served` is not read from the save | `aPadThatWasSavedAndLoadedStillComesOffASwappedBlock`, `aPadComesBackFromItsSaveAsItWas` ("saved again it is the same record") |
 | `lostItsHost` ignores whether the pad ever served | `aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother`: "the pad stands after its copper weathered, but there is Block{minecraft:air}" |
 

@@ -2,7 +2,7 @@ package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -50,7 +50,7 @@ public class LinkUpgradeItem extends Item {
         if (player == null || !player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity) {
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity) {
             // Reach is the network's now; a player who fitted pads before is told where it went.
             if (!level.isClientSide) {
                 player.displayClientMessage(Component.translatable("item.actualgenerators.link_upgrade.on_pad")

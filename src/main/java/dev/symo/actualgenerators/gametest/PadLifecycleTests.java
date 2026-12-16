@@ -7,10 +7,10 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -42,23 +42,23 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.UUID;
 
-import static dev.symo.actualgenerators.gametest.LinkPortTests.ITEMS;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.barrel;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.carry;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.count;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.face;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.items;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.linkAll;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.manager;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.pad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.pad;
 
 /**
  * What happens to a pad over the life of a world, which no test of a send ever sees: the block
- * it is on is broken or becomes another block, the port block is broken, the world is saved and
+ * it is on is broken or becomes another block, the pad block is broken, the world is saved and
  * loaded, its chunk goes away and comes back, it stands in water. The rule for all of them is
  * one: a pad, what it holds and what it was told come through, or lie on the floor, and are
  * never simply gone.
@@ -68,13 +68,13 @@ import static dev.symo.actualgenerators.gametest.LinkPortTests.pad;
 public final class PadLifecycleTests {
     private static final String PLATFORM = "platform";
 
-    /** A port block in a gap, with a barrel on its north side and one on its south. */
+    /** A pad block in a gap, with a barrel on its north side and one on its south. */
     private static final BlockPos GAP = new BlockPos(2, 1, 2);
     private static final BlockPos NORTH_OF_GAP = GAP.north();
     private static final BlockPos SOUTH_OF_GAP = GAP.south();
     /** A second rig that does not touch the first. */
     private static final BlockPos OTHER = new BlockPos(3, 1, 1);
-    private static final BlockPos OTHER_PORT = OTHER.south();
+    private static final BlockPos OTHER_PAD = OTHER.south();
     /** Longer than a pad waits before it looks at a block that became another one. */
     private static final int SWAP_SETTLED = 10;
 
@@ -91,7 +91,7 @@ public final class PadLifecycleTests {
     public static void breakingAnInjectorDropsItsReachAndTheNetworkLosesIt(GameTestHelper helper) {
         barrel(helper, SOURCE);
         LinkNetworkManager manager = manager(helper);
-        UUID network = manager.join(face(helper, SOURCE_PORT), null);
+        UUID network = manager.join(face(helper, SOURCE_PAD), null);
         BlockPos injectorAt = new BlockPos(2, 2, 4);
         helper.setBlock(injectorAt, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(injectorAt) instanceof EnergyInjectorBlockEntity injector)) {
@@ -100,12 +100,12 @@ public final class PadLifecycleTests {
         manager.joinInjector(injector, network);
         injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(3), false);
         injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_CARD, ModItems.UNBOUND_LINK_CARD.toStack(), false);
-        helper.assertTrue(face(helper, SOURCE_PORT).reach().unbound(), "the rig: the pad is unbound through the injector");
+        helper.assertTrue(face(helper, SOURCE_PAD).reach().unbound(), "the rig: the pad is unbound through the injector");
         helper.getLevel().destroyBlock(helper.absolutePos(injectorAt), false);
         helper.runAfterDelay(2, () -> {
             helper.assertValueEqual(dropped(helper, ModItems.LINK_RANGE_UPGRADE.get()), 3, "the three range upgrades lie on the floor");
             helper.assertValueEqual(dropped(helper, ModItems.UNBOUND_LINK_CARD.get()), 1, "and the card");
-            helper.assertValueEqual(face(helper, SOURCE_PORT).reach(), LinkReach.NONE, "and the network reaches what a bare one does");
+            helper.assertValueEqual(face(helper, SOURCE_PAD).reach(), LinkReach.NONE, "and the network reaches what a bare one does");
             helper.succeed();
         });
     }
@@ -117,7 +117,7 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM)
     public static void aPadGivesBackTheRangeUpgradesItHeldBeforeReachWasTheNetworks(GameTestHelper helper) {
         barrel(helper, SOURCE);
-        PortFace pad = face(helper, SOURCE_PORT);
+        PadFace pad = face(helper, SOURCE_PAD);
         // Straight into the handler: no gesture puts them there any more, an old save does.
         pad.upgradeHandler().setStackInSlot(0, ModItems.LINK_RANGE_UPGRADE.toStack(5));
         pad.upgradeHandler().setStackInSlot(1, ModItems.UNBOUND_LINK_CARD.toStack());
@@ -137,39 +137,39 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM)
     public static void breakingTheBlockAPadIsOnDropsThePadAndAllItHeld(GameTestHelper helper) {
         barrel(helper, SOURCE);
-        fit(helper, face(helper, SOURCE_PORT));
+        fit(helper, face(helper, SOURCE_PAD));
         helper.getLevel().destroyBlock(helper.absolutePos(SOURCE), false);
         helper.runAfterDelay(2, () -> {
-            helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(), "the pad goes with its block");
+            helper.assertTrue(helper.getBlockState(SOURCE_PAD).isAir(), "the pad goes with its block");
             helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
 
     /**
-     * One port block in a gap serves the machines on both sides. Breaking one of them takes that
+     * One pad block in a gap serves the machines on both sides. Breaking one of them takes that
      * pad off and leaves the other where it was, with what it held.
      */
     @GameTest(template = PLATFORM)
-    public static void breakingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther(GameTestHelper helper) {
+    public static void breakingOneOfTwoBlocksAPadBlockServesDropsThatPadAndKeepsTheOther(GameTestHelper helper) {
         inAGap(helper);
         helper.getLevel().destroyBlock(helper.absolutePos(NORTH_OF_GAP), false);
         helper.runAfterDelay(2, () -> {
-            LinkPortBlockEntity port = portBlock(helper, GAP);
-            helper.assertTrue(port.face(Direction.NORTH) == null, "the pad on the broken block is off");
-            PortFace kept = port.face(Direction.SOUTH);
-            helper.assertTrue(kept != null && LinkPortBlock.hasFace(helper.getBlockState(GAP), Direction.SOUTH),
+            LogicPadBlockEntity padBlock = padBlock(helper, GAP);
+            helper.assertTrue(padBlock.face(Direction.NORTH) == null, "the pad on the broken block is off");
+            PadFace kept = padBlock.face(Direction.SOUTH);
+            helper.assertTrue(kept != null && LogicPadBlock.hasFace(helper.getBlockState(GAP), Direction.SOUTH),
                     "the pad on the other block stays");
-            helper.assertTrue(!kept.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
+            helper.assertTrue(!kept.filterHandler().getStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
                     "with its filter still in it");
             helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
 
-    /** A port block is as many pads as it has faces, and breaking it gives every one back. */
+    /** A pad block is as many pads as it has faces, and breaking it gives every one back. */
     @GameTest(template = PLATFORM)
-    public static void breakingAPortBlockDropsAPadForEveryFace(GameTestHelper helper) {
+    public static void breakingAPadBlockDropsAPadForEveryFace(GameTestHelper helper) {
         inAGap(helper);
         helper.getLevel().destroyBlock(helper.absolutePos(GAP), true);
         helper.runAfterDelay(2, () -> {
@@ -188,12 +188,12 @@ public final class PadLifecycleTests {
     public static void aPadComesBackFromItsSaveAsItWas(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
-        linkAll(helper, SOURCE_PORT, NEAR_PORT);
-        PortFace pad = face(helper, SOURCE_PORT);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        PadFace pad = face(helper, SOURCE_PAD);
         fit(helper, pad);
         pad.setPlacer(UUID.randomUUID());
         pad.setLocalKind(5, TransferKind.FLUID, true);
-        PortChannel link = pad.link(5, TransferKind.FLUID);
+        PadChannel link = pad.link(5, TransferKind.FLUID);
         link.setRole(true, true);
         link.setPush(true);
         link.setPriority(-5);
@@ -206,14 +206,14 @@ public final class PadLifecycleTests {
                 "the rig: the link took its numbers");
 
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        LinkPortBlockEntity original = portBlock(helper, SOURCE_PORT);
+        LogicPadBlockEntity original = padBlock(helper, SOURCE_PAD);
         CompoundTag saved = original.saveWithoutMetadata(registries);
-        LinkPortBlockEntity copy = new LinkPortBlockEntity(helper.absolutePos(SOURCE_PORT), helper.getBlockState(SOURCE_PORT));
+        LogicPadBlockEntity copy = new LogicPadBlockEntity(helper.absolutePos(SOURCE_PAD), helper.getBlockState(SOURCE_PAD));
         copy.loadWithComponents(saved, registries);
 
-        PortFace back = copy.face(Direction.NORTH);
+        PadFace back = copy.face(Direction.NORTH);
         helper.assertTrue(back != null, "the pad is there again");
-        PortChannel again = back.link(5, TransferKind.FLUID);
+        PadChannel again = back.link(5, TransferKind.FLUID);
         helper.assertTrue(again.insertEnabled() && again.extractEnabled() && again.pushEnabled(), "IN, EX and PU");
         helper.assertValueEqual(again.priority(), -5, "priority");
         helper.assertValueEqual(again.keepAmount(), link.keepAmount(), "keep");
@@ -224,9 +224,9 @@ public final class PadLifecycleTests {
         helper.assertValueEqual(back.placer(), pad.placer(), "who placed it");
         helper.assertTrue(back.paused(), "that it is paused");
         helper.assertValueEqual(back.range(), pad.range(), "its reach, the upgrade counted");
-        ItemStack filter = back.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM));
+        ItemStack filter = back.filterHandler().getStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM));
         helper.assertTrue(FilterItem.contents(filter).equals(
-                        FilterItem.contents(pad.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)))),
+                        FilterItem.contents(pad.filterHandler().getStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM)))),
                 "its filter with what the filter lists");
         helper.assertValueEqual(copy.saveWithoutMetadata(registries), saved, "and saved again it is the same record");
         helper.succeed();
@@ -242,12 +242,12 @@ public final class PadLifecycleTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         LinkNetworkManager manager = manager(helper);
-        ServerPlayer owner = LinkPortTests.testPlayer(helper, "save_owner");
+        ServerPlayer owner = LogicPadTests.testPlayer(helper, "save_owner");
         // Short: a name is cut at LinkNetworkManager.MAX_NAME_LENGTH, and the network is found by its id.
         String name = "Save test";
         UUID network = manager.create(name, helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PORT), network);
-        manager.join(face(helper, NEAR_PORT), network);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
         BlockPos injectorAt = new BlockPos(2, 2, 4);
         helper.setBlock(injectorAt, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(injectorAt) instanceof EnergyInjectorBlockEntity injector)) {
@@ -264,7 +264,7 @@ public final class PadLifecycleTests {
         manager.setChannelName(network, 3, "Smelter feed");
         manager.setShared(network, owner, true);
         manager.invite(network, owner, UUID.randomUUID(), "save_member");
-        manager.relabel(face(helper, SOURCE_PORT), "smelter in", false, owner);
+        manager.relabel(face(helper, SOURCE_PAD), "smelter in", false, owner);
 
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         CompoundTag saved = manager.save(new CompoundTag(), registries);
@@ -285,7 +285,7 @@ public final class PadLifecycleTests {
                 "and its owner finds it under its name, shared, with two pads and an injector, but finds "
                         + back.summaries(owner).stream().filter(summary -> summary.id().equals(network)).toList());
         CompoundTag before = recordOf(saved, network);
-        helper.assertTrue(before.getList("Ports", Tag.TAG_COMPOUND).size() == 2
+        helper.assertTrue(before.getList("Pads", Tag.TAG_COMPOUND).size() == 2
                         && before.getList("Injectors", Tag.TAG_COMPOUND).size() == 1,
                 "the rig: two pads and an injector are in the record");
         helper.assertValueEqual(recordOf(back.save(new CompoundTag(), registries), network), before,
@@ -303,27 +303,27 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void aPadWhoseChunkWentAndCameBackSendsAgain(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos at = helper.absolutePos(NEAR_PORT);
+        BlockPos at = helper.absolutePos(NEAR_PAD);
         CompoundTag[] away = new CompoundTag[1];
         int[] arrived = new int[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
-                    linkAll(helper, SOURCE_PORT, NEAR_PORT);
+                    linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
-                    PortChannel out = items(helper, SOURCE_PORT);
+                    PadChannel out = items(helper, SOURCE_PAD);
                     out.setRole(false, true);
                     out.setAmount(4);
                     out.setDelay(10);
-                    items(helper, NEAR_PORT).setRole(true, false);
+                    items(helper, NEAR_PAD).setRole(true, false);
                 })
                 .thenIdle(25)
                 .thenExecute(() -> {
                     arrived[0] = count(helper, NEAR, Items.COBBLESTONE);
                     helper.assertTrue(arrived[0] > 0 && arrived[0] < 64, "the rig: the send is under way, " + arrived[0] + " of 64 there");
                     BlockEntity pad = level.getBlockEntity(at);
-                    helper.assertTrue(pad instanceof LinkPortBlockEntity, "the rig: a pad at the near barrel");
+                    helper.assertTrue(pad instanceof LogicPadBlockEntity, "the rig: a pad at the near barrel");
                     away[0] = pad.saveWithFullMetadata(level.registryAccess());
                     level.removeBlockEntity(at);
                 })
@@ -356,11 +356,11 @@ public final class PadLifecycleTests {
     public static void waterNeverWashesAPadOff(GameTestHelper helper) {
         barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 5));
         barrel(helper, OTHER);
-        fit(helper, face(helper, SOURCE_PORT));
+        fit(helper, face(helper, SOURCE_PAD));
         // The rig stands in the floor layer: closed underneath, and the water over it in a glass
         // box whose only way out is down through the pad's block, so no other test gets wet.
-        helper.setBlock(SOURCE_PORT.below(), Blocks.GLASS);
-        BlockPos poured = SOURCE_PORT.above();
+        helper.setBlock(SOURCE_PAD.below(), Blocks.GLASS);
+        BlockPos poured = SOURCE_PAD.above();
         for (Direction side : Direction.values()) {
             if (side != Direction.DOWN) {
                 helper.setBlock(poured.relative(side), Blocks.GLASS);
@@ -371,21 +371,21 @@ public final class PadLifecycleTests {
                 .thenIdle(30)
                 .thenExecute(() -> {
                     standsAsItWas(helper, "water ran down onto it");
-                    BlockState dry = helper.getBlockState(SOURCE_PORT);
+                    BlockState dry = helper.getBlockState(SOURCE_PAD);
                     helper.assertTrue(dry.getBlock() instanceof SimpleWaterloggedBlock holds
-                                    && holds.placeLiquid(helper.getLevel(), helper.absolutePos(SOURCE_PORT), dry,
+                                    && holds.placeLiquid(helper.getLevel(), helper.absolutePos(SOURCE_PAD), dry,
                                     Fluids.WATER.getSource(false)),
                             "a pad's block takes a bucket of water in");
                 })
                 .thenIdle(30)
                 .thenExecute(() -> {
                     standsAsItWas(helper, "a bucket of water was emptied into it");
-                    helper.assertTrue(helper.getBlockState(SOURCE_PORT).getValue(LinkPortBlock.WATERLOGGED),
+                    helper.assertTrue(helper.getBlockState(SOURCE_PAD).getValue(LogicPadBlock.WATERLOGGED),
                             "and the water is in the block");
-                    linkAll(helper, SOURCE_PORT, OTHER_PORT);
+                    linkAll(helper, SOURCE_PAD, OTHER_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
-                    items(helper, SOURCE_PORT).setRole(false, true);
-                    items(helper, OTHER_PORT).setRole(true, false);
+                    items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, OTHER_PAD).setRole(true, false);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, OTHER, Items.COBBLESTONE), 5,
                         "and it sends from under water"))
@@ -403,29 +403,29 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM)
     public static void aBlockSwappedForOneWithNothingBehindItDropsThePadAndAllItHeld(GameTestHelper helper) {
         barrel(helper, SOURCE);
-        fit(helper, face(helper, SOURCE_PORT));
+        fit(helper, face(helper, SOURCE_PAD));
         helper.setBlock(SOURCE, Blocks.STONE);
         helper.runAfterDelay(SWAP_SETTLED, () -> {
-            helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(),
-                    "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PORT));
+            helper.assertTrue(helper.getBlockState(SOURCE_PAD).isAir(),
+                    "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PAD));
             helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
     }
 
-    /** And of two blocks one port block serves, the swapped one loses its pad and the other keeps its own. */
+    /** And of two blocks one pad block serves, the swapped one loses its pad and the other keeps its own. */
     @GameTest(template = PLATFORM)
-    public static void swappingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther(GameTestHelper helper) {
+    public static void swappingOneOfTwoBlocksAPadBlockServesDropsThatPadAndKeepsTheOther(GameTestHelper helper) {
         inAGap(helper);
         helper.setBlock(NORTH_OF_GAP, Blocks.STONE);
         helper.runAfterDelay(SWAP_SETTLED, () -> {
-            LinkPortBlockEntity port = portBlock(helper, GAP);
-            helper.assertTrue(port.face(Direction.NORTH) == null && !LinkPortBlock.hasFace(helper.getBlockState(GAP), Direction.NORTH),
+            LogicPadBlockEntity padBlock = padBlock(helper, GAP);
+            helper.assertTrue(padBlock.face(Direction.NORTH) == null && !LogicPadBlock.hasFace(helper.getBlockState(GAP), Direction.NORTH),
                     "the pad on the swapped block is off");
-            PortFace kept = port.face(Direction.SOUTH);
-            helper.assertTrue(kept != null && LinkPortBlock.hasFace(helper.getBlockState(GAP), Direction.SOUTH),
+            PadFace kept = padBlock.face(Direction.SOUTH);
+            helper.assertTrue(kept != null && LogicPadBlock.hasFace(helper.getBlockState(GAP), Direction.SOUTH),
                     "the pad on the other block stays");
-            helper.assertTrue(!kept.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
+            helper.assertTrue(!kept.filterHandler().getStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(),
                     "with its filter still in it");
             helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
@@ -440,15 +440,15 @@ public final class PadLifecycleTests {
     public static void aPadDoesNotStayOnTheWaterItsBlockLeftBehind(GameTestHelper helper) {
         // Closed underneath, and the water is taken out again before it has run anywhere.
         helper.setBlock(SOURCE.below(), Blocks.GLASS);
-        helper.setBlock(SOURCE_PORT.below(), Blocks.GLASS);
+        helper.setBlock(SOURCE_PAD.below(), Blocks.GLASS);
         helper.setBlock(SOURCE, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.WATERLOGGED, true));
-        pad(helper, SOURCE_PORT, Direction.NORTH);
-        fit(helper, face(helper, SOURCE_PORT));
+        pad(helper, SOURCE_PAD, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PAD));
         helper.getLevel().destroyBlock(helper.absolutePos(SOURCE), false);
         helper.assertTrue(helper.getBlockState(SOURCE).is(Blocks.WATER), "the rig: the chest left its water, but there is "
                 + helper.getBlockState(SOURCE));
         helper.runAfterDelay(2, () -> {
-            BlockState pad = helper.getBlockState(SOURCE_PORT);
+            BlockState pad = helper.getBlockState(SOURCE_PAD);
             String floor = onTheFloor(helper);
             helper.setBlock(SOURCE, Blocks.AIR);
             helper.assertTrue(pad.isAir(), "the pad goes with its block, but on the water there is " + pad);
@@ -464,18 +464,18 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM)
     public static void aPadThatWasSavedAndLoadedStillComesOffASwappedBlock(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos at = helper.absolutePos(SOURCE_PORT);
+        BlockPos at = helper.absolutePos(SOURCE_PAD);
         barrel(helper, SOURCE);
-        fit(helper, face(helper, SOURCE_PORT));
-        CompoundTag saved = portBlock(helper, SOURCE_PORT).saveWithFullMetadata(level.registryAccess());
+        fit(helper, face(helper, SOURCE_PAD));
+        CompoundTag saved = padBlock(helper, SOURCE_PAD).saveWithFullMetadata(level.registryAccess());
         level.removeBlockEntity(at);
         BlockEntity back = BlockEntity.loadStatic(at, level.getBlockState(at), saved, level.registryAccess());
         helper.assertTrue(back != null, "the rig: the pad loads from its save");
         level.setBlockEntity(back);
         helper.setBlock(SOURCE, Blocks.STONE);
         helper.runAfterDelay(SWAP_SETTLED, () -> {
-            helper.assertTrue(helper.getBlockState(SOURCE_PORT).isAir(),
-                    "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PORT));
+            helper.assertTrue(helper.getBlockState(SOURCE_PAD).isAir(),
+                    "the pad comes off the stone its barrel became, but there is " + helper.getBlockState(SOURCE_PAD));
             helper.assertValueEqual(onTheFloor(helper), "1 pad, 1 filter, 1 tier upgrade", "what lies on the floor");
             helper.succeed();
         });
@@ -490,7 +490,7 @@ public final class PadLifecycleTests {
     public static void aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, OTHER);
-        fit(helper, face(helper, SOURCE_PORT));
+        fit(helper, face(helper, SOURCE_PAD));
         helper.setBlock(SOURCE, Blocks.CHEST);
         helper.startSequence()
                 .thenIdle(SWAP_SETTLED)
@@ -500,10 +500,10 @@ public final class PadLifecycleTests {
                         throw new IllegalStateException("no chest at " + SOURCE);
                     }
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
-                    linkAll(helper, SOURCE_PORT, OTHER_PORT);
+                    linkAll(helper, SOURCE_PAD, OTHER_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
-                    items(helper, SOURCE_PORT).setRole(false, true);
-                    items(helper, OTHER_PORT).setRole(true, false);
+                    items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, OTHER_PAD).setRole(true, false);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, OTHER, Items.COBBLESTONE), 5,
                         "and it sends out of the chest"))
@@ -517,14 +517,14 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM, timeoutTicks = 300)
     public static void aCauldronThatEmptiesAndOneThatFillsKeepTheirPads(GameTestHelper helper) {
         helper.setBlock(SOURCE, Blocks.LAVA_CAULDRON);
-        pad(helper, SOURCE_PORT, Direction.NORTH);
+        pad(helper, SOURCE_PAD, Direction.NORTH);
         helper.setBlock(OTHER, Blocks.CAULDRON);
-        pad(helper, OTHER_PORT, Direction.NORTH);
-        fit(helper, face(helper, SOURCE_PORT));
-        linkAll(helper, SOURCE_PORT, OTHER_PORT);
+        pad(helper, OTHER_PAD, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PAD));
+        linkAll(helper, SOURCE_PAD, OTHER_PAD);
         carry(helper, ITEMS, TransferKind.FLUID);
-        face(helper, SOURCE_PORT).link(ITEMS, TransferKind.FLUID).setRole(false, true);
-        face(helper, OTHER_PORT).link(ITEMS, TransferKind.FLUID).setRole(true, false);
+        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRole(false, true);
+        face(helper, OTHER_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(helper.getBlockState(SOURCE).is(Blocks.CAULDRON)
                                 && helper.getBlockState(OTHER).is(Blocks.LAVA_CAULDRON),
@@ -533,8 +533,8 @@ public final class PadLifecycleTests {
                 .thenIdle(SWAP_SETTLED)
                 .thenExecute(() -> {
                     standsAsItWas(helper, "its cauldron was drained");
-                    BlockState filled = helper.getBlockState(OTHER_PORT);
-                    helper.assertTrue(filled.is(ModBlocks.LOGIC_PORT.get()) && LinkPortBlock.hasFace(filled, Direction.NORTH),
+                    BlockState filled = helper.getBlockState(OTHER_PAD);
+                    helper.assertTrue(filled.is(ModBlocks.LOGIC_PAD.get()) && LogicPadBlock.hasFace(filled, Direction.NORTH),
                             "the pad stands after its cauldron was filled, but there is " + filled);
                 })
                 .thenSucceed();
@@ -548,8 +548,8 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM)
     public static void aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother(GameTestHelper helper) {
         helper.setBlock(SOURCE, Blocks.COPPER_BLOCK);
-        pad(helper, SOURCE_PORT, Direction.NORTH);
-        fit(helper, face(helper, SOURCE_PORT));
+        pad(helper, SOURCE_PAD, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PAD));
         helper.setBlock(SOURCE, Blocks.EXPOSED_COPPER);
         helper.runAfterDelay(SWAP_SETTLED, () -> {
             standsAsItWas(helper, "its copper weathered");
@@ -564,12 +564,12 @@ public final class PadLifecycleTests {
     @GameTest(template = PLATFORM)
     public static void aHatchSwappedForAnotherHatchKeepsItsPad(GameTestHelper helper) {
         helper.setBlock(SOURCE, ModBlocks.ITEM_INPUT_HATCH.get());
-        pad(helper, SOURCE_PORT, Direction.NORTH);
-        fit(helper, face(helper, SOURCE_PORT));
+        pad(helper, SOURCE_PAD, Direction.NORTH);
+        fit(helper, face(helper, SOURCE_PAD));
         helper.runAfterDelay(2, () -> {
-            ServerPlayer player = LinkPortTests.testPlayer(helper, "hatch_swapper");
+            ServerPlayer player = LogicPadTests.testPlayer(helper, "hatch_swapper");
             player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.ITEM_OUTPUT_HATCH.toStack());
-            LinkPortTests.rightClick(helper, player, SOURCE, true);
+            LogicPadTests.rightClick(helper, player, SOURCE, true);
             helper.assertTrue(helper.getBlockState(SOURCE).is(ModBlocks.ITEM_OUTPUT_HATCH.get()),
                     "the rig: the crouch-click swapped the hatch, but there is " + helper.getBlockState(SOURCE));
             helper.runAfterDelay(SWAP_SETTLED, () -> {
@@ -581,20 +581,20 @@ public final class PadLifecycleTests {
 
     /** The pad at the source still on its block, with its filter, and nothing of it on the floor. */
     private static void standsAsItWas(GameTestHelper helper, String after) {
-        BlockState state = helper.getBlockState(SOURCE_PORT);
-        helper.assertTrue(state.is(ModBlocks.LOGIC_PORT.get()) && LinkPortBlock.hasFace(state, Direction.NORTH),
+        BlockState state = helper.getBlockState(SOURCE_PAD);
+        helper.assertTrue(state.is(ModBlocks.LOGIC_PAD.get()) && LogicPadBlock.hasFace(state, Direction.NORTH),
                 "the pad stands after " + after + ", but there is " + state);
-        helper.assertTrue(!face(helper, SOURCE_PORT).filterHandler()
-                .getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(), "with its filter in it after " + after);
+        helper.assertTrue(!face(helper, SOURCE_PAD).filterHandler()
+                .getStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty(), "with its filter in it after " + after);
         helper.assertValueEqual(onTheFloor(helper), "0 pad, 0 filter, 0 tier upgrade", "what lies on the floor after " + after);
     }
 
     // ------------------------------------------------------------------ helpers
 
     /** A filter that lets cobblestone through on the first channel, and an iron tier. */
-    private static void fit(GameTestHelper helper, PortFace pad) {
-        pad.filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM), cobblestoneFilter());
-        ItemStack left = pad.upgradeHandler().insertItem(PortFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false);
+    private static void fit(GameTestHelper helper, PadFace pad) {
+        pad.filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), cobblestoneFilter());
+        ItemStack left = pad.upgradeHandler().insertItem(PadFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false);
         helper.assertTrue(left.isEmpty(), "the rig: the tier upgrade goes into the pad");
     }
 
@@ -605,28 +605,28 @@ public final class PadLifecycleTests {
     }
 
     /**
-     * A port block between two barrels with a pad on each: the north one fitted with a filter
+     * A pad block between two barrels with a pad on each: the north one fitted with a filter
      * and a tier upgrade, the south one with a filter.
      */
     private static void inAGap(GameTestHelper helper) {
         barrel(helper, NORTH_OF_GAP);
         helper.setBlock(SOUTH_OF_GAP, Blocks.BARREL);
         pad(helper, GAP, Direction.SOUTH);
-        LinkPortBlockEntity port = portBlock(helper, GAP);
-        fit(helper, port.face(Direction.NORTH));
-        port.face(Direction.SOUTH).filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM), cobblestoneFilter());
+        LogicPadBlockEntity padBlock = padBlock(helper, GAP);
+        fit(helper, padBlock.face(Direction.NORTH));
+        padBlock.face(Direction.SOUTH).filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), cobblestoneFilter());
     }
 
-    private static LinkPortBlockEntity portBlock(GameTestHelper helper, BlockPos pos) {
-        if (helper.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            return port;
+    private static LogicPadBlockEntity padBlock(GameTestHelper helper, BlockPos pos) {
+        if (helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            return padBlock;
         }
-        throw new IllegalStateException("no logic port at " + pos);
+        throw new IllegalStateException("no logic pad at " + pos);
     }
 
     /** Pads, filters and tier upgrades lying in and under this test's platform, as one line. */
     private static String onTheFloor(GameTestHelper helper) {
-        return dropped(helper, ModItems.LOGIC_PORT.get()) + " pad, " + dropped(helper, ModItems.FILTER.get()) + " filter, "
+        return dropped(helper, ModItems.LOGIC_PAD.get()) + " pad, " + dropped(helper, ModItems.FILTER.get()) + " filter, "
                 + dropped(helper, ModItems.IRON_TIER_UPGRADE.get()) + " tier upgrade";
     }
 

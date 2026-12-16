@@ -125,7 +125,7 @@ buttons have their ids to themselves").
   give, the manager carried all 64 ore through the crusher into the dust barrel and the test was
   red with its own message ("no ore is carried out of the crusher's inputs into the dust barrel
   ... was 64"; that check stands first in the wait, so a wait that runs out says it). A pad has
-  no door for a null side (`LinkPortBlockEntity.passthrough(null)` is null): SFM moves nothing
+  no door for a null side (`LogicPadBlockEntity.passthrough(null)` is null): SFM moves nothing
   through one.
 - Networks: an AE2 and a Refined Storage interface take a send into their network; with no
   network behind them nothing is lost. And out of AE2
@@ -387,7 +387,7 @@ its block entity changes, not when the state of the same block does; a pad's
 that is a pad on a dock that never moves anything, with nothing to say why.
 
 Since 2026-12-12 a block update at the block behind a pad drops that face's caches
-(`LinkPortBlock.neighborChanged` → `LinkPortBlockEntity.blockBehindChanged`), and the next pass
+(`LogicPadBlock.neighborChanged` → `LogicPadBlockEntity.blockBehindChanged`), and the next pass
 asks the block again. A block that changes its capability with no block update at all is
 still read as cached; nothing short of a poll would see it. The class test is
 `ForeignInventoryTests.aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`: a stand-in

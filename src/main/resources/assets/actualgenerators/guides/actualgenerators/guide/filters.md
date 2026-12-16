@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Filters
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 30
 item_ids:
   - actualgenerators:filter

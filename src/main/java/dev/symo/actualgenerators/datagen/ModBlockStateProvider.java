@@ -13,7 +13,7 @@ import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
 import net.minecraft.world.level.block.Block;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -99,7 +99,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         machine(ModBlocks.ENERGY_INJECTOR.get(), "energy_injector");
         machine(ModBlocks.CRYSTAL_CHARGER.get(), "crystal_charger");
         machine(ModBlocks.RESONANCE_CRUSHER.get(), "resonance_crusher");
-        linkPort();
+        linkPad();
         multiblock();
         ores();
         // The fluid block is drawn by the fluid renderer; the model only names its particle.
@@ -410,10 +410,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * placed against. The x=90 / x=270 pair is the vanilla convention for pointing a north-facing
      * model down and up.
      */
-    private void linkPort() {
-        ModelFile model = models().withExistingParent("logic_port", mcLoc("block/block"))
-                .texture("particle", modLoc("block/logic_port"))
-                .texture("pad", modLoc("block/logic_port"))
+    private void linkPad() {
+        ModelFile model = models().withExistingParent("logic_pad", mcLoc("block/block"))
+                .texture("particle", modLoc("block/logic_pad"))
+                .texture("pad", modLoc("block/logic_pad"))
                 .element()
                 .from(2, 2, 0)
                 .to(14, 14, 2)
@@ -422,7 +422,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
         // Multipart rather than variants: six faces are six independent yes/no answers, and
         // writing them as variants would be sixty-four states saying the same six things.
-        MultiPartBlockStateBuilder builder = getMultipartBuilder(ModBlocks.LOGIC_PORT.get());
+        MultiPartBlockStateBuilder builder = getMultipartBuilder(ModBlocks.LOGIC_PAD.get());
         for (Direction facing : Direction.values()) {
             builder.part()
                     .modelFile(model)
@@ -434,20 +434,20 @@ public class ModBlockStateProvider extends BlockStateProvider {
                         default -> 0;
                     })
                     .addModel()
-                    .condition(LinkPortBlock.FACE_PROPERTIES.get(facing), true)
+                    .condition(LogicPadBlock.FACE_PROPERTIES.get(facing), true)
                     .end();
         }
         // The item is the same pad centred in the block space: at the edge it sat off to one side
         // of its slot in the hotbar and the inventory.
-        ModelFile item = models().withExistingParent("logic_port_item", mcLoc("block/block"))
-                .texture("particle", modLoc("block/logic_port"))
-                .texture("pad", modLoc("block/logic_port"))
+        ModelFile item = models().withExistingParent("logic_pad_item", mcLoc("block/block"))
+                .texture("particle", modLoc("block/logic_pad"))
+                .texture("pad", modLoc("block/logic_pad"))
                 .element()
                 .from(2, 2, 7)
                 .to(14, 14, 9)
                 .allFaces((direction, face) -> face.texture("#pad"))
                 .end();
-        simpleBlockItem(ModBlocks.LOGIC_PORT.get(), item);
+        simpleBlockItem(ModBlocks.LOGIC_PAD.get(), item);
     }
 
     /** A four-face machine: side, front, top and bottom, facing whichever way it was placed. */

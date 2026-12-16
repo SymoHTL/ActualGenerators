@@ -11,7 +11,7 @@ was redesigned from scratch.
 > the Crystal Charger, the Surge Bank and the Flux Coupler run on one machine
 > framework. The Crude Blast Furnace makes the steel everything else is built
 > from, and the Electric Blast Furnace the metals after it. Lead, nickel, silver,
-> wolframite, bauxite and Rock Salt are in the ground, and Logic Ports carry
+> wolframite, bauxite and Rock Salt are in the ground, and Logic Pads carry
 > items, fluids, energy and a redstone signal between machines without a cable.
 > The Refinery and the Chemical Reactor turn sugar, water and geothermal brine
 > into Polymer, Corium and Circuit Boards. Everything has a recipe and is covered
@@ -33,7 +33,7 @@ was redesigned from scratch.
   are treated as part of the mod's design.
 - **One machine framework.** Every machine shares the same per-side auto I/O,
   redstone control, copy/paste configuration and upgrade system.
-- **No cable spaghetti.** Logistics is wireless and port-based — your base
+- **No cable spaghetti.** Logistics is wireless and pad-based — your base
   doesn't disappear under pipe runs.
 - **Standalone playable.** No hard dependencies. Crafting is deliberately
   expensive, so [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energistics-2)
@@ -264,7 +264,7 @@ tick.
   hook — an export bus feeds it like coal feeds a generator, and a processing
   pattern (empty → full) lets AE2 autocraft energy on demand. Dense
   and lossless while solid — the opposite pole from the Surge Bank. Strictly
-  optional: energy *transport* runs through Logic Ports — crystals are the big
+  optional: energy *transport* runs through Logic Pads — crystals are the big
   dumb battery, never a toll gate. It takes one crystal at a time out of whatever
   stack is waiting, or as many as its rate fills in a tick (up to ten, with a full
   slot of energy upgrades), and drops each finished lot straight into the output,
@@ -285,11 +285,11 @@ tick.
 
 ### Logistics
 
-No pipes, no cables. **Logic Ports** are flat pads placed on the face of
+No pipes, no cables. **Logic Pads** are flat pads placed on the face of
 anything and put on named networks with the Linking Tool, carrying items,
 fluids, energy and a redstone level — all four, and **built**.
 
-A pad is a *face*, not a block: one port block holds up to six of them, so a
+A pad is a *face*, not a block: one pad block holds up to six of them, so a
 single block in the gap between two machines serves both. A network is sixteen
 colour-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
@@ -399,11 +399,11 @@ labelled pad it reaches every pad wearing the label.
 Three rules decide how it is built, and all three are about not costing
 anything when nothing is happening:
 
-- **Ports never tick. Networks do.** A port is a block entity that is never
-  ticked; the network runs the passes, and a network with no sending port
+- **Pads never tick. Networks do.** A pad is a block entity that is never
+  ticked; the network runs the passes, and a network with no sending pad
   never runs at all. One whose last pass moved nothing backs off to a forty-
   tick look-in until an event wakes it — placing, breaking, configuring or
-  powering a port, or a neighbour changing.
+  powering a pad, or a neighbour changing.
 - **There is no interval, only the senders' clocks.** Every sending pad has an
   amount per send and a delay between sends; a pass runs the senders whose
   delay is up and the network sleeps until the next one is due. The rate a
@@ -414,17 +414,17 @@ anything when nothing is happening:
   so two pads never shuffle a chest back and forth for ever, and a pad can be
   set up completely before it is on any network.
 
-A port has no inventory, no tank and no buffer: it reads and writes the block
+A pad has no inventory, no tank and no buffer: it reads and writes the block
 in front of it through that block's own sided capability, so a machine's face
 rules still apply and a pad never gets to go round them.
 
 #### What the mods already in every pack leave on the table
 
-This is the crowded end of the mod list, and Logic Ports only earn their place
+This is the crowded end of the mod list, and Logic Pads only earn their place
 by fixing something. Each gap below is in a mod that a kitchen-sink pack
 already ships, and each one is a requirement here rather than an ambition:
 
-- **Pipez** cannot do input and output on a single face. A port configures
+- **Pipez** cannot do input and output on a single face. A pad configures
   insert and extract independently on the same face — the machine framework
   already models faces that way, so this costs nothing.
 - **LaserIO** is configuration before it is function. Here a linked pad moves
@@ -437,7 +437,7 @@ already ships, and each one is a requirement here rather than an ambition:
   already follows for auto-transfer. Round-robin ships in v0.1.
 - **XNet** does things nothing else does — feeding a crafter a catalyst that is
   used but never consumed, for one — but it is slow, and that trick is emergent
-  rather than offered. Here it is a stock port mode: *keep N in target*, insert
+  rather than offered. Here it is a stock pad mode: *keep N in target*, insert
   until the destination holds that many and then stop. Catalyst loops work by
   design instead of by cleverness.
 
@@ -510,7 +510,7 @@ mod's own logic — install what you like.
   pass two billion FE.
 - **GuideME** — an in-game guide with a page for everything: the chassis,
   upgrades and tiers, every generator, the Crusher, storage, and the whole of
-  Logic Ports. Craft it from a book and a copper ingot; the recipe only exists
+  Logic Pads. Craft it from a book and a copper ingot; the recipe only exists
   when GuideME is installed, and the mod never compiles against it.
 - **EMI** — planned; recipe viewing for all machines.
 
@@ -557,7 +557,7 @@ src/main/java/dev/symo/actualgenerators/
   generator/                the generators
   processing/               the crusher, the furnaces and the plants
   storage/                  energy storage
-  logistics/                Logic Ports: pads, networks, reach, the movers
+  logistics/                Logic Pads: pads, networks, reach, the movers
   network/                  the payloads a client sends and receives
   recipe/                   the datapack recipe types
   worldgen/                 the ores' veins, written by runData

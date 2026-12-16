@@ -15,7 +15,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   MENU BUTTON (`theWindowsBuildButtonLaysTheBox`), never `startBuild`, per "test the gesture".
 - **A controller builds itself** (`MultiblockControllerBlockEntity.startBuild/buildTick`, the
   Build tab off the window's right edge, `MachineLayout.BUILD_TAB` in a `BAY_WIDTH` bay like the
-  port's export tabs; Symo 2026-09-08: "i dont necessarly want to add an autobuild feature but i
+  pad's export tabs; Symo 2026-09-08: "i dont necessarly want to add an autobuild feature but i
   think its mandatory", 8,306 blocks being what the biggest array asks for). It walks the same
   `requirementAt` the finder does, so it can only ever build something that would form; the
   blocks come out of the PLAYER'S INVENTORY and nothing else is spent (Symo's picks: inventory

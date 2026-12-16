@@ -14,7 +14,7 @@ import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
 import dev.symo.actualgenerators.menu.ImpactDynamoMenu;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
@@ -99,8 +99,8 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ResonanceCrusherMenu>> RESONANCE_CRUSHER =
             MENUS.register("resonance_crusher", () -> IMenuTypeExtension.create(ResonanceCrusherMenu::new));
 
-    public static final DeferredHolder<MenuType<?>, MenuType<LinkPortMenu>> LOGIC_PORT =
-            MENUS.register("logic_port", () -> IMenuTypeExtension.create(LinkPortMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<LogicPadMenu>> LOGIC_PAD =
+            MENUS.register("logic_pad", () -> IMenuTypeExtension.create(LogicPadMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<FilterMenu>> FILTER =
             MENUS.register("filter", () -> IMenuTypeExtension.create(FilterMenu::new));

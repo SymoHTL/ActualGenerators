@@ -6,12 +6,12 @@ import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.network.ImportPadConfigPayload;
@@ -59,7 +59,7 @@ import java.util.OptionalLong;
  * the network line, nothing else. A click on a number opens it for typing, with sums and
  * suffixes ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
  */
-public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
+public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
     /** Seven-by-seven pictures of the four kinds, for the tabs: a chest, a drop, a bolt, a torch's head. */
     static final String[][] GLYPHS = {
@@ -217,10 +217,10 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     /** Until when the Reset tab's second click blanks the pad. */
     private long resetArmedUntil;
 
-    public LinkPortScreen(LinkPortMenu menu, Inventory playerInventory, Component title) {
+    public LogicPadScreen(LogicPadMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = LinkPortMenu.WIDTH;
-        this.imageHeight = LinkPortMenu.HEIGHT;
+        this.imageWidth = LogicPadMenu.WIDTH;
+        this.imageHeight = LogicPadMenu.HEIGHT;
     }
 
     @Override
@@ -262,7 +262,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         Chrome.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        MachineLayout.Box panel = LinkPortMenu.LINK_PANEL;
+        MachineLayout.Box panel = LogicPadMenu.LINK_PANEL;
         fill(graphics, panel.x(), panel.y(), panel.x() + panel.width(), panel.y() + panel.height(), Chrome.BUTTON_EDGE);
         fill(graphics, panel.x() + 1, panel.y() + 1, panel.x() + panel.width() - 1, panel.y() + panel.height() - 1, Chrome.PANEL);
         for (Slot slot : menu.slots) {
@@ -273,21 +273,21 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         // Empty slots show a faded picture of what they take, so none is a mystery.
         for (Slot slot : menu.slots) {
             if (slot.isActive() && !slot.hasItem()) {
-                if (slot instanceof LinkPortMenu.FilterSlot) {
+                if (slot instanceof LogicPadMenu.FilterSlot) {
                     hint(graphics, slot, ModItems.FILTER.toStack());
-                } else if (slot instanceof LinkPortMenu.UpgradeSlot) {
+                } else if (slot instanceof LogicPadMenu.UpgradeSlot) {
                     hint(graphics, slot, ModItems.IRON_TIER_UPGRADE.toStack());
                 }
             }
         }
 
-        PortFace pad = menu.face();
+        PadFace pad = menu.face();
         drawBand(graphics, mouseX, mouseY);
         drawPalette(graphics, pad, mouseX, mouseY);
         drawTabs(graphics, pad, mouseX, mouseY);
         drawRoles(graphics, mouseX, mouseY);
         drawStrips(graphics, mouseX, mouseY);
-        for (int field = 0; field < LinkPortMenu.FIELD_COUNT; field++) {
+        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
             drawField(graphics, field, mouseX, mouseY);
         }
         line(graphics, menu.rateLine());
@@ -313,7 +313,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     // ------------------------------------------------------------------ the label box and the bay
 
     private void drawLabelBox(GuiGraphics graphics, int mouseX, int mouseY) {
-        MachineLayout.Box box = LinkPortMenu.LABEL_BOX;
+        MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
         Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
         if (editing != EDIT_LABEL) {
             line(graphics, menu.labelLine(showsBanner()));
@@ -336,32 +336,32 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             return;
         }
         if (chosenLabel != null) {
-            MachineLayout.Box last = LinkPortMenu.LABEL_PUSH_BUTTON;
+            MachineLayout.Box last = LogicPadMenu.LABEL_PUSH_BUTTON;
             popoverPanel(graphics, last.y() + last.height());
-            line(graphics, PadWindowText.labelCaption(LinkPortMenu.LABEL_CAPTION, chosenLabel));
-            popoverButton(graphics, LinkPortMenu.LABEL_PULL_BUTTON, Chrome.ACCENT, "gui.actualgenerators.link.label.pull", mouseX, mouseY);
-            popoverButton(graphics, LinkPortMenu.LABEL_PUSH_BUTTON, Chrome.STEPPER, "gui.actualgenerators.link.label.push", mouseX, mouseY);
+            line(graphics, PadWindowText.labelCaption(LogicPadMenu.LABEL_CAPTION, chosenLabel));
+            popoverButton(graphics, LogicPadMenu.LABEL_PULL_BUTTON, Chrome.ACCENT, "gui.actualgenerators.link.label.pull", mouseX, mouseY);
+            popoverButton(graphics, LogicPadMenu.LABEL_PUSH_BUTTON, Chrome.STEPPER, "gui.actualgenerators.link.label.push", mouseX, mouseY);
             return;
         }
         List<String> rows = suggestions();
-        MachineLayout.Box last = LinkPortMenu.labelRow(Math.max(0, rows.size() - 1));
+        MachineLayout.Box last = LogicPadMenu.labelRow(Math.max(0, rows.size() - 1));
         popoverPanel(graphics, last.y() + last.height());
         if (rows.isEmpty()) {
-            line(graphics, PadWindowText.labelNone(LinkPortMenu.labelRowText(0), !menu.labels().isEmpty()));
+            line(graphics, PadWindowText.labelNone(LogicPadMenu.labelRowText(0), !menu.labels().isEmpty()));
             return;
         }
         for (int index = 0; index < rows.size(); index++) {
-            MachineLayout.Box row = LinkPortMenu.labelRow(index);
+            MachineLayout.Box row = LogicPadMenu.labelRow(index);
             boolean hovered = over(mouseX, mouseY, row);
             Chrome.box(graphics, leftPos, topPos, row, hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
                     hovered ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
-            line(graphics, PadWindowText.labelRow(LinkPortMenu.labelRowText(index), rows.get(index)));
+            line(graphics, PadWindowText.labelRow(LogicPadMenu.labelRowText(index), rows.get(index)));
         }
     }
 
     /** The popover's own panel: from under the label box down to {@code bottom} (window-relative), a little wider than its rows. */
     private void popoverPanel(GuiGraphics graphics, int bottom) {
-        MachineLayout.Box box = LinkPortMenu.LABEL_BOX;
+        MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
         int top = box.y() + box.height() - 1;
         Chrome.panel(graphics, leftPos + box.x() - 3, topPos + top, box.width() + 6, bottom - top + 3);
     }
@@ -369,7 +369,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, String key, int mouseX, int mouseY) {
         boolean hovered = over(mouseX, mouseY, box);
         Chrome.box(graphics, leftPos, topPos, box, hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
-        line(graphics, PadWindowText.popover(LinkPortMenu.buttonText(box), key));
+        line(graphics, PadWindowText.popover(LogicPadMenu.buttonText(box), key));
     }
 
     /** The network's labels that start with what is typed (every one while nothing is), at most six. */
@@ -396,11 +396,11 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     }
 
     private void drawBay(GuiGraphics graphics, int mouseX, int mouseY) {
-        bayTab(graphics, LinkPortMenu.EXPORT_TAB, EXPORT_GLYPH, 0, mouseX, mouseY);
-        bayTab(graphics, LinkPortMenu.IMPORT_TAB, IMPORT_GLYPH, 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.EXPORT_TAB, EXPORT_GLYPH, 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.IMPORT_TAB, IMPORT_GLYPH, 0, mouseX, mouseY);
         boolean paused = menu.paused();
-        bayTab(graphics, LinkPortMenu.PAUSE_TAB, paused ? PLAY_GLYPH : PAUSE_GLYPH, paused ? Chrome.WARN : 0, mouseX, mouseY);
-        bayTab(graphics, LinkPortMenu.RESET_TAB, Chrome.RESET_GLYPH, resetArmed() ? Chrome.WARN : 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.PAUSE_TAB, paused ? PLAY_GLYPH : PAUSE_GLYPH, paused ? Chrome.WARN : 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.RESET_TAB, Chrome.RESET_GLYPH, resetArmed() ? Chrome.WARN : 0, mouseX, mouseY);
     }
 
     private void bayTab(GuiGraphics graphics, MachineLayout.Box tab, String[] glyph, int fill, int mouseX, int mouseY) {
@@ -424,10 +424,10 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
      * pad sends on it and one down when it receives. The chosen cell stands taller, framed white,
      * and reaches into the band under it.
      */
-    private void drawPalette(GuiGraphics graphics, @Nullable PortFace pad, int mouseX, int mouseY) {
+    private void drawPalette(GuiGraphics graphics, @Nullable PadFace pad, int mouseX, int mouseY) {
         int chosen = menu.activeChannel();
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
-            MachineLayout.Box cell = LinkPortMenu.channelCell(channel);
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            MachineLayout.Box cell = LogicPadMenu.channelCell(channel);
             int colour = menu.channelKinds(channel) == 0 ? Chrome.dim(Chrome.channelColour(channel)) : Chrome.channelColour(channel);
             boolean selected = channel == chosen;
             MachineLayout.Box drawn = selected
@@ -441,7 +441,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             boolean sends = false;
             boolean receives = false;
             for (TransferKind kind : TransferKind.all()) {
-                PortChannel link = pad.link(channel, kind);
+                PadChannel link = pad.link(channel, kind);
                 sends |= link.extractEnabled() || link.pushEnabled();
                 receives |= link.insertEnabled();
             }
@@ -457,12 +457,12 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
 
     /** The band: the channel's colour as a swatch, its name, a pencil; or, while it is typed, the editor. */
     private void drawBand(GuiGraphics graphics, int mouseX, int mouseY) {
-        MachineLayout.Box band = LinkPortMenu.CHANNEL_BAND;
+        MachineLayout.Box band = LogicPadMenu.CHANNEL_BAND;
         boolean nameable = menu.isLinked() && menu.mayChangeNetwork();
         Chrome.box(graphics, leftPos, topPos, band, Chrome.BUTTON_EDGE, Chrome.DARK, nameable ? mouseX : -1, nameable ? mouseY : -1);
         fill(graphics, band.x() + 1, band.y() + 1, band.x() + 6, band.y() + band.height() - 1, Chrome.channelColour(menu.activeChannel()));
         if (editing == EDIT_CHANNEL) {
-            MachineLayout.Box text = LinkPortMenu.BAND_TEXT;
+            MachineLayout.Box text = LogicPadMenu.BAND_TEXT;
             fill(graphics, text.x() - 1, band.y() + 1, text.x() + text.width() + 1, band.y() + band.height() - 1, 0xFF000000);
             return;
         }
@@ -477,10 +477,10 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
      * that says whether the channel carries the kind (ticked in the network's colour), the kind's
      * picture, and a triangle for each way this pad moves it on this channel.
      */
-    private void drawTabs(GuiGraphics graphics, @Nullable PortFace pad, int mouseX, int mouseY) {
+    private void drawTabs(GuiGraphics graphics, @Nullable PadFace pad, int mouseX, int mouseY) {
         int channel = menu.activeChannel();
         for (TransferKind kind : TransferKind.all()) {
-            MachineLayout.Box box = LinkPortMenu.tabButton(kind);
+            MachineLayout.Box box = LogicPadMenu.tabButton(kind);
             boolean open = kind == menu.activeKind();
             int fill = open ? Chrome.PANEL : CLOSED_TAB;
             Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, fill, open ? -1 : mouseX, open ? -1 : mouseY);
@@ -495,7 +495,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             }
             glyph(graphics, GLYPHS[kind.ordinal()], x + 15, y + 3, kindInk(kind, ink));
             if (pad != null) {
-                PortChannel link = pad.link(channel, kind);
+                PadChannel link = pad.link(channel, kind);
                 if (link.extractEnabled() || link.pushEnabled()) {
                     triangleUp(graphics, leftPos + x + 28, topPos + y + 3, ink);
                 }
@@ -504,7 +504,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
                 }
             }
 
-            MachineLayout.Box carry = LinkPortMenu.carryBox(kind);
+            MachineLayout.Box carry = LogicPadMenu.carryBox(kind);
             boolean carried = menu.channelCarries(channel, kind);
             int carryFill = carried ? networkFill() : Chrome.DARK;
             Chrome.box(graphics, leftPos, topPos, carry, Chrome.BUTTON_EDGE, carryFill, mouseX, mouseY);
@@ -516,7 +516,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
 
     /** The network's colour once there is one, the accent before that. */
     private int networkFill() {
-        PortFace pad = menu.face();
+        PadFace pad = menu.face();
         return pad != null && pad.isLinked() ? Chrome.networkColour(pad.networkColour()) : Chrome.ACCENT;
     }
 
@@ -524,46 +524,46 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
 
     /** In, Out and Push, green when on; on the redstone tab the three sources stand where Push would. */
     private void drawRoles(GuiGraphics graphics, int mouseX, int mouseY) {
-        PortChannel link = menu.link();
+        PadChannel link = menu.link();
         // A role on a kind the channel does not carry is set up for later, and reads that way.
         int idle = menu.activeCarried() || !menu.isLinked() ? Chrome.OFF : Chrome.DARK;
-        role(graphics, LinkPortMenu.BUTTON_INSERT, link != null && link.insertEnabled(), idle, mouseX, mouseY);
-        role(graphics, LinkPortMenu.BUTTON_EXTRACT, link != null && link.extractEnabled(), idle, mouseX, mouseY);
+        role(graphics, LogicPadMenu.BUTTON_INSERT, link != null && link.insertEnabled(), idle, mouseX, mouseY);
+        role(graphics, LogicPadMenu.BUTTON_EXTRACT, link != null && link.extractEnabled(), idle, mouseX, mouseY);
         if (menu.activeKind() != TransferKind.REDSTONE) {
-            role(graphics, LinkPortMenu.BUTTON_PUSH, link != null && link.pushEnabled(), idle, mouseX, mouseY);
+            role(graphics, LogicPadMenu.BUTTON_PUSH, link != null && link.pushEnabled(), idle, mouseX, mouseY);
             return;
         }
         SignalSource picked = link == null ? SignalSource.SIGNAL : link.signalSource();
         for (SignalSource source : SignalSource.values()) {
             boolean on = source == picked;
-            Chrome.box(graphics, leftPos, topPos, LinkPortMenu.sourceSegment(source),
+            Chrome.box(graphics, leftPos, topPos, LogicPadMenu.sourceSegment(source),
                     on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, on ? Chrome.STEPPER : Chrome.DARK, mouseX, mouseY);
             line(graphics, menu.sourceLine(source));
         }
     }
 
     private void role(GuiGraphics graphics, int button, boolean on, int idle, int mouseX, int mouseY) {
-        MachineLayout.Box box = LinkPortMenu.roleButton(button);
+        MachineLayout.Box box = LogicPadMenu.roleButton(button);
         Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, on ? Chrome.ON : idle, mouseX, mouseY);
-        int x = line(graphics, LinkPortMenu.roleLine(button));
+        int x = line(graphics, LogicPadMenu.roleLine(button));
         int y = topPos + box.y();
         int ink = 0xFFFFFFFF;
         switch (button) {
-            case LinkPortMenu.BUTTON_INSERT -> triangleDown(graphics, x, y + 5, ink);
-            case LinkPortMenu.BUTTON_EXTRACT -> triangleUp(graphics, x, y + 4, ink);
+            case LogicPadMenu.BUTTON_INSERT -> triangleDown(graphics, x, y + 5, ink);
+            case LogicPadMenu.BUTTON_EXTRACT -> triangleUp(graphics, x, y + 4, ink);
             default -> Chrome.glyph(graphics, PUSH_GLYPH, x, y + 3, ink);
         }
     }
 
     /** The redstone modes, then (not on the redstone tab) the spreads: a strip each, the one in use lit. */
     private void drawStrips(GuiGraphics graphics, int mouseX, int mouseY) {
-        PortChannel link = menu.link();
-        MachineLayout.Box caption = LinkPortMenu.REDSTONE_CAPTION;
+        PadChannel link = menu.link();
+        MachineLayout.Box caption = LogicPadMenu.REDSTONE_CAPTION;
         glyph(graphics, STICK, caption.x(), caption.y() + 2, Chrome.TORCH_BROWN);
         glyph(graphics, GLYPHS[TransferKind.REDSTONE.ordinal()], caption.x(), caption.y() + 2, Chrome.REDSTONE_RED);
         RedstoneMode mode = link == null ? RedstoneMode.ALWAYS : link.redstoneMode();
         for (RedstoneMode each : RedstoneMode.values()) {
-            MachineLayout.Box segment = LinkPortMenu.redstoneSegment(each);
+            MachineLayout.Box segment = LogicPadMenu.redstoneSegment(each);
             boolean on = each == mode;
             int fill = on ? Chrome.redstoneColour(each) : Chrome.DARK;
             Chrome.box(graphics, leftPos, topPos, segment, on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
@@ -572,13 +572,13 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         if (menu.activeKind() == TransferKind.REDSTONE) {
             return;
         }
-        MachineLayout.Box spread = LinkPortMenu.SPREAD_CAPTION;
+        MachineLayout.Box spread = LogicPadMenu.SPREAD_CAPTION;
         glyph(graphics, FORK_GLYPH, spread.x(), spread.y() + 3, Chrome.SPREAD);
         boolean linked = menu.isLinked();
         Distribution picked = menu.channelDistribution(menu.activeKind());
-        for (int index = 0; index < LinkPortMenu.SPREAD_ORDER.length; index++) {
-            boolean on = linked && LinkPortMenu.SPREAD_ORDER[index] == picked;
-            Chrome.box(graphics, leftPos, topPos, LinkPortMenu.spreadSegment(index),
+        for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
+            boolean on = linked && LogicPadMenu.SPREAD_ORDER[index] == picked;
+            Chrome.box(graphics, leftPos, topPos, LogicPadMenu.spreadSegment(index),
                     on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, on ? Chrome.SPREAD : Chrome.DARK,
                     linked ? mouseX : -1, linked ? mouseY : -1);
             line(graphics, menu.spreadLine(index));
@@ -590,21 +590,21 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
      * editor takes the caption's room and the minus's too: a sum needs more than a value's width.
      */
     private void drawField(GuiGraphics graphics, int field, int mouseX, int mouseY) {
-        boolean applies = LinkPortMenu.fieldApplies(field, menu.activeKind());
+        boolean applies = LogicPadMenu.fieldApplies(field, menu.activeKind());
         int stepperMouseX = applies ? mouseX : -1;
         int stepperMouseY = applies ? mouseY : -1;
         int ink = applies ? Chrome.TEXT | 0xFF000000 : NA_INK;
 
-        MachineLayout.Box minus = LinkPortMenu.fieldMinus(field);
+        MachineLayout.Box minus = LogicPadMenu.fieldMinus(field);
         Chrome.box(graphics, leftPos, topPos, minus, Chrome.BUTTON_EDGE, Chrome.PANEL, stepperMouseX, stepperMouseY);
         fill(graphics, minus.x() + 2, minus.y() + 6, minus.x() + 7, minus.y() + 7, ink);
-        MachineLayout.Box plus = LinkPortMenu.fieldPlus(field);
+        MachineLayout.Box plus = LogicPadMenu.fieldPlus(field);
         Chrome.box(graphics, leftPos, topPos, plus, Chrome.BUTTON_EDGE, Chrome.PANEL, stepperMouseX, stepperMouseY);
         fill(graphics, plus.x() + 2, plus.y() + 6, plus.x() + 7, plus.y() + 7, ink);
         fill(graphics, plus.x() + 4, plus.y() + 4, plus.x() + 5, plus.y() + 9, ink);
 
-        MachineLayout.Box caption = LinkPortMenu.fieldCaption(field);
-        MachineLayout.Box value = LinkPortMenu.fieldValue(field);
+        MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);
+        MachineLayout.Box value = LogicPadMenu.fieldValue(field);
         if (editing == field && editor != null) {
             int right = value.x() + value.width();
             fill(graphics, caption.x(), value.y(), right, value.y() + value.height(), Chrome.BUTTON_EDGE);
@@ -626,11 +626,11 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     }
 
     /** The network line is a button in the network's colour, red out of reach, and an outlined warning without one. */
-    private void drawNetwork(GuiGraphics graphics, @Nullable PortFace pad, int mouseX, int mouseY) {
+    private void drawNetwork(GuiGraphics graphics, @Nullable PadFace pad, int mouseX, int mouseY) {
         boolean linked = pad != null && pad.isLinked();
         int edge = linked ? Chrome.BUTTON_EDGE : Chrome.WARN;
         int fill = !linked ? Chrome.PANEL : pad.inReach() ? Chrome.networkColour(pad.networkColour()) : Chrome.WARN;
-        Chrome.box(graphics, leftPos, topPos, LinkPortMenu.NETWORK_BUTTON, edge, fill, mouseX, mouseY);
+        Chrome.box(graphics, leftPos, topPos, LogicPadMenu.NETWORK_BUTTON, edge, fill, mouseX, mouseY);
         line(graphics, menu.networkLine());
     }
 
@@ -669,14 +669,14 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
 
     private void openEditor(int field) {
         closeEditor();
-        MachineLayout.Box caption = LinkPortMenu.fieldCaption(field);
-        MachineLayout.Box value = LinkPortMenu.fieldValue(field);
+        MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);
+        MachineLayout.Box value = LogicPadMenu.fieldValue(field);
         int width = value.x() + value.width() - caption.x() - 6;
         EditBox box = new EditBox(font, leftPos + caption.x() + 3, topPos + value.y() + 3, width, 9,
                 Component.translatable("gui.actualgenerators.link.caption." + switch (field) {
-                    case LinkPortMenu.FIELD_KEEP -> "keep";
-                    case LinkPortMenu.FIELD_AMOUNT -> "amount";
-                    case LinkPortMenu.FIELD_PRIORITY -> "priority";
+                    case LogicPadMenu.FIELD_KEEP -> "keep";
+                    case LogicPadMenu.FIELD_AMOUNT -> "amount";
+                    case LogicPadMenu.FIELD_PRIORITY -> "priority";
                     default -> "delay";
                 }));
         box.setBordered(false);
@@ -704,7 +704,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     /** The band opens for typing the channel's name, for the whole network; Enter sends it, nothing typed clears it. */
     private void openChannelEditor() {
         closeEditor();
-        MachineLayout.Box text = LinkPortMenu.BAND_TEXT;
+        MachineLayout.Box text = LogicPadMenu.BAND_TEXT;
         EditBox field = new EditBox(font, leftPos + text.x(), topPos + text.y(), text.width(), 9,
                 Component.translatable("gui.actualgenerators.link.band.unnamed", PadWindowText.colourName(menu.activeChannel())));
         field.setBordered(false);
@@ -721,7 +721,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     /** The label box opens for typing, the network's labels listed under it; Enter is {@link #commitLabel}. */
     private void openLabelEditor() {
         closeEditor();
-        MachineLayout.Box box = LinkPortMenu.LABEL_BOX;
+        MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
         EditBox field = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 14, 9,
                 Component.translatable("gui.actualgenerators.link.label"));
         field.setBordered(false);
@@ -781,11 +781,11 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             return false;
         }
         if (chosenLabel != null) {
-            if (over(mouseX, mouseY, LinkPortMenu.LABEL_PULL_BUTTON)) {
+            if (over(mouseX, mouseY, LogicPadMenu.LABEL_PULL_BUTTON)) {
                 sendLabel(chosenLabel, false);
                 return true;
             }
-            if (over(mouseX, mouseY, LinkPortMenu.LABEL_PUSH_BUTTON)) {
+            if (over(mouseX, mouseY, LogicPadMenu.LABEL_PUSH_BUTTON)) {
                 sendLabel(chosenLabel, true);
                 return true;
             }
@@ -793,7 +793,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         }
         List<String> rows = suggestions();
         for (int index = 0; index < rows.size(); index++) {
-            if (over(mouseX, mouseY, LinkPortMenu.labelRow(index))) {
+            if (over(mouseX, mouseY, LogicPadMenu.labelRow(index))) {
                 pickLabel(rows.get(index));
                 return true;
             }
@@ -815,7 +815,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             closeEditor();
             return;
         }
-        boolean counted = editing == LinkPortMenu.FIELD_KEEP || editing == LinkPortMenu.FIELD_AMOUNT;
+        boolean counted = editing == LogicPadMenu.FIELD_KEEP || editing == LogicPadMenu.FIELD_AMOUNT;
         OptionalLong value = AmountExpression.parse(editor.getValue(), counted ? menu.activeKind() : null);
         if (value.isEmpty()) {
             editor.setTextColor(EDITOR_BAD);
@@ -862,7 +862,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         if (editing == EDIT_LABEL) {
             return List.of();
         }
-        if (over(mouseX, mouseY, LinkPortMenu.LABEL_BOX)) {
+        if (over(mouseX, mouseY, LogicPadMenu.LABEL_BOX)) {
             if (showsBanner()) {
                 return List.of(bannerText(bannerPacked()), hint("gui.actualgenerators.link.label.banner.hint"));
             }
@@ -870,39 +870,39 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
                     ? Component.translatable("gui.actualgenerators.link.label")
                     : Component.literal(menu.label()), hint("gui.actualgenerators.link.label.hint"));
         }
-        if (over(mouseX, mouseY, LinkPortMenu.EXPORT_TAB)) {
+        if (over(mouseX, mouseY, LogicPadMenu.EXPORT_TAB)) {
             return List.of(Component.translatable("gui.actualgenerators.link.export"), hint("gui.actualgenerators.link.export.hint"));
         }
-        if (over(mouseX, mouseY, LinkPortMenu.IMPORT_TAB)) {
+        if (over(mouseX, mouseY, LogicPadMenu.IMPORT_TAB)) {
             return List.of(Component.translatable("gui.actualgenerators.link.import"), hint("gui.actualgenerators.link.import.hint"));
         }
-        if (over(mouseX, mouseY, LinkPortMenu.PAUSE_TAB)) {
+        if (over(mouseX, mouseY, LogicPadMenu.PAUSE_TAB)) {
             return menu.paused()
                     ? List.of(tr("pause.paused").withStyle(ChatFormatting.RED), hint("gui.actualgenerators.link.pause.paused.hint"))
                     : List.of(tr("pause.running"), hint("gui.actualgenerators.link.pause.running.hint"));
         }
-        if (over(mouseX, mouseY, LinkPortMenu.RESET_TAB)) {
+        if (over(mouseX, mouseY, LogicPadMenu.RESET_TAB)) {
             return resetArmed()
                     ? List.of(tr("reset.armed").withStyle(ChatFormatting.RED), hint("gui.actualgenerators.link.reset.armed.hint"))
                     : List.of(tr("reset"), hint("gui.actualgenerators.link.reset.hint"));
         }
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
-            if (over(mouseX, mouseY, LinkPortMenu.channelCell(channel))) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            if (over(mouseX, mouseY, LogicPadMenu.channelCell(channel))) {
                 return channelTooltip(channel);
             }
         }
-        if (editing != EDIT_CHANNEL && over(mouseX, mouseY, LinkPortMenu.CHANNEL_BAND)) {
+        if (editing != EDIT_CHANNEL && over(mouseX, mouseY, LogicPadMenu.CHANNEL_BAND)) {
             return bandTooltip();
         }
         for (TransferKind kind : TransferKind.all()) {
-            if (over(mouseX, mouseY, LinkPortMenu.carryBox(kind))) {
+            if (over(mouseX, mouseY, LogicPadMenu.carryBox(kind))) {
                 return carryTooltip(kind);
             }
-            if (over(mouseX, mouseY, LinkPortMenu.tabButton(kind))) {
+            if (over(mouseX, mouseY, LogicPadMenu.tabButton(kind))) {
                 return tabTooltip(kind);
             }
         }
-        if (hoveredSlot instanceof LinkPortMenu.FilterSlot && hoveredSlot.isActive() && !hoveredSlot.hasItem()) {
+        if (hoveredSlot instanceof LogicPadMenu.FilterSlot && hoveredSlot.isActive() && !hoveredSlot.hasItem()) {
             boolean stock = menu.activeKind() == TransferKind.REDSTONE;
             return List.of(Component.translatable(stock
                             ? "gui.actualgenerators.link.filter.slot.stock" : "gui.actualgenerators.link.filter.slot"),
@@ -910,20 +910,20 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         }
 
         TransferKind kind = menu.activeKind();
-        PortChannel link = menu.link();
-        if (over(mouseX, mouseY, LinkPortMenu.INSERT_BUTTON)) {
+        PadChannel link = menu.link();
+        if (over(mouseX, mouseY, LogicPadMenu.INSERT_BUTTON)) {
             return roleTooltip("insert", link != null && link.insertEnabled(), null);
         }
-        if (over(mouseX, mouseY, LinkPortMenu.EXTRACT_BUTTON)) {
+        if (over(mouseX, mouseY, LogicPadMenu.EXTRACT_BUTTON)) {
             return roleTooltip("extract", link != null && link.extractEnabled(), null);
         }
-        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LinkPortMenu.PUSH_BUTTON)) {
+        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LogicPadMenu.PUSH_BUTTON)) {
             return roleTooltip("push", link != null && link.pushEnabled(), tr("push.free"));
         }
         if (kind == TransferKind.REDSTONE) {
             SignalSource picked = link == null ? SignalSource.SIGNAL : link.signalSource();
             for (SignalSource source : SignalSource.values()) {
-                if (over(mouseX, mouseY, LinkPortMenu.sourceSegment(source))) {
+                if (over(mouseX, mouseY, LogicPadMenu.sourceSegment(source))) {
                     return List.of(tr("source", Component.translatable(source.translationKey())),
                             segmentHint(source == picked));
                 }
@@ -931,32 +931,32 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         }
         RedstoneMode mode = link == null ? RedstoneMode.ALWAYS : link.redstoneMode();
         for (RedstoneMode each : RedstoneMode.values()) {
-            if (over(mouseX, mouseY, LinkPortMenu.redstoneSegment(each))) {
+            if (over(mouseX, mouseY, LogicPadMenu.redstoneSegment(each))) {
                 return List.of(Component.translatable("gui.actualgenerators.redstone",
                                 Component.translatable("gui.actualgenerators.redstone." + each.name().toLowerCase(Locale.ROOT))),
                         segmentHint(each == mode));
             }
         }
         if (kind != TransferKind.REDSTONE) {
-            for (int index = 0; index < LinkPortMenu.SPREAD_ORDER.length; index++) {
-                if (over(mouseX, mouseY, LinkPortMenu.spreadSegment(index))) {
-                    return spreadTooltip(LinkPortMenu.SPREAD_ORDER[index], kind);
+            for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
+                if (over(mouseX, mouseY, LogicPadMenu.spreadSegment(index))) {
+                    return spreadTooltip(LogicPadMenu.SPREAD_ORDER[index], kind);
                 }
             }
         }
-        for (int field = 0; field < LinkPortMenu.FIELD_COUNT; field++) {
+        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
             if (field == editing) {
                 continue;
             }
-            if (overAny(mouseX, mouseY, LinkPortMenu.fieldCaption(field), LinkPortMenu.fieldValue(field))) {
-                return fieldTooltip(field, kind, field == LinkPortMenu.FIELD_DELAY
+            if (overAny(mouseX, mouseY, LogicPadMenu.fieldCaption(field), LogicPadMenu.fieldValue(field))) {
+                return fieldTooltip(field, kind, field == LogicPadMenu.FIELD_DELAY
                         ? "gui.actualgenerators.link.value.hint.delay" : "gui.actualgenerators.link.value.hint");
             }
-            if (overAny(mouseX, mouseY, LinkPortMenu.fieldMinus(field), LinkPortMenu.fieldPlus(field))) {
+            if (overAny(mouseX, mouseY, LogicPadMenu.fieldMinus(field), LogicPadMenu.fieldPlus(field))) {
                 return fieldTooltip(field, kind, "gui.actualgenerators.link.stepper.hint");
             }
         }
-        if (over(mouseX, mouseY, LinkPortMenu.NETWORK_BUTTON)) {
+        if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
             return networkTooltip(menu.face());
         }
         return List.of();
@@ -969,7 +969,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
                 ? PadWindowText.colourName(channel).copy()
                 : Component.literal(name).append(" (").append(PadWindowText.colourName(channel)).append(")");
         int kinds = menu.channelKinds(channel);
-        PortFace pad = menu.face();
+        PadFace pad = menu.face();
         if (kinds == 0) {
             title.append(": ").append(tr("carries.nothing"));
         } else {
@@ -985,7 +985,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
                 first = false;
                 title.append(kindName(kind));
                 if (pad != null) {
-                    PortChannel link = pad.link(channel, kind);
+                    PadChannel link = pad.link(channel, kind);
                     if (link.insertEnabled()) {
                         title.append(" ▼");
                     }
@@ -1016,9 +1016,9 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     private List<Component> tabTooltip(TransferKind kind) {
         List<Component> lines = new ArrayList<>();
         lines.add(carriedLine(kind));
-        PortFace pad = menu.face();
+        PadFace pad = menu.face();
         if (pad != null) {
-            PortChannel link = pad.link(menu.activeChannel(), kind);
+            PadChannel link = pad.link(menu.activeChannel(), kind);
             boolean sends = link.extractEnabled() || link.pushEnabled();
             boolean receives = link.insertEnabled();
             String role = sends && receives ? "both" : sends ? "sends" : receives ? "receives" : "none";
@@ -1082,15 +1082,15 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     }
 
     private List<Component> fieldTooltip(int field, TransferKind kind, String how) {
-        if (!LinkPortMenu.fieldApplies(field, kind)) {
+        if (!LogicPadMenu.fieldApplies(field, kind)) {
             return List.of(tr(kind == TransferKind.REDSTONE ? "field.redstone" : "keep.energy"));
         }
         int value = menu.fieldValueOf(field);
         Component text = PadWindowText.valueText(field, kind, value);
-        PortChannel link = menu.link();
+        PadChannel link = menu.link();
         Component headline = switch (field) {
-            case LinkPortMenu.FIELD_PRIORITY -> tr("priority", value);
-            case LinkPortMenu.FIELD_KEEP -> {
+            case LogicPadMenu.FIELD_PRIORITY -> tr("priority", value);
+            case LogicPadMenu.FIELD_KEEP -> {
                 if (kind == TransferKind.REDSTONE) {
                     yield value > 0 ? tr("full", text) : tr("full.off");
                 }
@@ -1100,7 +1100,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
                 boolean leaves = link != null && link.extractEnabled() && !link.insertEnabled();
                 yield tr(leaves ? "keep.leaves" : "keep.stops", text);
             }
-            case LinkPortMenu.FIELD_DELAY -> tr(menu.fieldIsAuto(field) ? "delay.auto" : "delay",
+            case LogicPadMenu.FIELD_DELAY -> tr(menu.fieldIsAuto(field) ? "delay.auto" : "delay",
                     value, String.format(Locale.ROOT, "%.2f", value / 20.0));
             default -> tr(menu.fieldIsAuto(field) ? "amount.auto" : "amount", text);
         };
@@ -1108,7 +1108,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
     }
 
     /** The network whole (the line cuts it): name, pads and injectors, its reach, and what a click does. */
-    private List<Component> networkTooltip(@Nullable PortFace pad) {
+    private List<Component> networkTooltip(@Nullable PadFace pad) {
         List<Component> lines = new ArrayList<>();
         if (pad == null || !pad.isLinked()) {
             lines.add(tr("unlinked").withStyle(ChatFormatting.RED));
@@ -1129,7 +1129,7 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         return lines;
     }
 
-    private static MutableComponent reachText(PortFace pad) {
+    private static MutableComponent reachText(PadFace pad) {
         return pad.reach().describe().copy();
     }
 
@@ -1171,13 +1171,13 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         }
         if (button == 1) {
             // A right click is the bigger step on a stepper and leaving on the network line, nothing else.
-            for (int field = 0; field < LinkPortMenu.FIELD_COUNT; field++) {
-                if (LinkPortMenu.fieldApplies(field, menu.activeKind()) && clickStepper(field, mouseX, mouseY, true)) {
+            for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+                if (LogicPadMenu.fieldApplies(field, menu.activeKind()) && clickStepper(field, mouseX, mouseY, true)) {
                     return true;
                 }
             }
-            if (over(mouseX, mouseY, LinkPortMenu.NETWORK_BUTTON)) {
-                press(LinkPortMenu.BUTTON_NETWORK_LEAVE);
+            if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
+                press(LogicPadMenu.BUTTON_NETWORK_LEAVE);
                 return true;
             }
             return super.mouseClicked(mouseX, mouseY, button);
@@ -1185,16 +1185,16 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
         if (button != 0) {
             return super.mouseClicked(mouseX, mouseY, button);
         }
-        if (over(mouseX, mouseY, LinkPortMenu.LABEL_BOX)) {
+        if (over(mouseX, mouseY, LogicPadMenu.LABEL_BOX)) {
             bannerSeen = bannerPacked();
             openLabelEditor();
             return true;
         }
-        if (over(mouseX, mouseY, LinkPortMenu.EXPORT_TAB)) {
-            press(LinkPortMenu.BUTTON_EXPORT);
+        if (over(mouseX, mouseY, LogicPadMenu.EXPORT_TAB)) {
+            press(LogicPadMenu.BUTTON_EXPORT);
             return true;
         }
-        if (over(mouseX, mouseY, LinkPortMenu.IMPORT_TAB)) {
+        if (over(mouseX, mouseY, LogicPadMenu.IMPORT_TAB)) {
             if (minecraft != null) {
                 String text = minecraft.keyboardHandler.getClipboard();
                 // Four bytes a character at worst, and the payload's limit is in bytes.
@@ -1205,91 +1205,91 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
             }
             return true;
         }
-        if (over(mouseX, mouseY, LinkPortMenu.PAUSE_TAB)) {
-            press(LinkPortMenu.BUTTON_PAUSE);
+        if (over(mouseX, mouseY, LogicPadMenu.PAUSE_TAB)) {
+            press(LogicPadMenu.BUTTON_PAUSE);
             return true;
         }
-        if (over(mouseX, mouseY, LinkPortMenu.RESET_TAB)) {
+        if (over(mouseX, mouseY, LogicPadMenu.RESET_TAB)) {
             if (resetArmed()) {
                 resetArmedUntil = 0;
-                press(LinkPortMenu.BUTTON_RESET);
+                press(LogicPadMenu.BUTTON_RESET);
             } else {
                 resetArmedUntil = Util.getMillis() + Chrome.RESET_ARMED_MILLIS;
             }
             return true;
         }
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
-            if (over(mouseX, mouseY, LinkPortMenu.channelCell(channel))) {
-                press(LinkPortMenu.BUTTON_CHANNEL_BASE + channel);
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            if (over(mouseX, mouseY, LogicPadMenu.channelCell(channel))) {
+                press(LogicPadMenu.BUTTON_CHANNEL_BASE + channel);
                 return true;
             }
         }
-        if (over(mouseX, mouseY, LinkPortMenu.CHANNEL_BAND)) {
+        if (over(mouseX, mouseY, LogicPadMenu.CHANNEL_BAND)) {
             if (menu.isLinked() && menu.mayChangeNetwork()) {
                 openChannelEditor();
             }
             return true;
         }
         for (TransferKind kind : TransferKind.all()) {
-            if (over(mouseX, mouseY, LinkPortMenu.carryBox(kind))) {
-                press(LinkPortMenu.BUTTON_CARRY_BASE + kind.ordinal());
+            if (over(mouseX, mouseY, LogicPadMenu.carryBox(kind))) {
+                press(LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal());
                 return true;
             }
-            if (over(mouseX, mouseY, LinkPortMenu.tabButton(kind))) {
-                press(LinkPortMenu.BUTTON_TAB_BASE + kind.ordinal());
+            if (over(mouseX, mouseY, LogicPadMenu.tabButton(kind))) {
+                press(LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
                 return true;
             }
         }
         TransferKind kind = menu.activeKind();
-        if (over(mouseX, mouseY, LinkPortMenu.INSERT_BUTTON)) {
-            press(LinkPortMenu.BUTTON_INSERT);
+        if (over(mouseX, mouseY, LogicPadMenu.INSERT_BUTTON)) {
+            press(LogicPadMenu.BUTTON_INSERT);
             return true;
         }
-        if (over(mouseX, mouseY, LinkPortMenu.EXTRACT_BUTTON)) {
-            press(LinkPortMenu.BUTTON_EXTRACT);
+        if (over(mouseX, mouseY, LogicPadMenu.EXTRACT_BUTTON)) {
+            press(LogicPadMenu.BUTTON_EXTRACT);
             return true;
         }
         if (kind == TransferKind.REDSTONE) {
             for (SignalSource source : SignalSource.values()) {
-                if (over(mouseX, mouseY, LinkPortMenu.sourceSegment(source))) {
-                    press(LinkPortMenu.BUTTON_SOURCE_BASE + source.ordinal());
+                if (over(mouseX, mouseY, LogicPadMenu.sourceSegment(source))) {
+                    press(LogicPadMenu.BUTTON_SOURCE_BASE + source.ordinal());
                     return true;
                 }
             }
-        } else if (over(mouseX, mouseY, LinkPortMenu.PUSH_BUTTON)) {
-            press(LinkPortMenu.BUTTON_PUSH);
+        } else if (over(mouseX, mouseY, LogicPadMenu.PUSH_BUTTON)) {
+            press(LogicPadMenu.BUTTON_PUSH);
             return true;
         }
         for (RedstoneMode mode : RedstoneMode.values()) {
-            if (over(mouseX, mouseY, LinkPortMenu.redstoneSegment(mode))) {
-                press(LinkPortMenu.BUTTON_REDSTONE_BASE + mode.ordinal());
+            if (over(mouseX, mouseY, LogicPadMenu.redstoneSegment(mode))) {
+                press(LogicPadMenu.BUTTON_REDSTONE_BASE + mode.ordinal());
                 return true;
             }
         }
         if (kind != TransferKind.REDSTONE) {
-            for (int index = 0; index < LinkPortMenu.SPREAD_ORDER.length; index++) {
-                if (over(mouseX, mouseY, LinkPortMenu.spreadSegment(index))) {
+            for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
+                if (over(mouseX, mouseY, LogicPadMenu.spreadSegment(index))) {
                     if (menu.isLinked()) {
-                        press(LinkPortMenu.BUTTON_SPREAD_BASE + LinkPortMenu.SPREAD_ORDER[index].ordinal());
+                        press(LogicPadMenu.BUTTON_SPREAD_BASE + LogicPadMenu.SPREAD_ORDER[index].ordinal());
                     }
                     return true;
                 }
             }
         }
-        for (int field = 0; field < LinkPortMenu.FIELD_COUNT; field++) {
-            if (!LinkPortMenu.fieldApplies(field, kind)) {
+        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+            if (!LogicPadMenu.fieldApplies(field, kind)) {
                 continue;
             }
             if (clickStepper(field, mouseX, mouseY, false)) {
                 return true;
             }
-            if (overAny(mouseX, mouseY, LinkPortMenu.fieldValue(field), LinkPortMenu.fieldCaption(field))) {
+            if (overAny(mouseX, mouseY, LogicPadMenu.fieldValue(field), LogicPadMenu.fieldCaption(field))) {
                 openEditor(field);
                 return true;
             }
         }
-        if (over(mouseX, mouseY, LinkPortMenu.NETWORK_BUTTON)) {
-            press(LinkPortMenu.BUTTON_NETWORK_PICK);
+        if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
+            press(LogicPadMenu.BUTTON_NETWORK_PICK);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -1297,12 +1297,12 @@ public class LinkPortScreen extends AbstractContainerScreen<LinkPortMenu> {
 
     /** A click on a field's minus or plus: the step by the modifiers, the bigger one for a right click. */
     private boolean clickStepper(int field, double mouseX, double mouseY, boolean right) {
-        if (over(mouseX, mouseY, LinkPortMenu.fieldPlus(field))) {
-            press(LinkPortMenu.nudgeButton(field, stepIndex(right), true));
+        if (over(mouseX, mouseY, LogicPadMenu.fieldPlus(field))) {
+            press(LogicPadMenu.nudgeButton(field, stepIndex(right), true));
             return true;
         }
-        if (over(mouseX, mouseY, LinkPortMenu.fieldMinus(field))) {
-            press(LinkPortMenu.nudgeButton(field, stepIndex(right), false));
+        if (over(mouseX, mouseY, LogicPadMenu.fieldMinus(field))) {
+            press(LogicPadMenu.nudgeButton(field, stepIndex(right), false));
             return true;
         }
         return false;

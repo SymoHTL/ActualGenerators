@@ -3,7 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -194,7 +194,7 @@ public final class ShowroomMods extends BenchStations.Station {
 
     private final ShowroomStations.Base base;
     private final ShowroomStations.Watch watch = new ShowroomStations.Watch();
-    private final List<PortFace> pads = new ArrayList<>();
+    private final List<PadFace> pads = new ArrayList<>();
     private final Object[] jobs = new Object[2];
     private @Nullable UUID network;
 
@@ -237,7 +237,7 @@ public final class ShowroomMods extends BenchStations.Station {
             throw new GameTestAssertException("the rig: the mods area is built after the base, whose network it shares");
         }
         watch.start(level.getGameTime());
-        LinkNetworkManager manager = LinkPortTests.manager(helper);
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
         for (int channel = ORE; channel <= RESULTS; channel++) {
             manager.setChannelKind(showroom, channel, TransferKind.ITEM, true);
         }
@@ -285,7 +285,7 @@ public final class ShowroomMods extends BenchStations.Station {
                 EnergyInjectorBlockEntity.class);
         injector.linkUpgrades().setStackInSlot(EnergyInjectorBlockEntity.SLOT_RANGE,
                 new ItemStack(ModItems.LINK_RANGE_UPGRADE.get(), 2));
-        if (LinkPortTests.manager(helper).joinInjector(injector, network) == null) {
+        if (LogicPadTests.manager(helper).joinInjector(injector, network) == null) {
             throw new GameTestAssertException("the rig: the mods area's injector could not join " + network);
         }
         bank(helper, BRIDGE_BANK, Direction.EAST, showroom);
@@ -396,7 +396,7 @@ public final class ShowroomMods extends BenchStations.Station {
             Item upgrade = type == UpgradeType.STACK ? ModItems.STACK_UPGRADE.get() : ModItems.SPEED_UPGRADE.get();
             crusher.upgradeInventory().insertItem(type.ordinal(), new ItemStack(upgrade, 64), false);
         }
-        PortFace onTop = ShowroomStations.pad(helper, CREATE_CRUSHER.above(), Direction.DOWN, showroom, true);
+        PadFace onTop = ShowroomStations.pad(helper, CREATE_CRUSHER.above(), Direction.DOWN, showroom, true);
         take(onTop, ORE, TransferKind.ITEM, 2 * ShowroomStations.KEEP);
         take(onTop, POWER, TransferKind.ENERGY, 0);
         // Set by its state: which way a click turns a funnel is Create's business, and the rig
@@ -459,16 +459,16 @@ public final class ShowroomMods extends BenchStations.Station {
 
         take(ShowroomStations.pad(helper, ACCEPTOR.above(), Direction.DOWN, showroom, true), POWER, TransferKind.ENERGY, 0);
         take(ShowroomStations.pad(helper, INTERFACE.above(), Direction.DOWN, showroom, true), AE_STOCK, TransferKind.ITEM, 0);
-        PortFace dustDoor = ShowroomStations.pad(helper, PROVIDER_DUST.south(), Direction.NORTH, showroom, true);
+        PadFace dustDoor = ShowroomStations.pad(helper, PROVIDER_DUST.south(), Direction.NORTH, showroom, true);
         door(dustDoor, CRUSH_JOB, TransferKind.ITEM);
         take(dustDoor, RESULTS, TransferKind.ITEM, 0);
-        PortFace alloyDoor = ShowroomStations.pad(helper, PROVIDER_ALLOY.south(), Direction.NORTH, showroom, true);
+        PadFace alloyDoor = ShowroomStations.pad(helper, PROVIDER_ALLOY.south(), Direction.NORTH, showroom, true);
         door(alloyDoor, ALLOY_JOB, TransferKind.ITEM);
         take(alloyDoor, RESULTS, TransferKind.ITEM, 0);
         door(ShowroomStations.pad(helper, PROVIDER_ALLOY.above(), Direction.DOWN, network, true), INFUSING, TransferKind.ITEM);
 
         helper.setBlock(AE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get());
-        PortFace crusherTop = ShowroomStations.pad(helper, AE_CRUSHER.above(), Direction.DOWN, showroom, true);
+        PadFace crusherTop = ShowroomStations.pad(helper, AE_CRUSHER.above(), Direction.DOWN, showroom, true);
         take(crusherTop, CRUSH_JOB, TransferKind.ITEM, 0);
         take(crusherTop, POWER, TransferKind.ENERGY, 0);
         send(ShowroomStations.pad(helper, AE_CRUSHER.below(), Direction.UP, showroom, true), RESULTS, TransferKind.ITEM);
@@ -547,7 +547,7 @@ public final class ShowroomMods extends BenchStations.Station {
         if (showroom == null || network == null) {
             throw new GameTestAssertException("the rig: the mods area is finished on networks that are gone");
         }
-        LinkNetworkManager manager = LinkPortTests.manager(helper);
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
         ServerPlayer player = CompatTests.aPlayerWhoCanBeToldThings(helper);
 
         Object flux = CompatTests.aFluxNetwork(player, "Showroom");
@@ -571,7 +571,7 @@ public final class ShowroomMods extends BenchStations.Station {
                     Items.COPPER_INGOT);
             Direction powerFace = powerFace(helper, infuser);
             for (Direction side : SIX) {
-                PortFace pad = CompatTests.padOn(helper, infuser, side);
+                PadFace pad = CompatTests.padOn(helper, infuser, side);
                 boolean infusing = side == redstoneFace;
                 join(manager, pad, infusing ? network : showroom);
                 if (infusing) {
@@ -591,7 +591,7 @@ public final class ShowroomMods extends BenchStations.Station {
         }
 
         for (Direction side : SIX) {
-            PortFace pad = CompatTests.padOn(helper, SMELTER, side);
+            PadFace pad = CompatTests.padOn(helper, SMELTER, side);
             diamond(pad);
             if (side == Direction.DOWN) {
                 join(manager, pad, showroom);
@@ -613,7 +613,7 @@ public final class ShowroomMods extends BenchStations.Station {
         if (!(frequency instanceof Number number) || number.intValue() < 0) {
             throw new GameTestAssertException("the rig: the dank opened once has no frequency: " + frequency);
         }
-        LinkPortTests.rightClick(helper, player, DOCK, false);
+        LogicPadTests.rightClick(helper, player, DOCK, false);
         if (!player.getMainHandItem().isEmpty()) {
             throw new GameTestAssertException("the rig: the dank did not go into its dock");
         }
@@ -691,7 +691,7 @@ public final class ShowroomMods extends BenchStations.Station {
         watch.see("the bank that hands power back holds some", energyHeld(helper, RETURN_BANK) > 0, now);
 
         List<String> away = new ArrayList<>();
-        for (PortFace pad : pads) {
+        for (PadFace pad : pads) {
             if (!pad.inReach()) {
                 away.add(String.format(Locale.ROOT, "the pad at %s is %.1f from the network's centre, its reach %d",
                         pad.hostPos().subtract(helper.absolutePos(BlockPos.ZERO)).toShortString(),
@@ -707,7 +707,7 @@ public final class ShowroomMods extends BenchStations.Station {
         if (network != null) {
             UUID gone = network;
             network = null;
-            LinkPortTests.manager(helper()).delete(gone, LinkPortTests.testPlayer(helper(), "showroom", 2));
+            LogicPadTests.manager(helper()).delete(gone, LogicPadTests.testPlayer(helper(), "showroom", 2));
         }
         pads.clear();
         jobs[0] = null;
@@ -718,9 +718,9 @@ public final class ShowroomMods extends BenchStations.Station {
 
     /** Flips the lever by hand, as he does first at the Create rig: the funnel starts pulling. */
     void pullTheLever() {
-        ServerPlayer player = LinkPortTests.testPlayer(helper(), "showroom");
+        ServerPlayer player = LogicPadTests.testPlayer(helper(), "showroom");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        LinkPortTests.rightClick(helper(), player, LEVER, false);
+        LogicPadTests.rightClick(helper(), player, LEVER, false);
         if (helper().getBlockState(LEVER).getValue(LeverBlock.POWERED)) {
             throw new GameTestAssertException("the rig: the lever did not flip");
         }
@@ -800,23 +800,23 @@ public final class ShowroomMods extends BenchStations.Station {
     }
 
     /** A door: the block behind pushes into the pad, and the pad hands it to the channel's receivers. */
-    private static void door(PortFace pad, int channel, TransferKind kind) {
+    private static void door(PadFace pad, int channel, TransferKind kind) {
         var link = pad.link(channel, kind);
         link.setRole(false, false);
         link.setPush(true);
     }
 
     /** Sends what a rig's last bank holds back onto the base's power, slowly, so it is seen held. */
-    private static void backHome(PortFace pad) {
+    private static void backHome(PadFace pad) {
         send(pad, POWER, TransferKind.ENERGY);
         pad.link(POWER, TransferKind.ENERGY).setDelay(SLOW);
     }
 
-    private static void diamond(PortFace pad) {
-        pad.upgradeHandler().setStackInSlot(PortFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
+    private static void diamond(PadFace pad) {
+        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
     }
 
-    private static void join(LinkNetworkManager manager, PortFace pad, UUID network) {
+    private static void join(LinkNetworkManager manager, PadFace pad, UUID network) {
         if (manager.join(pad, network) == null) {
             throw new GameTestAssertException("the rig: the pad at " + pad.hostPos() + " could not join " + network);
         }

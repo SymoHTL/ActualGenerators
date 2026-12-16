@@ -24,11 +24,11 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -835,24 +835,24 @@ public final class MachineFrameworkTests {
         FluxCouplerMenu coupler = new FluxCouplerMenu(1, player.getInventory(), 0);
         assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots);
 
-        // And so does the logic port, which is a block but not a machine. Its window has the most
+        // And so does the logic pad, which is a block but not a machine. Its window has the most
         // buttons of any of them, so it is the one most likely to grow into something.
         BlockPos pad = MACHINE.above();
-        helper.setBlock(pad, ModBlocks.LOGIC_PORT.get().defaultBlockState()
-                .setValue(LinkPortBlock.FACE_PROPERTIES.get(Direction.DOWN), true));
-        if (!(helper.getBlockEntity(pad) instanceof LinkPortBlockEntity port)) {
-            throw new IllegalStateException("no logic port at " + pad);
+        helper.setBlock(pad, ModBlocks.LOGIC_PAD.get().defaultBlockState()
+                .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.DOWN), true));
+        if (!(helper.getBlockEntity(pad) instanceof LogicPadBlockEntity padBlock)) {
+            throw new IllegalStateException("no logic pad at " + pad);
         }
-        port.addFace(Direction.DOWN);
-        LinkPortMenu portMenu = new LinkPortMenu(1, player.getInventory(), port, Direction.DOWN);
+        padBlock.addFace(Direction.DOWN);
+        LogicPadMenu padMenu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.DOWN);
         // Sixteen filter slots share one spot and only the chosen channel's is active, so the
         // check sees the window as it is drawn; and every tab, since the redstone one trades
         // Push and the spread for the sources. The tabs are opened the way the player opens them.
         for (TransferKind kind : TransferKind.all()) {
-            portMenu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + kind.ordinal());
-            assertNothingOverlaps(helper, "logic_port " + kind, LinkPortMenu.chrome(kind),
-                    portMenu.slots.stream().filter(Slot::isActive).toList(),
-                    LinkPortMenu.WIDTH + LinkPortMenu.BAY_WIDTH, LinkPortMenu.HEIGHT);
+            padMenu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+            assertNothingOverlaps(helper, "logic_pad " + kind, LogicPadMenu.chrome(kind),
+                    padMenu.slots.stream().filter(Slot::isActive).toList(),
+                    LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH, LogicPadMenu.HEIGHT);
         }
 
         // The filter item's window and the tool's picker are windows too.
@@ -1451,7 +1451,7 @@ public final class MachineFrameworkTests {
     public static void everyBlockOfOursThatHoldsAFluidGivesItBack(GameTestHelper helper) {
         BlockPos spot = new BlockPos(1, 2, 1);
         BlockPos at = helper.absolutePos(spot);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.setBlock(spot.below(), Blocks.STONE);
         List<String> wrong = new ArrayList<>();
         List<String> checked = new ArrayList<>();
@@ -1484,7 +1484,7 @@ public final class MachineFrameworkTests {
             }
             if (!dropped.isEmpty()) {
                 player.setItemInHand(InteractionHand.MAIN_HAND, dropped);
-                LinkPortTests.rightClick(helper, player, spot.below(), false);
+                LogicPadTests.rightClick(helper, player, spot.below(), false);
                 String held = describeTank(helper, spot);
                 if (!held.equals(filled + " mB of minecraft:water")) {
                     wrong.add(entry.getId() + " placed back from that item holds " + held + ", not " + filled + " mB of water");
@@ -1501,7 +1501,7 @@ public final class MachineFrameworkTests {
                         .filter(hatch -> hatch != block).findFirst().orElseThrow();
                 player.getInventory().clearContent();
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(other));
-                LinkPortTests.rightClick(helper, player, spot, true);
+                LogicPadTests.rightClick(helper, player, spot, true);
                 player.setShiftKeyDown(false);
                 if (!helper.getBlockState(spot).is(other)) {
                     wrong.add(entry.getId() + " was not swapped for " + BuiltInRegistries.BLOCK.getKey(other) + " by a crouch-click");
@@ -1573,7 +1573,7 @@ public final class MachineFrameworkTests {
     public static void everyWindowTellsItsBlockWhatAShiftClickMoved(GameTestHelper helper) {
         BlockPos spot = new BlockPos(1, 1, 1);
         BlockPos at = helper.absolutePos(spot);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(at);
         List<String> wrong = new ArrayList<>();
@@ -1586,7 +1586,7 @@ public final class MachineFrameworkTests {
             }
             helper.setBlock(spot, state);
             BlockEntity entity = helper.getBlockEntity(spot);
-            LinkPortTests.rightClick(helper, player, spot, false);
+            LogicPadTests.rightClick(helper, player, spot, false);
             if (player.containerMenu != player.inventoryMenu && entity != null) {
                 String name = entry.getId().getPath();
                 windows.add(name);
@@ -1598,13 +1598,13 @@ public final class MachineFrameworkTests {
         // A pad's window: a pad on a barrel, opened from above, the way a player opens it.
         BlockPos padAt = spot.above();
         helper.setBlock(spot, Blocks.BARREL);
-        LinkPortTests.placePad(helper, player, spot, Direction.UP);
+        LogicPadTests.placePad(helper, player, spot, Direction.UP);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        LinkPortTests.rightClick(helper, player, padAt, false);
-        helper.assertTrue(player.containerMenu instanceof LinkPortMenu,
+        LogicPadTests.rightClick(helper, player, padAt, false);
+        helper.assertTrue(player.containerMenu instanceof LogicPadMenu,
                 "a click on the pad opened its window, not " + player.containerMenu.getClass().getSimpleName());
-        windows.add("logic_port pad");
-        clicks += walkWindow(helper, player, helper.getBlockEntity(padAt), chunk, registries, "logic_port pad", wrong);
+        windows.add("logic_pad pad");
+        clicks += walkWindow(helper, player, helper.getBlockEntity(padAt), chunk, registries, "logic_pad pad", wrong);
         helper.setBlock(padAt, Blocks.AIR);
         helper.setBlock(spot, Blocks.AIR);
 

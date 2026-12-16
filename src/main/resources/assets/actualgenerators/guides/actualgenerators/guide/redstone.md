@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Redstone over the network
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 25
 ---
 

@@ -510,7 +510,7 @@ tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 // measures what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
 // is drawn in a BOX"; knowledge/windows-and-ui.md).
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screen = file('src/main/java/dev/symo/actualgenerators/client/LinkPortScreen.java')
+    def screen = file('src/main/java/dev/symo/actualgenerators/client/LogicPadScreen.java')
     inputs.file(screen)
     doLast {
         def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
@@ -518,7 +518,7 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
         def lines = screen.exists() ? screen.readLines('UTF-8') : []
         lines.eachWithIndex { line, i ->
             if (line =~ pattern) {
-                offenders << "client/LinkPortScreen.java:${i + 1}: ${line.trim()}"
+                offenders << "client/LogicPadScreen.java:${i + 1}: ${line.trim()}"
             }
         }
         if (lines.isEmpty()) {

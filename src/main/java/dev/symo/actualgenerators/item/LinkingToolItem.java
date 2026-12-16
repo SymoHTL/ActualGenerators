@@ -3,9 +3,9 @@ package dev.symo.actualgenerators.item;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortFace;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
@@ -64,16 +64,16 @@ public class LinkingToolItem extends Item {
         }
         BlockPos pos = context.getClickedPos();
         BlockEntity target = level.getBlockEntity(pos);
-        if (target instanceof LinkPortBlockEntity port) {
-            PortFace face = port.faceFor(context.getClickedFace());
+        if (target instanceof LogicPadBlockEntity padBlock) {
+            PadFace face = padBlock.faceFor(context.getClickedFace());
             if (face == null) {
                 return InteractionResult.PASS;
             }
             if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player) {
                 if (face.isLinked()) {
                     if (LinkNetworkManager.admits(player, face.networkId())) {
-                        player.openMenu(new LinkPortMenu.Opener(port, face.direction()),
-                                buffer -> LinkPortMenu.writeOpener(buffer, port, face.direction()));
+                        player.openMenu(new LogicPadMenu.Opener(padBlock, face.direction()),
+                                buffer -> LogicPadMenu.writeOpener(buffer, padBlock, face.direction()));
                     }
                 } else {
                     NetworkPickerMenu.open(player, serverLevel, pos, face.direction(), false);

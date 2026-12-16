@@ -9,9 +9,9 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -127,7 +127,7 @@ public final class LinkOverlayRenderer {
          */
         final Set<Integer> ranges = new TreeSet<>();
 
-        Seen(PortFace face, Level level) {
+        Seen(PadFace face, Level level) {
             name = face.networkName();
             colour = Chrome.networkColour(face.networkColour());
             center = face.networkCenter();
@@ -220,12 +220,12 @@ public final class LinkOverlayRenderer {
                                     VertexConsumer lines, MultiBufferSource text, Font.DisplayMode mode, Font font,
                                     Map<UUID, Seen> networks, List<Runnable> labels, List<Runnable> reachLabels,
                                     boolean showPads, boolean showLines, boolean showReach) {
-        for (LinkPortBlockEntity port : LinkPortBlockEntity.clientPorts()) {
-            if (port.getLevel() != level || !port.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
+        for (LogicPadBlockEntity padBlock : LogicPadBlockEntity.clientPads()) {
+            if (padBlock.getLevel() != level || !padBlock.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
                 continue;
             }
-            for (PortFace face : port.faces()) {
-                AABB plate = LinkPortBlock.shape(face.direction()).bounds().move(port.getBlockPos()).inflate(0.01);
+            for (PadFace face : padBlock.faces()) {
+                AABB plate = LogicPadBlock.shape(face.direction()).bounds().move(padBlock.getBlockPos()).inflate(0.01);
                 UUID id = face.networkId();
                 int colour = id == null ? UNLINKED : Chrome.networkColour(face.networkColour());
                 Vec3 at = plate.getCenter();

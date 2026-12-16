@@ -3,7 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.core.BlockPos;
@@ -28,7 +28,7 @@ import java.util.UUID;
  * A pattern pushed into a pad whole ({@code logistics/WholePush}, Symo's pick of 2026-12-13 in
  * {@code design/pads-and-ae2-patterns.md}): every part to ONE machine the receivers reach, or
  * nothing at all. AE2 is not on this server, so the push is made as AE2's hook makes it
- * ({@code compat/ae2/PadCraftingMachine} calls {@link PortFace#pushWhole}); the gesture itself,
+ * ({@code compat/ae2/PadCraftingMachine} calls {@link PadFace#pushWhole}); the gesture itself,
  * an AE2 crafting job through four Metallurgic Infusers, is {@code CompatTests.anAe2JobOfFour
  * AlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach} in the compat run.
  *
@@ -77,7 +77,7 @@ public final class PatternPushTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void blockingSendsEachPatternWholeToAMachineOfItsOwnThroughTwoNetworks(GameTestHelper helper) {
-        PortFace door = twoNetworks(helper);
+        PadFace door = twoNetworks(helper);
         for (int pattern = 0; pattern < FURNACES.size(); pattern++) {
             helper.assertTrue(push(door, BLOCKING), "pattern " + (pattern + 1) + " goes whole to a furnace not yet busy: " + furnaces(helper));
         }
@@ -96,7 +96,7 @@ public final class PatternPushTests {
     /** The same rig with blocking off: every pattern goes whole to the nearest furnace, as AE2 does with a chest. */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void withoutBlockingEveryPatternGoesWholeToTheNearestMachine(GameTestHelper helper) {
-        PortFace door = twoNetworks(helper);
+        PadFace door = twoNetworks(helper);
         for (int pattern = 0; pattern < 3; pattern++) {
             helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
         }
@@ -115,7 +115,7 @@ public final class PatternPushTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void twoPartsThatWouldShareOneSlotAreNotBothPlannedIntoIt(GameTestHelper helper) {
-        PortFace door = oneNetwork(helper);
+        PadFace door = oneNetwork(helper);
         helper.assertTrue(push(door, BLOCKING), "a pattern goes whole through one door: " + furnaces(helper));
         assertHolds(helper, FURNACES.get(0), 1, 1);
         for (BlockPos furnace : FURNACES) {
@@ -136,7 +136,7 @@ public final class PatternPushTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aPartIsNeverSplitOverMachines(GameTestHelper helper) {
-        PortFace door = oneNetwork(helper);
+        PadFace door = oneNetwork(helper);
         for (BlockPos furnace : FURNACES) {
             container(helper, furnace).setItem(INPUT, new ItemStack(Items.RAW_IRON, 63));
         }
@@ -151,8 +151,8 @@ public final class PatternPushTests {
     /** Round robin on the door's channel: without blocking, three patterns go to three furnaces in turn. */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aRoundRobinDoorGoesOnFromTheMachineAfterTheLastOneServed(GameTestHelper helper) {
-        PortFace door = oneNetwork(helper);
-        LinkPortTests.manager(helper).setChannelDistribution(door.networkId(), CHANNEL, TransferKind.ITEM, Distribution.ROUND_ROBIN);
+        PadFace door = oneNetwork(helper);
+        LogicPadTests.manager(helper).setChannelDistribution(door.networkId(), CHANNEL, TransferKind.ITEM, Distribution.ROUND_ROBIN);
         for (int pattern = 0; pattern < FURNACES.size(); pattern++) {
             helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
         }
@@ -170,57 +170,57 @@ public final class PatternPushTests {
 
     // ------------------------------------------------------------------ the rig
 
-    private static boolean push(PortFace door, WholePush.Busy busy) {
+    private static boolean push(PadFace door, WholePush.Busy busy) {
         return door.pushWhole(List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL)), List.of(), BOTH_DOORS, busy);
     }
 
     /** The barrel and the three furnaces, a pad on each furnace's top and south face; returns the top pads, then the fuel pads. */
-    private static List<List<PortFace>> theRig(GameTestHelper helper) {
+    private static List<List<PadFace>> theRig(GameTestHelper helper) {
         helper.setBlock(PUSHER, Blocks.BARREL);
-        LinkPortTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
-        LinkPortTests.pad(helper, TOP_DOOR, Direction.DOWN);
-        List<PortFace> tops = new ArrayList<>();
-        List<PortFace> fuels = new ArrayList<>();
+        LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
+        LogicPadTests.pad(helper, TOP_DOOR, Direction.DOWN);
+        List<PadFace> tops = new ArrayList<>();
+        List<PadFace> fuels = new ArrayList<>();
         for (BlockPos furnace : FURNACES) {
             helper.setBlock(furnace, Blocks.FURNACE);
-            LinkPortTests.pad(helper, furnace.above(), Direction.DOWN);
-            LinkPortTests.pad(helper, furnace.south(), Direction.NORTH);
-            tops.add(LinkPortTests.face(helper, furnace.above(), Direction.DOWN));
-            fuels.add(LinkPortTests.face(helper, furnace.south(), Direction.NORTH));
+            LogicPadTests.pad(helper, furnace.above(), Direction.DOWN);
+            LogicPadTests.pad(helper, furnace.south(), Direction.NORTH);
+            tops.add(LogicPadTests.face(helper, furnace.above(), Direction.DOWN));
+            fuels.add(LogicPadTests.face(helper, furnace.south(), Direction.NORTH));
         }
         return List.of(tops, fuels);
     }
 
     /** The south door on a network of the top pads, the top door on a network of the fuel pads: Symo's two pads a machine. */
-    private static PortFace twoNetworks(GameTestHelper helper) {
-        List<List<PortFace>> pads = theRig(helper);
-        PortFace south = LinkPortTests.face(helper, SOUTH_DOOR, Direction.NORTH);
-        PortFace top = LinkPortTests.face(helper, TOP_DOOR, Direction.DOWN);
+    private static PadFace twoNetworks(GameTestHelper helper) {
+        List<List<PadFace>> pads = theRig(helper);
+        PadFace south = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+        PadFace top = LogicPadTests.face(helper, TOP_DOOR, Direction.DOWN);
         network(helper, south, pads.get(0), FIRST_INJECTOR);
         network(helper, top, pads.get(1), SECOND_INJECTOR);
         return south;
     }
 
     /** The south door alone, on one network with both pads of every furnace. */
-    private static PortFace oneNetwork(GameTestHelper helper) {
-        List<List<PortFace>> pads = theRig(helper);
-        PortFace south = LinkPortTests.face(helper, SOUTH_DOOR, Direction.NORTH);
-        List<PortFace> all = new ArrayList<>(pads.get(0));
+    private static PadFace oneNetwork(GameTestHelper helper) {
+        List<List<PadFace>> pads = theRig(helper);
+        PadFace south = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+        List<PadFace> all = new ArrayList<>(pads.get(0));
         all.addAll(pads.get(1));
         network(helper, south, all, FIRST_INJECTOR);
         return south;
     }
 
     /** A door pushing on the channel, its receivers taking in on it, and an injector paying for it. */
-    private static void network(GameTestHelper helper, PortFace door, List<PortFace> receivers, BlockPos injector) {
-        LinkNetworkManager manager = LinkPortTests.manager(helper);
+    private static void network(GameTestHelper helper, PadFace door, List<PadFace> receivers, BlockPos injector) {
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
         UUID network = manager.join(door, null);
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             manager.join(receiver, network);
             receiver.link(CHANNEL, TransferKind.ITEM).setRole(true, false);
         }
         manager.setChannelKind(network, CHANNEL, TransferKind.ITEM, true);
-        manager.joinInjector(LinkPortTests.injectorAt(helper, injector), network);
+        manager.joinInjector(LogicPadTests.injectorAt(helper, injector), network);
         door.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
         door.link(CHANNEL, TransferKind.ITEM).setPush(true);
     }

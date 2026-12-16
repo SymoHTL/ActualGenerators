@@ -38,16 +38,16 @@ import java.util.function.IntSupplier;
  * <p>Nothing here ticks. The network a pad belongs to runs the transfers; a block whose pads are
  * on no network costs exactly nothing.
  *
- * <p>On the client every loaded port registers itself, so the overlay a held linking tool draws
+ * <p>On the client every loaded pad registers itself, so the overlay a held linking tool draws
  * can walk the pads in view without scanning chunks for them.
  */
-public class LinkPortBlockEntity extends BlockEntity {
+public class LogicPadBlockEntity extends BlockEntity {
     private static final String KEY_FACES = "Faces";
 
-    /** Client side only: every port block currently loaded, kept by load and unload rather than by search. */
-    private static final Set<LinkPortBlockEntity> CLIENT_PORTS = Collections.newSetFromMap(new WeakHashMap<>());
+    /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
+    private static final Set<LogicPadBlockEntity> CLIENT_PADS = Collections.newSetFromMap(new WeakHashMap<>());
 
-    private final Map<Direction, PortFace> faces = new EnumMap<>(Direction.class);
+    private final Map<Direction, PadFace> faces = new EnumMap<>(Direction.class);
     /**
      * The redstone the block last heard. Read when a pad goes on, when a neighbour changes and on
      * a block tick {@link #onLoad} asks for: a pad whose channel runs with a signal stood still
@@ -58,24 +58,24 @@ public class LinkPortBlockEntity extends BlockEntity {
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
     // block) read the receiver's output as its own signal and held the channel high forever after
-    // one button press. While any port block reads, no pad anywhere speaks. Pads never see pads.
+    // one button press. While any pad block reads, no pad anywhere speaks. Pads never see pads.
     private static boolean muted;
 
-    public LinkPortBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.LOGIC_PORT.get(), pos, state);
+    public LogicPadBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.LOGIC_PAD.get(), pos, state);
     }
 
-    public static Collection<LinkPortBlockEntity> clientPorts() {
-        return CLIENT_PORTS;
+    public static Collection<LogicPadBlockEntity> clientPads() {
+        return CLIENT_PADS;
     }
 
     // ------------------------------------------------------------------ faces
 
-    public @Nullable PortFace face(Direction direction) {
+    public @Nullable PadFace face(Direction direction) {
         return faces.get(direction);
     }
 
-    public List<PortFace> faces() {
+    public List<PadFace> faces() {
         return new ArrayList<>(faces.values());
     }
 
@@ -88,10 +88,10 @@ public class LinkPortBlockEntity extends BlockEntity {
     }
 
     /** Adds a pad. It does nothing on any channel until a player says otherwise. */
-    public PortFace addFace(Direction direction) {
-        PortFace face = faces.get(direction);
+    public PadFace addFace(Direction direction) {
+        PadFace face = faces.get(direction);
         if (face == null) {
-            face = new PortFace(this, direction);
+            face = new PadFace(this, direction);
             faces.put(direction, face);
             face.lookAtHost();
         }
@@ -110,7 +110,7 @@ public class LinkPortBlockEntity extends BlockEntity {
      * pad itself drops it once.
      */
     public boolean removeFace(Direction direction) {
-        PortFace face = faces.remove(direction);
+        PadFace face = faces.remove(direction);
         if (face == null) {
             return false;
         }
@@ -128,14 +128,14 @@ public class LinkPortBlockEntity extends BlockEntity {
     }
 
     /** What a block pushing into one of this block's faces talks to: the pad on that face, or nothing. */
-    public @Nullable PortPassthrough passthrough(@Nullable Direction side) {
-        PortFace face = side == null ? null : faces.get(side);
+    public @Nullable PadPassthrough passthrough(@Nullable Direction side) {
+        PadFace face = side == null ? null : faces.get(side);
         return face == null ? null : face.passthrough();
     }
 
     /** The pad a player is looking at, or any pad if the hit does not name one. */
-    public @Nullable PortFace faceFor(Direction hitSide) {
-        PortFace face = faces.get(hitSide.getOpposite());
+    public @Nullable PadFace faceFor(Direction hitSide) {
+        PadFace face = faces.get(hitSide.getOpposite());
         if (face != null) {
             return face;
         }
@@ -156,7 +156,7 @@ public class LinkPortBlockEntity extends BlockEntity {
             return;
         }
         if (level.isClientSide) {
-            CLIENT_PORTS.add(this);
+            CLIENT_PADS.add(this);
         } else if (level instanceof ServerLevel serverLevel) {
             // The network may have been renamed or recentred while this chunk was away.
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
@@ -170,7 +170,7 @@ public class LinkPortBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
-        CLIENT_PORTS.remove(this);
+        CLIENT_PADS.remove(this);
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::unloaded);
@@ -187,18 +187,18 @@ public class LinkPortBlockEntity extends BlockEntity {
         if (this.powered != powered) {
             this.powered = powered;
             // Who may run changed with it, for every pad on the block.
-            faces.values().forEach(PortFace::padChanged);
+            faces.values().forEach(PadFace::padChanged);
         }
     }
 
     /** Anything that could give a sleeping network something to do says so, for every pad. */
     public void wakeNetworks() {
-        faces.values().forEach(PortFace::wakeNetwork);
+        faces.values().forEach(PadFace::wakeNetwork);
     }
 
     /** The block behind a pad changed what it holds: only a pad reading that is worth waking for. */
     public void wakeIfSensing(BlockPos neighbour) {
-        for (PortFace face : faces.values()) {
+        for (PadFace face : faces.values()) {
             if (face.targetPos().equals(neighbour) && face.sensesContents()) {
                 face.wakeNetwork();
             }
@@ -207,7 +207,7 @@ public class LinkPortBlockEntity extends BlockEntity {
 
     /** The level the pad on a face puts into the block in front of it, strongly; nothing while muted. */
     public int signalToward(Direction face) {
-        PortFace pad = muted ? null : faces.get(face);
+        PadFace pad = muted ? null : faces.get(face);
         return pad == null ? 0 : pad.signalOut();
     }
 
@@ -217,7 +217,7 @@ public class LinkPortBlockEntity extends BlockEntity {
             return 0;
         }
         int most = 0;
-        for (PortFace pad : faces.values()) {
+        for (PadFace pad : faces.values()) {
             most = Math.max(most, pad.signalOut());
         }
         return most;
@@ -250,7 +250,7 @@ public class LinkPortBlockEntity extends BlockEntity {
      * Only the face whose block it was; a new cache is made when that face is next used.
      */
     void blockBehindChanged(BlockPos neighbour) {
-        for (PortFace face : faces.values()) {
+        for (PadFace face : faces.values()) {
             if (face.targetPos().equals(neighbour)) {
                 face.invalidateTargets();
             }
@@ -260,7 +260,7 @@ public class LinkPortBlockEntity extends BlockEntity {
     // ------------------------------------------------------------------ contents
 
     public void dropContents(Level level, BlockPos pos) {
-        for (PortFace face : faces.values()) {
+        for (PadFace face : faces.values()) {
             drop(level, pos, face.upgradeHandler());
             drop(level, pos, face.filterHandler());
         }
@@ -295,7 +295,7 @@ public class LinkPortBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ListTag list = new ListTag();
-        for (PortFace face : faces.values()) {
+        for (PadFace face : faces.values()) {
             list.add(face.save(registries));
         }
         tag.put(KEY_FACES, list);
@@ -307,8 +307,8 @@ public class LinkPortBlockEntity extends BlockEntity {
         faces.clear();
         for (Tag entry : tag.getList(KEY_FACES, Tag.TAG_COMPOUND)) {
             CompoundTag faceTag = (CompoundTag) entry;
-            Direction direction = PortFace.directionOf(faceTag);
-            PortFace face = new PortFace(this, direction);
+            Direction direction = PadFace.directionOf(faceTag);
+            PadFace face = new PadFace(this, direction);
             face.load(faceTag, registries);
             faces.put(direction, face);
         }

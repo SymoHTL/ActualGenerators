@@ -16,7 +16,7 @@ import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
@@ -118,12 +118,12 @@ public final class ModBlockEntities {
                             .build(null));
 
     /**
-     * The Logic Port is not a machine: it has no buffer, no upgrades of the machine kind and no
+     * The Logic Pad is not a machine: it has no buffer, no upgrades of the machine kind and no
      * tick, so it is registered plainly rather than through {@link #registerMachine}.
      */
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LinkPortBlockEntity>> LOGIC_PORT =
-            BLOCK_ENTITIES.register("logic_port",
-                    () -> BlockEntityType.Builder.of(LinkPortBlockEntity::new, ModBlocks.LOGIC_PORT.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LogicPadBlockEntity>> LOGIC_PAD =
+            BLOCK_ENTITIES.register("logic_pad",
+                    () -> BlockEntityType.Builder.of(LogicPadBlockEntity::new, ModBlocks.LOGIC_PAD.get()).build(null));
 
     private ModBlockEntities() {
     }
@@ -149,9 +149,9 @@ public final class ModBlockEntities {
             registerMachineCapabilities(event, type.get());
         }
         // A pad is a door for whatever the block behind it pushes: no inventory, straight onto the network.
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, LOGIC_PORT.get(), LinkPortBlockEntity::passthrough);
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LOGIC_PORT.get(), LinkPortBlockEntity::passthrough);
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, LOGIC_PORT.get(), LinkPortBlockEntity::passthrough);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthrough);
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthrough);
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthrough);
         // A hatch is a machine: its own slots or tank through its faces, or for an energy hatch a
         // proxy for its controller's buffer that is right whether the box stands or not.
         registerMachineCapabilities(event, HATCH.get());

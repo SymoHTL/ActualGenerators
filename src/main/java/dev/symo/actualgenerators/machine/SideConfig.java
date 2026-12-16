@@ -36,7 +36,7 @@ public final class SideConfig {
      * The default: nothing automatic, in either direction.
      *
      * <p>A freshly placed machine does what it is told and no more. Its faces are open, so pipes,
-     * ports and neighbours can move things through them from the first tick — but the machine
+     * pads and neighbours can move things through them from the first tick — but the machine
      * itself does not reach into a chest that happens to be beside it, and does not push its
      * results into whatever it was set down next to. Both are one click each in the side panel.
      */

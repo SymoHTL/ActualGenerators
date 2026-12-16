@@ -26,7 +26,7 @@ import java.util.List;
  * crystals at the same charge carry identical components and therefore stack — full ones together,
  * empty ones together — so a chest or an ME cell holds them by the stack rather than one per slot.
  *
- * <p>Crystals are never mandatory. Energy transport is the job of Logic Ports; this is the big
+ * <p>Crystals are never mandatory. Energy transport is the job of Logic Pads; this is the big
  * dumb battery for the cases where an item is more convenient than a network.
  */
 public class FluxCrystalItem extends Item {

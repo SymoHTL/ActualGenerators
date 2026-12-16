@@ -158,8 +158,8 @@ multiblocks largest and fitted, one blocks alone; a machine with no tier is red)
 shipped language, over swept numbers, the widest names a player can type and every tab of the
 real window, each inside its box),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
-`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
-`LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
+`LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap`,
+`LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
 past every other range, with 300 networks and 50 members),
 `FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (every id, block
 state value and config key with its type against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
@@ -226,7 +226,7 @@ the lot back, items to the floor and fluids to their hatches),
 `MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack` (every block of ours with a
 tank, filled, broken by a pickaxe, placed back and swapped by a crouch-click: the fluid travels
 on the item), the claim tests (`PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
-`LinkPortTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
+`LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
 aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas` and `...RefusesToPlaceGivesTheOldHatchBack`;
 under FTB Chunks itself `FtbChunksClaimTests`, `-Pcompat` only);
 the
@@ -235,7 +235,7 @@ with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard de
 in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
 and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
-`Chrome.text`, `centred` or `button` in `client/LinkPortScreen`: its text goes through
+`Chrome.text`, `centred` or `button` in `client/LogicPadScreen`: its text goes through
 `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
 named in some guide page's `item_ids`, every structure a page imports written by `runData`) and
 `checkSaveKeysAreFrozen` (every save key against `frozen-save-keys.txt`),
@@ -360,7 +360,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   its window through `ModNetwork.openWindow` (the id, `stillValid`, no spectator), never by reading
   `containerMenu` itself, and a window acting on a network asks the network as it is NOW
   (`NetworkPickerMenu.mayChange`) — gates `checkPayloadsFindTheirWindowThroughModNetwork`,
-  `LinkPortTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`. What a payload carries
+  `LogicPadTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`. What a payload carries
   is made into something the save can write on the way in (`FilterContents.Entry.asSentByAClient`)
   — gate `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`.
 - **Anything that changes the world for a player asks the claim AS that player**: the break event
@@ -368,7 +368,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `mayInteract`. The Photovore eats as its placer (`KEY_PLACER`, a fake player standing in for the placer), the config
   card's flood asks for every pad it reaches (`ConfigCardItem.mayTouch`), and a hatch swap is a
   break and then a place — gates `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
-  `LinkPortTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
+  `LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
   aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`, `...RefusesToPlaceGivesTheOldHatchBack`,
   and among FTB Chunks itself (`-Pcompat` only) `FtbChunksClaimTests`: a stranger's card, Photovore
   and Build change nothing in a claim, the owner's do. The test players there are exactly
@@ -456,7 +456,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
 - **GameTests required** for machine/energy/logistics logic (energy transfer, routing, machine
   ticks). They test the GESTURE, not the method (`player.gameMode.useItemOn` through
-  `LinkPortTests.rightClick`/`testPlayer`, never `ItemStack.useOn` or a block method: a block
+  `LogicPadTests.rightClick`/`testPlayer`, never `ItemStack.useOn` or a block method: a block
   whose `useWithoutItem` opens a window returns `CONSUME`, so an item that acts on a block hooks
   `onItemUseFirst`), build the rig the way a player builds it, and share ONE server (find your
   own network by id, never assert a global count (a chunk's heat pocket is one: the next test's
@@ -509,7 +509,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   deliberately. **A range over a list the world grows** (networks, members) starts at a multiple
   of `NetworkPickerMenu.LIST_ROOM` and its dispatch reads only rows under it: the picker's bases
   were a few dozen apart and the eye on row 64 deleted row 0 — gate
-  `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre`.
+  `LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre`.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
   `getGuiExtraAreas`): anything drawn outside the window's own rectangle declares itself.
 - **Every press answers**: `startBuild` says what it started, what is in the way or that there
@@ -549,14 +549,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `PadLifecycleTests.waterNeverWashesAPadOff` (water that RUNS at the pad, then a bucket into
   its block). **A pad that comes off drops itself and everything it held**, a pad per face —
   gates `breakingTheBlockAPadIsOnDropsThePadAndAllItHeld`,
-  `breakingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
-  `breakingAPortBlockDropsAPadForEveryFace`. `LinkPortBlock.updateShape` decides the state
+  `breakingOneOfTwoBlocksAPadBlockServesDropsThatPadAndKeepsTheOther`,
+  `breakingAPadBlockDropsAPadForEveryFace`. `LogicPadBlock.updateShape` decides the state
   only; what follows from it is `onRemove`'s (`knowledge/pad-breaking-and-drops.md`).
   **A host swapped for another block takes the pad off when the pad had something to move
-  there and the new block offers nothing behind that face** (`PortFace.lostItsHost`, looked
+  there and the new block offers nothing behind that face** (`PadFace.lostItsHost`, looked
   at `SETTLE_TICKS` after the swap); air and anything replaceable is nothing to stand on —
   gates `aBlockSwappedForOneWithNothingBehindItDropsThePadAndAllItHeld`,
-  `swappingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
+  `swappingOneOfTwoBlocksAPadBlockServesDropsThatPadAndKeepsTheOther`,
   `aPadDoesNotStayOnTheWaterItsBlockLeftBehind`,
   `aPadThatWasSavedAndLoadedStillComesOffASwappedBlock`, and for what must NOT come off
   `aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad`,
@@ -566,7 +566,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
   - Event-driven over polling: no per-tick area/world scans; cache lookups, invalidate on neighbor-change events.
   - Idle machines/networks sleep — gate ticking, wake on events.
-  - Logistics has NO ticking cable blocks: wireless port graph, transfers event-driven.
+  - Logistics has NO ticking cable blocks: wireless pad graph, transfers event-driven.
   - Client: baked models + animated textures preferred over BlockEntityRenderers; BER only when unavoidable; visual effects config-reducible.
   - No entity-based automation (fake players, drones) in core machines.
   - The client too: nothing walks a structure per frame. A hologram, an overlay or a storm
@@ -584,11 +584,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   new registry classes follow same pattern: static `register(IEventBus)` called from mod constructor.
 - Mappings: Mojang official + Parchment.
 - v0.1 target = vertical slice: machine framework + 2–3 early generators + Resonance Crusher +
-  basic Logic Ports (items/fluids/energy). Framework lands first — everything builds on it.
+  basic Logic Pads (items/fluids/energy). Framework lands first — everything builds on it.
 
 - Subsystem maps, one file each in `knowledge/` (what is built, how, and what shipped wrong on
   the way; kept current with the code; index `knowledge/INDEX.md`): `machine-framework`,
-  `logic-ports`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
+  `logic-pads`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
   `crude-blast-furnace`, `electric-blast-furnace`, `corium-and-geothermal-tap`,
   `generators-and-machines`, `ores`,
   `windows-and-ui`, `energy-and-balance`, `gametest-traps`, `integrations`.
@@ -654,14 +654,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`wakeOnceItHolds`) to wake it once it holds that price; never a wake on every insert —
   gate: the fill half of the same reading on every consumer row (red before it existed: one
   fill in ten) and `MachineFrameworkTests.aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor`.
-- Logistics = **Logic Ports** (`knowledge/logic-ports.md`): wireless networks of flat pads on
+- Logistics = **Logic Pads** (`knowledge/logic-pads.md`): wireless networks of flat pads on
   machine faces, linked by tool, carrying items, fluids, energy and a redstone level; no cable or
   pipe blocks, settled. Four requirements, none optional: insert and extract configure
   independently on the SAME face; nothing is configured for the player (a fresh network carries
   nothing until told); a pad is set up before it is on anything; throughput is never a tick
   interval (Amount per send, Delay between sends); "keep N in target" is a stock mode. How it is
   built, and what not to undo:
-  - A pad is a FACE (`PortFace`, up to six per block, addressed as `PortRef(GlobalPos,
+  - A pad is a FACE (`PadFace`, up to six per block, addressed as `PadRef(GlobalPos,
     Direction)`); waterlogged, never washed off.
   - Moving items and fluids costs FE, paid by the network's Energy Injectors; moving energy is
     free and runs on a network whose injectors are flat (Symo, 2026-12-15: "it shouldnt cost
@@ -669,16 +669,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     and with it the permille toll (`energyTollPermille`, defined and unread) — gates
     `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,
     `aNetworkWithAFlatInjectorStillCarriesEnergy`, and for items
-    `LinkPortTests.aNetworkWithNothingPayingForItMovesNothing`. The injector is the ONE block
+    `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector is the ONE block
     that auto-pulls energy by default.
-  - Sixteen channels, each carrying any set of kinds, every setting per kind (`PortChannel`);
-    redstone is the fourth kind, free, read on every pass, every port block muted while any one
+  - Sixteen channels, each carrying any set of kinds, every setting per kind (`PadChannel`);
+    redstone is the fourth kind, free, read on every pass, every pad block muted while any one
     reads (pads never see pads, a repeater between them does).
   - Filters are an ITEM (`FilterItem`): one list, per-entry IN / EX and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
-  - Ports never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
+  - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
     senders' clocks ARE the schedule, a pass that moved nothing backs off; never a ticker on
-    `LinkPortBlockEntity`, never a pass interval.
+    `LogicPadBlockEntity`, never a pass interval.
   - Nothing about a network is computed twice while nothing changes (`changed()`, `touch()`,
     `wake`); a neighbour change only wakes; `threeHundredPadsAndFiftyPushersStayCheap` guards it.
   - A network is a named, coloured thing its maker owns (private by default, invites, transfer,
@@ -688,7 +688,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     the clipboard; filters and upgrades come out of the player's inventory, never minted.
     Settings off a network the player may not use go on NOWHERE, network or not
     (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
-    `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
+    `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
     `aCardInTheOffHandSetsUpAPadAsItIsPlaced`. A pad
     changed by hand outside its window (an upgrade crouch-used on it) asks `admits` and publishes
     through `LinkNetworkManager.changedByHand` — gate
@@ -697,7 +697,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     fitted in its Energy Injectors and worked out in `logistics/LinkReach` alone (16 doubled
     per range upgrade, a full slot the whole dimension, the Unbound Link Card every dimension,
     one a network, the best injector counts, kept in the network's save) — gates
-    `LinkPortTests.anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
+    `LogicPadTests.anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
     `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`,
     `aNetworkTakesOnlyOneUnboundCard`,
     `PadWindowTests.rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
@@ -705,13 +705,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
-  - A port holds no inventory; four spreads (nearest-first default, round robin, random, even
+  - A pad holds no inventory; four spreads (nearest-first default, round robin, random, even
     split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
   - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,
     gate `ForeignInventoryTests` on the stand-ins of `ForeignInventories`): a simulated insert
     is believed for the one slot it was asked of and never summed over a block; a deep slot is
     asked again while the receivers take all it gives; a block's tanks are offered one by one; a
-    receiver's Amount is counted over the send (`PortChannel.intakeLeft`); what neither end will
+    receiver's Amount is counted over the send (`PadChannel.intakeLeft`); what neither end will
     hold is spilled at the sending pad, never destroyed; a SIMULATED push through a pad's door
     promises one slot's answer per block and asks a block reached twice once
     (`LinkTransfer.promise`); a receiver that took none of an item is not asked about that
@@ -725,12 +725,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     ONCE a send and keeps the count as it moves (`LinkTransfer.Stock`; 10,100 looks at a
     100-slot store in one send before) — gate `aPadThatKeepsAStockCountsItsBlockOnceASend`; a
     block update at the block behind a pad drops that face's capability caches
-    (`LinkPortBlockEntity.blockBehindChanged`): Dank Storage's dock hands out the docked dank's
+    (`LogicPadBlockEntity.blockBehindChanged`): Dank Storage's dock hands out the docked dank's
     store by a state change and never invalidates, and a pad there before the dank kept the empty
     store for good — gate `aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`.
     `knowledge/pads-and-foreign-inventories.md`, `knowledge/pack-compat-run.md`.
   - **A pattern pushed into a pad goes whole to ONE machine or is refused** (`logistics/
-    WholePush`, `PortFace.pushWhole`, reached through AE2's crafting-machine hook,
+    WholePush`, `PadFace.pushWhole`, reached through AE2's crafting-machine hook,
     `compat/ae2/PadCraftingMachine`): the pads on every face the provider pushes out of are one
     door, every part is planned into one block behind their receivers (a hatch counts as its
     controller) before anything moves, and AE2's blocking switch counts per machine. AE2's own
@@ -945,7 +945,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `tuning().maxUpgrades(type)` so surplus upgrades are refused rather than wasted. Menus show only
   accepted types; empty slots draw a faded hint sprite from the GUI sheet at (176,136)+16*ordinal.
   Never add a generic "any upgrade" slot back. The tier slot is its own thing (`MachineMenu.TierSlot`
-  at (8,34), pad `PortFace.SLOT_TIER`), hinted from (240,136).
+  at (8,34), pad `PadFace.SLOT_TIER`), hinted from (240,136).
 - Generator implementation notes (`knowledge/generators-and-machines.md`): Spawner Siphon reads
   generic `BaseSpawner` stats, never hardcoded vanilla values; Photovore eats light-source blocks
   from the `actualgenerators:photovore_food` tag family (rich / precious multipliers), never

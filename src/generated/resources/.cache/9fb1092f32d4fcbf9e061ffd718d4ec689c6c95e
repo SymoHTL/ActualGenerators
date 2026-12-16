@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-15T19:25:38.8569607	Recipes
+// 1.21.1	2026-12-16T17:04:32.6254085	Recipes
 e45c977fb899fd13059aa7d9b2722a850b3e72ff data/actualgenerators/advancement/recipes/building_blocks/aluminum_block.json
 a2eea84331185bcd3c9f3815faa2b9b4dd52e1db data/actualgenerators/advancement/recipes/building_blocks/capacitance_cage.json
 9b86a0f3e702d60e32fd3094217c0412fb8c4d87 data/actualgenerators/advancement/recipes/building_blocks/constantan_heating_coil.json
@@ -79,7 +79,7 @@ dd2aaa2c531aad5e9888c7aeb4b305ba206bdb1e data/actualgenerators/advancement/recip
 116e9271c1e92956ea41d9a4b2b79e07364bfde7 data/actualgenerators/advancement/recipes/misc/iron_tier_upgrade.json
 79456274300dc502337f1e93acce8e3d4c586b88 data/actualgenerators/advancement/recipes/misc/lead_ingot_from_block.json
 f905ba89937808bcaad34bf0301bc8c7b91fa3a5 data/actualgenerators/advancement/recipes/misc/link_range_upgrade.json
-e45c49ef1b95beb8c8bc41726dcd557bb26d5655 data/actualgenerators/advancement/recipes/misc/logic_port.json
+1366e3d6bdc284e6a45623cf0235d9d704fc3c7a data/actualgenerators/advancement/recipes/misc/logic_pad.json
 4ca93e06fff8b829c98ce73fca59d60c0b56262d data/actualgenerators/advancement/recipes/misc/machine_frame.json
 7c76184eb4a8c889c6578ea000411b4154c91725 data/actualgenerators/advancement/recipes/misc/magnet.json
 67feb7dd3b91c05e887073bc2385c8281677d395 data/actualgenerators/advancement/recipes/misc/netherite_energy_input_hatch.json
@@ -343,7 +343,7 @@ cc36621e498ada175bc5486a0d080b38770c8552 data/actualgenerators/recipe/item_outpu
 8da09416def7d18b75033d71fcbe00494632fa27 data/actualgenerators/recipe/lead_ingot_from_block.json
 f60350cd9bc5d200d087147a68434d63f66cf10d data/actualgenerators/recipe/linking_tool.json
 b197e069aba854d7b268e2d4164625a2b999db39 data/actualgenerators/recipe/link_range_upgrade.json
-185f56e168bcfa863162772537d2267239b451b5 data/actualgenerators/recipe/logic_port.json
+528a2e1b51fd17a3121cc4a0a54e281a7aafe917 data/actualgenerators/recipe/logic_pad.json
 b5d915a7878c99475210863b7fadc811b502a1aa data/actualgenerators/recipe/machine_casing.json
 c038713db0cd32efe9a1d0590e7333fe5860741d data/actualgenerators/recipe/machine_frame.json
 2a8ada5bcde7ea00ac050904f3c1d5b4519ad425 data/actualgenerators/recipe/magnet.json

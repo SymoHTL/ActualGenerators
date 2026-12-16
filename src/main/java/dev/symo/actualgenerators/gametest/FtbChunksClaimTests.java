@@ -35,11 +35,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.items;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 
 /**
  * What a claim made with FTB Chunks, the claim mod of the FTB packs, does to everything of ours
@@ -88,32 +88,32 @@ public final class FtbChunksClaimTests {
     public static void aStrangersCardSetsUpNoPadInTheOwnersClaim(GameTestHelper helper) {
         ServerPlayer owner = player(helper, "ftb_owner");
         ServerPlayer stranger = player(helper, "ftb_stranger");
-        LinkPortTests.barrel(helper, SOURCE);
-        LinkPortTests.barrel(helper, NEAR);
+        LogicPadTests.barrel(helper, SOURCE);
+        LogicPadTests.barrel(helper, NEAR);
         claimTheTest(helper, owner);
         try {
-            items(helper, SOURCE_PORT).setRole(false, true);
-            items(helper, SOURCE_PORT).setKeep(5);
+            items(helper, SOURCE_PAD).setRole(false, true);
+            items(helper, SOURCE_PAD).setKeep(5);
             Vec3 beside = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
             owner.setPos(beside);
             ItemStack card = ModItems.CONFIG_CARD.toStack();
             owner.setItemInHand(InteractionHand.MAIN_HAND, card);
-            LinkPortTests.rightClick(helper, owner, SOURCE_PORT, true);
+            LogicPadTests.rightClick(helper, owner, SOURCE_PAD, true);
             helper.assertTrue(card.has(ModDataComponents.PAD_CONFIG.get()),
                     "the rig: the owner's card copied a pad in the owner's own claim");
-            items(helper, SOURCE_PORT).setKeep(0);
+            items(helper, SOURCE_PAD).setKeep(0);
 
             stranger.setPos(beside);
             stranger.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
-            ConfigCardItem.applyPad(stranger, helper.absolutePos(SOURCE_PORT), Direction.NORTH, true);
-            helper.assertValueEqual(items(helper, SOURCE_PORT).keepAmount(), 0,
+            ConfigCardItem.applyPad(stranger, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
+            helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 0,
                     "the stranger's card set nothing on the pad it named in the owner's claim");
-            helper.assertTrue(!items(helper, NEAR_PORT).extractEnabled() && items(helper, NEAR_PORT).keepAmount() == 0,
+            helper.assertTrue(!items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 0,
                     "nor on the pad its flood reached there");
 
-            ConfigCardItem.applyPad(owner, helper.absolutePos(SOURCE_PORT), Direction.NORTH, true);
-            helper.assertValueEqual(items(helper, SOURCE_PORT).keepAmount(), 5, "the owner's own card sets up the pad it names");
-            helper.assertTrue(items(helper, NEAR_PORT).extractEnabled() && items(helper, NEAR_PORT).keepAmount() == 5,
+            ConfigCardItem.applyPad(owner, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
+            helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the owner's own card sets up the pad it names");
+            helper.assertTrue(items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 5,
                     "and the one its flood reaches");
         } finally {
             unclaimEverything(helper.getLevel().getServer());
@@ -136,7 +136,7 @@ public final class FtbChunksClaimTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     stranger.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
-                    LinkPortTests.rightClick(helper, stranger, PhotovoreTests.PHOTOVORE, false);
+                    LogicPadTests.rightClick(helper, stranger, PhotovoreTests.PHOTOVORE, false);
                     helper.assertTrue(helper.getBlockState(placed).is(ModBlocks.PHOTOVORE.get()),
                             "the rig: the stranger placed a Photovore before the land was claimed");
                     claimTheTest(helper, owner);
@@ -169,7 +169,7 @@ public final class FtbChunksClaimTests {
                 .thenExecute(() -> {
                     claimTheTest(helper, owner);
                     owner.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
-                    LinkPortTests.rightClick(helper, owner, PhotovoreTests.PHOTOVORE, false);
+                    LogicPadTests.rightClick(helper, owner, PhotovoreTests.PHOTOVORE, false);
                     helper.assertTrue(helper.getBlockState(placed).is(ModBlocks.PHOTOVORE.get()),
                             "the rig: the owner placed a Photovore in the owner's claim");
                     helper.setBlock(light, Blocks.GLOWSTONE);
@@ -262,7 +262,7 @@ public final class FtbChunksClaimTests {
      */
     private static ServerPlayer player(GameTestHelper helper, String name) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = LinkPortTests.withAConnection(helper, new ServerPlayer(level.getServer(), level,
+        ServerPlayer player = LogicPadTests.withAConnection(helper, new ServerPlayer(level.getServer(), level,
                 new GameProfile(UUID.randomUUID(), name), ClientInformation.createDefault()));
         Object teams = staticField(TEAMS, "INSTANCE");
         CompatTests.call(TEAMS, teams, "playerLoggedIn", player, player.getUUID(), name);
@@ -327,7 +327,7 @@ public final class FtbChunksClaimTests {
     /** An empty-handed click on the controller opens its window, and Build is pressed in it. */
     private static void pressBuild(GameTestHelper helper, ServerPlayer player, BlockPos controller) {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        LinkPortTests.rightClick(helper, player, controller, false);
+        LogicPadTests.rightClick(helper, player, controller, false);
         if (!(player.containerMenu instanceof MultiblockControllerMenu<?> window)) {
             throw new GameTestAssertException("the rig: a click on the controller opened no window for "
                     + player.getGameProfile().getName() + ", but " + player.containerMenu.getClass().getSimpleName());

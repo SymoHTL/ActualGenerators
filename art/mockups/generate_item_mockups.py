@@ -1467,7 +1467,7 @@ def machine_gui():
     s.save("machine")
 
 
-def logic_port():
+def logic_pad():
     """The pad itself: a thin plate with an emitter ring, so a linked face reads at a glance.
 
     Full-bleed rather than an item silhouette -- this one is a block texture, and the model
@@ -1504,7 +1504,7 @@ def logic_port():
     ]
     c.paint([row.replace(" ", "0") for row in ring], FLUX, 2, 2)
 
-    c.save("logic_port", BLOCK_DIR)
+    c.save("logic_pad", BLOCK_DIR)
 
 
 def link_range_upgrade():
@@ -1690,7 +1690,7 @@ def main():
     energy_injector_front()
     energy_injector_top()
     energy_injector_bottom()
-    logic_port()
+    logic_pad()
     link_range_upgrade()
     unbound_link_card()
 

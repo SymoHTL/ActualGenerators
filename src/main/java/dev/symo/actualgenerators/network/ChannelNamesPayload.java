@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.network;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.PortFace;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -21,7 +21,7 @@ public record ChannelNamesPayload(int containerId, List<String> names) implement
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ChannelNamesPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, ChannelNamesPayload::containerId,
-            ByteBufCodecs.stringUtf8(64).apply(ByteBufCodecs.list(PortFace.CHANNELS)), ChannelNamesPayload::names,
+            ByteBufCodecs.stringUtf8(64).apply(ByteBufCodecs.list(PadFace.CHANNELS)), ChannelNamesPayload::names,
             ChannelNamesPayload::new);
 
     @Override
@@ -32,7 +32,7 @@ public record ChannelNamesPayload(int containerId, List<String> names) implement
     /** Applied on the client, and only to the pad window the player still has open. */
     public static void handle(ChannelNamesPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player().containerMenu instanceof LinkPortMenu menu
+            if (context.player().containerMenu instanceof LogicPadMenu menu
                     && menu.containerId == payload.containerId()) {
                 menu.acceptChannelNames(payload.names());
             }

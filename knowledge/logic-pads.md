@@ -1,11 +1,11 @@
 ---
-name: logic-ports
-description: "Logic Ports end to end: pads as faces, the injector, channels and kinds, redstone, filters, keep/amount/delay, networks and owners, the overview, labels and snapshots, reach, the overlay, spreads and movers"
+name: logic-pads
+description: "Logic Pads end to end: pads as faces, the injector, channels and kinds, redstone, filters, keep/amount/delay, networks and owners, the overview, labels and snapshots, reach, the overlay, spreads and movers"
 metadata:
   type: project
 ---
 
-# Logic Ports
+# Logic Pads
 
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
 
@@ -15,15 +15,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `design/re-gating.md`), which put the network behind the Chemical Reactor, a tier 3 machine;
   he undid it in the balance review. The Config Card stays paper and redstone.
 
-- Logistics = **Logic Ports**: wireless networks (items/fluids/energy — ALL THREE from v0.1 — and
+- Logistics = **Logic Pads**: wireless networks (items/fluids/energy — ALL THREE from v0.1 — and
   a redstone level as a fourth kind),
-  flat port pads on machine faces linked via tool. Full config per port: insert/extract, filters,
+  flat pads on machine faces linked via tool. Full config per pad: insert/extract, filters,
   channels, priorities, round-robin/nearest-first, redstone modes. No cable/pipe blocks — don't
   port old pipe code. Reach is the NETWORK'S, fitted in its Energy Injector (since 2026-12-12;
   per pad before that, see "Reach" below).
   - **Wireless pads is settled** — no cable blocks, and not for a lack of considering them.
   - Four requirements, each one a gap in a mod every kitchen-sink pack already ships. They are
-    the reason Logic Ports exist at all, so none of them is optional:
+    the reason Logic Pads exist at all, so none of them is optional:
     - **Insert and extract configure independently on the SAME face** (Pipez cannot).
     - **Nothing is configured for the player.** No default channel kinds and no roles adopted from
       the face: a fresh network carries nothing until a channel is told what it carries, and a
@@ -31,7 +31,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       default channels setup"); two clicks in the pad window is the price, and it is the whole
       price — filters, priorities, keep, amount and delay stay optional.
     - **A pad is set up before it is on anything.** Every button in the pad window works on an
-      unlinked pad; what a channel carries then lives on the pad (`PortFace.localKind`), the first
+      unlinked pad; what a channel carries then lives on the pad (`PadFace.localKind`), the first
       network the pad joins takes those kinds for every channel nobody has given a job, and a pad
       that leaves keeps a copy. Only spread waits for a network. The network line reads red
       ("No network") until there is one — "configure first, join later" confused nobody once it
@@ -40,16 +40,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       has an Amount per send and a Delay between sends, rate = amount / delay, and the network
       sleeps until its next sender is due. Round-robin from v0.1 (EnderIO conduits: 5-tick fluids,
       no round-robin).
-    - **"Keep N in target" is a stock port mode** — insert until the destination holds N, then
+    - **"Keep N in target" is a stock pad mode** — insert until the destination holds N, then
       stop. That is what makes catalyst loops work (a rune used but not consumed); XNet can do it
       only as an emergent trick, and slowly. A send counts each block with Keep ONCE, for every
       item, and keeps the count as items move (`LinkTransfer.Stock`, keyed by item and
       components); it used to count the whole store again for every slot it offered, 10,100
       looks at a 100-slot store in one send (`aPadThatKeepsAStockCountsItsBlockOnceASend`,
       2026-12-12).
-  - **A pad is a FACE, not a block** (`PortFace`): one `LinkPortBlockEntity` carries up to six,
+  - **A pad is a FACE, not a block** (`PadFace`): one `LogicPadBlockEntity` carries up to six,
     each with its own network, filters, upgrades and switches, so one block in a gap serves the
-    machines on both sides. The network addresses `PortRef(GlobalPos, Direction)`, never a bare
+    machines on both sides. The network addresses `PadRef(GlobalPos, Direction)`, never a bare
     position. Waterlogged; water never washes a pad off.
   - **Moving things costs FE; moving energy is free** (Symo, 2026-12-15: "it shouldnt cost
     energy to move energy"). The Energy Injector (`EnergyInjectorBlockEntity`) is linked onto a
@@ -66,12 +66,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (gate `aSendWorthLessThanOneFeOfTollStillPaysOne`). Energy free is gated by
     `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing` and
     `aNetworkWithAFlatInjectorStillCarriesEnergy`; that a flat network still moves no items, by
-    `LinkPortTests.aNetworkWithNothingPayingForItMovesNothing`.
+    `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`.
   - **Channels are XNet's, not EnderIO's — widened, then split per kind.** A network has sixteen
     channels (dye colours); each channel carries ANY SET of items, fluids, energy and redstone
     (`ChannelSettings.kinds`, a bitmask, network-wide; Symo: "we should be able to have items,
     fluid and energy on the same channel") and a spread mode PER KIND. A pad's part is one
-    `PortChannel` per channel per kind (`PortFace.link(channel, kind)`, sixty-four per pad):
+    `PadChannel` per channel per kind (`PadFace.link(channel, kind)`, sixty-four per pad):
     send, receive, priority, keep, amount, delay, redstone mode and filter are all per kind and
     nothing is shared across kinds ("spread and redstone should also be per type"). The window is
     three levels in three bands: the palette picks a channel (a small glyph per carried kind,
@@ -81,17 +81,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     open tab is that one link: In, Out and Push, spread, redstone, the filter slot and the four
     numbers, the rate under them per tick ("3.2 items/t (64/20t)", no "=" and no per-second
     figure: Symo, "in mc everyone cares about /t"). One click (Symo's pick 3): turning In, Out or
-    Push on for a kind the channel does not carry carries it too (`LinkPortMenu.clickMenuButton`,
+    Push on for a kind the channel does not carry carries it too (`LogicPadMenu.clickMenuButton`,
     the fluid-tab block of `thePadWindowButtonsDoWhatTheySay`); turning it off leaves the carry.
     A cycling kind button and a "right click shows this kind's numbers" scheme were both built
     and sent back. Each link keeps its own send clock; a pass runs every carried kind of every
     channel. The window's text and how it is kept inside its boxes: `knowledge/windows-and-ui.md`.
   - **Pause, reset and channel names** (`design/pad-window.md` picks 2 and the bay). Pause is
-    the pad's own (`PortFace.paused`, saved, never part of a label and never on the clipboard):
+    the pad's own (`PadFace.paused`, saved, never part of a label and never on the clipboard):
     a paused pad sends, receives, takes pushes and puts out redstone on no channel
-    (`PortChannel.canRun`) and keeps every setting; the bay's pause tab flips it
+    (`PadChannel.canRun`) and keeps every setting; the bay's pause tab flips it
     (`BUTTON_PAUSE`). Reset is the bay's last tab and needs two clicks within three seconds (the
-    screen arms it, the second click sends `BUTTON_RESET`): `PortFace.blank` takes off the label
+    screen arms it, the second click sends `BUTTON_RESET`): `PadFace.blank` takes off the label
     and every setting and hands the filters and upgrades back through `PadSnapshot.giveBack`;
     nothing is published, so a blank pad sets up no other. A channel's NAME is the network's
     (`ChannelSettings.name`, at most 16, `LinkNetworkManager.setChannelName`, nothing woken):
@@ -104,7 +104,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - **Redstone is the fourth kind** (`TransferKind.REDSTONE`; machine code walks
     `TransferKind.material()` and never sees it, `SideConfig` stays 3×6). Nothing is moved: a
     channel's level is the max of what its EX pads read off their blocks, and every IN pad puts
-    that level into the block it is on (`PortFace.signalOut`, saved; `LinkPortBlock.getSignal/
+    that level into the block it is on (`PadFace.signalOut`, saved; `LogicPadBlock.getSignal/
     getDirectSignal`, lever semantics: strong into the block the pad is on, nothing anywhere
     else). It is FREE — `LinkNetworkManager.runSignals` runs before the injector check and a
     network with no injector still carries a signal — and it is read on EVERY pass, never on the
@@ -116,11 +116,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     direction)`), its comparator reading (`getAnalogOutputSignal`), or a stock count of what the
     tab's OWN filter slot lets through (both lists) against the tab's one number, "Full", which
     lives in Keep's slot (`fieldApplies`). RS reads `level.getBestNeighborSignal(hostPos())`,
-    the power reaching the PORT BLOCK from any side, not the target's signal alone: Symo's first
+    the power reaching the PAD BLOCK from any side, not the target's signal alone: Symo's first
     try was a lever beside the pad and it read nothing ("couldnt get the non comparator modes to
     work"). A receiver emits like a lever: strong into its own target (`getDirectSignal`, per
-    face) and weak all round the port block (`getSignal` → `signalAround`, the max of the faces).
-    **Every port block is muted while any one reads** (`LinkPortBlockEntity.readPower/
+    face) and weak all round the pad block (`getSignal` → `signalAround`, the max of the faces).
+    **Every pad block is muted while any one reads** (`LogicPadBlockEntity.readPower/
     whileMuted`, `muted` is STATIC): a receiving pad strongly powers its block and that block
     reports the signal straight back, so a pad lighting a lamp read "powered" and held up its
     other links; a per-block mute then let a sending pad beside the lamp another pad lit (or
@@ -133,7 +133,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - **Filters are an ITEM** (`FilterItem`, data component `FilterContents`), edited in its own
     window (`FilterMenu`) like every other mod's filter, then dropped into the pad's filter slot —
     one slot per channel and kind for items, fluids and the redstone tab's stock
-    (`PortFace.filterSlot`, forty-eight slots at one spot, only the open tab's shown; energy has
+    (`PadFace.filterSlot`, forty-eight slots at one spot, only the open tab's shown; energy has
     none). Crafting a set filter with a blank one gives two
     set ones; a set filter alone comes out blank (`FilterCopyRecipe`); a blank carries no component
     so blanks stack. Crouch-used on a chest, a tank or a machine (`FilterItem.useOn`, Symo's pick
@@ -174,7 +174,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `FilterGhostHandler` onto the Add button, a row's picture or the entry slot
     (`FilterScreen.acceptPicture`). JEI drops onto the PAD window's filter slot too
     (`PadFilterGhostHandler`, Symo's C6): only while the open slot holds a Filter, the same
-    payload with the index unused, `LinkPortMenu.addToOpenFilter` puts the entry on the end
+    payload with the index unused, `LogicPadMenu.addToOpenFilter` puts the entry on the end
     once, refused to a player the network is not shared with, and `slot.set` so the label's
     pads follow (gate `PadWindowTests.anEntryDroppedOnThePadsFilterSlotGoesOnTheFilterInIt`);
     on the fluids tab an item holding a fluid lands as the fluid. An entry is an item OR a fluid; the channel's kind decides
@@ -212,10 +212,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     just put in a string as the matching tag not only grab them of an item".
   - **Keep works both ways**: a receiving pad stops filling its block at N, a sending pad leaves N
     behind (`surplusCount`). Same number, same button; it is XNet's insert-count/extract-count.
-  - **Amount and Delay are the speed knobs; Batch is gone** (`PortChannel.amount/delay`; Symo:
+  - **Amount and Delay are the speed knobs; Batch is gone** (`PadChannel.amount/delay`; Symo:
     "batch and Amt doesnt make any sense, we should only keep amount and the new Delay value").
     Amount is what ONE send carries, sending or receiving (a receiver's Amount caps its intake,
-    counted over the whole send by `PortChannel.intakeLeft(send)`: it used to be applied per
+    counted over the whole send by `PadChannel.intakeLeft(send)`: it used to be applied per
     source slot, so eight stacks in a chest gave a 32-a-send pad 256 in one send);
     Delay is the ticks between this pad's sends. Both store 0 for "follow the tier": Amount 0 reads
     as the pad's `amountCeiling(kind)`, Delay 0 as its `delayFloor(kind)`, and nudging back to the
@@ -228,7 +228,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (10 / 8 / 5 / 2 / 1 / 1); the ceiling is rate × floor (÷20 for items), so a pad left alone
     moves exactly its tier's rate. Auto values draw MUTED. Energy has no keep, only amount and delay.
     Counts step by the kind's unit (`unitFor`: an item, a bucket, 1000 FE) up to `ceilingFor`.
-    A typed value goes through `SetPadNumberPayload` to `LinkPortMenu.setNumber`, which clamps
+    A typed value goes through `SetPadNumberPayload` to `LogicPadMenu.setNumber`, which clamps
     exactly as the arrows do (`setKeep/setAmount/setPriority/setDelay`).
   - **The four numbers are quiet text, not boxed steppers** (`fieldCaption/fieldValue/fieldUp/
     fieldDown`, a 2×2 grid under the switches: Keep, Amt / Prio, Delay): a muted caption, the
@@ -240,23 +240,23 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - Defaults that are settled: spread NEAREST_FIRST per channel per kind (it is what "send it over there"
     means), priority 0, keep 0, amount and delay at the tier's limit.
   - How it is actually built, and what not to undo:
-    - **A pad is a door for whatever the block behind it pushes** (`PortPassthrough`, the port
-      block's item, fluid and energy capabilities per face, `PortFace.pushItems/pushFluid/
+    - **A pad is a door for whatever the block behind it pushes** (`PadPassthrough`, the pad
+      block's item, fluid and energy capabilities per face, `PadFace.pushItems/pushFluid/
       pushEnergy`): a push goes out at once on every channel where the link's PU switch is on
-      (`PortChannel.pushEnabled`, its own switch beside IN and EX: EX is the timed pull, and a
+      (`PadChannel.pushEnabled`, its own switch beside IN and EX: EX is the timed pull, and a
       hopper behind a pad would be pulled from as well as pushing, Symo's point), to
       the receivers a send would reach (`LinkNetworkManager.receiversFor`), and the remainder
       goes back to the pusher in the same call. Free and unmetered (no FE, no Amount, no Delay,
       no keep-behind: the pusher's limits are the limits); filters, priority, spread, redstone
       and the receivers' keep still apply. The pattern-provider case, Symo's ask. It reports
       itself empty with no capacity and takes nothing out, and it must never grow a buffer. A
-      push that lands on another port is refused there (`PortFace.pushing`), or two ports facing
+      push that lands on another pad is refused there (`PadFace.pushing`), or two pads facing
       each other would recurse. **A simulated push takes no round-robin turn**
-      (`receiversFor(..., simulate)`, `PortChannel.peekRoundRobinCursor`): NeoForge's hopper
+      (`receiversFor(..., simulate)`, `PadChannel.peekRoundRobinCursor`): NeoForge's hopper
       simulates before it moves, and a cursor that advanced for both put every hopper item on
       the same receiver ("round robin doesn't work for PU").
     - **A pattern pushed into a pad goes whole to one machine or not at all**
-      (`logistics/WholePush`, `PortFace.pushWhole`, AE2's crafting-machine hook in
+      (`logistics/WholePush`, `PadFace.pushWhole`, AE2's crafting-machine hook in
       `compat/ae2/PadCraftingMachine`; Symo's pick of 2026-12-13, `design/pads-and-ae2-patterns.md`).
       AE2's own path asked each face alone whether it takes every ingredient, so an infuser with
       a pad for the iron and one for the redstone never got a pattern, and one pad reaching both
@@ -268,14 +268,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       and coal each alone, not both), a fluid part a tank of its own; then it moves. Blocking is
       AE2's switch read per machine (busy while a face the doors reach holds anything a pattern
       of that provider takes). Which machine first: the first pushing door's spread, Round Robin
-      and Even Split going on after `PortFace.lastServed` (never saved). A store that promised
+      and Even Split going on after `PadFace.lastServed` (never saved). A store that promised
       and took less gives the rest back to the provider, then the floor at the door. Gates
       `PatternPushTests` (every run) and, among AE2 and Mekanism, `CompatTests.
       anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
     - **Nothing about the network is computed twice while nothing changes.** A network keeps
       its loaded pads and injectors (`Network.loaded`, `loadedInjectors`), its senders per
       channel and kind (`Network.senders`) and, on every sending link, that link's sorted
-      receivers (`PortChannel.receivers`, the links registered in `Network.cachers`); round
+      receivers (`PadChannel.receivers`, the links registered in `Network.cachers`); round
       robin reads through a `Rotated` view, never a copy. All of it is dropped
       by `Network.changed()` (join, leave, chunk load via `refresh`, unload via `unloaded` from
       `setRemoved`) or `Network.touch()` (`padChanged`: a switch, number, filter, upgrade or
@@ -310,12 +310,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the other three spreads overlapped as much. A change in these rows is claimed only from
       such an A/B (a worktree at the old commit, runs interleaved), never from two sessions'
       numbers side by side.
-    - **Ports never tick; the NETWORK ticks** (`LinkNetworkManager`, one `ServerTickEvent.Post`
-      for the whole server). A network with under two loaded ports does nothing. A pass runs the
-      senders whose Delay is up (`PortChannel.dueAt/sentAt`; an attempt restarts the clock whether
+    - **Pads never tick; the NETWORK ticks** (`LinkNetworkManager`, one `ServerTickEvent.Post`
+      for the whole server). A network with under two loaded pads does nothing. A pass runs the
+      senders whose Delay is up (`PadChannel.dueAt/sentAt`; an attempt restarts the clock whether
       anything moved or not) and the network sleeps until the soonest `nextSendAt`; a pass that
       moved nothing backs off to `LINK_IDLE_INTERVAL_TICKS` until an event wakes it. Never add a
-      ticker to `LinkPortBlockEntity`, and never bring a pass interval back: the senders' clocks
+      ticker to `LogicPadBlockEntity`, and never bring a pass interval back: the senders' clocks
       ARE the schedule.
     - **A network is a named, coloured thing a player makes.** The Linking Tool (`LinkingToolItem`,
       `onItemUseFirst`) on an UNLINKED pad or injector opens `NetworkPickerMenu`: type a name and
@@ -325,7 +325,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       it `remembered`, unless the block is on it already or the holder may not use it, the screen
       frames its row white and Enter picks it while the name box still holds its suggestion (a
       typed name makes Enter create, as before); gate
-      `LinkPortTests.theToolRemembersItsLastNetworkAndOffersItFirst`. On a linked one it opens the block's own window, whose
+      `LogicPadTests.theToolRemembersItsLastNetworkAndOffersItFirst`. On a linked one it opens the block's own window, whose
       network line (pad: `NETWORK_BUTTON`; injector: `EnergyInjectorMenu.NETWORK_BUTTON`) picks
       (left) or leaves (right). The picker also has a row of sixteen dye cells that paint the
       current network (`LinkNetworkManager.setColour`, default `defaultColour(id)` from the hash);
@@ -339,7 +339,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **A network is its maker's** (`Network.owner/shared/members`, Flux Networks' model, Symo's
       ask): private by default, so only the owner and the players they invite see it in the
       picker (`summaries(player)`), put a block on it or open the window of a pad or injector on
-      it (`canAccess`; `LinkNetworkManager.admits(player, id)` is the gate in `LinkPortBlock`,
+      it (`canAccess`; `LinkNetworkManager.admits(player, id)` is the gate in `LogicPadBlock`,
       `EnergyInjectorBlock` and `LinkingToolItem` and tells the player on the action bar, the
       menus refuse every click and close through `stillValid`, the picker refuses a pick). An
       unlinked block is anyone's. Breaking is never refused, that is a claim mod's job: Symo's
@@ -347,7 +347,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       The owner alone paints it, flips Public/Private, invites, removes or hands it over
       (`isOwner`, `setShared`, `invite`, `removeMember`, `transfer`); operators (permission 2)
       count as owner everywhere, Flux's super admin, so a departed owner leaves nothing stuck.
-      Pads and injectors remember who placed them (`PortFace.placer`, `setPlacedBy`), and one
+      Pads and injectors remember who placed them (`PadFace.placer`, `setPlacedBy`), and one
       placed by someone the network no longer admits comes off it: loaded ones at once (`evict`
       after remove, transfer, claim, going private), the rest when their chunk loads
       (`refresh`); a pad nobody placed stays. An invite by name finds an online player or one
@@ -376,22 +376,22 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       block flashes the row wears a red frame and dot blinking in step (`LinkOverlayRenderer.
       isHighlighted/flashOn`) with "Flashing in the world now" in its tooltip. Symo: "should
       provide some feedback that the player clicked and the block is highlighted".
-    - **Labels: same label, same network, same settings** (`PortFace.label`, `LinkNetworkManager.
+    - **Labels: same label, same network, same settings** (`PadFace.label`, `LinkNetworkManager.
       relabel/publish/labels`, `Network.labels: Map<String, CompoundTag>` saved under `Labels`).
       Super Factory Manager's idea, Symo's ask. The label box stands where the title was
-      (`LinkPortMenu.LABEL_BOX`, the screen drops `renderLabels`' title): an `EditBox` with the
+      (`LogicPadMenu.LABEL_BOX`, the screen drops `renderLabels`' title): an `EditBox` with the
       network's labels listed under it as you type (`labelRow(i)`, prefix match over
-      `menu.labels()`; the list rides the opener: `writeOpener(buffer, port, facing)` writes it,
+      `menu.labels()`; the list rides the opener: `writeOpener(buffer, padBlock, facing)` writes it,
       the client ctor reads it). Picking or typing a label the network KNOWS asks which way
       (`LABEL_CAPTION` names it, `LABEL_PULL_BUTTON` "Take its settings" / `LABEL_PUSH_BUTTON`
       "Push mine to it" → `SetPadLabelPayload.push`); an unknown label takes this pad's settings;
       empty takes the label off. **The list is a POPOVER that owns the window while it is up**
-      (`LinkPortScreen.drawLabelList`, `popoverPanel`): its own `Chrome.panel` over the palette,
+      (`LogicPadScreen.drawLabelList`, `popoverPanel`): its own `Chrome.panel` over the palette,
       the hovered row lit in ACCENT with a SELECTED_EDGE frame, no tooltip from anything under
       it (`render` returns after drawing it), and a click anywhere but a row, an answer or the
       box closes it and reaches NOTHING underneath (`mouseClicked` returns true); Tab takes the
       first suggestion. Symo: "needs a background and good hover stuff which blocks interaction
-      with the stuff behind". Every by-hand change on a labelled pad publishes (`LinkPortMenu.afterChange`
+      with the stuff behind". Every by-hand change on a labelled pad publishes (`LogicPadMenu.afterChange`
       after switches, nudges, `setNumber`, `importText`, and the `FilterSlot`/`UpgradeSlot`
       `setChanged` overrides): the pad's `PadSnapshot` becomes the label's and every other LOADED
       pad wearing it takes it (`applyTo(peer, source, false)`); a joining or chunk-loading pad
@@ -408,38 +408,38 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       guest could swap a tier into a private network's pad. Gametest
       `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
     - **One snapshot for the label, the card and the clipboard** (`PadSnapshot`, a `CompoundTag`:
-      Label, Network, KindMasks, Channels as `PortChannel.save()`, Filters as encoded
+      Label, Network, KindMasks, Channels as `PadChannel.save()`, Filters as encoded
       `FilterContents` per slot, Upgrades as saved stacks per slot). `applyTo` resets every link
-      (`PortChannel.reset`, quiet), loads, then `sanitize`s (every number clamped as the arrows
+      (`PadChannel.reset`, quiet), loads, then `sanitize`s (every number clamped as the arrows
       clamp; off the clipboard any number is anyone's), rewrites filters and upgrades, sets the
       label, joins the network when asked, and `changed()`s once. FIRST it asks
       `mayBeUsedBy(source)`: a snapshot naming an existing network the source may not use writes
       NOTHING and returns `Applied.LOCKED` (Symo, 2026-12-12: "no you cant steal other players
       settings if you dont have access to their network"); the card's paste, the off hand and
       Import all go through it and say `PadSnapshot.LOCKED_MESSAGE`. Gates
-      `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere` and the off-hand test. The config card
+      `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere` and the off-hand test. The config card
       holds it as `ModDataComponents.PAD_CONFIG` (crouch-use on a pad copies, `onItemUseFirst`,
       admits-gated); a plain use with one on the card asks on the client (`PadApplyScreen`, vanilla
       widgets) and `ApplyPadConfigPayload` → `ConfigCardItem.applyPad` does this pad, or a BFS over
-      the six neighbours of port blocks that have a pad on the SAME FACE (Symo: "only the same
+      the six neighbours of pad blocks that have a pad on the SAME FACE (Symo: "only the same
       face direction is good"), cap 256, refused networks counted; a card in the OFF hand is
-      applied to every pad `LinkPortBlock.setPlacedBy` adds (`ConfigCardItem.applyOnPlacing`,
-      pick 6; gate `LinkPortTests.aCardInTheOffHandSetsUpAPadAsItIsPlaced`); use at nothing (`use`,
+      applied to every pad `LogicPadBlock.setPlacedBy` adds (`ConfigCardItem.applyOnPlacing`,
+      pick 6; gate `LogicPadTests.aCardInTheOffHandSetsUpAPadAsItIsPlaced`); use at nothing (`use`,
       `getPlayerPOVHitResult` MISS) blanks the card (Symo: "clearable when clicked in the air").
       Export/Import are a BAY off the window's right edge, Mekanism's way (`EXPORT_TAB`/
       `IMPORT_TAB`, `BAY_WIDTH` 24, in `chrome()`, the layout test's width is `WIDTH + BAY_WIDTH`):
       Export is `BUTTON_EXPORT` → `ClipboardPayload` → `ClientHooks.setClipboard`; Import reads
-      the client clipboard → `ImportPadConfigPayload` → `LinkPortMenu.importText` (SNBT via
+      the client clipboard → `ImportPadConfigPayload` → `LogicPadMenu.importText` (SNBT via
       `TagParser`, not JSON: a JSON round trip loses byte arrays and typed lists; text that is
       not a pad is refused whole). Gametests: `aLabelIsOneSetOfSettingsForEveryPadWearingIt`,
-      `theCardCopiesAPadAndFloodsTheSameFaceAcrossTouchingPortBlocks`,
+      `theCardCopiesAPadAndFloodsTheSameFaceAcrossTouchingPadBlocks`,
       `theClipboardTextIsThePadAndComesBackClamped`. Two test traps: the hotbar's slot 0 IS the
       main hand (an inventory `setItem(0, …)` replaced the card being tested), and the gametest
       box is barriers on every side within reach, so "clicked in the air" needs
       `BLOCK_INTERACTION_RANGE` shortened.
     - **Reach is measured from the network's CENTRE**: the mean of its pads' block centres in its
       home dimension (the one with most pads), recomputed on every join and leave
-      (`computeCenter`); every pad carries a copy (`PortFace.networkCenter`) and a pad is in reach
+      (`computeCenter`); every pad carries a copy (`PadFace.networkCenter`) and a pad is in reach
       when `LinkReach.reaches` says so. **Reach is the network's, fitted in its Energy Injector**
       (Symo, 2026-12-12: "the energy injector doesnt have to be in range the range is from all the
       pad's center, also we should make it so one can put in waay more upgrades, how many powers
@@ -461,7 +461,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `aNetworkTakesOnlyOneUnboundCard`, `rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
       `breakingAnInjectorDropsItsReachAndTheNetworkLosesIt`, and the reach line of
       `aNetworkComesBackFromItsSaveAsItWas`. A pad works out whether it is in reach ONCE and
-      keeps the answer (`PortFace.inReach`, asked by every mover for every pad on every pass)
+      keeps the answer (`PadFace.inReach`, asked by every mover for every pad on every pass)
       until something it is worked out from changes: `setNetworkInfo` (the reach and the centre
       arrive together, on a refit and on every join and leave), `setNetworkId`, `load`, and a
       config reload (`ServerConfig.generation`, since `baseRange` and `maxRangeUpgrades` are
@@ -482,16 +482,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the CLIENT config (`ClientConfig.OVERLAY_PADS/LINES/REACH/THROUGH_WALLS`, saved on flip),
       opened by crouch-using the tool (`LinkingToolItem.use` and `onItemUseFirst`, client side
       only via `ClientHooks`, vanilla widgets in `LinkOverlayOptionsScreen`). Pads and injectors register themselves client-side on
-      load (`LinkPortBlockEntity.clientPorts`, `EnergyInjectorBlockEntity.clientInjectors`);
+      load (`LogicPadBlockEntity.clientPads`, `EnergyInjectorBlockEntity.clientInjectors`);
       never scan chunks for them. **Through walls needs `RenderSystem.disableDepthTest()` by
       hand** round the batches: NeoForge fires that stage inside the section-layer pass before the
       layer clears its state, so the depth test is still on, and `RenderStateShard.NO_DEPTH_TEST`
       is a shard that does nothing in setup. A see-through render type alone drew nothing behind
       a wall, and it took a client run to see it.
-    - A port holds no inventory, tank or buffer — it reads and writes the target through that
+    - A pad holds no inventory, tank or buffer — it reads and writes the target through that
       block's own sided capability via `BlockCapabilityCache`, so a machine's face rules still
       apply and a pad never routes around them. A block update at that block drops the face's
-      caches (`LinkPortBlockEntity.blockBehindChanged`), so a block that changes what it hands
+      caches (`LogicPadBlockEntity.blockBehindChanged`), so a block that changes what it hands
       out with its state and never invalidates (Dank Storage's dock) is asked again
       (`pack-compat-run.md`, "the Dank dock").
     - **Four spreads** (`Distribution`, per channel per kind, a cycling button of four, which is
@@ -511,7 +511,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the slots of a block. A source slot is asked again while the receivers took all it gave,
       because a deep slot hands out a stack a call. What a receiver promised and then refused
       goes back into the slot it came from, then anywhere in that block, then on the floor at
-      the sending pad (`giveBack`, `PortFace.spill`); never nowhere. Fluids go tank by tank
+      the sending pad (`giveBack`, `PadFace.spill`); never nowhere. Fluids go tank by tank
       (`sendFluid`), every drain **by `FluidStack`** rather than by amount so a block with two
       fluids cannot hand back the wrong one; a block that shows no tank is still asked with a
       plain drain. Keep counts in longs (`countOf/amountOf`). A REAL push through the door uses
@@ -521,10 +521,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `asked` set in `pushItems/pushFluid/pushEnergy`) and a pad stops at the first channel
       that promised: two simulated answers about one block count the same room twice.
     - **A pad that comes off drops itself and everything it held** (`PadLifecycleTests`; the
-      story is `pad-breaking-and-drops.md`). `LinkPortBlock.updateShape` only decides the state
+      story is `pad-breaking-and-drops.md`). `LogicPadBlock.updateShape` only decides the state
       (the block without the face whose host became air, or air); the consequences are in
       `onRemove`, server-side: block gone, every face leaves its network and
-      `dropContents`; block still there, each lost face goes through `LinkPortBlockEntity.
+      `dropContents`; block still there, each lost face goes through `LogicPadBlockEntity.
       removeFace` (leaves the network, drops its filters and upgrades) and one pad is popped.
       The loot table gives a pad per face (`ModBlockLootProvider.aPadForEveryFace`). Never
       take a face out of the block entity in `updateShape`: it runs before anything drops, and
@@ -533,9 +533,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **A host swapped for another block takes the pad off when the pad had something to move
       and the new block offers nothing** (Symo: "make it drop"; eight tests in
       `PadLifecycleTests`, the story and the two conditions in `pad-breaking-and-drops.md`).
-      `PortFace` keeps the host's `Block` and a sticky `served` flag, both saved;
+      `PadFace` keeps the host's `Block` and a sticky `served` flag, both saved;
       `updateShape` schedules a block tick `SETTLE_TICKS` later for a host that is another
-      block now, and `LinkPortBlock.tick` removes each face whose `lostItsHost()` is true,
+      block now, and `LogicPadBlock.tick` removes each face whose `lostItsHost()` is true,
       through `onRemove` like any other loss. Air and anything replaceable is nothing to stand
       on at all (`nothingToStandOn`): off at once, and no pad is placed against it. Never
       decide a swap in `neighborChanged`: its old block is the lever's as often as the host's.

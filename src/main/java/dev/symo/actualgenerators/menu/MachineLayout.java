@@ -36,7 +36,7 @@ public final class MachineLayout {
             return fitsInWindow(WIDTH, HEIGHT);
         }
 
-        /** For a window that is not the standard machine size — the port's is taller. */
+        /** For a window that is not the standard machine size — the pad's is taller. */
         public boolean fitsInWindow(int windowWidth, int windowHeight) {
             return x >= 0 && y >= 0 && x + width <= windowWidth && y + height <= windowHeight;
         }
@@ -56,7 +56,7 @@ public final class MachineLayout {
      * The bay hanging off a controller window's right edge, and how wide it is.
      *
      * <p>Mekanism's side tabs: the row along the bottom is full of the preview's own controls, and
-     * a window is 176 pixels wide because the vanilla texture is. The port's export and import
+     * a window is 176 pixels wide because the vanilla texture is. The pad's export and import
      * tabs hang off its window the same way.
      */
     public static final int BAY_WIDTH = 24;

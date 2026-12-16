@@ -25,6 +25,6 @@ lives.
 - [Ores](ores.md): lead, nickel, silver, wolframite, bauxite and rock salt. Where each is and which pickaxe takes it.
 - [The Resonance Crusher](resonance-crusher.md): frequency-tuned ore processing.
 - [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Charger and the Coupler.
-- [Logic Ports](logic-ports.md): wireless items, fluids and energy. Two clicks to a working link.
+- [Logic Pads](logic-pads.md): wireless items, fluids and energy. Two clicks to a working link.
 
 <SubPages />

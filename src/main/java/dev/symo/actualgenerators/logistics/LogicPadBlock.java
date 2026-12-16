@@ -1,6 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -48,11 +48,11 @@ import java.util.Map;
  *
  * <p>A machine has six faces and a base has gaps one block wide, so one pad per block position was
  * the wrong unit — a single block between two machines now serves both. Each face is a separate
- * port with its own network, filters and switches; the block is only the thing they are screwed to.
+ * pad with its own network, filters and switches; the block is only the thing they are screwed to.
  *
  * <p>It is waterloggable, because a pad that a bucket of water washes off the wall is not hardware.
  */
-public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
+public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
     public static final Map<Direction, BooleanProperty> FACE_PROPERTIES = Map.of(
@@ -78,7 +78,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
      */
     private static final int SETTLE_TICKS = 5;
 
-    public LinkPortBlock(Properties properties) {
+    public LogicPadBlock(Properties properties) {
         super(properties);
         BlockState state = getStateDefinition().any().setValue(WATERLOGGED, false);
         for (BooleanProperty property : FACE_PROPERTIES.values()) {
@@ -89,7 +89,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
 
     @Override
     protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(LinkPortBlock::new);
+        return simpleCodec(LogicPadBlock::new);
     }
 
     @Override
@@ -100,7 +100,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
 
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new LinkPortBlockEntity(pos, state);
+        return new LogicPadBlockEntity(pos, state);
     }
 
     @Override
@@ -132,7 +132,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
     // ------------------------------------------------------------------ placement
 
     /**
-     * Placed against the face that was clicked, pointing back into it — and merged into a port
+     * Placed against the face that was clicked, pointing back into it — and merged into a pad
      * block that is already there rather than refusing to go.
      */
     @Override
@@ -148,7 +148,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
         return base.setValue(FACE_PROPERTIES.get(face), true);
     }
 
-    /** A port item aimed at a port block that has no pad on that face adds one instead of bouncing. */
+    /** A pad item aimed at a pad block that has no pad on that face adds one instead of bouncing. */
     @Override
     protected boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
         Direction face = context.getClickedFace().getOpposite();
@@ -159,22 +159,22 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
                             ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof LinkPortBlockEntity port)) {
+        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             return;
         }
         UUID placedBy = placer instanceof Player player ? player.getUUID() : null;
-        List<PortFace> added = new ArrayList<>(1);
+        List<PadFace> added = new ArrayList<>(1);
         for (Direction direction : Direction.values()) {
-            if (hasFace(state, direction) && !port.hasFace(direction)) {
-                PortFace face = port.addFace(direction);
+            if (hasFace(state, direction) && !padBlock.hasFace(direction)) {
+                PadFace face = padBlock.addFace(direction);
                 face.setPlacer(placedBy);
                 added.add(face);
             }
         }
-        port.setPowered(port.readPower(level));
+        padBlock.setPowered(padBlock.readPower(level));
         // A Config Card in the other hand sets the new pad up as it goes on (Symo's pick 6).
         if (placer instanceof ServerPlayer player) {
-            for (PortFace face : added) {
+            for (PadFace face : added) {
                 ConfigCardItem.applyOnPlacing(player, face);
             }
         }
@@ -216,8 +216,8 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
             BlockState without = state.setValue(FACE_PROPERTIES.get(direction), false);
             return anyFace(without) ? without : Blocks.AIR.defaultBlockState();
         }
-        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            PortFace face = port.face(direction);
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            PadFace face = padBlock.face(direction);
             if (face != null && face.standsOnAnother(neighbourState.getBlock())) {
                 level.scheduleTick(pos, this, SETTLE_TICKS);
             }
@@ -227,20 +227,20 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
 
     /**
      * The look at a block that became another one behind a pad, and at the redstone after a load
-     * ({@link LinkPortBlockEntity#onLoad}). A pad that lost its host comes off the way it does
+     * ({@link LogicPadBlockEntity#onLoad}). A pad that lost its host comes off the way it does
      * when the block is broken: the state goes first and {@link #onRemove} does what follows, or
      * the whole block is destroyed when no pad is left on it, which runs the loot table and
      * leaves the water it stood in. A look at a host that is still the same block changes nothing.
      */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!(level.getBlockEntity(pos) instanceof LinkPortBlockEntity port)) {
+        if (!(level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             return;
         }
-        port.setPowered(port.readPower(level));
+        padBlock.setPowered(padBlock.readPower(level));
         BlockState without = state;
         for (Direction direction : Direction.values()) {
-            PortFace face = hasFace(state, direction) ? port.face(direction) : null;
+            PadFace face = hasFace(state, direction) ? padBlock.face(direction) : null;
             if (face != null && face.lostItsHost()) {
                 without = without.setValue(FACE_PROPERTIES.get(direction), false);
             }
@@ -291,16 +291,16 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock
                 && player instanceof ServerPlayer serverPlayer) {
-            PortFace face = port.faceFor(hit.getDirection());
+            PadFace face = padBlock.faceFor(hit.getDirection());
             if (face == null) {
                 return InteractionResult.PASS;
             }
             // A linked pad is its network's: the window is for the owner and the invited.
             if (LinkNetworkManager.admits(serverPlayer, face.networkId())) {
-                serverPlayer.openMenu(new LinkPortMenu.Opener(port, face.direction()),
-                        buffer -> LinkPortMenu.writeOpener(buffer, port, face.direction()));
+                serverPlayer.openMenu(new LogicPadMenu.Opener(padBlock, face.direction()),
+                        buffer -> LogicPadMenu.writeOpener(buffer, padBlock, face.direction()));
             }
             return InteractionResult.CONSUME;
         }
@@ -308,7 +308,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
     }
 
     /**
-     * A port item aimed at a face that has no pad adds one; anything else falls through so the
+     * A pad item aimed at a face that has no pad adds one; anything else falls through so the
      * item gets its turn. The linking tool does not even need that: it runs before the block.
      */
     @Override
@@ -325,20 +325,20 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
                                    BlockPos neighbourPos,
                                    boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            port.setPowered(port.readPower(level));
-            port.blockBehindChanged(neighbourPos);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            padBlock.setPowered(padBlock.readPower(level));
+            padBlock.blockBehindChanged(neighbourPos);
             // Something next door changed, which is exactly when a sleeping network is worth
             // waking: a hopper filled a chest, a machine finished, a lever moved.
-            port.wakeNetworks();
+            padBlock.wakeNetworks();
         }
     }
 
     /** The block behind a pad changed what it holds, the way a comparator hears it: a stock sensor looks again. */
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
-        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            port.wakeIfSensing(neighbor);
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            padBlock.wakeIfSensing(neighbor);
         }
     }
 
@@ -347,7 +347,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
     /**
      * A pad receiving redstone is a lever screwed onto the block it is on: it powers that block
      * strongly, at the level of the highest channel it receives on, and everything else round the
-     * port block weakly, as a lever does. {@code side} is the way the asker looks, so the pad a
+     * pad block weakly, as a lever does. {@code side} is the way the asker looks, so the pad a
      * strong signal means is on the opposite face.
      */
     @Override
@@ -357,7 +357,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
 
     @Override
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
-        return level.getBlockEntity(pos) instanceof LinkPortBlockEntity port ? port.signalAround() : 0;
+        return level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock ? padBlock.signalAround() : 0;
     }
 
     @Override
@@ -366,7 +366,7 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
     }
 
     private static int signalOf(BlockGetter level, BlockPos pos, Direction side) {
-        return level.getBlockEntity(pos) instanceof LinkPortBlockEntity port ? port.signalToward(side.getOpposite()) : 0;
+        return level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock ? padBlock.signalToward(side.getOpposite()) : 0;
     }
 
     /**
@@ -378,15 +378,15 @@ public class LinkPortBlock extends BaseEntityBlock implements SimpleWaterloggedB
      */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             if (!state.is(newState.getBlock())) {
                 if (level instanceof ServerLevel) {
-                    port.leaveAllNetworks();
+                    padBlock.leaveAllNetworks();
                 }
-                port.dropContents(level, pos);
+                padBlock.dropContents(level, pos);
             } else {
                 for (Direction direction : Direction.values()) {
-                    if (hasFace(state, direction) && !hasFace(newState, direction) && port.removeFace(direction)) {
+                    if (hasFace(state, direction) && !hasFace(newState, direction) && padBlock.removeFace(direction)) {
                         popResource(level, pos, new ItemStack(this));
                     }
                 }

@@ -13,7 +13,7 @@ the handler, so only a PARTIAL move was lost:
   the block had the whole stack back while the player kept what they took: a dupe.
 - Shift-clicking onto a slot that already held the item grew it without a word, so the block
   could lose the added items the same way. A pad's range upgrade topped up like that never
-  reached `PortFace.changed`, so its network was not told either.
+  reached `PadFace.changed`, so its network was not told either.
 
 The same move merges into any slot that already holds the same item, and asks `mayPlace` only
 of empty slots. An output slot holding dust took dust out of the player's inventory.

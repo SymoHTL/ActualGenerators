@@ -339,7 +339,7 @@ public final class ChemicalPlantTests {
     private static void lotsFluidLeavesOnTheController(GameTestHelper helper, boolean byHand) {
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, REFINING, MIN_STOP);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, MultiblockRigs.plantSide(REFINING, MIN_STOP));
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         String how = byHand ? "broken by hand" : "broken by the world";
         ItemStack[] carried = new ItemStack[1];
         helper.startSequence()
@@ -422,7 +422,7 @@ public final class ChemicalPlantTests {
 
     private static void build(GameTestHelper helper, GameTestSequence sequence, ChemicalRecipe.Kind kind, Item own,
                               int casings, int owns) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         int stop = 2;
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, MultiblockRigs.plantSide(kind, stop));
         Block block = kind == REFINING ? ModBlocks.REFINERY.get() : ModBlocks.CHEMICAL_REACTOR.get();
@@ -468,7 +468,7 @@ public final class ChemicalPlantTests {
 
     private static void resize(GameTestHelper helper, GameTestSequence sequence, ChemicalRecipe.Kind kind, Item own,
                                int casingsDown, int ownsDown, int casingsUp, int ownsUp) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos small = CORNER.offset(1, 0, 0);
         BlockPos controller = MultiblockRigs.controllerPos(small, MultiblockRigs.plantSide(kind, 1));
         sequence.thenExecute(() -> {

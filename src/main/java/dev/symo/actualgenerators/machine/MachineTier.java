@@ -15,7 +15,7 @@ import java.util.Locale;
  * speed costs power superlinearly, so a fast machine is an expensive machine. A tier raises the
  * base stats at the same price per operation, which is what makes the ladder worth climbing at all.
  *
- * <p>The same ladder serves the machines and the Logic Port pads, because it is the same item and a
+ * <p>The same ladder serves the machines and the Logic Pads, because it is the same item and a
  * player should not have to learn two of them. On a machine it multiplies speed and batch size; on
  * a pad it is the rate: items a second, millibuckets or FE a tick, carried as one send every
  * {@link #linkDelayTicks} ticks (Symo's numbers, 2026-12-11, set against the pipes of his pack).

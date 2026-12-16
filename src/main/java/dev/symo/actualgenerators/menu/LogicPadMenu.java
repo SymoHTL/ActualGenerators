@@ -9,9 +9,9 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -51,7 +51,7 @@ import java.util.UUID;
  * <p>Three levels, each in its own band. The palette picks a channel; the band under it names it
  * for the whole network. The tabs pick a kind, and each carries a box that says whether the
  * channel carries that kind at all. The panel the open tab joins is that one link
- * ({@link PortChannel}): In, Out and Push, every redstone mode and every spread as a strip of
+ * ({@link PadChannel}): In, Out and Push, every redstone mode and every spread as a strip of
  * segments with the one in use lit, the Filter slot, the four numbers and, under them, the rate
  * those numbers make. None of it is shared with another kind, so what a click changes is exactly
  * what the open tab says. The redstone tab is the short one: no door, no spread and one number,
@@ -64,29 +64,29 @@ import java.util.UUID;
  * typed, which {@link #setNumber} clamps the way the steppers would.
  *
  * <p>A pad can be set up before it is on any network. What a channel carries then lives on the
- * pad ({@link PortFace#localKinds}); the first network it joins takes those kinds for every
+ * pad ({@link PadFace#localKinds}); the first network it joins takes those kinds for every
  * channel nobody has given a job yet, and a pad that leaves keeps a copy. Once linked, the
  * network's side (kinds, spread, who is on it) comes through the container data, because only
  * the server knows it; the pad's own side (roles, numbers, upgrades, filters, the network's name,
- * colour and centre) is read off the block entity, which the port syncs on every change.
+ * colour and centre) is read off the block entity, which the pad syncs on every change.
  *
  * <p>Every box the screen draws is listed in {@link #chrome(TransferKind)}, and every piece of
  * text it writes is a {@link PadWindowText.Line} from {@link #textLines()} or the popover's
  * builders, so the layout test sees that no two boxes share a pixel and the text test that no
  * line leaves its box.
  */
-public class LinkPortMenu extends AbstractContainerMenu {
+public class LogicPadMenu extends AbstractContainerMenu {
     public static final int DATA_CHANNEL = 0;
     /** The kind whose tab is open, as an ordinal. */
     public static final int DATA_KIND = 1;
     /** A nibble per channel, four channels per slot: one bit per kind the channel carries. */
     public static final int DATA_KINDS_BASE = 2;
     private static final int CHANNELS_PER_KIND_SLOT = 4;
-    private static final int KIND_SLOTS = PortFace.CHANNELS / CHANNELS_PER_KIND_SLOT;
+    private static final int KIND_SLOTS = PadFace.CHANNELS / CHANNELS_PER_KIND_SLOT;
     /** Two bits per kind of the chosen channel: the spread's ordinal. */
     public static final int DATA_SPREAD = DATA_KINDS_BASE + KIND_SLOTS;
-    public static final int DATA_PORTS = DATA_SPREAD + 1;
-    public static final int DATA_INJECTORS = DATA_PORTS + 1;
+    public static final int DATA_PADS = DATA_SPREAD + 1;
+    public static final int DATA_INJECTORS = DATA_PADS + 1;
     /** Whether the viewer may use the window at all: the network's owner, the invited, or anyone on a public one. */
     public static final int DATA_ACCESS = DATA_INJECTORS + 1;
     /** How many pads with this pad's label could not be given a filter or an upgrade the last time it was published. */
@@ -222,8 +222,8 @@ public class LinkPortMenu extends AbstractContainerMenu {
      * Slot indices: a Filter slot per channel and filterable kind, all in one place and one shown,
      * in the pad's own slot order so a menu index is the handler index; then the tier.
      */
-    private static final int SLOT_TIER = PortFace.FILTER_SLOTS;
-    private static final int PORT_SLOTS = SLOT_TIER + 1;
+    private static final int SLOT_TIER = PadFace.FILTER_SLOTS;
+    private static final int PAD_SLOTS = SLOT_TIER + 1;
 
     /** Where one channel's cell on the palette is. */
     public static MachineLayout.Box channelCell(int channel) {
@@ -317,7 +317,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
         boxes.add(IMPORT_TAB);
         boxes.add(PAUSE_TAB);
         boxes.add(RESET_TAB);
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             boxes.add(channelCell(channel));
         }
         boxes.add(CHANNEL_BAND);
@@ -361,7 +361,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     // ------------------------------------------------------------------ state
 
-    private final LinkPortBlockEntity port;
+    private final LogicPadBlockEntity padBlock;
     private final Direction facing;
     private final ContainerData data;
     private final ContainerLevelAccess access;
@@ -372,42 +372,42 @@ public class LinkPortMenu extends AbstractContainerMenu {
     /** The labels the pad's network knew when the window opened, for the label box's list. */
     private final List<String> labels;
     /** Client side: the network's channel names, from the opener and then {@link #acceptChannelNames}. */
-    private final String[] channelNames = new String[PortFace.CHANNELS];
+    private final String[] channelNames = new String[PadFace.CHANNELS];
     private int missingFilters;
     private int missingUpgrades;
 
     /** Server side: reads live values straight off the pad and its network. */
-    public LinkPortMenu(int containerId, Inventory playerInventory, LinkPortBlockEntity port, Direction facing) {
-        this(containerId, playerInventory, port, facing, null, labelsOf(port, facing), channelNamesOf(port, facing));
+    public LogicPadMenu(int containerId, Inventory playerInventory, LogicPadBlockEntity padBlock, Direction facing) {
+        this(containerId, playerInventory, padBlock, facing, null, labelsOf(padBlock, facing), channelNamesOf(padBlock, facing));
     }
 
     /** Client side: values arrive through the container data sync. */
-    public LinkPortMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readPort(playerInventory, extraData.readBlockPos()),
+    public LogicPadMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
+        this(containerId, playerInventory, readPad(playerInventory, extraData.readBlockPos()),
                 Direction.from3DDataValue(extraData.readByte()), new SimpleContainerData(DATA_SIZE),
                 extraData.readList(FriendlyByteBuf::readUtf), extraData.readList(FriendlyByteBuf::readUtf));
     }
 
-    private LinkPortMenu(int containerId, Inventory playerInventory, LinkPortBlockEntity port,
+    private LogicPadMenu(int containerId, Inventory playerInventory, LogicPadBlockEntity padBlock,
                          Direction facing, @Nullable ContainerData synced, List<String> labels, List<String> names) {
-        super(ModMenus.LOGIC_PORT.get(), containerId);
-        this.port = port;
+        super(ModMenus.LOGIC_PAD.get(), containerId);
+        this.padBlock = padBlock;
         this.facing = facing;
         this.labels = labels;
         acceptChannelNames(names);
-        this.data = synced != null ? synced : new PortData();
-        this.access = ContainerLevelAccess.create(port.getLevel(), port.getBlockPos());
+        this.data = synced != null ? synced : new PadData();
+        this.access = ContainerLevelAccess.create(padBlock.getLevel(), padBlock.getBlockPos());
         this.viewer = playerInventory.player;
 
         // Where the player left it, while the server has not been restarted; else the link a
         // player most likely came for: the first one this pad does anything on.
-        PortFace face = face();
+        PadFace face = face();
         if (face != null && face.lastChannel() >= 0 && face.lastKind() != null) {
             channel = face.lastChannel();
             tab = face.lastKind();
         } else if (face != null) {
             search:
-            for (int index = 0; index < PortFace.CHANNELS; index++) {
+            for (int index = 0; index < PadFace.CHANNELS; index++) {
                 for (TransferKind kind : TransferKind.all()) {
                     if (face.link(index, kind).participates()) {
                         channel = index;
@@ -418,52 +418,52 @@ public class LinkPortMenu extends AbstractContainerMenu {
             }
         }
 
-        IItemHandler filters = face != null ? face.filterHandler() : new ItemStackHandler(PortFace.FILTER_SLOTS);
-        for (int index = 0; index < PortFace.CHANNELS; index++) {
+        IItemHandler filters = face != null ? face.filterHandler() : new ItemStackHandler(PadFace.FILTER_SLOTS);
+        for (int index = 0; index < PadFace.CHANNELS; index++) {
             addSlot(new FilterSlot(filters, index, TransferKind.ITEM, FILTER_SLOT_X, FILTER_SLOT_Y));
             addSlot(new FilterSlot(filters, index, TransferKind.FLUID, FILTER_SLOT_X, FILTER_SLOT_Y));
             addSlot(new FilterSlot(filters, index, TransferKind.REDSTONE, FILTER_SLOT_X, FILTER_SLOT_Y));
         }
-        IItemHandler upgrades = face != null ? face.upgradeHandler() : new ItemStackHandler(PortFace.UPGRADE_SLOTS);
-        addSlot(new UpgradeSlot(upgrades, PortFace.SLOT_TIER, TIER_SLOT_X, UPGRADE_SLOT_Y));
+        IItemHandler upgrades = face != null ? face.upgradeHandler() : new ItemStackHandler(PadFace.UPGRADE_SLOTS);
+        addSlot(new UpgradeSlot(upgrades, PadFace.SLOT_TIER, TIER_SLOT_X, UPGRADE_SLOT_Y));
         addPlayerInventory(playerInventory);
         addDataSlots(data);
     }
 
-    /** How a port block hands one of its pads to a player. */
-    public record Opener(LinkPortBlockEntity port, Direction facing) implements MenuProvider {
+    /** How a pad block hands one of its pads to a player. */
+    public record Opener(LogicPadBlockEntity padBlock, Direction facing) implements MenuProvider {
         @Override
         public Component getDisplayName() {
-            return Component.translatable("block.actualgenerators.logic_port.face",
+            return Component.translatable("block.actualgenerators.logic_pad.face",
                     Component.translatable("gui.actualgenerators.facing." + facing.getName()));
         }
 
         @Override
         public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
-            return new LinkPortMenu(containerId, inventory, port, facing);
+            return new LogicPadMenu(containerId, inventory, padBlock, facing);
         }
     }
 
-    public static void writeOpener(FriendlyByteBuf buffer, LinkPortBlockEntity port, Direction facing) {
-        buffer.writeBlockPos(port.getBlockPos());
+    public static void writeOpener(FriendlyByteBuf buffer, LogicPadBlockEntity padBlock, Direction facing) {
+        buffer.writeBlockPos(padBlock.getBlockPos());
         buffer.writeByte(facing.get3DDataValue());
-        buffer.writeCollection(labelsOf(port, facing), FriendlyByteBuf::writeUtf);
-        buffer.writeCollection(channelNamesOf(port, facing), FriendlyByteBuf::writeUtf);
+        buffer.writeCollection(labelsOf(padBlock, facing), FriendlyByteBuf::writeUtf);
+        buffer.writeCollection(channelNamesOf(padBlock, facing), FriendlyByteBuf::writeUtf);
     }
 
     /** The network's sixteen channel names, on the server; sixteen empties off it or for an unlinked pad. */
-    private static List<String> channelNamesOf(LinkPortBlockEntity port, Direction facing) {
-        PortFace face = port.face(facing);
-        if (face == null || !(port.getLevel() instanceof ServerLevel level)) {
+    private static List<String> channelNamesOf(LogicPadBlockEntity padBlock, Direction facing) {
+        PadFace face = padBlock.face(facing);
+        if (face == null || !(padBlock.getLevel() instanceof ServerLevel level)) {
             return LinkNetworkManager.noChannelNames();
         }
         return LinkNetworkManager.get(level.getServer()).channelNames(face.networkId());
     }
 
     /** The labels the pad's network knows, on the server; nothing off it or for an unlinked pad. */
-    private static List<String> labelsOf(LinkPortBlockEntity port, Direction facing) {
-        PortFace face = port.face(facing);
-        if (face == null || !(port.getLevel() instanceof ServerLevel level)) {
+    private static List<String> labelsOf(LogicPadBlockEntity padBlock, Direction facing) {
+        PadFace face = padBlock.face(facing);
+        if (face == null || !(padBlock.getLevel() instanceof ServerLevel level)) {
             return List.of();
         }
         return LinkNetworkManager.get(level.getServer()).labels(face.networkId());
@@ -479,11 +479,11 @@ public class LinkPortMenu extends AbstractContainerMenu {
      * network. Live off the network on the server; on the client as the last payload said.
      */
     public String channelName(int channel) {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !face.isLinked()) {
             return "";
         }
-        int index = Math.floorMod(channel, PortFace.CHANNELS);
+        int index = Math.floorMod(channel, PadFace.CHANNELS);
         if (face.level() instanceof ServerLevel level) {
             return LinkNetworkManager.get(level.getServer()).channelNames(face.networkId()).get(index);
         }
@@ -492,7 +492,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** Client side: the names the server sent, the opener's or a rename's. */
     public void acceptChannelNames(List<String> names) {
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             channelNames[channel] = channel < names.size() ? ChannelSettings.cleanName(names.get(channel)) : "";
         }
     }
@@ -502,9 +502,9 @@ public class LinkPortMenu extends AbstractContainerMenu {
      * at once. Only a linked pad's player who may use the network names one.
      */
     public void setChannelName(int channel, String name) {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !face.isLinked() || !mayUse(face, viewer)
-                || channel < 0 || channel >= PortFace.CHANNELS
+                || channel < 0 || channel >= PadFace.CHANNELS
                 || !(face.level() instanceof ServerLevel level)) {
             return;
         }
@@ -513,7 +513,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
         manager.setChannelName(network, channel, name);
         List<String> names = manager.channelNames(network);
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            if (player.containerMenu instanceof LinkPortMenu menu && network.equals(menu.networkId())) {
+            if (player.containerMenu instanceof LogicPadMenu menu && network.equals(menu.networkId())) {
                 PacketDistributor.sendToPlayer(player, new ChannelNamesPayload(menu.containerId, names));
             }
         }
@@ -521,18 +521,18 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** The network of the pad this window is open on, or null. */
     public @Nullable UUID networkId() {
-        PortFace face = face();
+        PadFace face = face();
         return face == null ? null : face.networkId();
     }
 
     /** Whether the player paused this pad. */
     public boolean paused() {
-        PortFace face = face();
+        PadFace face = face();
         return face != null && face.paused();
     }
 
     public String label() {
-        PortFace face = face();
+        PadFace face = face();
         return face == null ? "" : face.label();
     }
 
@@ -550,7 +550,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
      * the network already knows the label; see {@link LinkNetworkManager#relabel}.
      */
     public void setLabel(String label, boolean push) {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !mayUse(face, viewer)) {
             return;
         }
@@ -564,7 +564,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings, or not the player's to use. */
     public void importText(String text) {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !mayUse(face, viewer)) {
             return;
         }
@@ -583,7 +583,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** A setting was changed by hand: a labelled pad's settings go out to every pad wearing the label. */
     private void afterChange() {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || viewer.level().isClientSide || face.label().isEmpty()) {
             return;
         }
@@ -595,11 +595,11 @@ public class LinkPortMenu extends AbstractContainerMenu {
         missingUpgrades = applied.missingUpgrades();
     }
 
-    private static LinkPortBlockEntity readPort(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            return port;
+    private static LogicPadBlockEntity readPad(Inventory playerInventory, BlockPos pos) {
+        if (playerInventory.player.level().getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            return padBlock;
         }
-        throw new IllegalStateException("no logic port at " + pos);
+        throw new IllegalStateException("no logic pad at " + pos);
     }
 
     private void addPlayerInventory(Inventory playerInventory) {
@@ -618,7 +618,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** The filter slot of the open tab on the open channel, or null on the energy tab, which has none. */
     public @Nullable Slot openFilterSlot() {
-        int index = PortFace.filterSlot(activeChannel(), activeKind());
+        int index = PadFace.filterSlot(activeChannel(), activeKind());
         return index < 0 ? null : slots.get(index);
     }
 
@@ -630,7 +630,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
      */
     public void addToOpenFilter(FilterContents.Entry sent) {
         FilterContents.Entry entry = sent.asSentByAClient(viewer.registryAccess());
-        PortFace face = face();
+        PadFace face = face();
         Slot slot = openFilterSlot();
         if (face == null || slot == null || entry.isEmpty() || !mayUse(face, viewer)
                 || !(slot.getItem().getItem() instanceof FilterItem)) {
@@ -651,7 +651,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
         private final TransferKind kind;
 
         FilterSlot(IItemHandler handler, int channel, TransferKind kind, int x, int y) {
-            super(handler, PortFace.filterSlot(channel, kind), x, y);
+            super(handler, PadFace.filterSlot(channel, kind), x, y);
             this.channel = channel;
             this.kind = kind;
         }
@@ -689,13 +689,13 @@ public class LinkPortMenu extends AbstractContainerMenu {
     // ------------------------------------------------------------------ readouts
 
     /** The pad this window belongs to, or null once the block has gone. */
-    public @Nullable PortFace face() {
-        return port.face(facing);
+    public @Nullable PadFace face() {
+        return padBlock.face(facing);
     }
 
     /** What this pad does with the open tab's kind on the chosen channel, or null once the block has gone. */
-    public @Nullable PortChannel link() {
-        PortFace face = face();
+    public @Nullable PadChannel link() {
+        PadFace face = face();
         return face == null ? null : face.link(activeChannel(), activeKind());
     }
 
@@ -704,7 +704,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     public int activeChannel() {
-        return Math.floorMod(data.get(DATA_CHANNEL), PortFace.CHANNELS);
+        return Math.floorMod(data.get(DATA_CHANNEL), PadFace.CHANNELS);
     }
 
     /** The kind whose tab is open. */
@@ -740,13 +740,13 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     public boolean isLinked() {
-        PortFace face = face();
+        PadFace face = face();
         return face != null && face.isLinked();
     }
 
     /** How many pads share this pad's network, this one included. */
     public int networkSize() {
-        return data.get(DATA_PORTS);
+        return data.get(DATA_PADS);
     }
 
     /** How many Energy Injectors are paying for it. */
@@ -761,7 +761,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** The number a field shows for the open link. */
     public int fieldValueOf(int field) {
-        PortChannel link = link();
+        PadChannel link = link();
         if (link == null) {
             return 0;
         }
@@ -776,7 +776,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** Whether a field is following the pad's tier rather than showing a number the player set. */
     public boolean fieldIsAuto(int field) {
-        PortChannel link = link();
+        PadChannel link = link();
         if (link == null) {
             return false;
         }
@@ -823,7 +823,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     public PadWindowText.Line sourceLine(SignalSource source) {
-        PortChannel link = link();
+        PadChannel link = link();
         boolean picked = (link == null ? SignalSource.SIGNAL : link.signalSource()) == source;
         return PadWindowText.segment(segmentText(sourceSegment(source)), source.shortLabel(), picked);
     }
@@ -842,7 +842,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     public PadWindowText.Line rateLine() {
-        PortChannel link = link();
+        PadChannel link = link();
         if (link == null) {
             return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(false, false, false,
                     false, false, false, SignalSource.SIGNAL, 1, 1));
@@ -853,7 +853,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     public PadWindowText.Line networkLine() {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !face.isLinked()) {
             return PadWindowText.network(NETWORK_TEXT, null);
         }
@@ -891,11 +891,11 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !mayUse(face, player)) {
             return false;
         }
-        if (id >= BUTTON_CHANNEL_BASE && id < BUTTON_CHANNEL_BASE + PortFace.CHANNELS) {
+        if (id >= BUTTON_CHANNEL_BASE && id < BUTTON_CHANNEL_BASE + PadFace.CHANNELS) {
             channel = id - BUTTON_CHANNEL_BASE;
             face.rememberView(channel, tab);
             return true;
@@ -933,7 +933,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
         }
         if (id == BUTTON_NETWORK_PICK) {
             if (player instanceof ServerPlayer serverPlayer && face.level() instanceof ServerLevel level) {
-                NetworkPickerMenu.open(serverPlayer, level, port.getBlockPos(), facing, true);
+                NetworkPickerMenu.open(serverPlayer, level, padBlock.getBlockPos(), facing, true);
             }
             return true;
         }
@@ -949,8 +949,8 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     /** A click on the open link or on what the channel carries; false for an id that is none of them, or refused. */
-    private boolean clickLink(PortFace face, int id) {
-        PortChannel link = face.link(channel, tab);
+    private boolean clickLink(PadFace face, int id) {
+        PadChannel link = face.link(channel, tab);
         TransferKind kind = tab;
         int chosen = channel;
         if (id >= BUTTON_CARRY_BASE && id < BUTTON_CARRY_BASE + TransferKind.all().length) {
@@ -1007,11 +1007,11 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     /** A typed number for the open link, clamped exactly as the steppers clamp. */
     public void setNumber(int field, long value) {
-        PortFace face = face();
+        PadFace face = face();
         if (face == null || !mayUse(face, viewer) || field < 0 || field >= FIELD_COUNT || !fieldApplies(field, tab)) {
             return;
         }
-        PortChannel link = face.link(channel, tab);
+        PadChannel link = face.link(channel, tab);
         switch (field) {
             case FIELD_KEEP -> link.setKeep(value);
             case FIELD_AMOUNT -> link.setAmount(value);
@@ -1022,12 +1022,12 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     /** A linked pad is its network's: every click is the owner's or the invited's. An unlinked one is anyone's. */
-    private static boolean mayUse(PortFace face, Player player) {
+    private static boolean mayUse(PadFace face, Player player) {
         return !face.isLinked() || manager(face).map(manager -> manager.canAccess(face.networkId(), player)).orElse(true);
     }
 
     /** Writes the kind where it lives: on the network once linked, on the pad before that. */
-    private void setKind(PortFace face, TransferKind kind, boolean on) {
+    private void setKind(PadFace face, TransferKind kind, boolean on) {
         int chosen = channel;
         if (face.isLinked()) {
             manager(face).ifPresent(manager -> manager.setChannelKind(face.networkId(), chosen, kind, on));
@@ -1037,19 +1037,19 @@ public class LinkPortMenu extends AbstractContainerMenu {
     }
 
     /** Whether the chosen channel carries a kind, as the server knows it. */
-    private boolean carries(PortFace face, TransferKind kind) {
+    private boolean carries(PadFace face, TransferKind kind) {
         return (kindsOf(face, channel, manager(face).orElse(null)) & ChannelSettings.bit(kind)) != 0;
     }
 
-    private boolean nudge(PortFace face, int code) {
+    private boolean nudge(PadFace face, int code) {
         int field = code / 8;
         int stepIndex = (code % 8) / 2;
         if (field >= FIELD_COUNT || stepIndex >= STEPS.length || !fieldApplies(field, tab)) {
             return false;
         }
         int step = STEPS[stepIndex] * ((code & 1) != 0 ? 1 : -1);
-        PortChannel link = face.link(channel, tab);
-        int unit = PortChannel.unitFor(tab);
+        PadChannel link = face.link(channel, tab);
+        int unit = PadChannel.unitFor(tab);
         switch (field) {
             case FIELD_KEEP -> link.nudgeKeep(step * unit);
             case FIELD_AMOUNT -> link.nudgeAmount(step * unit);
@@ -1062,13 +1062,13 @@ public class LinkPortMenu extends AbstractContainerMenu {
         return true;
     }
 
-    private static Optional<LinkNetworkManager> manager(PortFace face) {
+    private static Optional<LinkNetworkManager> manager(PadFace face) {
         return face.level() instanceof ServerLevel serverLevel
                 ? Optional.of(LinkNetworkManager.get(serverLevel.getServer()))
                 : Optional.empty();
     }
 
-    static int kindsOf(PortFace face, int channel, @Nullable LinkNetworkManager manager) {
+    static int kindsOf(PadFace face, int channel, @Nullable LinkNetworkManager manager) {
         if (face.isLinked()) {
             return manager == null ? 0 : manager.channelKinds(face.networkId(), channel);
         }
@@ -1084,15 +1084,15 @@ public class LinkPortMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
 
-        if (index < PORT_SLOTS) {
-            if (!moveItemStackTo(stack, PORT_SLOTS, slots.size(), true)) {
+        if (index < PAD_SLOTS) {
+            if (!moveItemStackTo(stack, PAD_SLOTS, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
         } else {
-            int filter = PortFace.filterSlot(activeChannel(), activeKind());
+            int filter = PadFace.filterSlot(activeChannel(), activeKind());
             boolean moved = filter >= 0 && stack.getItem() instanceof FilterItem
                     && moveItemStackTo(stack, filter, filter + 1, false);
-            if (!moved && !moveItemStackTo(stack, SLOT_TIER, PORT_SLOTS, false)) {
+            if (!moved && !moveItemStackTo(stack, SLOT_TIER, PAD_SLOTS, false)) {
                 return ItemStack.EMPTY;
             }
         }
@@ -1107,15 +1107,15 @@ public class LinkPortMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        PortFace face = face();
-        return face != null && stillValid(access, player, ModBlocks.LOGIC_PORT.get()) && mayUse(face, player);
+        PadFace face = face();
+        return face != null && stillValid(access, player, ModBlocks.LOGIC_PAD.get()) && mayUse(face, player);
     }
 
     /** The server-side view of the network and the window, mirrored to the client each tick. */
-    private class PortData implements ContainerData {
+    private class PadData implements ContainerData {
         @Override
         public int get(int index) {
-            PortFace face = face();
+            PadFace face = face();
             LinkNetworkManager manager = face != null && face.level() instanceof ServerLevel serverLevel
                     ? LinkNetworkManager.get(serverLevel.getServer())
                     : null;
@@ -1124,7 +1124,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
                 case DATA_CHANNEL -> channel;
                 case DATA_KIND -> tab.ordinal();
                 case DATA_SPREAD -> manager == null ? 0 : packedSpread(manager, network, channel);
-                case DATA_PORTS -> manager == null ? 0 : manager.portCount(network);
+                case DATA_PADS -> manager == null ? 0 : manager.padCount(network);
                 case DATA_INJECTORS -> manager == null ? 0 : manager.injectorCount(network);
                 case DATA_ACCESS -> manager == null || network == null || manager.canAccess(network, viewer) ? 1 : 0;
                 case DATA_MISSING_FILTERS -> missingFilters;
@@ -1138,7 +1138,7 @@ public class LinkPortMenu extends AbstractContainerMenu {
             };
         }
 
-        private static int packedKinds(PortFace face, @Nullable LinkNetworkManager manager, int first) {
+        private static int packedKinds(PadFace face, @Nullable LinkNetworkManager manager, int first) {
             int packed = 0;
             for (int offset = 0; offset < CHANNELS_PER_KIND_SLOT; offset++) {
                 packed |= kindsOf(face, first + offset, manager) << (offset * 4);

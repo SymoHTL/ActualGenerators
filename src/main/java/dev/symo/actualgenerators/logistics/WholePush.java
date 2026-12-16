@@ -71,7 +71,7 @@ public final class WholePush {
     }
 
     /** One way a part can go: a door, what it pushes on, and one receiver of that channel. */
-    private record Route(PortFace door, PortFace receiver, PortChannel sending, PortChannel receiving, TransferKind kind) {
+    private record Route(PadFace door, PadFace receiver, PadChannel sending, PadChannel receiving, TransferKind kind) {
     }
 
     /** A block behind receiving pads, with every route that reaches it, in the order they were found. */
@@ -115,28 +115,28 @@ public final class WholePush {
      *
      * @return whether every part went, all into one machine
      */
-    static boolean push(LinkNetworkManager manager, List<PortFace> doors, List<ItemStack> items, List<FluidStack> fluids,
+    static boolean push(LinkNetworkManager manager, List<PadFace> doors, List<ItemStack> items, List<FluidStack> fluids,
                         @Nullable Busy busy) {
         Map<GlobalPos, Machine> found = new LinkedHashMap<>();
         Distribution spread = null;
-        for (PortFace door : doors) {
-            for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (PadFace door : doors) {
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 for (TransferKind kind : new TransferKind[] {TransferKind.ITEM, TransferKind.FLUID}) {
                     if (kind == TransferKind.ITEM ? items.isEmpty() : fluids.isEmpty()) {
                         continue;
                     }
-                    PortChannel sending = door.link(channel, kind);
+                    PadChannel sending = door.link(channel, kind);
                     if (!door.pushesOn(sending)) {
                         continue;
                     }
-                    List<PortFace> receivers = manager.receiversFor(door, channel, kind, true);
+                    List<PadFace> receivers = manager.receiversFor(door, channel, kind, true);
                     if (receivers.isEmpty()) {
                         continue;
                     }
                     if (spread == null) {
                         spread = manager.channelDistribution(door.networkId(), channel, kind);
                     }
-                    for (PortFace receiver : receivers) {
+                    for (PadFace receiver : receivers) {
                         GlobalPos at = machineOf(receiver);
                         if (at != null) {
                             found.computeIfAbsent(at, Machine::new).routes
@@ -160,7 +160,7 @@ public final class WholePush {
             Plan plan = Plan.of(machine, items, fluids);
             if (plan != null) {
                 plan.carryOut();
-                for (PortFace door : doors) {
+                for (PadFace door : doors) {
                     door.lastServed = machine.at;
                 }
                 return true;
@@ -170,7 +170,7 @@ public final class WholePush {
     }
 
     /** The machine a spread starts at: the first as sorted, after the last one served, or anywhere. */
-    private static int startAt(PortFace door, @Nullable Distribution spread, List<Machine> machines) {
+    private static int startAt(PadFace door, @Nullable Distribution spread, List<Machine> machines) {
         if (spread == null || !spread.rotates() || machines.size() < 2) {
             return 0;
         }
@@ -187,7 +187,7 @@ public final class WholePush {
     }
 
     /** The block a receiver's pad serves, or the controller of the structure when it is a hatch of ours. */
-    private static @Nullable GlobalPos machineOf(PortFace receiver) {
+    private static @Nullable GlobalPos machineOf(PadFace receiver) {
         Level level = receiver.level();
         BlockPos at = receiver.targetPos();
         if (level == null || !level.isLoaded(at)) {
@@ -443,7 +443,7 @@ public final class WholePush {
     // ------------------------------------------------------------------ what will not go
 
     /** Items a store promised and then refused: into the pusher, and onto the floor at the door after that. */
-    private static void giveBack(PortFace door, ItemStack left) {
+    private static void giveBack(PadFace door, ItemStack left) {
         IItemHandler pusher = door.targetItems();
         if (pusher != null) {
             left = ItemHandlerHelper.insertItem(pusher, left, false);
@@ -454,7 +454,7 @@ public final class WholePush {
     }
 
     /** A fluid a store promised and then refused: into the pusher, or said in the log, since a fluid has no floor. */
-    private static void giveBack(PortFace door, FluidStack left) {
+    private static void giveBack(PadFace door, FluidStack left) {
         IFluidHandler pusher = door.targetFluids();
         int back = pusher == null ? 0 : pusher.fill(left.copy(), IFluidHandler.FluidAction.EXECUTE);
         if (back < left.getAmount()) {

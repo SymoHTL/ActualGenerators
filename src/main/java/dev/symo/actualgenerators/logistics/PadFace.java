@@ -42,13 +42,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * One pad: everything a single face of a Logic Port block is and knows.
+ * One pad: everything a single face of a Logic Pad block is and knows.
  *
- * <p>A port block holds up to six of these, one per direction, each on its own network with its
+ * <p>A pad block holds up to six of these, one per direction, each on its own network with its
  * own channels, filters, upgrades and redstone. A machine has six faces and a base has gaps one
  * block wide, so a pad that ate a whole block space to serve one neighbour was the wrong unit.
  *
- * <p>What the pad does is said per channel and per kind ({@link PortChannel}): sixteen channels,
+ * <p>What the pad does is said per channel and per kind ({@link PadChannel}): sixteen channels,
  * each carrying any set of items, fluids and energy for the whole network, and for each kind on
  * each of them the pad either sends, receives, or stays out of it, with its own numbers, filter
  * and redstone. A fresh pad does nothing on any of them until told to.
@@ -61,7 +61,7 @@ import java.util.UUID;
  * that block's own sided capability, so a machine's face rules still apply and a pad never gets to
  * go round them.
  */
-public class PortFace {
+public class PadFace {
     /** Sixteen channels because there are sixteen dyes, and a colour is quicker to read than a number. */
     public static final int CHANNELS = 16;
 
@@ -101,7 +101,7 @@ public class PortFace {
     private static final String KEY_SERVED = "Served";
     private static final String KEY_PAUSED = "Paused";
 
-    private final LinkPortBlockEntity host;
+    private final LogicPadBlockEntity host;
     private final Direction direction;
 
     private @Nullable UUID networkId;
@@ -130,7 +130,7 @@ public class PortFace {
     private final int[] localKinds = new int[CHANNELS];
 
     /** By channel, then by kind ordinal. */
-    private final PortChannel[][] links = new PortChannel[CHANNELS][TransferKind.all().length];
+    private final PadChannel[][] links = new PadChannel[CHANNELS][TransferKind.all().length];
 
     /** The redstone level this pad puts into the block behind it: the highest channel it receives on. */
     private int signalOut;
@@ -146,7 +146,7 @@ public class PortFace {
     private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADE_SLOTS) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return PortFace.this.isUpgradeValid(slot, stack);
+            return PadFace.this.isUpgradeValid(slot, stack);
         }
 
         @Override
@@ -219,23 +219,23 @@ public class PortFace {
     private boolean served;
 
     /** What a block pushing into this pad talks to; made when first asked for. */
-    private @Nullable PortPassthrough passthrough;
-    /** A push that lands on another port and would come straight back stops here instead. */
+    private @Nullable PadPassthrough passthrough;
+    /** A push that lands on another pad and would come straight back stops here instead. */
     private static int pushing;
     /** The machine the last whole pattern through this pad went to, where a turning spread goes on from; never saved. */
     @Nullable GlobalPos lastServed;
 
-    public PortFace(LinkPortBlockEntity host, Direction direction) {
+    public PadFace(LogicPadBlockEntity host, Direction direction) {
         this.host = host;
         this.direction = direction;
         for (int index = 0; index < CHANNELS; index++) {
             for (TransferKind kind : TransferKind.all()) {
-                links[index][kind.ordinal()] = new PortChannel(this, index, kind);
+                links[index][kind.ordinal()] = new PadChannel(this, index, kind);
             }
         }
     }
 
-    public LinkPortBlockEntity host() {
+    public LogicPadBlockEntity host() {
         return host;
     }
 
@@ -251,21 +251,21 @@ public class PortFace {
         return host.getBlockPos();
     }
 
-    public PortRef ref() {
-        return new PortRef(host.globalPos(), direction);
+    public PadRef ref() {
+        return new PadRef(host.globalPos(), direction);
     }
 
     // ------------------------------------------------------------------ channels
 
     /** What this pad does with one kind on one channel. */
-    public PortChannel link(int channel, TransferKind kind) {
+    public PadChannel link(int channel, TransferKind kind) {
         return links[Math.floorMod(channel, CHANNELS)][kind.ordinal()];
     }
 
     /** Whether this pad sends or receives anything on any channel at all. */
     public boolean participatesAnywhere() {
-        for (PortChannel[] perKind : links) {
-            for (PortChannel link : perKind) {
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
                 if (link.participates()) {
                     return true;
                 }
@@ -389,7 +389,7 @@ public class PortFace {
             return false;
         }
         BlockState now = serverLevel.getBlockState(targetPos());
-        if (LinkPortBlock.nothingToStandOn(now)) {
+        if (LogicPadBlock.nothingToStandOn(now)) {
             return true;
         }
         if (now.getBlock() == hostBlock) {
@@ -413,10 +413,10 @@ public class PortFace {
 
     // ------------------------------------------------------------------ pushed into the pad
 
-    /** What a block pushing into this pad's face talks to; see {@link PortPassthrough}. */
-    public PortPassthrough passthrough() {
+    /** What a block pushing into this pad's face talks to; see {@link PadPassthrough}. */
+    public PadPassthrough passthrough() {
         if (passthrough == null) {
-            passthrough = new PortPassthrough(this);
+            passthrough = new PadPassthrough(this);
         }
         return passthrough;
     }
@@ -433,7 +433,7 @@ public class PortFace {
      * behind the pad would be pulled from as well as pushing. What a push skips is the clock, the
      * Amount, the keep-behind and the fee.
      */
-    boolean pushesOn(PortChannel link) {
+    boolean pushesOn(PadChannel link) {
         return link.pushEnabled() && link.canRun();
     }
 
@@ -451,11 +451,11 @@ public class PortFace {
         pushing++;
         try {
             for (int channel = 0; channel < CHANNELS && !remaining.isEmpty(); channel++) {
-                PortChannel link = link(channel, TransferKind.ITEM);
+                PadChannel link = link(channel, TransferKind.ITEM);
                 if (!pushesOn(link)) {
                     continue;
                 }
-                List<PortFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
                 if (!receivers.isEmpty()) {
                     remaining = LinkTransfer.pushItems(link,
                             manager.channelDistribution(networkId, channel, TransferKind.ITEM), remaining,
@@ -495,8 +495,8 @@ public class PortFace {
     }
 
     /** This pad, and every linked pad in reach on another of the pusher's faces that push. */
-    private List<PortFace> doorsBeside(Set<Direction> pusherSides) {
-        List<PortFace> doors = new ArrayList<>(List.of(this));
+    private List<PadFace> doorsBeside(Set<Direction> pusherSides) {
+        List<PadFace> doors = new ArrayList<>(List.of(this));
         Level level = level();
         BlockPos pusher = targetPos();
         for (Direction side : Direction.values()) {
@@ -504,8 +504,8 @@ public class PortFace {
             if (level == null || side == direction.getOpposite() || !pusherSides.contains(side) || !level.isLoaded(at)) {
                 continue;
             }
-            if (level.getBlockEntity(at) instanceof LinkPortBlockEntity port) {
-                PortFace door = port.face(side.getOpposite());
+            if (level.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock) {
+                PadFace door = padBlock.face(side.getOpposite());
                 if (door != null && door.isLinked() && door.inReach()) {
                     doors.add(door);
                 }
@@ -524,11 +524,11 @@ public class PortFace {
         pushing++;
         try {
             for (int channel = 0; channel < CHANNELS && carried < fluid.getAmount(); channel++) {
-                PortChannel link = link(channel, TransferKind.FLUID);
+                PadChannel link = link(channel, TransferKind.FLUID);
                 if (!pushesOn(link)) {
                     continue;
                 }
-                List<PortFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
                 if (!receivers.isEmpty()) {
                     carried += LinkTransfer.pushFluid(link,
                             manager.channelDistribution(networkId, channel, TransferKind.FLUID),
@@ -554,11 +554,11 @@ public class PortFace {
         pushing++;
         try {
             for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
-                PortChannel link = link(channel, TransferKind.ENERGY);
+                PadChannel link = link(channel, TransferKind.ENERGY);
                 if (!pushesOn(link)) {
                     continue;
                 }
-                List<PortFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
                 if (!receivers.isEmpty()) {
                     carried += LinkTransfer.pushEnergy(
                             manager.channelDistribution(networkId, channel, TransferKind.ENERGY), amount - carried,
@@ -583,7 +583,7 @@ public class PortFace {
 
     /**
      * The network's word on what this pad emits. The neighbours are told the way a lever tells
-     * them: the port's own, and those of the block the pad is on, so a lamp behind a powered
+     * them: the pad's own, and those of the block the pad is on, so a lamp behind a powered
      * stone hears it too.
      *
      * @return whether it changed
@@ -596,8 +596,8 @@ public class PortFace {
         signalOut = clamped;
         host.setChanged();
         if (level() instanceof ServerLevel serverLevel) {
-            serverLevel.updateNeighborsAt(hostPos(), ModBlocks.LOGIC_PORT.get());
-            serverLevel.updateNeighborsAt(targetPos(), ModBlocks.LOGIC_PORT.get());
+            serverLevel.updateNeighborsAt(hostPos(), ModBlocks.LOGIC_PAD.get());
+            serverLevel.updateNeighborsAt(targetPos(), ModBlocks.LOGIC_PAD.get());
         }
         return true;
     }
@@ -614,7 +614,7 @@ public class PortFace {
         if (level == null) {
             return 0;
         }
-        PortChannel link = link(channel, TransferKind.REDSTONE);
+        PadChannel link = link(channel, TransferKind.REDSTONE);
         BlockPos target = targetPos();
         return switch (link.signalSource()) {
             case SIGNAL -> host.whileMuted(() -> level.getBestNeighborSignal(hostPos()));
@@ -627,7 +627,7 @@ public class PortFace {
     }
 
     /** A comparator's arithmetic over what the link's filter lets through: full at the link's number, one at the first. */
-    private int stockLevel(PortChannel link) {
+    private int stockLevel(PadChannel link) {
         IItemHandler handler = targetItems();
         if (handler == null) {
             return 0;
@@ -652,8 +652,8 @@ public class PortFace {
 
     /** Whether a redstone link here reads what the block holds, so a change in that is worth a look. */
     public boolean sensesContents() {
-        for (PortChannel[] perKind : links) {
-            PortChannel link = perKind[TransferKind.REDSTONE.ordinal()];
+        for (PadChannel[] perKind : links) {
+            PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
             if (link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL) {
                 return true;
             }
@@ -717,7 +717,7 @@ public class PortFace {
         return placer;
     }
 
-    /** Whether the player paused this pad; see {@link PortChannel#canRun}. */
+    /** Whether the player paused this pad; see {@link PadChannel#canRun}. */
     public boolean paused() {
         return paused;
     }
@@ -771,8 +771,8 @@ public class PortFace {
                 }
             }
         }
-        for (PortChannel[] perKind : links) {
-            for (PortChannel link : perKind) {
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
                 link.reset();
             }
         }
@@ -814,8 +814,8 @@ public class PortFace {
     void setNetworkId(@Nullable UUID id) {
         this.networkId = id;
         // Whatever the links had sorted was for the old network.
-        for (PortChannel[] perKind : links) {
-            for (PortChannel link : perKind) {
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
                 link.setReceivers(null);
             }
         }
@@ -895,7 +895,7 @@ public class PortFace {
      * ({@link MachineTier#linkAmount}). The player may set both lower.
      */
     public int amountCeiling(@Nullable TransferKind kind) {
-        return (int) Math.clamp(tier().linkAmount(kind), 1, PortChannel.ceilingFor(kind));
+        return (int) Math.clamp(tier().linkAmount(kind), 1, PadChannel.ceilingFor(kind));
     }
 
     /** The shortest wait between sends of a kind this pad allows, in ticks. A tier buys a shorter one. */
@@ -975,8 +975,8 @@ public class PortFace {
         }
         tag.putByteArray(KEY_KIND_MASKS, kinds);
         ListTag list = new ListTag();
-        for (PortChannel[] perKind : links) {
-            for (PortChannel link : perKind) {
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
                 if (!link.isBlank()) {
                     list.add(link.save());
                 }
@@ -1021,13 +1021,13 @@ public class PortFace {
         }
         for (int index = 0; index < CHANNELS; index++) {
             for (TransferKind kind : TransferKind.all()) {
-                links[index][kind.ordinal()] = new PortChannel(this, index, kind);
+                links[index][kind.ordinal()] = new PadChannel(this, index, kind);
             }
         }
         for (Tag entry : tag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND)) {
             CompoundTag linkTag = (CompoundTag) entry;
-            int channel = PortChannel.indexOf(linkTag);
-            TransferKind kind = PortChannel.kindOf(linkTag);
+            int channel = PadChannel.indexOf(linkTag);
+            TransferKind kind = PadChannel.kindOf(linkTag);
             if (kind != null) {
                 link(channel, kind).load(linkTag);
             } else {

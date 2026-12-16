@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -62,16 +62,16 @@ public class TierUpgradeItem extends Item {
     }
 
     /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */
-    private record TierSlot(IItemHandler handler, int slot, @Nullable PortFace pad) {
+    private record TierSlot(IItemHandler handler, int slot, @Nullable PadFace pad) {
     }
 
     private static @Nullable TierSlot tierSlotAt(Level level, BlockPos pos, Direction clickedFace) {
         if (level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine.acceptsTier() ? new TierSlot(machine.tierSlot(), 0, null) : null;
         }
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            PortFace face = port.faceFor(clickedFace);
-            return face == null ? null : new TierSlot(face.upgradeHandler(), PortFace.SLOT_TIER, face);
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            PadFace face = padBlock.faceFor(clickedFace);
+            return face == null ? null : new TierSlot(face.upgradeHandler(), PadFace.SLOT_TIER, face);
         }
         return null;
     }

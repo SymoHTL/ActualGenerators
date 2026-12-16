@@ -1,23 +1,23 @@
 ---
 navigation:
-  title: Logic Ports
-  icon: actualgenerators:logic_port
+  title: Logic Pads
+  icon: actualgenerators:logic_pad
   position: 80
 item_ids:
-  - actualgenerators:logic_port
+  - actualgenerators:logic_pad
 ---
 
-# Logic Ports
+# Logic Pads
 
 Wireless logistics for items, fluids, energy and a redstone level, all four. No cables, no pipes: a
-**Logic Port** is a flat pad stuck onto a face, and pads on the same named network hand things to
+**Logic Pad** is a flat pad stuck onto a face, and pads on the same named network hand things to
 each other.
 
-<RecipeFor id="actualgenerators:logic_port" />
+<RecipeFor id="actualgenerators:logic_pad" />
 
 ## A pad is a face
 
-Crouch and place a Logic Port against a face of a chest, tank or machine. One block position holds
+Crouch and place a Logic Pad against a face of a chest, tank or machine. One block position holds
 up to six pads, one per direction, so a single pad block in a one-wide gap serves the machines on
 both sides. Pads are waterloggable and water never washes one off.
 

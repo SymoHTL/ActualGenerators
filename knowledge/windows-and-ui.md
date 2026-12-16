@@ -19,7 +19,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   the network line leaves. Nothing else changes meaning with the button, and every number is
   typeable (`AmountExpression`: 400k, 1.5M, 2B, 64*3, (2k+500)/2, 2s; Enter sets, Esc leaves).
   The old "left toggles, right goes exclusive / cycles the role" scheme was "kinda confusing" and
-  went with the tab redesign. `LinkPortScreen.mouseClicked` maps clicks; a tooltip's last line
+  went with the tab redesign. `LogicPadScreen.mouseClicked` maps clicks; a tooltip's last line
   says what a click does.
 - **Text is drawn in a BOX, and the box is the menu's** (`MachineMenu.textLines()` ->
   `TextLine(box, component)`, `readoutBox(line)`, `MachineLayout.readoutLine/belowSlots`): a
@@ -39,7 +39,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   never widen the box.
 - **The pad window fits its text before it draws it** (2026-12-11, after "some text gets
   rendered outside" on the new pad window). Every line is a `PadWindowText.Line`: its box out of
-  `LinkPortMenu.chrome(kind)`, its tone, and its forms from longest to shortest; `fit` takes the
+  `LogicPadMenu.chrome(kind)`, its tone, and its forms from longest to shortest; `fit` takes the
   first form that fits and then cuts a name with "...". The screen draws only through
   `Chrome.drawLine`, never a `drawString` (`checkPadWindowTextIsFitted` in the build, red once
   with one `drawString` put back). `PadWindowTests.everyLineOfThePadWindowFits` measures every
@@ -74,12 +74,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   back "the eye is a button" false. Each list now starts at a multiple of `LIST_ROOM` and its
   dispatch reads only rows under it (`NetworkPickerMenu.row`); a button id is a var-int on the
   wire (`ServerboundContainerButtonClickPacket`), so the wide ids cost nothing. Gate
-  `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (300 networks, 50
+  `LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (300 networks, 50
   members, the rows past every old edge; red with the old bases on the eye deleting row 36).
   Ranges over a fixed set (the pad window's enums and channels, the filter's 64 entries, the
   chassis' sides) sit a fixed width apart and nothing measures that width.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
-  `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LinkPortScreen`): JEI knows
+  `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LogicPadScreen`): JEI knows
   only the rectangle it can read off `AbstractContainerScreen`, and lays its item list from
   `guiLeft + xSize` rightwards -- exactly where `MachineLayout.BAY_WIDTH` puts the Build tab and
   the pad's export and import tabs (at 1080p and auto GUI scale the window is 176 wide at x=152,
@@ -91,7 +91,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   150 and their counts to 200, and every shadowed `drawString` puts its text 0.03 ABOVE the fill
   it sits on, so a popover drawn at z 0 had the efficiency percentage showing through it (Symo,
   2026-09-09: "make sure the layer rendering wont do that ever again"). A window never overrides
-  `render`; it draws in `renderBg`/`renderMachineExtras`/`renderOverlay`. The port's label
+  `render`; it draws in `renderBg`/`renderMachineExtras`/`renderOverlay`. The pad's label
   popover is lifted the same way.
 - **The side panel is a box and the bay tab sits UNDER it** (`MachineLayout.SIDE_PANEL` at
   `WIDTH + 4, 8, 62 x 96`, `BUILD_TAB` at y 108): a hatch's window opens with the panel out, and
@@ -119,4 +119,4 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - Every slot says what it is: upgrade and filter slots draw a faded hint sprite, never a bare
     square the player has to guess at.
   - A window is designed from the job it does. Copying the machine window because it is there is
-    how a port ended up with machine chrome and no way to say "these but not those".
+    how a pad ended up with machine chrome and no way to say "these but not those".

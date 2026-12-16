@@ -1,7 +1,7 @@
 ---
 navigation:
   title: The four numbers
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 20
 ---
 

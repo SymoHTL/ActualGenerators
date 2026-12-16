@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
  * The answer to the config card's question: apply what the card holds to the pad that was clicked,
- * or to it and every port block reachable from it face to face (never diagonally) that has a pad on
+ * or to it and every pad block reachable from it face to face (never diagonally) that has a pad on
  * the same side. The server checks the card is still in the player's hand and the pads are theirs
  * to change.
  */

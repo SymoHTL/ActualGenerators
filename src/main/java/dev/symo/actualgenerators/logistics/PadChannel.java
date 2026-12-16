@@ -26,7 +26,7 @@ import java.util.List;
  * lets through is a Filter item in the pad's slot for this channel and kind, which the pad holds
  * and this reads.
  */
-public class PortChannel {
+public class PadChannel {
     public static final int MIN_PRIORITY = -64;
     public static final int MAX_PRIORITY = 64;
 
@@ -53,7 +53,7 @@ public class PortChannel {
     private static final String KEY_LEGACY_KEEPS = "Keeps";
     private static final String KEY_LEGACY_AMOUNTS = "Amounts";
 
-    private final PortFace pad;
+    private final PadFace pad;
     private final int index;
     private final TransferKind kind;
 
@@ -78,14 +78,14 @@ public class PortChannel {
     private int roundRobinCursor;
 
     /** The receivers this link sends to, sorted; the network drops it when a pad changes. Not saved. */
-    private @Nullable List<PortFace> receivers;
+    private @Nullable List<PadFace> receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
     /** The send whose intake is counted below, and what this link has taken from it. Not saved. */
     private long intakeSend;
     private int intake;
 
-    PortChannel(PortFace pad, int index, TransferKind kind) {
+    PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
         this.index = index;
         this.kind = kind;
@@ -419,7 +419,7 @@ public class PortChannel {
         intake += count;
     }
 
-    /** The last resort of a send neither end will hold; see {@link PortFace#spill}. */
+    /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */
     void spill(ItemStack stack) {
         pad.spill(stack);
     }
@@ -449,11 +449,11 @@ public class PortChannel {
 
     // ------------------------------------------------------------------ round robin
 
-    @Nullable List<PortFace> receivers() {
+    @Nullable List<PadFace> receivers() {
         return receivers;
     }
 
-    void setReceivers(@Nullable List<PortFace> receivers) {
+    void setReceivers(@Nullable List<PadFace> receivers) {
         this.receivers = receivers;
     }
 

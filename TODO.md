@@ -3,6 +3,97 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## His review of 2026-12-15, after 58 minutes in the client
+
+Every clause of it is a box, in his order and his words ("DONT FORGET ANYTHING I DONT WANT TO
+HAVE TO GIVE THE SAME FEEDBACK AGAIN"). A box is ticked when the thing is built AND its test
+was seen red; "seen in game" is his and is the click list below. Nothing is frozen ("nothing is
+frozen yet i havent played in my world so you can change as you please").
+
+**1) JEI, recipes, pad tiers**
+
+- [ ] "the output slot thingies are cooked for multiple outputs, in basically every machine with
+  multiple outputs in jei": every category's slots, none over another, with a test over every
+  recipe of every category.
+- [ ] "it doesnt say how much input and output is needed for a recepie": an amount on every item
+  and fluid slot.
+- [ ] "remove the machine frame and replace it with the machine casing". His answer to the cost
+  question was "wtf do you mean the machine casing is 4 steel" (4 steel around a Refractory
+  Brick make 4): what ONE casing costs is his to change.
+- [ ] "hide the frequency from JEI since the user has no control over it".
+- [ ] "why does the ultimate tier upgrade say 409.6 ingame?": no fraction of an item on a tier.
+- [ ] "we have to be able to make the delay only 1t, some setups require 1 tick stuff".
+- [ ] "we need a new texture for corium matching its engame vibe" (a sheet, his pick).
+
+**2) The pads**
+
+- [x] "lets rename it to logic pad since everythign is named pad": ids, text and Java classes
+  (his pick of 2026-12-16). Done 2026-12-16: `logic_pad`, the `logic_pads` config
+  section, `LogicPad*` and `Pad*` classes; both frozen lists rewritten.
+- [ ] "thats another thing you will have to check for the whole mod, that the naming and
+  references are consistent".
+- [ ] "they dont change their texture color like we already discussed?": the split ring, his
+  pick 3c of `design/pad-window.md`, never built ("Pad colours yeah build it you dumbass stop
+  forgetting").
+- [ ] "redstone settings should change the texture same for if the pad is paused".
+- [ ] "the redstone supplied to the block the pad takes up doesnt work, if i place a redstone
+  block next to the pad it doesnt take that signal".
+- [ ] "redstone signal needs to be settable for each action (In, Out, Push) not all for 1 (Out
+  and Push are defaulted to redstone off".
+- [ ] "either a button that opens like a dropdown or a cycle though button" for the redstone
+  modes, and "the sorting modes should also get the new button/menu".
+- [ ] "why is the spread mode shared per network? does it make sense doing it per node?": per
+  sending pad ("yes spread per Pad").
+- [ ] "we should add small arrows to the linking tool that show what the pad does/would do".
+- [ ] "Same label, one upgrade but when i took the upgrade out of 1 pad i got only 1 back and in
+  the second one it was also gone, remove this feature": a label carries no upgrades, and
+  nothing a label does loses an item.
+- [ ] "the UI at teh top doesnt update its arrows when i toggle the whole thing off and then
+  toggle in/out".
+
+**"any other feature missing i 100% said to have?"** The check of every design note against the
+code (2026-12-15) found these, none of them built:
+
+- [ ] A Guide tab in the pad window's bay (`art/mockups/candidates/pad-window.html`, "The bay
+  gets three tabs under Export and Import: Pause, Reset and the Guide page").
+- [ ] Enchantment Combustor: "nether bricks, an enchanting table, any enchanted book"
+  (`design/progression.md`).
+- [ ] Resonance Crusher: "steel, copper and something for the vibration, sticky pistons".
+- [ ] Impact Dynamo "as the research note maps them": amethyst or quartz, steel, copper.
+- [ ] Logic Pads, Energy Injector, Linking Tool: "as mapped, plus ender pearls".
+- [ ] Extreme Temperature Casing: his pick's text was "Geothermal Casing plus lithium or
+  corium"; it is tungsten and obsidian.
+- [ ] "Battery chemistries as the crystal tiers" (lead, nickel, lithium): tracked nowhere until
+  now. Not started; whether it is in 0.1 is his.
+- [ ] The guide's first page calls the frame "Iron, copper and a little redstone".
+
+**4) Multiblocks**
+
+- [ ] "what happens when a player leaves while it is building? or gets kicked from a team while
+  building all of that needs to be thourogly tested too": log out, die, change dimension, kicked
+  from the claim's team, a save and a load, each in the middle of a build and of a rebuild.
+- [ ] "why do i not see the blocks i need to excavate for the autobuild when i press the
+  button?"
+- [ ] "the crude blast furnance says "No fire" but i have all the inputs it needs (coald irondust
+  and calcite blend": why his did not light, as a test of his setup.
+- [ ] "we need clear errors saying why nothing is happening" and ""No fire" fix the status
+  messages for every block that has one".
+- [ ] "what is 2 per operation in in the jade UI? 2 seconds? 2 ingots?"
+- [ ] "EBF upgrade slots ok yes multiblock non-energy generators should also have the upgrades,
+  upgrades will have to move into a mekanism inspired menu tho" (a sheet, his pick).
+
+**XX) Everywhere**
+
+- [ ] "UI strings for "multiples" 3048 coil is bad", ""3048 coil" in the fucking tesla array UI,
+  i cant have garbled english": one and many for every counted word, with a walker.
+- [ ] "stuff in the guide that is for mod authors or modpack authors in a separate guide ME
+  section not just on every item/section".
+- [ ] "every button thats a cycle button needs to have different cycle directions for left/right
+  click".
+- [ ] "i cant put more than a stack into machines which can stack to multiple slots".
+- [ ] The GuideME error on `<GameScene interactive="true">`: "fix this also why didnt you catch
+  it in the first place" (the fix and a build step that reads every page's tags).
+
 ## The first release (Symo, 2026-12-08; his words and answers in `design/release-0.1.md`)
 
 In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoForge 21.1.236, his world, his "yes" of 2026-12-12) by about
@@ -31,7 +122,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        block (`knowledge/pack-compat-run.md`, "the Dank dock");
      - a pad on a host swapped for another block (his "3 make it drop"; the rule and the two
        calls made for him in `knowledge/pad-breaking-and-drops.md`);
-     - every pad feature in `knowledge/logic-ports.md` against its gametest: breaking, save and
+     - every pad feature in `knowledge/logic-pads.md` against its gametest: breaking, save and
        load, a chunk away and back and water had none (`PadLifecycleTests`; breaking destroyed
        a pad's filter and upgrades, `knowledge/pad-breaking-and-drops.md`), five thin ones
        got a test of their own;
@@ -212,7 +303,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Open from that review, each with its reason:
      - closed 2026-12-13: the picker's opening packet with thousands of networks is no
        defect. NeoForge sends a window's opening data unbounded and splits it past a frame (read
-       from its sources), and our codec carries 30,000 networks (gate `LinkPortTests.
+       from its sources), and our codec carries 30,000 networks (gate `LogicPadTests.
        thePickersOpeningDataCarriesMoreNetworksThanOneFrameHolds`, `knowledge/review-2026-12-12.md`);
      - closed 2026-12-13, untested in game (client only, no gate): the hologram's GPU buffers
        and the storm's slabs now go when the player leaves a world, not at the next world's
@@ -271,7 +362,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   takes redstone too and burns it); a processing pattern of copper ingot + redstone for infused
   alloy, a job for several. Every infuser gets one whole pattern (copper and redstone in the
   same machine), never two at once while blocking is on; the alloys come back and the job finishes.
-  The provider's terminal lists the pads as Logic Ports under the network's name.
+  The provider's terminal lists the pads as Logic Pads under the network's name.
 - Flux Networks and LaserIO (2026-12-13, read on the server only): a generator of ours with its
   front at a Flux Plug, a Flux Point beside a machine of ours: Flux's window shows the
   generator's whole output going in, and the machine fills at its face rate (a Surge Bank
@@ -360,7 +451,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     placed, its window shows it. JEI shows the hatch recipes as before (shaped and shapeless).
 
 - The re-gated recipes (2026-12-11, `design/re-gating.md`). In JEI, look up each and see the new
-  ingredient: Logic Port (a Circuit Board, makes four), Linking Tool and Energy Injector (a
+  ingredient: Logic Pad (a Circuit Board, makes four), Linking Tool and Energy Injector (a
   board), Flux Coupler (a board at the bottom), Corrosion Cell (gold on top, salt below),
   Photovore (silicon), Surge Bank (lead blocks, Polymer corners), Geothermal Tap (Polymer),
   Tesla Array (a tungsten block), Capacitance Cage (aluminium), Link Range Upgrade (silver), the
@@ -601,8 +692,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     dust: the job finishes by itself, two ore spent, the dust in the network.
   - Break a machine that has a pad with a filter and a tier upgrade on it: the pad, the
     filter and the upgrade lie on the floor.
-  - A port block between two machines with a pad on each: break one machine, that pad and
-    what it held drop, the other pad stays and keeps sending. Break the port block itself:
+  - A pad block between two machines with a pad on each: break one machine, that pad and
+    what it held drop, the other pad stays and keeps sending. Break the pad block itself:
     two pads drop.
   - Pour a bucket of water over a pad and let water run past one: it stays, and keeps sending.
   - A pad on a nearly full Sophisticated barrel or drawer controller: nothing vanishes, what

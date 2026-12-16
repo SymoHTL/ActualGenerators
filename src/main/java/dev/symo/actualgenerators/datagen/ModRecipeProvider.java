@@ -763,9 +763,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_frame", hasFrame())
                 .save(output);
 
-        // Logistics. Ports are made four at a time, because a base needs one per machine face,
+        // Logistics. Pads are made four at a time, because a base needs one per machine face,
         // and a network that costs a lot per end would never get built.
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PORT.get(), 4)
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PAD.get(), 4)
                 .pattern(" A ")
                 .pattern("IBI")
                 .pattern(" R ")

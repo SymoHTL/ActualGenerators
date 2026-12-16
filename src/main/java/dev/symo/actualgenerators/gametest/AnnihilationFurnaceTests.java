@@ -103,7 +103,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos missing = new BlockPos(2, 4, 3);
         BlockPos beside = missing.west();
         BlockPos side = new BlockPos(3, 3, 2);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -266,7 +266,7 @@ public final class AnnihilationFurnaceTests {
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aColdFurnaceEatsNothingAndABucketOfLavaThroughTheControllerIsPoorHeat(GameTestHelper helper) {
         BlockPos controller = controllerPos(WIDTH);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
@@ -382,7 +382,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos itemHatch = new BlockPos(3, 2, 2);
         BlockPos energyHatch = new BlockPos(2, 7, 2);
         BlockPos casing = new BlockPos(1, 2, 2);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -415,7 +415,7 @@ public final class AnnihilationFurnaceTests {
 
                     // A click on the item hatch is the hatch's own window, which names the controller.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, itemHatch, false);
+                    LogicPadTests.rightClick(helper, player, itemHatch, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu window && window.formed(),
                             "the item hatch opens its own window on a standing box, but " + player.containerMenu.getClass().getSimpleName());
                     player.closeContainer();
@@ -440,7 +440,7 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(items != null && items.getSlots() > 0, "and the item hatch keeps its own slots");
                     helper.assertBlockProperty(itemHatch, MultiblockCasingBlock.FORMED, false);
 
-                    LinkPortTests.rightClick(helper, player, itemHatch, false);
+                    LogicPadTests.rightClick(helper, player, itemHatch, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu window && !window.formed(),
                             "and a click on it opens its window, which says there is no structure");
                     player.closeContainer();
@@ -489,7 +489,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos controller = controllerPos(WIDTH);
         BlockPos redstoneHatch = new BlockPos(3, 2, 2);
         BlockPos lamp = redstoneHatch.east();
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -504,7 +504,7 @@ public final class AnnihilationFurnaceTests {
 
                     // The hatch's own window: a click, then a row.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, redstoneHatch, false);
+                    LogicPadTests.rightClick(helper, player, redstoneHatch, false);
                     helper.assertTrue(player.containerMenu instanceof RedstoneHatchMenu,
                             "the redstone hatch opens its own window, but " + player.containerMenu.getClass().getSimpleName());
                     player.containerMenu.clickMenuButton(player, HatchSignal.FORMED.ordinal());
@@ -641,7 +641,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aControllerBuildsTheBoxOutOfThePlayersInventory(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         // The shell of a 3x7x3 less the controller's own spot.
         int shell = WIDTH * HEIGHT * DEPTH - 1 * (HEIGHT - 2) * 1 - 1;
@@ -702,7 +702,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aBuildSkipsWhatIsInTheWayAndStopsWhenTheCasingsRunOut(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         BlockPos inTheWay = CORNER.above(3);
         helper.startSequence()
@@ -753,7 +753,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aBuildAsksPermissionForEveryBlock(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         BlockPos refused = helper.absolutePos(CORNER.above(3));
         Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
@@ -793,7 +793,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void theWindowsBuildButtonLaysTheBox(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         helper.startSequence()
                 .thenExecute(() -> {
@@ -833,7 +833,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aPressThatWalksTheBoxIsAnsweredAtTheControllersPace(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         BlockPos stone = CORNER.offset(1, 2, 3);
         helper.startSequence()
@@ -867,7 +867,7 @@ public final class AnnihilationFurnaceTests {
 
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         // Outside the old box (its back wall is z = 3) and inside the new one's interior.
         BlockPos stone = CORNER.offset(1, 2, 3);
@@ -937,7 +937,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void theSlidersKeepTheirSizeWhenTheWindowIsReopened(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         // A loose casing within reach: placed and taken away, it makes the controller look again
         // without unforming anything.

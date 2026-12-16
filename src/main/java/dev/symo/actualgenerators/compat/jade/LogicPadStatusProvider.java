@@ -1,9 +1,9 @@
 package dev.symo.actualgenerators.compat.jade;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
@@ -22,12 +22,12 @@ import snownee.jade.api.config.IPluginConfig;
 
 import java.util.Locale;
 
-/** Each pad on a port block: which network it is on, and what it does with each kind on each channel it is on. */
-public class LinkPortStatusProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
-    public static final LinkPortStatusProvider INSTANCE = new LinkPortStatusProvider();
+/** Each pad on a pad block: which network it is on, and what it does with each kind on each channel it is on. */
+public class LogicPadStatusProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+    public static final LogicPadStatusProvider INSTANCE = new LogicPadStatusProvider();
 
     private static final ResourceLocation UID =
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "logic_port");
+            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "logic_pad");
 
     private static final String KEY_PADS = "Pads";
     private static final String KEY_FACE = "Face";
@@ -47,13 +47,13 @@ public class LinkPortStatusProvider implements IBlockComponentProvider, IServerD
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-        if (!(accessor.getBlockEntity() instanceof LinkPortBlockEntity port)
+        if (!(accessor.getBlockEntity() instanceof LogicPadBlockEntity padBlock)
                 || !(accessor.getLevel() instanceof ServerLevel level)) {
             return;
         }
         ListTag pads = new ListTag();
         for (Direction direction : Direction.values()) {
-            PortFace face = port.face(direction);
+            PadFace face = padBlock.face(direction);
             if (face == null) {
                 continue;
             }
@@ -69,9 +69,9 @@ public class LinkPortStatusProvider implements IBlockComponentProvider, IServerD
                 pad.putBoolean(KEY_PAUSED, true);
             }
             ListTag channels = new ListTag();
-            for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 for (TransferKind kind : TransferKind.all()) {
-                    PortChannel link = face.link(channel, kind);
+                    PadChannel link = face.link(channel, kind);
                     if (!link.participates()) {
                         continue;
                     }

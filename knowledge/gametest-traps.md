@@ -16,12 +16,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - An item that acts on a block hooks **`onItemUseFirst`**, never `useOn`. `useOn` is unreachable
     on any block of ours, because every one of them opens a window.
   - A gametest that calls `ItemStack.useOn(...)` or a block method directly proves NOTHING about a
-    player's click. Drive `player.gameMode.useItemOn(...)` — `LinkPortTests.rightClick` does it,
-    and `LinkPortTests.testPlayer` makes a connection-less `ServerPlayer` that survives it
+    player's click. Drive `player.gameMode.useItemOn(...)` — `LogicPadTests.rightClick` does it,
+    and `LogicPadTests.testPlayer` makes a connection-less `ServerPlayer` that survives it
     (`makeMockServerPlayerInLevel` runs the whole join, and Jade's greeting payload kills it). It
     also overrides `openMenu` to set `containerMenu` without a packet, so a click that opens a
     window (the tool's picker, the pad's window) can be followed by `clickMenuButton` calls.
-    A click whose answer is a packet needs `LinkPortTests.withAConnection` around it, and a
+    A click whose answer is a packet needs `LogicPadTests.withAConnection` around it, and a
     refused break is one: `CommonHooks.fireBlockBreak` sends the block back to the client when
     a listener cancels it. The claim tests of the hatch swap were green under their mutation
     (the swap asked nothing, so nothing was refused) and red unmutated on that null
@@ -29,7 +29,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - This shipped a linking tool that could only ever UNLINK, past 124 green tests.
 - **Build the rig the way a player builds it.** A gametest that calls `setBlock` and the manager
   proves the arithmetic and nothing else; `aPlayerCanBuildAWorkingLinkWithNothingButTheItems`
-  places the pads by clicking barrels with the port item, puts them on a network through the
+  places the pads by clicking barrels with the pad item, puts them on a network through the
   tool's picker and sets the channel up with the pad window's own buttons, and it is the one that
   catches "doesn't work". Two facts it cost an evening to learn: the `platform`
   template's floor lands on helper-relative **y=1**, so a placed rig stands a layer above where the
@@ -94,7 +94,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     read 2000 mB as a dupe). Set air first.
   - The templates' floor is at relative y 1 (the template's y 0 sits one above the structure
     block), and the world under it is air. A rig whose bottom course replaces the floor has air
-    under it, and `LinkPortTests.rightClick` on that air places INTO it, one lower: the
+    under it, and `LogicPadTests.rightClick` on that air places INTO it, one lower: the
     controller put back under the plant's front wall missed its gap. Click the side of a
     neighbour crouching, the way a player puts a block into a gap in a wall.
   HAZARD: no gate; each showed as a red run with nothing broken, which is why a new test runs

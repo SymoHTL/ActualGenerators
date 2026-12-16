@@ -119,7 +119,7 @@ public final class GeothermalTapTests {
                 "and that there is nothing under a barren chunk");
 
         // The gesture: a use in the air is what a player does with it, and it must count as one.
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         ItemStack probe = ModItems.THERMAL_PROBE.toStack();
         player.setItemInHand(InteractionHand.MAIN_HAND, probe);
         helper.assertTrue(player.gameMode.useItem(player, level, probe, InteractionHand.MAIN_HAND).consumesAction(),
@@ -186,7 +186,7 @@ public final class GeothermalTapTests {
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         long perMillibucket = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000);
         long[] storedAtStart = new long[1];
 
@@ -247,7 +247,7 @@ public final class GeothermalTapTests {
 
                     // An empty bucket that finds less than a bucket's worth falls through to the window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the bucket stays empty");
                     helper.assertTrue(player.containerMenu instanceof GeothermalTapMenu,
                             "and the click opened the tap's window, but " + player.containerMenu.getClass().getSimpleName());
@@ -286,7 +286,7 @@ public final class GeothermalTapTests {
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -308,7 +308,7 @@ public final class GeothermalTapTests {
 
                     // The hatch's window: a bucket on the cursor, clicked on the tank.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, hatch, false);
+                    LogicPadTests.rightClick(helper, player, hatch, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu, "an empty hand opens the hatch's window");
                     HatchMenu menu = (HatchMenu) player.containerMenu;
                     helper.assertTrue(menu.hasTank(), "with the tank in it");
@@ -323,14 +323,14 @@ public final class GeothermalTapTests {
 
                     // The block: a bucket on the hatch, before any window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-                    LinkPortTests.rightClick(helper, player, hatch, false);
+                    LogicPadTests.rightClick(helper, player, hatch, false);
                     helper.assertTrue(player.getMainHandItem().is(ModItems.THERMAL_BRINE_BUCKET.get()),
                             "a bucket on the hatch comes back full, not " + player.getMainHandItem());
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), had - 2_000, "and another bucket's worth is gone");
 
                     // The controller has no tank: a bucket on it falls through to its window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the controller fills no bucket");
                     helper.assertTrue(player.containerMenu instanceof GeothermalTapMenu, "and opens its window instead");
                     player.closeContainer();
@@ -388,7 +388,7 @@ public final class GeothermalTapTests {
     public static void thePreviewSizeSticksWithTheController(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> helper.setBlock(tap, ModBlocks.GEOTHERMAL_TAP.get().defaultBlockState()
@@ -399,7 +399,7 @@ public final class GeothermalTapTests {
                     helper.assertValueEqual(entity.previewSize(Extent.WIDTH), 5, "a fresh tap previews the smallest plate");
 
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     helper.assertTrue(player.containerMenu instanceof GeothermalTapMenu, "an empty hand opens the window");
                     GeothermalTapMenu menu = (GeothermalTapMenu) player.containerMenu;
                     helper.assertTrue(menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(Extent.WIDTH, 2)),
@@ -414,7 +414,7 @@ public final class GeothermalTapTests {
                     helper.assertValueEqual(entity.previewSize(Extent.HEIGHT), 2, "and the tap's height does not move");
                     player.closeContainer();
 
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     GeothermalTapMenu again = (GeothermalTapMenu) player.containerMenu;
                     helper.assertValueEqual(again.previewSize(Extent.WIDTH), widest, "the window reopens on the size it was left at");
                     player.closeContainer();

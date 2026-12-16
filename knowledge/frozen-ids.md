@@ -33,7 +33,7 @@ source, not a running game: every save of ours writes and reads its keys through
 constants (there was not one literal key in production code on 2026-12-12), and the check makes
 that a rule, so a key it cannot see is red too. Jade's providers (`compat/`) send their keys to
 the client and are not saved, so they are left out. `./gradlew build -Pwriteids` writes the
-list and fails. Seen red on 2026-12-12: `PortFace.KEY_NETWORK_NAME` renamed to `NetName` (both
+list and fails. Seen red on 2026-12-12: `PadFace.KEY_NETWORK_NAME` renamed to `NetName` (both
 lines named), and a `putInt("Oops", ...)` beside a `putInt(DEFAULT_NAME, ...)` (both lines
 named).
 

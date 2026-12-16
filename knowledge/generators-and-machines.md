@@ -24,7 +24,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     Crystal Charger = charge/discharge + accepts partials to normalize them.
     AE2 works natively: export bus feeds it furnace-style, processing pattern empty→full =
     autocraftable energy. NO AE2 integration code.
-    Crystals OPTIONAL always — energy transport = Logic Ports; crystals never required as medium.
+    Crystals OPTIONAL always — energy transport = Logic Pads; crystals never required as medium.
     Charger works ONE crystal at a time while its rate is under a crystal a tick, and past that
     as many as the rate fills in a tick, up to `crystalsAtOnce` (10; Symo 2026-12-15, "crystal
     charger fitted rate needs to be 10x": a full energy slot went from one crystal a tick to ten,
