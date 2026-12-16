@@ -738,8 +738,7 @@ public final class BenchStations {
 
         @Override
         void begin(String phase) {
-            UUID network = ((PipeBenchmark.Pads) rig).network;
-            LogicPadTests.manager(helper()).setChannelDistribution(network, LogicPadTests.ITEMS, TransferKind.ITEM, spread(phase));
+            ((PipeBenchmark.Pads) rig).spread(spread(phase));
         }
 
         /** The other spreads share a send among the receivers and are not held to its full amount. */

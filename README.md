@@ -304,8 +304,12 @@ four quiet numbers: priority (steps both ways, goes negative), keep-N (a
 receiver stops filling at N, a sender leaves N behind), amount (what one send
 carries) and delay (ticks between sends) — the rate under them is amount over
 delay, per tick, and both follow the pad's tier until you set them. Every number is typeable, sums and
-suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). Spread and redstone
-are per link too, and so is the **Filter** item in the link's slot. A Filter is set
+suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). The spread is per link
+too and the sending pad's own, so two pads sending on one channel can each
+spread their own way. In, Out and Push each have a redstone mode of their own
+(a fresh pad's Out and Push stop while a signal is on, its In ignores it), and
+every button that cycles goes on with a left click and back with a right. The
+**Filter** item in the link's slot is per link as well. A Filter is set
 up in its own window: one list of entries, an Add button, which offers an
 item-or-fluid entry or a tag entry, and a Reset tab that clears the list on a
 second click. An entry's page is a slot (click with an
@@ -319,7 +323,8 @@ put every item and fluid in it on the list. Craft a set filter with a blank one 
 to clear it.
 
 Redstone crosses the network too, and for free: on the fourth tab a sending
-pad reads a level (the power reaching the pad from any side, the comparator
+pad reads a level (the power reaching the pad or the block it is on from any
+side, the comparator
 reading of the block behind it, or a count of what the tab's filter lets
 through against a number you set) and every receiving pad on the channel
 powers the block it is on, the way a lever would, at the highest level any

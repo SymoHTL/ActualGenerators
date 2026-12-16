@@ -103,8 +103,6 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             }
             text.append(joiner).append(kindName(kind));
             joiner = ", ";
-            tooltip.add(kindName(kind).copy().append(": ")
-                    .append(Component.translatable(channel.spread(kind).translationKey())).withStyle(ChatFormatting.GRAY));
         }
         text.append(SEPARATOR).append(Component.translatable("gui.actualgenerators.overview.channel.counts",
                 channel.senders(), channel.receivers()));

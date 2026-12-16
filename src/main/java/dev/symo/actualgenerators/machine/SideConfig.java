@@ -85,8 +85,9 @@ public final class SideConfig {
         }
     }
 
-    public IoMode cycle(TransferKind kind, RelativeSide side) {
-        IoMode next = get(kind, side).next();
+    /** A face's mode one on, or one back: a left click and a right click on its button. */
+    public IoMode cycle(TransferKind kind, RelativeSide side, boolean back) {
+        IoMode next = back ? get(kind, side).previous() : get(kind, side).next();
         set(kind, side, next);
         return next;
     }

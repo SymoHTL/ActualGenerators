@@ -21,10 +21,11 @@ import java.util.List;
  * <p>A channel is a network-wide thing with a set of kinds (see {@link ChannelSettings}); this is
  * the pad's own business for one of them: whether it sends into the channel or receives out of it,
  * where it stands in the queue, how much it keeps in the block behind it, how much one send
- * carries, how long it waits between sends and what redstone it listens to. Every one of those is
- * per kind, so a pad can pour energy on white while it trickles items on the same colour. What it
- * lets through is a Filter item in the pad's slot for this channel and kind, which the pad holds
- * and this reads.
+ * carries, how long it waits between sends, what redstone each of In, Out and Push listens to
+ * and how it spreads what it sends across the pads taking it. Every one of those is per kind, so
+ * a pad can pour energy on white while it trickles items on the same colour. What it lets
+ * through is a Filter item in the pad's slot for this channel and kind, which the pad holds and
+ * this reads.
  */
 public class PadChannel {
     public static final int MIN_PRIORITY = -64;
@@ -47,7 +48,10 @@ public class PadChannel {
     private static final String KEY_KEEP = "Keep";
     private static final String KEY_AMOUNT = "Amount";
     private static final String KEY_DELAY = "Delay";
-    private static final String KEY_REDSTONE = "Redstone";
+    private static final String KEY_REDSTONE_IN = "RedstoneIn";
+    private static final String KEY_REDSTONE_OUT = "RedstoneOut";
+    private static final String KEY_REDSTONE_PUSH = "RedstonePush";
+    private static final String KEY_SPREAD = "Spread";
     private static final String KEY_SOURCE = "Source";
     /** The shape before a link was per kind: one entry per channel with a count per kind. */
     private static final String KEY_LEGACY_KEEPS = "Keeps";
@@ -67,7 +71,16 @@ public class PadChannel {
     private int amount;
     /** Ticks between sends. Zero means the pad's tier floor, which is as fast as it goes. */
     private int delay;
-    private RedstoneMode redstone = RedstoneMode.ALWAYS;
+    /** A mode an action ({@link PadAction}): a signal that holds the sending need not hold the receiving. */
+    private RedstoneMode redstoneIn;
+    private RedstoneMode redstoneOut;
+    private RedstoneMode redstonePush;
+    /**
+     * How this pad spreads what it sends or passes on across the receivers of equal priority. The
+     * sender's own, so two senders on one channel may each go their way, and set before the pad
+     * is on any network like the rest of it.
+     */
+    private Distribution spread = Distribution.NEAREST_FIRST;
     /** What a redstone sender reads off the block behind the pad. Nothing to the other kinds. */
     private SignalSource source = SignalSource.SIGNAL;
 
@@ -89,6 +102,13 @@ public class PadChannel {
         this.pad = pad;
         this.index = index;
         this.kind = kind;
+        startRedstone();
+    }
+
+    private void startRedstone() {
+        redstoneIn = PadAction.IN.startsWith(kind);
+        redstoneOut = PadAction.OUT.startsWith(kind);
+        redstonePush = PadAction.PUSH.startsWith(kind);
     }
 
     public int index() {
@@ -162,7 +182,7 @@ public class PadChannel {
         pad.changed();
     }
 
-    /** Back to nothing at all: off the channel, middle of the queue, no numbers, no redstone. */
+    /** Back to nothing at all: off the channel, middle of the queue, no numbers, redstone and spread as a fresh pad has them. */
     public void clear() {
         insert = false;
         extract = false;
@@ -171,7 +191,8 @@ public class PadChannel {
         keep = 0;
         amount = 0;
         delay = 0;
-        redstone = RedstoneMode.ALWAYS;
+        startRedstone();
+        spread = Distribution.NEAREST_FIRST;
         source = SignalSource.SIGNAL;
         pad.changed();
     }
@@ -185,7 +206,8 @@ public class PadChannel {
         keep = 0;
         amount = 0;
         delay = 0;
-        redstone = RedstoneMode.ALWAYS;
+        startRedstone();
+        spread = Distribution.NEAREST_FIRST;
         source = SignalSource.SIGNAL;
     }
 
@@ -299,22 +321,43 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ redstone
 
-    public RedstoneMode redstoneMode() {
-        return redstone;
+    /** What one of In, Out and Push makes of the redstone that reaches the pad. */
+    public RedstoneMode redstoneMode(PadAction action) {
+        return switch (action) {
+            case IN -> redstoneIn;
+            case OUT -> redstoneOut;
+            case PUSH -> redstonePush;
+        };
     }
 
-    public void setRedstoneMode(RedstoneMode mode) {
-        redstone = mode;
+    public void setRedstoneMode(PadAction action, RedstoneMode mode) {
+        switch (action) {
+            case IN -> redstoneIn = mode;
+            case OUT -> redstoneOut = mode;
+            case PUSH -> redstonePush = mode;
+        }
         pad.changed();
     }
 
-    public void cycleRedstoneMode() {
-        setRedstoneMode(redstone.next());
+    /**
+     * Whether one of In, Out and Push may run right now: the pad is not paused and the redstone
+     * that reaches it allows THAT action. Whether the action is switched on is the caller's
+     * question.
+     */
+    public boolean canRun(PadAction action) {
+        return !pad.paused() && redstoneMode(action).canRun(pad.isPowered());
     }
 
-    /** Whether this kind may move right now: the pad is not paused and the redstone that reaches it allows. */
-    public boolean canRun() {
-        return !pad.paused() && redstone.canRun(pad.isPowered());
+    // ------------------------------------------------------------------ spread
+
+    /** How this pad spreads what it sends, or what is pushed into it, across the receivers. */
+    public Distribution distribution() {
+        return spread;
+    }
+
+    public void setDistribution(Distribution distribution) {
+        spread = distribution;
+        pad.changed();
     }
 
     // ------------------------------------------------------------------ what a redstone sender reads
@@ -327,11 +370,6 @@ public class PadChannel {
     public void setSignalSource(SignalSource source) {
         this.source = source;
         pad.changed();
-    }
-
-    /** Three readings, so the button cycles: left is the next one, right the one before. */
-    public void cycleSignalSource(boolean back) {
-        setSignalSource(back ? source.previous() : source.next());
     }
 
     // ------------------------------------------------------------------ when it sends
@@ -499,7 +537,9 @@ public class PadChannel {
     /** Whether there is anything here worth writing down. Most of a pad's forty-eight are blank. */
     public boolean isBlank() {
         return !insert && !extract && !push && priority == 0 && keep == 0 && amount == 0 && delay == 0
-                && redstone == RedstoneMode.ALWAYS && source == SignalSource.SIGNAL;
+                && redstoneIn == PadAction.IN.startsWith(kind) && redstoneOut == PadAction.OUT.startsWith(kind)
+                && redstonePush == PadAction.PUSH.startsWith(kind) && spread == Distribution.NEAREST_FIRST
+                && source == SignalSource.SIGNAL;
     }
 
     public CompoundTag save() {
@@ -513,7 +553,10 @@ public class PadChannel {
         tag.putInt(KEY_KEEP, keep);
         tag.putInt(KEY_AMOUNT, amount);
         tag.putInt(KEY_DELAY, delay);
-        tag.putByte(KEY_REDSTONE, (byte) redstone.ordinal());
+        tag.putByte(KEY_REDSTONE_IN, (byte) redstoneIn.ordinal());
+        tag.putByte(KEY_REDSTONE_OUT, (byte) redstoneOut.ordinal());
+        tag.putByte(KEY_REDSTONE_PUSH, (byte) redstonePush.ordinal());
+        tag.putByte(KEY_SPREAD, (byte) spread.ordinal());
         tag.putByte(KEY_SOURCE, (byte) source.ordinal());
         return tag;
     }
@@ -536,8 +579,16 @@ public class PadChannel {
         keep = tag.contains(KEY_KEEP, Tag.TAG_INT) ? tag.getInt(KEY_KEEP) : legacyCount(tag, KEY_LEGACY_KEEPS);
         amount = tag.contains(KEY_AMOUNT, Tag.TAG_INT) ? tag.getInt(KEY_AMOUNT) : legacyCount(tag, KEY_LEGACY_AMOUNTS);
         delay = tag.getInt(KEY_DELAY);
-        redstone = RedstoneMode.byOrdinal(tag.getByte(KEY_REDSTONE));
+        redstoneIn = savedMode(tag, KEY_REDSTONE_IN, PadAction.IN);
+        redstoneOut = savedMode(tag, KEY_REDSTONE_OUT, PadAction.OUT);
+        redstonePush = savedMode(tag, KEY_REDSTONE_PUSH, PadAction.PUSH);
+        spread = tag.contains(KEY_SPREAD, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD)) : Distribution.NEAREST_FIRST;
         source = SignalSource.byOrdinal(tag.getByte(KEY_SOURCE));
+    }
+
+    /** An action's mode out of an entry; one that says nothing has the mode a fresh pad starts with. */
+    private RedstoneMode savedMode(CompoundTag tag, String key, PadAction action) {
+        return tag.contains(key, Tag.TAG_BYTE) ? RedstoneMode.byOrdinal(tag.getByte(key)) : action.startsWith(kind);
     }
 
     private int legacyCount(CompoundTag tag, String key) {

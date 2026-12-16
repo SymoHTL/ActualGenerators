@@ -229,7 +229,6 @@ public final class ShowroomStations {
             LinkNetworkManager manager = LogicPadTests.manager(helper);
             network = manager.create(NETWORK, level.dimension());
             manager.setChannelKind(network, POWER, TransferKind.ENERGY, true);
-            manager.setChannelDistribution(network, POWER, TransferKind.ENERGY, Distribution.EVEN_SPLIT);
             for (int channel = RAW_IRON; channel <= PRODUCTS; channel++) {
                 manager.setChannelKind(network, channel, TransferKind.ITEM, true);
             }
@@ -602,8 +601,13 @@ public final class ShowroomStations {
         return face;
     }
 
+    /** Sends on a channel; power is shared evenly among everything that takes it, each sender's own setting. */
     static void send(PadFace pad, int channel, TransferKind kind) {
-        pad.link(channel, kind).setRole(false, true);
+        PadChannel link = pad.link(channel, kind);
+        link.setRole(false, true);
+        if (kind == TransferKind.ENERGY) {
+            link.setDistribution(Distribution.EVEN_SPLIT);
+        }
     }
 
     /** Receives on a channel, keeping at most {@code keep} of each item in the block (none: no limit). */

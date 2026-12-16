@@ -139,11 +139,9 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON)) {
-            graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.tesla.seed.mode",
-                            Component.translatable("gui.actualgenerators.tesla.seed.mode."
-                                    + menu.seedMode().name().toLowerCase(java.util.Locale.ROOT))),
-                    Component.translatable("gui.actualgenerators.tesla.seed.mode.hint").withStyle(ChatFormatting.GRAY)),
+            graphics.renderComponentTooltip(font, Chrome.cycleTooltip(
+                            Component.translatable("gui.actualgenerators.tesla.seed.mode", seedModeName(menu.seedMode())),
+                            List.of(SeedMode.values()), menu.seedMode(), TeslaArrayScreen::seedModeName),
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.WEATHER_LABEL)) {
@@ -183,6 +181,10 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
     private static String formatTicks(int ticks) {
         int seconds = ticks / 20;
         return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private static Component seedModeName(SeedMode mode) {
+        return Component.translatable("gui.actualgenerators.tesla.seed.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static List<FormattedCharSequence> lines(Component... lines) {
