@@ -36,7 +36,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **A pad is set up before it is on anything.** Every button in the pad window works on an
       unlinked pad; what a channel carries then lives on the pad (`PadFace.localKind`), the first
       network the pad joins takes those kinds for every channel nobody has given a job, and a pad
-      that leaves keeps a copy. Only spread waits for a network. The network line reads red
+      that leaves keeps a copy. The spread waits for nothing either since 2026-12-16: it is the
+      pad's own. The network line reads red
       ("No network") until there is one — "configure first, join later" confused nobody once it
       said so.
     - **Throughput is never a tick interval.** Rate is what the player is promised: every sender
@@ -73,15 +74,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - **Channels are XNet's, not EnderIO's — widened, then split per kind.** A network has sixteen
     channels (dye colours); each channel carries ANY SET of items, fluids, energy and redstone
     (`ChannelSettings.kinds`, a bitmask, network-wide; Symo: "we should be able to have items,
-    fluid and energy on the same channel") and a spread mode PER KIND. A pad's part is one
+    fluid and energy on the same channel"). A pad's part is one
     `PadChannel` per channel per kind (`PadFace.link(channel, kind)`, sixty-four per pad):
-    send, receive, priority, keep, amount, delay, redstone mode and filter are all per kind and
+    send, receive, push, priority, keep, amount, delay, the spread, a redstone mode for each of
+    In, Out and Push, and the filter are all per kind and
     nothing is shared across kinds ("spread and redstone should also be per type"). The window is
     three levels in three bands: the palette picks a channel (a small glyph per carried kind,
     ▲/▼ for this pad's part, two by two), four TABS pick a kind (chest / drop / bolt / torch,
     glyphs only since four names do not fit at 38 px; each tab wears a box, ticked in the
     network colour while the channel carries that kind, a click flips it network-wide), and the
-    open tab is that one link: In, Out and Push, spread, redstone, the filter slot and the four
+    open tab is that one link: In, Out and Push, under each the torch button of its redstone
+    mode and beside them the spread button, the filter slot and the four
     numbers, the rate under them per tick ("3.2 items/t (64/20t)", no "=" and no per-second
     figure: Symo, "in mc everyone cares about /t"). One click (Symo's pick 3): turning In, Out or
     Push on for a kind the channel does not carry carries it too (`LogicPadMenu.clickMenuButton`,
@@ -115,7 +118,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     wakes the network the same tick; while any channel carries redstone `nextDueAt` is clamped
     to the idle interval so a chest filled from above (no comparator update reaches a pad there)
     is still re-read. Three sources on the redstone tab where PU sits (`SignalSource`, RS / CP /
-    ST, cycles, right goes back): the signal the block gives off (`level.getSignal(target,
+    ST, three segments, a click picks one: a pick, not a cycle): the signal the block gives off (`level.getSignal(target,
     direction)`), its comparator reading (`getAnalogOutputSignal`), or a stock count of what the
     tab's OWN filter slot lets through (both lists) against the tab's one number, "Full", which
     lives in Keep's slot (`fieldApplies`). RS reads `level.getBestNeighborSignal(hostPos())`,
@@ -261,8 +264,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     key while it is open or the inventory key closes the window); arrows step 1 / 8 (shift or
     right) / 64 (ctrl). Four boxed steppers in a row shouted louder than the things that matter
     ("still way too prominent").
-  - Defaults that are settled: spread NEAREST_FIRST per channel per kind (it is what "send it over there"
-    means), priority 0, keep 0, amount and delay at the tier's limit.
+  - Defaults that are settled: spread NEAREST_FIRST on every sending pad's link (it is what "send it over there"
+    means), In's redstone mode Ignored and Out's and Push's Needs no signal (`PadAction.startsWith`,
+    the agent's reading of "defaulted to redstone off"), priority 0, keep 0, amount and delay at the tier's limit.
   - How it is actually built, and what not to undo:
     - **A pad is a door for whatever the block behind it pushes** (`PadPassthrough`, the pad
       block's item, fluid and energy capabilities per face, `PadFace.pushItems/pushFluid/
@@ -388,7 +392,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       pos/face/returnToBlock. Every pad on the record, loaded or not (an unloaded one is a
       position and a face and nothing else), its reach as a dot, its switched-on links as a kind
       letter and arrows in the channel colour; injectors with their FE; channels that carry
-      something with spread per kind and sender/receiver counts of the loaded pads. One scrolling
+      something with sender/receiver counts of the loaded pads (no spread since 2026-12-16: it is
+      each sending pad's own). One scrolling
       list of fifteen lines, built once in `init`. Symo: "a network overview would also be
       nice". A pad's label is on its line (`NetworkOverview.Pad.label`, seven fields so a
       hand-written stream codec). **Clicking a pad or injector line flashes the block** red
@@ -530,12 +535,40 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       caches (`LogicPadBlockEntity.blockBehindChanged`), so a block that changes what it hands
       out with its state and never invalidates (Dank Storage's dock) is asked again
       (`pack-compat-run.md`, "the Dank dock").
-    - **Four spreads** (`Distribution`, per channel per kind, a cycling button of four, which is
-      the cap): nearest-first (default), round robin (each send whole to the next in line),
+    - **In, Out and Push each have their own redstone mode** (`PadAction`,
+      `PadChannel.redstoneMode(action)`, save keys `RedstoneIn`, `RedstoneOut`, `RedstonePush`,
+      the mode's ordinal). `canRun(action)` is the one question: the receivers and a redstone
+      receiver ask In's, the timed senders and a redstone reader Out's, the push door and a whole
+      pattern Push's (`PadFace.pushesOn`). A fresh link: In `ALWAYS` ("Ignored"), Out and Push
+      `WITHOUT_SIGNAL` ("Needs no signal": a signal stops them), all three `ALWAYS` on the
+      redstone kind, where a signal is the thing carried; `PadAction.startsWith` is the one place.
+      Symo, 2026-12-15: "redstone signal needs to be settable for each action (In, Out, Push) not
+      all for 1 (Out and Push are defaulted to redstone off". Until 2026-12-16 a link had ONE
+      mode for everything it did, default `ALWAYS`. "Redstone off" read as "Needs no signal" is
+      the agent's reading. What it costs: a pad on a machine held ON by a lever sends nothing
+      out of it until Out is set to Ignored, since the pad hears the signal into its block.
+      In the window: a torch button under each role (the torch, and a chip with the mode's
+      picture on its colour; unlit while the role is off, the mode kept), a left click one on,
+      a right click one back. Gate `inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
+      green on its first run and then red three ways: `startsWith` returning `ALWAYS`, the push
+      door asking Out's mode, the receivers asking Out's mode.
+    - **Four spreads** (`Distribution`, the SENDING pad's own per channel per kind since
+      2026-12-16: `PadChannel.distribution`, save key `Spread`, the ordinal; a cycling button of
+      four, which is the cap, settable before the pad is on a network). Symo's pick: "Per sending
+      pad", "yes spread per Pad"; before, it was the network channel's (`ChannelSettings`), two
+      senders on a channel could not differ and the overview listed it. Where it is read, which
+      is where a mutation has to go: the timed pass (`LinkNetworkManager`, the senders' loop),
+      `LinkNetworkManager.receiversFor` (the ORDER of a push's receivers: round robin and random
+      are decided there, and a push made nearest-first in `PadFace.pushItems` alone leaves them
+      green), `PadFace.push*` (the share of an even split) and `WholePush`. Gate
+      `twoSendersOnOneChannelEachSpreadTheirOwnWay`. The modes: nearest-first (default), round robin (each send whole to the next in line),
       random (whole to one it rolled) and even split (a share to every receiver, the only one
       that costs an insert per receiver). The roll and the step happen on the REAL push, a
-      simulated one only peeks (`takeRandomCursor`/`peekRoundRobinCursor`). Even split keeps
-      ordinal 0: it was the first mode and old worlds saved it. Symo's naming: "round robin" is
+      simulated one only peeks (`takeRandomCursor`/`peekRoundRobinCursor`). The enum's order is
+      the order shown (nearest first, round robin, random, even split): it was reordered on
+      2026-12-16 while no world was kept (`frozen_since` empty), and since the save writes the
+      ordinal it is never reordered again after the freeze (CLAUDE.md, HAZARD "a save key keeps
+      its type"). Symo's naming: "round robin" is
       what every other mod means by it, "even split" is what ours used to call that.
     - **Even split shares what is on offer, not the budget.** A pass with room for 160 items and
       a chest holding 64 must not hand all 64 to the first receiver; the share comes from
@@ -577,7 +610,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       decide a swap in `neighborChanged`: its old block is the lever's as often as the host's.
     - **A pad and a network come back from a save as they were** (`aPadComesBackFromItsSaveAsItWas`,
       `aNetworkComesBackFromItsSaveAsItWas`: every per-link setting, the placer, filters and
-      upgrades; a network's name, owner, colour, channel kinds, spread, sharing, members and
+      upgrades; a network's name, owner, colour, channel kinds, sharing, members and
       labels), and a pad whose chunk went and came back sends again (`onLoad` → `refresh`,
       `setRemoved` → `unloaded`; nothing is sent to a pad that is not loaded).
     - Filter slots are ghosts: `mayPlace`/`mayPickup` false plus a `clicked()` override that

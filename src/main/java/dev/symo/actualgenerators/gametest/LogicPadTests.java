@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.PadAction;
 import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -773,17 +774,27 @@ public final class LogicPadTests {
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_PUSH);
         helper.assertTrue(!whiteEnergy.pushEnabled() && whiteEnergy.extractEnabled(), "PU again: door shut, EX untouched");
 
-        // Spread and redstone are the open tab's too, a segment each, the click picks it.
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_SPREAD_BASE + Distribution.ROUND_ROBIN.ordinal());
-        helper.assertValueEqual(manager.channelDistribution(network, 0, TransferKind.ENERGY), Distribution.ROUND_ROBIN,
-                "the round-robin segment puts energy on round robin");
-        helper.assertValueEqual(manager.channelDistribution(network, 0, TransferKind.ITEM), Distribution.NEAREST_FIRST,
-                "and leaves items nearest-first");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_REDSTONE_BASE + RedstoneMode.WITH_SIGNAL.ordinal());
-        helper.assertValueEqual(whiteEnergy.redstoneMode(), RedstoneMode.WITH_SIGNAL, "the with-signal segment picks that mode");
-        helper.assertValueEqual(whiteItems.redstoneMode(), RedstoneMode.ALWAYS, "for this kind alone");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_REDSTONE_BASE + RedstoneMode.ALWAYS.ordinal());
-        helper.assertValueEqual(whiteEnergy.redstoneMode(), RedstoneMode.ALWAYS, "and the always segment puts it back");
+        // The spread and each action's redstone are the open tab's too: a button each, a left
+        // click one on, a right click one back, on this pad and no other.
+        menu.clickMenuButton(player, LogicPadMenu.spreadPress(false));
+        helper.assertValueEqual(whiteEnergy.distribution(), Distribution.NEAREST_FIRST.next(),
+                "the spread button puts this pad's energy one on");
+        helper.assertValueEqual(whiteItems.distribution(), Distribution.NEAREST_FIRST, "and leaves its items nearest-first");
+        helper.assertValueEqual(face(helper, NEAR_PAD).link(0, TransferKind.ENERGY).distribution(), Distribution.NEAREST_FIRST,
+                "and the other pad's energy too: a spread is the sending pad's own");
+        menu.clickMenuButton(player, LogicPadMenu.spreadPress(true));
+        helper.assertValueEqual(whiteEnergy.distribution(), Distribution.NEAREST_FIRST, "a right click puts it one back");
+        RedstoneMode outWas = whiteEnergy.redstoneMode(PadAction.OUT);
+        menu.clickMenuButton(player, LogicPadMenu.redstonePress(PadAction.OUT, false));
+        helper.assertValueEqual(whiteEnergy.redstoneMode(PadAction.OUT), outWas.next(), "Out's redstone button puts Out one on");
+        helper.assertValueEqual(whiteEnergy.redstoneMode(PadAction.IN), PadAction.IN.startsWith(TransferKind.ENERGY),
+                "and leaves In as it was");
+        helper.assertValueEqual(whiteEnergy.redstoneMode(PadAction.PUSH), PadAction.PUSH.startsWith(TransferKind.ENERGY),
+                "and Push");
+        helper.assertValueEqual(whiteItems.redstoneMode(PadAction.OUT), PadAction.OUT.startsWith(TransferKind.ITEM),
+                "for this kind alone");
+        menu.clickMenuButton(player, LogicPadMenu.redstonePress(PadAction.OUT, true));
+        helper.assertValueEqual(whiteEnergy.redstoneMode(PadAction.OUT), outWas, "and a right click puts it back");
 
         // A role on a kind the channel does not carry carries it too: one click, not two.
         PadChannel whiteFluid = pad.link(0, TransferKind.FLUID);
@@ -928,9 +939,8 @@ public final class LogicPadTests {
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, NEAR_PAD).setRole(true, false);
                     items(helper, FAR_PAD).setRole(true, false);
-                    // Spread is the channel's setting, for everyone on it, XNet's way.
-                    manager(helper).setChannelDistribution(face(helper, SOURCE_PAD).networkId(), ITEMS,
-                            TransferKind.ITEM, Distribution.ROUND_ROBIN);
+                    // The spread is the sending pad's own.
+                    items(helper, SOURCE_PAD).setDistribution(Distribution.ROUND_ROBIN);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
@@ -955,13 +965,158 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, NEAR_PAD).setRole(true, false);
-                    // ALWAYS -> WITH_SIGNAL, and there is no signal.
-                    items(helper, SOURCE_PAD).cycleRedstoneMode();
+                    // Out needs a signal, and there is none.
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0,
                         "a pad waiting for a signal it never got must not send"))
                 .thenSucceed();
+    }
+
+    /**
+     * In, Out and Push each have their own redstone mode, and a fresh pad starts with Out and
+     * Push stopped by a signal and In taking whatever the signal says (Symo, 2026-12-15:
+     * "redstone signal needs to be settable for each action (In, Out, Push) not all for 1 (Out
+     * and Push are defaulted to redstone off"). On the redstone kind all three ignore it: a
+     * sender that waited for no signal would never send one. With one mode for the whole link a
+     * pad set to stop sending on a signal stopped taking on it too.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem(GameTestHelper helper) {
+        PadFace fresh = detachedPad();
+        for (TransferKind kind : TransferKind.all()) {
+            PadChannel link = fresh.link(3, kind);
+            RedstoneMode held = kind == TransferKind.REDSTONE ? RedstoneMode.ALWAYS : RedstoneMode.WITHOUT_SIGNAL;
+            helper.assertValueEqual(link.redstoneMode(PadAction.IN), RedstoneMode.ALWAYS,
+                    "In's redstone mode on a fresh " + kind + " link");
+            helper.assertValueEqual(link.redstoneMode(PadAction.OUT), held,
+                    "Out's redstone mode on a fresh " + kind + " link");
+            helper.assertValueEqual(link.redstoneMode(PadAction.PUSH), held,
+                    "Push's redstone mode on a fresh " + kind + " link");
+        }
+
+        Container source = barrel(helper, SOURCE);
+        for (int slot = 0; slot < 16; slot++) {
+            source.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        PadChannel out = items(helper, SOURCE_PAD);
+        PadChannel in = items(helper, NEAR_PAD);
+        out.setRole(false, true);
+        in.setRole(true, false);
+        // Above each pad's block and beside nothing else of the rig: the two pad blocks stand side by side.
+        BlockPos besideSender = SOURCE_PAD.above();
+        BlockPos besideReceiver = NEAR_PAD.above();
+        int[] seen = new int[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0,
+                        "a fresh sender and a fresh receiver with no signal anywhere: it sends"))
+                .thenExecute(() -> helper.setBlock(besideSender, Blocks.REDSTONE_BLOCK))
+                .thenIdle(2)
+                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "cobblestone at the other end while a signal is on at a sender whose Out is as a fresh pad has it");
+                    out.setPush(true);
+                    IItemHandler door = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
+                            helper.absolutePos(SOURCE_PAD), Direction.NORTH);
+                    helper.assertTrue(door != null, "the rig: the pad's own face answers");
+                    helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 16,
+                            "dirt handed back by a Push as a fresh pad has it while a signal is on");
+                    out.setRedstoneMode(PadAction.PUSH, RedstoneMode.ALWAYS);
+                    helper.assertValueEqual(out.redstoneMode(PadAction.OUT), RedstoneMode.WITHOUT_SIGNAL,
+                            "Out's redstone mode after Push's was set");
+                    helper.assertValueEqual(out.redstoneMode(PadAction.IN), RedstoneMode.ALWAYS,
+                            "In's redstone mode after Push's was set");
+                    helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 0,
+                            "dirt handed back by a Push set to ignore the signal that still holds Out");
+                    helper.assertValueEqual(count(helper, NEAR, Items.DIRT), 16, "dirt at the other end");
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "cobblestone at the other end after Push was set to ignore the signal that holds Out");
+                    out.setPush(false);
+                    helper.setBlock(besideSender, Blocks.AIR);
+                    helper.setBlock(besideReceiver, Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > seen[0],
+                        "a signal at a receiver whose In is as a fresh pad has it: it still takes"))
+                .thenExecute(() -> in.setRedstoneMode(PadAction.IN, RedstoneMode.WITHOUT_SIGNAL))
+                .thenIdle(2)
+                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "cobblestone at the other end while a signal is on at a receiver whose In needs none");
+                    helper.setBlock(besideReceiver, Blocks.AIR);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > seen[0],
+                        "the signal at the receiver is gone: In takes again"))
+                .thenSucceed();
+    }
+
+    /**
+     * The spread is the sending pad's own (Symo, 2026-12-15: "why is the spread mode shared per
+     * network? does it make sense doing it per node?", his pick "Per sending pad"): two pads
+     * pushing on one channel into the same two stores each go their own way, and neither changes
+     * the other's.
+     */
+    @GameTest(template = PLATFORM)
+    public static void twoSendersOnOneChannelEachSpreadTheirOwnWay(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, FROM);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = manager.join(face(helper, SOURCE_PAD), null);
+        manager.join(face(helper, FROM_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        manager.join(face(helper, FAR_PAD), network);
+        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
+        items(helper, SOURCE_PAD).setPush(true);
+        items(helper, FROM_PAD).setPush(true);
+        items(helper, NEAR_PAD).setRole(true, false);
+        items(helper, FAR_PAD).setRole(true, false);
+        items(helper, FROM_PAD).setDistribution(Distribution.ROUND_ROBIN);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).distribution(), Distribution.NEAREST_FIRST,
+                "the first pad's spread after the second pad's was set");
+        IItemHandler first = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
+                helper.absolutePos(SOURCE_PAD), Direction.NORTH);
+        IItemHandler second = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
+                helper.absolutePos(FROM_PAD), Direction.NORTH);
+        helper.assertTrue(first != null && second != null, "the rig: both pads' own faces answer");
+
+        for (int stack = 0; stack < 2; stack++) {
+            helper.assertValueEqual(first.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
+                    "cobblestone handed back by the first pad");
+        }
+        helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 128,
+                "cobblestone in the nearest store after two stacks through the pad set to nearest first");
+        helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 0,
+                "cobblestone in the far store after two stacks through the pad set to nearest first");
+
+        for (int stack = 0; stack < 2; stack++) {
+            helper.assertValueEqual(second.insertItem(0, new ItemStack(Items.DIRT, 64), false).getCount(), 0,
+                    "dirt handed back by the second pad");
+        }
+        helper.assertValueEqual(count(helper, NEAR, Items.DIRT), 64,
+                "dirt in the nearest store after two stacks through the pad set to round robin");
+        helper.assertValueEqual(count(helper, FAR, Items.DIRT), 64,
+                "dirt in the far store after two stacks through the pad set to round robin");
+
+        helper.assertValueEqual(first.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
+                "cobblestone handed back by the first pad");
+        helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 0,
+                "cobblestone in the far store after the second pad took its turns: the first pad is still nearest first");
+        helper.succeed();
     }
 
     // ------------------------------------------------------------------ the network
@@ -1304,13 +1459,13 @@ public final class LogicPadTests {
             network = manager.join(pad, network);
         }
         manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
-        manager.setChannelDistribution(network, ITEMS, TransferKind.ITEM, distribution);
         List<PadFace> pushers = pads.subList(0, 50);
         for (PadFace pad : pads) {
             pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
         }
         for (PadFace pusher : pushers) {
             pusher.link(ITEMS, TransferKind.ITEM).setPush(true);
+            pusher.link(ITEMS, TransferKind.ITEM).setDistribution(distribution);
         }
         BlockPos spot = new BlockPos(9, 1, 9);
         helper.setBlock(spot, ModBlocks.ENERGY_INJECTOR.get());
@@ -1451,7 +1606,7 @@ public final class LogicPadTests {
         helper.assertTrue(door != null, "the pad's own face answers");
 
         // Even split shares a pushed stack as it shares a send.
-        manager.setChannelDistribution(network, ITEMS, TransferKind.ITEM, Distribution.EVEN_SPLIT);
+        items(helper, SOURCE_PAD).setDistribution(Distribution.EVEN_SPLIT);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0, "all taken");
         helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 32, "half here");
         helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 32, "half there");
@@ -1465,7 +1620,7 @@ public final class LogicPadTests {
         helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 34, "and two there");
 
         // A receiver's keep still stops it, and the rest goes to whoever is next.
-        manager.setChannelDistribution(network, ITEMS, TransferKind.ITEM, Distribution.NEAREST_FIRST);
+        items(helper, SOURCE_PAD).setDistribution(Distribution.NEAREST_FIRST);
         items(helper, NEAR_PAD).setKeep(40);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0, "still all taken");
         helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 40, "the nearest stops at its keep");
@@ -1506,7 +1661,7 @@ public final class LogicPadTests {
         helper.assertTrue(door != null, "the pad's own face answers");
 
         // Round robin: a whole stack to the nearest, the next whole stack to the other.
-        manager.setChannelDistribution(network, ITEMS, TransferKind.ITEM, Distribution.ROUND_ROBIN);
+        items(helper, SOURCE_PAD).setDistribution(Distribution.ROUND_ROBIN);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0, "all taken");
         helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 64, "the first send goes whole to the nearest");
         helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 0, "and nothing to the other");
@@ -1521,7 +1676,7 @@ public final class LogicPadTests {
         helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 66, "two each");
 
         // Random: the real push lands where the queue stood, which is where the simulation looked.
-        manager.setChannelDistribution(network, ITEMS, TransferKind.ITEM, Distribution.RANDOM);
+        items(helper, SOURCE_PAD).setDistribution(Distribution.RANDOM);
         PadChannel sender = items(helper, SOURCE_PAD);
         for (int n = 0; n < 40; n++) {
             int at = sender.peekRoundRobinCursor(2);
@@ -1645,12 +1800,16 @@ public final class LogicPadTests {
         helper.assertTrue(!first.isLinked(), "no network yet");
         helper.assertTrue(first.carriesLocally(0, TransferKind.ITEM), "but the pad remembers what white carries");
         helper.assertTrue(menu.channelCarries(0, TransferKind.ITEM), "and its window shows it");
-        helper.assertTrue(!menu.clickMenuButton(player, LogicPadMenu.BUTTON_SPREAD_BASE + Distribution.ROUND_ROBIN.ordinal()),
-                "spread is the network's business, so its segments wait for one");
+        helper.assertTrue(menu.clickMenuButton(player, LogicPadMenu.spreadPress(false)),
+                "the spread is the pad's own, so its button answers before the pad is on anything");
+        Distribution picked = first.link(0, TransferKind.ITEM).distribution();
+        helper.assertValueEqual(picked, Distribution.NEAREST_FIRST.next(), "and the pad keeps what it was set to");
 
         second.setLocalKind(0, TransferKind.FLUID, true);
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(first, null);
+        helper.assertValueEqual(first.link(0, TransferKind.ITEM).distribution(), picked,
+                "the spread it was given before it joined is still its own on the network");
         helper.assertValueEqual(manager.channelKinds(network, 0), ChannelSettings.bit(TransferKind.ITEM),
                 "the first pad's kinds become the network's");
         manager.join(second, network);
@@ -2211,7 +2370,7 @@ public final class LogicPadTests {
         PadChannel in = items(helper, NEAR_PAD);
         out.setRole(false, true);
         in.setRole(true, false);
-        out.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+        out.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
         // Above each pad's block and beside nothing else of the rig: the two pad blocks stand side by side.
         BlockPos besideSender = SOURCE_PAD.above();
         BlockPos besideReceiver = NEAR_PAD.above();
@@ -2249,8 +2408,8 @@ public final class LogicPadTests {
                     helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
                             "the redstone block beside the block the pad is on is gone: Out stops");
-                    out.setRedstoneMode(RedstoneMode.ALWAYS);
-                    in.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                    out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    in.setRedstoneMode(PadAction.IN, RedstoneMode.WITH_SIGNAL);
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
@@ -2268,10 +2427,10 @@ public final class LogicPadTests {
                     helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
                             "the redstone block is gone: In stops");
-                    in.setRedstoneMode(RedstoneMode.ALWAYS);
+                    in.setRedstoneMode(PadAction.IN, RedstoneMode.ALWAYS);
                     out.setRole(false, false);
                     out.setPush(true);
-                    out.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                    out.setRedstoneMode(PadAction.PUSH, RedstoneMode.WITH_SIGNAL);
                     door[0] = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
                             helper.absolutePos(SOURCE_PAD), Direction.NORTH);
                     helper.assertTrue(door[0] != null, "the rig: the pad's own face answers");
@@ -2892,7 +3051,6 @@ public final class LogicPadTests {
         helper.assertTrue(white.channel() == ITEMS && white.carries(TransferKind.ITEM) && !white.carries(TransferKind.ENERGY),
                 "white carries items and nothing else");
         helper.assertTrue(white.senders() == 1 && white.receivers() == 1, "one sender, one receiver");
-        helper.assertValueEqual(white.spread(TransferKind.ITEM), Distribution.NEAREST_FIRST, "spread as set");
         helper.assertTrue(manager.overview(UUID.randomUUID()) == null, "and a network that is not there has none");
 
         // Through the picker: the tool on a third, unlinked pad, the eye on our network's row.

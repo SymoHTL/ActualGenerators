@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -200,7 +201,10 @@ public final class PadLifecycleTests {
         link.setKeep(3_000);
         link.setAmount(1_000);
         link.setDelay(40);
-        link.setRedstoneMode(RedstoneMode.WITHOUT_SIGNAL);
+        link.setRedstoneMode(PadAction.IN, RedstoneMode.WITHOUT_SIGNAL);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
+        link.setRedstoneMode(PadAction.PUSH, RedstoneMode.ALWAYS);
+        link.setDistribution(Distribution.ROUND_ROBIN);
         pad.setPaused(true);
         helper.assertTrue(link.priority() == -5 && link.keepAmount() > 0 && link.delayTicks() == 40,
                 "the rig: the link took its numbers");
@@ -219,7 +223,10 @@ public final class PadLifecycleTests {
         helper.assertValueEqual(again.keepAmount(), link.keepAmount(), "keep");
         helper.assertValueEqual(again.amount(), link.amount(), "amount");
         helper.assertValueEqual(again.delayTicks(), 40, "delay");
-        helper.assertValueEqual(again.redstoneMode(), RedstoneMode.WITHOUT_SIGNAL, "redstone mode");
+        helper.assertValueEqual(again.redstoneMode(PadAction.IN), RedstoneMode.WITHOUT_SIGNAL, "In's redstone mode");
+        helper.assertValueEqual(again.redstoneMode(PadAction.OUT), RedstoneMode.WITH_SIGNAL, "Out's redstone mode");
+        helper.assertValueEqual(again.redstoneMode(PadAction.PUSH), RedstoneMode.ALWAYS, "Push's redstone mode");
+        helper.assertValueEqual(again.distribution(), Distribution.ROUND_ROBIN, "its spread");
         helper.assertValueEqual(back.networkId(), pad.networkId(), "its network");
         helper.assertValueEqual(back.placer(), pad.placer(), "who placed it");
         helper.assertTrue(back.paused(), "that it is paused");
@@ -260,7 +267,6 @@ public final class PadLifecycleTests {
         manager.setColour(network, 0x123456);
         manager.setChannelKind(network, 3, TransferKind.ITEM, true);
         manager.setChannelKind(network, 3, TransferKind.ENERGY, true);
-        manager.setChannelDistribution(network, 3, TransferKind.ITEM, Distribution.ROUND_ROBIN);
         manager.setChannelName(network, 3, "Smelter feed");
         manager.setShared(network, owner, true);
         manager.invite(network, owner, UUID.randomUUID(), "save_member");
@@ -275,7 +281,6 @@ public final class PadLifecycleTests {
         helper.assertTrue(back.channelCarries(network, 3, TransferKind.ITEM) && back.channelCarries(network, 3, TransferKind.ENERGY),
                 "what its fourth channel carries");
         helper.assertTrue(!back.channelCarries(network, 3, TransferKind.FLUID), "and what it does not");
-        helper.assertValueEqual(back.channelDistribution(network, 3, TransferKind.ITEM), Distribution.ROUND_ROBIN, "the spread");
         helper.assertValueEqual(back.channelNames(network).get(3), "Smelter feed", "the channel's name");
         helper.assertTrue(back.labels(network).contains("smelter in"), "its labels, but they are " + back.labels(network));
         helper.assertTrue(back.summaries(owner).stream().anyMatch(summary -> summary.id().equals(network)

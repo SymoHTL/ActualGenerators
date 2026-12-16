@@ -113,8 +113,8 @@ the centre.
 ## The overview
 
 Every network row in the picker ends in an eye. Click it and the network is laid out to read:
-whose it is and where its centre is; every channel that carries something, with its spread per kind
-and how many loaded pads send and receive on it; every pad, with a dot for its reach (green in, red
+whose it is and where its centre is; every channel that carries something, with how many loaded
+pads send and receive on it; every pad, with a dot for its reach (green in, red
 out, grey when its chunk is not loaded) and a letter and arrows per link in the channel's colour
 (I, F, E, R for the kind; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
 line for the words, and a pad's label sits on its line. Click a pad or injector line and the block

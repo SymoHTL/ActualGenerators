@@ -3,9 +3,11 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
+import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
@@ -186,7 +188,8 @@ public final class PadWindowTests {
         PadChannel link = items(helper, SOURCE_PAD);
         link.setRole(true, true);
         link.setPriority(5);
-        link.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
+        link.setDistribution(Distribution.ROUND_ROBIN);
         source.link(7, TransferKind.ENERGY).setRole(true, false);
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE))));
@@ -379,9 +382,8 @@ public final class PadWindowTests {
                 fits.accept(PadWindowText.segment(LogicPadMenu.segmentText(LogicPadMenu.sourceSegment(source)),
                         source.shortLabel(), picked));
             }
-            for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
-                fits.accept(PadWindowText.segment(LogicPadMenu.segmentText(LogicPadMenu.spreadSegment(index)),
-                        LogicPadMenu.SPREAD_ORDER[index].shortLabel(), picked));
+            for (Distribution spread : Distribution.values()) {
+                fits.accept(PadWindowText.segment(LogicPadMenu.SPREAD_TEXT, spread.shortLabel(), picked));
             }
         }
 

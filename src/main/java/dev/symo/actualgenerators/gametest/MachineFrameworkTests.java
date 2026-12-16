@@ -1,6 +1,11 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -1776,6 +1781,144 @@ public final class MachineFrameworkTests {
                 + " windows went wrong, every one in the log as [shift-click]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
+    }
+
+    /**
+     * Every button that cycles goes one on with a left click and one back with a right (Symo,
+     * 2026-12-15: "every button thats a cycle button needs to have different cycle directions for
+     * left/right click"): in every window a block of ours opens, and a pad's, the redstone
+     * button, every face of the side panel, the Tesla Array's seed mode, and in the pad window
+     * In's, Out's and Push's redstone mode and the spread on every tab. As many left clicks as
+     * there are choices visit every choice once and end where they began; the same number of
+     * right clicks visit them in the other order. A press the window refuses is refused both ways
+     * and changes nothing. Which id a click of the mouse sends is the screen's and is not seen
+     * here.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyCyclingButtonGoesOnWithALeftClickAndBackWithARight(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> cycles = new java.util.TreeMap<>();
+        int presses = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> cycleWalk(player, name, cycles, wrong));
+
+        ActualGenerators.LOGGER.info("[cycle] {} presses in {} windows, buttons walked: {}", presses, windows.size(), cycles);
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[cycle] {}", line);
+        }
+        helper.assertTrue(cycles.getOrDefault("machine redstone", 0) > 5,
+                "the walk found the machines' redstone buttons: " + cycles);
+        helper.assertTrue(cycles.getOrDefault("machine face", 0) > 30,
+                "the walk found the side panels' faces: " + cycles);
+        helper.assertTrue(cycles.getOrDefault("hatch face", 0) > 5, "the walk found the hatches' faces: " + cycles);
+        helper.assertValueEqual(cycles.getOrDefault("seed mode", 0), 1, "seed mode buttons the walk found");
+        helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 11,
+                "redstone buttons the walk found in the pad window (three on three tabs, In and Out on the redstone tab)");
+        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), 3,
+                "spread buttons the walk found in the pad window (none on the redstone tab)");
+        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " cycling buttons went wrong, every one in the log as [cycle]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** Every cycling button of the open window through {@link #walkCycle}; it answers how many presses it made. */
+    private static int cycleWalk(ServerPlayer player, String name, Map<String, Integer> cycles, List<String> wrong) {
+        int presses = 0;
+        if (player.containerMenu instanceof MachineMenu<?> menu) {
+            presses += walkCycle(name + ", redstone", "machine redstone", RedstoneMode.values().length,
+                    () -> menu.machine().redstoneMode(),
+                    back -> menu.clickMenuButton(player,
+                            back ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE),
+                    cycles, wrong);
+            String faces = menu instanceof HatchMenu ? "hatch face" : "machine face";
+            for (TransferKind kind : TransferKind.material()) {
+                for (RelativeSide side : RelativeSide.values()) {
+                    presses += walkCycle(name + ", " + kind + " on the " + side + " face", faces, menu.sideChoices().size(),
+                            () -> menu.machine().sideConfig().get(kind, side),
+                            back -> menu.clickMenuButton(player, MachineMenu.sideButton(kind, side, back)),
+                            cycles, wrong);
+                }
+            }
+        }
+        if (player.containerMenu instanceof TeslaArrayMenu menu) {
+            presses += walkCycle(name + ", seed mode", "seed mode", TeslaArrayBlockEntity.SeedMode.values().length,
+                    () -> menu.machine().seedMode(),
+                    back -> menu.clickMenuButton(player,
+                            back ? TeslaArrayMenu.BUTTON_SEED_MODE_BACK : TeslaArrayMenu.BUTTON_SEED_MODE),
+                    cycles, wrong);
+        }
+        if (player.containerMenu instanceof LogicPadMenu menu) {
+            for (TransferKind kind : TransferKind.all()) {
+                menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+                for (PadAction action : PadAction.values()) {
+                    presses += walkCycle(name + ", " + action + " on the " + kind + " tab", "pad redstone",
+                            RedstoneMode.values().length,
+                            () -> menu.face().link(menu.activeChannel(), kind).redstoneMode(action),
+                            back -> menu.clickMenuButton(player, LogicPadMenu.redstonePress(action, back)),
+                            cycles, wrong);
+                }
+                presses += walkCycle(name + ", spread on the " + kind + " tab", "pad spread", Distribution.values().length,
+                        () -> menu.face().link(menu.activeChannel(), kind).distribution(),
+                        back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(back)),
+                        cycles, wrong);
+            }
+        }
+        return presses;
+    }
+
+    /**
+     * One cycling button with {@code choices} choices: {@code press} with false is a left click,
+     * with true a right click, and answers whether the window took it. A button counts under
+     * {@code group} once a left click was taken.
+     */
+    private static <V> int walkCycle(String what, String group, int choices, java.util.function.Supplier<V> read,
+                                     java.util.function.Predicate<Boolean> press, Map<String, Integer> cycles,
+                                     List<String> wrong) {
+        V start = read.get();
+        if (!press.test(false)) {
+            boolean right = press.test(true);
+            V after = read.get();
+            if (right || !after.equals(start)) {
+                wrong.add(what + ": a left click is refused, a right click is " + (right ? "taken" : "refused too")
+                        + ", and " + after + " stands where " + start + " stood");
+            }
+            return 2;
+        }
+        cycles.merge(group, 1, Integer::sum);
+        // on[n] is what stands after n left clicks.
+        List<V> on = new ArrayList<>();
+        on.add(start);
+        on.add(read.get());
+        for (int click = 2; click <= choices; click++) {
+            press.test(false);
+            on.add(read.get());
+        }
+        int presses = choices;
+        if (new HashSet<>(on.subList(1, choices + 1)).size() != choices || !on.get(choices).equals(start)) {
+            wrong.add(what + ": " + choices + " left clicks went " + on + ", not once through " + choices
+                    + " choices and back to " + start);
+        } else {
+            for (int click = 1; click <= choices; click++) {
+                boolean taken = press.test(true);
+                presses++;
+                V now = read.get();
+                V expected = on.get(choices - click);
+                if (!taken || !now.equals(expected)) {
+                    wrong.add(what + ": right click " + click + " " + (taken ? "gave " + now : "was refused at " + now)
+                            + ", and one back from " + on.get(choices - click + 1) + " is " + expected
+                            + " (left clicks go " + on + ")");
+                    break;
+                }
+            }
+        }
+        // Back where it stood for the next button, whatever went wrong.
+        for (int guard = 0; guard < choices && !read.get().equals(start); guard++) {
+            press.test(false);
+            presses++;
+        }
+        return presses;
     }
 
     private static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);

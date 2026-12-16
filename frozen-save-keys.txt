@@ -39,8 +39,6 @@ key AnnihilationFurnaceBlockEntity Heat
 key AnnihilationFurnaceBlockEntity Pending
 key AnnihilationFurnaceBlockEntity Progress
 key AnnihilationFurnaceBlockEntity Rate
-key ChannelSettings Distribution
-key ChannelSettings Distributions
 key ChannelSettings Kind
 key ChannelSettings Kinds
 key ChannelSettings Name
@@ -152,8 +150,11 @@ key PadChannel Keeps
 key PadChannel Kind
 key PadChannel Priority
 key PadChannel Push
-key PadChannel Redstone
+key PadChannel RedstoneIn
+key PadChannel RedstoneOut
+key PadChannel RedstonePush
 key PadChannel Source
+key PadChannel Spread
 key PadFace Channels
 key PadFace Face
 key PadFace Filters

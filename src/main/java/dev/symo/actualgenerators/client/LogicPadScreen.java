@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.AmountExpression;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -47,17 +48,17 @@ import java.util.OptionalLong;
  * channels, each cell the channel's colour with a triangle for what this pad sends and receives
  * on it, the chosen one standing taller; under that the band with the channel's name, which a
  * click opens for typing. Then four tabs, one per kind, each with a box that says whether the
- * channel carries the kind, and the panel the open tab joins: In, Out and Push, the redstone
- * modes and the spreads as strips with the one in use lit, the Filter slot, the four numbers with
- * their steppers, and the rate they make. The network line sits where the inventory's caption
+ * channel carries the kind, and the panel the open tab joins: In, Out and Push, under each the
+ * button for the redstone mode it listens to and beside them the one for the spread, the Filter
+ * slot, the four numbers with their steppers, and the rate they make. The network line sits where the inventory's caption
  * was. The redstone tab trades Push for the three sources and drops the spread.
  *
  * <p>No text is drawn here but through {@link Chrome#drawLine}: every line is the menu's, with the
  * box it must stay in, so {@code PadWindowTests.everyLineOfThePadWindowFits} sees what is drawn
  * (and {@code checkPadWindowTextIsFitted} in the build refuses a {@code drawString} in this file).
  *
- * <p>A left click does the thing. A right click is the bigger step on a stepper and leaving on
- * the network line, nothing else. A click on a number opens it for typing, with sums and
+ * <p>A left click does the thing. A right click is the bigger step on a stepper, the choice
+ * before on a button that cycles and leaving on the network line, nothing else. A click on a number opens it for typing, with sums and
  * suffixes ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
  */
 public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
@@ -201,6 +202,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     private static final int VALUE_FILL_NA = 0xFFA8A8A8;
     private static final int NA_INK = 0xFFA8A8A8;
     private static final int UNPICKED_ICON = 0xFF9A9A9A;
+    /** A redstone button's picture: the torch, a gap, the mode's seven-wide chip. */
+    private static final int REDSTONE_ART_WIDTH = 17;
     private static final int PENCIL_INK = 0xFFA0A0A0;
     /** The chosen palette cell stands this much taller than the rest, down into the band. */
     private static final int SELECTED_DROP = 3;
@@ -550,34 +553,36 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         }
     }
 
-    /** The redstone modes, then (not on the redstone tab) the spreads: a strip each, the one in use lit. */
+    /**
+     * Under each role the button for the redstone mode it listens to (a torch, and the mode's
+     * picture on its colour), then, not on the redstone tab, the spread's: buttons that cycle.
+     */
     private void drawStrips(GuiGraphics graphics, int mouseX, int mouseY) {
-        PadChannel link = menu.link();
-        MachineLayout.Box caption = LogicPadMenu.REDSTONE_CAPTION;
-        glyph(graphics, STICK, caption.x(), caption.y() + 2, Chrome.TORCH_BROWN);
-        glyph(graphics, GLYPHS[TransferKind.REDSTONE.ordinal()], caption.x(), caption.y() + 2, Chrome.REDSTONE_RED);
-        RedstoneMode mode = link == null ? RedstoneMode.ALWAYS : link.redstoneMode();
-        for (RedstoneMode each : RedstoneMode.values()) {
-            MachineLayout.Box segment = LogicPadMenu.redstoneSegment(each);
-            boolean on = each == mode;
-            int fill = on ? Chrome.redstoneColour(each) : Chrome.DARK;
-            Chrome.box(graphics, leftPos, topPos, segment, on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
-            glyph(graphics, REDSTONE_ICONS[each.ordinal()], segment.x() + 3, segment.y() + 4, on ? Chrome.inkFor(fill) : UNPICKED_ICON);
+        TransferKind kind = menu.activeKind();
+        for (PadAction action : PadAction.values()) {
+            if (!LogicPadMenu.hasAction(kind, action)) {
+                continue;
+            }
+            MachineLayout.Box box = LogicPadMenu.redstoneButton(action);
+            RedstoneMode mode = menu.redstoneMode(action);
+            // A role that is off keeps its mode and shows it unlit.
+            boolean on = menu.roleOn(action);
+            Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
+            int x = box.x() + (box.width() - REDSTONE_ART_WIDTH) / 2;
+            int y = box.y() + 2;
+            glyph(graphics, STICK, x, y, Chrome.TORCH_BROWN);
+            glyph(graphics, GLYPHS[TransferKind.REDSTONE.ordinal()], x, y, on ? Chrome.REDSTONE_RED : UNPICKED_ICON);
+            int chip = on ? Chrome.redstoneColour(mode) : Chrome.DARK;
+            fill(graphics, x + 10, y, x + 17, y + 7, chip);
+            glyph(graphics, REDSTONE_ICONS[mode.ordinal()], x + 11, y + 1, on ? Chrome.inkFor(chip) : UNPICKED_ICON);
         }
-        if (menu.activeKind() == TransferKind.REDSTONE) {
+        if (kind == TransferKind.REDSTONE) {
             return;
         }
-        MachineLayout.Box spread = LogicPadMenu.SPREAD_CAPTION;
-        glyph(graphics, FORK_GLYPH, spread.x(), spread.y() + 3, Chrome.SPREAD);
-        boolean linked = menu.isLinked();
-        Distribution picked = menu.channelDistribution(menu.activeKind());
-        for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
-            boolean on = linked && LogicPadMenu.SPREAD_ORDER[index] == picked;
-            Chrome.box(graphics, leftPos, topPos, LogicPadMenu.spreadSegment(index),
-                    on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, on ? Chrome.SPREAD : Chrome.DARK,
-                    linked ? mouseX : -1, linked ? mouseY : -1);
-            line(graphics, menu.spreadLine(index));
-        }
+        MachineLayout.Box spread = LogicPadMenu.SPREAD_BUTTON;
+        Chrome.box(graphics, leftPos, topPos, spread, Chrome.BUTTON_EDGE, Chrome.SPREAD, mouseX, mouseY);
+        glyph(graphics, FORK_GLYPH, spread.x() + 3, spread.y() + 3, Chrome.inkFor(Chrome.SPREAD));
+        line(graphics, menu.spreadLine());
     }
 
     /**
@@ -924,20 +929,17 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                 }
             }
         }
-        RedstoneMode mode = link == null ? RedstoneMode.ALWAYS : link.redstoneMode();
-        for (RedstoneMode each : RedstoneMode.values()) {
-            if (over(mouseX, mouseY, LogicPadMenu.redstoneSegment(each))) {
-                return List.of(Component.translatable("gui.actualgenerators.redstone",
-                                Component.translatable("gui.actualgenerators.redstone." + each.name().toLowerCase(Locale.ROOT))),
-                        segmentHint(each == mode));
+        for (PadAction action : PadAction.values()) {
+            if (LogicPadMenu.hasAction(kind, action) && over(mouseX, mouseY, LogicPadMenu.redstoneButton(action))) {
+                RedstoneMode mode = menu.redstoneMode(action);
+                return Chrome.cycleTooltip(tr("redstone." + action.name().toLowerCase(Locale.ROOT), Chrome.redstoneName(mode)),
+                        List.of(RedstoneMode.values()), mode, Chrome::redstoneName);
             }
         }
-        if (kind != TransferKind.REDSTONE) {
-            for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
-                if (over(mouseX, mouseY, LogicPadMenu.spreadSegment(index))) {
-                    return spreadTooltip(LogicPadMenu.SPREAD_ORDER[index], kind);
-                }
-            }
+        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LogicPadMenu.SPREAD_BUTTON)) {
+            Distribution spread = menu.spread();
+            return Chrome.cycleTooltip(tr("spread", Component.translatable(spread.translationKey())),
+                    List.of(Distribution.values()), spread, each -> Component.translatable(each.translationKey()));
         }
         for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
             if (field == editing) {
@@ -1062,16 +1064,6 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         return List.of(headline, how);
     }
 
-    private List<Component> spreadTooltip(Distribution distribution, TransferKind kind) {
-        Component name = Component.translatable(distribution.translationKey());
-        if (!menu.isLinked()) {
-            return List.of(tr("spread.unlinked"), hint("gui.actualgenerators.link.spread.unlinked.hint"));
-        }
-        return List.of(tr("distribution.network", name), menu.mayChangeNetwork()
-                ? segmentHint(menu.channelDistribution(kind) == distribution)
-                : tr("no_access").withStyle(ChatFormatting.RED));
-    }
-
     private static Component segmentHint(boolean inUse) {
         return hint(inUse ? "gui.actualgenerators.link.segment.in_use" : "gui.actualgenerators.link.segment.use");
     }
@@ -1147,6 +1139,22 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
     // ------------------------------------------------------------------ input
 
+    /** The buttons that cycle, the redstone modes and the spread: a left click one on, a right click one back. */
+    private boolean clickCycle(double mouseX, double mouseY, boolean back) {
+        TransferKind kind = menu.activeKind();
+        for (PadAction action : PadAction.values()) {
+            if (LogicPadMenu.hasAction(kind, action) && over(mouseX, mouseY, LogicPadMenu.redstoneButton(action))) {
+                press(LogicPadMenu.redstonePress(action, back));
+                return true;
+            }
+        }
+        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LogicPadMenu.SPREAD_BUTTON)) {
+            press(LogicPadMenu.spreadPress(back));
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (editor != null && editing == EDIT_LABEL) {
@@ -1169,11 +1177,15 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             closeEditor();
         }
         if (button == 1) {
-            // A right click is the bigger step on a stepper and leaving on the network line, nothing else.
+            // A right click is the bigger step on a stepper, one back on a button that cycles and
+            // leaving on the network line, nothing else.
             for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
                 if (LogicPadMenu.fieldApplies(field, menu.activeKind()) && clickStepper(field, mouseX, mouseY, true)) {
                     return true;
                 }
+            }
+            if (clickCycle(mouseX, mouseY, true)) {
+                return true;
             }
             if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
                 press(LogicPadMenu.BUTTON_NETWORK_LEAVE);
@@ -1259,21 +1271,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             press(LogicPadMenu.BUTTON_PUSH);
             return true;
         }
-        for (RedstoneMode mode : RedstoneMode.values()) {
-            if (over(mouseX, mouseY, LogicPadMenu.redstoneSegment(mode))) {
-                press(LogicPadMenu.BUTTON_REDSTONE_BASE + mode.ordinal());
-                return true;
-            }
-        }
-        if (kind != TransferKind.REDSTONE) {
-            for (int index = 0; index < LogicPadMenu.SPREAD_ORDER.length; index++) {
-                if (over(mouseX, mouseY, LogicPadMenu.spreadSegment(index))) {
-                    if (menu.isLinked()) {
-                        press(LogicPadMenu.BUTTON_SPREAD_BASE + LogicPadMenu.SPREAD_ORDER[index].ordinal());
-                    }
-                    return true;
-                }
-            }
+        if (clickCycle(mouseX, mouseY, false)) {
+            return true;
         }
         for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
             if (!LogicPadMenu.fieldApplies(field, kind)) {

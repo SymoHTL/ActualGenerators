@@ -77,8 +77,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int BUTTON_TOGGLE_MODE = 1;
     /** Moves fluid between the tank and whatever container the cursor carries. */
     public static final int BUTTON_TANK = 2;
-    /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}. */
+    /** The redstone mode one back: a right click on the button {@link #BUTTON_CYCLE_REDSTONE} is a left click on. */
+    public static final int BUTTON_CYCLE_REDSTONE_BACK = 3;
+    /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}: the face's mode one on. See {@link #sideButton}. */
     public static final int BUTTON_SIDES_START = 100;
+    /** The same faces, the mode one back: a right click. */
+    public static final int BUTTON_SIDES_BACK_START = 150;
     /** Auto push/pull toggles are {@code BUTTON_AUTO_START + kind * 2 + (push ? 1 : 0)}. */
     public static final int BUTTON_AUTO_START = 200;
 
@@ -536,13 +540,34 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     // ------------------------------------------------------------------ buttons
 
+    /** The id a click on a face's button presses: its mode one on, or, for a right click, one back. */
+    public static int sideButton(TransferKind kind, RelativeSide side, boolean back) {
+        return (back ? BUTTON_SIDES_BACK_START : BUTTON_SIDES_START) + kind.ordinal() * 6 + side.ordinal();
+    }
+
+    /** Whether an id is a face button pressed with the right mouse button. */
+    protected static boolean sideBack(int id) {
+        return id >= BUTTON_SIDES_BACK_START && id < BUTTON_AUTO_START;
+    }
+
+    /** {@code kind * 6 + side} of a face button's id, pressed either way; out of range for any other id. */
+    protected static int sideIndex(int id) {
+        return id - (sideBack(id) ? BUTTON_SIDES_BACK_START : BUTTON_SIDES_START);
+    }
+
+    /** What a face's button goes through, in order: every mode, on a machine. */
+    public List<IoMode> sideChoices() {
+        return List.of(IoMode.values());
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id == BUTTON_CYCLE_REDSTONE) {
+        if (id == BUTTON_CYCLE_REDSTONE || id == BUTTON_CYCLE_REDSTONE_BACK) {
             if (!hasRedstoneButton()) {
                 return false;
             }
-            machine.setRedstoneMode(machine.redstoneMode().next());
+            RedstoneMode now = machine.redstoneMode();
+            machine.setRedstoneMode(id == BUTTON_CYCLE_REDSTONE_BACK ? now.previous() : now.next());
             return true;
         }
         if (id == BUTTON_TANK) {
@@ -551,14 +576,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;
         }
-        int sideButton = id - BUTTON_SIDES_START;
+        int sideButton = sideIndex(id);
         if (sideButton >= 0 && sideButton < TransferKind.material().length * 6) {
             TransferKind kind = TransferKind.byOrdinal(sideButton / 6);
             if (!supportsKind(kind)) {
                 return false;
             }
             RelativeSide side = RelativeSide.byOrdinal(sideButton % 6);
-            machine.sideConfig().cycle(kind, side);
+            machine.sideConfig().cycle(kind, side, sideBack(id));
             machine.invalidateCapabilitiesOnSideChange();
             return true;
         }

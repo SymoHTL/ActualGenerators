@@ -52,12 +52,24 @@ frozen yet i havent played in my world so you can change as you please").
   its own block and into the block it is on. Tested at the 60 places a redstone block can stand
   beside either, every facing; red before the fix for the 30 beside the block it is on
   (`aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction`).
-- [ ] "redstone signal needs to be settable for each action (In, Out, Push) not all for 1 (Out
-  and Push are defaulted to redstone off".
-- [ ] "either a button that opens like a dropdown or a cycle though button" for the redstone
-  modes, and "the sorting modes should also get the new button/menu".
-- [ ] "why is the spread mode shared per network? does it make sense doing it per node?": per
-  sending pad ("yes spread per Pad").
+- [x] "redstone signal needs to be settable for each action (In, Out, Push) not all for 1 (Out
+  and Push are defaulted to redstone off". Done 2026-12-16: a torch button under each of In,
+  Out and Push, each its own mode. A fresh pad: In "Ignored", Out and Push "Needs no signal"
+  (a signal stops them), all "Ignored" on the redstone tab. "Redstone off" read as "Needs no
+  signal" is my reading and one line to change (`PadAction.startsWith`). What it changes: a
+  pad on a machine held on by a lever sends nothing until Out is set to Ignored.
+  `inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`, green on its first
+  run, then red three ways (every default Ignored; the push door asking Out's mode; the
+  receivers asking Out's mode).
+- [x] "either a button that opens like a dropdown or a cycle though button" for the redstone
+  modes, and "the sorting modes should also get the new button/menu". Done 2026-12-16: cycle
+  buttons, the three torches and the spread button beside them; a left click one on, a right
+  click one back, the tooltip lists every choice with the one in use marked.
+- [x] "why is the spread mode shared per network? does it make sense doing it per node?": per
+  sending pad ("yes spread per Pad"). Done 2026-12-16: the spread is the pad's own per channel
+  and kind, settable before the pad is linked; the overview no longer lists one per channel.
+  `twoSendersOnOneChannelEachSpreadTheirOwnWay`, green on its first run, then red with the
+  order of a push's receivers read as nearest first whatever the pad says.
 - [ ] "we should add small arrows to the linking tool that show what the pad does/would do".
 - [x] "Same label, one upgrade but when i took the upgrade out of 1 pad i got only 1 back and in
   the second one it was also gone, remove this feature": a label carries no upgrades, and
@@ -124,8 +136,13 @@ code (2026-12-15) found these, none of them built:
   `checkCountsAreWrittenOneWay`).
 - [ ] "stuff in the guide that is for mod authors or modpack authors in a separate guide ME
   section not just on every item/section".
-- [ ] "every button thats a cycle button needs to have different cycle directions for left/right
-  click".
+- [x] "every button thats a cycle button needs to have different cycle directions for left/right
+  click". Done 2026-12-16: a machine's redstone button, every face of the side panel, the
+  Tesla Array's seed mode, a pad's torches and its spread: left one on, right one back.
+  `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (3,326 presses in 56 windows; red
+  for 135 buttons with every back id stepping forward) and the build step
+  `checkCyclesGoBothWays` (red six ways). Not gated: that the screen sends the back id on a
+  right click (client code; CLAUDE.md HAZARD).
 - [x] "i cant put more than a stack into machines which can stack to multiple slots". Done
   2026-12-16: a hand puts in what the block takes and carries out a stack at a time, every slot
   of every window (`everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime`, red before: 542 of
@@ -367,6 +384,29 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The pads' redstone per job, the spread per pad, buttons that cycle both ways (2026-12-16, run
+  on the server only). Survival, the showroom world:
+  - A pad's window, items tab: under In, Out and Push a torch button each, right of them the
+    spread button (a fork and two letters). Hover a torch: "Redstone for Out: Needs no
+    signal", the four modes listed with the one in use marked, last line "Click: next · Right
+    click: previous". Left clicks go Ignored, Needs a signal, Needs no signal, Off; right
+    clicks the other way. A role that is off shows its torch unlit.
+  - A fresh pad: In "Ignored", Out and Push "Needs no signal". On the redstone tab: Out and
+    In only, both "Ignored", three source buttons where Push was, no spread button.
+  - Two chests with pads, Out on one and In on the other: items move. A lever on beside the
+    sending pad OR beside its chest: they stop. Out's torch to Ignored: they move again. The
+    lever beside the receiving pad instead: nothing changes, until In's torch is set to Needs
+    no signal.
+  - A hopper into a pad with Push on: items pass. A redstone block beside the pad: the hopper
+    keeps them. Push's torch to Ignored: they pass, while Out on the same pad is still held.
+  - The spread button on a pad with NO network: it cycles (NF, RR, RN, ES; right click back).
+    Two sending pads on one channel into two chests, one NF and one RR: the first fills the
+    nearest chest only, the second fills the two in turn.
+  - The network overview (the eye in the picker): no spread beside a channel.
+  - Any machine: the R button and every face square of the side panel go one on with a left
+    click and one back with a right, the tooltip listing the choices. A hatch's face: either
+    click flips it. The Tesla Array's seed button: by hand, whenever it can, on a redstone
+    signal, and back with a right click.
 - The frame is the casing, and his recipe words of 2026-09-09 (2026-12-16, run on the server
   only). In JEI, survival:
   - No Machine Frame anywhere: not in the creative tab, not in JEI.

@@ -209,6 +209,7 @@ onto the cages; a step outside it and there is nothing. All three can be switche
 client config if you would rather not look at them.
 It needs nine towers before it will do it at all, and afterwards the array is spent for forty
 minutes, which is the point: the weather is everybody's. The button beside the bolt says
-whether it also fires by itself whenever it can, or on a redstone signal, or never.
+whether it also fires by itself whenever it can, or on a redstone signal, or only by hand. A left
+click steps on, a right click back.
 
 <RecipeFor id="actualgenerators:tesla_array" />

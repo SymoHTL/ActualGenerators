@@ -435,12 +435,12 @@ public class PadFace {
 
     /**
      * Whether something pushed into the pad may leave through a channel: the link's PU switch is
-     * on and its redstone allows. PU is its own switch because EX is the timed pull, and a hopper
+     * on and Push's redstone mode allows. PU is its own switch because EX is the timed pull, and a hopper
      * behind the pad would be pulled from as well as pushing. What a push skips is the clock, the
      * Amount, the keep-behind and the fee.
      */
     boolean pushesOn(PadChannel link) {
-        return link.pushEnabled() && link.canRun();
+        return link.pushEnabled() && link.canRun(PadAction.PUSH);
     }
 
     /**
@@ -463,8 +463,7 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
                 if (!receivers.isEmpty()) {
-                    remaining = LinkTransfer.pushItems(link,
-                            manager.channelDistribution(networkId, channel, TransferKind.ITEM), remaining,
+                    remaining = LinkTransfer.pushItems(link, link.distribution(), remaining,
                             receivers, channel, simulate);
                     // A promise is one channel's: the next may lead to the same block, and its room is there once.
                     if (simulate && remaining.getCount() < stack.getCount()) {
@@ -536,8 +535,7 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushFluid(link,
-                            manager.channelDistribution(networkId, channel, TransferKind.FLUID),
+                    carried += LinkTransfer.pushFluid(link, link.distribution(),
                             fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
                     if (action.simulate() && carried > 0) {
                         break;
@@ -566,8 +564,7 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushEnergy(
-                            manager.channelDistribution(networkId, channel, TransferKind.ENERGY), amount - carried,
+                    carried += LinkTransfer.pushEnergy(link.distribution(), amount - carried,
                             receivers, simulate);
                     if (simulate && carried > 0) {
                         break;

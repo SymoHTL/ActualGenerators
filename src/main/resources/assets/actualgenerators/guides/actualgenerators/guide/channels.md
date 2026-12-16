@@ -22,10 +22,12 @@ The window is three levels, one band each:
    since four names do not fit; the band above them names the open one. A tab is filled in the
    network's colour when the channel carries that kind, and dark when it does not.
 3. **The open tab** is everything this pad does with that kind on that channel: whether the
-   channel carries it, IN, EX and PU, spread, redstone, the Filter slot and the four numbers.
+   channel carries it, In, Out and Push with a redstone button under each, the spread, the Filter
+   slot and the four numbers.
 
 Nothing on a tab is shared with another tab. A pad can pour energy on white while it trickles
-items on white, each with its own numbers, its own filter and its own redstone mode.
+items on white, each with its own numbers, its own filter, its own spread and its own redstone
+modes.
 
 ## What a channel carries
 
@@ -38,10 +40,10 @@ for every channel nobody has given a job yet.
 
 ## What this pad does with it
 
-- **IN**: this pad receives this kind on the channel.
-- **EX**: this pad sends this kind on the channel, pulling it out of the block behind it.
-- **PU**: what the block behind the pad pushes into it leaves on the channel. EX is the timed
-  pull; PU is the door, and a hopper or a pattern provider behind the pad wants only the door.
+- **In**: this pad receives this kind on the channel.
+- **Out**: this pad sends this kind on the channel, pulling it out of the block behind it.
+- **Push**: what the block behind the pad pushes into it leaves on the channel. Out is the timed
+  pull; Push is the door, and a hopper or a pattern provider behind the pad wants only the door.
   See [Logic Pads](logic-pads.md).
 
 Click to toggle; any of them may be on at once. The two are separate on purpose. One pad on a chest can
@@ -51,8 +53,10 @@ a pad is a face.
 
 ## Spread
 
-Each kind on each channel has a spread mode, shown on the spread button by two letters; a click
-goes to the next one:
+Every sending pad has its own spread for each kind on each channel, shown on the spread button
+by two letters. Two pads that send on the same channel can each spread their own way, and a pad's
+spread can be set before the pad is on a network. A left click goes to the next one, a right click
+to the one before, and the tooltip lists all four:
 
 - **Nearest first** (NF): a sender hands everything to the highest-priority receiver, nearest first
   among equals, and only moves on when that one is full. This is what "send it over there" means,
@@ -71,9 +75,20 @@ hundreds of receivers on one channel that adds up, so it is the one to pick on p
 
 ## Redstone
 
-The **R** button is this link's redstone mode: always, with signal, without signal, never. It
-reads the signal at the pad's block. Left click steps forward, right click back. Items on white
-can wait for a lever while energy on white keeps flowing.
+Under In, Out and Push sits a torch button each: that job's redstone mode.
+
+- **Ignored**: runs whatever the signal.
+- **Needs a signal**: runs only while there is one.
+- **Needs no signal**: stops while there is one.
+- **Off**: never runs.
+
+A left click steps forward, a right click back, and the tooltip lists all four. The signal is the
+one into the pad's own block or into the block the pad is on.
+
+A fresh pad starts with In on Ignored and with Out and Push on Needs no signal: a lever beside a
+pad or its block stops what that pad sends and leaves what it receives alone. Each job has its
+own mode, so a pad can keep taking items while a signal holds back what it sends, and items on
+white can wait for a lever while energy on white keeps flowing.
 
 For redstone *over* the network, a level read behind one pad and put out behind another, see
 [Redstone over the network](redstone.md): the fourth tab.

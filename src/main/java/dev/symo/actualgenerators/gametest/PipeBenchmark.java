@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
+import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -790,11 +791,17 @@ public final class PipeBenchmark {
         private final List<PadFace> takers = new ArrayList<>();
         private final List<EnergyInjectorBlockEntity> injectors = new ArrayList<>();
         @Nullable UUID network;
-        private @Nullable LinkNetworkManager manager;
 
         @Override
         public String mover() {
             return "pads";
+        }
+
+        /** Every sender's spread: the bench world's station runs this rig once in each. */
+        void spread(Distribution spread) {
+            for (PadFace sender : senders) {
+                sender.link(ITEMS, TransferKind.ITEM).setDistribution(spread);
+            }
         }
 
         @Override
@@ -806,7 +813,6 @@ public final class PipeBenchmark {
         public void build(Hall hall) {
             GameTestHelper helper = hall.helper;
             LinkNetworkManager manager = LogicPadTests.manager(helper);
-            this.manager = manager;
             for (Store store : hall.stores) {
                 LogicPadTests.pad(helper, store.mover(), store.toStore());
                 if (!(helper.getBlockEntity(store.mover()) instanceof LogicPadBlockEntity padBlock)
@@ -859,9 +865,8 @@ public final class PipeBenchmark {
             PadChannel link = senders.getFirst().link(ITEMS, TransferKind.ITEM);
             String tier = senders.getFirst().upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).isEmpty()
                     ? "no tier" : "ultimate tier";
-            // Read off the network: the bench world's station runs this rig in every spread.
-            String spread = manager == null ? "?" : manager.channelDistribution(network, ITEMS, TransferKind.ITEM)
-                    .name().toLowerCase(Locale.ROOT).replace('_', ' ');
+            // Read off a sender: the bench world's station runs this rig in every spread.
+            String spread = link.distribution().name().toLowerCase(Locale.ROOT).replace('_', ' ');
             return link.amount() + " a send, a send every " + link.delayTicks() + " ticks, " + spread + ", " + tier;
         }
 

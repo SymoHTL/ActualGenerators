@@ -134,7 +134,7 @@ public final class WholePush {
                         continue;
                     }
                     if (spread == null) {
-                        spread = manager.channelDistribution(door.networkId(), channel, kind);
+                        spread = sending.distribution();
                     }
                     for (PadFace receiver : receivers) {
                         GlobalPos at = machineOf(receiver);

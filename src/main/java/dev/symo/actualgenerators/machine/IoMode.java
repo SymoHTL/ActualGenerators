@@ -28,6 +28,11 @@ public enum IoMode {
         return VALUES[(ordinal() + 1) % VALUES.length];
     }
 
+    /** The one before: what a right click on a button that cycles gives. */
+    public IoMode previous() {
+        return VALUES[(ordinal() + VALUES.length - 1) % VALUES.length];
+    }
+
     public static IoMode byOrdinal(int ordinal) {
         return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : DISABLED;
     }

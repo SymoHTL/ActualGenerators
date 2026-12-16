@@ -383,10 +383,6 @@ public class LinkNetworkManager extends SavedData {
             if (!settings.carriesAnything()) {
                 continue;
             }
-            List<Integer> spreads = new ArrayList<>(TransferKind.all().length);
-            for (TransferKind kind : TransferKind.all()) {
-                spreads.add(settings.distribution(kind).ordinal());
-            }
             int senders = 0;
             int receivers = 0;
             for (PadFace face : loaded) {
@@ -402,7 +398,7 @@ public class LinkNetworkManager extends SavedData {
                 senders += sends ? 1 : 0;
                 receivers += receives ? 1 : 0;
             }
-            channels.add(new NetworkOverview.Channel(channel, settings.kinds(), spreads, senders, receivers));
+            channels.add(new NetworkOverview.Channel(channel, settings.kinds(), senders, receivers));
         }
         return new NetworkOverview(id, network.name, network.colour, new Access(network.ownerName, network.shared, false),
                 members(id), network.home, network.center, pads, injectors, channels);
@@ -1014,20 +1010,6 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
-    public Distribution channelDistribution(@Nullable UUID id, int channel, TransferKind kind) {
-        Network network = id == null ? null : networks.get(id);
-        return network == null ? Distribution.NEAREST_FIRST : network.channel(channel).distribution(kind);
-    }
-
-    public void setChannelDistribution(@Nullable UUID id, int channel, TransferKind kind, Distribution distribution) {
-        Network network = id == null ? null : networks.get(id);
-        if (network != null) {
-            network.channel(channel).setDistribution(kind, distribution);
-            setDirty();
-            wake(id);
-        }
-    }
-
     // ------------------------------------------------------------------ redstone into the block a pad is on
 
     /**
@@ -1162,9 +1144,10 @@ public class LinkNetworkManager extends SavedData {
                 if ((kinds & ChannelSettings.bit(kind)) == 0 || !paid && kind != TransferKind.ENERGY) {
                     continue;
                 }
-                Distribution distribution = settings.distribution(kind);
                 for (PadFace sender : sendersFor(network, channel, kind, pads)) {
                     PadChannel link = sender.link(channel, kind);
+                    // The spread is the sending pad's own: two senders on a channel may each go their way.
+                    Distribution distribution = link.distribution();
                     // Each link keeps its own clock: Amount every Delay ticks is what it was
                     // promised, and a pass that comes early for it leaves it alone.
                     if (link.dueAt(time)) {
@@ -1215,7 +1198,7 @@ public class LinkNetworkManager extends SavedData {
                 for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                     if (levels[channel] > emit) {
                         PadChannel link = face.link(channel, TransferKind.REDSTONE);
-                        if (link.insertEnabled() && link.canRun()) {
+                        if (link.insertEnabled() && link.canRun(PadAction.IN)) {
                             emit = levels[channel];
                         }
                     }
@@ -1295,7 +1278,7 @@ public class LinkNetworkManager extends SavedData {
     /**
      * Who this sender may offer to on a channel, in the order it should offer.
      *
-     * <p>Priority decides first and is not negotiable; the channel's distribution mode only
+     * <p>Priority decides first and is not negotiable; the sending pad's spread only
      * settles ties. Round-robin does that by moving the front of the queue along one place every
      * pass, so a sender with more to give than any one receiver can take still spreads it around.
      */
@@ -1310,10 +1293,10 @@ public class LinkNetworkManager extends SavedData {
         if (network == null || !network.channel(channel).carries(kind)) {
             return List.of();
         }
-        return receiversFor(network, sender, channel, kind, network.channel(channel).distribution(kind), !simulate);
+        return receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), !simulate);
     }
 
-    /** The pads sending on a channel and kind: EX on, redstone allowing, in reach. Kept until a pad changes. */
+    /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
     private static List<PadFace> sendersFor(Network network, int channel, TransferKind kind, List<PadFace> pads) {
         int slot = channel * TransferKind.all().length + kind.ordinal();
         List<PadFace> senders = network.senders[slot];
@@ -1321,7 +1304,7 @@ public class LinkNetworkManager extends SavedData {
             senders = new ArrayList<>();
             for (PadFace face : pads) {
                 PadChannel link = face.link(channel, kind);
-                if (link.extractEnabled() && link.canRun() && face.inReach()) {
+                if (link.extractEnabled() && link.canRun(PadAction.OUT) && face.inReach()) {
                     senders.add(face);
                 }
             }
@@ -1392,7 +1375,7 @@ public class LinkNetworkManager extends SavedData {
         List<Ranked> ranked = new ArrayList<>(pads.size());
         for (PadFace face : pads) {
             PadChannel link = face.link(channel, kind);
-            if (face == sender || !link.insertEnabled() || !link.canRun() || !face.inReach()
+            if (face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()
                     || sameTarget(sender, face)) {
                 continue;
             }

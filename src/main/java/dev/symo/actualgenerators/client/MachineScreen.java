@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -295,9 +296,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             graphics.renderTooltip(font, rampTooltip(), mouseX, mouseY);
         } else if (menu.hasRedstoneButton()
                 && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.renderTooltip(font, List.of(
-                            Component.translatable("gui.actualgenerators.redstone",
-                                    Component.translatable(redstoneKey())).getVisualOrderText()),
+            graphics.renderComponentTooltip(font, Chrome.cycleTooltip(
+                            Component.translatable("gui.actualgenerators.redstone", Chrome.redstoneName(menu.redstoneMode())),
+                            List.of(RedstoneMode.values()), menu.redstoneMode(), Chrome::redstoneName),
                     mouseX, mouseY);
         } else if (menu.hasSideConfig()
                 && isOver(mouseX, mouseY, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
@@ -676,10 +677,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         };
     }
 
-    private String redstoneKey() {
-        return "gui.actualgenerators.redstone." + menu.redstoneMode().name().toLowerCase(java.util.Locale.ROOT);
-    }
-
     // ------------------------------------------------------------------ side configuration
 
     private int panelLeft() {
@@ -732,14 +729,11 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 if (!blocked) {
                     graphics.fill(faceX + 1, faceY + 1, faceX + FACE_SIZE - 2, faceY + FACE_SIZE - 2, 0x40FFFFFF);
                 }
-                List<net.minecraft.util.FormattedCharSequence> tooltip = new ArrayList<>();
-                tooltip.add(Component.translatable("gui.actualgenerators.side." + side.name().toLowerCase(java.util.Locale.ROOT))
-                        .getVisualOrderText());
-                tooltip.add((blocked
-                        ? Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY)
-                        : Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(java.util.Locale.ROOT)))
-                        .getVisualOrderText());
-                graphics.renderTooltip(font, tooltip, mouseX, mouseY);
+                Component sideName = Component.translatable(
+                        "gui.actualgenerators.side." + side.name().toLowerCase(java.util.Locale.ROOT));
+                graphics.renderComponentTooltip(font, blocked
+                        ? List.of(sideName, Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY))
+                        : Chrome.cycleTooltip(sideName, menu.sideChoices(), mode, MachineScreen::modeName), mouseX, mouseY);
             }
         }
 
@@ -809,6 +803,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int OUTPUT_COLOUR = 0xFFD8813E;
     private static final int BLOCKED_COLOUR = 0xFF4A4A4A;
 
+    private static Component modeName(IoMode mode) {
+        return Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     private static int modeColour(IoMode mode) {
         return switch (mode) {
             case DISABLED -> 0xFF8B8B8B;
@@ -866,7 +864,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (menu.hasRedstoneButton()
                 && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            pressButton(MachineMenu.BUTTON_CYCLE_REDSTONE);
+            // A button that cycles: a left click one on, a right click one back.
+            pressButton(button == 1 ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE);
             return true;
         }
         if (menu.hasTank() && !menu.getCarried().isEmpty()
@@ -886,13 +885,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             playClick();
             return true;
         }
-        if (sideConfigOpen && handleSideConfigClick(mouseX, mouseY)) {
+        if (sideConfigOpen && handleSideConfigClick(mouseX, mouseY, button == 1)) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private boolean handleSideConfigClick(double mouseX, double mouseY) {
+    private boolean handleSideConfigClick(double mouseX, double mouseY, boolean back) {
         int x = panelLeft();
         int y = panelTop();
 
@@ -913,7 +912,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             int faceY = y + 20 + cell[1] * FACE_SIZE;
             if (isOver(mouseX, mouseY, faceX, faceY, FACE_SIZE, FACE_SIZE)) {
                 if (!menu.sideBlocked(side)) {
-                    pressButton(MachineMenu.BUTTON_SIDES_START + selectedKind().ordinal() * 6 + side.ordinal());
+                    pressButton(MachineMenu.sideButton(selectedKind(), side, back));
                 }
                 return true;
             }

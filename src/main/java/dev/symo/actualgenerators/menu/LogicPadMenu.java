@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.logistics.PadAction;
 import net.neoforged.neoforge.network.PacketDistributor;
 import dev.symo.actualgenerators.network.ChannelNamesPayload;
 import dev.symo.actualgenerators.network.ClipboardPayload;
@@ -51,13 +52,16 @@ import java.util.UUID;
  * <p>Three levels, each in its own band. The palette picks a channel; the band under it names it
  * for the whole network. The tabs pick a kind, and each carries a box that says whether the
  * channel carries that kind at all. The panel the open tab joins is that one link
- * ({@link PadChannel}): In, Out and Push, every redstone mode and every spread as a strip of
- * segments with the one in use lit, the Filter slot, the four numbers and, under them, the rate
- * those numbers make. None of it is shared with another kind, so what a click changes is exactly
- * what the open tab says. The redstone tab is the short one: no door, no spread and one number,
- * and where Push would be sit the three things a sender can read off its block.
+ * ({@link PadChannel}): In, Out and Push, under each the redstone mode it listens to, beside
+ * them how the pad spreads what it sends, the Filter slot, the four numbers and, under them, the
+ * rate those numbers make. None of it is shared with another kind, so what a click changes is
+ * exactly what the open tab says. The redstone tab is the short one: no door, no spread and one
+ * number, and where Push would be sit the three things a sender can read off its block.
  *
- * <p>A left click does the thing; every state is on screen, so nothing cycles. Turning a role on
+ * <p>A left click does the thing. The redstone modes and the spread are buttons that cycle
+ * (Symo, 2026-12-15: "a cycle though button"), a left click the next and a right click the one
+ * before, each its own id ({@link #redstonePress}, {@link #spreadPress}): the server steps from
+ * what the pad is set to, so two quick clicks are two steps. Turning a role on
  * for a kind the channel does not carry yet carries it too (Symo's P3, "one click"). A number
  * steps by 1, 8 (shift or right) or 64 (ctrl), or is typed: a click on the value opens it for the
  * keyboard and a {@link dev.symo.actualgenerators.network.SetPadNumberPayload} carries what was
@@ -83,9 +87,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int DATA_KINDS_BASE = 2;
     private static final int CHANNELS_PER_KIND_SLOT = 4;
     private static final int KIND_SLOTS = PadFace.CHANNELS / CHANNELS_PER_KIND_SLOT;
-    /** Two bits per kind of the chosen channel: the spread's ordinal. */
-    public static final int DATA_SPREAD = DATA_KINDS_BASE + KIND_SLOTS;
-    public static final int DATA_PADS = DATA_SPREAD + 1;
+    public static final int DATA_PADS = DATA_KINDS_BASE + KIND_SLOTS;
     public static final int DATA_INJECTORS = DATA_PADS + 1;
     /** Whether the viewer may use the window at all: the network's owner, the invited, or anyone on a public one. */
     public static final int DATA_ACCESS = DATA_INJECTORS + 1;
@@ -112,12 +114,14 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int BUTTON_RESET = BUTTON_PAUSE + 1;
     /** {@code BUTTON_CARRY_BASE + kind.ordinal()}: the chosen channel carries that kind, for the whole network; again stops it. */
     public static final int BUTTON_CARRY_BASE = BUTTON_RESET + 1;
-    /** {@code BUTTON_REDSTONE_BASE + mode.ordinal()}: the open link's redstone mode. */
+    /** See {@link #redstonePress}: In's, Out's or Push's redstone mode on the open link, one on or one back. */
     public static final int BUTTON_REDSTONE_BASE = BUTTON_CARRY_BASE + 4;
     /** {@code BUTTON_SOURCE_BASE + source.ordinal()}: what a redstone sender reads; the redstone tab only. */
-    public static final int BUTTON_SOURCE_BASE = BUTTON_REDSTONE_BASE + 4;
-    /** {@code BUTTON_SPREAD_BASE + distribution.ordinal()}: how the channel spreads the open kind; linked, not redstone. */
-    public static final int BUTTON_SPREAD_BASE = BUTTON_SOURCE_BASE + 3;
+    public static final int BUTTON_SOURCE_BASE = BUTTON_REDSTONE_BASE + PadAction.values().length * 2;
+    /** How the open link spreads what it sends, one on; not on the redstone tab. */
+    public static final int BUTTON_SPREAD = BUTTON_SOURCE_BASE + 3;
+    /** The same, one back: a right click. */
+    public static final int BUTTON_SPREAD_BACK = BUTTON_SPREAD + 1;
 
     public static final int FIELD_KEEP = 0;
     public static final int FIELD_AMOUNT = 1;
@@ -190,13 +194,10 @@ public class LogicPadMenu extends AbstractContainerMenu {
     private static final int FILTER_SLOT_X = 148;
     private static final int FILTER_SLOT_Y = ROLE_Y;
 
-    /** The redstone modes, then the spreads, each a strip with the one in use lit. */
+    /** Under each role the redstone mode it listens to, and beside them the spread: buttons that cycle. */
     private static final int STRIP_Y = 83;
-    public static final MachineLayout.Box REDSTONE_CAPTION = new MachineLayout.Box("redstone caption", 12, STRIP_Y, 8, ROW_HEIGHT);
-    public static final MachineLayout.Box SPREAD_CAPTION = new MachineLayout.Box("spread caption", 68, STRIP_Y, 8, ROW_HEIGHT);
-    /** The spreads left to right: the default first, even split last. */
-    public static final Distribution[] SPREAD_ORDER = {
-            Distribution.NEAREST_FIRST, Distribution.ROUND_ROBIN, Distribution.RANDOM, Distribution.EVEN_SPLIT};
+    public static final MachineLayout.Box SPREAD_BUTTON = new MachineLayout.Box("spread button", 118, STRIP_Y, 28, ROW_HEIGHT);
+    public static final MachineLayout.Box SPREAD_TEXT = new MachineLayout.Box("spread text", 130, STRIP_Y + 3, 14, 8);
 
     /** The four numbers: two columns of caption, minus, value and plus, two rows. */
     private static final int FIELD_Y = 98;
@@ -251,6 +252,36 @@ public class LogicPadMenu extends AbstractContainerMenu {
         };
     }
 
+    public static MachineLayout.Box roleButton(PadAction action) {
+        return switch (action) {
+            case IN -> INSERT_BUTTON;
+            case OUT -> EXTRACT_BUTTON;
+            case PUSH -> PUSH_BUTTON;
+        };
+    }
+
+    /** Whether a kind's tab has an action at all: the redstone tab has no Push. */
+    public static boolean hasAction(TransferKind kind, PadAction action) {
+        return action != PadAction.PUSH || kind != TransferKind.REDSTONE;
+    }
+
+    /** The button under a role that says, and cycles, the redstone mode that role listens to. */
+    public static MachineLayout.Box redstoneButton(PadAction action) {
+        MachineLayout.Box role = roleButton(action);
+        return new MachineLayout.Box("redstone " + action.name().toLowerCase(Locale.ROOT),
+                role.x(), STRIP_Y, role.width(), ROW_HEIGHT);
+    }
+
+    /** The id a click on an action's redstone button presses: its mode one on, or, for a right click, one back. */
+    public static int redstonePress(PadAction action, boolean back) {
+        return BUTTON_REDSTONE_BASE + action.ordinal() * 2 + (back ? 1 : 0);
+    }
+
+    /** The id a click on the spread button presses: the next spread, or, for a right click, the one before. */
+    public static int spreadPress(boolean back) {
+        return back ? BUTTON_SPREAD_BACK : BUTTON_SPREAD;
+    }
+
     /** Where a button's word goes: inside its edge, a row lower than its top. */
     public static MachineLayout.Box buttonText(MachineLayout.Box button) {
         return new MachineLayout.Box(button.name() + " text", button.x() + 2, button.y() + 3, button.width() - 4, 8);
@@ -259,16 +290,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** On the redstone tab, in Push's place: what a sender reads, one segment a source. */
     public static MachineLayout.Box sourceSegment(SignalSource source) {
         return new MachineLayout.Box("source " + source.shortLabel(), 76 + source.ordinal() * 16, ROLE_Y, 16, ROW_HEIGHT);
-    }
-
-    public static MachineLayout.Box redstoneSegment(RedstoneMode mode) {
-        return new MachineLayout.Box("redstone " + mode.name().toLowerCase(Locale.ROOT),
-                21 + mode.ordinal() * 11, STRIP_Y, 11, ROW_HEIGHT);
-    }
-
-    /** The {@code index}th spread segment, in {@link #SPREAD_ORDER}. */
-    public static MachineLayout.Box spreadSegment(int index) {
-        return new MachineLayout.Box("spread " + SPREAD_ORDER[index].shortLabel(), 77 + index * 16, STRIP_Y, 16, ROW_HEIGHT);
     }
 
     public static MachineLayout.Box segmentText(MachineLayout.Box segment) {
@@ -332,15 +353,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
         } else {
             boxes.add(PUSH_BUTTON);
         }
-        boxes.add(REDSTONE_CAPTION);
-        for (RedstoneMode mode : RedstoneMode.values()) {
-            boxes.add(redstoneSegment(mode));
+        for (PadAction action : PadAction.values()) {
+            if (hasAction(kind, action)) {
+                boxes.add(redstoneButton(action));
+            }
         }
         if (kind != TransferKind.REDSTONE) {
-            boxes.add(SPREAD_CAPTION);
-            for (int index = 0; index < SPREAD_ORDER.length; index++) {
-                boxes.add(spreadSegment(index));
-            }
+            boxes.add(SPREAD_BUTTON);
         }
         for (int field = 0; field < FIELD_COUNT; field++) {
             boxes.add(fieldCaption(field));
@@ -768,9 +787,26 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return new Arrows(sends, receives, held);
     }
 
-    /** How the chosen channel spreads one kind. */
-    public Distribution channelDistribution(TransferKind kind) {
-        return Distribution.byOrdinal((data.get(DATA_SPREAD) >> (kind.ordinal() * 2)) & 3);
+    /** How the open link spreads what it sends. */
+    public Distribution spread() {
+        PadChannel link = link();
+        return link == null ? Distribution.NEAREST_FIRST : link.distribution();
+    }
+
+    /** The redstone mode one of In, Out and Push listens to on the open link. */
+    public RedstoneMode redstoneMode(PadAction action) {
+        PadChannel link = link();
+        return link == null ? action.startsWith(activeKind()) : link.redstoneMode(action);
+    }
+
+    /** Whether the open link has one of In, Out and Push switched on. */
+    public boolean roleOn(PadAction action) {
+        PadChannel link = link();
+        return link != null && switch (action) {
+            case IN -> link.insertEnabled();
+            case OUT -> link.extractEnabled();
+            case PUSH -> link.pushEnabled();
+        };
     }
 
     public boolean isLinked() {
@@ -862,9 +898,9 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return PadWindowText.segment(segmentText(sourceSegment(source)), source.shortLabel(), picked);
     }
 
-    public PadWindowText.Line spreadLine(int index) {
-        boolean picked = isLinked() && channelDistribution(activeKind()) == SPREAD_ORDER[index];
-        return PadWindowText.segment(segmentText(spreadSegment(index)), SPREAD_ORDER[index].shortLabel(), picked);
+    /** The two letters on the spread button: the spread in use. */
+    public PadWindowText.Line spreadLine() {
+        return PadWindowText.segment(SPREAD_TEXT, spread().shortLabel(), true);
     }
 
     public PadWindowText.Line captionLine(int field) {
@@ -908,9 +944,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
             }
         } else {
             lines.add(roleLine(BUTTON_PUSH));
-            for (int index = 0; index < SPREAD_ORDER.length; index++) {
-                lines.add(spreadLine(index));
-            }
+            lines.add(spreadLine());
         }
         for (int field = 0; field < FIELD_COUNT; field++) {
             lines.add(captionLine(field));
@@ -992,8 +1026,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
             setKind(face, carried, !carries(face, carried));
             return true;
         }
-        if (id >= BUTTON_REDSTONE_BASE && id < BUTTON_REDSTONE_BASE + RedstoneMode.values().length) {
-            link.setRedstoneMode(RedstoneMode.byOrdinal(id - BUTTON_REDSTONE_BASE));
+        if (id >= BUTTON_REDSTONE_BASE && id < BUTTON_SOURCE_BASE) {
+            PadAction action = PadAction.byOrdinal((id - BUTTON_REDSTONE_BASE) / 2);
+            if (!hasAction(kind, action)) {
+                return false;
+            }
+            RedstoneMode now = link.redstoneMode(action);
+            link.setRedstoneMode(action, (id - BUTTON_REDSTONE_BASE) % 2 == 1 ? now.previous() : now.next());
             return true;
         }
         if (id >= BUTTON_SOURCE_BASE && id < BUTTON_SOURCE_BASE + SignalSource.values().length) {
@@ -1003,12 +1042,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
             link.setSignalSource(SignalSource.byOrdinal(id - BUTTON_SOURCE_BASE));
             return true;
         }
-        if (id >= BUTTON_SPREAD_BASE && id < BUTTON_SPREAD_BASE + Distribution.values().length) {
-            if (!face.isLinked() || kind == TransferKind.REDSTONE) {
+        if (id == BUTTON_SPREAD || id == BUTTON_SPREAD_BACK) {
+            if (kind == TransferKind.REDSTONE) {
                 return false;
             }
-            Distribution picked = Distribution.byOrdinal(id - BUTTON_SPREAD_BASE);
-            manager(face).ifPresent(manager -> manager.setChannelDistribution(face.networkId(), chosen, kind, picked));
+            // The pad's own, like the rest of the link: set before the pad is on any network too.
+            Distribution now = link.distribution();
+            link.setDistribution(id == BUTTON_SPREAD_BACK ? now.previous() : now.next());
             return true;
         }
         boolean on;
@@ -1165,7 +1205,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return switch (index) {
                 case DATA_CHANNEL -> channel;
                 case DATA_KIND -> tab.ordinal();
-                case DATA_SPREAD -> manager == null ? 0 : packedSpread(manager, network, channel);
                 case DATA_PADS -> manager == null ? 0 : manager.padCount(network);
                 case DATA_INJECTORS -> manager == null ? 0 : manager.injectorCount(network);
                 case DATA_ACCESS -> manager == null || network == null || manager.canAccess(network, viewer) ? 1 : 0;
@@ -1183,14 +1222,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
             int packed = 0;
             for (int offset = 0; offset < CHANNELS_PER_KIND_SLOT; offset++) {
                 packed |= kindsOf(face, first + offset, manager) << (offset * 4);
-            }
-            return packed;
-        }
-
-        private static int packedSpread(LinkNetworkManager manager, @Nullable UUID network, int channel) {
-            int packed = 0;
-            for (TransferKind kind : TransferKind.all()) {
-                packed |= manager.channelDistribution(network, channel, kind).ordinal() << (kind.ordinal() * 2);
             }
             return packed;
         }

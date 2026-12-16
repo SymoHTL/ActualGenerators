@@ -219,6 +219,11 @@ still on one box, each named, and nothing said while it burns) and `aChargePutIn
 a placeholder has a `.one` twin or says why it needs none),
 `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`,
 `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate` (every tier and kind),
+`LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
+`LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`,
+`MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (every cycling
+button of every window a block of ours opens, a pad's included: as many left clicks as it has
+choices visit each once and end where they began, and every right click is one back),
 `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
 every page of ours in the recipe viewer),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
@@ -263,7 +268,9 @@ written as a string) and
 built and tested on), `checkTheDocsNameTheNeoForgeItIsBuiltOn` (the README and the newest
 CHANGELOG section name that NeoForge and no other), `checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
 `%,d` outside `Numbers`), `checkNoFirstLineOfASplit` (no `.split(...).get(0)`: the
-first line goes through `Chrome.firstLine`), `checkCountsAreWrittenOneWay` (a line with a
+first line goes through `Chrome.firstLine`), `checkCyclesGoBothWays` (an enum with `next()`
+has `previous()`, a `cycle...` method outside `client/` takes `boolean back`, no statement of a
+menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
 `.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
@@ -300,7 +307,9 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
-  int after it was written as a long loads as 0. A data component whose codec is a bare type
+  int after it was written as a long loads as 0. An enum saved by its ordinal (a pad's spread and
+  its three redstone modes, a machine's redstone mode) reads as another value once the enum is
+  reordered. A data component whose codec is a bare type
   (no field names) is frozen by its id alone. A save of every block entity read back with the
   old jar would be the gate.
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
@@ -328,6 +337,10 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   a dev client (`knowledge/integrations.md`). None; the model is client-only. A read of
   `ShellPattern`'s level helpers through a recording `BlockGetter` in a gametest would gate
   the shared half.
+- *A right click on a cycling button sends the back id*: half a gate. What the menu does with
+  the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
+  sends the back id on a right click is client code no gametest loads. A client gametest would
+  be the gate.
 - *The Crude Blast Furnace stokes before it takes the lot*, so a fuel that is also an
   ingredient is not counted twice: no test, since no shipped recipe takes a fuel. A gametest with
   a recipe that does would be the gate.
@@ -543,8 +556,19 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **A left click does the thing; a right click is only ever the bigger step, the previous mode
   or leaving**: steppers 1 / 8 (shift or right) / 64 (ctrl), every number typeable
   (`AmountExpression`; Enter sets, Esc leaves), a tooltip's last line says what a click does.
+- **A cycling button goes one on with a left click and one back with a right**, in every
+  window: the menu has a next id and a back id for it and steps from what the block is set to
+  NOW (a client never sends the value), every enum that cycles has `next()` and `previous()`,
+  and its tooltip is `Chrome.cycleTooltip` (the title with the value in use, every choice
+  listed with the one in use marked, the shared hint `gui.actualgenerators.cycle.hint` where
+  there are more than two). A button of two states does the same on either click (a hatch's
+  face). Every one of them went forward only (Symo, 2026-12-15: "every button thats a cycle
+  button needs to have different cycle directions for left/right click") — gates
+  `MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` and
+  `checkCyclesGoBothWays` in `./gradlew build`; the screen's half is a HAZARD above.
 - **Tooltips are one line of fact and one line of hint.** No sentences explaining the concept; the
-  item tooltip and the README are where prose lives.
+  item tooltip and the README are where prose lives. The one exception is a cycling button's
+  list of its choices (`Chrome.cycleTooltip`, the rule above).
 - **Run the client and do the thing before calling it done.** Tests that assert against your own
   model of the code agree with it by construction. Nothing is "working" until it has been used in
   a running game — say "untested in game" rather than "works" when that has not happened.
@@ -749,6 +773,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     the machine and not beside the pad was not heard (Symo, 2026-12-16: "the redstone supplied
     to the block the pad takes up doesnt work"; 30 of 60 places) — gate
     `LogicPadTests.aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction`.
+  - **In, Out and Push each have their own redstone mode** (`logistics/PadAction`,
+    `PadChannel.redstoneMode(action)`, asked through `canRun(action)`: the receivers ask In's,
+    the timed senders Out's, the push door and a whole pattern Push's). A fresh link starts
+    with In ignoring the signal and Out and Push stopped by one, all three ignoring it on the
+    redstone kind, and that start is `PadAction.startsWith` and nowhere else. Symo,
+    2026-12-15: "redstone signal needs to be settable for each action (In, Out, Push) not all
+    for 1 (Out and Push are defaulted to redstone off"; "redstone off" read as "Needs no
+    signal" is the agent's reading, his to change. RETIRED 2026-12-16: the one redstone mode
+    a link had for all it did (save key `Redstone`) — gate `LogicPadTests.
+    inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`.
+  - **The spread is the sending pad's own**, per channel and kind (`PadChannel.distribution`,
+    set before the pad is on a network): two senders on one channel each go their own way,
+    whether the pad sends on its clock, passes on what was pushed in or pushes a whole
+    pattern. RETIRED 2026-12-16 on Symo's pick "Per sending pad" ("yes spread per Pad"): the
+    spread as a setting of the network's channel (`ChannelSettings`), and with it the
+    overview's spread per kind — gate
+    `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`.
   - Filters are an ITEM (`FilterItem`): one list, per-entry IN / EX and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
   - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
@@ -788,8 +829,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
-  - A pad holds no inventory; four spreads (nearest-first default, round robin, random, even
-    split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
+  - A pad holds no inventory; four spreads, each sending pad's own (nearest-first default,
+    round robin, random, even split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
   - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,
     gate `ForeignInventoryTests` on the stand-ins of `ForeignInventories`): a simulated insert
     is believed for the one slot it was asked of and never summed over a block; a deep slot is

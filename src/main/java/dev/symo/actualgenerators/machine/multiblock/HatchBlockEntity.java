@@ -309,7 +309,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The side panel's face button: off, open, off again. Nothing on a face that looks into the structure. */
-    public void cycleSide(RelativeSide side) {
+    public void toggleSide(RelativeSide side) {
         TransferKind kind = transferKind();
         if (kind == null || blocked(side)) {
             return;

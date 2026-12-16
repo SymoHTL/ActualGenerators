@@ -349,7 +349,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.seed.mode.off", "by hand");
         add("gui.actualgenerators.tesla.seed.mode.when_ready", "whenever it can");
         add("gui.actualgenerators.tesla.seed.mode.with_signal", "on a redstone signal");
-        add("gui.actualgenerators.tesla.seed.mode.hint", "Left click steps, right goes back");
         add("jade.actualgenerators.efficiency", "Efficiency %s%% (heat %s%%)");
         add("jade.actualgenerators.coil_heat", "Heat %s");
         add("gui.actualgenerators.upgrade.installed", "Installed: %s / %s");
@@ -372,6 +371,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.speed", "Speed: x%s");
         add("gui.actualgenerators.tier.batch", "Batch: x%s");
         add("gui.actualgenerators.tier.hint", "Drop a tier upgrade here, or crouch-use one on the block");
+        add("gui.actualgenerators.cycle.hint", "Click: next \u00b7 Right click: previous");
         add("gui.actualgenerators.redstone", "Redstone: %s");
         add("gui.actualgenerators.redstone.always", "Ignored");
         add("gui.actualgenerators.redstone.with_signal", "Needs a signal");
@@ -438,7 +438,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.value.hint", "Click: type it \u00b7 400k, 1.5M, 2G, 64*3");
         add("gui.actualgenerators.link.kind.local", "This pad only, until it joins a network");
         add("gui.actualgenerators.link.no_access", "Not yours: the owner has not invited you");
-        add("gui.actualgenerators.link.spread.unlinked", "Spread is the network's: join one first");
+        add("gui.actualgenerators.link.spread", "Spread: %s");
+        add("gui.actualgenerators.link.redstone.in", "Redstone for In: %s");
+        add("gui.actualgenerators.link.redstone.out", "Redstone for Out: %s");
+        add("gui.actualgenerators.link.redstone.push", "Redstone for Push: %s");
         add("gui.actualgenerators.link.unlinked.hint", "Set it up now, join later \u00b7 Left: pick a network");
         add("gui.actualgenerators.link.role.sends", "Sends");
         add("gui.actualgenerators.link.role.receives", "Receives");
@@ -474,7 +477,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.full.off", "Full at: any stock at all");
         add("gui.actualgenerators.link.field.redstone", "A level has no such number");
         add("gui.actualgenerators.link.source", "Reads: %s");
-        add("gui.actualgenerators.link.source.signal", "the signal the block gives off");
+        add("gui.actualgenerators.link.source.signal", "the signal into the pad or its block");
         add("gui.actualgenerators.link.source.comparator", "the block's comparator reading");
         add("gui.actualgenerators.link.source.stock", "the block's stock, against Full");
         add("gui.actualgenerators.link.overlay.reach", "%s \u00b7 reach %s");
@@ -543,8 +546,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.role.also_carries", "Click: on, and carry %s on this channel");
         add("gui.actualgenerators.link.segment.in_use", "In use");
         add("gui.actualgenerators.link.segment.use", "Click: use this");
-        add("gui.actualgenerators.link.spread.unlinked.hint", "Left on the network line: pick one");
-        add("gui.actualgenerators.link.distribution.network", "Spread: %s, whole network");
         add("gui.actualgenerators.link.keep.leaves", "Keep %s: sends only what is above it");
         add("gui.actualgenerators.link.keep.stops", "Keep %s: fills only up to it");
         add("gui.actualgenerators.link.value.hint.delay", "Click: type it \u00b7 40, 2s, 10*4");

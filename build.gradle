@@ -380,6 +380,70 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// A button that cycles goes one on with a left click and one back with a right (Symo,
+// 2026-12-15: "every button thats a cycle button needs to have different cycle directions for
+// left/right click"). What the source shows: an enum that says what comes next() says what came
+// previous(); a method named cycle... takes the direction; and a window (menu/) never steps one
+// way in a statement without stepping the other. The walk over every window is
+// MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight; that a right
+// click on a screen reaches the back id is seen by neither (HAZARD in CLAUDE.md).
+def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def enums = 0
+        def steps = 0
+        sources.each { file ->
+            def path = root.relativize(file.toPath()).toString().replace('\\', '/')
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def next = code =~ /\b(\w+)\s+next\s*\(\s*\)\s*\{/
+            while (next.find()) {
+                def type = next.group(1)
+                // An iterator's next() is no cycle: only a type stepping through its own values.
+                if (!(code =~ ('\\benum\\s+' + type + '\\b')).find()) {
+                    continue
+                }
+                enums++
+                if (!(code =~ ('\\b' + type + '\\s+previous\\s*\\(\\s*\\)\\s*\\{')).find()) {
+                    offenders << "${path}: ${type} has next() and no previous()"
+                }
+            }
+            if (!path.contains('/client/')) {
+                def cycle = code =~ /\b(cycle\w*)\s*\(([^()]*)\)\s*\{/
+                while (cycle.find()) {
+                    if (!(cycle.group(2) =~ /\bboolean\s+back\b/).find()) {
+                        offenders << "${path}: ${cycle.group(1)}(${cycle.group(2).trim()}) takes no 'boolean back'"
+                    }
+                }
+            }
+            if (path.contains('/menu/')) {
+                code.split(';').each { statement ->
+                    def on = statement.contains('.next()')
+                    def back = statement.contains('.previous()')
+                    if (on || back) {
+                        steps++
+                        if (on != back) {
+                            offenders << "${path}: steps one way only: ${statement.trim().replaceAll(~/\s+/, ' ')}"
+                        }
+                    }
+                }
+            }
+        }
+        if (enums < 4 || steps < 4) {
+            throw new GradleException("checkCyclesGoBothWays: found ${enums} enums with next() and ${steps} steps in menu/, "
+                    + "and the mod has more of both; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkCyclesGoBothWays: a button that cycles goes on with a left click and back "
+                    + "with a right:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkCyclesGoBothWays: ${enums} enums that cycle and ${steps} steps in the windows, all both ways")
+    }
+}
+tasks.named('check') { dependsOn checkCyclesGoBothWays }
+
 // A line that puts a number before the thing it counts has a second form for exactly one, under
 // the same key with ".one" behind it ("3048 coil", "1 pads"), and Counted.key picks between them.
 // A key that has the form is named in the code only as the first argument of Counted.key, and

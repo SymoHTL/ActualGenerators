@@ -244,10 +244,8 @@ public final class ShowroomMods extends BenchStations.Station {
         network = manager.create(NETWORK, level.dimension());
         manager.setChannelKind(network, INFUSING, TransferKind.ITEM, true);
         manager.setChannelKind(network, TO_STORES, TransferKind.ITEM, true);
-        manager.setChannelDistribution(network, TO_STORES, TransferKind.ITEM, Distribution.EVEN_SPLIT);
         manager.setChannelKind(network, FROM_STORES, TransferKind.ITEM, true);
         manager.setChannelKind(network, FROM_STORES, TransferKind.ENERGY, true);
-        manager.setChannelDistribution(network, FROM_STORES, TransferKind.ENERGY, Distribution.EVEN_SPLIT);
 
         floor(helper);
         injector(helper, showroom);
@@ -487,7 +485,10 @@ public final class ShowroomMods extends BenchStations.Station {
     private void stores(GameTestHelper helper, UUID showroom) {
         IItemHandler cobble = ShowroomStations.chest(helper, COBBLE_CHEST);
         ShowroomStations.stock(cobble, 0, cobble.getSlots(), () -> new ItemStack(Items.COBBLESTONE, 64));
-        send(ShowroomStations.pad(helper, COBBLE_CHEST.south(), Direction.NORTH, network, true), TO_STORES, TransferKind.ITEM);
+        PadFace cobblePad = ShowroomStations.pad(helper, COBBLE_CHEST.south(), Direction.NORTH, network, true);
+        send(cobblePad, TO_STORES, TransferKind.ITEM);
+        // The one item sender that shares its sends among the stores; a spread is the sending pad's own.
+        cobblePad.link(TO_STORES, TransferKind.ITEM).setDistribution(Distribution.EVEN_SPLIT);
 
         CompatTests.place(helper, BARREL, "sophisticatedstorage:barrel", Direction.SOUTH);
         take(ShowroomStations.pad(helper, BARREL.south(), Direction.NORTH, network, true), TO_STORES, TransferKind.ITEM, 0);
@@ -804,6 +805,9 @@ public final class ShowroomMods extends BenchStations.Station {
         var link = pad.link(channel, kind);
         link.setRole(false, false);
         link.setPush(true);
+        if (kind == TransferKind.ENERGY) {
+            link.setDistribution(Distribution.EVEN_SPLIT);
+        }
     }
 
     /** Sends what a rig's last bank holds back onto the base's power, slowly, so it is seen held. */

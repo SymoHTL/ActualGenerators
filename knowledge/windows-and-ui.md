@@ -106,6 +106,20 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - Nothing with a sign cycles — priority has +/- and goes NEGATIVE.
   - Nothing with more than ~4 states cycles — channels are a palette of sixteen tabs along the top
     of the window (colour, kind glyph, this pad's role marker), never a cycling button.
+  - A cycling button goes one ON with a left click and one BACK with a right, in every window
+    (Symo, 2026-12-15: "every button thats a cycle button needs to have different cycle
+    directions for left/right click"). The menu has two ids a button, next and back, and steps
+    from what the block is set to now, so two clicks that cross on the wire never set a stale
+    value; the screen draws the tooltip through `Chrome.cycleTooltip` (the title with the value
+    in use, every choice with the one in use marked, the hint `cycle.hint` past two choices), the
+    one tooltip longer than two lines. The cycling buttons today: a machine's redstone mode,
+    every face of the side panel, the Tesla Array's seed mode, a pad's three redstone modes and
+    its spread. A hatch's face has two states, so either click flips it. A set a click picks
+    from directly (the redstone tab's three sources) is not a cycle. What shipped wrong: every
+    one went forward only, and one click too many on a face cost three more. Gates
+    `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (3,326 presses in 56 windows; red
+    for 135 buttons with the back ids stepping forward) and the build's `checkCyclesGoBothWays`;
+    that the screen sends the back id on a right click has no gate.
   - Steppers take modifiers: click ±1, shift or right-click ±8, ctrl ±64 (`Screen.hasShiftDown`,
     `hasControlDown` — key mappings do not update while a screen is open).
   - A window draws its OWN background from the job it does. The machine sheet has an energy meter

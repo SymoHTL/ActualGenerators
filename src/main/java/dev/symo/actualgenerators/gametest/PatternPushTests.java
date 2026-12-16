@@ -152,7 +152,7 @@ public final class PatternPushTests {
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aRoundRobinDoorGoesOnFromTheMachineAfterTheLastOneServed(GameTestHelper helper) {
         PadFace door = oneNetwork(helper);
-        LogicPadTests.manager(helper).setChannelDistribution(door.networkId(), CHANNEL, TransferKind.ITEM, Distribution.ROUND_ROBIN);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.ROUND_ROBIN);
         for (int pattern = 0; pattern < FURNACES.size(); pattern++) {
             helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
         }

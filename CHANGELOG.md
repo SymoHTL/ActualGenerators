@@ -39,8 +39,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
   pays for the items and fluids a network moves (energy moves free), and its range upgrades set
-  the reach. The pads, the injector and the Linking Tool are made from copper, iron and
-  amethyst, so a network is there from the first steel.
+  the reach. In, Out and Push each have a redstone mode of their own, and the spread is the
+  sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
+  amethyst and an ender pearl, so a network is there from the first steel.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
   per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.

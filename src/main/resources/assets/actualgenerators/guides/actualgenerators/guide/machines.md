@@ -35,8 +35,8 @@ brought forward whenever a slot can no longer cover one more batch.
 
 ## Redstone
 
-The **R** button cycles through the redstone modes: always run, run on high, run on low, run on
-pulse. Left click next, right click previous. A machine that is not allowed to run keeps its
+The **R** button cycles through the redstone modes: Ignored, Needs a signal, Needs no signal and
+Off. Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
 
 ## The config card
