@@ -6,8 +6,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The bootstrap tool: an ingot, an ore or a lump of coal in a crafting grid with it comes out as
  * dust, and the hammer stays in the grid one use the worse. The Resonance Crusher does the same
- * job in bulk with a bonus, but the crusher needs a Machine Frame, the frame needs steel, steel
- * needs dust, and something has to make the first dust.
+ * job in bulk with a bonus, but the crusher needs a Machine Casing, the casing needs steel,
+ * steel needs dust, and something has to make the first dust.
  */
 public class HammerItem extends Item {
     public static final int USES = 64;

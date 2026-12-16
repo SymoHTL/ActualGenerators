@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "actualgenerators:machine_frame"
+            "items": "actualgenerators:machine_casing"
           }
         ]
       },

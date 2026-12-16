@@ -8,12 +8,15 @@
     "B": {
       "tag": "c:ingots/copper"
     },
+    "E": {
+      "tag": "c:ender_pearls"
+    },
     "I": {
       "tag": "c:ingots/iron"
     }
   },
   "pattern": [
-    "I I",
+    "IEI",
     " B ",
     " A "
   ],

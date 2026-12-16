@@ -1,21 +1,21 @@
 ---
 navigation:
   title: Getting started
-  icon: actualgenerators:machine_frame
+  icon: actualgenerators:machine_casing
   position: 10
-item_ids:
-  - actualgenerators:machine_frame
 ---
 
 # Getting started
 
-Everything routes through one part: the **Machine Frame**. Iron, copper and a little redstone.
+Everything routes through one part: the **Machine Casing**, four steel round a Refractory Brick,
+four at a time. Steel comes out of the [Crude Blast Furnace](crude-blast-furnace.md) and nowhere
+else, so that furnace is the first thing to build.
 
-<RecipeFor id="actualgenerators:machine_frame" />
+<RecipeFor id="actualgenerators:machine_casing" />
 
-A machine is a frame plus the things that say what it does: two for the first machines, and for
-the later ones what a furnace or a plant makes (a lead block, Polymer, a Circuit Board). The frame
-is the part every machine shares, so the cost of a whole tier moves with one recipe.
+A machine is a casing plus the things that say what it does: a few for the first machines, and
+for the later ones what a furnace or a plant makes (a lead block, a Circuit Board, Geothermal Casings). The
+same casing is the wall of the bigger multiblocks.
 
 ## A first generator
 
@@ -35,8 +35,9 @@ flat pads stuck onto a face, put on a named network with the Linking Tool. A wor
 pads, one Energy Injector, and two clicks in the pad window. The pages under Logic Pads walk
 through it, and the Linking Tool draws the whole network in the world while you hold it.
 
-The pads, the injector and the tool take copper, amethyst and iron, and the injector a Machine
-Frame, so a network is there from the first steel. A machine set to push on a face also hands its
+The pads, the injector and the tool take copper, amethyst and an ender pearl each, and the
+injector a Machine Casing, so a network is there from the first steel; the Config Card is paper
+and redstone. A machine set to push on a face also hands its
 energy to the block beside it (see [the machine chassis](machines.md)).
 
 ## What to read next

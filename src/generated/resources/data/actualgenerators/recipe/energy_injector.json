@@ -8,8 +8,11 @@
     "B": {
       "tag": "c:ingots/copper"
     },
+    "E": {
+      "tag": "c:ender_pearls"
+    },
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
     "R": {
       "item": "minecraft:redstone_block"
@@ -18,7 +21,7 @@
   "pattern": [
     "ABA",
     "RFR",
-    "ARA"
+    "AEA"
   ],
   "result": {
     "count": 1,

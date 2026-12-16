@@ -8,6 +8,9 @@
     "B": {
       "tag": "c:ingots/copper"
     },
+    "E": {
+      "tag": "c:ender_pearls"
+    },
     "I": {
       "tag": "c:ingots/iron"
     },
@@ -17,8 +20,8 @@
   },
   "pattern": [
     " A ",
-    "IBI",
-    " R "
+    "IEI",
+    "BRB"
   ],
   "result": {
     "count": 4,

@@ -18,8 +18,8 @@ item_ids:
 # Crude Blast Furnace
 
 The first machine you build, and the one every other machine is built from. A coal-fired box of
-**Refractory Bricks** that makes steel, and steel is what the Machine Frame, Machine Casing and
-the graded hatches are crafted from. There is no FE anywhere in it.
+**Refractory Bricks** that makes steel, and steel is what the Machine Casing every machine is
+built round is crafted from. There is no FE anywhere in it.
 
 <GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/crude_blast_furnace.snbt" />
@@ -70,14 +70,13 @@ Steel, and for now nothing else; the Electric Blast Furnace will read more off t
 Calcite Blend is a coal dust and a calcite dust crafted together, eight at a time; the first
 dust comes from the **Hammer** in a crafting grid with an ingot, a raw ore or a lump of coal,
 until you have a Resonance Crusher to do it in bulk. Everything structural is then crafted from
-the steel: eight in a ring make the **Machine Frame**, four round Refractory Bricks make four
-**Machine Casing**, and four of the next metal round a hatch make the hatch one grade up. The
-**Magnet** is four iron dust round redstone.
+the steel: four round a Refractory Brick make four **Machine Casing**, the middle of every
+machine's recipe and the wall of the bigger multiblocks, and four of the next metal round a hatch
+make the hatch one grade up. The **Magnet** is four iron dust round redstone.
 
 <RecipeFor id="actualgenerators:hammer" />
 <RecipeFor id="actualgenerators:calcite_blend" />
 <ItemImage id="actualgenerators:steel_ingot" scale="4" />
-<RecipeFor id="actualgenerators:machine_frame" />
 <RecipeFor id="actualgenerators:machine_casing" />
 <RecipeFor id="actualgenerators:magnet" />
 

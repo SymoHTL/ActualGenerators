@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "C": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
     "M": {
       "tag": "c:ingots/iron"

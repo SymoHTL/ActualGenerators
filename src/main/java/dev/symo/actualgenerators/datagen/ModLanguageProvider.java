@@ -106,7 +106,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.tier_upgrade.installed", "Now %s tier");
         add("item.actualgenerators.tier_upgrade.lower", "Already %s tier or better");
         add("item.actualgenerators.tier_upgrade.refused", "Nothing here takes a tier");
-        add(ModItems.MACHINE_FRAME.get(), "Machine Frame");
         add(ModItems.IRON_DUST.get(), "Iron Dust");
         add(ModItems.COAL_DUST.get(), "Coal Dust");
         add(ModItems.CALCITE_DUST.get(), "Calcite Dust");

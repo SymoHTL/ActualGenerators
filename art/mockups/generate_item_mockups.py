@@ -1388,33 +1388,6 @@ def filter_item():
     c.save("filter")
 
 
-MACHINE_FRAME = (
-    "................",
-    ".....4333333331.",
-    "....32fffffff21.",
-    "...3.2ffffff2f1.",
-    "..3..2fffff2ff1.",
-    ".r44444444qfff1.",
-    ".4322222210fff1.",
-    ".42..2fff10fff1.",
-    ".42..2fff10fff1.",
-    ".42..2fff10fff1.",
-    ".42..2111101111.",
-    ".42......10..1..",
-    ".42......10.1...",
-    ".42222222101....",
-    ".p00000000o.....",
-    "................",
-)
-
-
-def machine_frame():
-    """Working note."""
-    c = Canvas()
-    c.paint_ramps(MACHINE_FRAME, {"01234": STEEL, "fghij": CASING, "nopqr": NICKEL})
-    c.save("machine_frame")
-
-
 # The heap every dust is poured as; the ramp tells the metals apart.
 METAL_DUST_ART = (
     "................",
@@ -1628,7 +1601,6 @@ def main():
     linking_tool()
     thermal_probe()
     filter_item()
-    machine_frame()
     metal_dust("iron_dust", SILVER)
     metal_dust("copper_dust", COPPER)
     metal_dust("gold_dust", GOLD)

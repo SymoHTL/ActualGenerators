@@ -27,7 +27,6 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.DIAMOND_TIER_UPGRADE.get());
         basicItem(ModItems.NETHERITE_TIER_UPGRADE.get());
         basicItem(ModItems.ULTIMATE_TIER_UPGRADE.get());
-        basicItem(ModItems.MACHINE_FRAME.get());
         basicItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.COAL_DUST.get());
         basicItem(ModItems.CALCITE_DUST.get());

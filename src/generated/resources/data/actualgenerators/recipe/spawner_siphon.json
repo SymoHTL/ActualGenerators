@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
     "H": {
       "item": "minecraft:hopper"

@@ -3,19 +3,22 @@
   "category": "redstone",
   "key": {
     "B": {
-      "item": "minecraft:book"
+      "item": "minecraft:enchanted_book"
     },
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
-    "L": {
-      "tag": "c:gems/lapis"
+    "N": {
+      "item": "minecraft:nether_bricks"
+    },
+    "T": {
+      "item": "minecraft:enchanting_table"
     }
   },
   "pattern": [
     " B ",
-    "LFL",
-    " B "
+    "NFN",
+    " T "
   ],
   "result": {
     "count": 1,

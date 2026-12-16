@@ -356,7 +356,6 @@ minecraft:item actualgenerators:linking_tool
 minecraft:item actualgenerators:lithium_carbonate
 minecraft:item actualgenerators:logic_pad
 minecraft:item actualgenerators:machine_casing
-minecraft:item actualgenerators:machine_frame
 minecraft:item actualgenerators:magnet
 minecraft:item actualgenerators:netherite_energy_input_hatch
 minecraft:item actualgenerators:netherite_energy_output_hatch

@@ -80,7 +80,7 @@ moves less (see [the four numbers](pad-numbers.md)). Nothing else about the pad 
 ## Crafting the ladder
 
 Each rung is four of the material round the rung below, so the metal in an iron tier is never
-lost when a machine goes up to gold. Iron sits round a Machine Frame. From gold up a rung also
+lost when a machine goes up to gold. Iron sits round a Machine Casing. From gold up a rung also
 takes one thing a later machine makes: gold a Polymer, diamond a Circuit Board, netherite a
 tungsten ingot (see [the Refinery and the Reactor](refinery-and-reactor.md)). Ultimate is the
 netherite tier and a Nether Star.
