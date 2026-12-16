@@ -21,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntityType;
@@ -381,7 +382,7 @@ public final class ForeignInventoryTests {
         door.setPush(true);
         items(helper, NEAR_PAD).setRole(true, false);
         if (!(helper.getBlockEntity(SOURCE) instanceof HopperBlockEntity hopper)) {
-            throw new IllegalStateException("no hopper at " + SOURCE);
+            throw new GameTestAssertException("no hopper at " + SOURCE);
         }
         hopper.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
         helper.startSequence()

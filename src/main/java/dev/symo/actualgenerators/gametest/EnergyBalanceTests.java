@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModFluids;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -1340,7 +1341,7 @@ public final class EnergyBalanceTests {
                 kind == ChemicalRecipe.Kind.REFINING ? "refining/ethanol" : "reacting/polymer");
         return helper.getLevel().getRecipeManager().byKey(id)
                 .map(holder -> (ChemicalRecipe) holder.value())
-                .orElseThrow(() -> new IllegalStateException("no recipe " + id));
+                .orElseThrow(() -> new GameTestAssertException("no recipe " + id));
     }
 
     /** Throughput and price per bucket, for a machine whose product is a fluid. */
@@ -1641,6 +1642,6 @@ public final class EnergyBalanceTests {
         if (type.isInstance(entity)) {
             return type.cast(entity);
         }
-        throw new IllegalStateException("no " + type.getSimpleName() + " at " + pos);
+        throw new GameTestAssertException("no " + type.getSimpleName() + " at " + pos);
     }
 }

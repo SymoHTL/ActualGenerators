@@ -44,6 +44,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   the reach. In, Out and Push each have a redstone mode of their own, and the spread is the
   sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
+- A pad is a pad however it arrives: by hand, by Construction Sticks along a wall of machines,
+  or by a Building Gadget that copied one. A pad aimed at another pad's edge goes beside it, and
+  a pad nobody placed is the first player's who links it.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
   per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.

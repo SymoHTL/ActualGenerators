@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -215,13 +216,13 @@ public final class SpawnerSiphonTests {
         if (helper.getBlockEntity(SPAWNER) instanceof SpawnerBlockEntity spawner) {
             return spawner;
         }
-        throw new IllegalStateException("no spawner at " + SPAWNER);
+        throw new GameTestAssertException("no spawner at " + SPAWNER);
     }
 
     private static SpawnerSiphonBlockEntity siphon(GameTestHelper helper) {
         if (helper.getBlockEntity(SIPHON) instanceof SpawnerSiphonBlockEntity siphon) {
             return siphon;
         }
-        throw new IllegalStateException("no spawner siphon at " + SIPHON);
+        throw new GameTestAssertException("no spawner siphon at " + SIPHON);
     }
 }

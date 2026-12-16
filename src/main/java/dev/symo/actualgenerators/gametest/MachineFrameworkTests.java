@@ -571,7 +571,7 @@ public final class MachineFrameworkTests {
         // as a pair. A corrosion cell's buffer is 400,000, which is exactly the trap.
         helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof CorrosionCellBlockEntity cell)) {
-            throw new IllegalStateException("no corrosion cell at " + MACHINE);
+            throw new GameTestAssertException("no corrosion cell at " + MACHINE);
         }
         long capacity = cell.energyStorage().capacity();
         helper.assertTrue(capacity > Short.MAX_VALUE,
@@ -601,7 +601,7 @@ public final class MachineFrameworkTests {
     public static void theScreenReportsWhatTheMachineIsEarning(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof CorrosionCellBlockEntity cell)) {
-            throw new IllegalStateException("no corrosion cell at " + MACHINE);
+            throw new GameTestAssertException("no corrosion cell at " + MACHINE);
         }
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -632,7 +632,7 @@ public final class MachineFrameworkTests {
         useOnMachine(helper, player, InteractionHand.MAIN_HAND);
 
         if (!(helper.getBlockEntity(MACHINE) instanceof CorrosionCellBlockEntity cell)) {
-            throw new IllegalStateException("no corrosion cell at " + MACHINE);
+            throw new GameTestAssertException("no corrosion cell at " + MACHINE);
         }
         helper.assertValueEqual(cell.speedUpgrades(), ceiling,
                 "it should take as many as it counts, straight from the hand");
@@ -660,7 +660,7 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(player.getItemInHand(InteractionHand.MAIN_HAND).getCount(), 8,
                 "a refused upgrade stays in the hand");
         if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity machine)) {
-            throw new IllegalStateException("no machine at " + MACHINE);
+            throw new GameTestAssertException("no machine at " + MACHINE);
         }
         helper.assertValueEqual(machine.speedUpgrades(), 0, "and never reaches the machine");
 
@@ -675,7 +675,7 @@ public final class MachineFrameworkTests {
     public static void aTierSpeedsAMachineUpAtAFlatPricePerOperation(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof ResonanceCrusherBlockEntity crusher)) {
-            throw new IllegalStateException("no crusher at " + MACHINE);
+            throw new GameTestAssertException("no crusher at " + MACHINE);
         }
         int baseTicks = 100;
         int ticksBefore = crusher.ticksForOperation(baseTicks);
@@ -720,7 +720,7 @@ public final class MachineFrameworkTests {
     public static void generatorsRefuseTiers(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity cell)) {
-            throw new IllegalStateException("no machine at " + MACHINE);
+            throw new GameTestAssertException("no machine at " + MACHINE);
         }
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setShiftKeyDown(true);
@@ -913,10 +913,10 @@ public final class MachineFrameworkTests {
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
             helper.setBlock(MACHINE, block.get());
             if (!(helper.getBlockEntity(MACHINE) instanceof MenuProvider provider)) {
-                throw new IllegalStateException("no menu provider at " + MACHINE + " for " + block.getId());
+                throw new GameTestAssertException("no menu provider at " + MACHINE + " for " + block.getId());
             }
             if (!(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
-                throw new IllegalStateException(block.getId() + " does not open a machine menu");
+                throw new GameTestAssertException(block.getId() + " does not open a machine menu");
             }
             assertWindow(helper, block.getId().getPath(), menu);
         }
@@ -930,10 +930,10 @@ public final class MachineFrameworkTests {
                 ModBlocks.ENERGY_OUTPUT_HATCH)) {
             helper.setBlock(MACHINE, hatch.get());
             if (!(helper.getBlockEntity(MACHINE) instanceof HatchBlockEntity entity)) {
-                throw new IllegalStateException("no hatch at " + MACHINE + " for " + hatch.getId());
+                throw new GameTestAssertException("no hatch at " + MACHINE + " for " + hatch.getId());
             }
             if (!(entity.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
-                throw new IllegalStateException(hatch.getId() + " does not open a machine menu");
+                throw new GameTestAssertException(hatch.getId() + " does not open a machine menu");
             }
             assertWindow(helper, hatch.getId().getPath(), menu);
         }
@@ -950,7 +950,7 @@ public final class MachineFrameworkTests {
         helper.setBlock(pad, ModBlocks.LOGIC_PAD.get().defaultBlockState()
                 .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.DOWN), true));
         if (!(helper.getBlockEntity(pad) instanceof LogicPadBlockEntity padBlock)) {
-            throw new IllegalStateException("no logic pad at " + pad);
+            throw new GameTestAssertException("no logic pad at " + pad);
         }
         padBlock.addFace(Direction.DOWN);
         LogicPadMenu padMenu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.DOWN);
@@ -1346,7 +1346,7 @@ public final class MachineFrameworkTests {
         if (helper.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine;
         }
-        throw new IllegalStateException("no machine at " + pos);
+        throw new GameTestAssertException("no machine at " + pos);
     }
 
     private static void assertNear(GameTestHelper helper, double expected, double actual, String message) {
