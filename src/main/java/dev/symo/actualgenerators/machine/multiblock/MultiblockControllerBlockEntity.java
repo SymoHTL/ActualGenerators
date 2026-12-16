@@ -1,5 +1,10 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import java.util.function.BooleanSupplier;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.event.EventHooks;
 
@@ -178,6 +183,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final List<HatchBlockEntity> itemOutputHatches = new ArrayList<>();
     private final List<HatchBlockEntity> fluidInputHatches = new ArrayList<>();
     private final List<HatchBlockEntity> fluidOutputHatches = new ArrayList<>();
+    /** How many energy hatches stand in the wall: a machine with none says so instead of "no energy". */
+    @NotSaved("counted again by the validation every load starts")
+    private int energyHatches;
     private final HatchItemView inputItems = new HatchItemView(itemInputHatches);
     private final HatchItemView outputItems = new HatchItemView(itemOutputHatches);
     private final HatchFluidView inputTanks = new HatchFluidView(fluidInputHatches);
@@ -679,11 +687,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         refusedChunks.clear();
         // A press always answers, or a player who pressed it is left guessing.
         if (building != null) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.started",
-                    plan.wanted().size()), true);
+            player.displayClientMessage(Component.translatable(
+                    Counted.key("message.actualgenerators.build.started", plan.wanted().size()),
+                    Numbers.grouped(plan.wanted().size())), true);
         } else if (plan.inTheWay() > 0) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.inTheWay",
-                    plan.inTheWay()), true);
+            player.displayClientMessage(Component.translatable(
+                    Counted.key("message.actualgenerators.build.inTheWay", plan.inTheWay()),
+                    Numbers.grouped(plan.inTheWay())), true);
         } else {
             player.displayClientMessage(Component.translatable("message.actualgenerators.build.nothing"), true);
         }
@@ -764,8 +774,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (plan.up().inTheWay() > 0) {
             // Nothing comes down while something foreign stands where the new box goes: a
             // structure taken apart round a block it cannot form round is a structure lost.
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.inTheWay",
-                    plan.up().inTheWay()), true);
+            player.displayClientMessage(Component.translatable(
+                    Counted.key("message.actualgenerators.build.inTheWay", plan.up().inTheWay()),
+                    Numbers.grouped(plan.up().inTheWay())), true);
             setChanged();
             return;
         }
@@ -1533,7 +1544,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         List<HatchBlockEntity> group = switch (hatch.kind()) {
             case ITEM -> in ? itemInputHatches : itemOutputHatches;
             case FLUID -> in ? fluidInputHatches : fluidOutputHatches;
-            case ENERGY, REDSTONE -> null;
+            case ENERGY -> {
+                energyHatches++;
+                yield null;
+            }
+            case REDSTONE -> null;
         };
         if (group != null) {
             group.add(hatch);
@@ -1545,6 +1560,64 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         itemOutputHatches.clear();
         fluidInputHatches.clear();
         fluidOutputHatches.clear();
+        energyHatches = 0;
+    }
+
+    /** Whether an item or fluid hatch going this way stands in the wall now. */
+    protected final boolean hasHatch(HatchKind kind, HatchDirection direction) {
+        boolean in = direction == HatchDirection.INPUT;
+        return switch (kind) {
+            case ITEM -> !(in ? itemInputHatches : itemOutputHatches).isEmpty();
+            case FLUID -> !(in ? fluidInputHatches : fluidOutputHatches).isEmpty();
+            case ENERGY -> energyHatches > 0;
+            case REDSTONE -> structure != null && !structure.redstoneHatches().isEmpty();
+        };
+    }
+
+    /** What a generator whose buffer is full waits for: an energy hatch, when it has none to give through. */
+    protected final Halt whyFull() {
+        return energyHatches > 0 ? Halt.BUFFER_FULL : Halt.NO_ENERGY_HATCH;
+    }
+
+    /** What a machine that could not pay waits for: an energy hatch, when it has none to be paid through. */
+    protected final Halt whyUnpaid() {
+        return energyHatches > 0 ? Halt.NO_POWER : Halt.NO_ENERGY_HATCH;
+    }
+
+    /**
+     * Why no recipe covers what the input hatches hold: no hatch to hold it, nothing in them,
+     * too little of a recipe's ingredients ({@code someOfEach}: something of every one of some
+     * recipe is there), or nothing a recipe takes. Asked only by a tick on its way to sleep.
+     */
+    protected final Halt whyNothingMatches(MultiblockRecipeInput input, BooleanSupplier someOfEach) {
+        if (itemInputHatches.isEmpty() && fluidInputHatches.isEmpty()) {
+            if (acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT)) {
+                return Halt.NO_ITEM_INPUT_HATCH;
+            }
+            if (acceptsHatch(HatchKind.FLUID, HatchDirection.INPUT)) {
+                return Halt.NO_FLUID_INPUT_HATCH;
+            }
+        }
+        // Every result of a machine with no fluid door is an item: without that door nothing runs.
+        if (acceptsHatch(HatchKind.ITEM, HatchDirection.OUTPUT) && !acceptsHatch(HatchKind.FLUID, HatchDirection.OUTPUT)
+                && itemOutputHatches.isEmpty()) {
+            return Halt.NO_ITEM_OUTPUT_HATCH;
+        }
+        if (input.holdsNothing()) {
+            return Halt.NO_INPUT;
+        }
+        return someOfEach.getAsBoolean() ? Halt.TOO_LITTLE : Halt.NO_RECIPE;
+    }
+
+    /** Why a recipe the hatches cover started no lot: a door one of its results has not got, or no room behind it. */
+    protected final Halt whyNoRoom(boolean itemResults, boolean fluidResults) {
+        if (itemResults && itemOutputHatches.isEmpty()) {
+            return Halt.NO_ITEM_OUTPUT_HATCH;
+        }
+        if (fluidResults && fluidOutputHatches.isEmpty()) {
+            return Halt.NO_FLUID_OUTPUT_HATCH;
+        }
+        return Halt.NO_ROOM;
     }
 
     /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */

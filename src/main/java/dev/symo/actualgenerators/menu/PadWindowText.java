@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -233,11 +234,12 @@ public final class PadWindowText {
         return line(box, Tone.MUTED, tr("label.empty"));
     }
 
-    /** Pads wearing this label that were not given a filter (or an upgrade), the filters first. */
-    public static Line banner(MachineLayout.Box box, int filters, int upgrades) {
-        String what = filters > 0 ? "filters" : "upgrades";
-        Component count = literal(compact(filters > 0 ? filters : upgrades));
-        return line(box, Tone.ALERT, tr("label.banner." + what, count), tr("label.banner." + what + ".short", count));
+    /** Pads wearing this label that were not given a filter. */
+    public static Line banner(MachineLayout.Box box, int filters) {
+        Component count = literal(compact(filters));
+        return line(box, Tone.ALERT,
+                Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), count),
+                tr("label.banner.filters.short", count));
     }
 
     /** A row of the popover's list: a label the network knows. */
@@ -378,9 +380,10 @@ public final class PadWindowText {
         if (network == null) {
             return line(box, Tone.BAD, tr("unlinked"));
         }
-        Component pads = network.pads() == 1 ? tr("pads.one") : tr("pads", literal(count(network.pads())));
-        Component injectors = network.injectors() == 1
-                ? tr("injectors.one") : tr("injectors", literal(count(network.injectors())));
+        Component pads = Component.translatable(Counted.key("gui.actualgenerators.link.pads", network.pads()),
+                literal(count(network.pads())));
+        Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
+                literal(count(network.injectors())));
         Component away = tr("out_of_reach");
         if (network.inReach()) {
             return named(box, Tone.LIGHT, network.name(),

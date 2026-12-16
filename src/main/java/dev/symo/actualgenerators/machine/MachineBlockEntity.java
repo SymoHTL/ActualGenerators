@@ -103,6 +103,14 @@ public abstract class MachineBlockEntity extends BlockEntity {
      */
     @NotSaved("read from the world again on the first tick after a load")
     private boolean powered;
+    /**
+     * Why the machine is not working, said by the tick that did no work ({@link #stop}) and kept
+     * through the back-off after it; {@link Halt#NONE} while it works. The window, Jade and the
+     * tests read it, so "nothing happens" always comes with what it waits for (Symo, 2026-12-15:
+     * "we need clear errors saying why nothing is happening").
+     */
+    @NotSaved("said again by the first tick after a load that does no work")
+    private Halt halt = Halt.NONE;
     @NotSaved("true on every load, so the first tick reads the redstone again")
     private boolean powerUnread = true;
     private boolean working;
@@ -433,14 +441,23 @@ public abstract class MachineBlockEntity extends BlockEntity {
         boolean allowed = redstoneMode.canRun(powered);
         boolean didWork = false;
         long workedEnergy = 0;
+        if (!allowed) {
+            halt = Halt.REDSTONE;
+        } else if (halt == Halt.REDSTONE) {
+            // Let go: it looks now, not after a back-off it started before the signal held it.
+            halt = Halt.NONE;
+            workCooldown = 0;
+        }
 
         if (allowed) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
                 long before = energy.stored();
+                halt = Halt.NONE;
                 didWork = tickWork(level, pos, state);
                 if (didWork) {
+                    halt = Halt.NONE;
                     workedEnergy = energy.stored() - before;
                 } else {
                     // Nothing to do: back off instead of retrying every tick.
@@ -478,6 +495,21 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
+    /** Why this machine is not working, or {@link Halt#NONE} while it is. */
+    public Halt halt() {
+        return halt;
+    }
+
+    /**
+     * Says why this tick does no work, and is {@code false}: a tick that gives up ends in
+     * {@code return stop(why)}. The last one said in a tick stands; a tick that works after all
+     * clears it.
+     */
+    protected final boolean stop(Halt why) {
+        halt = why;
+        return false;
+    }
+
     /** Called when the machine starts or stops working; syncs so renderers can react. */
     protected void onWorkingChanged(ServerLevel level, BlockPos pos, BlockState state, boolean nowWorking) {
         syncToClients();
@@ -501,7 +533,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected final boolean pay(long cost) {
         if (!energy.hasEnergy(cost)) {
             energy.wakeOnceItHolds(cost);
-            return false;
+            return stop(Halt.NO_POWER);
         }
         energy.consume(cost);
         return true;

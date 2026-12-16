@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
@@ -194,7 +195,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
                 // It takes whatever the buffer holds, an FE for each crystal, so that is its next step.
                 energy.wakeOnceItHolds(count);
             }
-            return false;
+            return stop(discharging ? Halt.BUFFER_FULL : Halt.NO_POWER);
         }
 
         if (discharging) {
@@ -227,17 +228,17 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     private boolean commit() {
         ItemStack input = inputs.getStackInSlot(0);
         if (input.isEmpty() || !(input.getItem() instanceof FluxCrystalItem)) {
-            return false;
+            return stop(Halt.NO_CRYSTAL);
         }
         long charge = FluxCrystalItem.energyOf(input);
         long need = discharging ? charge : FluxCrystalItem.capacity() - charge;
         if (need <= 0) {
-            return false;
+            return stop(Halt.NO_INPUT);
         }
         // Room for a smaller lot is not waited out: the output's room is the lot.
         int count = roomInOutput(input, Math.min(crystalsAtOnce(need), input.getCount()));
         if (count <= 0) {
-            return false;
+            return stop(Halt.NO_ROOM);
         }
 
         processing = inputs.extractItem(0, count, false);
@@ -251,7 +252,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     private boolean deliver() {
         FluxCrystalItem.setEnergy(processing, discharging ? 0 : FluxCrystalItem.capacity());
         if (!outputs.insertItem(0, processing, true).isEmpty()) {
-            return false;
+            return stop(Halt.NO_ROOM);
         }
         outputs.insertItem(0, processing, false);
         processing = ItemStack.EMPTY;

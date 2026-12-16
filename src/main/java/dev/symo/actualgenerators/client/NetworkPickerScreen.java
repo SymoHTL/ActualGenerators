@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -164,7 +165,8 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
             int y = top + row.y();
             graphics.fill(x + 3, y + 3, x + 11, y + 11, Chrome.networkColour(colourOf(summary)));
             graphics.drawString(font, summary.name(), x + 15, y + 3, Chrome.LABEL, true);
-            Component count = Component.translatable("gui.actualgenerators.picker.row", summary.pads(), summary.injectors());
+            Component count = Component.translatable(Counted.key("gui.actualgenerators.picker.row", summary.pads()),
+                    summary.pads(), summary.injectors());
             graphics.drawString(font, count, x + row.width() - 4 - font.width(count), y + 3, 0xFFCCCCCC, true);
             MachineLayout.Box bin = NetworkPickerMenu.rowDelete(index);
             boolean deletable = deletable(summary);
@@ -261,7 +263,8 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
                 } else if (!summary.access().mine()) {
                     lines.add(Component.translatable("gui.actualgenerators.picker.delete.owner"));
                 } else {
-                    lines.add(Component.translatable("gui.actualgenerators.picker.delete.full", summary.pads(), summary.injectors()));
+                    lines.add(Component.translatable(Counted.key("gui.actualgenerators.picker.delete.full", summary.pads()),
+                            summary.pads(), summary.injectors()));
                 }
                 return lines;
             }

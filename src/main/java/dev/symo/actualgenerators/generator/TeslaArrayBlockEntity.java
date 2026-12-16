@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -506,7 +507,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         // On game time, not on ticks of work: an idle array backs off, and the sky still moves.
         if (level.getGameTime() >= nextSkyAt) {
@@ -514,10 +515,13 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             readSky(level);
         }
         if (energy.isFull()) {
-            return false;
+            return stop(whyFull());
         }
         int want = generatedEnergyPerTick();
-        return want > 0 && energy.generate(want) > 0;
+        if (want <= 0) {
+            return stop(Halt.NO_SKY);
+        }
+        return energy.generate(want) > 0 || stop(whyFull());
     }
 
     /** The seeding runs whatever the machine's redstone mode says about generating. */

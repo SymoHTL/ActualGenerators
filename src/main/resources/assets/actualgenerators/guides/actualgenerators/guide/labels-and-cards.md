@@ -7,9 +7,9 @@ navigation:
 
 # Labels, the card and the clipboard
 
-Three ways to set up many pads at once, one pad's settings at a time. All three carry the same
-thing: the pad's links on every channel and kind, what its channels carry, its filters and
-upgrades, its label and its network.
+Three ways to set up many pads at once, one pad's settings at a time. All three carry the pad's
+links on every channel and kind, what its channels carry, its filters, its label and its network.
+The card and the clipboard carry its upgrade too; a label never does.
 
 ## Labels
 
@@ -18,8 +18,9 @@ or pick one of the labels the pad's network already knows from the list that ope
 list narrows as you type, like an address bar.
 
 **Every pad with the same label on the same network has the same settings.** Change anything on
-one of them by hand (a switch, a number, a filter dropped in, an upgrade) and every other pad
-wearing the label takes the change at once; pads whose chunk is not loaded take it when it loads.
+one of them by hand (a switch, a number, a filter dropped in) and every other pad wearing the
+label takes the change at once; pads whose chunk is not loaded take it when it loads. An upgrade
+is the pad's own: a label puts none in and takes none out.
 A pad that takes a label the network already knows asks which way round: **Take its settings**
 makes this pad like the others, **Push mine to it** makes the others like this pad. A label the
 network has not seen yet takes this pad's settings. Empty the box to take the label off; a pad
@@ -29,10 +30,9 @@ A labelled pad off any network keeps its label, and is set up like the label whe
 Held, the Linking Tool shows a pad's label under its network name, and the overview lists it on
 the pad's line.
 
-Filters and upgrades replicate too, out of your inventory: a pad that needs a filter it does not
-have gets a blank Filter from your inventory with the right contents written on it, and a pad that
-needs an upgrade gets one from there as well. When you have none to give, the label box shows a red
-banner for how many pads went without; click it to dismiss.
+Filters replicate too, out of your inventory: a pad that needs a filter it does not have gets a
+blank Filter from your inventory with the right contents written on it. When you have none to
+give, the label box shows a red banner for how many pads went without; click it to dismiss.
 
 ## The config card on a pad
 
@@ -41,8 +41,9 @@ another pad and it asks: **This pad**, or **This pad and every touching pad on t
 second walks from pad block to pad block, neighbour to neighbour and never diagonally, and sets up
 every pad on the same side as the one you clicked, so a wall of chests with a pad on each is one
 click. A block with no pad on that side ends the walk there. Pads on networks that are not yours
-are skipped and counted. Filters and upgrades come out of your inventory as with labels; the card
-puts the pads on the copied pad's network when you may use it.
+are skipped and counted. Filters and upgrades come out of your inventory, and an upgrade the
+copied pad did not have comes back to you; the card puts the pads on the copied pad's network when
+you may use it.
 
 Hold the card in your **off hand** while you place pads and every pad you place is set up from it as
 it goes on, filters and upgrades out of your inventory the same way.

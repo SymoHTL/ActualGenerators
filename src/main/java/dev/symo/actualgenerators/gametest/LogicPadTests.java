@@ -27,6 +27,9 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.logistics.AmountExpression;
@@ -94,9 +97,14 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -816,12 +824,17 @@ public final class LogicPadTests {
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_AMOUNT, 2, false));
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_AMOUNT, 2, false));
         helper.assertValueEqual(whiteItems.amount(), 1, "and down past one is one: zero would be nothing");
+        int start = pad.delayStart(TransferKind.ITEM);
         int floor = pad.delayFloor(TransferKind.ITEM);
-        helper.assertTrue(whiteItems.delayIsAuto() && whiteItems.delayTicks() == floor, "delay starts at the tier's floor");
+        helper.assertTrue(whiteItems.delayIsAuto() && whiteItems.delayTicks() == start, "delay starts at the tier's own wait");
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_DELAY, 1, true));
-        helper.assertValueEqual(whiteItems.delayTicks(), floor + 8, "up eight ticks");
+        helper.assertValueEqual(whiteItems.delayTicks(), start + 8, "up eight ticks");
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_DELAY, 2, false));
-        helper.assertTrue(whiteItems.delayIsAuto() && whiteItems.delayTicks() == floor, "and down past the floor is the floor");
+        helper.assertTrue(!whiteItems.delayIsAuto() && whiteItems.delayTicks() == floor && floor < start,
+                "and down past the shortest wait is the shortest wait, a number the player set; it waits "
+                        + whiteItems.delayTicks() + " and the shortest is " + floor);
+        menu.setNumber(LogicPadMenu.FIELD_DELAY, start);
+        helper.assertTrue(whiteItems.delayIsAuto(), "set back to the tier's own wait, it follows the tier again");
 
         // A typed number lands where the arrows would have taken it, clamped the same way.
         menu.setNumber(LogicPadMenu.FIELD_KEEP, 640);
@@ -834,7 +847,8 @@ public final class LogicPadTests {
         menu.setNumber(LogicPadMenu.FIELD_AMOUNT, Long.MAX_VALUE);
         helper.assertTrue(whiteItems.amountIsAuto(), "and past the limit follows the tier again");
         menu.setNumber(LogicPadMenu.FIELD_DELAY, 0);
-        helper.assertTrue(whiteItems.delayIsAuto(), "a delay under the floor is the floor");
+        helper.assertValueEqual(whiteItems.delayTicks(), floor, "a delay under the shortest wait is the shortest wait");
+        menu.setNumber(LogicPadMenu.FIELD_DELAY, start);
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
         menu.setNumber(LogicPadMenu.FIELD_KEEP, 5);
         helper.assertValueEqual(whiteEnergy.keepAmount(), 0, "energy has no keep, typed or not");
@@ -1793,6 +1807,99 @@ public final class LogicPadTests {
                 .thenSucceed();
     }
 
+    /**
+     * A pad can be set to send on every tick (Symo, 2026-12-15, at the ultimate tier's "409.6":
+     * "ahh because its 2048/5 yeah no we have to be able to make the delay only 1t, some setups
+     * require 1 tick stuff"). Every tier and kind: the delay goes down to the first wait in which
+     * one unit fits the tier's rate (one tick from iron up, for every kind), a send there carries
+     * the rate over that wait and never more, the wait a pad starts with is the config's and its
+     * send the rate over it, and a tier's items a tick are a whole number, on the upgrade's
+     * tooltip too. Then an iron pad set to one tick is watched: its barrel gains on eight ticks
+     * of ten.
+     *
+     * <p>Seen red on 2026-12-16 with the delay list as the floor: "34 wrong of a pad's shortest wait".
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate(GameTestHelper helper) {
+        barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        PadFace pad = face(helper, SOURCE_PAD);
+        List<String> wrong = new ArrayList<>();
+        Map<MachineTier, ItemStack> upgrades = new EnumMap<>(MachineTier.class);
+        upgrades.put(MachineTier.NONE, ItemStack.EMPTY);
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (item instanceof TierUpgradeItem) {
+                upgrades.put(TierUpgradeItem.tierOf(new ItemStack(item)), new ItemStack(item));
+            }
+        }
+        for (MachineTier tier : MachineTier.values()) {
+            if (!upgrades.containsKey(tier)) {
+                wrong.add(tier + " has no upgrade item");
+                continue;
+            }
+            pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(tier).copy());
+            for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY)) {
+                PadChannel link = pad.link(ITEMS, kind);
+                long rate = tier.linkRate(kind);
+                long every = kind == TransferKind.ITEM ? 20 : 1;
+                int unit = PadChannel.unitFor(kind);
+                int floor = (int) Math.max(1, (unit * every + rate - 1) / rate);
+                long lot = Math.clamp(rate * floor / every, unit, PadChannel.ceilingFor(kind));
+                String what = tier + " " + kind;
+                if (!link.delayIsAuto() || link.delayTicks() != tier.linkDelayTicks(kind)) {
+                    wrong.add(what + ": an untouched pad waits " + link.delayTicks() + " ticks for the config's "
+                            + tier.linkDelayTicks(kind));
+                }
+                if (link.amount() != tier.linkAmount(kind)) {
+                    wrong.add(what + ": an untouched pad sends " + link.amount() + " for the rate over its wait, "
+                            + tier.linkAmount(kind));
+                }
+                link.setDelay(1);
+                if (link.delayTicks() != floor) {
+                    wrong.add(what + ": set to 1 tick it waits " + link.delayTicks() + ", and " + floor
+                            + " is the first wait a unit fits (" + rate + " a " + (every == 20 ? "second" : "tick") + ")");
+                }
+                if (link.amount() != lot) {
+                    wrong.add(what + ": at its shortest wait a send carries " + link.amount() + " for " + lot);
+                }
+                link.setDelay(tier.linkDelayTicks(kind));
+                if (!link.delayIsAuto()) {
+                    wrong.add(what + ": set back to the wait it started with, the delay is not the tier's own again");
+                }
+            }
+            if (tier != MachineTier.NONE) {
+                String items = PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0);
+                if (items.contains(".")) {
+                    wrong.add(tier + ": the upgrade's tooltip says " + items + " items a tick, and a pad moves whole items");
+                }
+            }
+        }
+        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(MachineTier.IRON).copy());
+        PadChannel sender = items(helper, SOURCE_PAD);
+        sender.setRole(false, true);
+        sender.setDelay(1);
+        items(helper, NEAR_PAD).setRole(true, false);
+        Set<Integer> seen = new HashSet<>();
+        long from = helper.getTick();
+        helper.onEachTick(() -> {
+            if (helper.getTick() - from <= 10) {
+                seen.add(count(helper, NEAR, Items.COBBLESTONE));
+            }
+        });
+        helper.runAfterDelay(12, () -> {
+            if (seen.size() < 8) {
+                wrong.add("an iron pad set to 1 tick: its barrel held " + seen.size()
+                        + " different counts over ten ticks, and a send a tick makes eight at least " + new TreeSet<>(seen));
+            }
+            if (!wrong.isEmpty()) {
+                helper.fail(wrong.size() + " wrong of a pad's shortest wait: " + String.join("; ", wrong));
+            }
+            helper.succeed();
+        });
+    }
+
     /** Amount caps what one pad moves in a send, so a pad can trickle where the network would pour. */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
     public static void anAmountCapsWhatOnePassMoves(GameTestHelper helper) {
@@ -1847,8 +1954,10 @@ public final class LogicPadTests {
         helper.assertValueEqual(pad.amountCeiling(TransferKind.ITEM), (int) MachineTier.NETHERITE.linkAmount(TransferKind.ITEM),
                 "the amount ceiling is the tier's");
         helper.assertTrue(pad.amountCeiling(TransferKind.ITEM) > base, "which is more than an untiered pad's " + base);
-        helper.assertValueEqual(pad.delayFloor(TransferKind.ITEM), MachineTier.NETHERITE.linkDelayTicks(TransferKind.ITEM),
-                "and the delay floor is the tier's");
+        helper.assertValueEqual(pad.delayStart(TransferKind.ITEM), MachineTier.NETHERITE.linkDelayTicks(TransferKind.ITEM),
+                "the wait it starts with is the tier's");
+        helper.assertValueEqual(pad.delayFloor(TransferKind.ITEM), MachineTier.NETHERITE.linkDelayFloor(TransferKind.ITEM),
+                "and the shortest wait is the tier's");
         helper.assertTrue(pad.delayFloor(TransferKind.ITEM) < floor, "which is lower than an untiered pad's " + floor);
         PadChannel untouched = pad.link(ITEMS, TransferKind.ITEM);
         helper.assertTrue(untouched.amountIsAuto() && untouched.amount() == pad.amountCeiling(TransferKind.ITEM),
@@ -2037,6 +2146,144 @@ public final class LogicPadTests {
                 .thenExecuteAfter(10, () -> {
                     helper.assertValueEqual(face(helper, FAR_PAD).signalOut(), 0, "off again");
                     helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, false);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Symo, 2026-12-16: "the redstone supplied to the block the pad takes up doesnt work, if i
+     * place a redstone block next to the pad it doesnt take that signal". A pad a player places on
+     * every face of a block in turn, and a redstone block at each of the five free sides of the
+     * pad's own block and at each of the five free sides of the block the pad is on, which is
+     * every place a redstone block can touch the two: the pad is powered while it stands there and
+     * not after. A redstone block powers nothing through a block, so one beside the machine was
+     * heard by the machine and never by the plate on it. Then each of the three actions set to
+     * need a signal moves nothing without the redstone block and moves with it, and stops again
+     * when it goes; Out once more with the redstone block beside the block the pad is on.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        BlockPos host = new BlockPos(2, 3, 2);
+        helper.setBlock(host, Blocks.STONE);
+        List<String> deaf = new ArrayList<>();
+        int places = 0;
+        for (Direction face : Direction.values()) {
+            BlockPos padPos = host.relative(face);
+            placePad(helper, player, host, face);
+            helper.assertTrue(helper.getBlockState(padPos).is(ModBlocks.LOGIC_PAD.get()),
+                    "the rig: a pad placed on the " + face + " face of the block");
+            LogicPadBlockEntity padBlock = padBlock(helper, padPos);
+            for (boolean behind : new boolean[] {false, true}) {
+                String where = behind ? " of the block it is on" : " of its own block";
+                for (Direction side : Direction.values()) {
+                    BlockPos beside = (behind ? host : padPos).relative(side);
+                    if (beside.equals(host) || beside.equals(padPos)) {
+                        continue;
+                    }
+                    places++;
+                    BlockState was = helper.getBlockState(beside);
+                    helper.setBlock(beside, Blocks.REDSTONE_BLOCK);
+                    if (!padBlock.isPowered()) {
+                        deaf.add("pad on the " + face + " face, redstone block " + side + where + ": not heard");
+                    }
+                    helper.setBlock(beside, was);
+                    if (padBlock.isPowered()) {
+                        deaf.add("pad on the " + face + " face, redstone block " + side + where + ": still heard when it is gone");
+                    }
+                }
+            }
+            helper.setBlock(padPos, Blocks.AIR);
+        }
+        helper.setBlock(host, Blocks.AIR);
+        helper.assertValueEqual(places, 60, "the rig: six faces, five free sides of the pad's block and five of the block it is on");
+        helper.assertTrue(deaf.isEmpty(), deaf.size() + " wrong at the " + places
+                + " places a redstone block stands beside a pad or the block it is on: " + String.join("; ", deaf));
+
+        Container source = barrel(helper, SOURCE);
+        for (int slot = 0; slot < 8; slot++) {
+            source.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        PadChannel out = items(helper, SOURCE_PAD);
+        PadChannel in = items(helper, NEAR_PAD);
+        out.setRole(false, true);
+        in.setRole(true, false);
+        out.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+        // Above each pad's block and beside nothing else of the rig: the two pad blocks stand side by side.
+        BlockPos besideSender = SOURCE_PAD.above();
+        BlockPos besideReceiver = NEAR_PAD.above();
+        // Above the barrel the sending pad is on: beside that barrel and beside no pad.
+        BlockPos besideSendersBlock = SOURCE.above();
+        int[] seen = new int[1];
+        IItemHandler[] door = new IItemHandler[1];
+
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0,
+                            "Out needs a signal and there is none: nothing sent");
+                    helper.setBlock(besideSender, Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0,
+                        "Out needs a signal and a redstone block stands beside the pad's block: it sends"))
+                .thenExecute(() -> helper.setBlock(besideSender, Blocks.AIR))
+                .thenIdle(2)
+                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "the redstone block is gone: Out stops");
+                    helper.setBlock(besideSendersBlock, Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > seen[0],
+                        "Out needs a signal and a redstone block stands beside the block the pad is on: it sends"))
+                .thenExecute(() -> helper.setBlock(besideSendersBlock, Blocks.AIR))
+                .thenIdle(2)
+                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "the redstone block beside the block the pad is on is gone: Out stops");
+                    out.setRedstoneMode(RedstoneMode.ALWAYS);
+                    in.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "In needs a signal and there is none: nothing taken");
+                    helper.setBlock(besideReceiver, Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > seen[0],
+                        "In needs a signal and a redstone block stands beside the pad's block: it takes"))
+                .thenExecute(() -> helper.setBlock(besideReceiver, Blocks.AIR))
+                .thenIdle(2)
+                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "the redstone block is gone: In stops");
+                    in.setRedstoneMode(RedstoneMode.ALWAYS);
+                    out.setRole(false, false);
+                    out.setPush(true);
+                    out.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                    door[0] = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
+                            helper.absolutePos(SOURCE_PAD), Direction.NORTH);
+                    helper.assertTrue(door[0] != null, "the rig: the pad's own face answers");
+                    helper.assertValueEqual(door[0].insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 16,
+                            "Push needs a signal and there is none: the lot is handed back");
+                    helper.setBlock(besideSender, Blocks.REDSTONE_BLOCK);
+                    helper.assertValueEqual(door[0].insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 0,
+                            "Push needs a signal and a redstone block stands beside the pad's block: the lot is taken");
+                    helper.assertValueEqual(count(helper, NEAR, Items.DIRT), 16, "and is at the other end");
+                    helper.setBlock(besideSender, Blocks.AIR);
+                    helper.assertValueEqual(door[0].insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 16,
+                            "the redstone block is gone: Push hands the lot back again");
                 })
                 .thenSucceed();
     }

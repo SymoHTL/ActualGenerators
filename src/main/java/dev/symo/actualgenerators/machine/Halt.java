@@ -1,0 +1,64 @@
+package dev.symo.actualgenerators.machine;
+
+/**
+ * Why a machine is not working, one fact a value: what its window, its tooltips and Jade say in
+ * place of "Idle" (Symo, 2026-12-15, at a Crude Blast Furnace that said "No fire" with coal, dust
+ * and blend in it: "we need clear errors saying why nothing is happening"; 2026-12-16: "fix the
+ * status messages for every block that has one").
+ *
+ * <p>A machine names its reason where its tick gives up ({@code MachineBlockEntity.stop}), so the
+ * reason costs nothing a tick: it is worked out on the way to sleep, by the code that already
+ * knows it. Never saved: the first tick after a load says it again. The line a value reads as is
+ * {@code gui.actualgenerators.halt.<name in lower case>}.
+ */
+public enum Halt {
+    /** Working, or a store with nothing to say (a hatch, an injector, a bank). */
+    NONE,
+    /** Its redstone mode holds it. */
+    REDSTONE,
+    /** A controller whose box does not stand. */
+    NOT_FORMED,
+    /** Nothing in it, or in its input hatches, to work on. */
+    NO_INPUT,
+    /** Something is in it and no recipe of this machine takes it. */
+    NO_RECIPE,
+    /** A recipe takes what is in it, and there is not enough of it for one operation. */
+    TOO_LITTLE,
+    /** What it makes has nowhere to go: its output slot, hatch or tank is full. */
+    NO_ROOM,
+    /** A consumer whose buffer does not hold the next step's price. */
+    NO_POWER,
+    /** A generator whose buffer is full. */
+    BUFFER_FULL,
+    /** A burner with nothing to burn. */
+    NO_FUEL,
+    NO_ITEM_INPUT_HATCH,
+    NO_ITEM_OUTPUT_HATCH,
+    NO_FLUID_INPUT_HATCH,
+    NO_FLUID_OUTPUT_HATCH,
+    NO_ENERGY_HATCH,
+    /** A furnace with no coil, or none that heats. */
+    NO_HEAT,
+    /** A recipe is there and wants more heat than the coils give. */
+    TOO_COLD,
+    /** A generator the world pays, where the world has nothing for it: each says what. */
+    NO_SPAWNER,
+    NO_LIGHT,
+    NO_WATER,
+    NO_POCKET,
+    POCKET_SPENT,
+    NO_SKY,
+    NO_IMPACT,
+    NO_CRYSTAL;
+
+    private static final Halt[] VALUES = values();
+
+    public static Halt byOrdinal(int ordinal) {
+        return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
+    }
+
+    /** The lang key of the line this reason reads as. */
+    public String key() {
+        return "gui.actualgenerators.halt." + name().toLowerCase(java.util.Locale.ROOT);
+    }
+}

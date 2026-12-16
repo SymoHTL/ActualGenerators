@@ -120,3 +120,32 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     square the player has to guess at.
   - A window is designed from the job it does. Copying the machine window because it is there is
     how a pad ended up with machine chrome and no way to say "these but not those".
+
+## One and many (2026-12-16)
+
+The Tesla Array's window read "3048 coil" where it meant coils, and seventeen lines of the mod
+put a number before a word with one form for every count (Symo: "UI strings for "multiples" 3048
+coil is bad", "i cant have garbled english"). A line that counts has a twin under the same key
+with `.one` after it, the same placeholders in it, and `Counted.key(key, count)` picks the twin
+for exactly one; nothing else names a `.one` key. A line whose placeholder is not a count (a
+rate, a size, a name) is listed in the test with what it is. Gates
+`MachineFrameworkTests.everyLineThatCountsHasAFormForOne` and the build's
+`checkCountsAreWrittenOneWay` (seen red with one `tesla.coils` asked for by its bare key).
+`multiblock.size_hint.one` was a key of another meaning and is `size_hint.single` now.
+
+## The status row (2026-12-16)
+
+`MachineLayout.STATUS` (60, 100, 108 x 9) is the row of the inventory label, right of it: the
+one place every machine window has free. The framework draws the machine's `Halt` there
+(`knowledge/why-a-machine-stands-still.md`); `assertLinesFit` and
+`noWindowDrawsTwoThingsInTheSamePlace` see it like any other line, and every reason is measured
+against its width in every language.
+
+## The triangles at the top of the pad window (2026-12-16)
+
+They were read off the roles alone in the screen, so a kind whose carry box was off still
+showed them, and a pad switched off and on again showed what it had been (Symo: "the UI at teh
+top doesnt update its arrows when i toggle the whole thing off and then toggle in/out"). They
+are `LogicPadMenu.arrows` now: a triangle only where the role is on AND the channel carries the
+kind, dimmed while the pad is paused. Gate
+`PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`.

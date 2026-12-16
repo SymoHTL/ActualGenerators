@@ -171,7 +171,7 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
                 added.add(face);
             }
         }
-        padBlock.setPowered(padBlock.readPower(level));
+        padBlock.hearRedstone(level);
         // A Config Card in the other hand sets the new pad up as it goes on (Symo's pick 6).
         if (placer instanceof ServerPlayer player) {
             for (PadFace face : added) {
@@ -237,7 +237,7 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
         if (!(level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             return;
         }
-        padBlock.setPowered(padBlock.readPower(level));
+        padBlock.hearRedstone(level);
         BlockState without = state;
         for (Direction direction : Direction.values()) {
             PadFace face = hasFace(state, direction) ? padBlock.face(direction) : null;
@@ -326,7 +326,7 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
                                    boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
-            padBlock.setPowered(padBlock.readPower(level));
+            padBlock.hearRedstone(level);
             padBlock.blockBehindChanged(neighbourPos);
             // Something next door changed, which is exactly when a sleeping network is worth
             // waking: a hopper filled a chest, a machine finished, a lever moved.

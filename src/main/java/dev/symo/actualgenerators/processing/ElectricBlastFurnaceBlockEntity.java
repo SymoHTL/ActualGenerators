@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
@@ -403,7 +404,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed() || heat <= 0) {
-            return false;
+            return stop(isFormed() ? Halt.NO_HEAT : Halt.NOT_FORMED);
         }
         if (lot == 0 && !commit(level)) {
             return false;
@@ -411,7 +412,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
         // A share of the lot at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         if (progress < WHOLE_OPERATION) {
             if (!pay(currentEnergyPerTick(lot))) {
-                return false;
+                return stop(whyUnpaid());
             }
             progress += tickOf(lotTicks);
         }
@@ -422,7 +423,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             if (lot > 0) {
                 // Done, and the products wait for room someone took meanwhile: that costs nothing.
                 setChanged();
-                return false;
+                return stop(Halt.NO_ROOM);
             }
         }
         setChanged();
@@ -437,10 +438,15 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     private boolean commit(ServerLevel level) {
         HatchItemView hatches = inputItems();
         MultiblockRecipeInput input = MultiblockRecipeInput.of(hatches, 0, hatches.getSlots(), List.of());
+        // What stopped the recipe that came nearest to starting: the furnace says it when none starts.
+        Halt why = null;
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
             if (!runs(recipe, heat)) {
+                if (why == null && recipe.itemsOnly()) {
+                    why = Halt.TOO_COLD;
+                }
                 continue;
             }
             int batch = Math.min(maxBatch(), input.coverage(recipe));
@@ -448,6 +454,10 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
                 batch = Math.min(batch, outputItems().roomFor(result) / Math.max(1, result.getCount()));
             }
             if (batch <= 0) {
+                // A recipe it could run, had it room, says more than one it is too cold for.
+                if (why == null || why == Halt.TOO_COLD) {
+                    why = whyNoRoom(true, false);
+                }
                 continue;
             }
             for (SizedIngredient ingredient : recipe.ingredients()) {
@@ -462,7 +472,9 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             lotTicks = lotTicksFor(recipe.ticks(), recipe.heat());
             return true;
         }
-        return false;
+        return stop(why != null ? why : whyNothingMatches(input, () -> level.getRecipeManager()
+                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
+                        holder.value().itemsOnly() && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
     }
 
     /** At or under the furnace's heat, and items only until a recipe takes a fluid and the furnace a fluid hatch. */

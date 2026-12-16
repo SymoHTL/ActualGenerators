@@ -6,6 +6,8 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import io.netty.buffer.ByteBuf;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -30,6 +32,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -892,30 +895,11 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
-     * A pad changed by hand outside its window, an upgrade crouch-used onto it: the same
-     * {@link #publish} the window's slots make, so the other pads wearing its label follow, and
-     * what they could not be given said after {@code done} on the action bar, since no window is
-     * open to carry the banner.
-     *
-     * @return {@code done}, with the shortfall after it when there was one
-     */
-    public static Component changedByHand(PadFace face, ServerPlayer player, Component done) {
-        if (face.label().isEmpty()) {
-            return done;
-        }
-        PadSnapshot.Applied applied = get(player.serverLevel().getServer()).publish(face, player);
-        if (applied.missingUpgrades() <= 0) {
-            return done;
-        }
-        return Component.empty().append(done).append(" · ").append(Component.translatable(
-                "gui.actualgenerators.link.label.banner.upgrades", applied.missingUpgrades()).withStyle(ChatFormatting.RED));
-    }
-
-    /**
      * A labelled pad was changed by hand: its settings become the label's, and every other loaded
-     * pad on the network wearing the label takes them, filters and upgrades out of the player's
-     * inventory. Unloaded ones take them when their chunk comes back ({@link #refresh}). What the
-     * others could not be given is counted, for the window's banner.
+     * pad on the network wearing the label takes them, filters out of the player's inventory.
+     * Unloaded ones take them when their chunk comes back ({@link #refresh}). What the others
+     * could not be given is counted, for the window's banner. An upgrade is no setting: a label
+     * never puts one in or takes one out ({@link PadSnapshot#labelOf}).
      */
     public PadSnapshot.Applied publish(PadFace face, @Nullable Player source) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
@@ -923,13 +907,13 @@ public class LinkNetworkManager extends SavedData {
         if (network == null || label.isEmpty()) {
             return PadSnapshot.Applied.NONE;
         }
-        PadSnapshot snapshot = PadSnapshot.of(face);
+        PadSnapshot snapshot = PadSnapshot.labelOf(face);
         network.labels.put(label, snapshot.tag());
         setDirty();
         PadSnapshot.Applied applied = PadSnapshot.Applied.NONE;
         for (PadFace peer : new ArrayList<>(loadedPads(network))) {
             if (peer != face && label.equals(peer.label())) {
-                applied = applied.plus(snapshot.applyTo(peer, source, false));
+                applied = applied.plus(snapshot.applyAsLabel(peer, source));
             }
         }
         return applied;
@@ -952,7 +936,7 @@ public class LinkNetworkManager extends SavedData {
         if (push || stored == null) {
             return publish(face, source);
         }
-        return new PadSnapshot(stored).applyTo(face, source, false);
+        return new PadSnapshot(stored).applyAsLabel(face, source);
     }
 
     /** A labelled pad arriving on a network, by joining or by its chunk loading, is set up like its label; a new label is set up like the pad. */
@@ -963,10 +947,10 @@ public class LinkNetworkManager extends SavedData {
         }
         CompoundTag stored = network.labels.get(label);
         if (stored == null) {
-            network.labels.put(label, PadSnapshot.of(face).tag());
+            network.labels.put(label, PadSnapshot.labelOf(face).tag());
             setDirty();
-        } else if (!stored.equals(PadSnapshot.of(face).tag())) {
-            new PadSnapshot(stored).applyTo(face, null, false);
+        } else if (!stored.equals(PadSnapshot.labelOf(face).tag())) {
+            new PadSnapshot(stored).applyAsLabel(face, null);
         }
     }
 
@@ -1041,6 +1025,70 @@ public class LinkNetworkManager extends SavedData {
             network.channel(channel).setDistribution(kind, distribution);
             setDirty();
             wake(id);
+        }
+    }
+
+    // ------------------------------------------------------------------ redstone into the block a pad is on
+
+    /**
+     * Per dimension, the block every loaded pad is on and the pad blocks on it. A pad's own block
+     * is told when one of its neighbours changes; the block it is on has five more, and nothing
+     * tells the pad about those. Not saved: a pad says where it stands when it loads.
+     */
+    private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<LongOpenHashSet>> padHosts = new HashMap<>();
+
+    void standsOn(ServerLevel level, PadFace face) {
+        Long2ObjectOpenHashMap<LongOpenHashSet> hosts = padHosts.get(level.dimension());
+        if (hosts == null) {
+            hosts = new Long2ObjectOpenHashMap<>();
+            padHosts.put(level.dimension(), hosts);
+        }
+        long host = face.targetPos().asLong();
+        LongOpenHashSet pads = hosts.get(host);
+        if (pads == null) {
+            pads = new LongOpenHashSet(2);
+            hosts.put(host, pads);
+        }
+        pads.add(face.hostPos().asLong());
+    }
+
+    void standsNoLongerOn(ServerLevel level, PadFace face) {
+        Long2ObjectOpenHashMap<LongOpenHashSet> hosts = padHosts.get(level.dimension());
+        long host = face.targetPos().asLong();
+        LongOpenHashSet pads = hosts == null ? null : hosts.get(host);
+        if (pads != null && pads.remove(face.hostPos().asLong()) && pads.isEmpty()) {
+            hosts.remove(host);
+        }
+    }
+
+    /**
+     * A block told its neighbours it changed. Where one of them is a block a pad is on, that pad
+     * reads its redstone again. One map lookup and up to six probes of a hash map a notify, and
+     * nothing past the first lookup in a dimension with no pad loaded.
+     */
+    @SubscribeEvent
+    public static void onNeighbourNotify(BlockEvent.NeighborNotifyEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        Long2ObjectOpenHashMap<LongOpenHashSet> hosts = get(level.getServer()).padHosts.get(level.dimension());
+        if (hosts == null || hosts.isEmpty()) {
+            return;
+        }
+        long changed = event.getPos().asLong();
+        for (Direction side : event.getNotifiedSides()) {
+            long host = BlockPos.offset(changed, side);
+            LongOpenHashSet pads = hosts.get(host);
+            if (pads == null) {
+                continue;
+            }
+            BlockPos hostBlock = BlockPos.of(host);
+            for (long pad : pads.toLongArray()) {
+                BlockPos padPos = BlockPos.of(pad);
+                if (level.isLoaded(padPos) && level.getBlockEntity(padPos) instanceof LogicPadBlockEntity padBlock) {
+                    padBlock.besideHostChanged(level, hostBlock);
+                }
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Counted;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import org.jetbrains.annotations.Nullable;
@@ -224,7 +225,8 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         int y = top + titleBox.y();
         graphics.fill(x, y, x + 8, y + 8, Chrome.networkColour(overview.colour()));
         Component heading = Component.literal(overview.name()).append(SEPARATOR)
-                .append(Component.translatable("gui.actualgenerators.picker.row", overview.pads().size(), overview.injectors().size()));
+                .append(Component.translatable(Counted.key("gui.actualgenerators.picker.row", overview.pads().size()),
+                        overview.pads().size(), overview.injectors().size()));
         graphics.drawString(font, Chrome.firstLine(font, heading, titleBox.width() - 11), x + 11, y, Chrome.TEXT, false);
 
         LinkNetworkManager.Access access = overview.access();

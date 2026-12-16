@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.AmountExpression;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
@@ -322,7 +323,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     private boolean showsBanner() {
-        int banner = bannerPacked();
+        int banner = menu.missingFilters();
         return banner != 0 && banner != bannerSeen;
     }
 
@@ -384,15 +385,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         return rows;
     }
 
-    private int bannerPacked() {
-        return menu.missingFilters() << 16 | menu.missingUpgrades();
-    }
-
-    private static Component bannerText(int packed) {
-        int filters = packed >>> 16;
-        return filters > 0
-                ? Component.translatable("gui.actualgenerators.link.label.banner.filters", filters)
-                : Component.translatable("gui.actualgenerators.link.label.banner.upgrades", packed & 0xFFFF);
+    private static Component bannerText(int filters) {
+        return Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), filters);
     }
 
     private void drawBay(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -435,21 +429,12 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                     : cell;
             Chrome.box(graphics, leftPos, topPos, drawn, selected ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
                     colour, mouseX, mouseY);
-            if (pad == null) {
-                continue;
-            }
-            boolean sends = false;
-            boolean receives = false;
-            for (TransferKind kind : TransferKind.all()) {
-                PadChannel link = pad.link(channel, kind);
-                sends |= link.extractEnabled() || link.pushEnabled();
-                receives |= link.insertEnabled();
-            }
-            int ink = Chrome.inkFor(colour);
-            if (sends) {
+            LogicPadMenu.Arrows arrows = menu.arrows(channel);
+            int ink = arrowInk(arrows, Chrome.inkFor(colour), colour);
+            if (arrows.sends()) {
                 triangleUp(graphics, leftPos + cell.x() + 2, topPos + cell.y() + 2, ink);
             }
-            if (receives) {
+            if (arrows.receives()) {
                 triangleDown(graphics, leftPos + cell.x() + 2, topPos + cell.y() + 9, ink);
             }
         }
@@ -494,14 +479,13 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                 glyph(graphics, STICK, x + 15, y + 3, Chrome.TORCH_BROWN);
             }
             glyph(graphics, GLYPHS[kind.ordinal()], x + 15, y + 3, kindInk(kind, ink));
-            if (pad != null) {
-                PadChannel link = pad.link(channel, kind);
-                if (link.extractEnabled() || link.pushEnabled()) {
-                    triangleUp(graphics, leftPos + x + 28, topPos + y + 3, ink);
-                }
-                if (link.insertEnabled()) {
-                    triangleDown(graphics, leftPos + x + 28, topPos + y + 8, ink);
-                }
+            LogicPadMenu.Arrows arrows = menu.arrows(channel, kind);
+            int arrowInk = arrowInk(arrows, ink, fill);
+            if (arrows.sends()) {
+                triangleUp(graphics, leftPos + x + 28, topPos + y + 3, arrowInk);
+            }
+            if (arrows.receives()) {
+                triangleDown(graphics, leftPos + x + 28, topPos + y + 8, arrowInk);
             }
 
             MachineLayout.Box carry = LogicPadMenu.carryBox(kind);
@@ -512,6 +496,17 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                 glyph(graphics, CHECK_GLYPH, carry.x() + 2, carry.y() + 3, Chrome.inkFor(carryFill));
             }
         }
+    }
+
+    /** A triangle's ink: halfway to what it stands on while the pad is paused and moves nothing. */
+    private static int arrowInk(LogicPadMenu.Arrows arrows, int ink, int ground) {
+        if (!arrows.held()) {
+            return ink;
+        }
+        int r = (((ink >> 16) & 0xFF) + ((ground >> 16) & 0xFF)) / 2;
+        int g = (((ink >> 8) & 0xFF) + ((ground >> 8) & 0xFF)) / 2;
+        int b = ((ink & 0xFF) + (ground & 0xFF)) / 2;
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     /** The network's colour once there is one, the accent before that. */
@@ -864,7 +859,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         }
         if (over(mouseX, mouseY, LogicPadMenu.LABEL_BOX)) {
             if (showsBanner()) {
-                return List.of(bannerText(bannerPacked()), hint("gui.actualgenerators.link.label.banner.hint"));
+                return List.of(bannerText(menu.missingFilters()), hint("gui.actualgenerators.link.label.banner.hint"));
             }
             return List.of(menu.label().isEmpty()
                     ? Component.translatable("gui.actualgenerators.link.label")
@@ -1100,7 +1095,9 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                 boolean leaves = link != null && link.extractEnabled() && !link.insertEnabled();
                 yield tr(leaves ? "keep.leaves" : "keep.stops", text);
             }
-            case LogicPadMenu.FIELD_DELAY -> tr(menu.fieldIsAuto(field) ? "delay.auto" : "delay",
+            case LogicPadMenu.FIELD_DELAY -> Component.translatable(menu.fieldIsAuto(field)
+                            ? Counted.key("gui.actualgenerators.link.delay.auto", value)
+                            : Counted.key("gui.actualgenerators.link.delay", value),
                     value, String.format(Locale.ROOT, "%.2f", value / 20.0));
             default -> tr(menu.fieldIsAuto(field) ? "amount.auto" : "amount", text);
         };
@@ -1118,8 +1115,10 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         int pads = menu.networkSize();
         int injectors = menu.injectorCount();
         MutableComponent headline = Component.literal(pad.networkName()).append(": ")
-                .append(pads == 1 ? tr("pads.one") : tr("pads", PadWindowText.count(pads))).append(", ")
-                .append(injectors == 1 ? tr("injectors.one") : tr("injectors", PadWindowText.count(injectors)));
+                .append(Component.translatable(Counted.key("gui.actualgenerators.link.pads", pads), PadWindowText.count(pads)))
+                .append(", ")
+                .append(Component.translatable(Counted.key("gui.actualgenerators.link.injectors", injectors),
+                        PadWindowText.count(injectors)));
         lines.add(headline.withStyle(pad.inReach() ? ChatFormatting.WHITE : ChatFormatting.RED));
         lines.add(reachText(pad).withStyle(ChatFormatting.GRAY));
         if (!pad.inReach()) {
@@ -1186,7 +1185,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             return super.mouseClicked(mouseX, mouseY, button);
         }
         if (over(mouseX, mouseY, LogicPadMenu.LABEL_BOX)) {
-            bannerSeen = bannerPacked();
+            bannerSeen = menu.missingFilters();
             openLabelEditor();
             return true;
         }

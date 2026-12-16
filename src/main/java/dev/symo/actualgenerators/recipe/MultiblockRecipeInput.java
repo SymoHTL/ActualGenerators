@@ -63,6 +63,39 @@ public record MultiblockRecipeInput(List<ItemStack> items, List<FluidStack> flui
      * How many times over the lot covers a recipe: the most operations whose charge the hatches
      * can hand over whole. Zero when anything is short.
      */
+    public boolean holdsNothing() {
+        for (ItemStack stack : items) {
+            if (!stack.isEmpty()) {
+                return false;
+            }
+        }
+        for (FluidStack fluid : fluids) {
+            if (!fluid.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Something of every ingredient is here, however little: the lot is short of a recipe, not strange to it. */
+    public boolean holdsSomeOfEach(List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluidIngredients) {
+        if (ingredients.isEmpty() && fluidIngredients.isEmpty()) {
+            return false;
+        }
+        for (SizedIngredient ingredient : ingredients) {
+            if (count(ingredient) <= 0) {
+                return false;
+            }
+        }
+        for (SizedFluidIngredient ingredient : fluidIngredients) {
+            if (amount(ingredient) <= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** How many times over the lot covers a blast-smelting recipe ({@link #coverage(List, List)}). */
     public int coverage(BlastSmeltingRecipe recipe) {
         return coverage(recipe.ingredients(), recipe.fluidIngredients());
     }

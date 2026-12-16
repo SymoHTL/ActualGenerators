@@ -12,17 +12,24 @@ frozen yet i havent played in my world so you can change as you please").
 
 **1) JEI, recipes, pad tiers**
 
-- [ ] "the output slot thingies are cooked for multiple outputs, in basically every machine with
+- [x] "the output slot thingies are cooked for multiple outputs, in basically every machine with
   multiple outputs in jei": every category's slots, none over another, with a test over every
-  recipe of every category.
-- [ ] "it doesnt say how much input and output is needed for a recepie": an amount on every item
-  and fluid slot.
+  recipe of every category. Done 2026-12-16: the pages are laid out by `recipe/RecipePage`
+  (`everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`, red before: 142 wrong on 41 pages).
+- [x] "it doesnt say how much input and output is needed for a recepie": an amount on every item
+  and fluid slot. Done 2026-12-16, the same test.
 - [ ] "remove the machine frame and replace it with the machine casing". His answer to the cost
   question was "wtf do you mean the machine casing is 4 steel" (4 steel around a Refractory
   Brick make 4): what ONE casing costs is his to change.
-- [ ] "hide the frequency from JEI since the user has no control over it".
-- [ ] "why does the ultimate tier upgrade say 409.6 ingame?": no fraction of an item on a tier.
-- [ ] "we have to be able to make the delay only 1t, some setups require 1 tick stuff".
+- [x] "hide the frequency from JEI since the user has no control over it". Done 2026-12-16: the
+  crusher's page says FE/t and seconds there.
+- [x] "why does the ultimate tier upgrade say 409.6 ingame?": no fraction of an item on a tier.
+  Done 2026-12-16: `itemsPerSecond` is 8 / 40 / 160 / 640 / 2,560 / 10,240 (it was 8 / 32 / 128
+  / 512 / 2,048 / 8,192), so iron to ultimate read 2 / 8 / 32 / 128 / 512 items a tick. The new
+  numbers are a call made without him: config defaults, his to change.
+- [x] "we have to be able to make the delay only 1t, some setups require 1 tick stuff". Done
+  2026-12-16: Delay goes down to one tick from iron up, for every kind; a send there carries
+  the tier's rate for that wait (`aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`).
 - [ ] "we need a new texture for corium matching its engame vibe" (a sheet, his pick).
 
 **2) The pads**
@@ -36,8 +43,11 @@ frozen yet i havent played in my world so you can change as you please").
   pick 3c of `design/pad-window.md`, never built ("Pad colours yeah build it you dumbass stop
   forgetting").
 - [ ] "redstone settings should change the texture same for if the pad is paused".
-- [ ] "the redstone supplied to the block the pad takes up doesnt work, if i place a redstone
-  block next to the pad it doesnt take that signal".
+- [x] "the redstone supplied to the block the pad takes up doesnt work, if i place a redstone
+  block next to the pad it doesnt take that signal". Done 2026-12-16: a pad hears a signal into
+  its own block and into the block it is on. Tested at the 60 places a redstone block can stand
+  beside either, every facing; red before the fix for the 30 beside the block it is on
+  (`aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction`).
 - [ ] "redstone signal needs to be settable for each action (In, Out, Push) not all for 1 (Out
   and Push are defaulted to redstone off".
 - [ ] "either a button that opens like a dropdown or a cycle though button" for the redstone
@@ -45,11 +55,16 @@ frozen yet i havent played in my world so you can change as you please").
 - [ ] "why is the spread mode shared per network? does it make sense doing it per node?": per
   sending pad ("yes spread per Pad").
 - [ ] "we should add small arrows to the linking tool that show what the pad does/would do".
-- [ ] "Same label, one upgrade but when i took the upgrade out of 1 pad i got only 1 back and in
+- [x] "Same label, one upgrade but when i took the upgrade out of 1 pad i got only 1 back and in
   the second one it was also gone, remove this feature": a label carries no upgrades, and
-  nothing a label does loses an item.
-- [ ] "the UI at teh top doesnt update its arrows when i toggle the whole thing off and then
-  toggle in/out".
+  nothing a label does loses an item. Done 2026-12-16
+  (`nothingALabelDoesPutsAnUpgradeInOrTakesOneOut`); the config card and the clipboard still
+  carry an upgrade out of the inventory, his to cut too.
+- [x] "the UI at teh top doesnt update its arrows when i toggle the whole thing off and then
+  toggle in/out". Done 2026-12-16, as read: a triangle only where the role is on AND the channel
+  carries the kind, dimmed while the pad is paused
+  (`theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`). If he meant another toggle, his
+  to say.
 
 **"any other feature missing i 100% said to have?"** The check of every design note against the
 code (2026-12-15) found these, none of them built:
@@ -74,25 +89,38 @@ code (2026-12-15) found these, none of them built:
   from the claim's team, a save and a load, each in the middle of a build and of a rebuild.
 - [ ] "why do i not see the blocks i need to excavate for the autobuild when i press the
   button?"
-- [ ] "the crude blast furnance says "No fire" but i have all the inputs it needs (coald irondust
-  and calcite blend": why his did not light, as a test of his setup.
-- [ ] "we need clear errors saying why nothing is happening" and ""No fire" fix the status
-  messages for every block that has one".
-- [ ] "what is 2 per operation in in the jade UI? 2 seconds? 2 ingots?"
+- [x] "the crude blast furnance says "No fire" but i have all the inputs it needs (coald irondust
+  and calcite blend": why his did not light, as a test of his setup. Done 2026-12-16 as far as
+  it can be: coal, dust and blend clicked into the hatch by hand light the furnace within four
+  ticks (`aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`), so his stood still for one
+  of the causes the window did not name (no output hatch, a full one, one dust where steel
+  takes two). Which one is not known; the furnace names it now.
+- [x] "we need clear errors saying why nothing is happening" and ""No fire" fix the status
+  messages for every block that has one". Done 2026-12-16: every machine says the one thing it
+  waits for, in its window's status row and in Jade (`everyMachineThatIsNotWorkingSaysWhy`,
+  `aFurnaceThatDoesNotLightSaysWhatItWaitsFor`; `knowledge/why-a-machine-stands-still.md`).
+- [x] "what is 2 per operation in in the jade UI? 2 seconds? 2 ingots?" Done 2026-12-16: the
+  line reads "3x3x3 box, 2 items at a time".
 - [ ] "EBF upgrade slots ok yes multiblock non-energy generators should also have the upgrades,
   upgrades will have to move into a mekanism inspired menu tho" (a sheet, his pick).
 
 **XX) Everywhere**
 
-- [ ] "UI strings for "multiples" 3048 coil is bad", ""3048 coil" in the fucking tesla array UI,
-  i cant have garbled english": one and many for every counted word, with a walker.
+- [x] "UI strings for "multiples" 3048 coil is bad", ""3048 coil" in the fucking tesla array UI,
+  i cant have garbled english": one and many for every counted word, with a walker. Done
+  2026-12-16: eighteen lines with a form for one (`everyLineThatCountsHasAFormForOne`,
+  `checkCountsAreWrittenOneWay`).
 - [ ] "stuff in the guide that is for mod authors or modpack authors in a separate guide ME
   section not just on every item/section".
 - [ ] "every button thats a cycle button needs to have different cycle directions for left/right
   click".
-- [ ] "i cant put more than a stack into machines which can stack to multiple slots".
-- [ ] The GuideME error on `<GameScene interactive="true">`: "fix this also why didnt you catch
-  it in the first place" (the fix and a build step that reads every page's tags).
+- [x] "i cant put more than a stack into machines which can stack to multiple slots". Done
+  2026-12-16: a hand puts in what the block takes and carries out a stack at a time, every slot
+  of every window (`everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime`, red before: 542 of
+  1,787 clicks).
+- [x] The GuideME error on `<GameScene interactive="true">`: "fix this also why didnt you catch
+  it in the first place" (the fix and a build step that reads every page's tags). Done
+  2026-12-16: eleven scenes on five pages, and `checkTheGuidePagesParse` in the build.
 
 ## The first release (Symo, 2026-12-08; his words and answers in `design/release-0.1.md`)
 
@@ -326,6 +354,35 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   Steam Turbine in 0.1 (`design/re-gating.md` section 4), so after the release.
 
 ## In game, not yet seen
+
+- His review's fixes (2026-12-16, run on the server only). Survival, the showroom world:
+  - A Crude Blast Furnace with nothing in it: the red line right of "Inventory" says "Nothing to
+    work on". Coal alone: the same. Coal, ONE iron dust and a blend: "Needs more input". A
+    second dust and no output hatch in the wall: "No Item Output Hatch". An output hatch full of
+    cobblestone: "Output is full". Dust and blend, no coal: "No fuel". Lit: no line. Jade shows
+    the same line under the block's name.
+  - Every other machine, fresh: the crusher "Nothing to work on", a generator its own
+    ("No still water above", "No spawner", "No light to eat", "Nothing has landed"), a
+    controller with a missing wall "Not formed", a plant without power "Not enough energy" or
+    "No Energy Hatch". A lever on a machine set to run without a signal: "Held by redstone".
+  - Coal, dust and blend clicked into the furnace's input hatch by hand: it lights at once.
+  - JEI, the Refinery, the Chemical Reactor, both furnaces and the crusher: no slot on another,
+    an amount beside every item and fluid, "FE/t · s" on the crusher's page and no frequency.
+  - The tier upgrades' tooltips: 2 / 8 / 32 / 128 / 512 items a tick, no fraction.
+  - A pad with an iron tier or better: Delay steps down to 1, and at 1 its Amount tops out at
+    the tier's items a tick; left alone it still reads the tier's own wait, muted.
+  - The pad window's top: with Out on and the Items box of a channel ticked, the tab and the
+    palette cell show the triangle; untick the box and it goes; pause the pad and it dims.
+  - A Tesla Array with one coil under the sky reads "1 coil", with more "N coils"; a network
+    of one pad "1 pad"; "1 block in the way".
+  - Jade on a multiblock controller: "3x3x3 box, 2 items at a time".
+  - More than a stack by hand: a stack of 64 clicked into a hatch slot that holds 1,024 goes
+    in whole, again and again; taking out gives a stack a click.
+  - A redstone block beside the machine a pad is on (not beside the pad): the pad's Out set
+    to "with signal" sends.
+  - A labelled pad with a tier: a second pad given the same label gets the settings and no
+    tier; taking the tier out of one leaves the other's alone.
+  - The guide's five pages with scenes (multiblocks and the furnaces): no red error box.
 
 - Across a relog (2026-12-13, run on the server only): a Resonance Crusher partway through a
   crush (its arrow part full), leave the world and load it again: the arrow is where it was

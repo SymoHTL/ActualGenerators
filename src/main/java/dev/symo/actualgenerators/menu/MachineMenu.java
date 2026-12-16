@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.Halt;
 import java.util.ArrayList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -61,7 +62,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int DATA_SIDES_COUNT = 18;
     /** The auto push/pull flags, as the bitmask {@link SideConfig#autoMask()} keeps them in. */
     public static final int DATA_AUTO = DATA_SIDES_START + DATA_SIDES_COUNT;
-    public static final int BASE_DATA_SIZE = DATA_AUTO + 1;
+    /** Why the machine is not working, a {@link Halt} by ordinal. */
+    public static final int DATA_HALT = DATA_AUTO + 1;
+    public static final int BASE_DATA_SIZE = DATA_HALT + 1;
+    /** The status line is bad news, in the red the furnace's cold line has. */
+    private static final int HALT_COLOUR = 0xA02020;
 
     /** The scale fractions are sent on, since a fraction cannot ride a 16-bit integer. */
     public static final int PERMILLE = 1000;
@@ -169,10 +174,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         public MachineSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
+    }
 
-        @Override
-        public ItemStack remove(int amount) {
-            return super.remove(Math.min(amount, getItem().getMaxStackSize()));
+    /** A slot past a stack gives a stack at a time, by a key and by a swap too. */
+    @Override
+    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
+        if (!BlockSlot.clickedPastAStack(this, slotId, button, clickType, player)) {
+            super.clicked(slotId, button, clickType, player);
         }
     }
 
@@ -257,6 +265,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     public RedstoneMode redstoneMode() {
         return RedstoneMode.byOrdinal(data.get(DATA_REDSTONE_MODE));
+    }
+
+    /** Why the machine is not working, as its last tick said it; {@link Halt#NONE} while it works. */
+    public Halt halt() {
+        return Halt.byOrdinal(data.get(DATA_HALT));
     }
 
     /**
@@ -419,6 +432,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         List<TextLine> boxed = new ArrayList<>(lines.size());
         for (int index = 0; index < lines.size() && index < readoutLineCount(); index++) {
             boxed.add(new TextLine(readoutBox(index), lines.get(index)));
+        }
+        Halt halt = halt();
+        if (halt != Halt.NONE) {
+            boxed.add(new TextLine(MachineLayout.STATUS,
+                    Component.translatable(halt.key()).withStyle(style -> style.withColor(HALT_COLOUR))));
         }
         return boxed;
     }
@@ -659,6 +677,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                         (int) Math.round(machine.overclockState().progress(machine.tuning()) * PERMILLE);
                 case DATA_REDSTONE_MODE -> machine.redstoneMode().ordinal();
                 case DATA_AUTO -> machine.sideConfig().autoMask();
+                case DATA_HALT -> machine.halt().ordinal();
                 default -> index >= DATA_SIDES_START && index < DATA_SIDES_START + DATA_SIDES_COUNT
                         ? sideMode(index)
                         : extra(index);

@@ -142,6 +142,12 @@ public class PadFace {
      * label, and never on the clipboard (Symo's pick 2, {@code design/pad-window.md}).
      */
     private boolean paused;
+    /**
+     * Whether redstone reaches this pad: into its own block, or into the block it is on. Read by
+     * {@link LogicPadBlockEntity#hearRedstone}.
+     */
+    @NotSaved("read from the world again on the block tick a load asks for")
+    private boolean powered;
 
     private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADE_SLOTS) {
         @Override
@@ -605,8 +611,9 @@ public class PadFace {
     /**
      * What this pad reads for one channel, 0 to 15, by the link's {@link SignalSource}: the power
      * reaching the pad's block from any side (a lever beside it, dust into it, the block behind it
-     * with a lever on it: what a lamp in the pad's place would see), or the comparator reading or
-     * the stock of the block behind it. The block's own output is left out of the reading, or a
+     * with a lever on it: what a lamp in the pad's place would see) or reaching the block the pad
+     * is on (a redstone block beside the machine), or the comparator reading or the stock of the
+     * block behind it. The block's own output is left out of the reading, or a
      * pad that sends and receives on one channel would hold itself high forever.
      */
     public int readSignal(int channel) {
@@ -617,7 +624,8 @@ public class PadFace {
         PadChannel link = link(channel, TransferKind.REDSTONE);
         BlockPos target = targetPos();
         return switch (link.signalSource()) {
-            case SIGNAL -> host.whileMuted(() -> level.getBestNeighborSignal(hostPos()));
+            case SIGNAL -> host.whileMuted(() -> Math.max(level.getBestNeighborSignal(hostPos()),
+                    level.isLoaded(target) ? level.getBestNeighborSignal(target) : 0));
             case COMPARATOR -> {
                 BlockState state = level.getBlockState(target);
                 yield state.hasAnalogOutputSignal() ? state.getAnalogOutputSignal(level, target) : 0;
@@ -655,6 +663,17 @@ public class PadFace {
         for (PadChannel[] perKind : links) {
             PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
             if (link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a redstone link here sends on the power that reaches the pad, so a change beside the block it is on is worth a look. */
+    public boolean readsSignal() {
+        for (PadChannel[] perKind : links) {
+            PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
+            if (link.extractEnabled() && link.signalSource() == SignalSource.SIGNAL) {
                 return true;
             }
         }
@@ -720,6 +739,19 @@ public class PadFace {
     /** Whether the player paused this pad; see {@link PadChannel#canRun}. */
     public boolean paused() {
         return paused;
+    }
+
+    /** Whether redstone reaches this pad's block or the block it is on; see {@link PadChannel#canRun}. */
+    public boolean isPowered() {
+        return powered;
+    }
+
+    void setPowered(boolean powered) {
+        if (this.powered != powered) {
+            this.powered = powered;
+            // Who may run changed with it.
+            padChanged();
+        }
     }
 
     public void setPaused(boolean paused) {
@@ -889,18 +921,28 @@ public class PadFace {
         return TierUpgradeItem.tierOf(upgrades.getStackInSlot(SLOT_TIER));
     }
 
-    /**
-     * The most one send of this pad may carry, of the kind the channel carries: the tier's rate
-     * times {@link #delayFloor}, so at its fastest a pad moves its tier's rate exactly
-     * ({@link MachineTier#linkAmount}). The player may set both lower.
-     */
+    /** The most one send of this pad may carry of a kind at the wait it starts with ({@link MachineTier#linkAmount}). */
     public int amountCeiling(@Nullable TransferKind kind) {
-        return (int) Math.clamp(tier().linkAmount(kind), 1, PadChannel.ceilingFor(kind));
+        return amountCeiling(kind, delayStart(kind));
     }
 
-    /** The shortest wait between sends of a kind this pad allows, in ticks. A tier buys a shorter one. */
-    public int delayFloor(@Nullable TransferKind kind) {
+    /**
+     * The most one send of this pad may carry of a kind at a wait of {@code delay} ticks: the
+     * tier's rate over that wait, so a pad set to a shorter wait sends a smaller lot and moves the
+     * same rate. Never under one unit of the kind, never over what the window can show.
+     */
+    public int amountCeiling(@Nullable TransferKind kind, int delay) {
+        return (int) Math.clamp(tier().linkAmount(kind, delay), PadChannel.unitFor(kind), PadChannel.ceilingFor(kind));
+    }
+
+    /** The wait between sends of a kind this pad starts with, in ticks. A tier buys a shorter one. */
+    public int delayStart(@Nullable TransferKind kind) {
         return tier().linkDelayTicks(kind);
+    }
+
+    /** The shortest wait between sends of a kind a player may set on this pad ({@link MachineTier#linkDelayFloor}). */
+    public int delayFloor(@Nullable TransferKind kind) {
+        return tier().linkDelayFloor(kind);
     }
 
     /** Blocks from the network's centre this pad may stand, short of a whole dimension ({@link LinkReach#range}). */

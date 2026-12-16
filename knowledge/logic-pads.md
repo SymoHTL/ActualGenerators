@@ -118,7 +118,22 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     lives in Keep's slot (`fieldApplies`). RS reads `level.getBestNeighborSignal(hostPos())`,
     the power reaching the PAD BLOCK from any side, not the target's signal alone: Symo's first
     try was a lever beside the pad and it read nothing ("couldnt get the non comparator modes to
-    work"). A receiver emits like a lever: strong into its own target (`getDirectSignal`, per
+    work"). Since 2026-12-16 it reads the larger of that and the power reaching the block the pad
+    is ON (`PadFace.readSignal`, pads muted), and a link's redstone MODE hears the same two
+    places (`PadFace.isPowered`, per face, set by `LogicPadBlockEntity.hearRedstone`): his second
+    try was a redstone block beside the machine ("the redstone supplied to the block the pad
+    takes up doesnt work, if i place a redstone block next to the pad it doesnt take that
+    signal"), and by test the five free sides of the pad's own block were heard and the five
+    of the block it is on were not, 30 of 60 places over the six facings. A signal into the
+    machine reaches no neighbour of the pad's block, so nothing told the pad: the manager keeps
+    which pad blocks stand on which block (`LinkNetworkManager.padHosts`, per dimension, filled
+    from the block entity's `onLoad` and emptied when it goes, never saved) and
+    `onNeighbourNotify` (`BlockEvent.NeighborNotifyEvent`) tells the pads on the notified
+    position and on the six around it (`besideHostChanged`). Cost: one map lookup a notify,
+    then up to six hash probes; a dimension with no pad loaded stops at the lookup. The
+    `[perf]` rows of the 300-pad test moved by less than they move from run to run. Gametest
+    `aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction` (the 60 places, then Out,
+    In and Push each stopped and let go by a block beside the machine). A receiver emits like a lever: strong into its own target (`getDirectSignal`, per
     face) and weak all round the pad block (`getSignal` → `signalAround`, the max of the faces).
     **Every pad block is muted while any one reads** (`LogicPadBlockEntity.readPower/
     whileMuted`, `muted` is STATIC): a receiving pad strongly powers its block and that block
@@ -221,12 +236,18 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     as the pad's `amountCeiling(kind)`, Delay 0 as its `delayFloor(kind)`, and nudging back to the
     limit stores 0 again so a tier fitted later is felt at once. **A tier is a RATE per kind**
     (Symo's ladder, 2026-12-11, `MachineTier.linkRate`, config lists `itemsPerSecond`,
-    `millibucketsPerTick`, `energyPerTick`): items 8 / 32 / 128 / 512 / 2,048 / 8,192 a second,
-    fluids 256 to 262,144 mB a tick and energy 2,048 to 2,147,483,647 FE a tick, each ×4 (energy
-    ×16) a tier, none to ultimate. The floor is `itemDelayTicks` for items (10 untiered, 5 from
-    iron up, so an item send is a lot, never a trickle a tick) and `delayTicks` for the rest
-    (10 / 8 / 5 / 2 / 1 / 1); the ceiling is rate × floor (÷20 for items), so a pad left alone
-    moves exactly its tier's rate. Auto values draw MUTED. Energy has no keep, only amount and delay.
+    `millibucketsPerTick`, `energyPerTick`): items 8 / 40 / 160 / 640 / 2,560 / 10,240 a second
+    (whole items a tick from iron up since 2026-12-16: the ultimate upgrade read "409.6" when it
+    was 8,192), fluids 256 to 262,144 mB a tick and energy 2,048 to 2,147,483,647 FE a tick,
+    none to ultimate. `itemDelayTicks` (10 untiered, 5 from iron up) and `delayTicks` for the
+    rest (10 / 8 / 5 / 2 / 1 / 1) are the wait a pad STARTS with, so an item send left alone is
+    a lot, never a trickle a tick. A player sets it shorter (Symo, 2026-12-15: "we have to be
+    able to make the delay only 1t, some setups require 1 tick stuff"), down to
+    `MachineTier.linkDelayFloor`: the first wait in which one unit fits the rate (one tick from
+    iron up for every kind; three ticks for items and four for fluids untiered). The ceiling of
+    a send follows the wait (`linkAmount(kind, delay)`: the rate over that wait, capped at the
+    starting wait's), so a pad at any wait from its shortest to its own moves exactly its
+    tier's rate. Gate `aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`. Auto values draw MUTED. Energy has no keep, only amount and delay.
     Counts step by the kind's unit (`unitFor`: an item, a bucket, 1000 FE) up to `ceilingFor`.
     A typed value goes through `SetPadNumberPayload` to `LogicPadMenu.setNumber`, which clamps
     exactly as the arrows do (`setKeep/setAmount/setPriority/setDelay`).
@@ -391,22 +412,34 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       it (`render` returns after drawing it), and a click anywhere but a row, an answer or the
       box closes it and reaches NOTHING underneath (`mouseClicked` returns true); Tab takes the
       first suggestion. Symo: "needs a background and good hover stuff which blocks interaction
-      with the stuff behind". Every by-hand change on a labelled pad publishes (`LogicPadMenu.afterChange`
-      after switches, nudges, `setNumber`, `importText`, and the `FilterSlot`/`UpgradeSlot`
-      `setChanged` overrides): the pad's `PadSnapshot` becomes the label's and every other LOADED
-      pad wearing it takes it (`applyTo(peer, source, false)`); a joining or chunk-loading pad
-      adopts the label's stored snapshot (`adoptLabel` in `join` and `refresh`, skipped when it
-      already matches). Filters and upgrades come OUT OF THE PLAYER'S INVENTORY (`takeBlankFilter`,
-      `take`), never minted: what could not be given is counted (`PadSnapshot.Applied`, synced as
-      `DATA_MISSING_FILTERS/UPGRADES`) and the label box shows a red banner until clicked
-      (Symo: "otherwise show a banner in the title bar that X Ports dont have filters ... this
-      should also apply to all upgrades"). A change by hand OUTSIDE the window, a tier
-      crouch-used onto the pad (`TierUpgradeItem`, Symo's pick 9), goes
-      through `LinkNetworkManager.changedByHand`: the same `publish`, the shortfall appended to
-      the action-bar line since no window carries the banner, and `admits` first, as the window
-      asks. Until 2026-12-11 the tier's crouch-use reached only the pad it was used on, and a
-      guest could swap a tier into a private network's pad. Gametest
-      `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
+      with the stuff behind". Every by-hand change of a SETTING or a FILTER on a labelled pad publishes
+      (`LogicPadMenu.afterChange` after switches, nudges, `setNumber`, `importText`, and the
+      `FilterSlot` `setChanged` override): the pad's label snapshot (`PadSnapshot.labelOf`, no
+      upgrades in it) becomes the label's and every other LOADED pad wearing it takes it
+      (`applyAsLabel(peer, source)`); a joining or chunk-loading pad adopts the label's stored
+      snapshot (`adoptLabel` in `join` and `refresh`, skipped when it already matches). Filters
+      come OUT OF THE PLAYER'S INVENTORY (`takeBlankFilter`), never minted: what could not be
+      given is counted (`PadSnapshot.Applied`, synced as `DATA_MISSING_FILTERS`) and the label
+      box shows a red banner until clicked (Symo: "otherwise show a banner in the title bar that
+      X Ports dont have filters").
+      **A label carries no upgrade, and nothing a label does moves one** (2026-12-16). Until then
+      the snapshot held the pad's tier, as he had asked ("this should also apply to all
+      upgrades"), each pad taking its own out of the inventory, and it lost him one in the
+      client: a tier put into one of two labelled pads went into both, and taken out of one it
+      came out of both with one back in his hands (Symo: "wait wtf do you mean if a pad has the
+      same label as another one i just save 1 upgrade?? thats dumb as fuck", then "when i took
+      the upgrade out of 1 pad i got only 1 back and in the second one it was also gone, remove
+      this feature"). Retired with it: `UpgradeSlot.setChanged` publishing, the upgrade half of
+      the banner (`DATA_MISSING_UPGRADES`, its two lang lines), `LinkNetworkManager.
+      changedByHand` and the gametest `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`. A tier
+      crouch-used onto a pad (`TierUpgradeItem`, Symo's pick 9) asks `admits` first, as the
+      window does, goes into that pad alone and hands the old tier back through
+      `PadSnapshot.giveBack`. The config card and the clipboard still carry the upgrade: a paste
+      is asked for pad by pad. Gametests `nothingALabelDoesPutsAnUpgradeInOrTakesOneOut` (nine
+      things a label does, the tiers of three pads and of the player counted after each) and
+      `anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther`. An old stored label tag still holding
+      upgrades only differs from `labelOf` once, so its pads take the settings again on the
+      next publish; nothing reads the upgrades out of it.
     - **One snapshot for the label, the card and the clipboard** (`PadSnapshot`, a `CompoundTag`:
       Label, Network, KindMasks, Channels as `PadChannel.save()`, Filters as encoded
       `FilterContents` per slot, Upgrades as saved stacks per slot). `applyTo` resets every link

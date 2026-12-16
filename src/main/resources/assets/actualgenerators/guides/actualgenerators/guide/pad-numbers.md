@@ -56,14 +56,16 @@ A receiver's Amount caps what it takes in one send, exactly as a sender's caps w
 
 ## Delay
 
-Ticks between this pad's sends of this kind. Left alone it sits on the tier's floor: ten ticks for
-an untiered pad; five for items from iron up, one for fluids and energy from netherite up. Step it up to make a pad send less often; it never goes
-below the floor, and a tier is the only thing that lowers the floor.
+Ticks between this pad's sends of this kind. Left alone it is the tier's own wait: ten ticks for
+an untiered pad; five for items from iron up, one for fluids and energy from netherite up. Step
+it up to make a pad send less often, or down to send smaller lots more often: down to one tick
+wherever the tier moves a whole item, bucket or 1,000 FE a tick (items and fluids from iron up,
+energy always), three ticks for items and four for fluids on an untiered pad.
 
 ## Rate
 
 **Rate = Amount / Delay.** Left alone, a pad moves exactly its tier's rate: an untiered pad four
-items every ten ticks, 0.4 a tick; a netherite pad 512 items every five ticks, 102.4 a tick. There is no third knob
+items every ten ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
 next sender on it is due. A network whose senders had nothing to move backs off to a longer look-in
 until something wakes it, so an idle network costs nothing.

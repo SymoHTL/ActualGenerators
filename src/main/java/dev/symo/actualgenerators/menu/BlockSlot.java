@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.menu;
 
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
@@ -20,6 +24,17 @@ import net.neoforged.neoforge.items.SlotItemHandler;
  * <p>The same move merges into any slot that already holds the item and asks {@code mayPlace} only
  * of empty ones, so an output slot holding dust took dust out of the inventory. A slot that refuses
  * the item offers no room for it ({@link #getMaxStackSize(ItemStack)}).
+ *
+ * <p>And a block's slot holds what the BLOCK says it holds, which is more than a stack in a fitted
+ * machine and in every graded hatch. {@code SlotItemHandler} offers the handler one stack of the
+ * item and calls the answer the slot's size, so a hand put sixty-four into a slot of 1,024 and no
+ * more (Symo, 2026-12-15: "i cant put more than a stack into machines"); with more than that
+ * already in it the room came out NEGATIVE, and a click with one more of the item grew the stack on
+ * the cursor past a stack. Here the slot takes by hand what the handler takes
+ * ({@link #getMaxStackSize(ItemStack)}), gives a stack at a time ({@link #remove}), and the two
+ * clicks of vanilla's that move a slot's whole stack whatever its size are answered in
+ * {@link #clickedPastAStack}: a stack over ninety-nine in a player's inventory cannot be saved.
+ * Gate {@code MachineFrameworkTests.everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime}.
  */
 public class BlockSlot extends SlotItemHandler {
     public BlockSlot(IItemHandler handler, int index, int x, int y) {
@@ -35,9 +50,70 @@ public class BlockSlot extends SlotItemHandler {
         }
     }
 
-    /** No room for what the slot refuses, so a shift-click's merge cannot top it up. */
+    /**
+     * What the slot holds of this item when it is full: nothing more than it has of what it
+     * refuses, so a shift-click's merge cannot top that up, and otherwise what the handler takes,
+     * asked with as much as the handler says a slot holds. Never under what is in it, so the room
+     * a click works out is never negative.
+     */
     @Override
     public int getMaxStackSize(ItemStack stack) {
-        return mayPlace(stack) ? super.getMaxStackSize(stack) : getItem().getCount();
+        int held = getItem().getCount();
+        return mayPlace(stack) ? Math.max(held, whatTheHandlerTakes(stack)) : held;
+    }
+
+    private int whatTheHandlerTakes(ItemStack stack) {
+        IItemHandler handler = getItemHandler();
+        int slot = getSlotIndex();
+        ItemStack held = handler.getStackInSlot(slot);
+        if (!held.isEmpty() && !ItemStack.isSameItemSameComponents(held, stack)) {
+            // Another item: what the slot would take of it were it empty, which only a swap asks.
+            return super.getMaxStackSize(stack);
+        }
+        int offered = Math.max(stack.getMaxStackSize(), handler.getSlotLimit(slot));
+        int refused = handler.insertItem(slot, stack.copyWithCount(offered), true).getCount();
+        return held.getCount() + offered - refused;
+    }
+
+    /** A hand takes a stack at a time, whatever the slot holds. */
+    @Override
+    public ItemStack remove(int amount) {
+        return super.remove(Math.min(amount, getItem().getMaxStackSize()));
+    }
+
+    /**
+     * Answers the two clicks that would carry more than a stack out of a block slot in one piece:
+     * a number key or the off-hand key, which puts the slot's whole stack into the inventory, and
+     * a click with another item on the cursor, which swaps the two. On a slot holding more than a
+     * stack the key moves ONE stack into an empty hotbar or off-hand slot and does nothing when
+     * that slot is taken, and the swap does nothing. A menu with block slots calls this first in
+     * {@code clicked} and goes on to vanilla only when it says no.
+     *
+     * @return whether the click was dealt with here
+     */
+    public static boolean clickedPastAStack(AbstractContainerMenu menu, int slotId, int button, ClickType type,
+                                            Player player) {
+        if (slotId < 0 || slotId >= menu.slots.size() || !(menu.slots.get(slotId) instanceof BlockSlot slot)) {
+            return false;
+        }
+        ItemStack held = slot.getItem();
+        if (held.getCount() <= held.getMaxStackSize()) {
+            return false;
+        }
+        if (type == ClickType.SWAP) {
+            Inventory inventory = player.getInventory();
+            boolean aKey = button >= 0 && button < Inventory.getSelectionSize() || button == Inventory.SLOT_OFFHAND;
+            if (aKey && inventory.getItem(button).isEmpty() && slot.mayPickup(player)) {
+                ItemStack taken = slot.remove(held.getMaxStackSize());
+                inventory.setItem(button, taken);
+                slot.onTake(player, taken);
+            }
+            return true;
+        }
+        if (type == ClickType.PICKUP) {
+            ItemStack carried = menu.getCarried();
+            return !carried.isEmpty() && !ItemStack.isSameItemSameComponents(carried, held);
+        }
+        return false;
     }
 }

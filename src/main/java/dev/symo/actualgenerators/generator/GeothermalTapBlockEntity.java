@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -286,7 +287,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         HeatPockets pockets = HeatPockets.get(level);
         List<ChunkPos> chunks = tappedChunks();
@@ -300,20 +301,20 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         pocketRemaining = remaining;
         pocketCapacity = capacity;
         if (energy.isFull()) {
-            return false;
+            return stop(whyFull());
         }
         int want = generatedEnergyPerTick();
         if (want <= 0) {
-            return false;
+            return stop(capacity <= 0 ? Halt.NO_POCKET : remaining <= 0 ? Halt.POCKET_SPENT : Halt.NO_HEAT);
         }
         long drawn = drawFor(pockets, level, chunks, want, energy.room(), now);
         if (drawn <= 0) {
-            return false;
+            return stop(capacity <= 0 ? Halt.NO_POCKET : Halt.POCKET_SPENT);
         }
         pocketRemaining -= drawn;
         long made = energy.generate(drawn);
         collectBrine(made);
-        return made > 0;
+        return made > 0 || stop(whyFull());
     }
 
     /**

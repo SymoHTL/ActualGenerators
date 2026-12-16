@@ -848,8 +848,8 @@ public final class PipeBenchmark {
                     // sends at most every few ticks, so "matched" is the same RATE: a stack a tick
                     // carried in one send per wait.
                     link.setAmount(setting == Setting.MATCHED && pads == senders
-                            ? MATCHED_AMOUNT * pad.delayFloor(TransferKind.ITEM) : Integer.MAX_VALUE);
-                    link.setDelay(0);
+                            ? MATCHED_AMOUNT * pad.delayStart(TransferKind.ITEM) : Integer.MAX_VALUE);
+                    link.setDelay(pad.delayStart(TransferKind.ITEM));
                 }
             }
         }

@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.compat.jade;
 
+import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -56,6 +59,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     private static final String KEY_FREQUENCY = "Frequency";
     private static final String KEY_TUNED = "Tuned";
     private static final String KEY_FORMED = "Formed";
+    private static final String KEY_HALT = "Halt";
     private static final String KEY_STRUCTURE = "Structure";
     private static final String KEY_BATCH = "Batch";
     private static final String KEY_EFFICIENCY = "Efficiency";
@@ -92,6 +96,9 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         double fraction = machine.progressFraction();
         if (fraction >= 0) {
             data.putInt(KEY_PROGRESS, percent(fraction));
+        }
+        if (machine.halt() != Halt.NONE) {
+            data.putInt(KEY_HALT, machine.halt().ordinal());
         }
 
         boolean warmup = machine.usesWarmupRamp();
@@ -159,12 +166,18 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
                             : Component.translatable("jade.actualgenerators.overclock", ramp, multiplier(value))));
         }
 
+        // The window's status line. "Not formed" is the structure's own line below.
+        Halt halt = Halt.byOrdinal(data.getInt(KEY_HALT));
+        if (halt != Halt.NONE && halt != Halt.NOT_FORMED) {
+            tooltip.add(Component.translatable(halt.key()).withStyle(ChatFormatting.RED));
+        }
+
         if (data.contains(KEY_FORMED)) {
             if (!data.getBoolean(KEY_FORMED)) {
                 tooltip.add(Component.translatable("jade.actualgenerators.unformed").withStyle(ChatFormatting.RED));
             } else if (data.contains(KEY_BATCH)) {
-                tooltip.add(Component.translatable("jade.actualgenerators.structure",
-                        data.getString(KEY_STRUCTURE), data.getInt(KEY_BATCH)));
+                tooltip.add(Component.translatable(Counted.key("jade.actualgenerators.structure", data.getInt(KEY_BATCH)),
+                        data.getString(KEY_STRUCTURE), Numbers.grouped(data.getInt(KEY_BATCH))));
             } else {
                 tooltip.add(Component.translatable("jade.actualgenerators.structure.plain", data.getString(KEY_STRUCTURE)));
             }

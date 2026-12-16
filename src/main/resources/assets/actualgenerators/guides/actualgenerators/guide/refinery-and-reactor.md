@@ -25,7 +25,7 @@ ethylene, and the brine a [Geothermal Fissure Tap](generators.md) brings up into
 and lithium. The **Chemical Reactor** puts things together: ethylene into **Polymer**, sludge
 into **Corium**, and Polymer, glass and copper into **Circuit Boards**.
 
-<GameScene zoom="3" interactive="true">
+<GameScene zoom="3" interactive={true}>
   <ImportStructure src="structures/refinery_1.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -43,7 +43,7 @@ hatches go in the casing.
 | 2 | 5×9×5 | 3 | 63 |
 | 3 | 7×11×7 | 4 | 225 |
 
-<GameScene zoom="2" interactive="true">
+<GameScene zoom="2" interactive={true}>
   <ImportStructure src="structures/refinery_3.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -63,7 +63,7 @@ hatches go on the edges.
 | 2 | 5×5×5 | 27 |
 | 3 | 7×7×7 | 125 |
 
-<GameScene zoom="3" interactive="true">
+<GameScene zoom="3" interactive={true}>
   <ImportStructure src="structures/chemical_reactor_2.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>

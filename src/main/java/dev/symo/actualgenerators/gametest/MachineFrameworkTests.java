@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -9,6 +10,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import net.minecraft.gametest.framework.GameTestAssertException;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 import net.minecraft.world.inventory.AbstractContainerMenu;
 
@@ -18,6 +21,7 @@ import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -760,6 +764,109 @@ public final class MachineFrameworkTests {
         }
     }
 
+    /**
+     * Lines where a word follows a placeholder and the line reads the same for one as for many,
+     * each with what stands in the placeholder. Every other such line counts something and has a
+     * twin under {@code .one}: {@link #everyLineThatCountsHasAFormForOne}.
+     */
+    private static final Map<String, String> READS_THE_SAME_FOR_ONE = Map.ofEntries(
+            Map.entry("block.actualgenerators.logic_pad.face", "a face's name"),
+            Map.entry("gui.actualgenerators.picker.title.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.pad.unlinked", "a face's name"),
+            Map.entry("gui.actualgenerators.ebf.preview.label", "a stop and two sizes"),
+            Map.entry("gui.actualgenerators.multiblock.preview.label", "two sizes"),
+            Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
+            Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
+            Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.multiblock.rebuild.plan", "two counts with no noun after them"),
+            Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
+            Map.entry("gui.actualgenerators.overview.channel.counts.tip", "two counts with no noun after them"),
+            Map.entry("item.actualgenerators.config_card.pad.missing", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.spawn_count", "a count before \"per spawn\""),
+            Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
+            Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
+            Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
+            Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
+            Map.entry("item.actualgenerators.tier_upgrade.installed", "a tier's name"),
+            Map.entry("item.actualgenerators.tier_upgrade.lower", "a tier's name"),
+            Map.entry("message.actualgenerators.wrench.off", "a kind's name"));
+
+    /** A placeholder with a word after it: "%s pads", "%s coil", "%s blocks in the way". A rate ("%s items/t") is a unit. */
+    private static final java.util.regex.Pattern COUNTS_SOMETHING =
+            java.util.regex.Pattern.compile("%(\\d\\$)?s [a-z]{3,}(?![a-z/])");
+
+    /**
+     * A line that counts something reads right at one and at many (Symo, 2026-12-15, at the Tesla
+     * Array's "3048 coil": "UI strings for \"multiples\" 3048 coil is bad"; 2026-12-16: "i cant
+     * have garbled english"). Every English line with a word after a placeholder either has a
+     * twin under {@code .one}, which {@code Counted.key} picks for exactly one, or is listed in
+     * {@link #READS_THE_SAME_FOR_ONE} with what its placeholder is; a twin takes as many
+     * placeholders as its line and is not the same text; a list entry that no longer is such a
+     * line is stale; and a language that translates a line translates its twin.
+     *
+     * <p>Seen red on 2026-12-16: "17 lines put a number before a word and have no form for one".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyLineThatCountsHasAFormForOne(GameTestHelper helper) {
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        helper.assertTrue(english != null && !english.isEmpty(), "no English language file to read");
+        List<String> unsaid = new ArrayList<>();
+        List<String> wrong = new ArrayList<>();
+        for (Map.Entry<String, String> line : new java.util.TreeMap<>(english).entrySet()) {
+            String key = line.getKey();
+            if (key.endsWith(".one")) {
+                String many = english.get(key.substring(0, key.length() - ".one".length()));
+                if (many == null) {
+                    wrong.add(key + " is a form for one of a line that is not there");
+                } else if (many.equals(line.getValue())) {
+                    wrong.add(key + " says the same as its line for many, \"" + many + "\"");
+                } else if (placeholders(many) != placeholders(line.getValue())) {
+                    wrong.add(key + " takes " + placeholders(line.getValue()) + " numbers and its line for many takes "
+                            + placeholders(many));
+                }
+                continue;
+            }
+            boolean counts = COUNTS_SOMETHING.matcher(line.getValue()).find();
+            boolean listed = READS_THE_SAME_FOR_ONE.containsKey(key);
+            boolean twin = english.containsKey(key + ".one");
+            if (counts && !listed && !twin) {
+                unsaid.add(key + " \"" + line.getValue() + "\"");
+            }
+            if (listed && (!counts || twin)) {
+                wrong.add(key + " is listed as reading the same for one and " + (twin ? "has a form for one" : "has no word after a number"));
+            }
+        }
+        for (String listed : READS_THE_SAME_FOR_ONE.keySet()) {
+            if (!english.containsKey(listed)) {
+                wrong.add(listed + " is listed as reading the same for one and is no line any more");
+            }
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            for (String key : english.keySet()) {
+                if (key.endsWith(".one") && language.getValue().containsKey(key.substring(0, key.length() - ".one".length()))
+                        && !language.getValue().containsKey(key)) {
+                    wrong.add(language.getKey() + " translates the line of " + key + " and not its form for one");
+                }
+            }
+        }
+        if (!unsaid.isEmpty() || !wrong.isEmpty()) {
+            helper.fail(unsaid.size() + " lines put a number before a word and have no form for one: " + String.join("; ", unsaid)
+                    + (wrong.isEmpty() ? "" : " | " + wrong.size() + " wrong: " + String.join("; ", wrong)));
+        }
+        helper.succeed();
+    }
+
+    private static int placeholders(String text) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("%(\\d\\$)?s").matcher(text);
+        int found = 0;
+        while (matcher.find()) {
+            found++;
+        }
+        return found;
+    }
+
     static void assertLinesFit(GameTestHelper helper, String what, MachineMenu<?> menu) {
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             for (MachineMenu.TextLine line : menu.textLines()) {
@@ -1375,6 +1482,86 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * Every machine that is not working says why. Symo, 2026-12-15, at a Crude Blast Furnace that
+     * said "No fire" with coal, dust and blend in its hatch: "we need clear errors saying why
+     * nothing is happening"; 2026-12-16: "fix the status messages for every block that has one".
+     * Every block of ours whose block entity is a machine, placed fresh with nothing in it and
+     * nothing around it, ticked: it is not working, and {@link MachineBlockEntity#halt} names the
+     * one thing a fresh machine of its kind waits for. A machine with no line in the table below is
+     * red (a new machine gets its line), and so is a reason with no text in a shipped language.
+     * Hatches, the injector and the bank are stores: they have no work to stop and say nothing.
+     *
+     * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE for every machine and no line in
+     * the language: "15 machines do not say why they are not working".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMachineThatIsNotWorkingSaysWhy(GameTestHelper helper) {
+        Map<Block, Halt> fresh = new HashMap<>();
+        fresh.put(ModBlocks.CORROSION_CELL.get(), Halt.NO_INPUT);
+        fresh.put(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), Halt.NO_INPUT);
+        fresh.put(ModBlocks.RESONANCE_CRUSHER.get(), Halt.NO_INPUT);
+        fresh.put(ModBlocks.CRYSTAL_CHARGER.get(), Halt.NO_CRYSTAL);
+        fresh.put(ModBlocks.HYDROSTATIC_GENERATOR.get(), Halt.NO_WATER);
+        fresh.put(ModBlocks.IMPACT_DYNAMO.get(), Halt.NO_IMPACT);
+        fresh.put(ModBlocks.PHOTOVORE.get(), Halt.NO_LIGHT);
+        fresh.put(ModBlocks.SPAWNER_SIPHON.get(), Halt.NO_SPAWNER);
+        for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
+                ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
+                ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get())) {
+            fresh.put(controller, Halt.NOT_FORMED);
+        }
+        // Stores: nothing they do stops, so there is nothing to say.
+        fresh.put(ModBlocks.SURGE_BANK.get(), Halt.NONE);
+        fresh.put(ModBlocks.ENERGY_INJECTOR.get(), Halt.NONE);
+
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        List<String> wrong = new ArrayList<>();
+        int asked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot) instanceof MachineBlockEntity machine && !(machine instanceof HatchBlockEntity)) {
+                for (int tick = 0; tick < 3; tick++) {
+                    machine.serverTick(helper.getLevel(), at, machine.getBlockState());
+                }
+                Halt expected = fresh.get(entry.get());
+                String name = entry.getId().getPath();
+                if (expected == null) {
+                    wrong.add(name + " has no line in this test: what does a fresh one wait for?");
+                } else if (machine.isWorking()) {
+                    wrong.add(name + " works with nothing in it and nothing around it");
+                } else if (machine.halt() != expected) {
+                    wrong.add(name + " says " + machine.halt() + ", a fresh one waits for " + expected);
+                }
+                asked++;
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        List<String> unwritten = new ArrayList<>();
+        MachineWindowText.languages().forEach((language, lines) -> {
+            for (Halt halt : Halt.values()) {
+                String line = lines.getOrDefault(halt.key(), "");
+                if (halt != Halt.NONE && line.isBlank()) {
+                    unwritten.add(language + " " + halt.key());
+                } else if (halt != Halt.NONE && TextWidth.width(line) > MachineLayout.STATUS.width()) {
+                    // A window shows one reason at a time, so assertLinesFit never sees the others.
+                    unwritten.add(language + " " + halt.key() + " is " + TextWidth.width(line)
+                            + " px, the status line holds " + MachineLayout.STATUS.width());
+                }
+            }
+        });
+        helper.assertTrue(asked >= fresh.size(), "the walk found the machines: " + asked + " of " + fresh.size());
+        helper.assertTrue(wrong.isEmpty() && unwritten.isEmpty(), wrong.size()
+                + " machines do not say why they are not working: " + wrong + " | " + unwritten.size()
+                + " reasons have no line: " + unwritten);
+        helper.succeed();
+    }
+
+    /**
      * No face of ours hands out more than a stack a call. Our slots hold past 64 (a fitted
      * crusher's output, 1,024 a slot in a netherite hatch), and the item handler's contract says
      * that what {@code extractItem} returns is never more than the item's stack: a mod that trusts
@@ -1571,13 +1758,40 @@ public final class MachineFrameworkTests {
      */
     @GameTest(template = EMPTY)
     public static void everyWindowTellsItsBlockWhatAShiftClickMoved(GameTestHelper helper) {
-        BlockPos spot = new BlockPos(1, 1, 1);
-        BlockPos at = helper.absolutePos(spot);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(at);
+        net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(helper.absolutePos(WINDOW_SPOT));
         List<String> wrong = new ArrayList<>();
         List<String> windows = new ArrayList<>();
+        int clicks = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> walkWindow(helper, player, entity, chunk, registries, name, wrong));
+
+        ActualGenerators.LOGGER.info("[shift-click] {} clicks in {} windows: {}", clicks, windows.size(), String.join(", ", windows));
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[shift-click] {}", line);
+        }
+        helper.assertTrue(windows.size() > 10, "the walk opened the windows: " + windows.size());
+        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + clicks + " shift-clicks in " + windows.size()
+                + " windows went wrong, every one in the log as [shift-click]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    private static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);
+
+    /** What a walk does in one open window; it answers how many clicks it made. */
+    private interface WindowWalk {
+        int in(BlockEntity entity, String name);
+    }
+
+    /**
+     * Every window a block of ours opens, and a pad's, each opened the way a player opens it and
+     * handed to {@code walk}; {@code before} gets the block entity before its window opens.
+     */
+    private static int everyWindow(GameTestHelper helper, ServerPlayer player, List<String> windows,
+                                   java.util.function.Consumer<BlockEntity> before, WindowWalk walk) {
+        BlockPos spot = WINDOW_SPOT;
         int clicks = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             BlockState state = entry.get().defaultBlockState();
@@ -1586,11 +1800,14 @@ public final class MachineFrameworkTests {
             }
             helper.setBlock(spot, state);
             BlockEntity entity = helper.getBlockEntity(spot);
+            if (entity != null) {
+                before.accept(entity);
+            }
             LogicPadTests.rightClick(helper, player, spot, false);
             if (player.containerMenu != player.inventoryMenu && entity != null) {
                 String name = entry.getId().getPath();
                 windows.add(name);
-                clicks += walkWindow(helper, player, entity, chunk, registries, name, wrong);
+                clicks += walk.in(entity, name);
             }
             helper.setBlock(spot, Blocks.AIR);
         }
@@ -1604,20 +1821,259 @@ public final class MachineFrameworkTests {
         helper.assertTrue(player.containerMenu instanceof LogicPadMenu,
                 "a click on the pad opened its window, not " + player.containerMenu.getClass().getSimpleName());
         windows.add("logic_pad pad");
-        clicks += walkWindow(helper, player, helper.getBlockEntity(padAt), chunk, registries, "logic_pad pad", wrong);
+        clicks += walk.in(helper.getBlockEntity(padAt), "logic_pad pad");
         helper.setBlock(padAt, Blocks.AIR);
         helper.setBlock(spot, Blocks.AIR);
+        return clicks;
+    }
 
-        ActualGenerators.LOGGER.info("[shift-click] {} clicks in {} windows: {}", clicks, windows.size(), String.join(", ", windows));
+    /**
+     * Every window of ours, every slot of its block that holds more than a vanilla stack (a
+     * fitted machine's, a graded hatch's), clicked the ways a player's hand clicks.
+     * <ul>
+     * <li>It takes by hand what it holds: three stacks left-clicked in one after the other, and
+     * three shift-clicked in, are in the block up to the slot's own limit. NeoForge's slot offers
+     * one stack whatever its handler holds, so a slot of 1,024 took 64 from a hand and no more
+     * (Symo, 2026-12-15: "i cant put more than a stack into machines which can stack to multiple
+     * slots").</li>
+     * <li>Nothing leaves it in a piece larger than a stack: after a left or a right click, a
+     * click with another item in the hand, a number key, the off-hand key, Q and ctrl-Q, a
+     * shift-click and a double click, no stack the player holds, carries or dropped is over its
+     * item's stack size. A stack over 99 cannot be saved at all (the stack codec throws), in a
+     * player or on the floor.</li>
+     * <li>No click makes or loses an item.</li>
+     * </ul>
+     */
+    @GameTest(template = EMPTY)
+    public static void everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(WINDOW_SPOT.above(2))));
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        List<String> deep = new ArrayList<>();
+        int clicks = everyWindow(helper, player, windows, entity -> {
+            if (entity instanceof MachineBlockEntity machine) {
+                EnergyBalanceTests.fit(machine, true);
+            }
+        }, (entity, name) -> {
+            int made = handWalk(helper, player, name, deep, wrong);
+            if (entity instanceof MachineBlockEntity machine) {
+                EnergyBalanceTests.fit(machine, false);
+            }
+            return made;
+        });
+        clearFloor(helper, player);
+
+        ActualGenerators.LOGGER.info("[hand] {} clicks on {} slots past a stack in {} windows: {}", clicks, deep.size(),
+                windows.size(), String.join(", ", deep));
         for (String line : wrong) {
-            ActualGenerators.LOGGER.info("[shift-click] {}", line);
+            ActualGenerators.LOGGER.info("[hand] {}", line);
         }
-        helper.assertTrue(windows.size() > 10, "the walk opened the windows: " + windows.size());
-        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
-        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + clicks + " shift-clicks in " + windows.size()
-                + " windows went wrong, every one in the log as [shift-click]; the first: "
+        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("resonance_crusher "))
+                        && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_input_hatch "))
+                        && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_output_hatch ")),
+                "the walk found a fitted machine's slot and a graded hatch's, each way, past a stack: " + deep);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + clicks + " clicks on " + deep.size()
+                + " slots past a stack went wrong, every one in the log as [hand]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
+    }
+
+    /** One way a hand clicks a slot: what it carries and what hotbar slot 1 holds, 0 nothing, 1 another item, 2 the same. */
+    private record HandClick(String what, ClickType type, int button, int carried, int hotbar) {
+    }
+
+    private static final List<HandClick> HAND_CLICKS = List.of(
+            new HandClick("a left click", ClickType.PICKUP, 0, 0, 0),
+            new HandClick("a right click", ClickType.PICKUP, 1, 0, 0),
+            new HandClick("a left click with another item in the hand", ClickType.PICKUP, 0, 1, 0),
+            new HandClick("a right click with another item in the hand", ClickType.PICKUP, 1, 1, 0),
+            new HandClick("a left click with one of the same in the hand", ClickType.PICKUP, 0, 2, 0),
+            new HandClick("key 1 with that hotbar slot empty", ClickType.SWAP, 0, 0, 0),
+            new HandClick("key 1 with another item in that hotbar slot", ClickType.SWAP, 0, 0, 1),
+            new HandClick("key 1 with the same item in that hotbar slot", ClickType.SWAP, 0, 0, 2),
+            new HandClick("the off-hand key", ClickType.SWAP, 40, 0, 0),
+            new HandClick("Q", ClickType.THROW, 0, 0, 0),
+            new HandClick("ctrl and Q", ClickType.THROW, 1, 0, 0),
+            new HandClick("a shift-click", ClickType.QUICK_MOVE, 0, 0, 0),
+            new HandClick("a double click with one in the hand", ClickType.PICKUP_ALL, 0, 2, 0));
+
+    /** Every slot of the open window that holds more than a stack: filled by hand, then emptied every way a hand can. */
+    private static int handWalk(GameTestHelper helper, ServerPlayer player, String name, List<String> deep, List<String> wrong) {
+        AbstractContainerMenu window = player.containerMenu;
+        // What the block was fitted with (its upgrades and tier) stays where it is: a slot's size follows it.
+        Set<Slot> fitted = new HashSet<>();
+        // And is not what the walk fills a slot with: a double click would gather it and the count would be off.
+        Set<net.minecraft.world.item.Item> fittedWith = new HashSet<>();
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && slot.hasItem()) {
+                fitted.add(slot);
+                fittedWith.add(slot.getItem().getItem());
+            }
+        }
+        int clicks = 0;
+        for (int index = 0; index < window.slots.size(); index++) {
+            Slot slot = window.getSlot(index);
+            if (slot.container == player.getInventory() || !slot.isActive() || fitted.contains(slot)) {
+                continue;
+            }
+            ItemStack kind = somethingFor(slot, fittedWith);
+            int stack = kind.getMaxStackSize();
+            // What the slot holds of this item: a plain handler's slot says 99 and takes the item's stack.
+            int limit = slot.mayPlace(kind) ? Math.min(slot.getMaxStackSize(), slot.getMaxStackSize(kind)) : slot.getMaxStackSize();
+            if (limit <= stack) {
+                continue;
+            }
+            deep.add(name + " " + index);
+            String where = name + " slot " + index + " (" + kind.getHoverName().getString() + ", holds " + limit + ")";
+            int three = 3 * stack;
+            int most = Math.min(limit, three);
+
+            if (slot.mayPlace(kind.copyWithCount(1))) {
+                // In, a stack on the cursor and a left click, three times.
+                clearHands(helper, player, window, fitted);
+                int back = 0;
+                for (int click = 0; click < 3; click++) {
+                    window.setCarried(kind.copyWithCount(stack));
+                    window.clicked(index, 0, ClickType.PICKUP, player);
+                    clicks++;
+                    back += window.getCarried().getCount();
+                    window.setCarried(ItemStack.EMPTY);
+                }
+                int in = slot.getItem().getCount();
+                if (in != most || in + back != three) {
+                    wrong.add(where + ": three stacks left-clicked in, " + in + " in the slot and " + back
+                            + " left in the hand; the slot takes " + most);
+                }
+
+                // In, three stacks in the inventory and a shift-click on each.
+                clearHands(helper, player, window, fitted);
+                int from = firstPlayerSlot(window, player);
+                for (int click = 0; click < 3; click++) {
+                    window.getSlot(from + click).set(kind.copyWithCount(stack));
+                }
+                for (int click = 0; click < 3; click++) {
+                    window.clicked(from + click, 0, ClickType.QUICK_MOVE, player);
+                    clicks++;
+                }
+                int inBlock = heldByTheBlock(window, player, fitted, kind);
+                int kept = heldByThePlayer(helper, player, window, kind);
+                if (inBlock < most || inBlock + kept != three) {
+                    wrong.add(where + ": three stacks shift-clicked in, " + inBlock + " in the block and " + kept
+                            + " kept; the slot alone takes " + most);
+                }
+            }
+
+            // Out, every way a hand has.
+            ItemStack other = somethingElseFor(slot, kind, fittedWith);
+            for (HandClick click : HAND_CLICKS) {
+                clearHands(helper, player, window, fitted);
+                slot.set(kind.copyWithCount(most));
+                window.setCarried(click.carried() == 0 ? ItemStack.EMPTY : (click.carried() == 1 ? other : kind).copyWithCount(1));
+                if (click.hotbar() != 0) {
+                    player.getInventory().setItem(0, (click.hotbar() == 1 ? other : kind).copyWithCount(1));
+                }
+                int kinds = most + (click.carried() == 2 ? 1 : 0) + (click.hotbar() == 2 ? 1 : 0);
+                int others = (click.carried() == 1 ? 1 : 0) + (click.hotbar() == 1 ? 1 : 0);
+                int clicked = click.type() == ClickType.PICKUP_ALL ? firstPlayerSlot(window, player) : index;
+                window.clicked(clicked, click.button(), click.type(), player);
+                clicks++;
+                String what = where + ", " + click.what() + " on " + most;
+                String piece = largestPiece(helper, player, window);
+                if (piece != null) {
+                    wrong.add(what + ": " + piece);
+                }
+                int kindsNow = heldByTheBlock(window, player, fitted, kind) + heldByThePlayer(helper, player, window, kind);
+                int othersNow = heldByTheBlock(window, player, fitted, other) + heldByThePlayer(helper, player, window, other);
+                if (kindsNow != kinds || othersNow != others) {
+                    wrong.add(what + ": " + kinds + " before the click and " + kindsNow + " after, and of the other item "
+                            + others + " before and " + othersNow + " after");
+                }
+            }
+            clearHands(helper, player, window, fitted);
+        }
+        clearHands(helper, player, window, fitted);
+        player.closeContainer();
+        return clicks;
+    }
+
+    /** A second stackable item the slot takes, or cobblestone where it takes no other. */
+    private static ItemStack somethingElseFor(Slot slot, ItemStack kind, Set<net.minecraft.world.item.Item> not) {
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            ItemStack one = new ItemStack(entry.get());
+            if (one.getMaxStackSize() > 1 && !ItemStack.isSameItem(one, kind) && !not.contains(one.getItem()) && slot.mayPlace(one)) {
+                return one;
+            }
+        }
+        return new ItemStack(kind.is(Items.COBBLESTONE) ? Items.COBBLED_DEEPSLATE : Items.COBBLESTONE);
+    }
+
+    private static List<ItemEntity> onTheFloor(GameTestHelper helper, ServerPlayer player) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(player.blockPosition()).inflate(12));
+    }
+
+    private static void clearFloor(GameTestHelper helper, ServerPlayer player) {
+        onTheFloor(helper, player).forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
+    /** Nothing in the block's slots but what it was fitted with, nothing in the player's inventory, on the cursor or on the floor. */
+    private static void clearHands(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu window, Set<Slot> fitted) {
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && !fitted.contains(slot)) {
+                slot.set(ItemStack.EMPTY);
+            }
+        }
+        emptyInventory(player);
+        window.setCarried(ItemStack.EMPTY);
+        clearFloor(helper, player);
+    }
+
+    private static int heldByTheBlock(AbstractContainerMenu window, ServerPlayer player, Set<Slot> fitted, ItemStack kind) {
+        int count = 0;
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && !fitted.contains(slot)
+                    && ItemStack.isSameItemSameComponents(slot.getItem(), kind)) {
+                count += slot.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /** In the inventory, armour and off hand included, on the cursor and dropped. */
+    private static int heldByThePlayer(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu window, ItemStack kind) {
+        int count = ItemStack.isSameItemSameComponents(window.getCarried(), kind) ? window.getCarried().getCount() : 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack held = player.getInventory().getItem(slot);
+            if (ItemStack.isSameItemSameComponents(held, kind)) {
+                count += held.getCount();
+            }
+        }
+        for (ItemEntity dropped : onTheFloor(helper, player)) {
+            if (ItemStack.isSameItemSameComponents(dropped.getItem(), kind)) {
+                count += dropped.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /** The first stack past its item's stack size that the player holds, carries or dropped, or null. */
+    private static String largestPiece(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu window) {
+        ItemStack carried = window.getCarried();
+        if (carried.getCount() > carried.getMaxStackSize()) {
+            return carried.getCount() + " in one piece on the cursor";
+        }
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack held = player.getInventory().getItem(slot);
+            if (held.getCount() > held.getMaxStackSize()) {
+                return held.getCount() + " in one piece in inventory slot " + slot;
+            }
+        }
+        for (ItemEntity dropped : onTheFloor(helper, player)) {
+            if (dropped.getItem().getCount() > dropped.getItem().getMaxStackSize()) {
+                return dropped.getItem().getCount() + " in one piece on the floor";
+            }
+        }
+        return null;
     }
 
     /** Every slot of the block in the open window, shifted out full and in onto one; how many clicks that took. */
@@ -1672,9 +2128,14 @@ public final class MachineFrameworkTests {
 
     /** A stackable item the slot takes, or cobblestone where it takes none (then its refusal is what is checked). */
     private static ItemStack somethingFor(Slot slot) {
+        return somethingFor(slot, Set.of());
+    }
+
+    /** The same, and none of {@code not}. */
+    private static ItemStack somethingFor(Slot slot, Set<net.minecraft.world.item.Item> not) {
         for (var entry : ModItems.ITEMS.getEntries()) {
             ItemStack one = new ItemStack(entry.get());
-            if (one.getMaxStackSize() > 1 && slot.mayPlace(one)) {
+            if (one.getMaxStackSize() > 1 && !not.contains(one.getItem()) && slot.mayPlace(one)) {
                 return one;
             }
         }

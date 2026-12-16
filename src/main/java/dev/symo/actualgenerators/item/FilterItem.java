@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -174,7 +175,8 @@ public class FilterItem extends Item {
                     ? "item.actualgenerators.filter.pad_has_none"
                     : "item.actualgenerators.filter.took_nothing").withStyle(ChatFormatting.RED);
         } else if (after.size() >= FilterContents.MAX_ENTRIES) {
-            said = Component.translatable("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES).withStyle(ChatFormatting.RED);
+            said = Component.translatable(Counted.key("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES),
+                    FilterContents.MAX_ENTRIES).withStyle(ChatFormatting.RED);
         } else {
             said = Component.translatable("item.actualgenerators.filter.has_all");
         }

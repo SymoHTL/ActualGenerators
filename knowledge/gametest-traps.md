@@ -105,3 +105,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   finishes" (2026-12-12, `SpeedSwapTests.aBurnFinishedBareAfterAFittedStartIsPaidEachShareAtItsRate`).
   Rigs that are compared go side by side and start in the same tick; a timeout is sized from the
   config's numbers, read in the rig (`baseTicksPerItem()`), never from a guess. HAZARD: no gate.
+- **A test of a wake shares its tick with the machine's own idle look.** An idle machine looks
+  again every `idleRecheckTicks` (20), so a rig that changes something at a round tick and
+  checks four ticks later can be green with the wake gone
+  (`aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`, 2026-12-16). Make the machine
+  look two ticks before the change (`wake()`), then its own next look is a whole back-off away.
+  `knowledge/why-a-machine-stands-still.md`. HAZARD: no gate; the mutation run is what found it.

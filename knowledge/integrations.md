@@ -53,6 +53,24 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (`ModRecipeProvider.guide`) behind `ModLoadedCondition("guideme")`. Every feature gets a page;
     a number in a window with no page explaining it is a gap (Symo: "make a detailed guide on
     everything").
+  - **A guide page is parsed only by the client's GuideME, at the moment the page is opened.**
+    Nothing in the build or on the gametest server reads a page's tags, so a tag GuideME cannot
+    read ships and shows as a red error box in the book: on 2026-12-15 Symo opened the
+    multiblock pages and got `interactive should be {true} or {false} mdxJsxFlowElement (20:1)
+    <GameScene zoom="4" interactive="true">` on five pages, eleven scenes ("fix this also why
+    didnt you catch it in the first place": the one check there was, `checkTheGuideNamesEveryItem`,
+    read item ids, and nobody had opened those pages in a client). GuideME 21.1.17 reads a
+    boolean attribute (`fullWidth`, `interactive`, `close`, `alphabetical`, `icons`,
+    `alwaysOnTop`) only as the expression `{true}` or `{false}`, never as a string. Gate
+    `checkTheGuidePagesParse` in `./gradlew build`: every tag of every page against tables read
+    off that jar's tag compilers (the tag is known, a boolean is an expression, a number is a
+    number, a named item or block is ours, a link goes to a page, every scene is closed, no tag
+    is left half written), and the task fails when `guideme_version` is no longer the version
+    the tables were read from. Seen red by seven mutations on 2026-12-16, each with its own
+    message: a boolean as a string, `<GameScne>`, `machine_casingx` in a `RecipeFor`, a link to
+    `upgradesz.md`, a `</GameScene>` removed, `zoom="four"`, a quote left open in a
+    `BlockImage`. What it does not see: whether a scene's structure file loads and how a page
+    looks; that is still a click through the book.
   - Jade: expose the capability and let Jade's universal providers do the work — the FE bar is free
     because machines expose `Capabilities.EnergyStorage`. Only write a provider for what Jade cannot
     know (progress, the Crusher's calibration state).
@@ -62,3 +80,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     overclock or warm-up, same bar, different label) and the work bar where there is work. Draw them
     with `IElementHelper.progress(...)`, not as text lines, and never re-derive a number client-side
     that the server already computed.
+
+## The recipe pages (2026-12-16)
+
+JEI's pages for the crusher, the furnaces and the plants were laid out by hand in each category:
+the Refinery's two results stood on one another and no slot said an amount (Symo, 2026-12-15:
+"the output slot thingies are cooked for multiple outputs, in basically every machine with
+multiple outputs in jei, also it doesnt say how much input and output is needed for a recepie").
+The layout is `recipe/RecipePage` now, which names no class of JEI: rows of slots, each with its
+amount in a box beside it that the amount fits, the arrow, one line of cost, and the page's size.
+`compat/jei/Pages` draws what it lays and tells JEI that size. Because it is JEI-free, the gate
+runs on the bare server: `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`
+(red before: "142 wrong on 41 recipe pages"). The crusher's page says FE/t and seconds where the
+frequency stood: a player has no control over it ("we should also hide the frequency from JEI").

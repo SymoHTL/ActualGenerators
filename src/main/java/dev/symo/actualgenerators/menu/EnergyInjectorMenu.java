@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
@@ -189,7 +190,8 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
                 Component.empty(),
                 isLinked()
-                        ? Component.translatable("gui.actualgenerators.injector.serving", servedPads())
+                        ? Component.translatable(Counted.key("gui.actualgenerators.injector.serving", servedPads()),
+                                TextWidth.number(servedPads()))
                         : Component.empty());
     }
 

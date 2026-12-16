@@ -380,6 +380,74 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// A line that puts a number before the thing it counts has a second form for exactly one, under
+// the same key with ".one" behind it ("3048 coil", "1 pads"), and Counted.key picks between them.
+// A key that has the form is named in the code only as the first argument of Counted.key, and
+// the form itself is named nowhere. That every counting line HAS the form is the gametest
+// MachineFrameworkTests.everyLineThatCountsHasAFormForOne.
+def checkCountsAreWrittenOneWay = tasks.register('checkCountsAreWrittenOneWay') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/datagen/**', '**/gametest/**' }
+    def provider = file('src/main/java/dev/symo/actualgenerators/datagen/ModLanguageProvider.java')
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    inputs.file(provider)
+    doLast {
+        def counted = [] as TreeSet
+        def added = provider.getText('UTF-8') =~ /add\(\s*"([^"]+)\.one"/
+        while (added.find()) {
+            counted << added.group(1)
+        }
+        if (counted.isEmpty()) {
+            throw new GradleException("checkCountsAreWrittenOneWay: the language provider adds no form for one; nothing was checked")
+        }
+        def linkPrefix = 'gui.actualgenerators.link.'
+        def offenders = []
+        def files = 0
+        def routed = 0
+        sources.each { file ->
+            files++
+            if (file.name == 'Counted.java') {
+                return
+            }
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def where = root.relativize(file.toPath())
+            def one = code =~ /"[^"\n]*\.one"/
+            while (one.find()) {
+                offenders << "${where}: ${one.group()} is a form for one named by hand"
+            }
+            counted.each { key ->
+                def literal = code =~ ('(Counted\\.key\\(\\s*)?"' + java.util.regex.Pattern.quote(key) + '"')
+                while (literal.find()) {
+                    if (literal.group(1) == null) {
+                        offenders << "${where}: \"${key}\" has a form for one and is not asked of Counted.key"
+                    } else {
+                        routed++
+                    }
+                }
+                if (key.startsWith(linkPrefix)) {
+                    def tail = key.substring(linkPrefix.length())
+                    if (code =~ ('\\btr\\(\\s*"' + java.util.regex.Pattern.quote(tail) + '"')) {
+                        offenders << "${where}: tr(\"${tail}\") has a form for one and is not asked of Counted.key"
+                    }
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkCountsAreWrittenOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkCountsAreWrittenOneWay: a counting line written past Counted.key:\n  "
+                    + offenders.join('\n  '))
+        }
+        if (routed < counted.size()) {
+            throw new GradleException("checkCountsAreWrittenOneWay: ${counted.size()} lines have a form for one and only "
+                    + "${routed} uses of Counted.key were found; a form nobody asks for, or the check reads the wrong files")
+        }
+        logger.lifecycle("checkCountsAreWrittenOneWay: ${counted.size()} lines with a form for one, ${routed} uses, all through Counted.key")
+    }
+}
+tasks.named('check') { dependsOn checkCountsAreWrittenOneWay }
+
 // A payload a client sends is not a click: vanilla asks a window's stillValid (and refuses a
 // spectator) before it hands it a button, and nothing asks for a payload. A picker left open by a
 // guest the owner had taken off the network took a new name and moved the owner's pad (2026-12-12).
@@ -566,6 +634,120 @@ def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') 
     }
 }
 tasks.named('check') { dependsOn checkTheGuideNamesEveryItem }
+
+// GuideME reads a page's tags only in a client, and a tag it cannot read is a red line in the
+// page: interactive="true" drew "interactive should be {true} or {false}" over eleven scenes
+// (Symo, 2026-12-15), and nothing here had read a tag. This reads every tag of every page the
+// way GuideME's compilers do. The tables are GuideME's own, read off the jar named below
+// (getTagNames of every TagCompiler, and the attribute names its MdxAttrs.getBoolean /
+// getFloat / getInt calls ask for): a boolean is {true} or {false} and nothing else, a
+// number parses. Raising guideme_version is red here until the tables are read again. What a
+// tag, a link or the front matter names must be there: an item or block of ours by the model
+// or block state runData wrote, a page by its file.
+def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
+    def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
+    def pages = fileTree("src/main/resources/${guide}") { include '*.md' }
+    def itemModels = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
+    def blockStates = fileTree('src/generated/resources/assets/actualgenerators/blockstates') { include '*.json' }
+    def builtOn = project.guideme_version
+    def tablesReadFrom = '21.1.17'
+    def tags = ['a', 'br', 'div', 'Column', 'Row', 'CategoryIndex', 'Color', 'CommandLink', 'FloatingImage',
+                'ItemGrid', 'ItemIcon', 'ItemLink', 'KeyBind', 'PlayerName', 'Recipe', 'RecipeFor', 'RecipesFor',
+                'SubPages', 'BlockImage', 'ItemImage', 'GameScene', 'BlockAnnotation', 'BlockAnnotationTemplate',
+                'BoxAnnotation', 'DiamondAnnotation', 'LineAnnotation', 'Entity', 'ImportStructure',
+                'IsometricCamera', 'Block', 'RemoveBlocks'] as Set
+    def booleans = ['fullWidth', 'interactive', 'close', 'alphabetical', 'icons', 'alwaysOnTop'] as Set
+    def floats = ['zoom', 'scale', 'thickness', 'pitch', 'roll', 'yaw', 'rotationX', 'rotationY'] as Set
+    def ints = ['gap', 'padding'] as Set
+    def namesABlock = ['BlockImage', 'Block'] as Set
+    def namesAnItem = ['RecipeFor', 'RecipesFor', 'ItemImage', 'ItemLink', 'ItemIcon'] as Set
+    inputs.files(pages, itemModels, blockStates)
+    inputs.property('guideme', builtOn)
+    doLast {
+        if (builtOn != tablesReadFrom) {
+            throw new GradleException("checkTheGuidePagesParse: the tag tables were read off GuideME ${tablesReadFrom} and the "
+                    + "build runs ${builtOn}: read the tag compilers of that jar again, then name it here")
+        }
+        def items = itemModels.files.collect { it.name - '.json' } as Set
+        def blocks = blockStates.files.collect { it.name - '.json' } as Set
+        def names = pages.files.collect { it.name } as Set
+        def wrong = []
+        def seen = 0
+        pages.each { page ->
+            def text = page.getText('UTF-8')
+            def parts = text.startsWith('---') ? text.split('---', 3) : ['', '', text]
+            def front = parts[1]
+            def body = parts[2]
+            def at = { int offset -> "${page.name}:${(parts[0] + '---' + front + '---' + body.substring(0, offset)).count('\n') + 1}" }
+            (front =~ /actualgenerators:([a-z0-9_]+)/).each {
+                if (!items.contains(it[1])) wrong << "${page.name}: the front matter names actualgenerators:${it[1]}, which is no item of ours"
+            }
+            (front =~ /parent:\s*(\S+)/).each {
+                if (!names.contains(it[1])) wrong << "${page.name}: its parent ${it[1]} is no page"
+            }
+            def links = body =~ /\]\(([^)#\s]+\.md)(#[^)]*)?\)/
+            while (links.find()) {
+                if (!names.contains(links.group(1))) wrong << "${at(links.start())}: a link to ${links.group(1)}, which is no page"
+            }
+            def open = []
+            def tag = body =~ /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][A-Za-z0-9:]*(?:=(?:"[^"]*"|\{[^}]*\}))?)*)\s*(\/?)>/
+            while (tag.find()) {
+                seen++
+                def where = at(tag.start())
+                def name = tag.group(2)
+                if (!tags.contains(name)) {
+                    wrong << "${where}: <${name}> is no tag GuideME ${tablesReadFrom} knows"
+                    continue
+                }
+                if (tag.group(1)) {
+                    if (open.isEmpty() || open.last() != name) wrong << "${where}: </${name}> closes nothing that is open"
+                    else open.removeLast()
+                    continue
+                }
+                if (!tag.group(4)) open << name
+                def attr = tag.group(3) =~ /([A-Za-z:][A-Za-z0-9:]*)(?:=(?:"([^"]*)"|\{([^}]*)\}))?/
+                while (attr.find()) {
+                    def key = attr.group(1)
+                    def string = attr.group(2)
+                    def expression = attr.group(3)
+                    def value = string != null ? string : expression
+                    if (booleans.contains(key) && !(expression in ['true', 'false'])) {
+                        wrong << "${where}: ${key} of <${name}> is ${string != null ? '"' + string + '"' : value}, and GuideME reads only {true} or {false}"
+                    }
+                    if (floats.contains(key) && !(value ==~ /-?\d+(\.\d+)?/)) {
+                        wrong << "${where}: ${key} of <${name}> is ${value}, which is no number"
+                    }
+                    if (ints.contains(key) && !(string ==~ /-?\d+/)) {
+                        wrong << "${where}: ${key} of <${name}> is ${value}, and GuideME reads a whole number in quotes"
+                    }
+                    if (key == 'id' && string != null && string.startsWith('actualgenerators:')) {
+                        def id = string - 'actualgenerators:'
+                        if (namesABlock.contains(name) && !blocks.contains(id)) wrong << "${where}: <${name}> names ${string}, which is no block of ours"
+                        if (namesAnItem.contains(name) && !items.contains(id)) wrong << "${where}: <${name}> names ${string}, which is no item of ours"
+                    }
+                }
+            }
+            open.each { wrong << "${page.name}: <${it}> is never closed" }
+            // A tag the pattern above could not read at all (a quote left open, a stray brace).
+            def loose = body =~ /<\/?[A-Z][A-Za-z0-9]*/
+            def starts = [] as Set
+            def again = body =~ /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][A-Za-z0-9:]*(?:=(?:"[^"]*"|\{[^}]*\}))?)*)\s*(\/?)>/
+            while (again.find()) starts << again.start()
+            while (loose.find()) {
+                if (!starts.contains(loose.start())) wrong << "${at(loose.start())}: ${loose.group()} starts a tag that does not end as one"
+            }
+        }
+        if (pages.isEmpty() || seen == 0 || items.isEmpty() || blocks.isEmpty()) {
+            throw new GradleException("checkTheGuidePagesParse: ${pages.files.size()} pages, ${seen} tags, ${items.size()} item models "
+                    + "and ${blocks.size()} block states found; nothing was checked")
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkTheGuidePagesParse: GuideME would draw an error in these pages:\n  " + wrong.join('\n  '))
+        }
+        logger.lifecycle("checkTheGuidePagesParse: ${seen} tags of ${pages.files.size()} pages read as GuideME ${tablesReadFrom} reads them")
+    }
+}
+tasks.named('check') { dependsOn checkTheGuidePagesParse }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
