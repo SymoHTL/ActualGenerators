@@ -855,7 +855,7 @@ public final class BenchStations {
                 link.setRole(taking, !taking);
                 // At or past the ceiling an amount follows the tier.
                 link.setAmount(Integer.MAX_VALUE);
-                link.setDelay(0);
+                link.setDelay(pad.delayStart(kind));
             }
         }
 

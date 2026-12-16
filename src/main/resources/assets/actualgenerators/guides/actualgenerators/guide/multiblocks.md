@@ -60,12 +60,12 @@ blocks wide and deep and seven to fifteen tall, so 3×7×3 is the smallest furna
 Casing on top; the Tesla Array is a hexagonal deck with one huge coil standing on it. Each size
 has its own limits, and the controller's window shows the shape before you place a single block.
 
-<GameScene zoom="3" interactive="true">
+<GameScene zoom="3" interactive={true}>
   <ImportStructure src="structures/annihilation_furnace.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/geothermal_tap.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -273,7 +273,7 @@ the FE bar on an energy hatch.
 
 ## Geothermal Fissure Tap
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/geothermal_tap.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -288,7 +288,7 @@ of the plate and the plate is what has to lie deep, so dig to bedrock and lay it
 
 ## Tesla Array
 
-<GameScene zoom="3" interactive="true">
+<GameScene zoom="3" interactive={true}>
   <ImportStructure src="structures/tesla_array.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>

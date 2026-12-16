@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import net.minecraft.ChatFormatting;
@@ -60,7 +61,7 @@ public class CrudeBlastFurnaceScreen extends MachineScreen<CrudeBlastFurnaceMenu
         }
         if (menu.structure() != null && Chrome.isOver(mouseX, mouseY, leftPos, topPos, CrudeBlastFurnaceMenu.FLAME)) {
             graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.blast.fuel", menu.fuelItems()),
+                    Component.translatable(Counted.key("gui.actualgenerators.blast.fuel", menu.fuelItems()), menu.fuelItems()),
                     Component.translatable("gui.actualgenerators.blast.draft", (menu.draftPermille() + 5) / 10),
                     Component.translatable("gui.actualgenerators.blast.fuel.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);

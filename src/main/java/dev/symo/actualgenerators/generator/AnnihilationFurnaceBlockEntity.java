@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -10,9 +11,11 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModTags;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -279,10 +282,13 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         if (pending <= 0) {
-            if (energy.isFull() || !commit()) {
+            if (energy.isFull()) {
+                return stop(whyFull());
+            }
+            if (!commit()) {
                 return false;
             }
         }
@@ -301,7 +307,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     private boolean commit() {
         int efficiency = efficiencyPermille();
         if (efficiency <= 0) {
-            return false;
+            return stop(Halt.NO_HEAT);
         }
         int room = maxBatch();
         long total = 0;
@@ -321,7 +327,8 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
             room -= taken.getCount();
         }
         if (total <= 0) {
-            return false;
+            // Nothing in the hatches is worth anything to the fire: no hatch, nothing, or nothing it burns.
+            return stop(whyNothingMatches(MultiblockRecipeInput.of(inputs, 0, inputs.getSlots(), List.of()), () -> false));
         }
         pending = Math.max(1, total * efficiency / 1000);
         progress = 0;
@@ -342,7 +349,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
         long accepted = energy.generate(due);
         pending -= accepted;
         if (accepted < due) {
-            return false;
+            return stop(whyFull());
         }
         progress++;
         if (progress >= duration && pending <= 0) {

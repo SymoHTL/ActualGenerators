@@ -68,6 +68,12 @@ public final class MachineLayout {
     public static final Box SIDE_PANEL = new Box("side panel", WIDTH + 4, 8, 62, 96);
     /** The Build or Resize tab: under the side panel, which a hatch's window opens with. */
     public static final Box BUILD_TAB = new Box("build tab", WIDTH, SIDE_PANEL.y() + SIDE_PANEL.height() + 4, BAY_WIDTH, 24);
+    /**
+     * Why the machine is not working ({@code machine/Halt}): one line in the row of the
+     * "Inventory" label, right of it, the same place in every machine's window. Empty while it
+     * works.
+     */
+    public static final Box STATUS = new Box("status line", 60, 100, 108, 9);
 
     /** Where the readout's lines start, and the baseline of each of the three. */
     public static final int TEXT_X = 12;

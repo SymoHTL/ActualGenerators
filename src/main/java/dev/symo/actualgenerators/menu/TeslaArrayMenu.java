@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
 import net.minecraft.network.chat.Component;
@@ -226,9 +227,11 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         int rate = energyRate();
         return List.of(
                 roofed > 0
-                        ? Component.translatable("gui.actualgenerators.tesla.coils.roofed", coils(), roofed)
+                        ? Component.translatable(Counted.key("gui.actualgenerators.tesla.coils.roofed", coils()),
+                                        TextWidth.number(roofed), TextWidth.number(coils()))
                                 .withStyle(ChatFormatting.DARK_RED)
-                        : Component.translatable("gui.actualgenerators.tesla.coils", coils()),
+                        : Component.translatable(Counted.key("gui.actualgenerators.tesla.coils", coils()),
+                                TextWidth.number(coils())),
                 rate > 0
                         ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
                         : Component.translatable("gui.actualgenerators.rate.idle"));

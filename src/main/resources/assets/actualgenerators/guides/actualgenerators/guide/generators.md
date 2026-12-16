@@ -119,7 +119,7 @@ It is a flat [multiblock](multiblocks.md): a square plate of **Geothermal Casing
 ground, five to fifteen blocks on a side and always odd, a 3×3 cap of Machine Casing centred on
 top of it, and the tap in the middle of one of the cap's sides, facing out.
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/geothermal_tap.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>

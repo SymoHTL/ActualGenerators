@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -109,7 +110,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         // cools down again. With no landing to remember it reports nothing and goes back to sleep
         // in the chassis' idle back-off.
         if (warmTicks <= 0) {
-            return false;
+            return stop(Halt.NO_IMPACT);
         }
         warmTicks--;
         return true;

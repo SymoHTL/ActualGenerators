@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
@@ -204,7 +205,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         if (holder == null) {
             progress = 0;
             workingOn = null;
-            return false;
+            return stop(inputs.getStackInSlot(0).isEmpty() ? Halt.NO_INPUT : Halt.NO_RECIPE);
         }
         // Progress belongs to the material it was earned on. Swapping cobble for iron ore at the
         // last tick must not finish the iron for free.
@@ -216,7 +217,8 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         boolean known = tuned.contains(holder.id());
         int batch = batchFor(holder.value(), known);
         if (batch <= 0) {
-            return false;
+            boolean enough = inputs.getStackInSlot(0).getCount() >= Math.max(1, holder.value().inputCount());
+            return stop(enough ? Halt.NO_ROOM : Halt.TOO_LITTLE);
         }
         if (progress > 0 && lot > 0) {
             batch = Math.min(batch, lot);

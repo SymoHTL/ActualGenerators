@@ -101,7 +101,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     public List<Component> unformedLines() {
         Extent[] sliders = sliders();
         Component sizes = sliders.length == 1
-                ? Component.translatable("gui.actualgenerators.multiblock.size_hint.one",
+                ? Component.translatable("gui.actualgenerators.multiblock.size_hint.single",
                         range(sliderMin(sliders[0]), sliderMax(sliders[0])))
                 : Component.translatable("gui.actualgenerators.multiblock.size_hint",
                         range(minSize(Extent.WIDTH), maxSize(Extent.WIDTH))

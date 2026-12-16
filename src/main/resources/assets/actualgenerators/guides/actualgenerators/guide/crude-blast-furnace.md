@@ -21,7 +21,7 @@ The first machine you build, and the one every other machine is built from. A co
 **Refractory Bricks** that makes steel, and steel is what the Machine Frame, Machine Casing and
 the graded hatches are crafted from. There is no FE anywhere in it.
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/crude_blast_furnace.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>

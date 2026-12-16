@@ -825,12 +825,14 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "What a pad moves at its fastest, per tier of the pad: none, iron, gold, diamond,",
-                "netherite, ultimate. A pad sends once every so many ticks (the delays below) and one",
-                "send carries the rate times that wait, so at its shortest wait a pad moves exactly",
-                "this. The player may set a smaller send and a longer wait in the pad's window.",
-                "Items a second:");
+                "netherite, ultimate. A pad sends once every so many ticks (it starts with the delays",
+                "below) and one send carries the rate times that wait, so a pad moves exactly this.",
+                "The player may set a smaller send, a longer wait, and a shorter wait down to the",
+                "first in which one item (or 1000 mB, or 1000 FE) fits the rate: one tick wherever",
+                "the rate is that much a tick. A shorter wait carries a smaller send, never more.",
+                "Items a second (a multiple of 20 is a whole number of items a tick):");
         LINK_TIER_ITEMS_PER_SECOND = BUILDER.<Number>defineList("itemsPerSecond",
-                List.of(8, 32, 128, 512, 2_048, 8_192), entry -> entry instanceof Number);
+                List.of(8, 40, 160, 640, 2_560, 10_240), entry -> entry instanceof Number);
         BUILDER.comment("Millibuckets a tick:");
         LINK_TIER_MILLIBUCKETS_PER_TICK = BUILDER.<Number>defineList("millibucketsPerTick",
                 List.of(256, 1_024, 4_096, 16_384, 65_536, 262_144), entry -> entry instanceof Number);
@@ -839,11 +841,12 @@ public final class ServerConfig {
                 List.of(2_048, 32_768, 524_288, 8_388_608, 134_217_728, Integer.MAX_VALUE), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "Shortest wait between item sends, in ticks, per tier of the pad: the floor a player",
-                "may set the delay to. Fewer, bigger sends cost the server less than many small ones.");
+                "The wait between item sends a pad starts with, in ticks, per tier of the pad.",
+                "Fewer, bigger sends cost the server less than many small ones, so this is the",
+                "default; a player who needs a send every tick sets it in the pad's window.");
         LINK_TIER_ITEM_DELAY_TICKS = BUILDER.<Number>defineList("itemDelayTicks",
                 List.of(10, 5, 5, 5, 5, 5), entry -> entry instanceof Number);
-        BUILDER.comment("Shortest wait between fluid and energy sends, in ticks, per tier of the pad.");
+        BUILDER.comment("The wait between fluid and energy sends a pad starts with, in ticks, per tier of the pad.");
         LINK_TIER_DELAY_TICKS = BUILDER.<Number>defineList("delayTicks",
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
 

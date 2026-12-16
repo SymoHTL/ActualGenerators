@@ -26,9 +26,9 @@ emits the highest of them.
 Where the other tabs have PU, the redstone tab has a **source** button. Left click steps to the
 next reading, right click back:
 
-- **RS**, signal: the power reaching the pad's block from any side, exactly what a redstone lamp
-  in the pad's place would see. A lever or a button beside the pad, dust running into it, a torch,
-  a comparator's output, or the block behind it with a lever fixed to it.
+- **RS**, signal: the power reaching the pad's block or the block the pad is on, from any side,
+  exactly what a redstone lamp in either place would see. A lever, a button or a redstone block
+  beside the pad or beside its block, dust running into either, a torch, a comparator's output.
 - **CP**, comparator: the block's comparator reading, without a comparator. How full a chest is,
   what a jukebox plays, how far a cauldron is filled.
 - **ST**, stock: how many items the block holds of what the tab's **filter** lets through,
@@ -57,5 +57,12 @@ that is vanilla redstone, not the network. Delay does not apply, and there is no
 no spread: a level has no lot to carry and reaches every receiver alike. The **R** button still
 applies at both ends: a sender held off by its redstone mode reads nothing, a receiver held off
 emits nothing.
+
+## The signal a redstone mode waits for
+
+A pad's redstone modes, on every tab, hear the same two places: a signal into the pad's own block
+and a signal into the block the pad is on. A redstone block or a lever on any side of either is
+heard, also one that touches the machine and not the pad. Several pads on one block each hear the
+block they are on.
 
 Jade shows the level a pad puts out.

@@ -347,9 +347,7 @@ public final class PadWindowTests {
             }
         }
         for (int filters : COUNTS) {
-            for (int upgrades : COUNTS) {
-                fits.accept(PadWindowText.banner(LogicPadMenu.LABEL_TEXT, filters, upgrades));
-            }
+            fits.accept(PadWindowText.banner(LogicPadMenu.LABEL_TEXT, filters));
         }
         for (int row = 0; row < LABEL_ROWS; row++) {
             fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), true));
@@ -503,10 +501,10 @@ public final class PadWindowTests {
     /**
      *
      * <p>Seen red (2026-12-11) before the range upgrade and the card had a crouch-use, and with
-     * the tier's pad branch as it was: the peer kept no tier and the guest's gold went in.
+     * the tier's pad branch as it was: the guest's gold went in.
      */
     @GameTest(template = PLATFORM)
-    public static void anUpgradeUsedOnAPadGoesInAndReachesItsLabel(GameTestHelper helper) {
+    public static void anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         barrel(helper, FAR);
@@ -524,8 +522,8 @@ public final class PadWindowTests {
         owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack(2));
         rightClick(helper, owner, SOURCE_PAD, true);
         helper.assertValueEqual(face(helper, SOURCE_PAD).tier(), MachineTier.IRON, "a crouch-use fits the tier");
-        helper.assertValueEqual(face(helper, NEAR_PAD).tier(), MachineTier.IRON, "and reaches the label too");
-        helper.assertTrue(owner.getMainHandItem().isEmpty(), "both out of the stack in hand");
+        helper.assertValueEqual(face(helper, NEAR_PAD).tier(), MachineTier.NONE, "and the other pad wearing the label gets none");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "one out of the stack in hand, the other stays there");
 
         guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.GOLD_TIER_UPGRADE.toStack());
         rightClick(helper, guest, SOURCE_PAD, true);
@@ -533,6 +531,119 @@ public final class PadWindowTests {
                 "a player the network is not shared with fits nothing");
         helper.assertValueEqual(guest.getMainHandItem().getCount(), 1, "and keeps what they held");
         helper.succeed();
+    }
+
+    /**
+     *
+     */
+    @GameTest(template = PLATFORM)
+    public static void nothingALabelDoesPutsAnUpgradeInOrTakesOneOut(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "label_tier_owner");
+        UUID network = manager.create("Labels and tiers", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        window(helper, owner, SOURCE_PAD).setLabel("feed", true);
+        window(helper, owner, NEAR_PAD).setLabel("feed", false);
+        owner.containerMenu = owner.inventoryMenu;
+        // Out of the hotbar, so the hand a crouch-use needs stays free.
+        Inventory inventory = owner.getInventory();
+        inventory.setItem(9, ModItems.IRON_TIER_UPGRADE.toStack(4));
+        inventory.setItem(10, ModItems.GOLD_TIER_UPGRADE.toStack(4));
+        inventory.setItem(11, ModItems.DIAMOND_TIER_UPGRADE.toStack(4));
+        List<String> wrong = new ArrayList<>();
+        TierLedger ledger = new TierLedger(helper, owner, wrong);
+        ledger.check("the rig", MachineTier.NONE, MachineTier.NONE, MachineTier.NONE, 4, 4, 4);
+
+        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
+        menu.setCarried(inventory.removeItem(9, 1));
+        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        ledger.check("an iron tier clicked into the window of one of two pads with a label",
+                MachineTier.IRON, MachineTier.NONE, MachineTier.NONE, 3, 4, 4);
+
+        owner.containerMenu = owner.inventoryMenu;
+        owner.setItemInHand(InteractionHand.MAIN_HAND, inventory.removeItem(10, 1));
+        rightClick(helper, owner, NEAR_PAD, true);
+        ledger.check("a gold tier crouch-used onto the other pad with the label",
+                MachineTier.IRON, MachineTier.GOLD, MachineTier.NONE, 3, 3, 4);
+
+        menu = window(helper, owner, SOURCE_PAD);
+        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        ledger.check("the iron tier clicked out of the first pad's window",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.NONE, 4, 3, 4);
+        inventory.add(menu.getCarried());
+        menu.setCarried(ItemStack.EMPTY);
+
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + ITEMS);
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        boolean took = items(helper, NEAR_PAD).insertEnabled();
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+        helper.assertTrue(items(helper, NEAR_PAD).insertEnabled() != took,
+                "a setting changed in one pad's window still reaches the other pad with the label");
+        ledger.check("In switched in the first pad's window", MachineTier.NONE, MachineTier.GOLD, MachineTier.NONE, 4, 3, 4);
+
+        // A third pad comes to the network wearing the label already, a diamond tier in it.
+        menu = window(helper, owner, FAR_PAD);
+        menu.setLabel("feed", false);
+        menu.setCarried(inventory.removeItem(11, 1));
+        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        manager.join(face(helper, FAR_PAD), network);
+        helper.assertValueEqual(items(helper, FAR_PAD).insertEnabled(), items(helper, NEAR_PAD).insertEnabled(),
+                "a pad that joins wearing the label is set up like it");
+        ledger.check("a pad with the label and a diamond tier joining the network",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+
+        window(helper, owner, FAR_PAD).setLabel("feed", true);
+        ledger.check("the third pad taking the label again with its own settings going out",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+
+        window(helper, owner, SOURCE_PAD).setLabel("spare", true);
+        ledger.check("the first pad taking a label of its own", MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+        window(helper, owner, SOURCE_PAD).setLabel("feed", false);
+        ledger.check("the first pad taking the label back with the label's settings coming in",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+
+        owner.containerMenu = owner.inventoryMenu;
+        owner.setItemInHand(InteractionHand.MAIN_HAND, inventory.removeItem(11, 1));
+        rightClick(helper, owner, NEAR_PAD, true);
+        ledger.check("a diamond tier crouch-used onto the pad holding a gold one, which comes back",
+                MachineTier.NONE, MachineTier.DIAMOND, MachineTier.DIAMOND, 4, 4, 2);
+
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of 9 steps moved an upgrade a label has no business with: "
+                + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** The tier in each of the three pads and the tiers the player holds, inventory and cursor, against what a step should leave. */
+    private record TierLedger(GameTestHelper helper, ServerPlayer player, List<String> wrong) {
+        void check(String after, MachineTier source, MachineTier near, MachineTier far, int iron, int gold, int diamond) {
+            String should = "pads " + source + " " + near + " " + far + ", player " + iron + " iron " + gold + " gold "
+                    + diamond + " diamond";
+            String is = "pads " + face(helper, SOURCE_PAD).tier() + " " + face(helper, NEAR_PAD).tier() + " "
+                    + face(helper, FAR_PAD).tier() + ", player " + holds(ModItems.IRON_TIER_UPGRADE.get()) + " iron "
+                    + holds(ModItems.GOLD_TIER_UPGRADE.get()) + " gold " + holds(ModItems.DIAMOND_TIER_UPGRADE.get()) + " diamond";
+            if (!should.equals(is)) {
+                wrong.add("after " + after + ": " + is + ", should be " + should);
+            }
+        }
+
+        private int holds(Item item) {
+            ItemStack carried = player.containerMenu.getCarried();
+            return held(player.getInventory(), item) + (carried.is(item) ? carried.getCount() : 0);
+        }
+    }
+
+    /** The window's slot for the pad's tier. */
+    private static int tierSlot(LogicPadMenu menu) {
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot instanceof LogicPadMenu.UpgradeSlot) {
+                return slot.index;
+            }
+        }
+        throw new IllegalStateException("the pad window has no upgrade slot");
     }
 
     /**
@@ -660,6 +771,67 @@ public final class PadWindowTests {
     // ------------------------------------------------------------------ helpers
 
     /** A pad window on the north pad at {@code pos}, as {@code player} opens it. */
+    /**
+     *
+     */
+    @GameTest(template = PLATFORM)
+    public static void theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "arrow_owner");
+        UUID network = manager.create("Arrows", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+
+        List<String> wrong = new ArrayList<>();
+        for (BlockPos pad : List.of(SOURCE_PAD, FAR_PAD)) {
+            String where = pad.equals(SOURCE_PAD) ? "linked" : "on no network";
+            LogicPadMenu menu = window(helper, owner, pad);
+            int channel = menu.activeChannel();
+            TransferKind kind = menu.activeKind();
+            int carry = LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal();
+            arrows(wrong, where, "a fresh pad", menu, channel, kind, false, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
+            arrows(wrong, where, "Out pressed", menu, channel, kind, true, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+            arrows(wrong, where, "Out and In pressed", menu, channel, kind, true, true, false);
+            menu.clickMenuButton(owner, carry);
+            if (menu.channelCarries(channel, kind)) {
+                wrong.add(where + ": the carry box pressed and the channel still carries " + kind);
+            }
+            arrows(wrong, where, "the carry box off", menu, channel, kind, false, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+            arrows(wrong, where, "the carry box off, In off", menu, channel, kind, false, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+            arrows(wrong, where, "In on again, which carries the kind again", menu, channel, kind, true, true, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
+            arrows(wrong, where, "paused", menu, channel, kind, true, true, true);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
+            arrows(wrong, where, "running again", menu, channel, kind, true, true, false);
+        }
+        owner.containerMenu = owner.inventoryMenu;
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong of the triangles at the top of the pad window: " + String.join("; ", wrong));
+        }
+        helper.succeed();
+    }
+
+    /** One reading of the tab's triangles and of the palette cell's, which are the same while one kind is set. */
+    private static void arrows(List<String> wrong, String where, String after, LogicPadMenu menu, int channel,
+                               TransferKind kind, boolean sends, boolean receives, boolean held) {
+        LogicPadMenu.Arrows expected = new LogicPadMenu.Arrows(sends, receives, held);
+        LogicPadMenu.Arrows tab = menu.arrows(channel, kind);
+        LogicPadMenu.Arrows cell = menu.arrows(channel);
+        if (!tab.equals(expected)) {
+            wrong.add(where + ", " + after + ": the tab shows " + tab + " for " + expected);
+        }
+        if (!cell.equals(expected)) {
+            wrong.add(where + ", " + after + ": the cell shows " + cell + " for " + expected);
+        }
+    }
+
     private static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             throw new IllegalStateException("no logic pad at " + pos);

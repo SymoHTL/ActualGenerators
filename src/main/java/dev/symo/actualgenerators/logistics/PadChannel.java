@@ -199,9 +199,8 @@ public class PadChannel {
             amount = next >= ceiling ? 0 : next;
         }
         if (delay != 0) {
-            int floor = pad.delayFloor(kind);
-            int next = Math.clamp(delay, floor, MAX_DELAY_TICKS);
-            delay = next <= floor ? 0 : next;
+            int next = Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
+            delay = next == pad.delayStart(kind) ? 0 : next;
         }
     }
 
@@ -248,10 +247,11 @@ public class PadChannel {
      *
      * <p>This and {@link #delayTicks()} are the whole speed of a pad: amount is the lot, delay is
      * the wait, and the rate a player gets is one divided by the other. There is no third knob and
-     * no hidden interval underneath them.
+     * no hidden interval underneath them. The most a send carries follows the wait: a pad set to
+     * a shorter wait than it starts with sends a smaller lot, and its rate stays its tier's.
      */
     public int amount() {
-        int ceiling = pad.amountCeiling(kind);
+        int ceiling = pad.amountCeiling(kind, delayTicks());
         return amount <= 0 ? ceiling : Math.min(amount, ceiling);
     }
 
@@ -266,30 +266,34 @@ public class PadChannel {
 
     /** At the ceiling it goes back to following the tier, so an upgrade is felt straight away. */
     public void setAmount(long value) {
-        int ceiling = pad.amountCeiling(kind);
+        int ceiling = pad.amountCeiling(kind, delayTicks());
         int next = (int) Math.clamp(value, unitFor(kind), ceiling);
         amount = next >= ceiling ? 0 : next;
         pad.changed();
     }
 
-    /** Ticks this pad waits between sends. Zero is stored for the pad's tier floor. */
+    /**
+     * Ticks this pad waits between sends. Zero is stored for the wait its tier starts with
+     * ({@link PadFace#delayStart}); a player may set it shorter, down to {@link PadFace#delayFloor},
+     * which is one tick wherever the tier moves a unit a tick, and longer.
+     */
     public int delayTicks() {
-        int floor = pad.delayFloor(kind);
-        return delay <= 0 ? floor : Math.clamp(delay, floor, MAX_DELAY_TICKS);
+        return delay <= 0 ? pad.delayStart(kind) : Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
     }
 
+    /** Whether the wait is the one the pad's tier starts with rather than a number the player set. */
     public boolean delayIsAuto() {
-        return delay <= 0;
+        return delay <= 0 || delayTicks() == pad.delayStart(kind);
     }
 
     public void nudgeDelay(int by) {
         setDelay((long) delayTicks() + by);
     }
 
+    /** Set to the wait the tier starts with, it goes back to following the tier. */
     public void setDelay(long value) {
-        int floor = pad.delayFloor(kind);
-        int next = (int) Math.clamp(value, floor, MAX_DELAY_TICKS);
-        delay = next <= floor ? 0 : next;
+        int next = (int) Math.clamp(value, pad.delayFloor(kind), MAX_DELAY_TICKS);
+        delay = next == pad.delayStart(kind) ? 0 : next;
         pad.changed();
     }
 
@@ -308,9 +312,9 @@ public class PadChannel {
         setRedstoneMode(redstone.next());
     }
 
-    /** Whether this kind may move right now: the pad is not paused and the redstone at its block allows. */
+    /** Whether this kind may move right now: the pad is not paused and the redstone that reaches it allows. */
     public boolean canRun() {
-        return !pad.paused() && redstone.canRun(pad.host().isPowered());
+        return !pad.paused() && redstone.canRun(pad.isPowered());
     }
 
     // ------------------------------------------------------------------ what a redstone sender reads

@@ -17,7 +17,7 @@ The second furnace: everything the [Crude Blast Furnace](crude-blast-furnace.md)
 and faster, and what needs more heat than coal gives: **Silicon**, **Constantan**,
 **Aluminium** and **Tungsten**.
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/electric_blast_furnace_1.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -40,7 +40,7 @@ the ground up, with Copper Heating Coils in the coil courses, and the Resize tab
 another stop. A resize takes down only the furnace's own blocks and keeps any coil that
 stands.
 
-<GameScene zoom="2" interactive="true">
+<GameScene zoom="2" interactive={true}>
   <ImportStructure src="structures/electric_blast_furnace_3.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>

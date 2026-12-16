@@ -84,10 +84,9 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int DATA_INJECTORS = DATA_PADS + 1;
     /** Whether the viewer may use the window at all: the network's owner, the invited, or anyone on a public one. */
     public static final int DATA_ACCESS = DATA_INJECTORS + 1;
-    /** How many pads with this pad's label could not be given a filter or an upgrade the last time it was published. */
+    /** How many pads with this pad's label could not be given a filter the last time it was published. */
     public static final int DATA_MISSING_FILTERS = DATA_ACCESS + 1;
-    public static final int DATA_MISSING_UPGRADES = DATA_MISSING_FILTERS + 1;
-    public static final int DATA_SIZE = DATA_MISSING_UPGRADES + 1;
+    public static final int DATA_SIZE = DATA_MISSING_FILTERS + 1;
 
     public static final int BUTTON_INSERT = 1;
     public static final int BUTTON_EXTRACT = 2;
@@ -368,7 +367,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** Client side: the network's channel names, from the opener and then {@link #acceptChannelNames}. */
     private final String[] channelNames = new String[PadFace.CHANNELS];
     private int missingFilters;
-    private int missingUpgrades;
 
     /** Server side: reads live values straight off the pad and its network. */
     public LogicPadMenu(int containerId, Inventory playerInventory, LogicPadBlockEntity padBlock, Direction facing) {
@@ -535,10 +533,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return data.get(DATA_MISSING_FILTERS);
     }
 
-    public int missingUpgrades() {
-        return data.get(DATA_MISSING_UPGRADES);
-    }
-
     /**
      * The label typed or picked in the window. {@code push} says which way the settings go when
      * the network already knows the label; see {@link LinkNetworkManager#relabel}.
@@ -586,7 +580,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
     private void remember(PadSnapshot.Applied applied) {
         missingFilters = applied.missingFilters();
-        missingUpgrades = applied.missingUpgrades();
     }
 
     private static LogicPadBlockEntity readPad(Inventory playerInventory, BlockPos pos) {
@@ -667,16 +660,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
     }
 
-    /** An upgrade slot, which the screen draws a hint sprite in so it says what it wants. */
+    /**
+     * An upgrade slot, which the screen draws a hint sprite in so it says what it wants. What goes
+     * in or out is this pad's alone: a label hands on settings, never an upgrade.
+     */
     public class UpgradeSlot extends BlockSlot {
         UpgradeSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
-        }
-
-        @Override
-        public void setChanged() {
-            super.setChanged();
-            afterChange();
         }
     }
 
@@ -726,6 +716,46 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** Whether the chosen channel carries the open tab's kind. */
     public boolean activeCarried() {
         return channelCarries(activeChannel(), activeKind());
+    }
+
+    /**
+     * The triangles a palette cell or a tab wears: up while this pad sends there, down while it
+     * receives, and {@code held} while the pad is paused and moves nothing whatever they say.
+     * Decided here and not in the screen, so a test on a server reads what the window draws.
+     */
+    public record Arrows(boolean sends, boolean receives, boolean held) {
+        public static final Arrows NONE = new Arrows(false, false, false);
+
+        public boolean any() {
+            return sends || receives;
+        }
+    }
+
+    /**
+     */
+    public Arrows arrows(int channel, TransferKind kind) {
+        PadFace face = face();
+        if (face == null) {
+            return Arrows.NONE;
+        }
+        PadChannel link = face.link(channel, kind);
+        boolean carried = channelCarries(channel, kind);
+        return new Arrows(carried && (link.extractEnabled() || link.pushEnabled()), carried && link.insertEnabled(),
+                face.paused());
+    }
+
+    /** What this pad does on one channel, over every kind: the palette cell's triangles. */
+    public Arrows arrows(int channel) {
+        boolean sends = false;
+        boolean receives = false;
+        boolean held = false;
+        for (TransferKind kind : TransferKind.all()) {
+            Arrows one = arrows(channel, kind);
+            sends |= one.sends();
+            receives |= one.receives();
+            held |= one.held();
+        }
+        return new Arrows(sends, receives, held);
     }
 
     /** How the chosen channel spreads one kind. */
@@ -796,8 +826,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
     /** The label box: the banner while the player has not looked at it, else the label or its placeholder. */
     public PadWindowText.Line labelLine(boolean banner) {
-        if (banner && (missingFilters() > 0 || missingUpgrades() > 0)) {
-            return PadWindowText.banner(LABEL_TEXT, missingFilters(), missingUpgrades());
+        if (banner && missingFilters() > 0) {
+            return PadWindowText.banner(LABEL_TEXT, missingFilters());
         }
         return label().isEmpty() ? PadWindowText.labelEmpty(LABEL_TEXT) : PadWindowText.label(LABEL_TEXT, label());
     }
@@ -1098,6 +1128,14 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return original;
     }
 
+    /** A slot past a stack gives a stack at a time, by a key and by a swap too. */
+    @Override
+    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
+        if (!BlockSlot.clickedPastAStack(this, slotId, button, clickType, player)) {
+            super.clicked(slotId, button, clickType, player);
+        }
+    }
+
     @Override
     public boolean stillValid(Player player) {
         PadFace face = face();
@@ -1121,7 +1159,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 case DATA_INJECTORS -> manager == null ? 0 : manager.injectorCount(network);
                 case DATA_ACCESS -> manager == null || network == null || manager.canAccess(network, viewer) ? 1 : 0;
                 case DATA_MISSING_FILTERS -> missingFilters;
-                case DATA_MISSING_UPGRADES -> missingUpgrades;
                 default -> {
                     if (index >= DATA_KINDS_BASE && index < DATA_KINDS_BASE + KIND_SLOTS) {
                         yield face == null ? 0 : packedKinds(face, manager, (index - DATA_KINDS_BASE) * CHANNELS_PER_KIND_SLOT);
