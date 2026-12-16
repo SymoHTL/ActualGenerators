@@ -255,9 +255,9 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     }
 
     /** How many pads this injector is paying for. Zero means it is powering nothing yet. */
-    public int servedPorts() {
+    public int servedPads() {
         return level instanceof ServerLevel serverLevel
-                ? LinkNetworkManager.get(serverLevel.getServer()).portCount(networkId)
+                ? LinkNetworkManager.get(serverLevel.getServer()).padCount(networkId)
                 : 0;
     }
 

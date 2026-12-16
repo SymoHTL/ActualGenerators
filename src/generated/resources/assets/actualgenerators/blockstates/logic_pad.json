@@ -2,7 +2,7 @@
   "multipart": [
     {
       "apply": {
-        "model": "actualgenerators:block/logic_port",
+        "model": "actualgenerators:block/logic_pad",
         "x": 90
       },
       "when": {
@@ -11,7 +11,7 @@
     },
     {
       "apply": {
-        "model": "actualgenerators:block/logic_port",
+        "model": "actualgenerators:block/logic_pad",
         "x": 270
       },
       "when": {
@@ -20,7 +20,7 @@
     },
     {
       "apply": {
-        "model": "actualgenerators:block/logic_port"
+        "model": "actualgenerators:block/logic_pad"
       },
       "when": {
         "north": "true"
@@ -28,7 +28,7 @@
     },
     {
       "apply": {
-        "model": "actualgenerators:block/logic_port",
+        "model": "actualgenerators:block/logic_pad",
         "y": 180
       },
       "when": {
@@ -37,7 +37,7 @@
     },
     {
       "apply": {
-        "model": "actualgenerators:block/logic_port",
+        "model": "actualgenerators:block/logic_pad",
         "y": 270
       },
       "when": {
@@ -46,7 +46,7 @@
     },
     {
       "apply": {
-        "model": "actualgenerators:block/logic_port",
+        "model": "actualgenerators:block/logic_pad",
         "y": 90
       },
       "when": {

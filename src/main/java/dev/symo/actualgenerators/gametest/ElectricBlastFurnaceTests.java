@@ -256,7 +256,7 @@ public final class ElectricBlastFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void theWindowsBuildButtonLaysEveryCourse(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         int stop = 2;
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, side(stop));
         int across = side(stop);
@@ -301,7 +301,7 @@ public final class ElectricBlastFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aResizeTakesDownOnlyWhatTheNewStopDoesNotWant(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos big = CORNER;
         BlockPos small = CORNER.offset(1, 0, 0);
         BlockPos controller = MultiblockRigs.controllerPos(small, side(1));

@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Labels, the card and the clipboard
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 60
 ---
 

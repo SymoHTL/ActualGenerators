@@ -5,9 +5,9 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -56,7 +56,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import static dev.symo.actualgenerators.gametest.LinkPortTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 
 /**
  * The same job done by three movers, and what each costs the server: our pads, Pipez's item pipes
@@ -217,7 +217,7 @@ public final class PipeBenchmark {
 
     /**
      * Three hundred barrels in two walls, four high. Between the two rows of a wall runs the line
-     * the mover stands on, so a pipe or a port block there has a barrel north and south of it.
+     * the mover stands on, so a pipe or a pad block there has a barrel north and south of it.
      */
     static final class Hall {
         private static final int[] LINES = {2, 5};
@@ -780,14 +780,14 @@ public final class PipeBenchmark {
     }
 
     /**
-     * Ours: a port block on the line with a pad on each barrel beside it, one network, items on
+     * Ours: a pad block on the line with a pad on each barrel beside it, one network, items on
      * channel 0, sources only give and receivers only take. Placed and linked through the calls
-     * the stress gate uses ({@code LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap}).
+     * the stress gate uses ({@code LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap}).
      */
     static final class Pads implements Rig {
         private static final List<BlockPos> INJECTORS = List.of(new BlockPos(0, 2, 0), new BlockPos(0, 2, 7));
-        private final List<PortFace> senders = new ArrayList<>();
-        private final List<PortFace> takers = new ArrayList<>();
+        private final List<PadFace> senders = new ArrayList<>();
+        private final List<PadFace> takers = new ArrayList<>();
         private final List<EnergyInjectorBlockEntity> injectors = new ArrayList<>();
         @Nullable UUID network;
         private @Nullable LinkNetworkManager manager;
@@ -805,23 +805,23 @@ public final class PipeBenchmark {
         @Override
         public void build(Hall hall) {
             GameTestHelper helper = hall.helper;
-            LinkNetworkManager manager = LinkPortTests.manager(helper);
+            LinkNetworkManager manager = LogicPadTests.manager(helper);
             this.manager = manager;
             for (Store store : hall.stores) {
-                LinkPortTests.pad(helper, store.mover(), store.toStore());
-                if (!(helper.getBlockEntity(store.mover()) instanceof LinkPortBlockEntity port)
-                        || port.face(store.toStore()) == null) {
+                LogicPadTests.pad(helper, store.mover(), store.toStore());
+                if (!(helper.getBlockEntity(store.mover()) instanceof LogicPadBlockEntity padBlock)
+                        || padBlock.face(store.toStore()) == null) {
                     throw new GameTestAssertException("the rig: no pad at " + store.mover() + " towards " + store.toStore());
                 }
-                PortFace face = port.face(store.toStore());
+                PadFace face = padBlock.face(store.toStore());
                 network = manager.join(face, network);
                 (store.source() ? senders : takers).add(face);
             }
             manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
-            for (PortFace sender : senders) {
+            for (PadFace sender : senders) {
                 sender.link(ITEMS, TransferKind.ITEM).setRole(false, true);
             }
-            for (PortFace taker : takers) {
+            for (PadFace taker : takers) {
                 taker.link(ITEMS, TransferKind.ITEM).setRole(true, false);
             }
             // Two, because the fastest row spends more in a tick than one injector holds.
@@ -840,10 +840,10 @@ public final class PipeBenchmark {
         @Override
         public void set(Hall hall, Setting setting) {
             ItemStack tier = setting == Setting.BARE ? ItemStack.EMPTY : ModItems.ULTIMATE_TIER_UPGRADE.toStack();
-            for (List<PortFace> pads : List.of(senders, takers)) {
-                for (PortFace pad : pads) {
-                    pad.upgradeHandler().setStackInSlot(PortFace.SLOT_TIER, tier.copy());
-                    PortChannel link = pad.link(ITEMS, TransferKind.ITEM);
+            for (List<PadFace> pads : List.of(senders, takers)) {
+                for (PadFace pad : pads) {
+                    pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, tier.copy());
+                    PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
                     // At or past the ceiling an amount goes back to following the tier. An item pad
                     // sends at most every few ticks, so "matched" is the same RATE: a stack a tick
                     // carried in one send per wait.
@@ -856,8 +856,8 @@ public final class PipeBenchmark {
 
         @Override
         public String rate(Setting setting) {
-            PortChannel link = senders.getFirst().link(ITEMS, TransferKind.ITEM);
-            String tier = senders.getFirst().upgradeHandler().getStackInSlot(PortFace.SLOT_TIER).isEmpty()
+            PadChannel link = senders.getFirst().link(ITEMS, TransferKind.ITEM);
+            String tier = senders.getFirst().upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).isEmpty()
                     ? "no tier" : "ultimate tier";
             // Read off the network: the bench world's station runs this rig in every spread.
             String spread = manager == null ? "?" : manager.channelDistribution(network, ITEMS, TransferKind.ITEM)
@@ -867,7 +867,7 @@ public final class PipeBenchmark {
 
         @Override
         public double nominalPerTick(Setting setting) {
-            PortChannel link = senders.getFirst().link(ITEMS, TransferKind.ITEM);
+            PadChannel link = senders.getFirst().link(ITEMS, TransferKind.ITEM);
             return senders.size() * (double) Math.min(link.amount(), BARREL) / link.delayTicks();
         }
 
@@ -893,7 +893,7 @@ public final class PipeBenchmark {
                 helper.setBlock(spot, Blocks.AIR);
             }
             if (network != null) {
-                LinkPortTests.manager(helper).delete(network, LinkPortTests.testPlayer(helper, "bench", 2));
+                LogicPadTests.manager(helper).delete(network, LogicPadTests.testPlayer(helper, "bench", 2));
             }
         }
     }

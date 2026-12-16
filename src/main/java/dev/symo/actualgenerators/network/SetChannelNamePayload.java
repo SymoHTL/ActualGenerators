@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.network;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -28,7 +28,7 @@ public record SetChannelNamePayload(int containerId, int channel, String name) i
     /** Applied on the server, and only through the pad window the player actually has open. */
     public static void handle(SetChannelNamePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            LinkPortMenu menu = ModNetwork.openWindow(context.player(), payload.containerId(), LinkPortMenu.class);
+            LogicPadMenu menu = ModNetwork.openWindow(context.player(), payload.containerId(), LogicPadMenu.class);
             if (menu != null) {
                 menu.setChannelName(payload.channel(), payload.name());
             }

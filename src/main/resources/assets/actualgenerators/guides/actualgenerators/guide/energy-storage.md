@@ -33,7 +33,7 @@ crystal is a faster one wherever you use it.
 
 <RecipeFor id="actualgenerators:flux_crystal" />
 
-Crystals are optional everywhere. Energy travels through [Logic Ports](logic-ports.md); crystals are
+Crystals are optional everywhere. Energy travels through [Logic Pads](logic-pads.md); crystals are
 for carrying it in a pocket, or for autocrafting it, since an empty-to-full pattern is a recipe like
 any other.
 

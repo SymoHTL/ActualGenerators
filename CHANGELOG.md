@@ -35,7 +35,7 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 
 ### Logistics
 
-- **Logic Ports**: wireless pads on machine faces, up to six on a block, on named networks
+- **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
   pays for the items and fluids a network moves (energy moves free), and its range upgrades set

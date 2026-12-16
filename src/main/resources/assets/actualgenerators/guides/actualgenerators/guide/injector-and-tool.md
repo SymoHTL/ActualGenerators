@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Networks, the injector and the tool
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 40
 item_ids:
   - actualgenerators:linking_tool

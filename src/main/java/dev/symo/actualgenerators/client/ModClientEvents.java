@@ -45,7 +45,7 @@ public final class ModClientEvents {
         event.register(ModMenus.SURGE_BANK.get(), SurgeBankScreen::new);
         event.register(ModMenus.CRYSTAL_CHARGER.get(), CrystalChargerScreen::new);
         event.register(ModMenus.FLUX_COUPLER.get(), FluxCouplerScreen::new);
-        event.register(ModMenus.LOGIC_PORT.get(), LinkPortScreen::new);
+        event.register(ModMenus.LOGIC_PAD.get(), LogicPadScreen::new);
         event.register(ModMenus.ENERGY_INJECTOR.get(), EnergyInjectorScreen::new);
         event.register(ModMenus.FILTER.get(), FilterScreen::new);
         event.register(ModMenus.NETWORK_PICKER.get(), NetworkPickerScreen::new);

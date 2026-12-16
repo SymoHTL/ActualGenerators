@@ -19,10 +19,10 @@ import net.neoforged.neoforge.items.IItemHandler;
  * <p>Nothing can be taken out of it, and it reports itself empty with no room of its own, because
  * it is: a capacity would be a promise to hold something, and it holds nothing.
  */
-public final class PortPassthrough implements IItemHandler, IFluidHandler, IEnergyStorage {
-    private final PortFace pad;
+public final class PadPassthrough implements IItemHandler, IFluidHandler, IEnergyStorage {
+    private final PadFace pad;
 
-    PortPassthrough(PortFace pad) {
+    PadPassthrough(PadFace pad) {
         this.pad = pad;
     }
 

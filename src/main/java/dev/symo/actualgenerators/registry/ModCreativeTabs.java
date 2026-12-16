@@ -79,7 +79,7 @@ public final class ModCreativeTabs {
                         for (var ore : ModOres.everything()) {
                             output.accept(ore);
                         }
-                        output.accept(ModItems.LOGIC_PORT.get());
+                        output.accept(ModItems.LOGIC_PAD.get());
                         output.accept(ModItems.LINK_RANGE_UPGRADE.get());
                         output.accept(ModItems.UNBOUND_LINK_CARD.get());
                         output.accept(ModItems.FILTER.get());

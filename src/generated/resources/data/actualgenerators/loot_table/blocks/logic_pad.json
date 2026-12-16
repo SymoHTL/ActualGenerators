@@ -16,7 +16,7 @@
               "add": true,
               "conditions": [
                 {
-                  "block": "actualgenerators:logic_port",
+                  "block": "actualgenerators:logic_pad",
                   "condition": "minecraft:block_state_property",
                   "properties": {
                     "down": "true"
@@ -30,7 +30,7 @@
               "add": true,
               "conditions": [
                 {
-                  "block": "actualgenerators:logic_port",
+                  "block": "actualgenerators:logic_pad",
                   "condition": "minecraft:block_state_property",
                   "properties": {
                     "up": "true"
@@ -44,7 +44,7 @@
               "add": true,
               "conditions": [
                 {
-                  "block": "actualgenerators:logic_port",
+                  "block": "actualgenerators:logic_pad",
                   "condition": "minecraft:block_state_property",
                   "properties": {
                     "north": "true"
@@ -58,7 +58,7 @@
               "add": true,
               "conditions": [
                 {
-                  "block": "actualgenerators:logic_port",
+                  "block": "actualgenerators:logic_pad",
                   "condition": "minecraft:block_state_property",
                   "properties": {
                     "south": "true"
@@ -72,7 +72,7 @@
               "add": true,
               "conditions": [
                 {
-                  "block": "actualgenerators:logic_port",
+                  "block": "actualgenerators:logic_pad",
                   "condition": "minecraft:block_state_property",
                   "properties": {
                     "west": "true"
@@ -86,7 +86,7 @@
               "add": true,
               "conditions": [
                 {
-                  "block": "actualgenerators:logic_port",
+                  "block": "actualgenerators:logic_pad",
                   "condition": "minecraft:block_state_property",
                   "properties": {
                     "east": "true"
@@ -102,11 +102,11 @@
               "function": "minecraft:set_count"
             }
           ],
-          "name": "actualgenerators:logic_port"
+          "name": "actualgenerators:logic_pad"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "actualgenerators:blocks/logic_port"
+  "random_sequence": "actualgenerators:blocks/logic_pad"
 }

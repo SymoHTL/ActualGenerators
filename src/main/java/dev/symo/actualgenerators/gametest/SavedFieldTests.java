@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -49,7 +49,7 @@ import java.util.UUID;
  * every reload, and the Resonance Crusher's progress was saved while the recipe it belonged to
  * was not, so the first tick after every load started the crush again (2026-12-13).
  *
- * <p>The walk: every block of ours with a block entity, placed fresh (a port block with a pad on
+ * <p>The walk: every block of ours with a block entity, placed fresh (a pad block with a pad on
  * one face); every non-static field declared by a class of ours from the entity down, and through
  * any object of ours it holds (a field, an array's or a list's first element, a map's first
  * value), three deep. A field it can set is set to another value of its type, the entity is saved
@@ -173,10 +173,10 @@ public final class SavedFieldTests {
                 continue;
             }
             helper.setBlock(spot, state);
-            if (helper.getBlockEntity(spot) instanceof LinkPortBlockEntity) {
-                // A port block holds its pads; a fresh one has none, so one goes on, on a barrel.
+            if (helper.getBlockEntity(spot) instanceof LogicPadBlockEntity) {
+                // A pad block holds its pads; a fresh one has none, so one goes on, on a barrel.
                 helper.setBlock(spot.north(), Blocks.BARREL);
-                LinkPortTests.pad(helper, spot, Direction.NORTH);
+                LogicPadTests.pad(helper, spot, Direction.NORTH);
             }
             BlockEntity entity = helper.getBlockEntity(spot);
             helper.assertTrue(entity != null, entry.getId() + " has a block entity once placed");
@@ -281,9 +281,9 @@ public final class SavedFieldTests {
             String name = entry.getId().getPath();
             sequence.thenExecute(() -> {
                         helper.setBlock(spot, state);
-                        if (helper.getBlockEntity(spot) instanceof LinkPortBlockEntity) {
+                        if (helper.getBlockEntity(spot) instanceof LogicPadBlockEntity) {
                             helper.setBlock(spot.north(), Blocks.BARREL);
-                            LinkPortTests.pad(helper, spot, Direction.NORTH);
+                            LogicPadTests.pad(helper, spot, Direction.NORTH);
                         }
                         helper.setBlock(spot.above(), Blocks.REDSTONE_BLOCK);
                     })
@@ -329,8 +329,8 @@ public final class SavedFieldTests {
         if (entity instanceof MachineBlockEntity machine) {
             return machine.isPowered();
         }
-        if (entity instanceof LinkPortBlockEntity port) {
-            return port.isPowered();
+        if (entity instanceof LogicPadBlockEntity padBlock) {
+            return padBlock.isPowered();
         }
         return null;
     }

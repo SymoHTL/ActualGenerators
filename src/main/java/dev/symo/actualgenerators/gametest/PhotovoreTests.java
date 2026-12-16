@@ -174,7 +174,7 @@ public final class PhotovoreTests {
         BlockPos placed = PHOTOVORE.above();
         BlockPos near = placed.above();
         BlockPos far = placed.above(4);
-        ServerPlayer placer = LinkPortTests.testPlayer(helper, "photovore-placer");
+        ServerPlayer placer = LogicPadTests.testPlayer(helper, "photovore-placer");
         BlockPos claimed = helper.absolutePos(near);
         Consumer<BlockEvent.BreakEvent> claim = event -> {
             if (event.getPos().equals(claimed) && event.getPlayer().getUUID().equals(placer.getUUID())) {
@@ -184,7 +184,7 @@ public final class PhotovoreTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     placer.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
-                    LinkPortTests.rightClick(helper, placer, PHOTOVORE, false);
+                    LogicPadTests.rightClick(helper, placer, PHOTOVORE, false);
                     helper.assertBlockPresent(ModBlocks.PHOTOVORE.get(), placed);
                     helper.setBlock(near, Blocks.GLOWSTONE);
                     helper.setBlock(far, Blocks.GLOWSTONE);

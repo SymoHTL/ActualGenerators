@@ -71,19 +71,19 @@ config server impact_dynamo.energyPerBlockFallen int
 config server impact_dynamo.maxFallDistance int
 config server impact_dynamo.transferRate int
 config server impact_dynamo.warmTicksPerImpact int
-config server logic_ports.baseRange int
-config server logic_ports.delayTicks list
-config server logic_ports.energyPerBucket int
-config server logic_ports.energyPerItem int
-config server logic_ports.energyPerTick list
-config server logic_ports.energyTollPermille int
-config server logic_ports.idleIntervalTicks int
-config server logic_ports.injectorCapacity long
-config server logic_ports.injectorTransferRate int
-config server logic_ports.itemDelayTicks list
-config server logic_ports.itemsPerSecond list
-config server logic_ports.maxRangeUpgrades int
-config server logic_ports.millibucketsPerTick list
+config server logic_pads.baseRange int
+config server logic_pads.delayTicks list
+config server logic_pads.energyPerBucket int
+config server logic_pads.energyPerItem int
+config server logic_pads.energyPerTick list
+config server logic_pads.energyTollPermille int
+config server logic_pads.idleIntervalTicks int
+config server logic_pads.injectorCapacity long
+config server logic_pads.injectorTransferRate int
+config server logic_pads.itemDelayTicks list
+config server logic_pads.itemsPerSecond list
+config server logic_pads.maxRangeUpgrades int
+config server logic_pads.millibucketsPerTick list
 config server machines.autoIoIntervalTicks int
 config server machines.batchPerStackUpgrade int
 config server machines.capacityPerEnergyUpgrade double
@@ -198,7 +198,7 @@ minecraft:block actualgenerators:item_input_hatch
 minecraft:block actualgenerators:item_output_hatch
 minecraft:block actualgenerators:lead_block
 minecraft:block actualgenerators:lead_ore
-minecraft:block actualgenerators:logic_port
+minecraft:block actualgenerators:logic_pad
 minecraft:block actualgenerators:machine_casing
 minecraft:block actualgenerators:netherite_energy_input_hatch
 minecraft:block actualgenerators:netherite_energy_output_hatch
@@ -250,7 +250,7 @@ minecraft:block_entity_type actualgenerators:geothermal_tap
 minecraft:block_entity_type actualgenerators:hatch
 minecraft:block_entity_type actualgenerators:hydrostatic_generator
 minecraft:block_entity_type actualgenerators:impact_dynamo
-minecraft:block_entity_type actualgenerators:logic_port
+minecraft:block_entity_type actualgenerators:logic_pad
 minecraft:block_entity_type actualgenerators:photovore
 minecraft:block_entity_type actualgenerators:refinery
 minecraft:block_entity_type actualgenerators:resonance_crusher
@@ -354,7 +354,7 @@ minecraft:item actualgenerators:lead_ore
 minecraft:item actualgenerators:link_range_upgrade
 minecraft:item actualgenerators:linking_tool
 minecraft:item actualgenerators:lithium_carbonate
-minecraft:item actualgenerators:logic_port
+minecraft:item actualgenerators:logic_pad
 minecraft:item actualgenerators:machine_casing
 minecraft:item actualgenerators:machine_frame
 minecraft:item actualgenerators:magnet
@@ -433,7 +433,7 @@ minecraft:menu actualgenerators:geothermal_tap
 minecraft:menu actualgenerators:hatch
 minecraft:menu actualgenerators:hydrostatic_generator
 minecraft:menu actualgenerators:impact_dynamo
-minecraft:menu actualgenerators:logic_port
+minecraft:menu actualgenerators:logic_pad
 minecraft:menu actualgenerators:network_overview
 minecraft:menu actualgenerators:network_picker
 minecraft:menu actualgenerators:photovore
@@ -725,20 +725,20 @@ state actualgenerators:item_output_hatch facing=south
 state actualgenerators:item_output_hatch facing=west
 state actualgenerators:item_output_hatch formed=false
 state actualgenerators:item_output_hatch formed=true
-state actualgenerators:logic_port down=false
-state actualgenerators:logic_port down=true
-state actualgenerators:logic_port east=false
-state actualgenerators:logic_port east=true
-state actualgenerators:logic_port north=false
-state actualgenerators:logic_port north=true
-state actualgenerators:logic_port south=false
-state actualgenerators:logic_port south=true
-state actualgenerators:logic_port up=false
-state actualgenerators:logic_port up=true
-state actualgenerators:logic_port waterlogged=false
-state actualgenerators:logic_port waterlogged=true
-state actualgenerators:logic_port west=false
-state actualgenerators:logic_port west=true
+state actualgenerators:logic_pad down=false
+state actualgenerators:logic_pad down=true
+state actualgenerators:logic_pad east=false
+state actualgenerators:logic_pad east=true
+state actualgenerators:logic_pad north=false
+state actualgenerators:logic_pad north=true
+state actualgenerators:logic_pad south=false
+state actualgenerators:logic_pad south=true
+state actualgenerators:logic_pad up=false
+state actualgenerators:logic_pad up=true
+state actualgenerators:logic_pad waterlogged=false
+state actualgenerators:logic_pad waterlogged=true
+state actualgenerators:logic_pad west=false
+state actualgenerators:logic_pad west=true
 state actualgenerators:machine_casing formed=false
 state actualgenerators:machine_casing formed=true
 state actualgenerators:netherite_energy_input_hatch facing=east

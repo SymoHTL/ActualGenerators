@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "actualgenerators:logic_port"
+        "recipe": "actualgenerators:logic_pad"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "actualgenerators:logic_port"
+      "actualgenerators:logic_pad"
     ]
   }
 }

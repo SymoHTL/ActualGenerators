@@ -151,7 +151,7 @@ hatch lends it, and every one the side panel every machine has, showing the hatc
 relative to the way you placed it; faces that look into the structure are greyed out. The
 controller's name at the top is a click away from the controller's window, and a hatch that is
 in no structure says so. A face is **open** or **off**,
-and its button flips it: open, a hopper, a pipe or a Logic Port pad works it from outside. Under
+and its button flips it: open, a hopper, a pipe or a Logic Pad works it from outside. Under
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
 on, the hatch moves things through its open faces itself, pulling in or pushing out on the
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
@@ -183,7 +183,7 @@ it has been spent down.
 <BlockImage id="actualgenerators:redstone_hatch" scale="2" />
 
 - **Item Input Hatch** and **Item Output Hatch**: slots of their own, for a hand, a hopper, a
-  pipe or a Logic Port pad; the structure takes its charge out of every input hatch and puts
+  pipe or a Logic Pad; the structure takes its charge out of every input hatch and puts
   what it makes into any output hatch with room. A Crude Blast Furnace wants one of each.
   Click either for its slots; an output hatch's only give, an input hatch's take and give.
 - **Energy Input Hatch** and **Energy Output Hatch**: the controller's FE buffer. A generator

@@ -9,5 +9,5 @@ import net.minecraft.core.GlobalPos;
  * <p>A network addresses pads, not blocks — one block position can hold six of them, each on a
  * different network.
  */
-public record PortRef(GlobalPos at, Direction face) {
+public record PadRef(GlobalPos at, Direction face) {
 }

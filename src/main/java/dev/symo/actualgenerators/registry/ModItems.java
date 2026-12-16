@@ -158,8 +158,8 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CRYSTAL_CHARGER =
             ITEMS.registerSimpleBlockItem(ModBlocks.CRYSTAL_CHARGER);
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> LOGIC_PORT =
-            ITEMS.registerSimpleBlockItem(ModBlocks.LOGIC_PORT);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> LOGIC_PAD =
+            ITEMS.registerSimpleBlockItem(ModBlocks.LOGIC_PAD);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MACHINE_CASING =
             ITEMS.registerSimpleBlockItem(ModBlocks.MACHINE_CASING);
@@ -276,7 +276,7 @@ public final class ModItems {
     /** Copper and nickel alloyed in the Electric Blast Furnace: the second coil's wire. */
     public static final DeferredItem<Item> CONSTANTAN_INGOT = ITEMS.registerSimpleItem("constantan_ingot");
 
-    /** Reach, one tier at a time. The last one a port will hold also reaches into other dimensions. */
+    /** Reach, one tier at a time. The last one a pad will hold also reaches into other dimensions. */
     public static final DeferredItem<LinkUpgradeItem> LINK_RANGE_UPGRADE =
             ITEMS.registerItem("link_range_upgrade", LinkUpgradeItem::new);
 

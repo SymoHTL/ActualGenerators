@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Pad upgrades
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 50
 ---
 

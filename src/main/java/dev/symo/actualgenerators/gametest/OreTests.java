@@ -192,7 +192,7 @@ public final class OreTests {
      */
     @GameTest(template = PLATFORM)
     public static void anOreGivesItsLumpToTheRightPickaxeAndNothingToALesserOne(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         var silkTouch = helper.getLevel().registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH);
         List<String> problems = new ArrayList<>();

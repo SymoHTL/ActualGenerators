@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-15T19:18:52.2005559	Loot Tables
+// 1.21.1	2026-12-16T17:04:32.6244042	Loot Tables
 c3789d45c1565da0a7a527bb260141397d3b8fd8 data/actualgenerators/loot_table/blocks/aluminum_block.json
 bb444147b4eada94a8f350bb7fcbe45efcbd20a2 data/actualgenerators/loot_table/blocks/annihilation_furnace.json
 e9bf0a1dee9f80a4ba4f098001e2e5d8b08b033b data/actualgenerators/loot_table/blocks/bauxite_ore.json
@@ -49,7 +49,7 @@ d433d7961c38698e771b3f99fc81ba1f0145b34f data/actualgenerators/loot_table/blocks
 3739471560a97b6ba8d11a961519fa357e7188ea data/actualgenerators/loot_table/blocks/item_output_hatch.json
 c036f326455dca7ca34500d616c42c185808657c data/actualgenerators/loot_table/blocks/lead_block.json
 bf9a8f72c97d0551cdeb303324ab5a6a0aad510b data/actualgenerators/loot_table/blocks/lead_ore.json
-523555258d5def90597dbcb4c6f4e37d5e082629 data/actualgenerators/loot_table/blocks/logic_port.json
+6f9da9c575d24d2160bede7917605687e8dfff83 data/actualgenerators/loot_table/blocks/logic_pad.json
 9652c12922e75bb674f5c5eb6c0bf37c292ec45f data/actualgenerators/loot_table/blocks/machine_casing.json
 5b6f23acb3a8d7fa18e975d780dc49ec3f2ccc79 data/actualgenerators/loot_table/blocks/netherite_energy_input_hatch.json
 b0b2b6c2d3ac7fb8104e7bfa2e54d6ce310d79a2 data/actualgenerators/loot_table/blocks/netherite_energy_output_hatch.json

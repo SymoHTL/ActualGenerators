@@ -53,7 +53,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.SURGE_BANK.get(), "Surge Bank");
         add(ModBlocks.CRYSTAL_CHARGER.get(), "Crystal Charger");
         add(ModBlocks.RESONANCE_CRUSHER.get(), "Resonance Crusher");
-        add(ModBlocks.LOGIC_PORT.get(), "Logic Port");
+        add(ModBlocks.LOGIC_PAD.get(), "Logic Pad");
         add(ModBlocks.MACHINE_CASING.get(), "Machine Casing");
         add(ModBlocks.GEOTHERMAL_CASING.get(), "Geothermal Casing");
         add(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "Extreme Temperature Casing");
@@ -448,7 +448,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.overlay.lines", "Centres and lines");
         add("gui.actualgenerators.link.overlay.sphere", "Reach spheres");
         add("gui.actualgenerators.link.overlay.through_walls", "Through walls");
-        // The pad window (client/LinkPortScreen, menu/PadWindowText).
+        // The pad window (client/LogicPadScreen, menu/PadWindowText).
         add("gui.actualgenerators.link.colour.white", "White");
         add("gui.actualgenerators.link.colour.orange", "Orange");
         add("gui.actualgenerators.link.colour.magenta", "Magenta");
@@ -671,7 +671,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.link.signal", "  Redstone out: %s");
         add("jade.actualgenerators.link.paused", "  Paused: moves nothing");
 
-        add("block.actualgenerators.logic_port.face", "%s pad");
+        add("block.actualgenerators.logic_pad.face", "%s pad");
         add("gui.actualgenerators.facing.north", "North");
         add("gui.actualgenerators.facing.south", "South");
         add("gui.actualgenerators.facing.east", "East");
@@ -684,7 +684,7 @@ public class ModLanguageProvider extends LanguageProvider {
 
         // Jade, when it is installed. The category name is what its own settings screen shows.
         add("config.jade.plugin_actualgenerators.machine", "Machine status");
-        add("config.jade.plugin_actualgenerators.logic_port", "Logic Port status");
+        add("config.jade.plugin_actualgenerators.logic_pad", "Logic Pad status");
         add("config.jade.plugin_actualgenerators.hatch", "Hatch status");
         add("jade.actualgenerators.progress", "Progress: %s%%");
         add("jade.actualgenerators.overclock", "Overclock: %s%% (%sx)");
@@ -700,7 +700,7 @@ public class ModLanguageProvider extends LanguageProvider {
                 "A battery in item form. Any machine or charger that takes a battery takes one of these, "
                         + "so energy can be crafted, stored on a shelf, or piped around as an item.");
         add("jei.actualgenerators.linking_tool",
-                "Use on a Logic Port pad or an Energy Injector to put it on a network: name a new one or pick "
+                "Use on a Logic Pad or an Energy Injector to put it on a network: name a new one or pick "
                         + "one from the list. Held, it shows every pad in view, its network, and the network's centre.");
         add("jei.actualgenerators.filter",
                 "Two lists: what passes, and what never does. Set it up by using it, then drop it into a "

@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.compat.ae2;
 
 import appeng.api.AECapabilities;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -20,8 +20,8 @@ public final class Ae2Compat {
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(AECapabilities.CRAFTING_MACHINE, ModBlockEntities.LOGIC_PORT.get(), (port, side) -> {
-            PortFace pad = side == null ? null : port.face(side);
+        event.registerBlockEntity(AECapabilities.CRAFTING_MACHINE, ModBlockEntities.LOGIC_PAD.get(), (padBlock, side) -> {
+            PadFace pad = side == null ? null : padBlock.face(side);
             return pad == null ? null : new PadCraftingMachine(pad);
         });
     }

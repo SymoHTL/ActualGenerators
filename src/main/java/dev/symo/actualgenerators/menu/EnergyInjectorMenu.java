@@ -30,7 +30,7 @@ import java.util.ArrayList;
  */
 public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_LINKED = BASE_DATA_SIZE;
-    public static final int DATA_PORTS = BASE_DATA_SIZE + 1;
+    public static final int DATA_PADS = BASE_DATA_SIZE + 1;
     /** The reach of the network the injector is on, or of its own slots while it is on none. */
     public static final int DATA_REACH_UPGRADES = BASE_DATA_SIZE + 2;
     public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
@@ -119,8 +119,8 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     }
 
     /** Pads on the network this injector is paying for. */
-    public int servedPorts() {
-        return data.get(DATA_PORTS);
+    public int servedPads() {
+        return data.get(DATA_PADS);
     }
 
     /** How far the network reaches: the best of its injectors, this one's own while it is on none. */
@@ -169,7 +169,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         protected int extra(int index) {
             return switch (index) {
                 case DATA_LINKED -> machine.isLinked() ? 1 : 0;
-                case DATA_PORTS -> machine.servedPorts();
+                case DATA_PADS -> machine.servedPads();
                 case DATA_REACH_UPGRADES -> reach().upgrades();
                 case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
                 default -> 0;
@@ -189,7 +189,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
                 Component.empty(),
                 isLinked()
-                        ? Component.translatable("gui.actualgenerators.injector.serving", servedPorts())
+                        ? Component.translatable("gui.actualgenerators.injector.serving", servedPads())
                         : Component.empty());
     }
 

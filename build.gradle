@@ -506,7 +506,7 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
 tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screen = file('src/main/java/dev/symo/actualgenerators/client/LinkPortScreen.java')
+    def screen = file('src/main/java/dev/symo/actualgenerators/client/LogicPadScreen.java')
     inputs.file(screen)
     doLast {
         def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
@@ -514,7 +514,7 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
         def lines = screen.exists() ? screen.readLines('UTF-8') : []
         lines.eachWithIndex { line, i ->
             if (line =~ pattern) {
-                offenders << "client/LinkPortScreen.java:${i + 1}: ${line.trim()}"
+                offenders << "client/LogicPadScreen.java:${i + 1}: ${line.trim()}"
             }
         }
         if (lines.isEmpty()) {

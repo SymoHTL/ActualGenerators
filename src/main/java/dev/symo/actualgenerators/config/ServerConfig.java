@@ -814,11 +814,11 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
-        BUILDER.comment("Logic Ports: the wireless logistics network.").push("logic_ports");
+        BUILDER.comment("Logic Pads: the wireless logistics network.").push("logic_pads");
 
         BUILDER.comment(
                 "Ticks between passes on a network that moved nothing last time.",
-                "Nothing tells a port that somebody put an item in a chest six hundred blocks away,",
+                "Nothing tells a pad that somebody put an item in a chest six hundred blocks away,",
                 "so a network with a source has to look. This is how slowly it looks while there is",
                 "nothing to find; the first thing it does move puts it back on the fast interval.");
         LINK_IDLE_INTERVAL_TICKS = BUILDER.defineInRange("idleIntervalTicks", 40, 1, 1200);

@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Channels
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 10
 ---
 
@@ -42,7 +42,7 @@ for every channel nobody has given a job yet.
 - **EX**: this pad sends this kind on the channel, pulling it out of the block behind it.
 - **PU**: what the block behind the pad pushes into it leaves on the channel. EX is the timed
   pull; PU is the door, and a hopper or a pattern provider behind the pad wants only the door.
-  See [Logic Ports](logic-ports.md).
+  See [Logic Pads](logic-pads.md).
 
 Click to toggle; any of them may be on at once. The two are separate on purpose. One pad on a chest can
 send cobblestone on white and receive iron on lime, or send and receive on the same channel. A

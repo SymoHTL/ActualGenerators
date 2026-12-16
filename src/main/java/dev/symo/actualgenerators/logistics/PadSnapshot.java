@@ -83,21 +83,21 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /** The pad as it is now. */
-    public static PadSnapshot of(PortFace face) {
+    public static PadSnapshot of(PadFace face) {
         CompoundTag tag = new CompoundTag();
         tag.putString(KEY_LABEL, face.label());
         if (face.networkId() != null) {
             tag.putString(KEY_NETWORK, face.networkId().toString());
         }
-        byte[] kinds = new byte[PortFace.CHANNELS];
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        byte[] kinds = new byte[PadFace.CHANNELS];
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             kinds[channel] = (byte) face.currentKinds(channel);
         }
         tag.putByteArray(KEY_KINDS, kinds);
         ListTag links = new ListTag();
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
-                PortChannel link = face.link(channel, kind);
+                PadChannel link = face.link(channel, kind);
                 if (!link.isBlank()) {
                     links.add(link.save());
                 }
@@ -205,7 +205,7 @@ public record PadSnapshot(CompoundTag tag) {
      * @param withNetwork whether the pad also joins the network the settings came from, when the
      *                    source may use it
      */
-    public Applied applyTo(PortFace face, @Nullable Player source, boolean withNetwork) {
+    public Applied applyTo(PadFace face, @Nullable Player source, boolean withNetwork) {
         Level level = face.level();
         if (level == null) {
             return Applied.NONE;
@@ -218,23 +218,23 @@ public record PadSnapshot(CompoundTag tag) {
 
         if (tag.contains(KEY_KINDS)) {
             byte[] masks = tag.getByteArray(KEY_KINDS);
-            int[] kinds = new int[PortFace.CHANNELS];
-            for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            int[] kinds = new int[PadFace.CHANNELS];
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 kinds[channel] = channel < masks.length ? masks[channel] & ChannelSettings.ALL_KINDS : 0;
             }
             face.rememberKinds(kinds);
         }
 
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
                 face.link(channel, kind).reset();
             }
         }
         for (Tag entry : tag.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
             CompoundTag linkTag = (CompoundTag) entry;
-            TransferKind kind = PortChannel.kindOf(linkTag);
+            TransferKind kind = PadChannel.kindOf(linkTag);
             if (kind != null) {
-                PortChannel link = face.link(PortChannel.indexOf(linkTag), kind);
+                PadChannel link = face.link(PadChannel.indexOf(linkTag), kind);
                 link.load(linkTag);
                 // Off the clipboard, every number is anyone's: clamped as the arrows would.
                 link.sanitize();
@@ -259,7 +259,7 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /** Every filter slot ends up holding what the snapshot says: written onto the filter there, or onto a blank one from the player. */
-    private int applyFilters(PortFace face, @Nullable Player source, HolderLookup.Provider registries) {
+    private int applyFilters(PadFace face, @Nullable Player source, HolderLookup.Provider registries) {
         Map<Integer, FilterContents> wanted = new HashMap<>();
         for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
             CompoundTag filterTag = (CompoundTag) entry;
@@ -290,7 +290,7 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /** Every upgrade slot ends up holding what the snapshot says, from and back to the player's inventory. */
-    private int applyUpgrades(PortFace face, @Nullable Player source, HolderLookup.Provider registries) {
+    private int applyUpgrades(PadFace face, @Nullable Player source, HolderLookup.Provider registries) {
         Map<Integer, ItemStack> wanted = new HashMap<>();
         for (Tag entry : tag.getList(KEY_UPGRADES, Tag.TAG_COMPOUND)) {
             CompoundTag upgradeTag = (CompoundTag) entry;
