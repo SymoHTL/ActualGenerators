@@ -736,8 +736,8 @@
   "jei.actualgenerators.linking_tool": "Use on a Logic Pad or an Energy Injector to put it on a network: name a new one or pick one from the list. Held, it shows every pad in view, its network, and the network's centre.",
   "jei.actualgenerators.reacting": "Reacting",
   "jei.actualgenerators.refining": "Refining",
-  "message.actualgenerators.build.inTheWay": "%s blocks in the way; dig them out first",
-  "message.actualgenerators.build.inTheWay.one": "%s block in the way; dig it out first",
+  "message.actualgenerators.build.inTheWay": "%s blocks in the way, marked red; dig them out first",
+  "message.actualgenerators.build.inTheWay.one": "%s block in the way, marked red; dig it out first",
   "message.actualgenerators.build.missing": "Out of %s",
   "message.actualgenerators.build.nothing": "Nothing left to build",
   "message.actualgenerators.build.rebuild": "Rebuilding: %s down, %s up",
@@ -746,6 +746,7 @@
   "message.actualgenerators.build.started": "Building %s blocks",
   "message.actualgenerators.build.started.one": "Building %s block",
   "message.actualgenerators.build.stopped": "Build stopped",
+  "message.actualgenerators.build.tooFar": "Build stopped: you are too far away",
   "message.actualgenerators.wrench.off": "Auto %s off",
   "message.actualgenerators.wrench.on": "Auto %s on"
 }

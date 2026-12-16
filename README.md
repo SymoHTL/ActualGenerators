@@ -132,7 +132,10 @@ tick.
 
 - **It builds itself.** The tab on the controller's window lays the whole structure out of
   your inventory, sixteen blocks a tick from the ground up, skipping anything already right and
-  anything in the way. Every press answers, and a second press stops it. Once it stands the
+  anything in the way. Every press answers, and a second press stops it. A build that loses
+  you (too far, dead, logged out, the claim taken away) stops and says why, and the next press
+  goes on where it was, a resize taking the rest of its old walls down first. A press switches
+  the hologram on, with what is in the way marked red. Once it stands the
   tab reads **Resize**: set the sliders, the window says what would come down and go up (or, in
   red, what foreign blocks are in the way, and refuses until they are cleared), press Rebuild, and
   it takes down only its own blocks, hands them back, and lays the new shape. The buffer keeps

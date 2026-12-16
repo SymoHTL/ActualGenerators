@@ -247,8 +247,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.started", "Building %s blocks");
         add("message.actualgenerators.build.started.one", "Building %s block");
         add("message.actualgenerators.build.stopped", "Build stopped");
-        add("message.actualgenerators.build.inTheWay", "%s blocks in the way; dig them out first");
-        add("message.actualgenerators.build.inTheWay.one", "%s block in the way; dig it out first");
+        add("message.actualgenerators.build.tooFar", "Build stopped: you are too far away");
+        add("message.actualgenerators.build.inTheWay", "%s blocks in the way, marked red; dig them out first");
+        add("message.actualgenerators.build.inTheWay.one", "%s block in the way, marked red; dig it out first");
         add("message.actualgenerators.build.rebuild", "Rebuilding: %s down, %s up");
         add("message.actualgenerators.build.standing", "It stands; the Resize tab takes it to the new size");
         add("gui.actualgenerators.multiblock.resize", "Resize");

@@ -110,9 +110,12 @@ Nothing that is not the structure's own is ever broken. What the buffer held sta
 and stops when you run out, saying what it ran out of. Anything already in the right place is
 left alone, so you can build half of it by hand and press the tab for the rest.
 
-Two things it will not do: it never breaks a block to make room, so dig the footprint out before
-you press it (the tooltip counts what is in the way), and it never places what you are not
-carrying. Stay near the controller while it works.
+Two things it will not do: it never breaks a block to make room, so dig the footprint out
+(pressing the tab switches the hologram on, what is in the way is red on it, and the tooltip
+counts it), and it never places what you are not carrying. Stay near the controller while it
+works: walk off, change dimension, die or log out and it stops, and says why. Press the tab
+again and it goes on where it was; a resize that stopped part-way takes the rest of its old
+walls down first, for whoever presses.
 
 It also asks permission for every block, exactly as if you had placed it by hand: spawn
 protection, the world border and claim mods (FTB Chunks and the rest) all get their say, and

@@ -31,7 +31,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - Machines that make things draw on five energy tiers, 20 to 200,000 FE a tick an operation:
   the crusher on the first, the Electric Blast Furnace and both plants on the third.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
-  hologram before the first block, and take hatches graded from plain to ultimate.
+  hologram before the first block, and take hatches graded from plain to ultimate. A build or
+  a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
+  why, and the next press of the tab finishes it.
 
 ### Logistics
 
