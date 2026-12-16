@@ -279,7 +279,7 @@ public record PadSnapshot(CompoundTag tag) {
                 LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
                 // A source that may not use it was turned away at the top.
                 if (manager.exists(id) && !id.equals(face.networkId())) {
-                    manager.join(face, id);
+                    manager.join(face, id, source);
                 }
             });
         }

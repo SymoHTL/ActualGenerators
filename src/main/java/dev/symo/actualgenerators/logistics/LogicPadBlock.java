@@ -132,29 +132,85 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
     // ------------------------------------------------------------------ placement
 
     /**
-     * Placed against the face that was clicked, pointing back into it — and merged into a pad
-     * block that is already there rather than refusing to go.
+     * Placed against the face that was clicked, pointing back into it, and merged into a pad
+     * block that is already at that spot rather than refusing to go. Aimed at the edge of a plate
+     * it goes on beside that plate, on the block behind its own spot: see {@link #facingAt}.
      */
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction face = context.getClickedFace().getOpposite();
-        BlockState existing = context.getLevel().getBlockState(context.getClickedPos());
-        BlockState base = existing.is(this) ? existing : defaultBlockState()
-                .setValue(WATERLOGGED, context.getLevel().getFluidState(context.getClickedPos())
-                        .getType() == Fluids.WATER);
-        if (nothingToStandOn(context.getLevel().getBlockState(context.getClickedPos().relative(face)))) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Direction face = facingAt(level, pos, context.getClickedFace());
+        BlockState existing = level.getBlockState(pos);
+        if (face == null || (existing.is(this) && hasFace(existing, face))) {
             return null;
         }
+        BlockState base = existing.is(this) ? existing : defaultBlockState()
+                .setValue(WATERLOGGED, level.getFluidState(pos).getType() == Fluids.WATER);
         return base.setValue(FACE_PROPERTIES.get(face), true);
     }
 
-    /** A pad item aimed at a pad block that has no pad on that face adds one instead of bouncing. */
-    @Override
-    protected boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
-        Direction face = context.getClickedFace().getOpposite();
-        return context.getItemInHand().is(asItem()) && !hasFace(state, face);
+    /**
+     * Which way a pad laid at a spot through a face looks, or null when it has nothing to go on.
+     * It looks back into the block that was aimed at. When that block is a pad block, a pad is
+     * nothing to stand on: aimed at a plate's edge the new pad lies as that plate lies, on the
+     * block behind its own spot, which is how a row of pads is laid along a wall of machines by
+     * hand and by a builder's stick alike (the stick asks with the face it looks at, the edge of
+     * the pad beside the spot). Aimed at a plate's front there is no such block, and nothing goes.
+     */
+    private @Nullable Direction facingAt(BlockGetter level, BlockPos pos, Direction clickedFace) {
+        Direction back = clickedFace.getOpposite();
+        BlockState aimedAt = level.getBlockState(pos.relative(back));
+        if (!(aimedAt.getBlock() instanceof LogicPadBlock)) {
+            return nothingToStandOn(aimedAt) ? null : back;
+        }
+        BlockState here = level.getBlockState(pos);
+        for (Direction direction : Direction.values()) {
+            if (direction.getAxis() != clickedFace.getAxis() && hasFace(aimedAt, direction)
+                    && !(here.is(this) && hasFace(here, direction))
+                    && canStandOn(level.getBlockState(pos.relative(direction)))) {
+                return direction;
+            }
+        }
+        return null;
     }
 
+    /**
+     * A pad item aimed at a spot a pad block already takes up adds a pad to it, where
+     * {@link #facingAt} finds a face for one. Never for the pad block that was clicked itself: a
+     * click on a plate is aimed at the spot beside it, and a pad put on the far side of the
+     * clicked block went onto a block the player was not looking at.
+     */
+    @Override
+    protected boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
+        if (!context.getItemInHand().is(asItem()) || context.replacingClickedOnBlock()) {
+            return false;
+        }
+        Direction face = facingAt(context.getLevel(), context.getClickedPos(), context.getClickedFace());
+        return face != null && !hasFace(state, face);
+    }
+
+    /**
+     * A plate that arrives is a pad, whoever set the state and however: a builder's gadget and a
+     * command lay the state and never call {@link #setPlacedBy}, and a plate with no pad behind
+     * it was a dead thing that opened no window and dropped nothing. The pad itself is made here;
+     * whose it is, is {@link #setPlacedBy}'s to say when somebody placed it.
+     */
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock
+                && !padBlock.matchState(state).isEmpty()) {
+            padBlock.hearRedstone(level);
+        }
+    }
+
+    /**
+     * Says whose the new pad is and sets it up from a Config Card in the placer's other hand
+     * (Symo's pick 6). A hand calls this before {@link #onPlace} and finds no pad yet; a builder's
+     * stick calls it after, and finds the pad {@link #onPlace} made in this same tick with nobody's
+     * name on it. A pad that was on the block before is not this placer's and takes no card.
+     */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
                             ItemStack stack) {
@@ -163,18 +219,24 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
             return;
         }
         UUID placedBy = placer instanceof Player player ? player.getUUID() : null;
-        List<PadFace> added = new ArrayList<>(1);
+        long now = level.getGameTime();
+        List<PadFace> placed = new ArrayList<>(1);
         for (Direction direction : Direction.values()) {
-            if (hasFace(state, direction) && !padBlock.hasFace(direction)) {
-                PadFace face = padBlock.addFace(direction);
-                face.setPlacer(placedBy);
-                added.add(face);
+            if (!hasFace(state, direction)) {
+                continue;
             }
+            PadFace face = padBlock.face(direction);
+            if (face == null) {
+                face = padBlock.addFace(direction);
+            } else if (face.placer() != null || !face.arrivedAt(now)) {
+                continue;
+            }
+            face.setPlacer(placedBy);
+            placed.add(face);
         }
         padBlock.hearRedstone(level);
-        // A Config Card in the other hand sets the new pad up as it goes on (Symo's pick 6).
         if (placer instanceof ServerPlayer player) {
-            for (PadFace face : added) {
+            for (PadFace face : placed) {
                 ConfigCardItem.applyOnPlacing(player, face);
             }
         }
@@ -186,6 +248,11 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
      */
     public static boolean nothingToStandOn(BlockState host) {
         return host.isAir() || host.canBeReplaced();
+    }
+
+    /** What a pad can be put on: a block that is there to stay and is no pad block itself. */
+    public static boolean canStandOn(BlockState host) {
+        return !nothingToStandOn(host) && !(host.getBlock() instanceof LogicPadBlock);
     }
 
     /**
@@ -269,9 +336,24 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
 
+    /**
+     * A pad block stands where every plate it shows has a block behind it to be on. Asked by
+     * whatever lays a state without a click (a builder's stick and gadget ask before they take
+     * the pads for it), and by a hand's merge of the whole block.
+     */
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        return anyFace(state);
+        boolean any = false;
+        for (Direction direction : Direction.values()) {
+            if (!hasFace(state, direction)) {
+                continue;
+            }
+            if (!canStandOn(level.getBlockState(pos.relative(direction)))) {
+                return false;
+            }
+            any = true;
+        }
+        return any;
     }
 
     // ------------------------------------------------------------------ interaction

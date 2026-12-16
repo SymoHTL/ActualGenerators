@@ -148,6 +148,13 @@ public class PadFace {
      */
     @NotSaved("read from the world again on the block tick a load asks for")
     private boolean powered;
+    /**
+     * The game tick in which this pad was made for a plate that arrived with nobody's hand on it
+     * ({@link LogicPadBlockEntity#matchState}), or -1. {@link LogicPadBlock#setPlacedBy} asks it:
+     * a pad made in the tick it is called in is the one its placer just laid.
+     */
+    @NotSaved("only the tick a pad arrives in is asked about, by the setPlacedBy of that tick")
+    private long arrivedAt = -1;
 
     private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADE_SLOTS) {
         @Override
@@ -815,6 +822,14 @@ public class PadFace {
     public void setPlacer(@Nullable UUID placer) {
         this.placer = placer;
         changed();
+    }
+
+    void arrived(long gameTime) {
+        arrivedAt = gameTime;
+    }
+
+    boolean arrivedAt(long gameTime) {
+        return arrivedAt == gameTime;
     }
 
     public String label() {

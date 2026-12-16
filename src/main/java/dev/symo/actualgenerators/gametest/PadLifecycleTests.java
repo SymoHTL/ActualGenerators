@@ -20,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -96,7 +97,7 @@ public final class PadLifecycleTests {
         BlockPos injectorAt = new BlockPos(2, 2, 4);
         helper.setBlock(injectorAt, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(injectorAt) instanceof EnergyInjectorBlockEntity injector)) {
-            throw new IllegalStateException("no injector at " + injectorAt);
+            throw new GameTestAssertException("no injector at " + injectorAt);
         }
         manager.joinInjector(injector, network);
         injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(3), false);
@@ -258,7 +259,7 @@ public final class PadLifecycleTests {
         BlockPos injectorAt = new BlockPos(2, 2, 4);
         helper.setBlock(injectorAt, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(injectorAt) instanceof EnergyInjectorBlockEntity injector)) {
-            throw new IllegalStateException("no injector at " + injectorAt);
+            throw new GameTestAssertException("no injector at " + injectorAt);
         }
         manager.joinInjector(injector, network);
         injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_RANGE, ModItems.LINK_RANGE_UPGRADE.toStack(4), false);
@@ -502,7 +503,7 @@ public final class PadLifecycleTests {
                 .thenExecute(() -> {
                     standsAsItWas(helper, "its barrel became a chest");
                     if (!(helper.getBlockEntity(SOURCE) instanceof Container chest)) {
-                        throw new IllegalStateException("no chest at " + SOURCE);
+                        throw new GameTestAssertException("no chest at " + SOURCE);
                     }
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
@@ -626,7 +627,7 @@ public final class PadLifecycleTests {
         if (helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             return padBlock;
         }
-        throw new IllegalStateException("no logic pad at " + pos);
+        throw new GameTestAssertException("no logic pad at " + pos);
     }
 
     /** Pads, filters and tier upgrades lying in and under this test's platform, as one line. */
@@ -652,6 +653,6 @@ public final class PadLifecycleTests {
                 return record;
             }
         }
-        throw new IllegalStateException("network " + network + " is not in the save");
+        throw new GameTestAssertException("network " + network + " is not in the save");
     }
 }

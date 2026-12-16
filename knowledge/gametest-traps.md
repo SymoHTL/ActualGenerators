@@ -99,6 +99,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     neighbour crouching, the way a player puts a block into a gap in a wall.
   HAZARD: no gate; each showed as a red run with nothing broken, which is why a new test runs
   once before its mutation run.
+- **A step of a sequence catches `GameTestAssertException` and nothing else.** The test method's
+  own body is wrapped in a catch for any exception, so a rig helper that throws there fails its
+  test. Inside `thenExecute` or `thenWaitUntil` the same throw is not caught: it ends the server
+  ("Encountered an unexpected exception", "Game test server crashed"), the run has no "required
+  tests" line and every test after it is lost. On 2026-12-16 a mutation run under `-Pcompat` died
+  that way: with `matchState` switched off, `LogicPadTests.face()` said "no pad on the north
+  face" with an `IllegalStateException` from inside a step of
+  `aPadsDataPutIntoAStandingPadPutsItOnItsNetwork`, seven minutes in. The 65 throws of the rigs
+  and walkers in `gametest/` are `GameTestAssertException`s since; gate
+  `checkRigsFailTheirOwnTest` in `./gradlew build` (seen red with one helper put back). What it
+  does not see: a `NullPointerException` or a failed cast a step runs into by itself, and
+  `helper.assertValueEqual(actual, ...)`, which calls `actual.equals` and throws on a null: for a
+  value that can be null (a pad's placer), write `expected.equals(actual)` in an `assertTrue`.
 - **The dev server config is the code's, and some of its operations are long.** An Enchantment
   Combustor takes 1,000 ticks a Sharpness V book bare (112 fully fitted), so three burns one
   after another in one test ran past a 1,200-tick timeout and were red at "the fitted burn

@@ -453,7 +453,7 @@ public final class OwnPassTests {
             return switch (store) {
                 case ForeignInventories.DeepSlots slots -> slots.total();
                 case ForeignInventories.Tanks tanks -> tanks.total();
-                default -> throw new IllegalStateException("no store " + store);
+                default -> throw new GameTestAssertException("no store " + store);
             };
         }
 

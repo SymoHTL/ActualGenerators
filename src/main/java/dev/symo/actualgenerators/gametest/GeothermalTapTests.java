@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -476,13 +477,13 @@ public final class GeothermalTapTests {
         if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             return hatch;
         }
-        throw new IllegalStateException("no hatch at " + pos);
+        throw new GameTestAssertException("no hatch at " + pos);
     }
 
     private static GeothermalTapBlockEntity tap(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof GeothermalTapBlockEntity tap) {
             return tap;
         }
-        throw new IllegalStateException("no geothermal tap at " + pos);
+        throw new GameTestAssertException("no geothermal tap at " + pos);
     }
 }

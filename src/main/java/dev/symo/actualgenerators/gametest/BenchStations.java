@@ -315,7 +315,7 @@ public final class BenchStations {
 
         public final void build(ServerLevel level, BlockPos origin) {
             if (helper != null) {
-                throw new IllegalStateException(name + " already stands");
+                throw new GameTestAssertException(name + " already stands");
             }
             this.origin = origin.immutable();
             claimed = claim();
@@ -449,7 +449,7 @@ public final class BenchStations {
 
         final GameTestHelper helper() {
             if (helper == null) {
-                throw new IllegalStateException(name + " does not stand");
+                throw new GameTestAssertException(name + " does not stand");
             }
             return helper;
         }

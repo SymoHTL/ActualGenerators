@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.common.NeoForge;
@@ -227,6 +228,6 @@ public final class PhotovoreTests {
         if (helper.getBlockEntity(PHOTOVORE) instanceof PhotovoreBlockEntity photovore) {
             return photovore;
         }
-        throw new IllegalStateException("no photovore at " + PHOTOVORE);
+        throw new GameTestAssertException("no photovore at " + PHOTOVORE);
     }
 }

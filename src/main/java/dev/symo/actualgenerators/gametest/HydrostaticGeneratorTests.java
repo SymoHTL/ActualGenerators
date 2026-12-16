@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -268,6 +269,6 @@ public final class HydrostaticGeneratorTests {
         if (helper.getBlockEntity(GENERATOR) instanceof HydrostaticGeneratorBlockEntity generator) {
             return generator;
         }
-        throw new IllegalStateException("no hydrostatic generator at " + GENERATOR);
+        throw new GameTestAssertException("no hydrostatic generator at " + GENERATOR);
     }
 }

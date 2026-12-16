@@ -179,6 +179,9 @@ networks, blocking per machine, two parts packed slot by slot, the spread's turn
 pad and a network come back from a save as they were; a pad whose chunk went and came back
 sends again; running water never takes a pad; a host swapped for a block with nothing behind
 it drops the pad, one that still holds things keeps it),
+`PadPlacementTests` (a pad that arrives as a bare state, set first and claimed after, as data
+loaded into a standing block or copied into a second one, and one cut out of the world: a pad
+on the right block, the right network and its centre; a pad stands on no pad),
 `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox` and
 `everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every size of the array, not only
 the ones a test builds), the `push` / `pull` reading of every per-tick row of
@@ -271,7 +274,8 @@ written as a string) and
 built and tested on), `checkTheDocsNameTheNeoForgeItIsBuiltOn` (the README and the newest
 CHANGELOG section name that NeoForge and no other), `checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
 `%,d` outside `Numbers`), `checkNoFirstLineOfASplit` (no `.split(...).get(0)`: the
-first line goes through `Chrome.firstLine`), `checkCyclesGoBothWays` (an enum with `next()`
+first line goes through `Chrome.firstLine`), `checkRigsFailTheirOwnTest` (no class of
+`gametest/` makes an exception a gametest sequence does not catch), `checkCyclesGoBothWays` (an enum with `next()`
 has `previous()`, a `cycle...` method outside `client/` takes `boolean back`, no statement of a
 menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
 `.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand) and
@@ -305,8 +309,9 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 - *Tooltips are one line of fact and one line of hint, upgrade tooltips numbers only*: none; a
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
-- *The pads work against the pack's real mods*: `CompatTests` and `FtbChunksClaimTests` (the
-  claims under FTB Chunks itself) run only with `-Pcompat`, by hand, before a release and after
+- *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
+  claims under FTB Chunks itself) and `BuildersToolTests` (a wall of pads laid by the pack's
+  Construction Stick and Building Gadget) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
@@ -536,7 +541,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   whose `useWithoutItem` opens a window returns `CONSUME`, so an item that acts on a block hooks
   `onItemUseFirst`), build the rig the way a player builds it, and share ONE server (find your
   own network by id, never assert a global count (a chunk's heat pocket is one: the next test's
-  tap can stand over it), never SET a config value). Traps and rigs:
+  tap can stand over it), never SET a config value). **A rig or a walker of `gametest/` throws
+  a `GameTestAssertException` and nothing else**: a sequence step catches only that, and any
+  other exception inside one ends the whole server with every later result lost (a rig helper's
+  `IllegalStateException` took a `-Pcompat` run down, 2026-12-16) — gate
+  `checkRigsFailTheirOwnTest` in `./gradlew build`. Traps and rigs:
   `knowledge/gametest-traps.md`.
 - **Every machine has a balance row** — gate `MachineFrameworkTests.everyMachineHasABalanceRow`
   over the `[balance]` rows `EnergyBalanceTests` logs (`grep -o "\[balance\].*" gametest.log |
@@ -669,6 +678,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad`,
   `aCauldronThatEmptiesAndOneThatFillsKeepTheirPads`, `aHatchSwappedForAnotherHatchKeepsItsPad`,
   `aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother` (all `PadLifecycleTests`).
+- **A pad is a pad however it arrives**: by a hand, a builder's stick, a gadget that sets the
+  bare state, or its data loaded into a block. A plate set into the world holds a pad for
+  every plate it shows (`LogicPadBlock.onPlace`, `LogicPadBlockEntity.matchState`). A pad
+  stands on a machine and never on a pad (`canStandOn`): aimed at a plate's edge it goes
+  beside it, on the block behind its OWN spot (`facingAt`), and a click on a plate never adds
+  one on that block's far side. `canSurvive` is strict (a plate, and something to stand on
+  behind each): a gadget asks it before it takes a pad out of the inventory. A pad nobody
+  placed is the first player's who links it (`LinkNetworkManager.join(face, id, by)`). Data
+  loaded into a standing pad puts it on its network and takes the pad that stood there off its
+  own (`loadedWhereItStands`, `replaced`); a pad cut out of the world leaves the network's
+  centre on the next pass (`loadedPads`). The rigs set a pad down with `setBlock` and
+  `addFace`, the step a tool leaves out, so 462 green tests said nothing about it (Symo,
+  2026-12-16: "does placing the pads work with like a building gadget/builders stick? like on
+  a big wall of machines or smth?") — gate `PadPlacementTests` and, among Construction Sticks
+  and Building Gadgets 2 themselves (`-Pcompat` only), `BuildersToolTests`.
+  `knowledge/pads-and-builders-tools.md`.
 - **Multiplayer-safe always**: logic server-side, sync via payloads/`ContainerData`; no client-only state in game logic.
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
   - Event-driven over polling: no per-tick area/world scans; cache lookups, invalidate on neighbor-change events.

@@ -605,14 +605,14 @@ public final class AnnihilationFurnaceTests {
         if (helper.getBlockEntity(pos) instanceof AnnihilationFurnaceBlockEntity furnace) {
             return furnace;
         }
-        throw new IllegalStateException("no annihilation furnace at " + pos);
+        throw new GameTestAssertException("no annihilation furnace at " + pos);
     }
 
     private static HatchBlockEntity hatch(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             return hatch;
         }
-        throw new IllegalStateException("no hatch at " + pos);
+        throw new GameTestAssertException("no hatch at " + pos);
     }
 
     private static IItemHandler items(GameTestHelper helper, BlockPos pos, Direction side) {

@@ -77,7 +77,7 @@ public final class TeslaArrayTests {
         if (helper.getBlockEntity(pos) instanceof TeslaArrayBlockEntity array) {
             return array;
         }
-        throw new IllegalStateException("no tesla array at " + pos);
+        throw new GameTestAssertException("no tesla array at " + pos);
     }
 
     /**

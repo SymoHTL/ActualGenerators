@@ -10,6 +10,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
@@ -234,6 +235,6 @@ public final class EnchantmentCombustorTests {
         if (helper.getBlockEntity(COMBUSTOR) instanceof EnchantmentCombustorBlockEntity combustor) {
             return combustor;
         }
-        throw new IllegalStateException("no enchantment combustor at " + COMBUSTOR);
+        throw new GameTestAssertException("no enchantment combustor at " + COMBUSTOR);
     }
 }

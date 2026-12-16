@@ -24,6 +24,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -667,7 +668,7 @@ public final class PadWindowTests {
                 return slot.index;
             }
         }
-        throw new IllegalStateException("the pad window has no upgrade slot");
+        throw new GameTestAssertException("the pad window has no upgrade slot");
     }
 
     /**
@@ -726,7 +727,7 @@ public final class PadWindowTests {
     private static EnergyInjectorBlockEntity injectorOn(GameTestHelper helper, BlockPos pos, UUID network) {
         helper.setBlock(pos, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
-            throw new IllegalStateException("no energy injector at " + pos);
+            throw new GameTestAssertException("no energy injector at " + pos);
         }
         manager(helper).joinInjector(injector, network);
         return injector;
@@ -866,7 +867,7 @@ public final class PadWindowTests {
 
     private static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
-            throw new IllegalStateException("no logic pad at " + pos);
+            throw new GameTestAssertException("no logic pad at " + pos);
         }
         LogicPadMenu menu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.NORTH);
         player.containerMenu = menu;

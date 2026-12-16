@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -352,7 +353,7 @@ public final class ResonanceCrusherTests {
         if (helper.getBlockEntity(pos) instanceof ResonanceCrusherBlockEntity crusher) {
             return crusher;
         }
-        throw new IllegalStateException("no resonance crusher at " + pos);
+        throw new GameTestAssertException("no resonance crusher at " + pos);
     }
 
     /** Stands in for a grid: the crusher spends power every tick and something has to supply it. */

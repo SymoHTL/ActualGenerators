@@ -34,7 +34,11 @@ frozen yet i havent played in my world so you can change as you please").
 - [x] "we have to be able to make the delay only 1t, some setups require 1 tick stuff". Done
   2026-12-16: Delay goes down to one tick from iron up, for every kind; a send there carries
   the tier's rate for that wait (`aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`).
-- [ ] "we need a new texture for corium matching its engame vibe" (a sheet, his pick).
+- [x] "we need a new texture for corium matching its engame vibe" (a sheet, his pick). Done
+  2026-12-16: his pick "void heat", read as look D "void heart" of
+  `art/mockups/candidates/corium.png` (a void skin over a heat core; the sheet has no look of
+  exactly that name, A is "void melt" and B "white heat"). Eight frames, one slow breath.
+  Not seen in game.
 
 **2) The pads**
 
@@ -388,6 +392,25 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- Corium's new look (2026-12-16): a bucket of Corium poured on the floor and in the Annihilation
+  Furnace: bright cells with a dark violet skin between them, breathing slowly; the flowing
+  sides and the bucket's window show the same melt; the tank in a hatch window too.
+- Pads with a builder's tool (2026-12-16, both tools run on the compat server only, by a test
+  player):
+  - A wall of barrels, pads in the OFF hand, an iron Construction Stick: crouch and use the
+    stick on the front of one barrel. A pad goes on every barrel in reach (iron: 27), each
+    yours (the Linking Tool links them without "not yours").
+  - The stick crouch-used on the TOP EDGE of one of those pads: the next course gets its pads.
+    With a Config Card that holds a pad in the off hand instead, the new pads come set up like
+    the card's (network, label, channels).
+  - By hand: a pad aimed at the EDGE of a pad goes beside it, on the machine behind its own
+    spot. Aimed at a pad's FRONT: nothing happens, and no pad appears on the machine's far side.
+  - A Building Gadget: crouch-use it on a pad (it copies the pad), mode Surface, then use it on
+    a bare machine of a wall from a few blocks off. A pad goes in front of every machine in
+    range, one pad out of the inventory each. They are nobody's until someone links one: the
+    first player who links it owns it.
+  - NOT RUN with the real tool: the Cut and Paste gadget on a wall with pads (a pad moved with
+    its data stays on its network).
 - Building and resizing when something interrupts it (2026-12-16, run on the server only):
   - A controller with the hologram OFF and a dirt block where a wall goes: press Build. The
     hologram comes on, the dirt is red, the bar reads "1 block in the way, marked red; dig it

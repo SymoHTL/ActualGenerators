@@ -378,8 +378,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       Pads and injectors remember who placed them (`PadFace.placer`, `setPlacedBy`), and one
       placed by someone the network no longer admits comes off it: loaded ones at once (`evict`
       after remove, transfer, claim, going private), the rest when their chunk loads
-      (`refresh`); a pad nobody placed stays. An invite by name finds an online player or one
-      the profile cache knows. The picker's list is a snapshot; an owner action sends a fresh one
+      (`refresh`); a pad nobody placed stays, and is the first player's who links it (a gadget
+      sets a bare state and never says who; `join(face, id, by)`, `pads-and-builders-tools.md`).
+      An invite by name finds an online player or one the profile cache knows. The picker's list
+      is a snapshot; an owner action sends a fresh one
       down (`PickerSnapshotPayload`, `NetworkPickerMenu.update/version`), NEVER reopens the
       window: a reopen closes the old one first and the client grabs the mouse in between, so
       the cursor jumped to the middle of the screen on every click. A network with no owner

@@ -776,42 +776,223 @@ def fluid_hatch(formed=False):
     hatch("fluid_hatch", FLUID_HATCH_ART, VERDIGRIS, formed)
 
 
-# Corium: a crust of cooled rock over a glow that shows through the cracks.
-CORIUM = [(30, 14, 10), (58, 26, 16), (128, 40, 20), (228, 122, 44), (250, 200, 96)]
-CORIUM_ART = [
-    "1100111011100011",
-    "1011122111011101",
-    "0112331121101110",
-    "1123321101110011",
-    "1122111011332111",
-    "0111100112443211",
-    "1101101112332110",
-    "1100111011221011",
-    "0111011101110111",
-    "1122111101011122",
-    "1233211011101233",
-    "1123321110111122",
-    "0112211123211011",
-    "1101101233321101",
-    "1110011122211011",
-    "0110110111101110",
+# What the Geothermal Fissure Tap looks down on: rock with a glow in its cracks. It was Corium's
+# own ramp until Corium got its look of 2026-12-16; the tap's glass and bore keep it.
+MAGMA = [(30, 14, 10), (58, 26, 16), (128, 40, 20), (228, 122, 44), (250, 200, 96)]
+
+# Corium: a melt that turns over, bright where a cell wells up, a void skin where two cells meet
+# and sink: the two accents of the Annihilation Furnace's front in one fluid. Symo's pick of
+# 2026-12-16 ("void heat", look D of art/mockups/candidates/corium.png). The frames are one slow
+# breath, printed by `generate_corium_candidates.py --maps` and pasted here: this script is the
+# one that writes the texture, and a frame touched by hand is held to corium_check().
+CORIUM = [(20, 8, 30), (58, 20, 80), (150, 36, 120), (240, 110, 40), (255, 200, 84), (255, 248, 220)]
+CORIUM_FRAMES = [
+    [
+        "4443313444430333",
+        "4544303444431334",
+        "5544313344330344",
+        "5443210233322344",
+        "4432123112322344",
+        "3322334332121233",
+        "2123444432133203",
+        "1234555432233321",
+        "1234555431333302",
+        "3134454331333203",
+        "3223444331333133",
+        "4313344320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444332223",
+    ],
+    [
+        "4444313444430333",
+        "5554303444431344",
+        "5544313344330345",
+        "5543210233322345",
+        "4432123112322344",
+        "3322344332121234",
+        "2123444432133203",
+        "1234555432233321",
+        "1234555431333302",
+        "3134554431343203",
+        "3223444331333133",
+        "4313344320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
+    [
+        "4444313455430334",
+        "5554303455431344",
+        "5554313444430345",
+        "5544210233322345",
+        "4432123112322344",
+        "4322344332121234",
+        "2123455432133203",
+        "1245555432233321",
+        "1245555431343302",
+        "3134555431343203",
+        "3223454431333134",
+        "4313444320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
+    [
+        "4454313455430344",
+        "5554303455431345",
+        "5554313444430345",
+        "5554210234422345",
+        "5442123112322345",
+        "4322344332121234",
+        "2124555432133203",
+        "1245555432234321",
+        "1245555431344302",
+        "3134555431344203",
+        "4224455431333134",
+        "4313444320332234",
+        "4302343320221334",
+        "3221321123212333",
+        "1222113334331221",
+        "3344223444432223",
+    ],
+    [
+        "4554313455430344",
+        "5554303455431345",
+        "5555413445430345",
+        "5554210234422345",
+        "5542123112322345",
+        "4322344432121234",
+        "2124555542133203",
+        "1245555532234321",
+        "1245555431344302",
+        "3134555431344203",
+        "4224555431343134",
+        "4313444420332235",
+        "4302343320221344",
+        "3221321123212333",
+        "1222113344331221",
+        "3344223445432223",
+    ],
+    [
+        "4454313455430344",
+        "5554303455431345",
+        "5554313444430345",
+        "5554210234422345",
+        "5442123112322345",
+        "4322344332121234",
+        "2124555432133203",
+        "1245555432234321",
+        "1245555431344302",
+        "3134555431344203",
+        "4224455431333134",
+        "4313444320332234",
+        "4302343320221334",
+        "3221321123212333",
+        "1222113334331221",
+        "3344223444432223",
+    ],
+    [
+        "4444313455430334",
+        "5554303455431344",
+        "5554313444430345",
+        "5544210233322345",
+        "4432123112322344",
+        "4322344332121234",
+        "2123455432133203",
+        "1245555432233321",
+        "1245555431343302",
+        "3134555431343203",
+        "3223454431333134",
+        "4313444320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
+    [
+        "4444313444430333",
+        "5554303444431344",
+        "5544313344330345",
+        "5543210233322345",
+        "4432123112322344",
+        "3322344332121234",
+        "2123444432133203",
+        "1234555432233321",
+        "1234555431333302",
+        "3134554431343203",
+        "3223444331333133",
+        "4313344320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
 ]
+CORIUM_ART = CORIUM_FRAMES[2]
+CORIUM_FRAMETIME = 5
+
+
+def corium_check():
+    """Every frame is 16 by 16 on the ramp, uses all of it, and is no harder across the tile's
+    edge than along the hardest line inside it, both ways."""
+    wrong = []
+    for f, art in enumerate(CORIUM_FRAMES):
+        if len(art) != SIZE or any(len(row) != SIZE for row in art):
+            wrong.append(f"corium frame {f}: not {SIZE} by {SIZE}")
+            continue
+        if set("".join(art)) != set("0123456789"[:len(CORIUM)]):
+            wrong.append(f"corium frame {f}: uses the tones {sorted(set(''.join(art)))}, not the whole ramp")
+            continue
+        for down in (False, True):
+            def steps(i, j):
+                return sum(abs(int(art[i][k] if down else art[k][i]) - int(art[j][k] if down else art[k][j])) >= 2
+                           for k in range(SIZE))
+            inside = max(steps(i, i + 1) for i in range(SIZE - 1))
+            if steps(SIZE - 1, 0) > inside:
+                wrong.append(f"corium frame {f}: {steps(SIZE - 1, 0)} hard steps across the "
+                             f"{'top' if down else 'side'} edge, {inside} at most inside")
+    if wrong:
+        raise SystemExit("\n".join(wrong))
+
+
+def corium_strip(name, size, frame):
+    """An animated sprite: the frames one under another, and the .mcmeta that says how fast."""
+    strip = Image.new("RGBA", (size, size * len(CORIUM_FRAMES)), TRANSPARENT)
+    for f, art in enumerate(CORIUM_FRAMES):
+        strip.paste(frame(art).img, (0, f * size))
+    BLOCK_DIR.mkdir(parents=True, exist_ok=True)
+    strip.save(BLOCK_DIR / f"{name}.png")
+    (BLOCK_DIR / f"{name}.png.mcmeta").write_text(
+        '{"animation": {"frametime": %d, "interpolate": true}}\n' % CORIUM_FRAMETIME, encoding="utf-8", newline="\n")
+    print(f"wrote {BLOCK_DIR / name}.png and its .mcmeta")
 
 
 def corium_still():
-    c = Canvas()
-    c.paint(CORIUM_ART, CORIUM)
-    c.save("corium_still", BLOCK_DIR)
+    corium_check()
+
+    def frame(art):
+        c = Canvas()
+        c.paint(art, CORIUM)
+        return c
+
+    corium_strip("corium_still", SIZE, frame)
 
 
 def corium_flow():
-    """The flowing sprite is 32 wide like lava's: the still crust, tiled, the other copies turned so the seam hides."""
-    c = Canvas(32)
-    c.paint(CORIUM_ART, CORIUM, 0, 0)
-    c.paint([row[::-1] for row in CORIUM_ART], CORIUM, 16, 0)
-    c.paint(CORIUM_ART[::-1], CORIUM, 0, 16)
-    c.paint([row[::-1] for row in CORIUM_ART[::-1]], CORIUM, 16, 16)
-    c.save("corium_flow", BLOCK_DIR)
+    """The flowing sprite is 32 wide like lava's: the still melt, tiled, the other copies turned so the seam hides."""
+    def frame(art):
+        c = Canvas(32)
+        c.paint(art, CORIUM, 0, 0)
+        c.paint([row[::-1] for row in art], CORIUM, 16, 0)
+        c.paint(art[::-1], CORIUM, 0, 16)
+        c.paint([row[::-1] for row in art[::-1]], CORIUM, 16, 16)
+        return c
+
+    corium_strip("corium_flow", 32, frame)
 
 
 def geothermal_tap_side():
@@ -839,14 +1020,14 @@ def geothermal_tap_front(formed=False):
     c.dot(9, 6, HEAT[2])
     c.rect(7, 6, 8, 6, CASING[0])
     c.rect(4, 9, 11, 13, CASING[0])
-    c.rect(5, 10, 10, 12, CORIUM[1])
-    c.hline(5, 10, 12, CORIUM[3])
-    c.dot(7, 11, CORIUM[3])
-    c.dot(8, 10, CORIUM[2])
+    c.rect(5, 10, 10, 12, MAGMA[1])
+    c.hline(5, 10, 12, MAGMA[3])
+    c.dot(7, 11, MAGMA[3])
+    c.dot(8, 10, MAGMA[2])
     if formed:
         for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
             c.dot(x, y, HEAT[3])
-        c.hline(5, 10, 12, CORIUM[4])
+        c.hline(5, 10, 12, MAGMA[4])
         c.dot(6, 6, HEAT[3])
         c.dot(9, 6, HEAT[3])
         c.dot(7, 5, HEAT[4])
@@ -872,7 +1053,7 @@ def geothermal_tap_bottom():
     c = machine_casing()
     # The bore mouth: the fissure it sits over, heat coming up through it.
     c.rect(3, 3, 12, 12, CASING[0])
-    c.rect(4, 4, 11, 11, CORIUM[0])
+    c.rect(4, 4, 11, 11, MAGMA[0])
     c.paint([
         "1..1....",
         ".12.1...",
@@ -882,7 +1063,7 @@ def geothermal_tap_bottom():
         "..1.2.1.",
         ".1..1...",
         "1...1..1",
-    ], CORIUM, 4, 4)
+    ], MAGMA, 4, 4)
     c.save("geothermal_tap_bottom", BLOCK_DIR)
 
 

@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -277,6 +278,6 @@ public final class CrystalChargerTests {
         if (helper.getBlockEntity(MACHINE) instanceof CrystalChargerBlockEntity machine) {
             return machine;
         }
-        throw new IllegalStateException("no crystal charger at " + MACHINE);
+        throw new GameTestAssertException("no crystal charger at " + MACHINE);
     }
 }

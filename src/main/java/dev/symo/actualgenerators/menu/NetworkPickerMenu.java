@@ -399,7 +399,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (!manager.canAccess(chosen, player)) {
                 return false;
             }
-            join(manager, level, chosen);
+            join(manager, level, chosen, player);
             LinkingToolItem.remember(player, chosen);
             finish(player);
             return true;
@@ -421,7 +421,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
             UUID made = manager.create(name, level.dimension(), player);
-            join(manager, level, made);
+            join(manager, level, made, player);
             LinkingToolItem.remember(player, made);
         }
         finish(player);
@@ -464,14 +464,14 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         }
     }
 
-    private void join(LinkNetworkManager manager, ServerLevel level, UUID id) {
+    private void join(LinkNetworkManager manager, ServerLevel level, UUID id, Player by) {
         if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
             PadFace pad = padBlock.face(face);
             if (pad != null) {
-                manager.join(pad, id);
+                manager.join(pad, id, by);
             }
         } else if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            manager.joinInjector(injector, id);
+            manager.joinInjector(injector, id, by);
         }
     }
 

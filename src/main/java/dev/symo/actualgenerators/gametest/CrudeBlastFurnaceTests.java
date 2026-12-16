@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -357,14 +358,14 @@ public final class CrudeBlastFurnaceTests {
         if (helper.getBlockEntity(CONTROLLER) instanceof CrudeBlastFurnaceBlockEntity furnace) {
             return furnace;
         }
-        throw new IllegalStateException("no crude blast furnace at " + CONTROLLER);
+        throw new GameTestAssertException("no crude blast furnace at " + CONTROLLER);
     }
 
     private static HatchBlockEntity hatch(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             return hatch;
         }
-        throw new IllegalStateException("no hatch at " + pos);
+        throw new GameTestAssertException("no hatch at " + pos);
     }
 
     /** What a hatch hands out on its outer face: its own slots, through the face's rules. */
@@ -372,7 +373,7 @@ public final class CrudeBlastFurnaceTests {
         Direction outside = hatch.getX() == CORNER.getX() ? Direction.WEST : Direction.EAST;
         IItemHandler door = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(hatch), outside);
         if (door == null) {
-            throw new IllegalStateException("no item handler on the hatch at " + hatch);
+            throw new GameTestAssertException("no item handler on the hatch at " + hatch);
         }
         return door;
     }

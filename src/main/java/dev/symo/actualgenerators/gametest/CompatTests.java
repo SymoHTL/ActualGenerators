@@ -124,7 +124,7 @@ public final class CompatTests {
             "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower",
             "ftbchunks", "fluxnetworks", "dankstorage", "projecte", "laserio", "justdirethings", "entangled",
             "apothic_spawners", "dimstorage", "draconicevolution", "sfm", "integrateddynamics", "integratedtunnels",
-            "oritech", "rftoolsstorage", "xnet");
+            "oritech", "rftoolsstorage", "xnet", "buildinggadgets2", "constructionstick");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -163,6 +163,7 @@ public final class CompatTests {
         if (Boolean.getBoolean(SWITCH)) {
             event.register(CompatTests.class);
             event.register(FtbChunksClaimTests.class);
+            event.register(BuildersToolTests.class);
         }
     }
 

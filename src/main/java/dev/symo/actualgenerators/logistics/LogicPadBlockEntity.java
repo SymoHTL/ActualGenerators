@@ -100,6 +100,29 @@ public class LogicPadBlockEntity extends BlockEntity {
     }
 
     /**
+     * A pad for every plate the state shows and this block has none for: the state is what a
+     * player sees, and a plate without a pad was a plate a builder's gadget or a command had set.
+     * Never takes a pad off (a plate that goes is {@link LogicPadBlock#onRemove}'s). Says which
+     * pads it made, each marked with the tick it arrived in.
+     */
+    public List<PadFace> matchState(BlockState state) {
+        if (!(state.getBlock() instanceof LogicPadBlock)) {
+            return List.of();
+        }
+        List<PadFace> made = new ArrayList<>(0);
+        for (Direction direction : Direction.values()) {
+            if (LogicPadBlock.hasFace(state, direction) && !faces.containsKey(direction)) {
+                PadFace face = addFace(direction);
+                if (level != null) {
+                    face.arrived(level.getGameTime());
+                }
+                made.add(face);
+            }
+        }
+        return made;
+    }
+
+    /**
      * Takes a pad off: it leaves its network, so the record does not go stale, and what it held
      * (its filters, its upgrades) is put on the floor, because the pad they were in is gone and
      * nothing else will ever hand them back. Says whether there was a pad, so whoever drops the
@@ -154,7 +177,9 @@ public class LogicPadBlockEntity extends BlockEntity {
         }
         if (level.isClientSide) {
             CLIENT_PADS.add(this);
-        } else if (level instanceof ServerLevel serverLevel) {
+        } else if (level instanceof ServerLevel serverLevel && !isRemoved()) {
+            // A plate that came with no pad (a structure, a state set while the chunk was away).
+            matchState(getBlockState());
             // The network may have been renamed or recentred while this chunk was away.
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::refresh);
@@ -333,6 +358,12 @@ public class LogicPadBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        // A chunk loads into a block entity that is in no world yet, and onLoad follows. Data put
+        // into one that already stands (a gadget's paste, a command) is followed by nothing.
+        ServerLevel standsIn = level instanceof ServerLevel serverLevel && !isRemoved()
+                && serverLevel.isLoaded(worldPosition) && serverLevel.getBlockEntity(worldPosition) == this
+                ? serverLevel : null;
+        List<PadFace> before = standsIn == null ? List.of() : new ArrayList<>(faces.values());
         faces.clear();
         for (Tag entry : tag.getList(KEY_FACES, Tag.TAG_COMPOUND)) {
             CompoundTag faceTag = (CompoundTag) entry;
@@ -341,6 +372,47 @@ public class LogicPadBlockEntity extends BlockEntity {
             face.load(faceTag, registries);
             faces.put(direction, face);
         }
+        if (standsIn != null) {
+            loadedWhereItStands(standsIn, before);
+        }
+    }
+
+    /**
+     * What {@link #onLoad} does for a chunk's pads, for pads whose data was put into a block that
+     * already stood: the pads that were here are off their networks unless the ones in their
+     * place are on the same, the new ones are on theirs (a pad moved with what it held stays on
+     * its network), and block and data are made to agree. A pad the data brings for a plate the
+     * block does not show comes off as a pad does, onto the floor with what it held. What the
+     * pads here held before is not dropped: the data that took their place is whatever put it
+     * there's to answer for, and a merge that changed nothing would drop it twice.
+     */
+    private void loadedWhereItStands(ServerLevel serverLevel, List<PadFace> before) {
+        LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+        for (PadFace old : before) {
+            manager.standsNoLongerOn(serverLevel, old);
+            manager.replaced(old, faces.get(old.direction()));
+        }
+        BlockState state = getBlockState();
+        for (Direction direction : Direction.values()) {
+            PadFace face = faces.get(direction);
+            if (face == null) {
+                continue;
+            }
+            if (!LogicPadBlock.hasFace(state, direction)) {
+                if (removeFace(direction)) {
+                    Block.popResource(serverLevel, worldPosition, new ItemStack(state.getBlock()));
+                }
+                continue;
+            }
+            face.lookAtHost();
+            manager.refresh(face);
+            manager.standsOn(serverLevel, face);
+        }
+        matchState(state);
+        invalidateCapabilities();
+        setChanged();
+        syncToClients();
+        serverLevel.scheduleTick(worldPosition, state.getBlock(), 1);
     }
 
     @Override

@@ -380,6 +380,41 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// A step of a gametest sequence (thenExecute, thenWaitUntil) catches GameTestAssertException and
+// nothing else: any other exception thrown inside one ends the whole server ("Game test server
+// crashed"), with no "required tests" line and every later result lost. A rig helper that said
+// "no pad on the north face" with an IllegalStateException took a -Pcompat run down that way
+// (2026-12-16, knowledge/gametest-traps.md). What a rig or a walker of gametest/ has to say, it
+// says with a GameTestAssertException, so the one test fails and names it.
+def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
+    def sources = fileTree('src/main/java') { include '**/gametest/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def pattern = ~/new\s+(?:java\.lang\.)?(?:IllegalStateException|IllegalArgumentException|RuntimeException|AssertionError|UnsupportedOperationException|NoSuchElementException)\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            code.eachLine { line ->
+                if (line =~ pattern) {
+                    offenders << "${root.relativize(file.toPath())}: ${line.trim()}"
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkRigsFailTheirOwnTest: no source found under gametest/; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkRigsFailTheirOwnTest: thrown inside a sequence step this ends the whole "
+                    + "gametest server; throw a GameTestAssertException:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkRigsFailTheirOwnTest: ${files} sources of gametest/, every throw of a rig fails its own test")
+    }
+}
+tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
+
 // A button that cycles goes one on with a left click and one back with a right (Symo,
 // 2026-12-15: "every button thats a cycle button needs to have different cycle directions for
 // left/right click"). What the source shows: an enum that says what comes next() says what came

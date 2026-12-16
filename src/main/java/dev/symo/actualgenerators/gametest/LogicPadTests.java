@@ -1240,7 +1240,7 @@ public final class LogicPadTests {
     static EnergyInjectorBlockEntity injectorAt(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
-            throw new IllegalStateException("no energy injector at " + pos);
+            throw new GameTestAssertException("no energy injector at " + pos);
         }
         injector.energyStorage().setEnergy(injector.energyStorage().capacity());
         return injector;
@@ -3331,7 +3331,7 @@ public final class LogicPadTests {
         if (player.containerMenu instanceof NetworkPickerMenu picker) {
             return picker;
         }
-        throw new IllegalStateException("the click did not open the network picker, but "
+        throw new GameTestAssertException("the click did not open the network picker, but "
                 + player.containerMenu.getClass().getSimpleName());
     }
 
@@ -3340,7 +3340,7 @@ public final class LogicPadTests {
         if (player.containerMenu instanceof LogicPadMenu menu) {
             return menu;
         }
-        throw new IllegalStateException("the click did not open the pad's window, but "
+        throw new GameTestAssertException("the click did not open the pad's window, but "
                 + player.containerMenu.getClass().getSimpleName());
     }
 
@@ -3354,7 +3354,7 @@ public final class LogicPadTests {
                 return;
             }
         }
-        throw new IllegalStateException("the picker does not offer a network called " + name);
+        throw new GameTestAssertException("the picker does not offer a network called " + name);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -3376,7 +3376,7 @@ public final class LogicPadTests {
         if (helper.getBlockEntity(pos) instanceof Container container) {
             return container;
         }
-        throw new IllegalStateException("no barrel at " + pos);
+        throw new GameTestAssertException("no barrel at " + pos);
     }
 
     /** Puts a pad on one face of a pad block, making the block if it is not there yet. */
@@ -3393,7 +3393,7 @@ public final class LogicPadTests {
         if (helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             return padBlock;
         }
-        throw new IllegalStateException("no logic pad at " + pos);
+        throw new GameTestAssertException("no logic pad at " + pos);
     }
 
     /** The pad on the north face, which is the one every rig here uses. */
@@ -3405,7 +3405,7 @@ public final class LogicPadTests {
     static PadFace face(GameTestHelper helper, BlockPos pos, Direction facing) {
         PadFace face = padBlock(helper, pos).face(facing);
         if (face == null) {
-            throw new IllegalStateException("no pad on the " + facing.getName() + " face at " + pos);
+            throw new GameTestAssertException("no pad on the " + facing.getName() + " face at " + pos);
         }
         return face;
     }
@@ -3423,7 +3423,7 @@ public final class LogicPadTests {
         if (helper.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine;
         }
-        throw new IllegalStateException("no machine at " + pos);
+        throw new GameTestAssertException("no machine at " + pos);
     }
 
     /**
@@ -3457,7 +3457,7 @@ public final class LogicPadTests {
         if (helper.getBlockEntity(INJECTOR) instanceof EnergyInjectorBlockEntity injector) {
             return injector;
         }
-        throw new IllegalStateException("no energy injector at " + INJECTOR);
+        throw new GameTestAssertException("no energy injector at " + INJECTOR);
     }
 
     static void openEnergy(MachineBlockEntity machine) {
@@ -3469,7 +3469,7 @@ public final class LogicPadTests {
 
     static int count(GameTestHelper helper, BlockPos pos, Item item) {
         if (!(helper.getBlockEntity(pos) instanceof Container container)) {
-            throw new IllegalStateException("no container at " + pos);
+            throw new GameTestAssertException("no container at " + pos);
         }
         int found = 0;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {

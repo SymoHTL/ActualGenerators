@@ -607,6 +607,44 @@ public class LinkNetworkManager extends SavedData {
         return joined;
     }
 
+    /**
+     * {@link #join(PadFace, UUID)} at a player's word. A pad nobody placed (a builder's gadget or
+     * a command set its block) is from then on that player's: the first to link it, since the
+     * network asks whose a pad is when it stops admitting somebody.
+     */
+    public @Nullable UUID join(PadFace face, @Nullable UUID id, @Nullable Player by) {
+        UUID joined = join(face, id);
+        if (joined != null && by != null && face.placer() == null) {
+            face.setPlacer(by.getUUID());
+        }
+        return joined;
+    }
+
+    /** {@link #joinInjector(EnergyInjectorBlockEntity, UUID)} at a player's word, as {@link #join(PadFace, UUID, Player)}. */
+    public @Nullable UUID joinInjector(EnergyInjectorBlockEntity injector, @Nullable UUID id, @Nullable Player by) {
+        UUID joined = joinInjector(injector, id);
+        if (joined != null && by != null && injector.placer() == null) {
+            injector.setPlacer(by.getUUID());
+        }
+        return joined;
+    }
+
+    /**
+     * A pad that stood where data was loaded over it is gone: it is off its network, unless the
+     * pad in its place is on the same one.
+     */
+    void replaced(PadFace old, @Nullable PadFace by) {
+        UUID id = old.networkId();
+        Network network = id == null ? null : networks.get(id);
+        if (network == null || (by != null && id.equals(by.networkId()))) {
+            return;
+        }
+        network.pads.remove(old.ref());
+        network.changed();
+        recenter(id, network);
+        setDirty();
+    }
+
     private static ResourceKey<Level> dimensionOf(PadFace face) {
         Level level = face.level();
         return level == null ? Level.OVERWORLD : level.dimension();
@@ -702,8 +740,16 @@ public class LinkNetworkManager extends SavedData {
             leave(face);
             return;
         }
-        network.pads.add(face.ref());
+        boolean moved = network.pads.add(face.ref());
         network.changed();
+        if (moved) {
+            // A pad the network did not know at this spot: one that came here with what it held
+            // (a gadget's paste, a clone, a block carried off and set down). It stays on its
+            // network, and the network's centre is where its pads are now.
+            recenter(id, network);
+            setDirty();
+            wake(id);
+        }
         face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
         adoptLabel(network, face);
     }
@@ -798,6 +844,10 @@ public class LinkNetworkManager extends SavedData {
 
     /** Recomputes the centre and tells every loaded pad and injector on the network about it. */
     private void recenter(UUID id, Network network) {
+        recenter(network);
+    }
+
+    private void recenter(Network network) {
         computeCenter(network);
         broadcast(network);
     }
@@ -1218,7 +1268,9 @@ public class LinkNetworkManager extends SavedData {
      * The pads of a network that are actually there right now.
      *
      * <p>A pad in an unloaded chunk is skipped and kept; one whose block is gone while the chunk
-     * <em>is</em> loaded is dropped from the record, which is the only cleanup this needs.
+     * <em>is</em> loaded is dropped from the record, and the centre, which is the mean of the
+     * record, is worked out again without it: a pad cut out of the world with its data (a
+     * builder's tool) leaves without a word, and it pulled on the reach of every other pad.
      */
     private List<PadFace> loadedPads(Network network) {
         if (server == null) {
@@ -1228,6 +1280,7 @@ public class LinkNetworkManager extends SavedData {
             return network.loaded;
         }
         List<PadFace> found = new ArrayList<>(network.pads.size());
+        boolean gone = false;
         Iterator<PadRef> iterator = network.pads.iterator();
         while (iterator.hasNext()) {
             PadRef ref = iterator.next();
@@ -1243,9 +1296,14 @@ public class LinkNetworkManager extends SavedData {
             } else {
                 iterator.remove();
                 setDirty();
+                gone = true;
             }
         }
         network.loaded = found;
+        if (gone) {
+            // After the list is kept: the broadcast asks for it again.
+            recenter(network);
+        }
         return found;
     }
 

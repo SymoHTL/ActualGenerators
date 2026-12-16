@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
@@ -229,7 +230,7 @@ public final class PatternPushTests {
         if (helper.getBlockEntity(pos) instanceof Container container) {
             return container;
         }
-        throw new IllegalStateException("no container at " + pos);
+        throw new GameTestAssertException("no container at " + pos);
     }
 
     private static void assertHolds(GameTestHelper helper, BlockPos pos, int iron, int coal) {

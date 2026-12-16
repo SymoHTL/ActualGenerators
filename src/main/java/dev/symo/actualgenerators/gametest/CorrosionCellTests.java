@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -291,6 +292,6 @@ public final class CorrosionCellTests {
         if (helper.getBlockEntity(CELL) instanceof CorrosionCellBlockEntity cell) {
             return cell;
         }
-        throw new IllegalStateException("no corrosion cell at " + CELL);
+        throw new GameTestAssertException("no corrosion cell at " + CELL);
     }
 }

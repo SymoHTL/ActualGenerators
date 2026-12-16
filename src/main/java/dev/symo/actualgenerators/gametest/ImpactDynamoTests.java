@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
@@ -295,6 +296,6 @@ public final class ImpactDynamoTests {
         if (helper.getBlockEntity(DYNAMO) instanceof ImpactDynamoBlockEntity dynamo) {
             return dynamo;
         }
-        throw new IllegalStateException("no impact dynamo at " + DYNAMO);
+        throw new GameTestAssertException("no impact dynamo at " + DYNAMO);
     }
 }

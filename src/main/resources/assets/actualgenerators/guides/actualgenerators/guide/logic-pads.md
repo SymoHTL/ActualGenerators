@@ -19,7 +19,9 @@ each other.
 
 Crouch and place a Logic Pad against a face of a chest, tank or machine. One block position holds
 up to six pads, one per direction, so a single pad block in a one-wide gap serves the machines on
-both sides. Pads are waterloggable and water never washes one off.
+both sides. Pads are waterloggable and water never washes one off. A pad aimed at the edge of
+another pad goes beside it, on the machine behind its own spot, so a row along a wall of machines
+goes on by clicking along the row; a builder's wand or gadget from another mod lays the whole wall.
 
 A pad has no inventory, no tank and no buffer. It reads and writes the block it is on through that
 block's own sided capability, so a machine's face rules still apply and a pad never gets round them.

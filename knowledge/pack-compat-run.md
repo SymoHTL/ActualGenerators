@@ -35,7 +35,9 @@ XNet. Every one of those jars was checked by sha1 against the jar in the
 pack's own instance; a file id that is not the pack's is a different mod for this run's
 purpose. The libraries the Modrinth mods need come with them.
 2026-12-12, at Infinity Legacy II's versions: 460 required tests green, the 394 of the plain
-run among those mods plus 62 of `CompatTests` and 4 of `FtbChunksClaimTests`.
+run among those mods plus 62 of `CompatTests` and 4 of `FtbChunksClaimTests`. 2026-12-16: 549
+green, with Construction Sticks and Building Gadgets 2 added and the three tests of
+`BuildersToolTests`, the two real tools laying pads (`pads-and-builders-tools.md`).
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -481,6 +483,9 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 - Other mods' pipes and cables on OUR machines' faces beyond Pipez, Mekanism, Flux Networks,
   LaserIO and Super Factory Manager: XNet, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
   rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.
+- The cut and paste gadget of Building Gadgets 2 (its sequence is imitated by
+  `PadPlacementTests`), and whether the building gadget takes a FILLED hatch item for a bare
+  hatch state.
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.
 - The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted
