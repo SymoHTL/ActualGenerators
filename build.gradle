@@ -677,9 +677,12 @@ tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 // PadWindowTests.everyLineOfThePadWindowFits and aNetworksNameAndItsCountsNeverMeetInThePicker
 // measure what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
 // is drawn in a BOX"; knowledge/windows-and-ui.md). The picker joined on 2026-12-17: its row
-// drew a name and its counts over one another.
+// drew a name and its counts over one another. The filter window, the network overview, the
+// size row with its resize popover and the Energy Injector's window joined the same day: their
+// lines are the menus' now, and four of them had never fitted.
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screens = ['LogicPadScreen', 'NetworkPickerScreen'].collect {
+    def screens = ['LogicPadScreen', 'NetworkPickerScreen', 'FilterScreen', 'NetworkOverviewScreen', 'MultiblockPreviewRow',
+                   'EnergyInjectorScreen'].collect {
         file("src/main/java/dev/symo/actualgenerators/client/${it}.java")
     }
     inputs.files(screens)

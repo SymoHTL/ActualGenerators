@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.Counted;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import org.jetbrains.annotations.Nullable;
@@ -9,6 +8,7 @@ import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.OverviewWindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -33,14 +33,13 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     private static final int UNLOADED = 0xFF8A8A8A;
     private static final String SEPARATOR = " · ";
 
-    /** One line of the list: its words, their colour, a dot before them (or none), and what hovering it says. */
-    private record Line(Component text, int colour, int dot, List<Component> tooltip, @Nullable GlobalPos target) {
-        Line(Component text, int colour, int dot, List<Component> tooltip) {
-            this(text, colour, dot, tooltip, null);
-        }
-
-        static Line header(Component text) {
-            return new Line(text, Chrome.MUTED, 0, List.of());
+    /**
+     * One line of the list: its words as the menu's side wrote them, the colour of the dot
+     * before them (nought where the row has none), and what hovering it says.
+     */
+    private record Line(OverviewWindowText.Row row, int dot, List<Component> tooltip, @Nullable GlobalPos target) {
+        static Line plain(OverviewWindowText.Row row) {
+            return new Line(row, 0, List.of(), null);
         }
     }
 
@@ -67,22 +66,22 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         lines.clear();
         NetworkOverview overview = menu.overview();
 
-        lines.add(Line.header(Component.translatable("gui.actualgenerators.overview.channels")));
+        lines.add(Line.plain(OverviewWindowText.channelsHeader()));
         if (overview.channels().isEmpty()) {
-            lines.add(new Line(Component.translatable("gui.actualgenerators.overview.channels.none"), Chrome.MUTED, 0, List.of()));
+            lines.add(Line.plain(OverviewWindowText.channelsNone()));
         }
         for (NetworkOverview.Channel channel : overview.channels()) {
             lines.add(channelLine(channel));
         }
 
-        lines.add(Line.header(Component.translatable("gui.actualgenerators.overview.pads", overview.pads().size())));
+        lines.add(Line.plain(OverviewWindowText.padsHeader(overview.pads().size())));
         for (NetworkOverview.Pad pad : overview.pads()) {
             lines.add(padLine(overview, pad));
         }
 
-        lines.add(Line.header(Component.translatable("gui.actualgenerators.overview.injectors", overview.injectors().size())));
+        lines.add(Line.plain(OverviewWindowText.injectorsHeader(overview.injectors().size())));
         if (overview.injectors().isEmpty()) {
-            lines.add(new Line(Component.translatable("gui.actualgenerators.overview.injectors.none"), Chrome.BAD, 0, List.of()));
+            lines.add(Line.plain(OverviewWindowText.injectorsNone()));
         }
         for (NetworkOverview.Injector injector : overview.injectors()) {
             lines.add(injectorLine(overview, injector));
@@ -93,57 +92,39 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     // ------------------------------------------------------------------ the lines
 
     private static Line channelLine(NetworkOverview.Channel channel) {
-        MutableComponent text = Chrome.channelName(channel.channel()).copy();
+        // The row shortens what the channel carries to letters where the names do not fit;
+        // the tooltip always has the names.
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(Chrome.channelName(channel.channel()));
-        String joiner = SEPARATOR;
-        for (TransferKind kind : TransferKind.all()) {
-            if (!channel.carries(kind)) {
-                continue;
-            }
-            text.append(joiner).append(kindName(kind));
-            joiner = ", ";
-        }
-        text.append(SEPARATOR).append(Component.translatable("gui.actualgenerators.overview.channel.counts",
-                channel.senders(), channel.receivers()));
+        tooltip.add(OverviewWindowText.kindsOf(channel).copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("gui.actualgenerators.overview.channel.counts.tip",
                 channel.senders(), channel.receivers()).withStyle(ChatFormatting.DARK_GRAY));
-        return new Line(text, Chrome.LABEL, Chrome.channelColour(channel.channel()) | 0xFF000000, tooltip);
+        return new Line(OverviewWindowText.channel(channel), Chrome.channelColour(channel.channel()) | 0xFF000000, tooltip, null);
     }
 
     private static Line padLine(NetworkOverview overview, NetworkOverview.Pad pad) {
-        MutableComponent text = position(overview, pad.at()).append(" ")
-                .append(Component.translatable("gui.actualgenerators.facing.short." + pad.face().getName()));
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(position(overview, pad.at()).append(SEPARATOR)
                 .append(Component.translatable("gui.actualgenerators.facing." + pad.face().getName())));
         if (!pad.label().isEmpty()) {
-            text.append(" ").append(Component.literal(pad.label()).withStyle(ChatFormatting.AQUA));
             tooltip.add(Component.literal(pad.label()).withStyle(ChatFormatting.AQUA));
         }
         int dot;
-        int colour;
         if (!pad.loaded()) {
             dot = UNLOADED;
-            colour = Chrome.MUTED;
             tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.unloaded").withStyle(ChatFormatting.GRAY));
         } else if (pad.inReach()) {
             dot = IN_REACH;
-            colour = Chrome.LABEL;
             tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.reach", pad.reach().extent()).withStyle(ChatFormatting.GREEN));
         } else {
             dot = OUT_OF_REACH;
-            colour = Chrome.LABEL;
             tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.out", pad.reach().extent()).withStyle(ChatFormatting.RED));
         }
         if (pad.loaded() && pad.links().isEmpty()) {
             tooltip.add(Component.translatable("gui.actualgenerators.overview.pad.idle").withStyle(ChatFormatting.GRAY));
         }
         for (NetworkOverview.Link link : pad.links()) {
-            // In the line: a kind letter and arrows in the channel's colour, so a row reads at a glance.
-            String marks = (link.send() ? "▲" : "") + (link.receive() ? "▼" : "") + (link.push() ? "»" : "");
-            text.append(" ").append(Component.literal(kindLetter(link.kind()) + marks)
-                    .withStyle(style -> style.withColor(Chrome.channelColour(link.channel()) & 0xFFFFFF)));
+            // The row has a kind letter and arrows in the channel's colour; here it is in words.
             List<Component> roles = new ArrayList<>();
             if (link.send()) {
                 roles.add(Component.translatable("gui.actualgenerators.overview.link.sends"));
@@ -163,52 +144,32 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             tooltip.add(line.withStyle(style -> style.withColor(Chrome.channelColour(link.channel()) & 0xFFFFFF)));
         }
         tooltip.add(Component.translatable("gui.actualgenerators.overview.row.hint").withStyle(ChatFormatting.DARK_GRAY));
-        return new Line(text, colour, dot, tooltip, pad.at());
+        return new Line(OverviewWindowText.pad(overview, pad), dot, tooltip, pad.at());
     }
 
     private static Line injectorLine(NetworkOverview overview, NetworkOverview.Injector injector) {
-        MutableComponent text = position(overview, injector.at()).append(SEPARATOR);
+        OverviewWindowText.Row row = OverviewWindowText.injector(overview, injector);
         if (!injector.loaded()) {
-            text.append(Component.translatable("gui.actualgenerators.overview.pad.unloaded"));
-            return new Line(text, Chrome.MUTED, UNLOADED, List.of(
+            return new Line(row, UNLOADED, List.of(
+                    Component.translatable("gui.actualgenerators.overview.pad.unloaded").withStyle(ChatFormatting.GRAY),
                     Component.translatable("gui.actualgenerators.overview.row.hint").withStyle(ChatFormatting.DARK_GRAY)), injector.at());
         }
-        text.append(Component.translatable("gui.actualgenerators.overview.injector.energy",
-                compact(injector.stored()), compact(injector.capacity())));
         boolean flat = injector.stored() <= 0;
-        return new Line(text, flat ? Chrome.BAD : Chrome.LABEL, flat ? OUT_OF_REACH : IN_REACH, List.of(
+        return new Line(row, flat ? OUT_OF_REACH : IN_REACH, List.of(
                 Component.translatable("gui.actualgenerators.overview.injector.tip", injector.stored(), injector.capacity()),
                 Component.translatable("gui.actualgenerators.overview.row.hint").withStyle(ChatFormatting.DARK_GRAY)), injector.at());
     }
 
-    /** "x y z", and the dimension when it is not the network's home. */
     private static MutableComponent position(NetworkOverview overview, GlobalPos at) {
-        MutableComponent text = Component.literal(at.pos().getX() + " " + at.pos().getY() + " " + at.pos().getZ());
-        if (!at.dimension().equals(overview.home())) {
-            text.append(SEPARATOR).append(at.dimension().location().getPath());
-        }
-        return text;
+        return OverviewWindowText.position(overview, at);
     }
 
     private static Component kindName(TransferKind kind) {
-        return Component.translatable("gui.actualgenerators.link.kind." + kind.name().toLowerCase(java.util.Locale.ROOT));
-    }
-
-    private static String kindLetter(TransferKind kind) {
-        return switch (kind) {
-            case ITEM -> "I";
-            case FLUID -> "F";
-            case ENERGY -> "E";
-            case REDSTONE -> "R";
-        };
+        return OverviewWindowText.kindName(kind);
     }
 
     private static final int FLASH_ON = 0xFFFF4040;
     private static final int FLASH_OFF = 0xFF802020;
-
-    private static String compact(long value) {
-        return Chrome.compactCount((int) Math.min(Integer.MAX_VALUE, value));
-    }
 
     // ------------------------------------------------------------------ drawing
 
@@ -222,32 +183,18 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         int x = left + titleBox.x();
         int y = top + titleBox.y();
         graphics.fill(x, y, x + 8, y + 8, Chrome.networkColour(overview.colour()));
-        Component heading = Component.literal(overview.name()).append(SEPARATOR)
-                .append(Component.translatable(Counted.key("gui.actualgenerators.picker.row", overview.pads().size()),
-                        overview.pads().size(), overview.injectors().size()));
-        graphics.drawString(font, Chrome.firstLine(font, heading, titleBox.width() - 11), x + 11, y, Chrome.TEXT, false);
-
+        Chrome.drawLine(graphics, font, left, top,
+                OverviewWindowText.title(overview.name(), overview.pads().size(), overview.injectors().size()));
         LinkNetworkManager.Access access = overview.access();
-        Component owner = access.ownerName().isEmpty()
-                ? Component.translatable("gui.actualgenerators.picker.owner.none")
-                : Component.translatable("gui.actualgenerators.picker.owner", access.ownerName());
-        Component subtitle = owner.copy().append(SEPARATOR)
-                .append(Component.translatable(access.shared()
-                        ? "gui.actualgenerators.picker.shared.public"
-                        : "gui.actualgenerators.picker.shared.private"))
-                .append(SEPARATOR)
-                .append(Component.translatable("gui.actualgenerators.overview.centre",
-                        Mth.floor(overview.center().x), Mth.floor(overview.center().y), Mth.floor(overview.center().z)));
-        MachineLayout.Box subtitleBox = NetworkOverviewMenu.SUBTITLE;
-        graphics.drawString(font, Chrome.firstLine(font, subtitle, subtitleBox.width()),
-                left + subtitleBox.x(), top + subtitleBox.y(), Chrome.MUTED, false);
+        Chrome.drawLine(graphics, font, left, top, OverviewWindowText.owner(access.ownerName(), access.shared()));
+        Chrome.drawLine(graphics, font, left, top, OverviewWindowText.centre(
+                Mth.floor(overview.center().x), Mth.floor(overview.center().y), Mth.floor(overview.center().z)));
 
         for (int index = 0; index < NetworkOverviewMenu.ROWS && scroll + index < lines.size(); index++) {
             Line line = lines.get(scroll + index);
             MachineLayout.Box row = NetworkOverviewMenu.row(index);
             int rowX = left + row.x();
             int rowY = top + row.y();
-            int textX = rowX + 2;
             boolean flashing = line.target() != null && LinkOverlayRenderer.isHighlighted(line.target());
             int red = LinkOverlayRenderer.flashOn() ? FLASH_ON : FLASH_OFF;
             if (line.target() != null && Chrome.isOver(mouseX, mouseY, left, top, row)) {
@@ -259,10 +206,8 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             }
             if (line.dot() != 0) {
                 graphics.fill(rowX + 2, rowY + 3, rowX + 8, rowY + 9, flashing ? red : line.dot());
-                textX = rowX + 11;
             }
-            graphics.drawString(font, Chrome.firstLine(font, line.text(), row.width() - (textX - rowX) - 2),
-                    textX, rowY + 2, line.colour(), line.colour() == Chrome.LABEL);
+            Chrome.drawLine(graphics, font, left, top, line.row().line(index));
         }
         if (lines.size() > NetworkOverviewMenu.ROWS) {
             MachineLayout.Box bar = NetworkOverviewMenu.SCROLLBAR;
@@ -274,8 +219,8 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             int at = barY + travel * scroll / (lines.size() - NetworkOverviewMenu.ROWS);
             graphics.fill(barX, at, barX + bar.width(), at + thumb, Chrome.ACCENT);
         }
-        Chrome.button(graphics, font, left, top, NetworkOverviewMenu.BACK_BUTTON, Chrome.DARK,
-                Component.translatable("gui.actualgenerators.overview.back"), mouseX, mouseY);
+        Chrome.box(graphics, left, top, NetworkOverviewMenu.BACK_BUTTON, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
+        Chrome.drawLine(graphics, font, left, top, OverviewWindowText.back());
     }
 
     @Override

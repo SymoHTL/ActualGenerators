@@ -64,6 +64,13 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 168, ROW_Y, 4, ROWS * ROW_HEIGHT);
     /** The pad window's Reset tab, the same in the same place: in the bay off the right edge, the list page only. */
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 6, MachineLayout.BAY_WIDTH, 22);
+    /** The word over the player's slots, on the list page. */
+    public static final MachineLayout.Box INVENTORY_LABEL = new MachineLayout.Box("inventory label", 8, HEIGHT - 94, 160, 9);
+    /**
+     * What a list with nothing in it says, across its first row. A box of its own: the row's
+     * label box ends where the marks begin, and an empty list has no marks to stop for.
+     */
+    public static final MachineLayout.Box EMPTY_LINE = new MachineLayout.Box("empty line", 28, ROW_Y + 5, 140, 9);
 
     private static final int SLOT = 18;
     private static final int PLAYER_INVENTORY_X = 8;
@@ -133,12 +140,18 @@ public class FilterMenu extends AbstractContainerMenu {
         return listChrome(List.of(ADD_ITEM_BUTTON, ADD_TAG_BUTTON));
     }
 
+    /** The list page with no entry: no rows, no scrollbar, no Reset tab, one line saying so. */
+    public static List<MachineLayout.Box> emptyChrome() {
+        return new ArrayList<>(List.of(TITLE, ADD_BUTTON, EMPTY_LINE, INVENTORY_LABEL));
+    }
+
     private static List<MachineLayout.Box> listChrome(List<MachineLayout.Box> top) {
         List<MachineLayout.Box> boxes = new ArrayList<>();
         boxes.add(TITLE);
         boxes.addAll(top);
         boxes.add(SCROLLBAR);
         boxes.add(RESET_TAB);
+        boxes.add(INVENTORY_LABEL);
         for (int row = 0; row < ROWS; row++) {
             boxes.add(rowIcon(row));
             boxes.add(rowLabel(row));

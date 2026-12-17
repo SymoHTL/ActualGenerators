@@ -255,6 +255,13 @@ pad window at its floor and its ceiling: there exactly while a press moves the n
 `PadWindowTests.aNetworksNameAndItsCountsNeverMeetInThePicker` (every row of the network
 picker in every shipped language, the widest names a player can type against the largest
 counts, and the empty list: each line in its box, a gap between name and count),
+`PadWindowTests.everyLineOfTheFilterWindowFits` and `everyLineOfTheOverviewFits` (every line
+of the filter window and of the network overview in every shipped language: ours whole in
+its box in every state, a name somebody typed cut to its box, every line's box in a box of
+the window), `MachineFrameworkTests.theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords`
+(every controller's stepper letters and numbers at both ends of its slider, every line of
+the resize popover for every plan at that controller's own sizes, the injector's network
+button at the widest names),
 `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`,
 `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate` (every facing, one to three
 lines), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
@@ -293,8 +300,9 @@ with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard de
 in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
 and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
-`Chrome.text`, `centred` or `button` in `client/LogicPadScreen` or
-`client/NetworkPickerScreen`: their text goes through `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
+`Chrome.text`, `centred` or `button` in `client/LogicPadScreen`, `NetworkPickerScreen`,
+`FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` or `EnergyInjectorScreen`:
+their text goes through `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
 named in some guide page's `item_ids`, every structure a page imports written by `runData`),
 `checkTheGuidePagesParse` (every tag of every guide page read the way the GuideME of
 `guideme_version` reads it: a tag it does not know, an attribute the tag does not take, a boolean
@@ -405,10 +413,15 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   draws is client code no gametest loads, and three predicates live in screens and have no
   gate at all (`FilterScreen.canReset` and `canMatch`, `TeslaArrayScreen`'s seed button). A
   client gametest would be the gate.
-- *Every window's text is a `Line` in a box*: gated for the machine windows, the pad window
-  and the network picker. `FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` and
-  the button text of `EnergyInjectorScreen` still draw strings the screen places itself; each
-  moved to lines the menu builds and added to `checkPadWindowTextIsFitted` would be the gate.
+- *Every window's text is a `Line` in a box*: gated for the machine windows' readouts, the
+  pad window, the network picker, the filter window, the network overview, the size row with
+  its resize popover and the injector's button. Still placed by the screen itself, where no
+  test measures it: `RedstoneHatchScreen` (its title, the mode names, the level it gives
+  off), the title or bar caption of `AnnihilationFurnaceScreen`, `FluxCouplerScreen`,
+  `TeslaArrayScreen`, `LinkOverlayOptionsScreen` and `PadApplyScreen`, and in `MachineScreen`
+  the ramp bar's percentage, the side panel's kind and face letters and the auto button's
+  "IN" / "OUT". Each moved to lines the menu builds and the screen added to
+  `checkPadWindowTextIsFitted` would be the gate.
 - *The pad window's Guide tab opens the guide and the window is still there after*: half a
   gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
   that the tab is drawn only where GuideME is loaded, that the click opens the page and that
@@ -700,7 +713,17 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   cut, never one over the other (Symo, 2026-12-17: "in the network screen the names overlap
   with the amount of pads") — gates `PadWindowTests.
   aNetworksNameAndItsCountsNeverMeetInThePicker` and `checkPadWindowTextIsFitted`.
-  `knowledge/windows-and-ui.md`.
+  The filter window (`menu/FilterWindowText`), the network overview
+  (`menu/OverviewWindowText`), the size row and its resize popover
+  (`MultiblockControllerMenu.stepperLines`, `popoverLines`) and the injector's network button
+  (`EnergyInjectorMenu.networkLine`) are lines the same way, and a line that can be too long
+  for its box has a shorter form before the drawer cuts it: the overview never showed its
+  centre's coordinates, the filter's tag hint was 313 pixels on a row of 160, a channel
+  carrying three kinds lost its counts and an injector's row its "FE" (found 2026-12-17 by
+  moving them, nobody had reported one) — gates `PadWindowTests.
+  everyLineOfTheFilterWindowFits`, `everyLineOfTheOverviewFits`, `MachineFrameworkTests.
+  theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords` and
+  `checkPadWindowTextIsFitted`. `knowledge/windows-and-ui.md`.
 - **A button id belongs to ONE window in the chain** — gate `everyMenuButtonHasItsOwnId`
   (reflects every `BUTTON_*` of every menu class). A concrete window numbers its own from
   `SUBCLASS_BUTTON_START` (600); only the chassis buttons in `MachineMenu` may be reused, and

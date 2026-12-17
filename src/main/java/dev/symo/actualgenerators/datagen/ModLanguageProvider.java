@@ -594,7 +594,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.slot", "Picture");
         add("gui.actualgenerators.filter.entry.slot.empty", "Click here with an item");
         add("gui.actualgenerators.filter.entry.tags.none", "This item has no tags");
-        add("gui.actualgenerators.filter.entry.tags.none.empty", "Type a tag above, or click the slot with an item to see its tags");
+        add("gui.actualgenerators.filter.entry.tags.none.empty", "Type a tag above, or click the");
+        add("gui.actualgenerators.filter.entry.tags.none.empty.more", "slot with an item to see its tags");
         add("gui.actualgenerators.filter.entry.tag.box", "Type a tag, Enter sets it");
         add("gui.actualgenerators.filter.entry.tag.box.tip", "c:ingots or #minecraft:logs \u00b7 Enter sets it \u00b7 The rows under are the picture's tags");
         add("gui.actualgenerators.filter.entry.data", "Data");
@@ -652,6 +653,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.delete.hint", "Click: forget it, with its channels, colour and labels");
         add("gui.actualgenerators.overview.channels", "Channels");
         add("gui.actualgenerators.overview.channels.none", "No channel carries anything yet");
+        add("gui.actualgenerators.overview.channels.none.short", "No channel carries anything");
         add("gui.actualgenerators.overview.channel.counts", "%s\u25b2 %s\u25bc");
         add("gui.actualgenerators.overview.channel.counts.tip", "%s sending, %s receiving, of the loaded pads");
         add("gui.actualgenerators.overview.pads", "Pads (%s)");

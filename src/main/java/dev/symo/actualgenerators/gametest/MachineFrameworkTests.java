@@ -45,6 +45,10 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import net.minecraft.network.chat.Component;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -1030,6 +1034,8 @@ public final class MachineFrameworkTests {
         assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots,
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter_empty", FilterMenu.emptyChrome(), filter.slots,
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
@@ -2310,6 +2316,94 @@ public final class MachineFrameworkTests {
                 "steppers of a number its tab has none of (Keep on energy, all but Keep on redstone, each way)");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " steppers are drawn dead or hidden alive, every one in the log as"
                 + " [stepper]; the first: " + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** What a resize would do, as the popover is told it: spots in the way, whether the size differs, blocks down and up. */
+    private static final int[][] RESIZE_PLANS = {{0, 0, 0, 0}, {0, 1, 0, 0}, {0, 1, 1, 0}, {0, 1, 0, 1}, {0, 1, 99_999, 99_999},
+            {1, 1, 0, 0}, {99_999, 1, 12, 12}};
+
+    /**
+     * The words the windows' own controls carry, which the screens used to place themselves: a
+     * controller's size steppers (the letter and the number, at both ends of every slider, each
+     * inside its stepper and clear of the arrows), the resize popover (the question with the
+     * controller's own names for its smallest and largest size, every plan it can be told and
+     * both buttons, each inside the panel) and the Energy Injector's network button (no
+     * network, and the widest names a player can type, cut inside the button). Every line is
+     * the menu's, measured in every shipped language.
+     */
+    @GameTest(template = EMPTY)
+    public static void theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int[] measured = {0};
+        everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> {
+            if (player.containerMenu instanceof MultiblockControllerMenu<?> menu) {
+                seen.merge("controllers", 1, Integer::sum);
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    List<Component> sizes = new ArrayList<>();
+                    for (int end : new int[] {31, -31}) {
+                        for (Extent extent : menu.sliders()) {
+                            for (int press = 0; press < 8; press++) {
+                                menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(extent, end));
+                            }
+                        }
+                        sizes.add(menu.targetLabel());
+                        for (Extent extent : menu.sliders()) {
+                            MachineLayout.Box stepper = menu.stepperBox(extent);
+                            PadWindowTests.LineCheck check = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                                    List.of(stepper), failures, measured);
+                            for (PadWindowText.Line line : menu.stepperLines(extent)) {
+                                check.fitsAsWritten(name + ", " + line.box().name() + " at " + menu.previewSize(extent), line);
+                                if (line.box().x() + line.box().width() > stepper.x() + MultiblockControllerMenu.STEPPER_ARROWS) {
+                                    failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " reaches into the arrows of "
+                                            + stepper);
+                                }
+                            }
+                            if (!PadWindowTests.inside(stepper, MachineLayout.MULTIBLOCK_ROW)) {
+                                failures.putIfAbsent(name + " row", name + ": " + stepper + " leaves the size row");
+                            }
+                            seen.merge("steppers", 1, Integer::sum);
+                        }
+                    }
+                    PadWindowTests.LineCheck popover = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                            List.of(MultiblockControllerMenu.REBUILD_PANEL), failures, measured);
+                    for (Component standing : sizes) {
+                        for (Component target : sizes) {
+                            for (int[] plan : RESIZE_PLANS) {
+                                for (PadWindowText.Line line : MultiblockControllerMenu.popoverLines(standing, target, plan[0],
+                                        plan[1] != 0, plan[2], plan[3])) {
+                                    popover.fitsAsWritten(name + ", " + line.box().name(), line);
+                                    seen.merge("popover lines", 1, Integer::sum);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (player.containerMenu instanceof EnergyInjectorMenu) {
+                seen.merge("injectors", 1, Integer::sum);
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    PadWindowTests.LineCheck button = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                            List.of(EnergyInjectorMenu.NETWORK_BUTTON), failures, measured);
+                    button.fits("the network button with no network", EnergyInjectorMenu.networkLine(false, ""));
+                    for (String network : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
+                        button.fits("the network button with a name", EnergyInjectorMenu.networkLine(true, network));
+                    }
+                }
+            }
+            return 0;
+        });
+        ActualGenerators.LOGGER.info("[control text] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
+        if (!failures.isEmpty()) {
+            helper.fail(PadWindowTests.LineCheck.report("the words on the windows' controls", failures));
+        }
+        helper.assertTrue(seen.getOrDefault("controllers", 0) >= 5 && seen.getOrDefault("steppers", 0) >= 16,
+                "the walk found the controllers and their steppers: " + seen);
+        helper.assertValueEqual(seen.getOrDefault("injectors", 0), 1, "Energy Injector windows walked");
         helper.succeed();
     }
 

@@ -240,6 +240,69 @@ what finds them, not the report.
 
 Gate `PadWindowTests.aNetworksNameAndItsCountsNeverMeetInThePicker` (mutation, `GAP` taken out
 of the name's box: "the name's box ends at 114 and the counts start at 114, under 6 clear
-pixels apart"). Still drawn by their screens, with no walker: `FilterScreen`,
-`NetworkOverviewScreen`, `MultiblockPreviewRow`, the button text of `EnergyInjectorScreen`
-(HAZARD in `CLAUDE.md`, open in `TODO.md`).
+pixels apart"). The four windows that still drew their own text then are the next section.
+
+## The filter, the overview, the size row and the injector's button (2026-12-17)
+
+`FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` and the button of
+`EnergyInjectorScreen` placed their strings themselves. Moving each to lines its menu builds
+(`menu/FilterWindowText`, `menu/OverviewWindowText`, `MultiblockControllerMenu.stepperLines`
+and `popoverLines`, `EnergyInjectorMenu.networkLine`) found eight lines nobody had reported:
+
+- The filter's tag page said "Type a tag above, or click the slot with an item to see its
+  tags" on one row: 313 pixels on 160. Two rows now (`…tags.none.empty`, `….more`).
+- "No entries: anything passes" (140 pixels) stood in a row's 72-pixel label. Its own box,
+  `FilterMenu.EMPTY_LINE`, in `emptyChrome()`.
+- The filter's name and an entry's name were not cut at all.
+- The overview's second line was owner, access and centre in one, cut at the last word that
+  fitted: it said "Centre" and never the coordinates. The centre has a line of its own
+  (`NetworkOverviewMenu.CENTRE`, "Centre x y z", the bare numbers at the world border); the
+  list starts eleven pixels lower and shows 14 rows, not 15.
+- "No channel carries anything yet" was 163 pixels in 154: a shorter second form.
+- A channel's row lost its counts as soon as it carried three kinds. Four forms: the kinds
+  by name, by letter (I F E R), the letters joined, and last without the colour's name (the
+  dot is the colour, the tooltip names it and now lists the kinds).
+- An injector's row dropped "FE" at ordinary coordinates. Four forms: held / capacity FE,
+  without the unit, held alone, the position alone. An unloaded injector's tooltip did not say
+  "Unloaded"; it does.
+- The injector's network button drew a 24-character name over its edges: the name is cut.
+
+What the walkers hold: a line whose words are ours fits its box whole in every state
+(`LineCheck.fits`, `fitsAsWritten`); a line somebody else made as long as they liked (a name
+off an anvil, a label, a dimension) has a box with room for a cut line to say something
+(`placed`, 30 pixels); every line's box lies in a box of the window's chrome. Gates
+`PadWindowTests.everyLineOfTheFilterWindowFits`, `everyLineOfTheOverviewFits`,
+`MachineFrameworkTests.theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords` and
+`checkPadWindowTextIsFitted` over the six screens.
+
+Seen red (run `r19-red`, 3 tests, 15 failures, each the walker's own message): the old lang
+texts (the 313-pixel hint, the missing short form) and seven mutations, `emptyline` (the
+empty line back in the row label), `oneformchannel` (a channel's row with one form),
+`inj2` / `inj3` (the injector's shorter forms gone), `onecentre` (the centre with one form),
+`uncutnetwork` (the button's name not cut), `narrowpopover` (the popover's line in 60
+pixels). The build check red with `drawstr` (a `drawString` back in `EnergyInjectorScreen`).
+Run `r20-red`, mutation `injnostored` (the injector's "held alone" form gone): "an injector
+at -99999, -64, -99999 holding 999999 of 2000000 FE: its row says only where it is".
+
+Two traps from that run:
+
+- **A mutation can hide a real defect behind the same failure key.** `LineCheck` keeps the
+  first failure per kind of line, so `oneformchannel` and `inj2` each reported their own row
+  and hid two real ones: "Light Blue · IFER · 999▲ 999▼" was 149 pixels in 145 at the
+  shortest form, and an injector holding `Long.MAX_VALUE` had no form that fitted. Both
+  showed only in the first run WITHOUT mutations. A green run after the reverts is part of
+  the red proof, never a formality.
+- **A failure message over 1,024 characters breaks the game's test-report book** ("is too
+  long: 1099, expected range [0-1024]"). `LineCheck.report` puts the first five failures in
+  the message and every one in the log as `[text]`.
+
+A third: `checkCountsAreWrittenOneWay` reads `tr("pads")` as the pad window's
+`gui.actualgenerators.link.pads`, whatever prefix the file's own `tr` has. A heading like
+the overview's "Pads (%s)" names its key whole (`OverviewWindowText.padsHeader`).
+
+A fourth: a sweep's "too few to mean anything" floor is read off the first run, never
+guessed. The filter's was written as 300 against 216 measured and the overview's as 10,000
+against 8,150, and each guess cost a whole run that failed on nothing else.
+
+Still placed by their screens: the list in `CLAUDE.md`'s HAZARD "Every window's text is a
+`Line` in a box".

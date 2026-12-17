@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -35,7 +36,7 @@ import java.util.Locale;
  */
 final class MultiblockPreviewRow {
     /** The arrows' column inside a stepper: where a click steps rather than reads. */
-    private static final int ARROW_COLUMN = 25;
+    private static final int ARROW_COLUMN = MultiblockControllerMenu.STEPPER_ARROWS;
 
     private static final String[] EYE = {
             ".....####.....",
@@ -75,20 +76,9 @@ final class MultiblockPreviewRow {
         return menu.machine().getBlockPos();
     }
 
-    /**
-     * Where a stepper is drawn, hovered and clicked.
-     *
-     * <p>Three sliders sit where their extent says. One sits in the MIDDLE of the row instead, or
-     * two thirds of it would be an empty gap: the Tesla Array's whole shape is one number, and
-     * that number is not a width.
-     */
+    /** Where a stepper is drawn, hovered and clicked: the menu's box for it. */
     private MachineLayout.Box stepperBox(Extent extent) {
-        return MachineLayout.stepper(menu.sliders().length == 1 ? Extent.HEIGHT : extent);
-    }
-
-    /** What a stepper is called: its extent's initial, or S for the one number that is the shape. */
-    private String stepperLetter(Extent extent) {
-        return menu.sliders().length == 1 ? "S" : extent.name().substring(0, 1);
+        return menu.stepperBox(extent);
     }
 
     private MultiblockPreview.Size size() {
@@ -183,9 +173,9 @@ final class MultiblockPreviewRow {
         }
     }
 
-    /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
+    /** Whether the popover's Rebuild button does anything: the menu says. */
     private boolean canRebuild() {
-        return menu.rebuildWanted() && menu.planBlocked() == 0 && menu.planDown() + menu.planUp() > 0;
+        return menu.canRebuild();
     }
 
     /**
@@ -210,37 +200,23 @@ final class MultiblockPreviewRow {
         Font font = Minecraft.getInstance().font;
         MachineLayout.Box panel = MultiblockControllerMenu.REBUILD_PANEL;
         Chrome.panel(graphics, left + panel.x(), top + panel.y(), panel.width(), panel.height());
-        MachineLayout.Box line = MultiblockControllerMenu.REBUILD_LINE;
-        graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.ask",
-                menu.standingLabel(), menu.targetLabel()), left + line.x(), top + line.y() + 1, Chrome.LABEL, true);
-        MachineLayout.Box plan = MultiblockControllerMenu.REBUILD_PLAN;
-        if (menu.planBlocked() > 0) {
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", menu.planBlocked()),
-                    left + plan.x(), top + plan.y() + 1, 0xFF5555, false);
-        } else if (menu.rebuildWanted()) {
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.plan",
-                    menu.planDown(), menu.planUp()), left + plan.x(), top + plan.y() + 1, Chrome.INK_LIGHT & 0xFFFFFF, false);
-        } else {
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.same"),
-                    left + plan.x(), top + plan.y() + 1, Chrome.INK_LIGHT & 0xFFFFFF, false);
-        }
-        // The plan above says what a rebuild would do or what stops it; the button is there
-        // only when a press rebuilds.
+        // The plan says what a rebuild would do or what stops it; the Rebuild button is there
+        // only when a press rebuilds. The boxes first, then every word of the popover, which
+        // the menu wrote, its buttons' included.
         if (canRebuild()) {
-            popoverButton(graphics, MultiblockControllerMenu.REBUILD_BUTTON, Chrome.ACCENT,
-                    "gui.actualgenerators.multiblock.rebuild", mouseX, mouseY);
+            popoverButton(graphics, MultiblockControllerMenu.REBUILD_BUTTON, Chrome.ACCENT, mouseX, mouseY);
         }
-        popoverButton(graphics, MultiblockControllerMenu.CANCEL_BUTTON, Chrome.STEPPER,
-                "gui.actualgenerators.multiblock.rebuild.cancel", mouseX, mouseY);
+        popoverButton(graphics, MultiblockControllerMenu.CANCEL_BUTTON, Chrome.STEPPER, mouseX, mouseY);
+        for (PadWindowText.Line line : menu.popoverLines()) {
+            Chrome.drawLine(graphics, font, left, top, line);
+        }
         renderRow(graphics, mouseX, mouseY);
     }
 
-    private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, String key, int mouseX, int mouseY) {
+    private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
         boolean hovered = Chrome.isOver(mouseX, mouseY, screen.getGuiLeft(), screen.getGuiTop(), box);
         Chrome.box(graphics, screen.getGuiLeft(), screen.getGuiTop(), box,
                 hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
-        Chrome.centred(graphics, Minecraft.getInstance().font, screen.getGuiLeft(), screen.getGuiTop(), box,
-                Component.translatable(key), Chrome.LABEL, true);
     }
 
     /** The eye and the steppers. */
@@ -262,8 +238,9 @@ final class MultiblockPreviewRow {
             int x = left + box.x();
             int y = top + box.y();
             Chrome.box(graphics, left, top, box, Chrome.BUTTON_EDGE, Chrome.DARK, -1, -1);
-            graphics.drawString(font, stepperLetter(extent), x + 4, y + 5, Chrome.INK_LIGHT & 0xFFFFFF, false);
-            graphics.drawString(font, String.valueOf(menu.previewSize(extent)), x + 12, y + 5, Chrome.LABEL, true);
+            for (PadWindowText.Line line : menu.stepperLines(extent)) {
+                Chrome.drawLine(graphics, font, left, top, line);
+            }
             boolean overUp = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 1, 8, 8);
             boolean overDown = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 9, 8, 8);
             // An arrow is there only while a step that way changes the size.

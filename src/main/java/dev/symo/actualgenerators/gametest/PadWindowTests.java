@@ -16,7 +16,12 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -27,6 +32,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTest;
@@ -37,6 +43,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -448,6 +455,280 @@ public final class PadWindowTests {
         helper.succeed();
     }
 
+    /**
+     * What a walker holds a line of a window to. Every failure is kept, the first of each kind,
+     * so one run names every line that is wrong.
+     */
+    static final class LineCheck {
+        /** A line the drawer cuts keeps room for a few letters and the cut mark. */
+        static final int ROOM_FOR_A_CUT_LINE = 30;
+
+        private final String language;
+        private final Map<String, String> lang;
+        private final List<MachineLayout.Box> chrome;
+        private final Map<String, String> failures;
+        private final int[] measured;
+        final ToIntFunction<Component> worst;
+        final ToIntFunction<Component> written;
+
+        LineCheck(String language, Map<String, String> lang, List<MachineLayout.Box> chrome, Map<String, String> failures,
+                  int[] measured) {
+            this.language = language;
+            this.lang = lang;
+            this.chrome = chrome;
+            this.failures = failures;
+            this.measured = measured;
+            this.worst = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            this.written = text -> TextWidth.width(TextWidth.asWritten(text, lang));
+        }
+
+        /** The line fits its box with the widest number a window could show in the place of each of its own. */
+        void fits(String what, PadWindowText.Line line) {
+            measured[0]++;
+            Component text = line.fit(worst);
+            int drawn = worst.applyAsInt(text);
+            if (drawn > line.room()) {
+                failures.putIfAbsent(what, language + ", " + what + ": \"" + TextWidth.worstCase(text, lang) + "\" is " + drawn
+                        + " pixels and its " + line.box().name() + " has " + line.room());
+            }
+            where(what, line);
+        }
+
+        void fits(PadWindowText.Line line) {
+            fits(line.box().name(), line);
+        }
+
+        /** The line fits its box as it is written: for figures the walker sweeps itself. */
+        void fitsAsWritten(String what, PadWindowText.Line line) {
+            measured[0]++;
+            Component text = line.fit(written);
+            int drawn = written.applyAsInt(text);
+            if (drawn > line.room()) {
+                failures.putIfAbsent(what, language + ", " + what + ": \"" + TextWidth.asWritten(text, lang) + "\" is " + drawn
+                        + " pixels and its " + line.box().name() + " has " + line.room());
+            }
+            where(what, line);
+        }
+
+        /**
+         * A line somebody else made as long as they liked (a label, a parser's complaint, a
+         * dimension's name): the drawer cuts it, so it is held to where it stands and to room
+         * enough for a cut line to say something.
+         */
+        void placed(String what, PadWindowText.Line line) {
+            measured[0]++;
+            if (line.room() < ROOM_FOR_A_CUT_LINE) {
+                failures.putIfAbsent(what, language + ", " + what + ": its " + line.box().name() + " has " + line.room()
+                        + " pixels, under the " + ROOM_FOR_A_CUT_LINE + " a cut line needs");
+            }
+            where(what, line);
+        }
+
+        /** The failures as one message a test report can carry: the first few, and every one in the log as {@code [text]}. */
+        static String report(String window, Map<String, String> failures) {
+            failures.values().forEach(line -> ActualGenerators.LOGGER.info("[text] {}: {}", window, line));
+            List<String> first = failures.values().stream().limit(5).toList();
+            return failures.size() + " things wrong with " + window
+                    + (failures.size() > first.size() ? ", every one in the log as [text]; the first " + first.size() : "")
+                    + ":\n  " + String.join("\n  ", first);
+        }
+
+        private void where(String what, PadWindowText.Line line) {
+            if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
+                failures.putIfAbsent("where " + what, language + ", " + what + ": " + line.box() + " lies in no box of the window");
+            }
+        }
+    }
+
+    /**
+     * Every line the filter's window draws, in every shipped language. A line whose words are
+     * ours fits its box whole in every state it has; a line a player or another mod made as
+     * long as they liked (the filter's name off an anvil, a tag's id) is cut to its box; what
+     * the drawer cuts (a thing's name beside the marks, a parser's complaint) has a box with
+     * room to say something; and every line's box lies in a box of the window, so the layout
+     * check sees where it stands. The page that names the two ways to pick a tag was one
+     * sentence of 313 pixels on a row of 160, and "No entries: anything passes" stood in the 72
+     * pixels of a row's label: the screen placed both itself and no test could see them
+     * ({@code checkPadWindowTextIsFitted} now refuses a string that screen draws).
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyLineOfTheFilterWindowFits(GameTestHelper helper) {
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        int[] measured = {0};
+        List<MachineLayout.Box> chrome = new ArrayList<>();
+        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.emptyChrome(),
+                FilterMenu.itemEntryChrome(), FilterMenu.tagEntryChrome())) {
+            chrome.addAll(page);
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            LineCheck check = new LineCheck(language.getKey(), language.getValue(), chrome, failures, measured);
+            FilterWindowText.fixed().forEach(check::fits);
+            check.fits(FilterWindowText.inventory(Component.literal("Inventory")));
+            check.fits(FilterWindowText.dataStatus(Component.translatable("gui.actualgenerators.filter.entry.data.applied"), false));
+            for (String name : names(50)) {
+                check.fits("the filter's name", FilterWindowText.title(name));
+                check.placed("an entry's name", FilterWindowText.entryName(Component.literal(name)));
+                check.placed("what the parser said", FilterWindowText.dataStatus(
+                        Component.translatable("gui.actualgenerators.filter.entry.data.bad", name), true));
+                for (int row = 0; row < FilterMenu.ROWS; row++) {
+                    check.placed("a row's label", FilterWindowText.rowLabel(row, Component.literal(name)));
+                }
+                for (int row = 0; row < FilterMenu.ENTRY_ROWS; row++) {
+                    check.fits("a tag's id", FilterWindowText.tag(row, name));
+                }
+            }
+            // A tag as the pack writes them is on its row whole.
+            for (String tag : List.of("c:ingots/iron", "minecraft:planks", "c:storage_blocks/raw_iron")) {
+                PadWindowText.Line line = FilterWindowText.tag(0, tag);
+                String drawn = line.fit(check.worst).getString();
+                if (!drawn.equals("#" + tag)) {
+                    failures.putIfAbsent("an ordinary tag", language.getKey() + ": #" + tag + " is drawn \"" + drawn + "\"");
+                }
+            }
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(LineCheck.report("the filter window's text", failures));
+        }
+        helper.assertTrue(measured[0] > 150, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        ActualGenerators.LOGGER.info("[filter text] {} lines measured, each in its box", measured[0]);
+        helper.succeed();
+    }
+
+    /** Where a network's centre or an injector can be and still be written out: the origin, a base, the far end of a big pack world. */
+    private static final int[][] NEAR_SPOTS = {{0, 0, 0}, {-1234, 64, -1234}, {8, -64, 8}, {-99_999, -64, -99_999}, {99_999, 320, 99_999}};
+    /** The world border, where only the place of a line is held. */
+    private static final int[][] FAR_SPOTS = {{-29_999_984, -64, -29_999_984}, {29_999_984, 320, 29_999_984}};
+    /** What an injector holds and can hold. */
+    private static final long[][] CHARGES = {{0, 1_000_000}, {1, 1}, {999_999, 2_000_000}, {1_500_000, 2_000_000},
+            {123_456_789_012L, 999_999_999_999L}, {Long.MAX_VALUE, Long.MAX_VALUE}};
+    /** How many pads send and receive on a channel. */
+    private static final int[] CHANNEL_COUNTS = {0, 1, 68, 999};
+
+    /**
+     * Every line the network overview draws, in every shipped language: the head (the name and
+     * its counts, whose it is, where the centre is) and every kind of row. A channel's row says
+     * how many pads send and receive on it whatever it carries, every colour, every set of
+     * kinds: with three or four kinds written out the counts were past the row's end and cut
+     * away, so the row falls back to the kinds' letters and last drops the colour's name. An
+     * injector's row within a hundred thousand blocks of the origin says what it holds, up to
+     * a charge no buffer has. A row nobody bounds (a pad's label and
+     * its marks, the world border, another dimension's name) is cut by the drawer and held to
+     * its place. The subtitle used to be the owner and the centre on one line, and the centre
+     * never fitted on it: it has a line of its own now.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyLineOfTheOverviewFits(GameTestHelper helper) {
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        int[] measured = {0};
+        int[] channelForms = new int[4];
+        int[] injectorForms = new int[4];
+        List<MachineLayout.Box> chrome = NetworkOverviewMenu.chrome();
+        NetworkOverview overview = NetworkOverview.EMPTY;
+        helper.assertTrue(overview.home().equals(Level.OVERWORLD), "the empty overview's home is the overworld");
+        List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
+        networkNames.addAll(List.of("Base", "Showroom", "Ore processing"));
+        List<NetworkOverview.Link> everyLink = new ArrayList<>();
+        for (int channel = 0; channel < 16; channel++) {
+            for (TransferKind kind : TransferKind.all()) {
+                everyLink.add(new NetworkOverview.Link(channel, kind, true, true, true));
+            }
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            Map<String, String> lang = language.getValue();
+            LineCheck check = new LineCheck(language.getKey(), lang, chrome, failures, measured);
+            check.fits(OverviewWindowText.back());
+            for (String name : networkNames) {
+                for (int pads : PICKER_COUNTS) {
+                    for (int injectors : PICKER_COUNTS) {
+                        check.fits("the name and its counts", OverviewWindowText.title(name, pads, injectors));
+                    }
+                }
+            }
+            for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
+                check.fits("the owner", OverviewWindowText.owner(player, true));
+                check.fits("the owner", OverviewWindowText.owner(player, false));
+            }
+            for (int[] at : NEAR_SPOTS) {
+                check.fitsAsWritten("the centre", OverviewWindowText.centre(at[0], at[1], at[2]));
+            }
+            for (int[] at : FAR_SPOTS) {
+                check.fitsAsWritten("the centre at the world border", OverviewWindowText.centre(at[0], at[1], at[2]));
+            }
+            for (int index = 0; index < NetworkOverviewMenu.ROWS; index++) {
+                check.fits("the channels' header", OverviewWindowText.channelsHeader().line(index));
+                check.fits("no channel", OverviewWindowText.channelsNone().line(index));
+                check.fits("the pads' header", OverviewWindowText.padsHeader(68).line(index));
+                check.fits("the injectors' header", OverviewWindowText.injectorsHeader(3).line(index));
+                check.fits("no injector", OverviewWindowText.injectorsNone().line(index));
+            }
+            // Every row is as wide as the next: the sweeps go over the first and the last.
+            for (int index : new int[] {0, NetworkOverviewMenu.ROWS - 1}) {
+                for (int channel = 0; channel < 16; channel++) {
+                    for (int kinds = 1; kinds < 1 << TransferKind.all().length; kinds++) {
+                        for (int senders : CHANNEL_COUNTS) {
+                            for (int receivers : CHANNEL_COUNTS) {
+                                OverviewWindowText.Row row = OverviewWindowText.channel(
+                                        new NetworkOverview.Channel(channel, kinds, senders, receivers));
+                                check.fitsAsWritten("a channel's row", row.line(index));
+                                channelForms[form(row, index, check, lang)]++;
+                            }
+                        }
+                    }
+                }
+                for (int[] at : NEAR_SPOTS) {
+                    GlobalPos spot = GlobalPos.of(Level.OVERWORLD, new BlockPos(at[0], at[1], at[2]));
+                    for (long[] charge : CHARGES) {
+                        OverviewWindowText.Row row = OverviewWindowText.injector(overview,
+                                new NetworkOverview.Injector(spot, true, charge[0], charge[1]));
+                        check.fitsAsWritten("an injector's row", row.line(index));
+                        injectorForms[form(row, index, check, lang)]++;
+                        String drawn = TextWidth.asWritten(row.line(index).fit(check.written), lang);
+                        String bare = TextWidth.asWritten(OverviewWindowText.position(overview, spot), lang);
+                        if (drawn.equals(bare) && charge[1] != Long.MAX_VALUE) {
+                            failures.putIfAbsent("what an injector holds", language.getKey() + ", an injector at "
+                                    + spot.pos().toShortString() + " holding " + charge[0] + " of " + charge[1]
+                                    + " FE: its row says only where it is");
+                        }
+                    }
+                    check.fitsAsWritten("an unloaded injector's row", OverviewWindowText.injector(overview,
+                            new NetworkOverview.Injector(spot, false, 0, 0)).line(index));
+                }
+                for (int[] at : FAR_SPOTS) {
+                    GlobalPos far = GlobalPos.of(Level.NETHER, new BlockPos(at[0], at[1], at[2]));
+                    check.placed("an injector's row in another dimension", OverviewWindowText.injector(overview,
+                            new NetworkOverview.Injector(far, true, Long.MAX_VALUE, Long.MAX_VALUE)).line(index));
+                    for (String label : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
+                        check.placed("a pad's row", OverviewWindowText.pad(overview, new NetworkOverview.Pad(far, Direction.UP,
+                                true, true, LinkReach.NONE, everyLink, label)).line(index));
+                    }
+                }
+            }
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(LineCheck.report("the overview's text", failures));
+        }
+        helper.assertTrue(measured[0] > 5_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        helper.assertTrue(channelForms[0] > 0 && channelForms[1] + channelForms[2] + channelForms[3] > 0, "channel rows were seen with their kinds"
+                + " written out and with the letters, so the sweep tried a row too long for its words: "
+                + java.util.Arrays.toString(channelForms));
+        helper.assertTrue(injectorForms[0] > 0, "an injector's row at an ordinary place says what it holds, what it can and"
+                + " the unit: " + java.util.Arrays.toString(injectorForms));
+        ActualGenerators.LOGGER.info("[overview text] {} lines measured; channel rows by form {}, injector rows by form {}",
+                measured[0], java.util.Arrays.toString(channelForms), java.util.Arrays.toString(injectorForms));
+        helper.succeed();
+    }
+
+    /** Which of a row's forms is drawn: 0 the longest; the last when none fits. */
+    private static int form(OverviewWindowText.Row row, int index, LineCheck check, Map<String, String> lang) {
+        String drawn = TextWidth.asWritten(row.line(index).fit(check.written), lang);
+        for (int form = 0; form < row.forms().size(); form++) {
+            if (drawn.equals(TextWidth.asWritten(row.forms().get(form), lang))) {
+                return form;
+            }
+        }
+        return row.forms().size() - 1;
+    }
+
     /** What a row of the picker counts: his screenshot's 1 and 68, and past what any world has. */
     private static final int[] PICKER_COUNTS = {0, 1, 68, 9_999, 100_000, Integer.MAX_VALUE};
 
@@ -562,7 +843,7 @@ public final class PadWindowTests {
     }
 
     /** The names to try at a length: none, one letter, the widest ASCII glyph and a full-width one, each at the most kept. */
-    private static List<String> names(int length) {
+    static List<String> names(int length) {
         return List.of("", "A", "@".repeat(length), "電".repeat(length), "Ab ".repeat(length / 3 + 1).substring(0, length));
     }
 
@@ -605,7 +886,7 @@ public final class PadWindowTests {
         return new ArrayList<>(values);
     }
 
-    private static boolean inside(MachineLayout.Box inner, MachineLayout.Box outer) {
+    static boolean inside(MachineLayout.Box inner, MachineLayout.Box outer) {
         return inner.x() >= outer.x() && inner.y() >= outer.y()
                 && inner.x() + inner.width() <= outer.x() + outer.width()
                 && inner.y() + inner.height() <= outer.y() + outer.height();

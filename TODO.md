@@ -78,9 +78,15 @@ Open from this review:
   Mekanism's own side setup gives copper, the infusion item and the alloy a face each, the rig
   leaves that setup alone, and the copper comes off the base's network while the redstone comes
   off the mods' own. One pad would mean setting the infuser's sides by code.
-- Text the screen still places itself, with no walker: `FilterScreen`, `NetworkOverviewScreen`,
-  `MultiblockPreviewRow`, the button text of `EnergyInjectorScreen`. Move each to lines the
-  menu builds and add the screen to `checkPadWindowTextIsFitted`.
+- Text the screen still places itself, with no walker. Done 2026-12-17 for `FilterScreen`,
+  `NetworkOverviewScreen`, `MultiblockPreviewRow` and the button of `EnergyInjectorScreen`
+  (eight lines that never fitted came out of it, `knowledge/windows-and-ui.md`). Left:
+  `RedstoneHatchScreen`, the title or bar caption of `AnnihilationFurnaceScreen`,
+  `FluxCouplerScreen`, `TeslaArrayScreen`, `LinkOverlayOptionsScreen` and `PadApplyScreen`,
+  and in `MachineScreen` the ramp bar's percentage, the side panel's letters and the auto
+  button's "IN" / "OUT".
+- The network overview's centre has a line of its own and the list shows 14 rows, not 15: the
+  agent's call (the old line never showed the coordinates), his to reverse.
 - Batch a window's fills and text into one draw (`LogicPadScreen`, `MachineScreen`,
   `NetworkPickerScreen`), read off the next spark profile.
 
@@ -536,6 +542,19 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     spares you; wood beside it does not catch; water poured beside it makes no obsidian and
     no stone.
 
+- The windows whose text moved into the menu (2026-12-17, nothing of it seen in a client):
+  - Network overview (the eye in the picker): under the owner's line a second line, "Centre
+    x y z", with the numbers; the list starts a little lower and shows 14 rows.
+  - Overview, a channel carrying three or four kinds: the row reads "White · I F E R · 2▲ 3▼"
+    (letters, the counts still on the row); its tooltip lists the kinds by name.
+  - Overview, an injector far out: its row drops "FE", then the capacity, never the position;
+    an unloaded injector's tooltip says "Unloaded".
+  - Filter window, an entry's tag page with nothing typed: the hint is two rows ("Type a tag
+    above, or click the" / "slot with an item to see its tags"), neither past the window.
+  - Filter window with no entry: "No entries: anything passes" stands whole on its own line.
+  - Filter named on an anvil with a very long name: the title ends in "..." inside the window.
+  - A controller's size row and the Resize popover look as they did; the Energy Injector's
+    network button cuts a long network name with "..." inside the button.
 - The guide (2026-12-17, nothing of it seen in a client):
   - The pad window has a fifth tab in the bay, a question mark under Reset. Hover: "Guide:
     Logic Pads", "Click: open its page". Click: the guide opens at Logic Pads; Esc comes back

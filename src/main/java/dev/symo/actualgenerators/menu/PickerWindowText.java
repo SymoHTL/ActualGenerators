@@ -37,18 +37,12 @@ public final class PickerWindowText {
 
     /** A button's word, centred on it. */
     public static Line button(MachineLayout.Box button, String key) {
-        return PadWindowText.aligned(inner(button), Align.CENTRE, 0, Tone.LIGHT, Component.translatable(key));
+        return PadWindowText.onButton(button, Tone.LIGHT, Component.translatable(key));
     }
 
     /** A word where a button would be, for a player it is not a button for. */
     public static Line word(MachineLayout.Box button, String key) {
-        return PadWindowText.aligned(inner(button), Align.CENTRE, 0, Tone.MUTED, Component.translatable(key));
-    }
-
-    /** The text's place on a button: two pixels in from either side, on the middle line. */
-    private static MachineLayout.Box inner(MachineLayout.Box button) {
-        return new MachineLayout.Box(button.name() + " text", button.x() + 2, button.y() + (button.height() - 8) / 2 + 1,
-                button.width() - 4, 8);
+        return PadWindowText.onButton(button, Tone.MUTED, Component.translatable(key));
     }
 
     /** What the list says while there is nothing in it: the fact in the first row, what to do in the second. */

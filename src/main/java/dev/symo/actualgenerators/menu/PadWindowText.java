@@ -59,7 +59,15 @@ public final class PadWindowText {
         /** An unpicked segment's letters. */
         DIM(0x9A9A9A, false),
         /** A caption whose number means nothing for the open kind. */
-        NA(0xA8A8A8, false);
+        NA(0xA8A8A8, false),
+        /** A mark of something switched on, on the light panel. */
+        ON(0x4CA86B, false),
+        /** A mark of something set to refuse, on the light panel. */
+        WARN(0xA05050, false),
+        /** A letter on a dark box, beside the number it names. */
+        INK(0xF4F4F4, false),
+        /** White with no shadow: a row of a dark list. */
+        PLAIN(0xFFFFFF, false);
 
         public final int colour;
         public final boolean shadow;
@@ -130,6 +138,26 @@ public final class PadWindowText {
             fixed.add(ignored -> form);
         }
         return new Line(box, align, lead, tone, null, fixed);
+    }
+
+    /**
+     * A line whose text has no ceiling (a tag's id, a thing's name, an error a parser wrote):
+     * one form, cut at the box by whoever draws it, the whole of it in the tooltip. A test can
+     * hold it to its place and to room for a few letters and the cut mark, never to fitting.
+     */
+    static Line cut(MachineLayout.Box box, Tone tone, Component text) {
+        return aligned(box, Align.LEFT, 0, tone, text);
+    }
+
+    /** A word on a button, centred: two pixels in from either side, on the middle line. */
+    static Line onButton(MachineLayout.Box button, Tone tone, Component word) {
+        return aligned(new MachineLayout.Box(button.name() + " text", button.x() + 2,
+                button.y() + (button.height() - 8) / 2 + 1, button.width() - 4, 8), Align.CENTRE, 0, tone, word);
+    }
+
+    /** A box inside another: {@code dx}, {@code dy} from its corner, for a piece of text set into it. */
+    static MachineLayout.Box part(MachineLayout.Box box, String name, int dx, int dy, int width, int height) {
+        return new MachineLayout.Box(box.name() + " " + name, box.x() + dx, box.y() + dy, width, height);
     }
 
     @SafeVarargs

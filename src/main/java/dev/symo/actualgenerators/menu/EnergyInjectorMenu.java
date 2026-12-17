@@ -233,6 +233,19 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         return List.of(NETWORK_BUTTON, REACH_LINE);
     }
 
+    /** What the network button says: the network's name, cut where the button ends, or that there is none. */
+    public PadWindowText.Line networkLine() {
+        return networkLine(isLinked(), machine.networkName());
+    }
+
+    public static PadWindowText.Line networkLine(boolean linked, String name) {
+        MachineLayout.Box text = PadWindowText.part(NETWORK_BUTTON, "text", 3, 2, NETWORK_BUTTON.width() - 6, 8);
+        if (!linked) {
+            return PadWindowText.line(text, PadWindowText.Tone.LIGHT, Component.translatable("gui.actualgenerators.link.unlinked"));
+        }
+        return PadWindowText.named(text, PadWindowText.Tone.LIGHT, name, shown -> shown);
+    }
+
     @Override
     public List<TextLine> textLines() {
         List<TextLine> lines = new ArrayList<>(super.textLines());
