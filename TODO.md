@@ -286,7 +286,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Built, green locally and in CI (2026-12-08, pull request 2), not yet seen in a client:
      - the movers and the door against inventories that are not vanilla's
        (`ForeignInventoryTests`, seven defects fixed, `knowledge/pads-and-foreign-inventories.md`);
-     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 66 tests
+     - the run among the pack's real jars (`./gradlew runGameTestServer -Pcompat`, 75 tests
        over Sophisticated Storage, Functional Storage, AE2, Refined Storage, Mekanism, Create,
        Powah, Ender IO, Pipez, Immersive Engineering, Modern Industrialization and RFTools
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
@@ -315,13 +315,19 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      stack already in it never told the block, so after a reload the block had the items
      back; and a shift-click topped up slots that refuse the item, result slots among them
      (`menu/BlockSlot`, `knowledge/shift-click-into-block-slots.md`).
-   - NOT RUN against the pads: Just Dire Things in a rig (table rows only; Flux Networks and
+   - Run 2026-12-17: Just Dire Things' inventory holder (a send there and back) and its first
+     generator (fuelled through its pad, its power out through the same pad), and Industrial
+     Foregoing's Resourceful Furnace fed and emptied through pads. The furnace hands its ore
+     back through any face, so a pad that sends from it needs a Filter for the ingot; with one
+     it delivers (`knowledge/pack-compat-run.md`, "A machine that hands its inputs back").
+   - NOT RUN against the pads: the rest of Just Dire Things (table rows only; Flux Networks and
      LaserIO have had one each since 2026-12-13, a Surge Bank into a plug or a node and a point or
      a linked node into a bank, both at the bank's full 20,000 FE/t; Super Factory Manager one
      since the same day, feeding, powering and emptying a crusher and a hatch with no side named),
-     Integrated Tunnels and XNet as movers, RFTools modular
+     Integrated Tunnels and XNet as movers (each needs its network set up through that mod's
+     own window data), RFTools modular
      storage (it needs a module put in through its window), Industrial
-     Foregoing's machines; Almost Unified (read from the pack's config, not run); other mods' pipes and cables on our
+     Foregoing's other machines; Almost Unified (read from the pack's config, not run); other mods' pipes and cables on our
      machines' faces beyond Pipez, Mekanism, Flux, LaserIO and SFM (Pipez item, energy and fluid pipes on a
      Resonance Crusher and two fluid hatches ran 2026-12-12; Mekanism transporters, a universal
      cable and a mechanical pipe the same day, and a Surge Bank into a universal cable at the
