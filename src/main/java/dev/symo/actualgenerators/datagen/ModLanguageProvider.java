@@ -394,7 +394,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.always", "Ignored");
         add("gui.actualgenerators.redstone.with_signal", "Needs a signal");
         add("gui.actualgenerators.redstone.without_signal", "Needs no signal");
-        add("gui.actualgenerators.redstone.never", "Off");
         add("gui.actualgenerators.mode.disabled", "Disabled");
         add("gui.actualgenerators.mode.input", "Input");
         add("gui.actualgenerators.mode.output", "Output");
@@ -478,7 +477,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.distribution.even_split", "Even split");
         add("gui.actualgenerators.link.priority", "Priority %s: higher goes first");
         add("gui.actualgenerators.link.keep.off", "Keep: off");
-        add("gui.actualgenerators.link.keep.energy", "Energy has no count");
         add("gui.actualgenerators.link.amount", "Amount: %s a send");
         add("gui.actualgenerators.link.amount.auto", "Amount: %s a send, the tier's limit");
         add("gui.actualgenerators.link.delay", "Delay: %s ticks (%ss)");
@@ -493,7 +491,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.caption.full", "Full");
         add("gui.actualgenerators.link.full", "Full at %s: 15 there, 1 at the first");
         add("gui.actualgenerators.link.full.off", "Full at: any stock at all");
-        add("gui.actualgenerators.link.field.redstone", "A level has no such number");
         add("gui.actualgenerators.link.source", "Reads: %s");
         add("gui.actualgenerators.link.source.signal", "the signal into the pad or its block");
         add("gui.actualgenerators.link.source.comparator", "the block's comparator reading");
@@ -633,7 +630,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.hint", "Match: must carry this data, may carry more");
         add("gui.actualgenerators.filter.entry.back", "Back");
         add("gui.actualgenerators.filter.entry.row.hint", "Click: stand for this tag");
-        add("gui.actualgenerators.filter.entry.group", "A tag, mod, damaged or enchanted entry reads no NBT");
         add("gui.actualgenerators.filter.tag", "Any %s");
         add("gui.actualgenerators.filter.mod", "Any from %s");
         add("gui.actualgenerators.picker.title.pad", "%s pad: pick a network");
@@ -643,7 +639,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.leave", "Leave");
         add("gui.actualgenerators.picker.row", "%s pads \u00b7 %s inj");
         add("gui.actualgenerators.picker.row.one", "%s pad \u00b7 %s inj");
-        add("gui.actualgenerators.picker.empty", "No networks yet. Name one and create it.");
+        add("gui.actualgenerators.picker.empty", "No networks yet");
+        add("gui.actualgenerators.picker.empty.hint", "Name one and create it");
         add("gui.actualgenerators.picker.colour", "Colour: %s");
         add("gui.actualgenerators.picker.colour.hint", "Paints the network this block is on");
         add("gui.actualgenerators.picker.row.hint", "Click: join this network");
@@ -653,9 +650,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.view.hint", "Click: every pad, injector and channel \u00b7 Joins nothing");
         add("gui.actualgenerators.picker.delete", "Delete this network");
         add("gui.actualgenerators.picker.delete.hint", "Click: forget it, with its channels, colour and labels");
-        add("gui.actualgenerators.picker.delete.owner", "The owner's to delete");
-        add("gui.actualgenerators.picker.delete.full", "Still has %s pads \u00b7 %s inj: empty it first");
-        add("gui.actualgenerators.picker.delete.full.one", "Still has %s pad \u00b7 %s inj: empty it first");
         add("gui.actualgenerators.overview.channels", "Channels");
         add("gui.actualgenerators.overview.channels.none", "No channel carries anything yet");
         add("gui.actualgenerators.overview.channel.counts", "%s\u25b2 %s\u25bc");
@@ -708,7 +702,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.claim", "Claim");
         add("gui.actualgenerators.picker.claim.tip", "Nobody's yet: anyone may run it");
         add("gui.actualgenerators.picker.claim.hint", "Click: make it yours, and private");
-        add("gui.actualgenerators.picker.owner.only", "The owner's to change");
         add("gui.actualgenerators.picker.shared.public", "Public");
         add("gui.actualgenerators.picker.shared.private", "Private");
         add("gui.actualgenerators.picker.shared.public.tip", "Public: anyone may put a block on it");
@@ -738,6 +731,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.facing.down", "Down");
 
         add("block.actualgenerators.energy_injector", "Energy Injector");
+        add("gui.actualgenerators.injector.usage", "Usage: %s FE/t");
         add("gui.actualgenerators.injector.serving", "Paying for %s pads");
         add("gui.actualgenerators.injector.serving.one", "Paying for %s pad");
 

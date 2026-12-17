@@ -91,8 +91,9 @@ One operation of each; the batch multiplies it.
 So a Polymer costs 4 sugar and a bucket of water, a quarter of which comes back, and a bucket
 of Corium costs four buckets of brine. Eight Polymer around an empty centre make four Polymer Decking, the deck of the
 [Tesla Array](generators.md). Corium is the heat of the [Annihilation Furnace](multiblocks.md); it
-behaves like lava in the world and never makes new source blocks, so what you pour is what you
-have.
+flows like lava and never makes new source blocks, so what you pour is what you have. It sets
+nothing alight and does not turn to stone beside water, and whoever stands in it burns ten
+times as fast as in lava.
 
 When the hatches hold what two recipes take, the one that asks for more kinds of input runs:
 sugar and water make ethanol. Water alone becomes salt, so a Refinery that runs out of sugar

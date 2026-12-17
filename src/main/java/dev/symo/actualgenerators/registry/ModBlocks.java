@@ -14,6 +14,7 @@ import java.util.EnumMap;
 import java.util.ArrayList;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.GeothermalCasingBlock;
+import dev.symo.actualgenerators.generator.CoriumBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlock;
 import dev.symo.actualgenerators.generator.TeslaArrayBlock;
@@ -94,10 +95,13 @@ public final class ModBlocks {
                         .sound(SoundType.EMPTY));
     }
 
-    /** Corium in the world: lava that never spreads its source, with the furnace as its only use. */
+    /**
+     * Corium in the world: lava that never spreads its source, with the furnace as its only use,
+     * and ten times lava's burn for what stands in it ({@link CoriumBlock}).
+     */
     public static final DeferredBlock<LiquidBlock> CORIUM = BLOCKS.registerBlock(
             "corium",
-            properties -> new LiquidBlock(ModFluids.CORIUM.get(), properties),
+            properties -> new CoriumBlock(ModFluids.CORIUM.get(), properties),
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_ORANGE)
                     .replaceable()

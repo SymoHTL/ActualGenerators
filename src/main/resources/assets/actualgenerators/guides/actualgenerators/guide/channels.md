@@ -80,9 +80,9 @@ Under In, Out and Push sits a torch button each: that job's redstone mode.
 - **Ignored**: runs whatever the signal.
 - **Needs a signal**: runs only while there is one.
 - **Needs no signal**: stops while there is one.
-- **Off**: never runs.
 
-A left click steps forward, a right click back, and the tooltip lists all four. The signal is the
+A left click steps forward, a right click back, and the tooltip lists all three. To switch a job
+off, press In, Out or Push itself. The signal is the
 one into the pad's own block or into the block the pad is on.
 
 A fresh pad starts with In on Ignored and with Out and Push on Needs no signal: a lever beside a

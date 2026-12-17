@@ -106,7 +106,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL) : super.extraChrome();
+        return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL, MachineLayout.BUILD_TAB) : super.extraChrome();
     }
 
     @Override

@@ -26,6 +26,7 @@ config server annihilation_furnace.ticksPerOperation int
 config server chemical_reactor.capacityPerInteriorBlock long
 config server chemical_reactor.energyPerOperationTick int
 config server chemical_reactor.energyTier int
+config server corium.damagePerHit int
 config server corrosion_cell.capacity long
 config server corrosion_cell.energyPerTick int
 config server corrosion_cell.ticksPerStage int

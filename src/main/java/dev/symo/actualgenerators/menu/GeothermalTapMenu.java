@@ -76,11 +76,6 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
     }
 
     @Override
-    public List<MachineLayout.Box> extraChrome() {
-        return machine.isFormed() ? List.of() : super.extraChrome();
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.GEOTHERMAL_TAP.get();
     }
