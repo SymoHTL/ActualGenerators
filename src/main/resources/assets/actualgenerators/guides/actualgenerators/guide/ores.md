@@ -116,14 +116,8 @@ Block of Salt.
 - **Aluminium**: the Tesla Array's Capacitance Cages.
 - **Salt**: the Corrosion Cell.
 
-## Other mods and packs
+## Other mods' metals
 
-Everything here is under the common tags (`c:ores/lead`, `c:raw_materials/lead`,
-`c:dusts/lead`, `c:ingots/lead`, `c:storage_blocks/lead`, and the same for the others), so
-another mod's lead is lead in every recipe, and another mod's machines take ours. Wolframite is
-tagged as `tungsten`, bauxite as `aluminum`, Rock Salt and Salt as `salt`.
-
-Where each ore is found is data. A datapack changes any number under
-`data/actualgenerators/worldgen/`, and takes an ore out of the world with a file at
-`data/actualgenerators/neoforge/biome_modifier/lead_ore.json` that holds
-`{"type": "neoforge:none"}`. An ore only appears in chunks made after the mod was added.
+Another mod's lead is lead in every recipe here, and another mod's machines take ours; the same
+goes for the others. An ore only appears in chunks made after the mod was added. The tags and
+how a pack moves an ore or takes it out are under [For pack makers](pack-makers.md).

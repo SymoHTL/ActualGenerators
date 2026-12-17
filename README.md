@@ -26,7 +26,7 @@ was redesigned from scratch.
   Array reactor. Each stage is gated by what the machine before it makes: steel
   from the Crude Blast Furnace, tungsten and aluminium from the Electric Blast
   Furnace, Polymer and Circuit Boards from the Chemical Reactor. The Tesla Array
-  asks for a nether star and a bottle of dragon's breath besides.
+  asks for a Nether Star and a bottle of Dragon's Breath besides.
 - **Performance is a feature.** Full feature set, minimal cost: event-driven
   logic instead of per-tick world scans, no ticking cable networks, idle
   machines sleep, and visuals stay renderer-cheap. Server TPS and client FPS
@@ -56,7 +56,7 @@ Nine, every one of them built:
 | Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
 | Early | Photovore | Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
 | Early | Corrosion Cell | A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
-| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
+| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Output Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
 | Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Extreme Temperature Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
@@ -72,7 +72,7 @@ Every machine in the mod ships with the same chassis:
   into whatever it was set down next to.
 - **Redstone modes** — ignored, needs a signal, needs no signal, off.
 - **Copy & paste** — the machine's sides and redstone mode, and on a crusher
-  what it has calibrated, copy to a config card and paste onto any other machine.
+  what it has calibrated, copy to a Config Card and paste onto any other machine.
 - **Four upgrades** —
   **Energy** (more FE I/O and capacity),
   **Speed** (raises base speed up to a ceiling),
@@ -89,14 +89,14 @@ Every machine in the mod ships with the same chassis:
   itself: speed and batch go up at the same FE per operation, so FE/t rises
   linearly with the tier the way it does with batching, never the way it does
   with speed upgrades. Processing machines only; a generator has no fuel to
-  trade for it. A higher tier crouch-used on the block swaps in and hands the
+  trade for it. A higher tier, used on the block while crouching, swaps in and hands the
   old one back. Each rung up to netherite is four of its material round the rung
   below, plus a gate item from gold up; ultimate is a netherite tier and a nether
   star.
 - **Five energy tiers** — a machine that makes things draws 20, 100, 500,
   5,000 or 50,000 FE a tick for one operation bare, the simplest machines on
   the first tier and the hardest on the fifth, a multiblock for every item of its
-  lot; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
+  batch; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
   Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3.
 - **Persistent overclock** — the overclock ramps up while the machine works and
   does **not** reset between recipes; it only decays when the machine runs out
@@ -144,7 +144,7 @@ tick.
 - **The size is the grade.** No tier, and no upgrades on the generators (the Electric Blast
   Furnace and the two plants take the four upgrades as well): every block of air inside the
   Annihilation Furnace is one more item per operation, every block in the tap's plate one more share of the rating,
-  every tower of the array another share again, and the buffer and the hatch rate grow with
+  every Tesla Coil of the array under open sky another share again, and the buffer and the hatch rate grow with
   it. Want more, build bigger.
 - **The shape is the controller's.** The framework walks a hollow box by default; a controller
   that is another shape says where it stands and what goes where, and the finder, the
@@ -167,11 +167,11 @@ tick.
   press the eye and a hologram of the structure stands round the controller, a ghost of every
   block still to place drawn as itself, orange where a floor wants a fluid, red through walls
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
-  hatch crouch-used on a casing takes its place. The sizes stick with the controller. The guide shows
+  hatch used on a casing while crouching takes its place. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
 - **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
   fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch and a
-  nether star): an energy hatch lends the buffer FE (a netherite one
+  Nether Star): an energy hatch lends the buffer FE (a netherite one
   8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
   hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
   a bigger tank (eight buckets to 4,096). The buffer is the controller's and is never clamped
@@ -181,7 +181,7 @@ tick.
   machine has: the hatch's six faces relative to how you placed it, the ones looking into the
   structure greyed out, and the IN toggle (on an input hatch) or the OUT toggle (on an output
   one) for whether the hatch moves things itself on the structure's transfer pass; no
-  redstone mode, the toggle is the switch. A crouch-click with the **Wrench** flips that toggle
+  redstone mode, the toggle is the switch. The **Wrench**, crouched and used on the hatch, flips that toggle
   without opening anything. Every open face wears a marker. No pipes needed; the controller's
   name at the top of the window is a click away from its window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
@@ -202,7 +202,7 @@ tick.
   block, is full heat, lava forty percent, poured and scooped through the controller with a
   bucket. Heat times load is the efficiency every item is paid at; load is how the slots are
   managed, no load up to a batch held and a straight line down to a quarter with the slots
-  stuffed. Efficiency scales what a lot pays, never how long it takes.
+  stuffed. Efficiency scales what a batch pays, never how long it takes.
 
 ### Machines
 
@@ -234,7 +234,7 @@ tick.
   Thermal Brine into salt, Lithium Carbonate and Thermal Sludge. The Chemical Reactor is a cube of casing
   edges and Reactor Glass (3×3×3 to 7×7×7) and puts things together: ethylene
   into Polymer, sludge into Corium, Polymer with glass and copper into Circuit
-  Boards. Everything passes through the hatches, the box is the lot, and both
+  Boards. Everything passes through the hatches, the box is the batch, and both
   take the four upgrades. Recipes are datapack types
   (`actualgenerators:refining`, `actualgenerators:reacting`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
@@ -243,7 +243,7 @@ tick.
   *calibration*: several times as long, and it pays the plain yield only. After
   that the frequency is written down — the material runs at full speed and the
   crusher shakes a bonus loose on top. Calibration is one-time per material, it
-  survives being mined up, and the standard config card copies it to the next
+  survives being mined up, and the standard Config Card copies it to the next
   crusher, so the work is never done twice. Ores and raw lumps double into
   dust, vanilla's and our lead, nickel, silver, wolframite and bauxite, through
   the common `c:ores/*` and `c:raw_materials/*` tags, so another mod's ore
@@ -318,7 +318,7 @@ item-or-fluid entry or a tag entry, and a Reset tab that clears the list on a
 second click. An entry's page is a slot (click with an
 item for the item, right click for the fluid inside it, or drag from JEI), its
 NBT as text to edit with Match or Ignore beside it (Pipez's rule: matching means
-the stack carries what the entry carries and may carry more), IN and EX for
+the stack carries what the entry carries and may carry more), IN and OUT for
 which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
 Block entries always win. Crouch-use a filter on a chest, a tank or a machine to
@@ -333,7 +333,7 @@ through against a number you set) and every receiving pad on the channel
 powers the block it is on, the way a lever would, at the highest level any
 sender read. A lever beside one pad reaches a lamp beside another the same
 tick; a button's pulse is not missed. The held tool also draws each network's
-reach as a globe round its centre, hidden by walls; crouch-use the tool to
+reach as a globe round its centre, hidden by walls; crouch and use the tool to
 choose what it draws.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
@@ -378,7 +378,7 @@ with the same label on the same network has the same settings, and a change made
 by hand on one reaches all of them, filters and upgrades included, out of your
 inventory; a red banner counts the pads that went without when you had none to
 give. Taking a label the network knows asks which way round: take its settings,
-or push this pad's onto it. The **config card** copies a whole pad with a crouch
+or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
 in the off hand it sets up every pad placed with the other; used at nothing it
@@ -461,7 +461,7 @@ see every network in view. It does nothing else — the wrench and pickup modes 
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
 card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
-crouch-clicked on a hatch, flips its IN or OUT toggle. The **Hammer** makes the
+crouched and used on a hatch, flips its IN or OUT toggle. The **Hammer** makes the
 first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket.
 
 ### Crafting
@@ -481,7 +481,7 @@ network comes with the first steel: the pads, the injector and the tool take
 copper, amethyst and an ender pearl. Upgrades are single-row recipes because they are made by the
 handful; a tier is four of its material round the rung below it, iron round a
 casing, and from gold up one gate item besides (Polymer, a Circuit Board, a
-tungsten ingot), and ultimate a nether star. Ingredients come from `c:` common tags wherever a tag exists, so
+tungsten ingot), and ultimate a Nether Star. Ingredients come from `c:` common tags wherever a tag exists, so
 another mod's copper is the same as vanilla's.
 Each tier of machine costs about five times the one below it: a tier's wall
 blocks are crafted out of the tier below's and the tier's own product (Machine
@@ -520,7 +520,7 @@ mod's own logic — install what you like.
   bar is Jade's own, fed with the mod's numbers, since a structure's buffer can
   pass two billion FE.
 - **GuideME** — an in-game guide with a page for everything: the chassis,
-  upgrades and tiers, every generator, the Crusher, storage, and the whole of
+  upgrades and tiers, every generator, the Resonance Crusher, storage, and the whole of
   Logic Pads. Craft it from a book and a copper ingot; the recipe only exists
   when GuideME is installed, and the mod never compiles against it.
 - **EMI** — planned; recipe viewing for all machines.
@@ -574,7 +574,7 @@ src/main/java/dev/symo/actualgenerators/
   worldgen/                 the ores' veins, written by runData
   menu/                     containers and the GUI layout the screens read
   client/                   screens and other client-only code
-  item/                     upgrades, tools, the config card, the filter and the crystal
+  item/                     upgrades, tools, the Config Card, the filter and the crystal
   compat/                   JEI, Jade and the rest, never a hard dependency
   registry/                 DeferredRegisters
   datagen/                  data providers; run with ./gradlew runData

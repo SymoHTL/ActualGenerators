@@ -47,7 +47,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   Checked by `./gradlew runGameTestServer -Pbare`: the run with JEI, Jade, GuideME and spark
   left off, every gametest on a server that has our jar alone (a CI step since 2026-12-08;
   seen red with a `new ActualGeneratorsJadePlugin()` in the mod's constructor).
-  - GuideME is `localRuntime` only, never compiled against: the guide is data
+  - GuideME is data, and since 2026-12-17 one call (`compat/guideme/GuideCompat.open`,
+    `GuidesCommon.openGuide(player, actualgenerators:guide, PageAnchor.page(...))`, `compileOnly`)
+    that the pad window's Guide tab makes behind `ModList.isLoaded("guideme")`; on a client it
+    opens the guide over the screen it was called from and goes back to that screen when the
+    guide is shut (`GuideNavigation.navigateTo`, read off the 21.1.17 jar with javap). The
+    guide is data
     (`assets/actualgenerators/guideme_guides/guide.json`, pages under
     `guides/actualgenerators/guide/*.md`), and the guide book's recipe is datagen'd by id lookup
     (`ModRecipeProvider.guide`) behind `ModLoadedCondition("guideme")`. Every feature gets a page;

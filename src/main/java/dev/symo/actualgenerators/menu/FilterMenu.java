@@ -18,11 +18,11 @@ import java.util.List;
  * A Filter item's window: one list of entries, a row each, and one button that adds one.
  *
  * <p>The list page is the filter read at a glance: each row is the entry's picture and name, its
- * marks (IN, EX, whether it lets its match through or stops it) and a remove button. <b>Add</b>
+ * marks (IN, OUT, whether it lets its match through or stops it) and a remove button. <b>Add</b>
  * asks what kind of entry, an item or a tag, and opens that entry's page; so does a click on a
  * row. The pages are the screen's, over this one menu: the item page is a slot to click the item
  * or fluid into, the entry's data (what used to be NBT) written out with a Match/Ignore switch,
- * and the three switches every entry has, IN, EX and whitelist-or-blacklist; the tag page is the
+ * and the three switches every entry has, IN, OUT and allow-or-block; the tag page is the
  * same slot, the same three switches and a list of the pictured thing's tags to pick from.
  *
  * <p>The slot on the pages is a picture, never an item: nothing is behind it, so no vanilla move
@@ -78,9 +78,9 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box ENTRY_NAME = new MachineLayout.Box("entry name", 30, 18, 138, 9);
     /** Item page only: whether the data written below has to match. */
     public static final MachineLayout.Box ENTRY_MATCH_BUTTON = new MachineLayout.Box("entry match", 30, 29, 62, 12);
-    public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 94, 29, 18, 12);
-    public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 114, 29, 18, 12);
-    public static final MachineLayout.Box ENTRY_MODE_BUTTON = new MachineLayout.Box("entry mode", 134, 29, 34, 12);
+    public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 94, 29, 16, 12);
+    public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 112, 29, 22, 12);
+    public static final MachineLayout.Box ENTRY_MODE_BUTTON = new MachineLayout.Box("entry mode", 136, 29, 32, 12);
     /** Item page: the entry's components, written out, wheel to scroll. */
     /** The item page's data box: the entry's components as text to edit, Apply under it, and what came of the last Apply. */
     public static final MachineLayout.Box ENTRY_DATA = new MachineLayout.Box("entry data", 8, 44, 160, 66);
@@ -109,7 +109,7 @@ public class FilterMenu extends AbstractContainerMenu {
         return new MachineLayout.Box("row " + row + " label", 28, ROW_Y + row * ROW_HEIGHT + 5, 72, 9);
     }
 
-    /** IN, EX and the mode, as small marks. */
+    /** IN, OUT and the mode, as small marks. */
     public static MachineLayout.Box rowMarks(int row) {
         return new MachineLayout.Box("row " + row + " marks", 102, ROW_Y + row * ROW_HEIGHT + 5, 48, 9);
     }

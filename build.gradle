@@ -866,11 +866,16 @@ dependencies {
     // never a dependency; the mod loads it only when AE2 is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
 
+    // GuideME's open-a-page call (compat/guideme): what the pad window's Guide tab presses,
+    // compiled against and never a dependency; a screen asks for it only when GuideME is there.
+    compileOnly "maven.modrinth:guideme:${guideme_version}"
+
     if (!bare) {
         localRuntime "mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}"
         localRuntime "maven.modrinth:jade:${jade_version}"
 
-        // GuideME: the in-game guide is data (markdown pages), so the mod never compiles against it.
+        // GuideME: the in-game guide is data (markdown pages); the one call into it is compiled
+        // against above.
         localRuntime "maven.modrinth:guideme:${guideme_version}"
 
         // spark: the dev client profiles every play session through it (client/SparkAutoProfiler) so

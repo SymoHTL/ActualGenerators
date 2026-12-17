@@ -34,7 +34,7 @@ Filters replicate too, out of your inventory: a pad that needs a filter it does 
 blank Filter from your inventory with the right contents written on it. When you have none to
 give, the label box shows a red banner for how many pads went without; click it to dismiss.
 
-## The config card on a pad
+## The Config Card on a pad
 
 The **Config Card** copies a pad like it copies a machine: crouch and use it on the pad. Use it on
 another pad and it asks: **This pad**, or **This pad and every touching pad on the same face**. The

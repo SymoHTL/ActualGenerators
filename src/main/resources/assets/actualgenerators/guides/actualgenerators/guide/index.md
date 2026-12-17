@@ -12,19 +12,20 @@ item and number the mod ships, and the reasoning behind the ones that are not ob
 
 Everything the mod adds can be crafted; nothing needs another mod. If a number in here does not
 match your game, a pack has moved it in the server config, which is where every balance number
-lives.
+lives. What a pack or another mod can change is on one page, [For pack makers](pack-makers.md).
 
 ## Where to start
 
 - [Getting started](getting-started.md): the Machine Casing, your first generator, your first pad.
-- [The machine chassis](machines.md): faces, redstone, the config card. Every machine works the same way.
+- [The machine chassis](machines.md): faces, redstone, the Config Card. Every machine works the same way.
 - [Upgrades](upgrades.md) and [tiers](tiers.md): two ways to make a machine better, priced very differently.
 - [Generators](generators.md): what each one is paid by, and what it refuses.
 - [Multiblocks](multiblocks.md): boxes of casing with hatches for doors. The box is the grade.
 - [Crude Blast Furnace](crude-blast-furnace.md): the first machine. Coal, bricks, steel, and the parts every other machine is built from.
-- [Ores](ores.md): lead, nickel, silver, wolframite, bauxite and rock salt. Where each is and which pickaxe takes it.
+- [Ores](ores.md): lead, nickel, silver, wolframite, bauxite and Rock Salt. Where each is and which pickaxe takes it.
 - [The Resonance Crusher](resonance-crusher.md): frequency-tuned ore processing.
-- [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Charger and the Coupler.
+- [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Crystal Charger and the Flux Coupler.
 - [Logic Pads](logic-pads.md): wireless items, fluids and energy. Two clicks to a working link.
+- [For pack makers](pack-makers.md): the config files, the recipe types, the tags, and what another mod's block has to offer.
 
 <SubPages />

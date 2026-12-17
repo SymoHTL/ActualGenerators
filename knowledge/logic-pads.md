@@ -30,7 +30,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **Insert and extract configure independently on the SAME face** (Pipez cannot).
     - **Nothing is configured for the player.** No default channel kinds and no roles adopted from
       the face: a fresh network carries nothing until a channel is told what it carries, and a
-      pad does nothing until IN or EX is on. Zero-config was built and rejected ("why do you have
+      pad does nothing until In or Out is on. Zero-config was built and rejected ("why do you have
       default channels setup"); two clicks in the pad window is the price, and it is the whole
       price — filters, priorities, keep, amount and delay stay optional.
     - **A pad is set up before it is on anything.** Every button in the pad window works on an
@@ -109,7 +109,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `aChannelNameIsTheNetworksAndOnlyItsPlayersNameIt`.
   - **Redstone is the fourth kind** (`TransferKind.REDSTONE`; machine code walks
     `TransferKind.material()` and never sees it, `SideConfig` stays 3×6). Nothing is moved: a
-    channel's level is the max of what its EX pads read off their blocks, and every IN pad puts
+    channel's level is the max of what its Out pads read off their blocks, and every In pad puts
     that level into the block it is on (`PadFace.signalOut`, saved; `LogicPadBlock.getSignal/
     getDirectSignal`, lever semantics: strong into the block the pad is on, nothing anywhere
     else). It is FREE — `LinkNetworkManager.runSignals` runs before the injector check and a
@@ -168,7 +168,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     Gametests `FilterTests.aFilterUsedOnAChestOrAMachineTakesEveryItemInIt` and
     `aFilterUsedOnATankOrAPadTakesItsFluidsOrThePadsFilter`.
   - **A filter is ONE LIST, and each entry carries its own three switches** (`FilterContents.entries`,
-    `Entry.receive/send/blacklist`): IN and EX for which of the pad's two jobs it counts in (a
+    `Entry.receive/send/blacklist`): IN and OUT for which of the pad's two jobs it counts in (a
     fresh entry is on both) and Allow or Block. Matching (`allowsItem/allowsFluid`): a Block
     entry that matches refuses; otherwise, once a kind has any Allow entries for the direction,
     one of them must match; a kind with none passes. The mode PER DIRECTION (`receiveBlacklist`/
@@ -180,7 +180,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     when i click that i have 2 options: ItemStack or Tag"): the list page has ONE button, Add,
     which becomes Item-or-fluid and Tag (`ADD_BUTTON`, `ADD_ITEM_BUTTON`, `ADD_TAG_BUTTON`); an
     entry's page opens IN THE SAME WINDOW (`Page.ITEM`/`Page.TAG`, `itemEntryChrome()`/
-    `tagEntryChrome()`, one slot `ENTRY_SLOT`, name, Match/Ignore NBT, IN, EX, Allow/Block, the
+    `tagEntryChrome()`, one slot `ENTRY_SLOT`, name, Match/Ignore NBT, IN, OUT, Allow/Block, the
     data box or the tag rows, Back and Remove). Never a second screen: `FilterEntryScreen` was
     built and thrown out. Rows: `rowIcon/rowLabel/rowMarks/rowRemove`, buttons `entryButton(index,
     which)` with the ABSOLUTE index (the scroll offset is the screen's), `MAX_ENTRIES` 64. The
@@ -271,7 +271,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **A pad is a door for whatever the block behind it pushes** (`PadPassthrough`, the pad
       block's item, fluid and energy capabilities per face, `PadFace.pushItems/pushFluid/
       pushEnergy`): a push goes out at once on every channel where the link's PU switch is on
-      (`PadChannel.pushEnabled`, its own switch beside IN and EX: EX is the timed pull, and a
+      (`PadChannel.pushEnabled`, its own switch beside In and Out: Out is the timed pull, and a
       hopper behind a pad would be pulled from as well as pushing, Symo's point), to
       the receivers a send would reach (`LinkNetworkManager.receiversFor`), and the remainder
       goes back to the pusher in the same call. Free and unmetered (no FE, no Amount, no Delay,

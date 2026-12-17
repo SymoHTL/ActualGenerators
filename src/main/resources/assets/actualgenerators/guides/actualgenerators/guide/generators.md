@@ -50,12 +50,12 @@ whenever a neighbour changes, never every tick. Energy upgrades only.
 <BlockImage id="actualgenerators:photovore" scale="4" />
 
 Grazes on light-source blocks in its radius: it eats a torch, a glowstone block, a lantern, and
-banks FE for what the block was worth. What it may eat is the block tag
-`actualgenerators:photovore_food`, which a datapack can edit. It never eats beacons, portals, lava
+banks FE for what the block was worth. What it may eat is a list a pack
+can change ([For pack makers](pack-makers.md)). It never eats beacons, portals, lava
 or fire, and it never touches the light engine.
 
 A block is worth its light level times what the pack says the block is worth, because light level
-alone would put a torch and a block of glowstone within a hair of each other. Two more tags set
+alone would put a torch and a block of glowstone within a hair of each other. Two tags set
 that: `photovore_food/rich` is the light you farm — glowstone, sea lanterns, shroomlight, end rods
 — and pays four times over, and `photovore_food/precious` is the light you hunt — the three
 froglights — and pays twelve. At the defaults a torch is 8,400 FE, a glowstone block 36,000 and a
@@ -130,8 +130,8 @@ times the power, so the tap is worth building big; the buffer and the hatch rate
 plate, and so does the draw on the pocket.
 Depth is measured at the plate, so dig: a plate laid on bedrock earns the whole rating. Nothing
 is made before the plate and the cap stand. No upgrades and no tier; a warm-up ramp, like every
-generator paid by the world. Energy leaves through **Energy Hatches** and brine through
-**Fluid Hatches**, set anywhere in the cap.
+generator paid by the world. Energy leaves through **Energy Output Hatches** and brine through
+**Fluid Output Hatches**, set anywhere in the cap.
 
 The window's eye and steppers preview the plate before the first casing; once it stands, the
 gauge shows the pocket, the lines the pocket, the plate with its depth, and the output.
@@ -207,8 +207,7 @@ weather is never touched: your farm keeps its sun, nobody else's base is rained 
 full of arrays is not a server full of thunder. Inside the cell there is cloud, rain and lightning
 onto the cages; a step outside it and there is nothing. All three can be switched off in the
 client config if you would rather not look at them.
-It needs nine towers before it will do it at all, and afterwards the array is spent for forty
-minutes, which is the point: the weather is everybody's. The button beside the bolt says
+The button beside the bolt says
 whether it also fires by itself whenever it can, or on a redstone signal, or only by hand. A left
 click steps on, a right click back.
 

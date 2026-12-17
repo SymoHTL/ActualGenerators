@@ -863,6 +863,56 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /** The small words a name keeps in lower case, as the game's own "Block of Iron" does. */
+    private static final java.util.Set<String> SMALL_WORDS = java.util.Set.of("of", "and", "the");
+
+    /**
+     * Every block and item of ours has a name, and every word of it starts with a capital or a
+     * digit but the small ones: every one of the 36 hatches was "Item input Hatch" while the
+     * guide wrote "Item Input Hatch" (the provider made its names out of enum names and one
+     * lower-case id; Symo, 2026-12-15: "you will have to check for the whole mod, that the
+     * naming and references are consistent").
+     *
+     * <p>Seen red on 2026-12-17, before the provider was fixed: "36 names of ours have a word
+     * in lower case".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyNameOfOursStartsItsWordsWithACapital(GameTestHelper helper) {
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        helper.assertTrue(english != null && !english.isEmpty(), "no English language file to read");
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        BuiltInRegistries.BLOCK.entrySet().forEach(entry -> {
+            if (entry.getKey().location().getNamespace().equals(ActualGenerators.MODID)) {
+                ids.add(entry.getValue().getDescriptionId());
+            }
+        });
+        BuiltInRegistries.ITEM.entrySet().forEach(entry -> {
+            if (entry.getKey().location().getNamespace().equals(ActualGenerators.MODID)) {
+                ids.add(entry.getValue().getDescriptionId());
+            }
+        });
+        helper.assertTrue(ids.size() > 100, "only " + ids.size() + " blocks and items of ours found");
+        List<String> wrong = new ArrayList<>();
+        for (String id : ids) {
+            String name = english.get(id);
+            if (name == null || name.isBlank()) {
+                wrong.add(id + " has no name");
+                continue;
+            }
+            for (String word : name.split(" ")) {
+                boolean capital = !word.isEmpty() && (Character.isUpperCase(word.charAt(0)) || Character.isDigit(word.charAt(0)));
+                if (!capital && !SMALL_WORDS.contains(word)) {
+                    wrong.add("\"" + name + "\"");
+                    break;
+                }
+            }
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " names of ours have a word in lower case: " + String.join(", ", wrong));
+        }
+        helper.succeed();
+    }
+
     private static int placeholders(String text) {
         java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("%(\\d\\$)?s").matcher(text);
         int found = 0;

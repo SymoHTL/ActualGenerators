@@ -40,7 +40,7 @@ import java.util.List;
  * remove button). Add asks item or tag and opens that entry's page for a new entry; a click on a
  * row opens the page for that one. The <b>item</b> page: a slot to click the item into (right for
  * the fluid inside it), its data as text to edit with Apply under it and a Match/Ignore switch, and
- * IN, EX and whitelist-or-blacklist. The <b>tag</b> page: the same slot and switches, a box to type
+ * IN, OUT and allow-or-block. The <b>tag</b> page: the same slot and switches, a box to type
  * a tag by name, and the pictured thing's tags to pick from instead. Back or Escape is the list.
  *
  * <p>Every box drawn is one of {@link FilterMenu}'s, so the layout test sees them all. The two text
@@ -256,7 +256,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             int y = topPos + marks.y();
             graphics.drawString(font, Component.translatable("gui.actualgenerators.filter.receive.short"), x, y,
                     entry.receive() ? Chrome.ON : Chrome.MUTED, false);
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.filter.send.short"), x + 16, y,
+            graphics.drawString(font, Component.translatable("gui.actualgenerators.filter.send.short"), x + 14, y,
                     entry.send() ? Chrome.ON : Chrome.MUTED, false);
             graphics.drawString(font, Component.translatable(entry.blacklist()
                             ? "gui.actualgenerators.filter.mode.block.short" : "gui.actualgenerators.filter.mode.allow.short"),

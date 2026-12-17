@@ -160,8 +160,8 @@ and its button flips it: open, a hopper, a pipe or a Logic Pad works it from out
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
 on, the hatch moves things through its open faces itself, pulling in or pushing out on the
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
-open face wears a marker in the hatch's colour. Crouch-click
-the hatch with the **Wrench** and that toggle flips without opening anything. Placed, a hatch is
+open face wears a marker in the hatch's colour. Crouch and use
+the **Wrench** on the hatch and that toggle flips without opening anything. Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
 old block back; hold one and every spot it may go is framed green.

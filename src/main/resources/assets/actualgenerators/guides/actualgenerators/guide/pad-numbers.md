@@ -34,7 +34,7 @@ Default 0.
 
 ## Keep
 
-A stock, counted per item type over the whole block behind the pad. The same number works both
+A number of each item type, counted over the whole block behind the pad. The same number works both
 ways:
 
 - A **receiving** pad stops filling its block once it holds this many of an item. This is what makes

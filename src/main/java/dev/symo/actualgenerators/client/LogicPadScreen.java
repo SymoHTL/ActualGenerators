@@ -124,6 +124,16 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             "..###..",
             "#..#..#",
             "#######"};
+    private static final String[] GUIDE_GLYPH = {
+            "..###..",
+            ".#...#.",
+            ".....#.",
+            "....#..",
+            "...#...",
+            ".......",
+            "...#..."};
+    /** The Guide tab is there only in a game with GuideME; the guide is never needed. */
+    private static final boolean HAS_GUIDE = net.neoforged.fml.ModList.get().isLoaded("guideme");
     private static final String[] PAUSE_GLYPH = {
             ".##.##.",
             ".##.##.",
@@ -398,6 +408,9 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         boolean paused = menu.paused();
         bayTab(graphics, LogicPadMenu.PAUSE_TAB, paused ? PLAY_GLYPH : PAUSE_GLYPH, paused ? Chrome.WARN : 0, mouseX, mouseY);
         bayTab(graphics, LogicPadMenu.RESET_TAB, Chrome.RESET_GLYPH, resetArmed() ? Chrome.WARN : 0, mouseX, mouseY);
+        if (HAS_GUIDE) {
+            bayTab(graphics, LogicPadMenu.GUIDE_TAB, GUIDE_GLYPH, 0, mouseX, mouseY);
+        }
     }
 
     private void bayTab(GuiGraphics graphics, MachineLayout.Box tab, String[] glyph, int fill, int mouseX, int mouseY) {
@@ -886,6 +899,9 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                     ? List.of(tr("reset.armed").withStyle(ChatFormatting.RED), hint("gui.actualgenerators.link.reset.armed.hint"))
                     : List.of(tr("reset"), hint("gui.actualgenerators.link.reset.hint"));
         }
+        if (HAS_GUIDE && over(mouseX, mouseY, LogicPadMenu.GUIDE_TAB)) {
+            return List.of(Component.translatable("gui.actualgenerators.link.guide"), hint("gui.actualgenerators.link.guide.hint"));
+        }
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             if (over(mouseX, mouseY, LogicPadMenu.channelCell(channel))) {
                 return channelTooltip(channel);
@@ -1218,6 +1234,12 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         }
         if (over(mouseX, mouseY, LogicPadMenu.PAUSE_TAB)) {
             press(LogicPadMenu.BUTTON_PAUSE);
+            return true;
+        }
+        if (HAS_GUIDE && over(mouseX, mouseY, LogicPadMenu.GUIDE_TAB)) {
+            if (minecraft != null && minecraft.player != null) {
+                dev.symo.actualgenerators.compat.guideme.GuideCompat.open(minecraft.player, LogicPadMenu.GUIDE_PAGE);
+            }
             return true;
         }
         if (over(mouseX, mouseY, LogicPadMenu.RESET_TAB)) {

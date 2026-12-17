@@ -45,8 +45,14 @@ frozen yet i havent played in my world so you can change as you please").
 - [x] "lets rename it to logic pad since everythign is named pad": ids, text and Java classes
   (his pick of 2026-12-16). Done 2026-12-16: `logic_pad`, the `logic_pads` config
   section, `LogicPad*` and `Pad*` classes; both frozen lists rewritten.
-- [ ] "thats another thing you will have to check for the whole mod, that the naming and
-  references are consistent".
+- [x] "thats another thing you will have to check for the whole mod, that the naming and
+  references are consistent". Done 2026-12-17: every name and line read against the windows
+  (the filter's marks are IN, OUT, A and B and its tooltip Allow and Block; "crouch and use";
+  the Config Card says "Setup"; a lot is a Batch in the guide as in the window; thirty-six
+  hatches read "input Hatch"), with a walker over every block and item name
+  (`everyNameOfOursStartsItsWordsWithACapital`). Left to him: the item is the "Link Range
+  Upgrade" while every line says "reach"; the filter's entry page says NBT ("Ignore data" is
+  60 px in a 62 px box).
 - [x] "they dont change their texture color like we already discussed?": the split ring, his
   pick 3c of `design/pad-window.md`, never built ("Pad colours yeah build it you dumbass stop
   forgetting"). Done 2026-12-16 after three sheets (his "beautiful" on the third): the channels
@@ -102,8 +108,10 @@ frozen yet i havent played in my world so you can change as you please").
 **"any other feature missing i 100% said to have?"** The check of every design note against the
 code (2026-12-15) found these, none of them built:
 
-- [ ] A Guide tab in the pad window's bay (`art/mockups/candidates/pad-window.html`, "The bay
-  gets three tabs under Export and Import: Pause, Reset and the Guide page").
+- [x] A Guide tab in the pad window's bay (`art/mockups/candidates/pad-window.html`, "The bay
+  gets three tabs under Export and Import: Pause, Reset and the Guide page"). Done 2026-12-17:
+  the fifth tab, a question mark, there only in a game with GuideME; a click opens the Logic
+  Pads page and shutting the guide comes back to the pad window. Not seen in game.
 - [x] Enchantment Combustor: "nether bricks, an enchanting table, any enchanted book"
   (`design/progression.md`). Done 2026-12-16: the book on top, nether bricks beside the casing,
   the table below.
@@ -161,8 +169,12 @@ code (2026-12-15) found these, none of them built:
   i cant have garbled english": one and many for every counted word, with a walker. Done
   2026-12-16: eighteen lines with a form for one (`everyLineThatCountsHasAFormForOne`,
   `checkCountsAreWrittenOneWay`).
-- [ ] "stuff in the guide that is for mod authors or modpack authors in a separate guide ME
-  section not just on every item/section".
+- [x] "stuff in the guide that is for mod authors or modpack authors in a separate guide ME
+  section not just on every item/section". Done 2026-12-17: the page "For Pack Makers" (the
+  two config files and their sections, the recipe types with their fields, the tags, the ore
+  data, what another mod's block has to offer); the ores, crusher and generators pages keep one
+  sentence for a player and point at it. Its title is his to change ("Packs and Other Mods",
+  "Under the Hood").
 - [x] "every button thats a cycle button needs to have different cycle directions for left/right
   click". Done 2026-12-16: a machine's redstone button, every face of the side panel, the
   Tesla Array's seed mode, a pad's torches and its spread: left one on, right one back.
@@ -411,6 +423,20 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The guide (2026-12-17, nothing of it seen in a client):
+  - The pad window has a fifth tab in the bay, a question mark under Reset. Hover: "Guide:
+    Logic Pads", "Click: open its page". Click: the guide opens at Logic Pads; Esc comes back
+    to the pad window, which still works.
+  - The guide's index lists "For Pack Makers" last; the page draws no red error box, its
+    links open the crusher, furnace, plant, ores, storage and pad pages.
+  - The ores, Resonance Crusher and Generators pages: the link "For pack makers" opens it.
+- The names (2026-12-17, nothing of it seen in a client):
+  - Every hatch in the creative tab and in JEI reads "... Input Hatch" or "... Output Hatch".
+  - The filter's window: a row's marks read IN, OUT and A or B, none over another; an entry's
+    page has the buttons IN, OUT and Allow or Block side by side, the text inside each. The
+    filter's tooltip says Allow and Block.
+  - The Config Card says "Setup copied" and "Setup applied"; the network picker's rows say
+    "Click: join this network".
 - The upgrade panel (2026-12-17, nothing of it seen in a client):
   - Any machine's window: no upgrade or tier slot in the body, a tab with two chevrons at the
     top of the right edge (where the pad window has Export). Click it: a panel opens LEFT of

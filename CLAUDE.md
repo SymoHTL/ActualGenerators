@@ -233,7 +233,12 @@ text fits the status box; a machine with no line in the test's table is red),
 still on one box, each named, and nothing said while it burns) and `aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`,
 `MachineFrameworkTests.everyLineThatCountsHasAFormForOne` (every English line with a word after
 a placeholder has a `.one` twin or says why it needs none),
+`MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital` (every block and item of ours
+has an English name, and every word of it but "of", "and" and "the" starts with a capital or
+a digit),
 `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`,
+`PadWindowTests.theGuideTabOpensAPageTheGuideHas` (the page the pad window's Guide tab names
+is a file of the guide, and the tab's place is kept on every page of the window),
 `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate` (every tier and kind),
 `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
 `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`,
@@ -377,6 +382,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
   sends the back id on a right click is client code no gametest loads. A client gametest would
   be the gate.
+- *The pad window's Guide tab opens the guide and the window is still there after*: half a
+  gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
+  that the tab is drawn only where GuideME is loaded, that the click opens the page and that
+  shutting the guide comes back to the pad window (GuideME's `returnToOnClose`, read off
+  21.1.17) are client code no gametest loads. A client gametest would be the gate.
 - *The Crude Blast Furnace stokes before it takes the lot*, so a fuel that is also an
   ingredient is not counted twice: no test, since no shipped recipe takes a fuel. A gametest with
   a recipe that does would be the gate.
@@ -454,6 +464,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   english") — gates `MachineFrameworkTests.everyLineThatCountsHasAFormForOne` (red for a line
   with a word after a placeholder and no twin, unless the test's list says what the placeholder
   is) and `checkCountsAreWrittenOneWay`.
+- **One word for one thing, and a name starts every word with a capital**: what the window
+  calls a thing is what the guide, the README and the tooltips call it (the filter's marks are
+  IN, OUT, Allow and Block; a lot is a Batch; a thing is used "crouched", never "crouch-used").
+  Thirty-six hatches read "Diamond Energy input Hatch" out of a helper that lower-cased the
+  direction (Symo, 2026-12-15: "you will have to check for the whole mod, that the naming and
+  references are consistent") — gate for the names
+  `MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital`; that prose uses the
+  window's word is HAZARD (no gate; a list of retired words scanned over the lang file, the
+  guide and the README in `./gradlew build` would be one).
 - **A machine that is not working says why** (`machine/Halt`, set through
   `MachineBlockEntity.stop(why)` at every `return false` of a `tickWork`; a controller asks
   `whyNothingMatches`, `whyNoRoom`, `whyFull`, `whyUnpaid`): one reason, the one a player acts
@@ -865,7 +884,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     spread as a setting of the network's channel (`ChannelSettings`), and with it the
     overview's spread per kind — gate
     `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`.
-  - Filters are an ITEM (`FilterItem`): one list, per-entry IN / EX and Allow / Block, NBT per
+  - Filters are an ITEM (`FilterItem`): one list, per-entry IN / OUT and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
   - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
     senders' clocks ARE the schedule, a pass that moved nothing backs off; never a ticker on
@@ -996,7 +1015,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime`, never a hard dependency
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
   a server without them, a CI step. AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
-  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data only, every item is named on a page (gate
+  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
+  (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
+  opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate
   `checkTheGuideNamesEveryItem`) and every page's tags are read as GuideME reads them (gate
   `checkTheGuidePagesParse`; a client showed `interactive="true"` as an error on five pages,
   2026-12-15); Jade gets

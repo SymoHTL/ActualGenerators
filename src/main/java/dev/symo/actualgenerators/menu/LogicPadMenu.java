@@ -156,12 +156,19 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box LABEL_CAPTION = new MachineLayout.Box("label caption", 8, 19, 106, 8);
     public static final MachineLayout.Box LABEL_PULL_BUTTON = new MachineLayout.Box("label pull", 8, 29, 106, 12);
     public static final MachineLayout.Box LABEL_PUSH_BUTTON = new MachineLayout.Box("label push", 8, 43, 106, 12);
-    /** The bay on the right, outside the window proper, Mekanism's way: Export, Import, Pause and Reset. */
+    /**
+     * The bay on the right, outside the window proper, Mekanism's way: Export, Import, Pause,
+     * Reset and, in a game with GuideME, the Guide page.
+     */
     public static final int BAY_WIDTH = 24;
     public static final MachineLayout.Box EXPORT_TAB = new MachineLayout.Box("export tab", WIDTH, 6, BAY_WIDTH, 22);
     public static final MachineLayout.Box IMPORT_TAB = new MachineLayout.Box("import tab", WIDTH, 30, BAY_WIDTH, 22);
     public static final MachineLayout.Box PAUSE_TAB = new MachineLayout.Box("pause tab", WIDTH, 54, BAY_WIDTH, 22);
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 78, BAY_WIDTH, 22);
+    /** Its place is kept in every game; the screen draws it only where GuideME is loaded. */
+    public static final MachineLayout.Box GUIDE_TAB = new MachineLayout.Box("guide tab", WIDTH, 102, BAY_WIDTH, 22);
+    /** The page of the guide the Guide tab opens, a file of the guide's folder. */
+    public static final String GUIDE_PAGE = "logic-pads.md";
     private static final int UPGRADE_SLOT_Y = 5;
     /** The top right corner: the tier is the one thing a pad is fitted with since reach went to the injector. */
     private static final int TIER_SLOT_X = 153;
@@ -338,6 +345,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         boxes.add(IMPORT_TAB);
         boxes.add(PAUSE_TAB);
         boxes.add(RESET_TAB);
+        boxes.add(GUIDE_TAB);
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             boxes.add(channelCell(channel));
         }

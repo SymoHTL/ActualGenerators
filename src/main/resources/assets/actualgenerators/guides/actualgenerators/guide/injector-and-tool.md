@@ -72,14 +72,14 @@ pads, moved every time a pad joins or leaves. Every pad of the network reaches a
 centre as the network does, so a network grows from the middle out rather than from whichever pad
 was placed first. The injectors do not count: one pays from anywhere while its chunk is loaded.
 
-A network reaches 16 blocks until its reach is fitted in an **Energy Injector** on it: put Range
-Upgrades and the card in the injector's window, or crouch and use them on the injector. With more
+A network reaches 16 blocks until its reach is fitted in an **Energy Injector** on it: put Link Range
+Upgrades and the Unbound Link Card in the injector's window, or crouch and use them on the injector. With more
 than one injector on the network, the best one counts. Break an injector and it drops what it held,
 and the network loses that reach.
 
 The pad window's network line turns red with "out of reach" when a pad is too far.
 
-### Range Upgrade
+### Link Range Upgrade
 
 <RecipeFor id="actualgenerators:link_range_upgrade" />
 

@@ -14,7 +14,7 @@ still carries a signal.
 
 ## Two clicks, as ever
 
-Open the fourth tab, the torch. Switch it **ON** so the channel carries redstone, press **Out** on
+Open the fourth tab, the torch. Tick its box so the channel carries redstone, press **Out** on
 the pad that reads and **In** on the pad that emits. A lever behind one reaches a lamp behind the
 other the same tick.
 
