@@ -31,8 +31,8 @@ modes.
 
 ## What a channel carries
 
-The first button on a tab reads **ON** or **OFF**: whether the channel carries the tab's kind, for
-the whole network. Click it to switch. A channel with nothing switched on carries nothing, and
+The first thing on a tab is a box with a check mark: whether the channel carries the tab's kind,
+for the whole network. Click it to switch. A channel with nothing switched on carries nothing, and
 every colour waits to be told.
 
 Before a pad is on a network the kinds live on the pad, and the first network it joins takes them

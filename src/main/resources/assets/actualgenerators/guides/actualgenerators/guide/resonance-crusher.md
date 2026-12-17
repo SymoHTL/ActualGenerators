@@ -32,10 +32,8 @@ once per material, per base.
 
 ## What it crushes
 
-Crushing recipes are a datapack recipe type, `actualgenerators:crushing`: an ingredient, a count,
-a result, and optionally how long it takes. Ore recipes are written against the common `c:ores/*`
-tags, so another mod's iron ore crushes exactly like vanilla's. A material's frequency is derived
-from the recipe id, so a pack's new recipe has one for free.
+Another mod's iron ore crushes exactly like vanilla's, and a recipe a pack adds has a frequency
+of its own ([For pack makers](pack-makers.md) has the recipe type).
 
 <RecipesFor id="actualgenerators:iron_dust" />
 
@@ -43,8 +41,8 @@ Dusts smelt into ingots the ordinary way.
 
 ## Yield
 
-The bonus a tuned crusher shakes loose is a server config value in permille, not a recipe field:
-recipes say what a material *is*, config says what it is *worth*. Swapping the input mid-run resets
+The bonus a tuned crusher shakes loose is the same for every material, a number of the server
+config and not of the recipe. Swapping the input mid-run resets
 progress, so a cheap crush can never finish an expensive one.
 
 ## Making it faster

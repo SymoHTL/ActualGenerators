@@ -26,11 +26,11 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten crystals a tick), **Flux
   Crystal** and **Flux Coupler**.
-- One chassis for every machine: input and output per side, redstone modes, the config card
+- One chassis for every machine: input and output per side, redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
-- Machines that make things draw on five energy tiers, 20 to 200,000 FE a tick an operation:
+- Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
   the crusher on the first, the Electric Blast Furnace and both plants on the third.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
@@ -42,7 +42,7 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays for the items and fluids a network moves (energy moves free), and its range upgrades set
+  pays for the items and fluids a network moves (energy moves free), and its Link Range Upgrades set
   the reach. In, Out and Push each have a redstone mode of their own, and the spread is the
   sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
@@ -60,6 +60,12 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 
 - Lead, nickel, silver, wolframite, bauxite and Rock Salt in the overworld, each through a
   biome modifier a datapack can turn off. Chunks made before the mod was added get none.
+
+### Guide
+
+- A GuideME guide with a page for every block and item. The pad window has a Guide tab that
+  opens the Logic Pads page (only with GuideME installed), and the page "For Pack Makers" lists
+  the config files, the recipe types, the tags and what another mod's block has to offer.
 
 ### Known issues
 

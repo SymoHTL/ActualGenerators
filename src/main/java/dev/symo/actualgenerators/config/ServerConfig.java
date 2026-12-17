@@ -726,7 +726,7 @@ public final class ServerConfig {
                 "How much longer the first run on an unfamiliar material takes.",
                 "That run is the calibration: the crusher is working out what frequency the material",
                 "rings at. It pays no bonus, and it happens exactly once per material -- after that",
-                "the frequency is written down, and a config card copies it to the next crusher.");
+                "the frequency is written down, and a Config Card copies it to the next crusher.");
         CRUSHER_CALIBRATION_MULTIPLIER = BUILDER.defineInRange("calibrationMultiplier", 4, 1, 64);
 
         BUILDER.comment(
@@ -771,7 +771,7 @@ public final class ServerConfig {
         BUILDER.push("flux_crystal");
 
         BUILDER.comment(
-                "FE a single flux crystal holds when full.",
+                "FE a single Flux Crystal holds when full.",
                 "This is the size of one 'unit' of craftable energy, so it sets what a recipe that",
                 "asks for a charged crystal is really asking a player to produce.");
         FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 5_000_000L, 1L, Long.MAX_VALUE);
@@ -851,12 +851,12 @@ public final class ServerConfig {
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "How far a network's pads reach from its centre with no range upgrade in its",
-                "Energy Injectors, in blocks. Every range upgrade doubles it.");
+                "How far a network's pads reach from its centre with no Link Range Upgrade in its",
+                "Energy Injectors, in blocks. Every Link Range Upgrade doubles it.");
         LINK_BASE_RANGE = BUILDER.defineInRange("baseRange", 16, 0, 30_000_000);
 
         BUILDER.comment(
-                "Range upgrades an Energy Injector takes. A full slot reaches the whole of the",
+                "Link Range Upgrades an Energy Injector takes. A full slot reaches the whole of the",
                 "network's home dimension, whatever the doubling has come to; 21 doublings of 16",
                 "are past the world border already. Other dimensions take the Unbound Link Card.");
         LINK_MAX_RANGE_UPGRADES = BUILDER.defineInRange("maxRangeUpgrades", 21, 1, 64);

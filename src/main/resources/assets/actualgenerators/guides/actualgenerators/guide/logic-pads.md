@@ -30,7 +30,7 @@ block's own sided capability, so a machine's face rules still apply and a pad ne
 
 1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
 2. Open a pad's window. Pick a channel on the palette along the top, open the tab of the kind you
-   want to move and switch it **ON** so the channel carries it, then press **Out** on the sending pad
+   want to move and tick its box so the channel carries it, then press **Out** on the sending pad
    and **In** on the receiving one.
 
 That is the whole price. Nothing is set up for you: a fresh network carries nothing until a channel

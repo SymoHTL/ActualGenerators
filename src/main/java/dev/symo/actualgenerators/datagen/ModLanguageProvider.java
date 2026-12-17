@@ -18,9 +18,9 @@ public class ModLanguageProvider extends LanguageProvider {
         super(output, ActualGenerators.MODID, "en_us");
     }
 
-    /** {@code INPUT} to {@code Input}. */
+    /** {@code INPUT} and {@code input} to {@code Input}. */
     private static String title(String word) {
-        return word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT);
+        return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1).toLowerCase(Locale.ROOT);
     }
 
     /** {@code thermal_brine} to {@code Thermal Brine}. */
@@ -141,11 +141,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
-        add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch-use: what it shows");
+        add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch and use: what it shows");
         add(ModItems.FILTER.get(), "Filter");
         add("item.actualgenerators.filter.blank", "Blank: anything passes");
         add("item.actualgenerators.filter.summary", "Receiving: %s \u00b7 Sending: %s");
-        add("item.actualgenerators.filter.hint", "Use to edit, crouch-use on a chest, tank or pad to list what it holds; craft to copy or clear");
+        add("item.actualgenerators.filter.hint", "Use to edit, crouch and use on a chest, tank or pad to list what it holds; craft to copy or blank");
         add("item.actualgenerators.filter.took", "Listed %s -- now %s / %s");
         add("item.actualgenerators.filter.took_nothing", "Nothing in it to list");
         add("item.actualgenerators.filter.pad_has_none", "This pad holds no set filter");
@@ -388,7 +388,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.slot", "Tier: %s");
         add("gui.actualgenerators.tier.speed", "Speed: x%s");
         add("gui.actualgenerators.tier.batch", "Batch: x%s");
-        add("gui.actualgenerators.tier.hint", "Drop a tier upgrade here, or crouch-use one on the block");
+        add("gui.actualgenerators.tier.hint", "Drop a tier upgrade here, or crouch and use one on the block");
         add("gui.actualgenerators.cycle.hint", "Click: next \u00b7 Right click: previous");
         add("gui.actualgenerators.redstone", "Redstone: %s");
         add("gui.actualgenerators.redstone.always", "Ignored");
@@ -406,11 +406,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.side.top", "Top");
         add("gui.actualgenerators.side.bottom", "Bottom");
 
-        add("item.actualgenerators.config_card.copied", "Configuration copied");
-        add("item.actualgenerators.config_card.pasted", "Configuration applied");
+        add("item.actualgenerators.config_card.copied", "Setup copied");
+        add("item.actualgenerators.config_card.pasted", "Setup applied");
         add("item.actualgenerators.config_card.empty", "This card is blank -- crouch and use on a machine to copy its setup");
         add("item.actualgenerators.config_card.tooltip.empty", "Blank. Crouch and use on a machine to copy.");
-        add("item.actualgenerators.config_card.tooltip.stored", "Holds a machine configuration. Use on a machine to apply.");
+        add("item.actualgenerators.config_card.tooltip.stored", "Holds a machine setup. Use on a machine to apply.");
         add("item.actualgenerators.config_card.tooltip.pad", "Holds a pad setup, %s links. Use on a pad to apply.");
         add("item.actualgenerators.config_card.tooltip.pad.one", "Holds a pad setup, %s link. Use on a pad to apply.");
         add("item.actualgenerators.config_card.tooltip.pad.label", "Holds pad setup \"%s\". Use on a pad to apply.");
@@ -577,11 +577,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.reset.armed.hint", "Click again: blank this pad, filters and upgrades to you");
         add("gui.actualgenerators.filter.receive", "Receiving");
         add("gui.actualgenerators.filter.send", "Sending");
-        add("gui.actualgenerators.filter.whitelist", "Whitelist");
-        add("gui.actualgenerators.filter.blacklist", "Blacklist");
+        add("gui.actualgenerators.filter.whitelist", "Allow");
+        add("gui.actualgenerators.filter.blacklist", "Block");
         add("gui.actualgenerators.filter.mode.allow", "Allow");
         add("gui.actualgenerators.filter.mode.block", "Block");
-        add("gui.actualgenerators.filter.mode.allow.short", "W");
+        add("gui.actualgenerators.filter.mode.allow.short", "A");
         add("gui.actualgenerators.filter.mode.block.short", "B");
         add("gui.actualgenerators.filter.mode.allow.tip", "Allow: only what the allowed entries match passes (none: anything)");
         add("gui.actualgenerators.filter.mode.block.tip", "Block: what this matches never passes");
@@ -613,7 +613,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.remove.short", "Remove");
         add("gui.actualgenerators.filter.empty", "No entries: anything passes");
         add("gui.actualgenerators.filter.receive.short", "IN");
-        add("gui.actualgenerators.filter.send.short", "EX");
+        add("gui.actualgenerators.filter.send.short", "OUT");
         add("gui.actualgenerators.filter.receive.on", "Counts for what the pad receives");
         add("gui.actualgenerators.filter.receive.off", "Not counted for receiving");
         add("gui.actualgenerators.filter.send.on", "Counts for what the pad sends");
@@ -646,9 +646,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.empty", "No networks yet. Name one and create it.");
         add("gui.actualgenerators.picker.colour", "Colour: %s");
         add("gui.actualgenerators.picker.colour.hint", "Paints the network this block is on");
-        add("gui.actualgenerators.picker.row.hint", "Click: put this block on it");
+        add("gui.actualgenerators.picker.row.hint", "Click: join this network");
         add("gui.actualgenerators.picker.remembered", "This tool's last network");
-        add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: put this block on it");
+        add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: join this network");
         add("gui.actualgenerators.picker.view", "Overview");
         add("gui.actualgenerators.picker.view.hint", "Click: every pad, injector and channel \u00b7 Joins nothing");
         add("gui.actualgenerators.picker.delete", "Delete this network");
@@ -687,6 +687,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.banner.filters", "%s pads: no filter");
         add("gui.actualgenerators.link.label.banner.filters.one", "%s pad: no filter");
         add("gui.actualgenerators.link.label.banner.hint", "None in your inventory to give them \u00b7 Click: dismiss");
+        add("gui.actualgenerators.link.guide", "Guide: Logic Pads");
+        add("gui.actualgenerators.link.guide.hint", "Click: open its page");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
         add("gui.actualgenerators.link.import", "Import");
@@ -762,6 +764,6 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "one from the list. Held, it shows every pad in view, its network, and the network's centre.");
         add("jei.actualgenerators.filter",
                 "Two lists: what passes, and what never does. Set it up by using it, then drop it into a "
-                        + "pad's filter slot. Craft it with a blank Filter to copy it, alone to clear it.");
+                        + "pad's filter slot. Craft it with a blank Filter to copy it, alone to blank it.");
     }
 }

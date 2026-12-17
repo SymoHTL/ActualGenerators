@@ -775,6 +775,32 @@ public final class PadWindowTests {
 
     /** A pad window on the north pad at {@code pos}, as {@code player} opens it. */
     /**
+     * The pad window's Guide tab (there only in a game with GuideME) opens a page of the guide:
+     * the page it names is a file of the guide's folder, and the tab's place is kept on every
+     * page of the window whether GuideME is there or not, so nothing else is ever laid on it.
+     * The click itself is the screen's and no gametest loads it.
+     *
+     * <p>Seen red on 2026-12-17 with the page named {@code logic-ports.md}, the pads' old name:
+     * "the pad window's Guide tab opens logic-ports.md, which is no page of the guide".
+     */
+    @GameTest(template = PLATFORM)
+    public static void theGuideTabOpensAPageTheGuideHas(GameTestHelper helper) {
+        java.nio.file.Path page = net.neoforged.fml.ModList.get()
+                .getModFileById(dev.symo.actualgenerators.ActualGenerators.MODID).getFile()
+                .findResource("assets", "actualgenerators", "guides", "actualgenerators", "guide", LogicPadMenu.GUIDE_PAGE);
+        if (!java.nio.file.Files.isRegularFile(page)) {
+            throw new GameTestAssertException("the pad window's Guide tab opens " + LogicPadMenu.GUIDE_PAGE
+                    + ", which is no page of the guide");
+        }
+        for (TransferKind kind : TransferKind.values()) {
+            if (!LogicPadMenu.chrome(kind).contains(LogicPadMenu.GUIDE_TAB)) {
+                throw new GameTestAssertException("the Guide tab has no place kept on the " + kind + " page of the pad window");
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
      *
      */
     @GameTest(template = PLATFORM)

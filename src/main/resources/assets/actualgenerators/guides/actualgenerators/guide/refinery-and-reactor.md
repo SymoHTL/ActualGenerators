@@ -37,7 +37,7 @@ two top ones. Between them, the courses alternate Distillation Tray and casing, 
 trays. The controller stands in the middle of the bottom course of the front wall, and the
 hatches go in the casing.
 
-| Stop | Size | Tray courses | Lot |
+| Stop | Size | Tray courses | Batch |
 |---|---|---|---|
 | 1 | 3×7×3 | 2 | 5 |
 | 2 | 5×9×5 | 3 | 63 |
@@ -57,7 +57,7 @@ A cube with one slider and three stops: Machine Casing along its twelve edges an
 in its six faces. The controller stands in the middle of the bottom edge of the front, and the
 hatches go on the edges.
 
-| Stop | Size | Lot |
+| Stop | Size | Batch |
 |---|---|---|
 | 1 | 3×3×3 | 1 |
 | 2 | 5×5×5 | 27 |
@@ -76,7 +76,7 @@ it to another stop, taking down only the plant's own blocks.
 
 ## What they make
 
-One operation of each; the lot multiplies it.
+One operation of each; the batch multiplies it.
 
 | Plant | In | Out | Time | FE |
 |---|---|---|---|---|
@@ -104,7 +104,7 @@ starts turning its water into salt.
 
 - **Circuit Boards**: the Photovore, the Surge Bank, the Flux Coupler and the diamond
   [tier](tiers.md) upgrade.
-- **Polymer**: Geothermal Casing (the Geothermal Tap's plate, and four each in the Photovore, the
+- **Polymer**: Geothermal Casing (the Geothermal Fissure Tap's plate, and four each in the Photovore, the
   Surge Bank and the Flux Coupler), the tap's controller, the gold tier upgrade, fluid hatches
   from gold up, and the Tesla Array's decking.
 - **Reactor Glass**: the Chemical Reactor's own walls, the Photovore and the Flux Coupler.
@@ -112,14 +112,14 @@ starts turning its water into salt.
 
 ## Doors, power and upgrades
 
-An **Energy Input Hatch** brings the FE: 2,000 FE a tick for every operation in the lot, in
+An **Energy Input Hatch** brings the FE: 500 FE a tick for every operation in the batch, in
 either plant. **Item** and **Fluid Input Hatches** take the charge in, and **Item**
 and **Fluid Output Hatches** take the products out. A fluid output hatch holds one fluid, so
 ethylene, which comes with water, wants two of them. A **Redstone Hatch** works as on every box.
 
-The charge leaves the input hatches when a lot starts, and the products land in the output
-hatches when it ends; room for them is kept first. Without FE the lot waits and loses nothing.
-If you break the controller in the middle of a lot, the items drop and the fluids go back into
+The charge leaves the input hatches when a batch starts, and the products land in the output
+hatches when it ends; room for them is kept first. Without FE the batch waits and loses nothing.
+If you break the controller in the middle of a batch, the items drop and the fluids go back into
 their hatches.
 
 Both take the four **upgrades** behind the window's Upgrades tab once they stand, as the

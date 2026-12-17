@@ -1,0 +1,120 @@
+---
+navigation:
+  title: For Pack Makers
+  icon: actualgenerators:config_card
+  position: 90
+---
+
+# For pack makers and mod authors
+
+Where every number, recipe and tag of the mod lives, and what another mod's block has to offer
+for a pad or a machine to work with it. The other pages say what a thing does for a player; this
+one is for whoever builds the pack around it.
+
+Nothing here is needed to play. The mod needs no other mod, and JEI, Jade, GuideME and AE2 are
+each used when they are there and never required.
+
+## The config files
+
+- `config/actualgenerators-server.toml`: every balance number. The server's file is the one
+  that counts, and it is sent to every client that joins.
+- `config/actualgenerators-client.toml`: what one player sees. `overlay` switches the Linking
+  Tool's pads, lines, reach and its drawing through walls; `storm` switches the Tesla Array's
+  cloud, rain and bolts.
+
+Every key has a comment with its unit and its range. The server file's sections:
+
+- `machines`: what one upgrade buys and how many a slot takes, the ramp, and the two tier lists
+  `tierSpeedMultiplier` and `tierBatchMultiplier`.
+- `energy_tiers`: `energyPerTick`, the five rungs a machine that makes things draws on (20, 100,
+  500, 5,000 and 50,000 FE a tick). A machine's own section names its rung with `energyTier`:
+  the Resonance Crusher 1, the Electric Blast Furnace, the Refinery and the Chemical Reactor 3.
+- One section a generator (`corrosion_cell`, `hydrostatic_generator`, `photovore`,
+  `impact_dynamo`, `spawner_siphon`, `enchantment_combustor`, `tesla_array`, `geothermal_tap`,
+  `annihilation_furnace`): what the world pays it, its buffer and its rate.
+- `multiblocks`: how fast a controller builds, and the four hatch lists (`hatchEnergyCapacity`,
+  `hatchItemSlots`, `hatchItemsPerSlot`, `hatchFluidCapacity`).
+- `crude_blast_furnace`, `electric_blast_furnace`, `refinery`, `chemical_reactor`,
+  `resonance_crusher`: sizes, heat, FE per operation. The crusher's `tunedBonusPermille` is the
+  bonus a tuned crusher gives.
+- `surge_bank`, `flux_crystal`, `crystal_charger`, `flux_coupler`: storage.
+- `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy
+  Injector pays (`energyPerItem`, `energyPerBucket`), and the tier lists `itemsPerSecond`,
+  `millibucketsPerTick`, `energyPerTick`, `itemDelayTicks` and `delayTicks`.
+
+A list has one entry a tier, lowest first. A key the mod no longer reads stays in the file with
+a comment that says so.
+
+## Recipe types
+
+Four of the mod's machines read datapack recipes, and JEI shows each on its own page. An
+ingredient is `{"count": 1, "tag": "c:dusts/iron"}` or `{"count": 1, "item": "minecraft:sugar"}`,
+a fluid ingredient `{"amount": 250, "tag": "minecraft:water"}`, an item result
+`{"count": 1, "id": "..."}` and a fluid result `{"amount": 125, "id": "..."}`.
+
+- `actualgenerators:crushing`, the [Resonance Crusher](resonance-crusher.md): `ingredient`, an
+  optional `count` of it (1), `result`, and optional `ticks` (left out, the crusher's
+  `ticksPerOperation`). A material's frequency comes from the recipe's id, so a new recipe has
+  one for free.
+- `actualgenerators:blast_smelting`, both blast furnaces: `ingredients`, `results`, optional
+  `fluid_ingredients` and `fluid_results`, `ticks` (400) and `heat` (1). The
+  [Crude Blast Furnace](crude-blast-furnace.md) runs a recipe up to its `heat` in the config and
+  none with a fluid; the [Electric Blast Furnace](electric-blast-furnace.md) runs one up to the
+  heat of its worst coil (`copperCoilHeat`, `constantanCoilHeat`).
+- `actualgenerators:refining`, the Refinery, and `actualgenerators:reacting`, the Chemical
+  Reactor ([both here](refinery-and-reactor.md)): `ingredients`, `fluid_ingredients`, `results`,
+  `fluid_results`, each optional, and `ticks` (100). Where the hatches hold what two recipes
+  take, the one with the most kinds of input runs.
+
+Three more are crafting recipes with a rule of their own: `actualgenerators:hatch_shaped` and
+`actualgenerators:hatch_shapeless` make a hatch out of a hatch and keep the fluid and the name
+it carries, and `actualgenerators:filter_copy` copies a filter.
+
+## Tags
+
+- Items: the mod's metals and dusts are under the common tags (`c:ores/lead`,
+  `c:raw_materials/lead`, `c:dusts/lead`, `c:ingots/lead`, `c:storage_blocks/lead`, and the same
+  for nickel, silver, `tungsten` for wolframite, `aluminum` for bauxite and `salt`), with
+  `c:ingots/steel`, `c:ingots/constantan` and `c:silicon`. Every recipe of ours asks for the
+  tag, so another mod's lead is lead here.
+- `actualgenerators:blast_fuel` (items): what a blast furnace burns.
+- `actualgenerators:photovore_food` (blocks): what a Photovore eats, with
+  `photovore_food/rich` and `photovore_food/precious` for what is worth more.
+- `actualgenerators:tesla_core` (blocks): what may stand inside a Tesla Array's coil.
+- `actualgenerators:heating_coils` (blocks): what stands in an Electric Blast Furnace's coil
+  courses.
+- `actualgenerators:annihilation_refused` (blocks): what the Annihilation Furnace turns away
+  whatever its hardness; shulker boxes as shipped.
+- `actualgenerators:annihilation_heat/strong` and `/weak` (fluids): what heats the Annihilation
+  Furnace's floor fully (Corium) and poorly (lava).
+- `c:ethanol`, `c:ethylene`, `c:brine` (fluids): another mod's ethanol runs the plants, and
+  ours runs theirs.
+
+## Ores in the world
+
+Where each [ore](ores.md) is found is data under `data/actualgenerators/worldgen/`, laid by one
+biome modifier an ore over `#minecraft:is_overworld`. A datapack changes any number there, and
+takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/lead_ore.json`
+(`nickel_ore`, `silver_ore`, `wolframite_ore`, `bauxite_ore`, `rock_salt`) that holds
+`{"type": "neoforge:none"}`. An ore only appears in chunks made after the mod was added.
+
+## For another mod's blocks
+
+- Energy is Forge Energy and nothing else. Machines, hatches and pads use NeoForge's block
+  capabilities for energy, items and fluids, asked for by face; a
+  [Flux Crystal](energy-storage.md) has the item energy capability.
+- A [Logic Pad](logic-pads.md) works on any block that offers one of those capabilities on the
+  face the pad is on. It trusts a simulated insert for the one slot it asked, so a block that
+  takes less than it said loses nothing: what neither end holds is dropped at the sending pad.
+- A block that starts to offer another store should invalidate its capabilities. A pad also asks
+  again after a block update at that block.
+- A cable or pipe that takes a tick's worth a tick is served every tick, by a machine's face, a
+  hatch and a pad alike.
+- With AE2, the pads on a pattern provider's faces take a whole pattern for one machine or
+  refuse it.
+- Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
+  swapped into a wall, the Photovore's grazing) fires the break and place events as that
+  player, and the Config Card's flood the right-click event for every pad it reaches, so a
+  claims mod is asked as it is for a hand.
+- A buffer larger than 2,147,483,647 FE says that as its size through the capability and its
+  content as the same share of it, so a meter's bar reads right; Jade shows the whole figures.
