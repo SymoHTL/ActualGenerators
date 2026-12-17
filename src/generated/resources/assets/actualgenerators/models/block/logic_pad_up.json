@@ -1,0 +1,365 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "down": {
+          "texture": "#pad"
+        },
+        "east": {
+          "texture": "#pad"
+        },
+        "north": {
+          "texture": "#pad"
+        },
+        "south": {
+          "texture": "#pad"
+        },
+        "up": {
+          "texture": "#pad"
+        },
+        "west": {
+          "texture": "#pad"
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_0",
+          "tintindex": 33
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_1",
+          "tintindex": 34
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_2",
+          "tintindex": 35
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_3",
+          "tintindex": 36
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_4",
+          "tintindex": 37
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_5",
+          "tintindex": 38
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_6",
+          "tintindex": 39
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_7",
+          "tintindex": 40
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_8",
+          "tintindex": 41
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_9",
+          "tintindex": 42
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_10",
+          "tintindex": 43
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_11",
+          "tintindex": 44
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_12",
+          "tintindex": 45
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_13",
+          "tintindex": 46
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_14",
+          "tintindex": 47
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_wedge_15",
+          "tintindex": 48
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    },
+    {
+      "faces": {
+        "south": {
+          "texture": "#logic_pad_corners",
+          "tintindex": 49
+        }
+      },
+      "from": [
+        2,
+        2,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ]
+    }
+  ],
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "logic_pad_corners": "actualgenerators:block/logic_pad_corners",
+    "logic_pad_wedge_0": "actualgenerators:block/logic_pad_wedge_0",
+    "logic_pad_wedge_1": "actualgenerators:block/logic_pad_wedge_1",
+    "logic_pad_wedge_10": "actualgenerators:block/logic_pad_wedge_10",
+    "logic_pad_wedge_11": "actualgenerators:block/logic_pad_wedge_11",
+    "logic_pad_wedge_12": "actualgenerators:block/logic_pad_wedge_12",
+    "logic_pad_wedge_13": "actualgenerators:block/logic_pad_wedge_13",
+    "logic_pad_wedge_14": "actualgenerators:block/logic_pad_wedge_14",
+    "logic_pad_wedge_15": "actualgenerators:block/logic_pad_wedge_15",
+    "logic_pad_wedge_2": "actualgenerators:block/logic_pad_wedge_2",
+    "logic_pad_wedge_3": "actualgenerators:block/logic_pad_wedge_3",
+    "logic_pad_wedge_4": "actualgenerators:block/logic_pad_wedge_4",
+    "logic_pad_wedge_5": "actualgenerators:block/logic_pad_wedge_5",
+    "logic_pad_wedge_6": "actualgenerators:block/logic_pad_wedge_6",
+    "logic_pad_wedge_7": "actualgenerators:block/logic_pad_wedge_7",
+    "logic_pad_wedge_8": "actualgenerators:block/logic_pad_wedge_8",
+    "logic_pad_wedge_9": "actualgenerators:block/logic_pad_wedge_9",
+    "pad": "actualgenerators:block/logic_pad_off",
+    "particle": "actualgenerators:block/logic_pad"
+  }
+}

@@ -44,6 +44,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   the reach. In, Out and Push each have a redstone mode of their own, and the spread is the
   sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
+- A placed pad shows what it does: the channels it works on share its ring in their colours,
+  red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
+  and the Linking Tool draws a triangle for every channel a pad sends or receives on.
 - A pad is a pad however it arrives: by hand, by Construction Sticks along a wall of machines,
   or by a Building Gadget that copied one. A pad aimed at another pad's edge goes beside it, and
   a pad nobody placed is the first player's who links it.

@@ -163,6 +163,7 @@ key PadFace Host
 key PadFace KindMasks
 key PadFace Kinds
 key PadFace Label
+key PadFace Look
 key PadFace Network
 key PadFace NetworkColour
 key PadFace NetworkHome

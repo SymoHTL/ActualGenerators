@@ -32,6 +32,10 @@ the top; the world hides it, so inside a base it stays out of the way. A network
 whole dimension has no globe. **Crouch and use** the tool to choose what it draws: pads, centres and lines, the reach,
 and whether the first two show through walls.
 
+Under a pad's network name the tool draws small triangles for what that pad does, a column a
+channel in the channel's colour: up for sending, down for receiving. They are dim while the pad is
+paused and on a pad that is on no network yet, where they show what it would do.
+
 ## A network is a named, coloured thing you make
 
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
