@@ -138,4 +138,10 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
                 Component.translatable("gui.actualgenerators.levels", loadedLevels()),
                 Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())));
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

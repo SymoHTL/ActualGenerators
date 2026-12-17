@@ -111,8 +111,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ARROW_TRACK_U = 200;
     private static final int ARROW_SPRITE_V = 0;
 
-    // Side configuration panel, drawn beside the window where MachineLayout.SIDE_PANEL says.
-    private static final int PANEL_GAP = MachineLayout.SIDE_PANEL.x() - MachineLayout.WIDTH;
+    // Side configuration panel, drawn beside the window where the menu's sidePanel() says.
     private static final int PANEL_WIDTH = MachineLayout.SIDE_PANEL.width();
     // Tabs, three rows of faces, then the two auto-transfer toggles: 20 down to the cross,
     // 3 * FACE_SIZE for it, 2 to breathe, 16 for the toggles, 2 to spare.
@@ -131,6 +130,20 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     private boolean sideConfigOpen;
     private TransferKind selectedKind = TransferKind.ITEM;
+    /**
+     * Whether the upgrade panel was out in the last machine window: a player who works with it
+     * open gets it open in the next one, until the game is closed. Shut at first.
+     */
+    private static boolean upgradesRemembered;
+    /** The upgrade tab's picture: up, twice. */
+    private static final String[] UPGRADE_GLYPH = {
+            "...#...",
+            "..###..",
+            ".#####.",
+            "...#...",
+            "..###..",
+            ".#####.",
+            "......."};
 
     /** The kind whose faces the panel shows: the first the machine moves, until a tab is picked. */
     private TransferKind selectedKind() {
@@ -144,9 +157,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected MachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         sideConfigOpen = menu.sidePanelOpenAtStart();
+        menu.setUpgradesOpen(upgradesRemembered);
         this.imageWidth = MachineLayout.WIDTH;
         this.imageHeight = MachineLayout.HEIGHT;
-        // Clear of the upgrade row, which ends at 96.
+        // Clear of the bottom row, which ends at 96.
         this.inventoryLabelY = 100;
     }
 
@@ -157,14 +171,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     protected ResourceLocation texture() {
         return TEXTURE;
-    }
-
-    /**
-     * True when this machine is paid in FE rather than paying it, which flips what a worse number
-     * looks like: a consumer's price for running hot is power drawn, a generator's is yield lost.
-     */
-    protected boolean isGenerator() {
-        return false;
     }
 
     /**
@@ -207,6 +213,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             graphics.fill(leftPos + ENERGY_X - 1, topPos + ENERGY_Y - 1,
                     leftPos + ENERGY_X + ENERGY_WIDTH + 1, topPos + ENERGY_Y + ENERGY_HEIGHT + 1, GUI_BACKGROUND);
         }
+        if (menu.hasUpgradeTab()) {
+            renderUpgradeTab(graphics, mouseX, mouseY);
+        }
+        if (isUpgradePanelOpen()) {
+            // Before the slot frames: its slots are drawn like every other.
+            renderUpgradePanel(graphics);
+        }
 
         renderSlotFrames(graphics);
         renderEnergyBar(graphics);
@@ -220,6 +233,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             renderProgressArrow(graphics, menu.progress());
         }
         renderReadoutLines(graphics);
+        if (isUpgradePanelOpen()) {
+            renderUpgradeRows(graphics);
+        }
         renderMachineExtras(graphics);
 
         if (menu.hasRedstoneButton()) {
@@ -284,6 +300,11 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         MachineMenu.UpgradeSlot upgrade = hoveredUpgradeSlot(mouseX, mouseY);
         if (upgrade != null) {
             graphics.renderTooltip(font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
+        } else if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            graphics.renderTooltip(font, List.of(
+                    Component.translatable("gui.actualgenerators.upgrades.title").getVisualOrderText(),
+                    Component.translatable("gui.actualgenerators.upgrades.hint")
+                            .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText()), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
             graphics.renderTooltip(font, tierTooltip(), mouseX, mouseY);
         } else if (menu.hasEnergyBar()
@@ -311,6 +332,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 && isOver(mouseX, mouseY, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_WIDTH, ARROW_HEIGHT)) {
             graphics.renderTooltip(font, progressTooltip(), mouseX, mouseY);
         } else {
+            // A line cut short says the rest here.
+            for (ShortenedLine line : shortened) {
+                if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, line.box())) {
+                    graphics.renderTooltip(font, List.of(line.full().getVisualOrderText()), mouseX, mouseY);
+                    return true;
+                }
+            }
             return false;
         }
         return true;
@@ -424,7 +452,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 Component batch = gain("batch", now, then, maxed);
                 // A generator paid per item earns linearly with the batch and pays nothing extra
                 // for it; only a consumer's power bill grows.
-                yield isGenerator()
+                yield menu.isGenerator()
                         ? List.of(batch)
                         : List.of(batch, cost("power", now, then, maxed));
             }
@@ -436,7 +464,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * either way it is the number that gets worse, so it is the red one.
      */
     private Component priceOfSpeed(MachineTuning tuning, double now, double then, boolean maxed) {
-        return isGenerator()
+        return menu.isGenerator()
                 ? percentCost("yield", tuning.generatorEfficiency(now), tuning.generatorEfficiency(then), maxed)
                 : cost("power", tuning.energyCostMultiplier(now), tuning.energyCostMultiplier(then), maxed);
     }
@@ -483,6 +511,44 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     protected static String formatMultiplier(double value) {
         return String.format(java.util.Locale.ROOT, "%.2f", value);
+    }
+
+    /** Whether the upgrade panel is out beside the window, for JEI to keep its bookmarks off it. */
+    public boolean isUpgradePanelOpen() {
+        return menu.hasUpgradeTab() && menu.upgradesOpen();
+    }
+
+    /** The upgrade tab, first in the bay: lit while the panel is out. */
+    private void renderUpgradeTab(GuiGraphics graphics, int mouseX, int mouseY) {
+        MachineLayout.Box tab = MachineLayout.UPGRADE_TAB;
+        boolean lit = menu.upgradesOpen();
+        Chrome.box(graphics, leftPos, topPos, tab, Chrome.BUTTON_EDGE, lit ? Chrome.ACCENT : Chrome.DARK,
+                mouseX, mouseY);
+        Chrome.glyph(graphics, UPGRADE_GLYPH, leftPos + tab.x() + (tab.width() - 7) / 2,
+                topPos + tab.y() + (tab.height() - 7) / 2, lit ? Chrome.INK_DARK : Chrome.INK_LIGHT);
+    }
+
+    /** The upgrade panel's body, where the menu says: the side panel's look, a rule over every row. */
+    private void renderUpgradePanel(GuiGraphics graphics) {
+        MachineLayout.Box panel = menu.upgradePanel();
+        int x = leftPos + panel.x();
+        int y = topPos + panel.y();
+        graphics.fill(x - 1, y - 1, x + panel.width() + 1, y + panel.height() + 1, 0xFF373737);
+        graphics.fill(x, y, x + panel.width(), y + panel.height(), 0xFFC6C6C6);
+        for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
+            int top = topPos + row.slot().y - 7;
+            graphics.fill(x + 3, top, x + panel.width() - 3, top + 1, 0xFFA8A8A8);
+        }
+    }
+
+    /** The panel's heading and every row's lines, each in the box the menu gave it. */
+    private void renderUpgradeRows(GuiGraphics graphics) {
+        drawInBox(graphics, MachineLayout.upgradeTitle(), Component.translatable("gui.actualgenerators.upgrades.title"));
+        for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
+            for (MachineMenu.TextLine line : row.lines()) {
+                drawInBox(graphics, line.box(), line.text());
+            }
+        }
     }
 
     /**
@@ -591,7 +657,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     private boolean hoveredTierSlot(int mouseX, int mouseY) {
         for (Slot slot : menu.slots) {
-            if (slot instanceof MachineMenu.TierSlot
+            if (slot instanceof MachineMenu.TierSlot && slot.isActive()
                     && isOver(mouseX, mouseY, leftPos + slot.x, topPos + slot.y, GHOST_SIZE, GHOST_SIZE)) {
                 return true;
             }
@@ -680,11 +746,11 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     // ------------------------------------------------------------------ side configuration
 
     private int panelLeft() {
-        return leftPos + imageWidth + PANEL_GAP;
+        return leftPos + menu.sidePanel().x();
     }
 
     private int panelTop() {
-        return topPos + MachineLayout.SIDE_PANEL.y();
+        return topPos + menu.sidePanel().y();
     }
 
     /** Whether the side panel is out beside the window, for JEI to keep its list off it. */
@@ -860,8 +926,34 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     // ------------------------------------------------------------------ input
 
+    /**
+     * A click beside the window is a throw in vanilla, whatever is drawn there: not on the
+     * upgrade tab, the upgrade panel or the side panel, where a stack on the cursor would land
+     * on the floor for a click that missed a slot by a pixel.
+     */
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
+        if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            return false;
+        }
+        if (isUpgradePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.upgradePanel().grow(1))) {
+            return false;
+        }
+        if (isSidePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.sidePanel().grow(1))) {
+            return false;
+        }
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            // The panel is this screen's own: nothing is sent, and the next window opens the same way.
+            upgradesRemembered = !menu.upgradesOpen();
+            menu.setUpgradesOpen(upgradesRemembered);
+            playClick();
+            return true;
+        }
         if (menu.hasRedstoneButton()
                 && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             // A button that cycles: a left click one on, a right click one back.

@@ -26,7 +26,6 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * A tier of the block itself: iron, gold, diamond, netherite, ultimate. One goes into a machine or
@@ -59,7 +58,7 @@ public class TierUpgradeItem extends Item {
 
     /** "2" rather than "2.0", "1.5" as it is. */
     public static String multiplier(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.format(Locale.ROOT, "%.1f", value);
+        return dev.symo.actualgenerators.Numbers.multiplier(value);
     }
 
     /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */

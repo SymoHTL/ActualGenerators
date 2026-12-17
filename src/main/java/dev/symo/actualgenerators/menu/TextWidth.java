@@ -135,6 +135,18 @@ public final class TextWidth {
         return out.toString();
     }
 
+    /**
+     * A component in the language given with its arguments as they are written: for a line
+     * whose figures have a ceiling a test sweeps itself (the upgrade panel's counts and
+     * factors), where the widest number a machine could show would measure a line nobody
+     * will ever see.
+     */
+    public static String asWritten(Component component, java.util.Map<String, String> lang) {
+        StringBuilder out = new StringBuilder();
+        append(component, lang, out, null);
+        return out.toString();
+    }
+
     /** How many of the line's arguments are numbers, siblings and nested components included. */
     private static int numbersIn(Component component) {
         int found = 0;
@@ -168,8 +180,14 @@ public final class TextWidth {
                 if (c == '%' && index + 1 < pattern.length() && pattern.charAt(index + 1) == 's') {
                     boolean percentage = pattern.startsWith("%%", index + 2);
                     out.append(argument(used < args.length ? args[used] : "", lang,
-                            percentage ? WIDEST_PERCENTAGE : widest));
+                            widest == null ? null : percentage ? WIDEST_PERCENTAGE : widest));
                     used++;
+                    index += 2;
+                    continue;
+                }
+                if (c == '%' && index + 1 < pattern.length() && pattern.charAt(index + 1) == '%') {
+                    // Two in the pattern are one on the screen.
+                    out.append('%');
                     index += 2;
                     continue;
                 }
@@ -188,9 +206,9 @@ public final class TextWidth {
         }
     }
 
-    /** A number is measured at its widest; anything else says what it says. */
+    /** A number is measured at its widest (as written when there is no widest); anything else says what it says. */
     private static String argument(Object arg, java.util.Map<String, String> lang, String widest) {
-        if (arg instanceof Number || isNumeric(String.valueOf(arg))) {
+        if (widest != null && (arg instanceof Number || isNumeric(String.valueOf(arg)))) {
             return widest;
         }
         if (arg instanceof Component component) {

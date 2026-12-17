@@ -27,7 +27,7 @@ import java.util.ArrayList;
 /**
  * A buffer with a network attached: how much it holds, how many pads it is paying for, the
  * network line that picks or leaves a network, same as on a pad, and the network's reach with
- * the two slots that make it (range upgrades, the Unbound Link Card), beside the energy upgrade.
+ * the two slots that make it (range upgrades, the Unbound Link Card) in the bottom row.
  */
 public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_LINKED = BASE_DATA_SIZE;
@@ -37,9 +37,9 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
     public static final int DATA_SIZE = BASE_DATA_SIZE + 4;
 
-    /** The range upgrades and the card, in the bottom row after the energy upgrade's slot. */
-    public static final int RANGE_SLOT_X = UPGRADE_SLOT_X + 18;
-    public static final int CARD_SLOT_X = UPGRADE_SLOT_X + 36;
+    /** The range upgrades and the card, first in the bottom row: the energy upgrade is in the upgrade panel. */
+    public static final int RANGE_SLOT_X = UPGRADE_SLOT_X;
+    public static final int CARD_SLOT_X = UPGRADE_SLOT_X + 18;
 
     /** Well clear of the machine menu's own button ids. */
     public static final int BUTTON_NETWORK_PICK = 300;

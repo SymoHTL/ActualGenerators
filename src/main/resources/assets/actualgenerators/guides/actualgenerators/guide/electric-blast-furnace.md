@@ -85,6 +85,7 @@ The charge leaves the input hatches when a lot starts and the products land in t
 hatches when it ends; room for them is kept first. Without FE the lot waits where it is and
 loses nothing. Break the controller in the middle of a lot and you get the charge back.
 
-It is the one box that takes the four **upgrades**. Once it stands, its window's bottom row is
-the four upgrade slots and the ramp, as on any machine: Speed and Overclock make it faster at
-the usual extra FE, Stack multiplies the lot, Energy grows the buffer.
+It is the one box that takes the four **upgrades**. Once it stands, its window has the
+Upgrades tab at the top of its right edge and the ramp in its bottom row, as on any machine:
+Speed and Overclock make it faster at the usual extra FE, Stack multiplies the lot, Energy
+grows the buffer.
