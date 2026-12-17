@@ -40,6 +40,18 @@ delay are all optional.
 A pad can be set up completely before it is on any network. The network line reads red until it
 is on one, and the first network the pad joins takes what its channels were told to carry.
 
+## What a pad shows
+
+A placed pad wears what it does. Its ring takes the colour of every channel the pad sends, receives
+or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
+does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
+job that is switched on needs a signal or is set to Off, and while the pad is paused; dark red where
+one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs no
+signal, so a sending pad wears dark corners until that is changed.
+
+The corners follow the setting, never the signal: a lever beside a pad changes nothing about how it
+looks.
+
 ## Wireless costs FE for things, not for power
 
 An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items

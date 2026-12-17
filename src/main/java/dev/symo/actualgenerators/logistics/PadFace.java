@@ -100,6 +100,8 @@ public class PadFace {
     private static final String KEY_HOST = "Host";
     private static final String KEY_SERVED = "Served";
     private static final String KEY_PAUSED = "Paused";
+    /** In the tag a client is sent and never in a save: {@link #saveForClients}. */
+    private static final String KEY_LOOK = "Look";
 
     private final LogicPadBlockEntity host;
     private final Direction direction;
@@ -148,6 +150,12 @@ public class PadFace {
      */
     @NotSaved("read from the world again on the block tick a load asks for")
     private boolean powered;
+    /**
+     * On the server, the look its clients were last told ({@link LogicPadBlockEntity#syncToClients});
+     * on a client, the look the server told it. Null: nothing told yet.
+     */
+    @NotSaved("told to clients with every update of the pad, and worked out from the settings on the server")
+    private @Nullable PadLook told;
     /**
      * The game tick in which this pad was made for a plate that arrived with nobody's hand on it
      * ({@link LogicPadBlockEntity#matchState}), or -1. {@link LogicPadBlock#setPlacedBy} asks it:
@@ -898,6 +906,44 @@ public class PadFace {
         return upgrades;
     }
 
+    // ------------------------------------------------------------------ look
+
+    /**
+     * What the pad shows of itself in the world. The server works it out from the settings; a
+     * client has what the server told it, since what a channel carries is the network's to know.
+     */
+    public PadLook look() {
+        Level level = level();
+        return told != null && level != null && level.isClientSide ? told : PadLook.of(this);
+    }
+
+    /** The look clients were last told (or, on a client, the one it was told); null for none yet. */
+    public @Nullable PadLook toldLook() {
+        return told;
+    }
+
+    /** The pad's clients are being told about it right now. */
+    void toldNow() {
+        told = PadLook.of(this);
+    }
+
+    /**
+     * Tells clients again when the pad no longer looks as they were last told: for a change that
+     * is not the pad's own, like what its network's channels carry.
+     */
+    void tellItsLook() {
+        if (!PadLook.of(this).equals(told)) {
+            host.syncToClients();
+        }
+    }
+
+    /** The save, with what the pad looks like beside it: what a client is sent. */
+    CompoundTag saveForClients(HolderLookup.Provider registries) {
+        CompoundTag tag = save(registries);
+        tag.putLong(KEY_LOOK, PadLook.of(this).packed());
+        return tag;
+    }
+
     /** Anything on the pad changed: save it, show it, and give a sleeping network a reason to look. */
     void changed() {
         host.setChanged();
@@ -1056,6 +1102,7 @@ public class PadFace {
         hostBlock = hostId == null ? null : BuiltInRegistries.BLOCK.getOptional(hostId).orElse(null);
         served = tag.getBoolean(KEY_SERVED);
         paused = tag.getBoolean(KEY_PAUSED);
+        told = tag.contains(KEY_LOOK) ? PadLook.unpacked(tag.getLong(KEY_LOOK)) : null;
         networkName = tag.getString(KEY_NETWORK_NAME);
         ResourceLocation home = ResourceLocation.tryParse(tag.getString(KEY_NETWORK_HOME));
         networkHome = home == null ? null : ResourceKey.create(Registries.DIMENSION, home);

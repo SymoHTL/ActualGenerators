@@ -23,6 +23,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -48,6 +49,13 @@ public class LogicPadBlockEntity extends BlockEntity {
     private static final Set<LogicPadBlockEntity> CLIENT_PADS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final Map<Direction, PadFace> faces = new EnumMap<>(Direction.class);
+    /**
+     * Every face's look as one number, by the face's index: what a client's chunk mesh reads.
+     * Swapped whole when the pad's data is loaded, so a mesh built on another thread never reads
+     * a load half done.
+     */
+    @NotSaved("what a client draws, taken from the faces whenever the pad's data is loaded")
+    private volatile long[] shown = new long[Direction.values().length];
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
     // block) read the receiver's output as its own signal and held the channel high forever after
@@ -341,16 +349,42 @@ public class LogicPadBlockEntity extends BlockEntity {
 
     public void syncToClients() {
         if (level != null && !level.isClientSide) {
+            faces.values().forEach(PadFace::toldNow);
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
+    }
+
+    /**
+     * What one part of one pad here is tinted: the {@code tintIndex} is {@link PadLook#tintIndex}'s.
+     * Asked while a chunk is meshed, so off the main thread; it reads one map and one field.
+     */
+    public int tint(int tintIndex) {
+        Direction direction = PadLook.faceOf(tintIndex);
+        if (direction == null) {
+            return -1;
+        }
+        return 0xFF000000 | PadLook.unpacked(shown[direction.get3DDataValue()]).tint(PadLook.partOf(tintIndex));
+    }
+
+    /** Every face's look as one number; a face with no pad looks like a pad that does nothing. */
+    private long[] looks() {
+        long[] looks = new long[Direction.values().length];
+        for (PadFace face : faces.values()) {
+            looks[face.direction().get3DDataValue()] = face.look().packed();
+        }
+        return looks;
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        saveFaces(tag, registries, false);
+    }
+
+    private void saveFaces(CompoundTag tag, HolderLookup.Provider registries, boolean forClients) {
         ListTag list = new ListTag();
         for (PadFace face : faces.values()) {
-            list.add(face.save(registries));
+            list.add(forClients ? face.saveForClients(registries) : face.save(registries));
         }
         tag.put(KEY_FACES, list);
     }
@@ -374,6 +408,16 @@ public class LogicPadBlockEntity extends BlockEntity {
         }
         if (standsIn != null) {
             loadedWhereItStands(standsIn, before);
+        }
+        if (standsIn == null) {
+            // A client draws a pad's look into its chunk's mesh, and data alone meshes nothing again.
+            long[] looks = looks();
+            if (!Arrays.equals(shown, looks)) {
+                shown = looks;
+                if (level != null && level.isClientSide) {
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+                }
+            }
         }
     }
 
@@ -418,7 +462,7 @@ public class LogicPadBlockEntity extends BlockEntity {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
-        saveAdditional(tag, registries);
+        saveFaces(tag, registries, true);
         return tag;
     }
 

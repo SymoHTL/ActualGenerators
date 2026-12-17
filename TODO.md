@@ -47,10 +47,20 @@ frozen yet i havent played in my world so you can change as you please").
   section, `LogicPad*` and `Pad*` classes; both frozen lists rewritten.
 - [ ] "thats another thing you will have to check for the whole mod, that the naming and
   references are consistent".
-- [ ] "they dont change their texture color like we already discussed?": the split ring, his
+- [x] "they dont change their texture color like we already discussed?": the split ring, his
   pick 3c of `design/pad-window.md`, never built ("Pad colours yeah build it you dumbass stop
-  forgetting").
-- [ ] "redstone settings should change the texture same for if the pad is paused".
+  forgetting"). Done 2026-12-16 after three sheets (his "beautiful" on the third): the channels
+  a pad does something on share the ring, sixteen pieces, lowest first, clockwise from the top.
+  `PadLookTests`, red by mutation (below). Not seen in a game client.
+- [x] "redstone settings should change the texture same for if the pad is paused". Done
+  2026-12-16 as he corrected the first sheet: bright red corners where a switched-on action
+  needs a signal or the pad is paused, dark red where one needs no signal, nothing for
+  "Ignored"; nothing follows the signal itself. With the start a fresh pad has (Out and Push
+  "Needs no signal") every sending pad wears the dark corners until its mode is "Ignored".
+  The mutations `PadLookTests` was seen red with, each with its own message: no telling when a
+  carry box is switched, none when a joining pad brings a kind, the look reading the signal, a
+  signal syncing the pad, a pause without corners, the ring's pieces dealt round instead of in
+  runs, another plate colour, the part textures named one along.
 - [x] "the redstone supplied to the block the pad takes up doesnt work, if i place a redstone
   block next to the pad it doesnt take that signal". Done 2026-12-16: a pad hears a signal into
   its own block and into the block it is on. Tested at the 60 places a redstone block can stand
@@ -74,7 +84,10 @@ frozen yet i havent played in my world so you can change as you please").
   and kind, settable before the pad is linked; the overview no longer lists one per channel.
   `twoSendersOnOneChannelEachSpreadTheirOwnWay`, green on its first run, then red with the
   order of a push's receivers read as nearest first whatever the pad says.
-- [ ] "we should add small arrows to the linking tool that show what the pad does/would do".
+- [x] "we should add small arrows to the linking tool that show what the pad does/would do".
+  Done 2026-12-16, his "T1 without the squares": under the network's name a column a channel
+  in the channel's colour, a triangle up for sending and down for receiving; dim on a paused
+  pad and on a pad on no network. Client code, no gate; not seen in a game client.
 - [x] "Same label, one upgrade but when i took the upgrade out of 1 pad i got only 1 back and in
   the second one it was also gone, remove this feature": a label carries no upgrades, and
   nothing a label does loses an item. Done 2026-12-16
@@ -392,6 +405,23 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The pad's look in the world (2026-12-16, nothing of it seen in a client):
+  - A fresh pad on a wall: a dark ring, a dark eye, plain corners. The pad ITEM keeps its blue
+    ring.
+  - Switch Out on for one channel: the whole ring takes that channel's colour, and the corners
+    turn dark red (a fresh Out "Needs no signal"). Set Out's torch to "Ignored": the corners go
+    plain. "Needs a signal" or "Off": bright red.
+  - Give the pad a role on a second, third, sixteenth channel: the ring is shared, lowest
+    channel first, clockwise from the top; with sixteen every piece is one channel.
+  - Pause the pad: bright red corners, the ring unchanged. A lever beside it: NOTHING changes.
+  - In another pad's window untick the kind's carry box: every pad that only did that kind on
+    that channel loses the colour at once, without being touched.
+  - The gray channel reads lighter than the plate, the black one darker.
+  - From far off, and with shaders on, the ring neither shimmers nor fights the plate; and the
+    same in the pack (Sodium).
+  - Hold the Linking Tool: under a pad's network name small triangles, a column a channel in
+    its colour, up = sends, down = receives; dim on a paused pad and on a pad on no network.
+    The pad's own label sits a line lower where triangles are drawn.
 - Corium's new look (2026-12-16): a bucket of Corium poured on the floor and in the Annihilation
   Furnace: bright cells with a dark violet skin between them, breathing slowly; the flowing
   sides and the bucket's window show the same melt; the tank in a hatch window too.

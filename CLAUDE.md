@@ -182,6 +182,10 @@ it drops the pad, one that still holds things keeps it),
 `PadPlacementTests` (a pad that arrives as a bare state, set first and claimed after, as data
 loaded into a standing block or copied into a second one, and one cut out of the world: a pad
 on the right block, the right network and its centre; a pad stands on no pad),
+`PadLookTests` (what a placed pad shows: after every way a pad comes to do something else its
+look is the one picked and every pad has told its clients, a pad that joins and brings a
+kind tells the pads already there, a redstone signal changes no look and sends nothing, every set of channels shares the ring's sixteen pieces, and the part
+textures and the six models are the ones the look tints),
 `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox` and
 `everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every size of the array, not only
 the ones a test builds), the `push` / `pull` reading of every per-tick row of
@@ -350,6 +354,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   shown, and the message says "marked red" (Symo, 2026-12-15: "why do i not see the blocks i
   need to excavate for the autobuild when i press the button?"). The screen is client code no
   gametest loads; a client gametest would be the gate.
+- *A client draws a pad the way it was told*: half a gate. What the server works out and
+  that it tells it is `PadLookTests`; the block colour handler (`ModClientEvents.onBlockColors`),
+  the re-mesh when a told look changed (`LogicPadBlockEntity.loadAdditional`) and the Linking
+  Tool's triangles (`LinkOverlayRenderer.arrows`) are client code no gametest loads. A client
+  gametest would be the gate (`knowledge/pad-look.md`).
 - *A right click on a cycling button sends the back id*: half a gate. What the menu does with
   the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
   sends the back id on a right click is client code no gametest loads. A client gametest would
@@ -878,6 +887,24 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
+  - **A placed pad shows what it does, and only what it is SET to** (`logistics/PadLook`,
+    Symo's picks in `design/pad-window.md`): the channels it does something on share the ring's
+    sixteen pieces, lowest first, clockwise from the top; its corners are bright red where a
+    switched-on action needs a signal or the pad is paused, dark red where one needs no signal,
+    plain where redstone is ignored; the Linking Tool draws a triangle a channel, up for sending
+    and down for receiving, no squares. Nothing about it follows a redstone SIGNAL ("we dont
+    switch any texture based on if a redstone signal is applied or smth since that could lead
+    to lag"). The look is worked out on the server in `PadLook.of` and nowhere else, sent with
+    the pad's update tag and never saved, and a change that is not the pad's own (what its
+    network's channel carries) tells every loaded pad that now looks different
+    (`LinkNetworkManager.tellLooks`); `sends` and `receives` there are also the pad window's
+    triangles and the overview's. Never a block entity renderer and never a block state: six
+    static models whose parts a block colour tints. RETIRED 2026-12-16: pick 3c's cap of four
+    slices and its white pupil — gate `PadLookTests` (`whatAPadDoesIsToldToItsClientsAfterEveryChange`,
+    `aPadThatJoinsAndBringsAKindTellsThePadsAlreadyThere`,
+    `aRedstoneSignalChangesNothingAboutHowAPadLooks`, `theChannelsAPadIsOnShareItsRing`,
+    `thePadsTexturesAndModelsAreTheOnesItsLookTints`); the client's half is a HAZARD above.
+    `knowledge/pad-look.md`.
   - A pad holds no inventory; four spreads, each sending pad's own (nearest-first default,
     round robin, random, even split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
   - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,

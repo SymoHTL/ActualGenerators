@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -769,8 +770,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
         PadChannel link = face.link(channel, kind);
         boolean carried = channelCarries(channel, kind);
-        return new Arrows(carried && (link.extractEnabled() || link.pushEnabled()), carried && link.insertEnabled(),
-                face.paused());
+        return new Arrows(PadLook.sends(link, carried), PadLook.receives(link, carried), face.paused());
     }
 
     /** What this pad does on one channel, over every kind: the palette cell's triangles. */

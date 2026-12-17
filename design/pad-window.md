@@ -63,3 +63,51 @@ pads' earlier picks (labels, the card, export and import) are `design/pad-config
     Reset, the pattern the mod already has: one tab in a bay on the window's right edge, the
     first click arms it for three seconds, the second takes every entry off. The filter stays in
     the hand, blank, and stacks with blanks again.
+
+## The pad's look in the world (2026-12-15 and 2026-12-16)
+
+The sheets are `art/mockups/generate_pad_look_candidates.py` (the last one,
+`art/mockups/candidates/pad-looks.png`, is the look that is built). His words, in order:
+
+- The review after the client run, 2026-12-15: "they dont change their texture color like we
+  already discussed?", "redstone settings should change the texture same for if the pad is
+  paused", "we should add small arrows to the linking tool that show what the pad does/would do".
+  The next day: "Pad colours yeah build it you dumbass stop forgetting".
+- On the first sheet (the ring in up to four slices, a pause look of its own with a fade and
+  bars, a lamp for the redstone setting, three ways to draw the tool's arrows): "paused and needs
+  redstone signal should be the same, so remove 2 completely, for the redstone stuff ignored
+  should be no visual change, needs redstone should be rather bright red in all 4 corners and a
+  dark red when it needs low redstone (we dont switch any texture based on if a redstone signal
+  is applied or smth since that could lead to lag), for the channels can you show me what it
+  would look like if we split the whole thing up by the max channels?  4, T1 without the squares
+  tho,"
+- On the second (ring A: up to four slices, his 3c; B: the ring in sixteen fixed pieces, a place
+  a channel; C: the whole plate in sixteen cells): "1, B but could we like make it like A but
+  like get it to display up to all 16 channels? how would that work? would it be performant?
+  also do we really have 16 channels? it feels like the ui doesnt give that many / 2, also B ofc
+  / 3, T1"
+- On the third (B's sixteen pieces shared by A's rule with no cap of four, the corners, T1 with
+  no squares): "beautiful".
+
+What is built (`logistics/PadLook`, and the rule beside its gate in `CLAUDE.md`):
+
+1. **The ring is sixteen pieces, shared by the channels the pad does something on**, lowest
+   first, clockwise from the top: one channel wears the whole ring, two a half each, sixteen a
+   piece each. A channel counts where a role is on AND the channel carries the kind, the rule of
+   the triangles in the pad window. A pad that does nothing wears the plate's own colour. The
+   eye is dark; the white pupil of 3c is gone with the cap of four. RETIRED with this: pick 3c
+   as it stood ("up to four, more than four gives four slices and a white pupil").
+2. **The corners say what the pad asks of redstone**, three pixels round each mounting screw:
+   nothing for "Ignored", bright red for "Needs a signal", dark red for "Needs no signal". **A
+   paused pad wears the bright corners** and has no look of its own. Nothing follows the SIGNAL,
+   only the setting.
+3. **The Linking Tool draws triangles and no squares**: a column a channel in the channel's
+   colour, up for sending, down for receiving, under the network's name.
+
+The agent's calls inside those picks, his to change: only switched-on actions on carried kinds
+count for the corners, and the brighter wins where two actions differ; "Never" wears the bright
+corners (it moves nothing either); the tool's triangles are dim on a paused pad and on a pad on
+no network ("would do"); gray is lifted toward white so it does not read as the plate; the item
+keeps its blue ring. A fixed place a channel (pure B) is one function, `PadLook.wedgeChannel`.
+With his default for a fresh pad (Out and Push "Needs no signal") every sending pad wears the
+dark corners until its mode is set to "Ignored".

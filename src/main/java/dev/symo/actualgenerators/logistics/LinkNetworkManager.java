@@ -389,11 +389,9 @@ public class LinkNetworkManager extends SavedData {
                 boolean sends = false;
                 boolean receives = false;
                 for (TransferKind kind : TransferKind.all()) {
-                    if (settings.carries(kind)) {
-                        PadChannel link = face.link(channel, kind);
-                        sends |= link.extractEnabled() || link.pushEnabled();
-                        receives |= link.insertEnabled();
-                    }
+                    PadChannel link = face.link(channel, kind);
+                    sends |= PadLook.sends(link, settings.carries(kind));
+                    receives |= PadLook.receives(link, settings.carries(kind));
                 }
                 senders += sends ? 1 : 0;
                 receivers += receives ? 1 : 0;
@@ -594,11 +592,18 @@ public class LinkNetworkManager extends SavedData {
         face.setNetworkId(joined);
         // A pad set up before it joined brings its channel kinds along, for every channel nobody
         // on the network has given a job yet. A channel that already carries something keeps it.
+        boolean broughtAKind = false;
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             int local = face.localKinds(channel);
             if (local != 0 && !network.channel(channel).carriesAnything()) {
                 network.channel(channel).setKinds(local);
+                broughtAKind = true;
             }
+        }
+        // What a channel carries decides what every pad on it does, so a kind brought along is
+        // every pad's news; a pad that brought none changed nobody's look but its own.
+        if (broughtAKind) {
+            tellLooks(network);
         }
         recenter(joined, network);
         adoptLabel(network, face);
@@ -1028,8 +1033,20 @@ public class LinkNetworkManager extends SavedData {
         Network network = id == null ? null : networks.get(id);
         if (network != null) {
             network.channel(channel).setCarries(kind, on);
+            tellLooks(network);
             setDirty();
             wake(id);
+        }
+    }
+
+    /**
+     * What the network's channels carry changed, and with it what its pads do: every loaded pad
+     * that no longer looks as its clients were told tells them. A pad's own changes tell
+     * themselves; this is the one change to a look that is nobody's own.
+     */
+    private void tellLooks(Network network) {
+        for (PadFace face : loadedPads(network)) {
+            face.tellItsLook();
         }
     }
 

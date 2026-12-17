@@ -9,6 +9,7 @@ Light comes from the upper left: highlights on top and left edges, shadow on the
 bottom and right, no anti-aliasing, no colours outside art/palette.gpl.
 """
 
+import math
 from pathlib import Path
 
 from PIL import Image
@@ -1620,12 +1621,91 @@ def machine_gui():
     s.save("machine")
 
 
-def logic_pad():
-    """The pad itself: a thin plate with an emitter ring, so a linked face reads at a glance.
+# The pad's ring, twelve by twelve at (2, 2) of the texture. Written out because a ring this
+# small is drawn, not computed. Its body (the "2", "3" and "4" outside the eye) is what the
+# pad's model tints by channel; the eye and the four corners are the other two things a tint
+# switches.
+PAD_RING = [
+    "....0000....",
+    "..00222200..",
+    ".0223333200.",
+    ".0234..4320.",
+    "0223.44.3220",
+    "0234.44.4320",
+    "0234.44.4320",
+    "0223.44.3220",
+    ".0234..4320.",
+    ".0223333200.",
+    "..00222200..",
+    "....0000....",
+]
+PAD_AT = 2
+PAD_EYE = [(x, y) for y in range(4, 8) for x in (5, 6)]
+# The plate round each mounting screw: red when the pad waits for redstone (Symo, 2026-12-16:
+# "bright red in all 4 corners"). Flat plate, so a tint of the plate's own colour hides them.
+PAD_CORNERS = [(1, 0), (0, 1), (1, 1), (10, 0), (11, 1), (10, 1),
+               (0, 10), (1, 11), (1, 10), (11, 10), (10, 11), (10, 10)]
+# A tint multiplies, so what it colours is a grey ramp: the ring's three shades, the rest white.
+PAD_GREY = {"2": 168, "3": 212, "4": 255}
+# Sixteen pieces, one a channel when a pad is on all of them; fewer channels share the ring
+# (Symo's pick of 2026-12-16; the rule is `logistics/PadLook.wedgeChannel`).
+PAD_WEDGES = 16
 
-    Full-bleed rather than an item silhouette -- this one is a block texture, and the model
-    wraps it round a 2px slab, so the edges have to tile against whatever it is stuck to.
+
+def pad_wedge(x, y, wedges=PAD_WEDGES):
+    """Which wedge of the ring a pixel lies in, clockwise from the top."""
+    angle = math.degrees(math.atan2(x - 5.5, 5.5 - y)) % 360
+    return int(angle * wedges // 360) % wedges
+
+
+def pad_body():
+    """Every pixel of the ring's body with its grey: (x, y) -> shade."""
+    return {(x, y): PAD_GREY[char]
+            for y, row in enumerate(PAD_RING) for x, char in enumerate(row)
+            if char in PAD_GREY and (x, y) not in PAD_EYE}
+
+
+def pad_parts(wedges=PAD_WEDGES):
+    """The overlays the pad's model lays over the plate and tints, by texture name.
+
+    `logic_pad_wedge_<n>` for the wedges of the ring and `logic_pad_corners`. Every pixel of the
+    ring's body is in exactly one wedge.
     """
+    parts = {}
+    for wedge in range(wedges):
+        parts[f"logic_pad_wedge_{wedge}"] = {at: grey for at, grey in pad_body().items()
+                                             if pad_wedge(*at, wedges) == wedge}
+    parts["logic_pad_corners"] = {at: 255 for at in PAD_CORNERS}
+    return parts
+
+
+def pad_check(wedges=PAD_WEDGES):
+    """The wedges are the ring: each pixel once, none empty, the four quarters about alike;
+    the corners lie on flat plate, where a tint of the plate's colour hides them."""
+    parts = pad_parts(wedges)
+    rings = [parts[f"logic_pad_wedge_{n}"] for n in range(wedges)]
+    wrong = []
+    covered = [at for wedge in rings for at in wedge]
+    if sorted(covered) != sorted(pad_body()):
+        wrong.append("the wedges do not cover the ring's body once each")
+    if any(not wedge for wedge in rings):
+        wrong.append("a wedge holds no pixel")
+    quarters = [sum(len(rings[q * wedges // 4 + n]) for n in range(wedges // 4)) for q in range(4)]
+    # The ring is a pixel thinner on its shadow side, so a quarter may be one short.
+    if max(quarters) - min(quarters) > 1:
+        wrong.append(f"the four quarters hold {quarters} pixels, more than one apart")
+    plate = pad_plate().px
+    for x, y in PAD_CORNERS:
+        if PAD_RING[y][x] != ".":
+            wrong.append(f"the corner pixel {x},{y} lies on the ring")
+        if plate[PAD_AT + x, PAD_AT + y][:3] != CASING[2]:
+            wrong.append(f"the corner pixel {x},{y} is not flat plate")
+    if wrong:
+        raise SystemExit("logic pad: " + "; ".join(wrong))
+
+
+def pad_plate():
+    """The plate with nothing on it: the side of a pad that lies against its machine."""
     c = Canvas()
 
     # Plate with a bevel, lit upper left like everything else.
@@ -1639,25 +1719,46 @@ def logic_pad():
     # Mounting screws.
     for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
         c.dot(x, y, CASING[0])
+    return c
 
-    # Emitter ring. Written out because a ring this small is drawn, not computed.
-    ring = [
-        "....0000....",
-        "..00222200..",
-        ".02233332 0.",
-        ".0234..4320.",
-        "0223.44.3220",
-        "0234.44.4320",
-        "0234.44.4320",
-        "0223.44.3220",
-        ".0234..4320.",
-        ".02233332 0.",
-        "..00222200..",
-        "....0000....",
-    ]
-    c.paint([row.replace(" ", "0") for row in ring], FLUX, 2, 2)
 
-    c.save("logic_pad", BLOCK_DIR)
+def pad_base():
+    """The plate with its emitter ring in the item's blue: the Logic Pad in a hand."""
+    c = pad_plate()
+    c.paint(PAD_RING, FLUX, PAD_AT, PAD_AT)
+    return c
+
+
+def pad_off():
+    """The placed pad with nothing on: what its overlays lie on.
+
+    The ring's outline and an unlit eye, and the ring's body in the plate's own colour: the
+    picture of a pad on no channel, so a renderer that knows no tint still shows a pad.
+    """
+    c = pad_base()
+    for (x, y), grey in pad_body().items():
+        c.dot(PAD_AT + x, PAD_AT + y, tuple(channel * grey // 255 for channel in CASING[2]))
+    for x, y in PAD_EYE:
+        c.dot(PAD_AT + x, PAD_AT + y, CASING[0])
+    return c
+
+
+def logic_pad():
+    """The pad itself: a thin plate with an emitter ring, so a linked face reads at a glance.
+
+    Full-bleed rather than an item silhouette -- this one is a block texture, and the model
+    wraps it round a 2px slab, so the edges have to tile against whatever it is stuck to.
+    The placed pad shows its channels in the ring (Symo's picks of `design/pad-window.md`):
+    `logic_pad_off` under the overlays of `pad_parts`, each a grey mask the model tints.
+    """
+    pad_check()
+    pad_base().save("logic_pad", BLOCK_DIR)
+    pad_off().save("logic_pad_off", BLOCK_DIR)
+    for name, spots in pad_parts().items():
+        c = Canvas()
+        for (x, y), grey in spots.items():
+            c.dot(PAD_AT + x, PAD_AT + y, (grey, grey, grey))
+        c.save(name, BLOCK_DIR)
 
 
 def link_range_upgrade():

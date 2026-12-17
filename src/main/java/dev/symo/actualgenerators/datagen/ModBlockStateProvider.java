@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Block;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -411,21 +412,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * model down and up.
      */
     private void linkPad() {
-        ModelFile model = models().withExistingParent("logic_pad", mcLoc("block/block"))
-                .texture("particle", modLoc("block/logic_pad"))
-                .texture("pad", modLoc("block/logic_pad"))
-                .element()
-                .from(2, 2, 0)
-                .to(14, 14, 2)
-                .allFaces((direction, face) -> face.texture("#pad"))
-                .end();
-
         // Multipart rather than variants: six faces are six independent yes/no answers, and
         // writing them as variants would be sixty-four states saying the same six things.
         MultiPartBlockStateBuilder builder = getMultipartBuilder(ModBlocks.LOGIC_PAD.get());
         for (Direction facing : Direction.values()) {
             builder.part()
-                    .modelFile(model)
+                    .modelFile(placedPad(facing))
                     .rotationX(facing == Direction.DOWN ? 90 : facing == Direction.UP ? 270 : 0)
                     .rotationY(switch (facing) {
                         case SOUTH -> 180;
@@ -448,6 +440,35 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 .allFaces((direction, face) -> face.texture("#pad"))
                 .end();
         simpleBlockItem(ModBlocks.LOGIC_PAD.get(), item);
+    }
+
+    /**
+     * The pad on one face of its block: the plate with a dark ring, and over the side a player
+     * sees the parts of {@link PadLook}, each one quad the block's colour handler tints (the
+     * ring's sixteen pieces by channel, the corners by what the pad asks of redstone). A model a
+     * face, because a tint index has to say whose pad it is: six pads share one block.
+     */
+    private ModelFile placedPad(Direction facing) {
+        BlockModelBuilder model = models().withExistingParent("logic_pad_" + facing.getSerializedName(), mcLoc("block/block"))
+                .renderType("cutout")
+                .texture("particle", modLoc("block/logic_pad"))
+                .texture("pad", modLoc("block/logic_pad_off"));
+        model.element()
+                .from(2, 2, 0)
+                .to(14, 14, 2)
+                .allFaces((direction, face) -> face.texture("#pad"))
+                .end();
+        for (int part = 0; part < PadLook.PARTS; part++) {
+            String texture = PadLook.texture(part);
+            model.texture(texture, modLoc("block/" + texture));
+            // The same box as the plate, so the part lies on it; only the side that is seen.
+            model.element()
+                    .from(2, 2, 0)
+                    .to(14, 14, 2)
+                    .face(Direction.SOUTH).texture("#" + texture).tintindex(PadLook.tintIndex(facing, part)).end()
+                    .end();
+        }
+        return model;
     }
 
     /** A four-face machine: side, front, top and bottom, facing whichever way it was placed. */

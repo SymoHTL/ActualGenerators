@@ -10,6 +10,9 @@ import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraft.resources.ResourceLocation;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadLook;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -112,6 +115,18 @@ public final class ModClientEvents {
                 ItemBlockRenderTypes.setRenderLayer(chemical.flowing().get(), RenderType.translucent());
             }
         });
+    }
+
+    /**
+     * A placed pad's ring and corners are tinted by what the pad does ({@link PadLook}). Asked
+     * once a part when the pad's chunk section is meshed, never per frame; it reads the pad's own
+     * block and no other.
+     */
+    @SubscribeEvent
+    public static void onBlockColors(RegisterColorHandlersEvent.Block event) {
+        event.register((state, level, pos, tintIndex) -> level != null && pos != null
+                        && level.getBlockEntity(pos) instanceof LogicPadBlockEntity pads ? pads.tint(tintIndex) : -1,
+                ModBlocks.LOGIC_PAD.get());
     }
 
     /** A chemical's bucket shows its fluid in the fluid's colour. */

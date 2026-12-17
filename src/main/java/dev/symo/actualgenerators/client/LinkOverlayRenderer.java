@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadLook;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -220,6 +221,8 @@ public final class LinkOverlayRenderer {
                                     VertexConsumer lines, MultiBufferSource text, Font.DisplayMode mode, Font font,
                                     Map<UUID, Seen> networks, List<Runnable> labels, List<Runnable> reachLabels,
                                     boolean showPads, boolean showLines, boolean showReach) {
+        // After the names, so the two kinds of quad are a batch each and not one a pad.
+        List<Runnable> arrows = new ArrayList<>();
         for (LogicPadBlockEntity padBlock : LogicPadBlockEntity.clientPads()) {
             if (padBlock.getLevel() != level || !padBlock.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
                 continue;
@@ -233,9 +236,18 @@ public final class LinkOverlayRenderer {
                 Vec3 off = Vec3.atLowerCornerOf(face.direction().getNormal()).scale(0.3);
                 if (showPads) {
                     LevelRenderer.renderLineBox(pose, lines, plate, red(colour), green(colour), blue(colour), 1.0F);
+                    // What the pad does, a column a channel; the name above it and the label below.
+                    PadLook look = face.look();
+                    boolean does = look.channels() != 0;
+                    if (does) {
+                        Vec3 arrowsAt = at.subtract(off).add(0, id == null ? 0 : -ARROWS_DROP, 0);
+                        boolean dim = id == null || face.paused();
+                        arrows.add(() -> arrows(pose, text, camera, cam, arrowsAt, look, dim, mode));
+                    }
                     String padLabel = face.label();
                     if (!padLabel.isEmpty()) {
-                        Vec3 labelAt = at.subtract(off).add(0, id == null ? 0 : -0.25, 0);
+                        Vec3 labelAt = at.subtract(off)
+                                .add(0, -(id == null ? 0 : ARROWS_DROP) - (does ? ARROWS_DROP : 0), 0);
                         labels.add(() -> label(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode));
                     }
                 }
@@ -253,6 +265,7 @@ public final class LinkOverlayRenderer {
                 }
             }
         }
+        labels.addAll(arrows);
         // Injectors are drawn and named, but they are not pads: they take no part in the centre.
         if (showPads) {
             for (EnergyInjectorBlockEntity injector : EnergyInjectorBlockEntity.clientInjectors()) {
@@ -356,6 +369,86 @@ public final class LinkOverlayRenderer {
         int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
         font.drawInBatch(text, x, 0, colour, false, matrix, buffers, mode, background, LightTexture.FULL_BRIGHT);
         pose.popPose();
+    }
+
+    /** How far under a line of the overlay the next one sits, in blocks: a name tag's line and a gap. */
+    private static final double ARROWS_DROP = 0.25;
+    /** A triangle is this wide and {@link #TRIANGLE_ROWS} tall, in a name tag's pixels. */
+    private static final int TRIANGLE_WIDTH = 5;
+    private static final int TRIANGLE_ROWS = 3;
+    /** From one channel's column to the next. */
+    private static final int COLUMN_STEP = TRIANGLE_WIDTH + 2;
+    /** A dye darker than this is lifted towards white, so it reads on a name tag's dark plate. */
+    private static final float READABLE = 110.0F;
+    /** How much of its colour a triangle keeps on a pad that is paused or on no network yet. */
+    private static final int DIM_ALPHA = 0x60;
+
+    /**
+     * What a pad does, the way a name tag is put in the world: a column a channel in the
+     * channel's colour, a triangle up where the pad sends on it and one down where it receives
+     * (Symo, 2026-12-16: "T1 without the squares"). Dim on a pad that is paused, and on one
+     * that is on no network yet: what it would do. Drawn as quads, so no font has to have the
+     * glyph: a background and three strips a triangle.
+     */
+    private static void arrows(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 cam, Vec3 at,
+                               PadLook look, boolean dim, Font.DisplayMode mode) {
+        int columns = Integer.bitCount(look.channels());
+        if (columns == 0) {
+            return;
+        }
+        pose.pushPose();
+        pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+        pose.mulPose(camera.rotation());
+        pose.scale(0.02F, -0.02F, 0.02F);
+        Matrix4f matrix = pose.last().pose();
+        VertexConsumer quads = buffers.getBuffer(mode == Font.DisplayMode.SEE_THROUGH
+                ? RenderType.textBackgroundSeeThrough() : RenderType.textBackground());
+        float left = -(columns * COLUMN_STEP - 2) / 2.0F;
+        int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
+        // Behind the triangles by as much as a name tag's plate is behind its text.
+        quad(matrix, quads, left - 2, -1, left + columns * COLUMN_STEP, TRIANGLE_ROWS * 2 + 2, 0.01F, background);
+        float x = left;
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            if (!look.sends(channel) && !look.receives(channel)) {
+                continue;
+            }
+            int colour = (dim ? DIM_ALPHA : 0xFF) << 24 | readable(Chrome.channelColour(channel)) & 0xFFFFFF;
+            for (int row = 0; row < TRIANGLE_ROWS; row++) {
+                // Row 0 is a triangle's point: one pixel, then three, then five.
+                float inset = TRIANGLE_ROWS - 1 - row;
+                if (look.sends(channel)) {
+                    quad(matrix, quads, x + inset, row, x + TRIANGLE_WIDTH - inset, row + 1, 0, colour);
+                }
+                if (look.receives(channel)) {
+                    float y = TRIANGLE_ROWS * 2 - row;
+                    quad(matrix, quads, x + inset, y, x + TRIANGLE_WIDTH - inset, y + 1, 0, colour);
+                }
+            }
+            x += COLUMN_STEP;
+        }
+        pose.popPose();
+    }
+
+    /** One flat quad of the overlay, its corners in the order a name tag's plate has them. */
+    private static void quad(Matrix4f matrix, VertexConsumer quads, float minX, float minY, float maxX, float maxY,
+                             float depth, int colour) {
+        quads.addVertex(matrix, minX, maxY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+        quads.addVertex(matrix, maxX, maxY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+        quads.addVertex(matrix, maxX, minY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+        quads.addVertex(matrix, minX, minY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+    }
+
+    /** A channel's colour as it reads over the world: a dark dye taken towards white. */
+    private static int readable(int colour) {
+        float light = 0.299F * (colour >> 16 & 0xFF) + 0.587F * (colour >> 8 & 0xFF) + 0.114F * (colour & 0xFF);
+        if (light >= READABLE) {
+            return colour;
+        }
+        float lift = (READABLE - light) / (255.0F - light);
+        int red = Math.round((colour >> 16 & 0xFF) + (255 - (colour >> 16 & 0xFF)) * lift);
+        int green = Math.round((colour >> 8 & 0xFF) + (255 - (colour >> 8 & 0xFF)) * lift);
+        int blue = Math.round((colour & 0xFF) + (255 - (colour & 0xFF)) * lift);
+        return red << 16 | green << 8 | blue;
     }
 
     private static float red(int colour) {
