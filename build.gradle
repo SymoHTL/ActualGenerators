@@ -666,7 +666,8 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
 tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screens = ['LogicPadScreen', 'NetworkPickerScreen'].collect {
+    def screens = ['LogicPadScreen', 'NetworkPickerScreen', 'FilterScreen', 'NetworkOverviewScreen', 'MultiblockPreviewRow',
+                   'EnergyInjectorScreen'].collect {
         file("src/main/java/dev/symo/actualgenerators/client/${it}.java")
     }
     inputs.files(screens)
