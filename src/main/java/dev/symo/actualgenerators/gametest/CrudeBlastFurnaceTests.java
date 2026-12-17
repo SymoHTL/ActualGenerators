@@ -327,9 +327,33 @@ public final class CrudeBlastFurnaceTests {
     private static final int WAIT = 4;
 
     private static void says(GameTestHelper helper, List<String> wrong, String when, Halt reason) {
-        Halt says = furnace(helper).halt();
+        CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+        Halt says = furnace.halt();
         if (says != reason) {
             wrong.add(when + " it says " + says + ", not " + reason);
+            return;
+        }
+        if (reason == Halt.NONE) {
+            return;
+        }
+        // What saying so costs (Symo, 2026-12-17: "measure how and if the new error message have
+        // some kind of performance impact"): the furnace standing still for this reason, ticked
+        // as the level ticks it. A reading, not a limit: the reason is found on the tick that
+        // gives up, one in idleRecheckTicks, and NO_INPUT against NO_RECIPE is the walk over the
+        // recipes that tells "too little" from "nothing a recipe takes".
+        for (int warm = 0; warm < 2_000; warm++) {
+            furnace.serverTick(helper.getLevel(), furnace.getBlockPos(), furnace.getBlockState());
+        }
+        int ticks = 20_000;
+        long start = System.nanoTime();
+        for (int tick = 0; tick < ticks; tick++) {
+            furnace.serverTick(helper.getLevel(), furnace.getBlockPos(), furnace.getBlockState());
+        }
+        long each = (System.nanoTime() - start) / ticks;
+        ActualGenerators.LOGGER.info("[perf] a crude blast furnace standing still, saying {}: {} ns a tick over {} ticks,"
+                + " a look every {} ticks", reason, each, ticks, dev.symo.actualgenerators.config.ServerConfig.idleRecheckTicks());
+        if (furnace.halt() != reason) {
+            wrong.add(when + " it said " + reason + " and after " + ticks + " more ticks " + furnace.halt());
         }
     }
 

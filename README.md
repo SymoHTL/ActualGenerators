@@ -70,7 +70,7 @@ Every machine in the mod ships with the same chassis:
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to.
-- **Redstone modes** — ignored, needs a signal, needs no signal, off.
+- **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, and on a crusher
   what it has calibrated, copy to a Config Card and paste onto any other machine.
 - **Four upgrades** —
@@ -393,6 +393,7 @@ Moving things is not free. An **Energy Injector** is linked onto a network the
 same way a pad is, and pays FE for every send of items or fluids the network
 makes; energy, redstone and what a block pushes into a pad are free. A network
 whose injectors are flat sends no items and no fluids, and still carries power.
+An injector's window says what it paid a tick, over the last second.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**

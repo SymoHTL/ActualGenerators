@@ -124,3 +124,20 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (`aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`, 2026-12-16). Make the machine
   look two ticks before the change (`wake()`), then its own next look is a whole back-off away.
   `knowledge/why-a-machine-stands-still.md`. HAZARD: no gate; the mutation run is what found it.
+- **A pit needs its own floor.** The `arena` template has no block at relative y 0 where a
+  rig digs; a pig set into a one-block pit of Corium sank through the missing floor in six
+  ticks and the test read "hit once and not again" (2026-12-17). A rig lays every block its
+  mob stands on.
+- **Count, then clear.** A loop that counted fire and set each block to air in one pass
+  removed the planks under a fire before it reached the fire, which went out on the
+  neighbour update: "lava lit nothing". The control was what showed it; a count of nought
+  from the thing under test would have passed.
+- **The gametest server runs with `doFireTick` off**, so nothing a fluid would light is lit.
+  A test of fire turns the rule on for its own synchronous calls and back in `finally`.
+- **A bare pad sends its Amount, not the stack.** Sixteen cobblestone go over four a send,
+  so "the stack went over" ten ticks later is 4, and a reading that should fall to nought
+  after the last send needs a wait until the source is empty first.
+- **A mutation's line must not already stand in the file.** A helper that reverts by text
+  could not find `return true;` again among five and stopped with every mutation of the
+  batch still in; write the mutated line so it is the only one (`// mutation <name>`), and
+  never revert with `git checkout` over uncommitted work. HAZARD: no gate.

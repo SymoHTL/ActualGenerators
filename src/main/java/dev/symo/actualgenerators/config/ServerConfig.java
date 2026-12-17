@@ -85,6 +85,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_STRONG_PERMILLE;
     public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_WEAK_PERMILLE;
     public static final ModConfigSpec.IntValue ANNIHILATION_LOAD_FLOOR_PERMILLE;
+    public static final ModConfigSpec.IntValue CORIUM_DAMAGE;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_MIN_HEIGHT;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_MAX_HEIGHT;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_FUEL_TICKS_PER_ITEM;
@@ -619,6 +620,14 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
+        BUILDER.push("corium");
+        BUILDER.comment(
+                "What Corium takes off whatever lives and stands in it, a hit, in half hearts. Lava takes 4,",
+                "twice a second, and Corium hits as often. It is fire damage like lava's: Fire Resistance",
+                "stops all of it. Corium lights no block and does not meet water. 0 makes it harmless.");
+        CORIUM_DAMAGE = BUILDER.defineInRange("damagePerHit", 40, 0, 10_000);
+        BUILDER.pop();
+
         BUILDER.push("tesla_array");
 
         BUILDER.comment(
@@ -942,6 +951,15 @@ public final class ServerConfig {
             return AUTO_IO_INTERVAL_TICKS.get();
         } catch (IllegalStateException notLoadedYet) {
             return 10;
+        }
+    }
+
+    /** What Corium takes off a living thing standing in it, a hit; lava takes 4. */
+    public static int coriumDamage() {
+        try {
+            return CORIUM_DAMAGE.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return 40;
         }
     }
 

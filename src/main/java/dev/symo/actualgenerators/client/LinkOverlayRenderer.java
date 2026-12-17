@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadLook;
+import dev.symo.actualgenerators.logistics.PadOverlayLayout;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -232,36 +233,36 @@ public final class LinkOverlayRenderer {
                 UUID id = face.networkId();
                 int colour = id == null ? UNLINKED : Chrome.networkColour(face.networkColour());
                 Vec3 at = plate.getCenter();
-                // Names and labels sit just off the plate, on the side a player looks at it from.
-                Vec3 off = Vec3.atLowerCornerOf(face.direction().getNormal()).scale(0.3);
-                if (showPads) {
-                    LevelRenderer.renderLineBox(pose, lines, plate, red(colour), green(colour), blue(colour), 1.0F);
-                    // What the pad does, a column a channel; the name above it and the label below.
-                    PadLook look = face.look();
-                    boolean does = look.channels() != 0;
-                    if (does) {
-                        Vec3 arrowsAt = at.subtract(off).add(0, id == null ? 0 : -ARROWS_DROP, 0);
-                        boolean dim = id == null || face.paused();
-                        arrows.add(() -> arrows(pose, text, camera, cam, arrowsAt, look, dim, mode));
-                    }
-                    String padLabel = face.label();
-                    if (!padLabel.isEmpty()) {
-                        Vec3 labelAt = at.subtract(off)
-                                .add(0, -(id == null ? 0 : ARROWS_DROP) - (does ? ARROWS_DROP : 0), 0);
-                        labels.add(() -> label(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode));
+                Seen seen = id == null ? null : networks.computeIfAbsent(id, key -> new Seen(face, level));
+                if (seen != null) {
+                    seen.pads.add(at);
+                    if (!face.reach().wholeDimension()) {
+                        seen.ranges.add(face.range());
                     }
                 }
-                if (id == null) {
+                if (!showPads) {
                     continue;
                 }
-                Seen seen = networks.computeIfAbsent(id, key -> new Seen(face, level));
-                seen.pads.add(at);
-                if (!face.reach().wholeDimension()) {
-                    seen.ranges.add(face.range());
+                LevelRenderer.renderLineBox(pose, lines, plate, red(colour), green(colour), blue(colour), 1.0F);
+                // The name, what the pad does (a column a channel) and its label, top to bottom,
+                // as a stack clear of the plate: where each line stands is PadOverlayLayout's.
+                PadLook look = face.look();
+                boolean does = look.channels() != 0;
+                String padLabel = face.label();
+                int count = (seen != null ? 1 : 0) + (does ? 1 : 0) + (padLabel.isEmpty() ? 0 : 1);
+                int line = 0;
+                if (seen != null) {
+                    Vec3 nameAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
+                    labels.add(() -> label(pose, text, font, camera, cam, nameAt, Component.literal(seen.name), colour, mode));
                 }
-                if (showPads) {
-                    Vec3 labelAt = at.subtract(off);
-                    labels.add(() -> label(pose, text, font, camera, cam, labelAt, Component.literal(seen.name), colour, mode));
+                if (does) {
+                    Vec3 arrowsAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
+                    boolean dim = id == null || face.paused();
+                    arrows.add(() -> arrows(pose, text, camera, cam, arrowsAt, look, dim, mode));
+                }
+                if (!padLabel.isEmpty()) {
+                    Vec3 labelAt = PadOverlayLayout.line(plate, face.direction(), line, count);
+                    labels.add(() -> label(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode));
                 }
             }
         }
@@ -366,13 +367,22 @@ public final class LinkOverlayRenderer {
         pose.scale(0.02F, -0.02F, 0.02F);
         Matrix4f matrix = pose.last().pose();
         float x = -font.width(text) / 2.0F;
-        int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
+        int background = plate();
         font.drawInBatch(text, x, 0, colour, false, matrix, buffers, mode, background, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }
 
-    /** How far under a line of the overlay the next one sits, in blocks: a name tag's line and a gap. */
-    private static final double ARROWS_DROP = 0.25;
+    /**
+     * The dark plate behind a line of the overlay: never fainter than this, whatever the game's
+     * text background is set to. A name tag's quarter was too faint to read a name over a pad's
+     * ring and a lit machine (Symo, 2026-12-17: "hard to make out").
+     */
+    private static final float PLATE_OPACITY = 0.6F;
+
+    private static int plate() {
+        float opacity = Math.max(Minecraft.getInstance().options.getBackgroundOpacity(0.25F), PLATE_OPACITY);
+        return (int) (opacity * 255.0F) << 24;
+    }
     /** A triangle is this wide and {@link #TRIANGLE_ROWS} tall, in a name tag's pixels. */
     private static final int TRIANGLE_WIDTH = 5;
     private static final int TRIANGLE_ROWS = 3;
@@ -404,7 +414,7 @@ public final class LinkOverlayRenderer {
         VertexConsumer quads = buffers.getBuffer(mode == Font.DisplayMode.SEE_THROUGH
                 ? RenderType.textBackgroundSeeThrough() : RenderType.textBackground());
         float left = -(columns * COLUMN_STEP - 2) / 2.0F;
-        int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
+        int background = plate();
         // Behind the triangles by as much as a name tag's plate is behind its text.
         quad(matrix, quads, left - 2, -1, left + columns * COLUMN_STEP, TRIANGLE_ROWS * 2 + 2, 0.01F, background);
         float x = left;

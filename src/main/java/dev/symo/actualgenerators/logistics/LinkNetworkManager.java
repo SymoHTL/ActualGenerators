@@ -1648,7 +1648,10 @@ public class LinkNetworkManager extends SavedData {
                 if (left <= 0) {
                     break;
                 }
-                left -= injector.energyStorage().consume(left);
+                long took = injector.energyStorage().consume(left);
+                // The injector's window says what it paid a tick over the last second.
+                injector.paid(took);
+                left -= took;
             }
         }
     }

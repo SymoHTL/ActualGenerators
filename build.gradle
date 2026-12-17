@@ -672,30 +672,38 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
 }
 tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 
-// The pad window draws no text but through Chrome.drawLine, so every line it draws is one of the
-// menu's PadWindowText lines, with its box, and PadWindowTests.everyLineOfThePadWindowFits
-// measures what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
-// is drawn in a BOX"; knowledge/windows-and-ui.md).
+// The pad window and the network picker draw no text but through Chrome.drawLine, so every line
+// they draw is one of the menu's lines (PadWindowText, PickerWindowText), with its box, and
+// PadWindowTests.everyLineOfThePadWindowFits and aNetworksNameAndItsCountsNeverMeetInThePicker
+// measure what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
+// is drawn in a BOX"; knowledge/windows-and-ui.md). The picker joined on 2026-12-17: its row
+// drew a name and its counts over one another.
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screen = file('src/main/java/dev/symo/actualgenerators/client/LogicPadScreen.java')
-    inputs.file(screen)
+    def screens = ['LogicPadScreen', 'NetworkPickerScreen'].collect {
+        file("src/main/java/dev/symo/actualgenerators/client/${it}.java")
+    }
+    inputs.files(screens)
     doLast {
         def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
         def offenders = []
-        def lines = screen.exists() ? screen.readLines('UTF-8') : []
-        lines.eachWithIndex { line, i ->
-            if (line =~ pattern) {
-                offenders << "client/LogicPadScreen.java:${i + 1}: ${line.trim()}"
+        def checked = 0
+        screens.each { screen ->
+            def lines = screen.exists() ? screen.readLines('UTF-8') : []
+            if (lines.isEmpty()) {
+                throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
+            }
+            checked += lines.size()
+            lines.eachWithIndex { line, i ->
+                if (line =~ pattern) {
+                    offenders << "client/${screen.name}:${i + 1}: ${line.trim()}"
+                }
             }
         }
-        if (lines.isEmpty()) {
-            throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
-        }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkPadWindowTextIsFitted: the pad window draws text past Chrome.drawLine, "
+            throw new GradleException("checkPadWindowTextIsFitted: a window draws text past Chrome.drawLine, "
                     + "where no test measures it:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkPadWindowTextIsFitted: ${lines.size()} lines of the pad window, every string through Chrome.drawLine")
+        logger.lifecycle("checkPadWindowTextIsFitted: ${checked} lines of ${screens.size()} windows, every string through Chrome.drawLine")
     }
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }

@@ -57,7 +57,7 @@ public record PadLook(int sends, int receives, Corners corners) {
         NONE,
         /** An action that is on runs only without a signal. */
         DARK,
-        /** An action that is on runs only with a signal or never, or the pad is paused. */
+        /** An action that is on runs only with a signal, or the pad is paused. */
         BRIGHT;
 
         private static final Corners[] VALUES = values();
@@ -66,7 +66,7 @@ public record PadLook(int sends, int receives, Corners corners) {
             return switch (mode) {
                 case ALWAYS -> NONE;
                 case WITHOUT_SIGNAL -> DARK;
-                case WITH_SIGNAL, NEVER -> BRIGHT;
+                case WITH_SIGNAL -> BRIGHT;
             };
         }
 

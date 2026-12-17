@@ -433,6 +433,62 @@ public final class LogicPadTests {
     }
 
     /**
+     * The injector's window says what the network took out of it a tick over the last second
+     * (Symo, 2026-12-17: "the energy injector should show the energy usage over the last 20
+     * ticks per tick"): a stack sent is counted to the FE the buffer lost, the window's line is
+     * that over twenty, and a second after the last send the reading is nought again.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void anInjectorSaysWhatItPaidATickOverTheLastSecond(GameTestHelper helper) {
+        long[] before = {0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    barrel(helper, SOURCE);
+                    barrel(helper, NEAR);
+                    linkAll(helper, SOURCE_PAD, NEAR_PAD);
+                    carry(helper, ITEMS, TransferKind.ITEM);
+                    items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, NEAR_PAD).setRole(true, false);
+                })
+                .thenIdle(EnergyInjectorBlockEntity.USAGE_TICKS + 5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(injector(helper).paidOverTheLastSecond(), 0L,
+                            "a network with nothing to move has paid nothing");
+                    before[0] = injector(helper).energyStorage().stored();
+                    barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
+                    face(helper, SOURCE_PAD).wakeNetwork();
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    EnergyInjectorBlockEntity injector = injector(helper);
+                    long lost = before[0] - injector.energyStorage().stored();
+                    helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0, "the rig: nothing went over in ten ticks");
+                    helper.assertTrue(lost > 0, "the rig: moving it cost the injector something");
+                    helper.assertValueEqual(injector.paidOverTheLastSecond(), lost,
+                            "what the injector says it paid in the last second is what its buffer lost");
+                    EnergyInjectorMenu window = new EnergyInjectorMenu(0, testPlayer(helper).getInventory(), injector);
+                    helper.assertValueEqual(window.paidOverTheLastSecond(), lost, "and the window is told the same");
+                    helper.assertValueEqual(window.readoutLines().get(1).getString(),
+                            Component.translatable("gui.actualgenerators.injector.usage", EnergyInjectorMenu.perTick(lost)).getString(),
+                            "which it writes as FE a tick on its second line");
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0,
+                        "cobblestone still to send"))
+                .thenIdle(EnergyInjectorBlockEntity.USAGE_TICKS + 2)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(injector(helper).paidOverTheLastSecond(), 0L,
+                            "a second after the last send the reading is nought again");
+                    helper.assertValueEqual(EnergyInjectorMenu.perTick(0), "0", "nothing reads 0");
+                    helper.assertValueEqual(EnergyInjectorMenu.perTick(1), "0.1", "a network that costs something never reads as free");
+                    helper.assertValueEqual(EnergyInjectorMenu.perTick(20), "1.0", "20 FE in a second is 1.0 a tick");
+                    helper.assertValueEqual(EnergyInjectorMenu.perTick(650), "32.5", "650 FE in a second is 32.5 a tick");
+                    helper.assertValueEqual(EnergyInjectorMenu.perTick(1_999), "100", "from a hundred on there is no decimal");
+                    helper.assertValueEqual(EnergyInjectorMenu.perTick(20_000_000), "1,000,000", "and the digits are grouped");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * The injector's charge is a budget and not a switch: a network moves what it can pay for and
      * stops there, the rest stays where it was, and what was paid is what was moved.
      */
@@ -1388,6 +1444,71 @@ public final class LogicPadTests {
         guest.closeContainer();
         NetworkPickerMenu.open(guest, helper.getLevel(), pad, Direction.NORTH, false);
         helper.assertTrue(!(guest.containerMenu instanceof NetworkPickerMenu), "the overview's Back opens no picker over it");
+        helper.succeed();
+    }
+
+    /**
+     * The picker's cross and its Leave are there only while a press does something (Symo,
+     * 2026-12-17: "we should only show buttons when they can be pressed"). The screen draws a
+     * row's cross where {@code NetworkPickerMenu.canDelete} says so and Leave where
+     * {@code canLeave} does, so what they say is held against what the press does: the owner's
+     * empty network, the owner's network with a pad on it, and the owner's empty network seen by
+     * a guest invited to it; Leave on a pad on no network and on one that is on one.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = withAConnection(helper, testPlayer(helper, "cross_owner"));
+        ServerPlayer guest = withAConnection(helper, testPlayer(helper, "cross_guest"));
+        String tag = "!cross " + UUID.randomUUID().toString().substring(0, 6);
+        UUID empty = manager.create(tag + " empty", helper.getLevel().dimension(), owner);
+        UUID used = manager.create(tag + " used", helper.getLevel().dimension(), owner);
+        UUID shared = manager.create(tag + " shared", helper.getLevel().dimension(), owner);
+        helper.assertTrue(manager.invite(shared, owner, guest.getUUID(), "cross_guest"), "the rig: the guest is invited");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        manager.join(face(helper, NEAR_PAD), used);
+        BlockPos pad = helper.absolutePos(SOURCE_PAD);
+
+        record Case(String what, ServerPlayer by, UUID network, boolean cross) {
+        }
+        List<String> wrong = new ArrayList<>();
+        for (Case each : List.of(new Case("the guest's cross on a network they are invited to", guest, shared, false),
+                new Case("the owner's cross on a network with a pad on it", owner, used, false),
+                new Case("the owner's cross on an empty network", owner, empty, true),
+                new Case("the owner's cross on the empty network the guest could not forget", owner, shared, true))) {
+            NetworkPickerMenu.open(each.by(), helper.getLevel(), pad, Direction.NORTH, false);
+            NetworkPickerMenu picker = picker(helper, each.by());
+            int row = rowOf(picker, each.network());
+            helper.assertTrue(row >= 0, "the rig: " + each.what() + " has a row");
+            boolean said = NetworkPickerMenu.canDelete(picker.choices().get(row));
+            picker.clickMenuButton(each.by(), NetworkPickerMenu.BUTTON_DELETE_BASE + row);
+            boolean gone = !manager.exists(each.network());
+            if (said != each.cross() || gone != said) {
+                wrong.add(each.what() + ": " + (said ? "drawn" : "not drawn") + ", and the press "
+                        + (gone ? "forgot the network" : "left the network standing"));
+            }
+            each.by().closeContainer();
+        }
+
+        NetworkPickerMenu.open(owner, helper.getLevel(), pad, Direction.NORTH, false);
+        NetworkPickerMenu picker = picker(helper, owner);
+        boolean taken = picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_LEAVE);
+        if (picker.canLeave() || taken || !(owner.containerMenu instanceof NetworkPickerMenu)) {
+            wrong.add("Leave on a pad on no network: " + (picker.canLeave() ? "drawn" : "not drawn") + ", the press was "
+                    + (taken ? "taken" : "refused") + " and the window is " + owner.containerMenu.getClass().getSimpleName());
+        }
+        owner.closeContainer();
+        manager.join(face(helper, SOURCE_PAD), used);
+        NetworkPickerMenu.open(owner, helper.getLevel(), pad, Direction.NORTH, false);
+        picker = picker(helper, owner);
+        boolean said = picker.canLeave();
+        picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_LEAVE);
+        if (!said || face(helper, SOURCE_PAD).isLinked()) {
+            wrong.add("Leave on a pad on a network: " + (said ? "drawn" : "not drawn") + ", and after the press the pad is "
+                    + (face(helper, SOURCE_PAD).isLinked() ? "still on it" : "off it"));
+        }
+        helper.assertTrue(wrong.isEmpty(), "a button of the picker is drawn dead or hidden alive: " + wrong);
         helper.succeed();
     }
 

@@ -60,6 +60,18 @@ The item keeps `logic_pad` (the blue ring) and its own model.
 channel's ring colour, a triangle up where it sends and down where it receives, dim on a paused
 pad and on a pad on no network. Drawn from `face.look()`, the look the client was told.
 
+Where the lines stand is `logistics/PadOverlayLayout.line` and nowhere else (Symo, 2026-12-17:
+"the debug text when holding the linking tool is too close to the pad, hard to make out"; they
+stood at the plate's middle, a third of a block out, over the plate's own ring). A wall pad's
+lines stand above its plate and half a block out in front of it, a pad on top of a block has
+them above it, a pad under a block below it; the name first, then the triangles, then the
+label, a quarter of a block a line. The dark plate behind a line is never under 60 % opaque
+(`LinkOverlayRenderer.plate`), whatever the game's text background is set to. The layout class
+names no client class, so a gametest reads it: `PadLookTests.
+theLinesTheLinkingToolWritesStandClearOfThePlate`, six facings by one to three lines (seen red:
+a wall pad's lines put back at the plate's middle give "stands across the plate", `OUT` at 0.3
+gives "stands 0.3 in front of the plate, under half a block").
+
 ## What it costs
 
 - Chunk mesh: 6 plate quads and 17 overlay quads a pad face, 17 tint lookups (one field read and

@@ -15,7 +15,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Enchantment Combustor**: burns the enchantments off gear and hands the gear back.
 - **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
   its rating growing with the square of the plate; brings up Thermal Brine.
-- **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava.
+- **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava. Corium
+  burns whoever stands in it ten times as hard as lava, lights nothing and leaves water alone.
 - **Tesla Array**: the endgame. A hexagonal deck under one huge coil, paid day and night, double
   in rain, twenty times in a storm, and it can seed a storm over itself.
 
@@ -42,9 +43,10 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays for the items and fluids a network moves (energy moves free), and its Link Range Upgrades set
-  the reach. In, Out and Push each have a redstone mode of their own, and the spread is the
-  sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
+  pays for the items and fluids a network moves (energy moves free), says in its window what
+  it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
+  Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
+  the spread is the sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),

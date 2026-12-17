@@ -35,7 +35,9 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     /** The reach of the network the injector is on, or of its own slots while it is on none. */
     public static final int DATA_REACH_UPGRADES = BASE_DATA_SIZE + 2;
     public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 4;
+    /** What the network's passes took out of this buffer in the last second, a long in four slices. */
+    public static final int DATA_PAID = BASE_DATA_SIZE + 4;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 8;
 
     /** The range upgrades and the card, first in the bottom row: the energy upgrade is in the upgrade panel. */
     public static final int RANGE_SLOT_X = UPGRADE_SLOT_X;
@@ -124,6 +126,26 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         return data.get(DATA_PADS);
     }
 
+    /** What the network's passes took out of this injector over the last second, in all. */
+    public long paidOverTheLastSecond() {
+        return huge(DATA_PAID);
+    }
+
+    /**
+     * A second's spending as FE a tick, the way the window writes it: one decimal under a
+     * hundred, whole and grouped from there. One FE in the second is 0.05 a tick and rounds
+     * up to 0.1, so a network that costs something never reads as free.
+     */
+    public static String perTick(long overTheLastSecond) {
+        if (overTheLastSecond <= 0) {
+            return "0";
+        }
+        long tenths = Math.round(overTheLastSecond * 10.0 / EnergyInjectorBlockEntity.USAGE_TICKS);
+        return tenths >= 1000
+                ? TextWidth.number(Math.round(overTheLastSecond / (double) EnergyInjectorBlockEntity.USAGE_TICKS))
+                : tenths / 10 + "." + tenths % 10;
+    }
+
     /** How far the network reaches: the best of its injectors, this one's own while it is on none. */
     public LinkReach reach() {
         return new LinkReach(data.get(DATA_REACH_UPGRADES), data.get(DATA_REACH_UNBOUND) != 0);
@@ -173,6 +195,8 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 case DATA_PADS -> machine.servedPads();
                 case DATA_REACH_UPGRADES -> reach().upgrades();
                 case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
+                case DATA_PAID, DATA_PAID + 1, DATA_PAID + 2, DATA_PAID + 3 ->
+                        pieceOf(machine.paidOverTheLastSecond(), DATA_PAID, index);
                 default -> 0;
             };
         }
@@ -188,11 +212,20 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public List<Component> readoutLines() {
         return List.of(
                 Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
-                Component.empty(),
+                Component.translatable("gui.actualgenerators.injector.usage", perTick(paidOverTheLastSecond())),
                 isLinked()
                         ? Component.translatable(Counted.key("gui.actualgenerators.injector.serving", servedPads()),
                                 TextWidth.number(servedPads()))
                         : Component.empty());
+    }
+
+    /** Two lines over the network button (what it holds, what it pays a tick) and one under it. */
+    private static final int[] LINE_Y = {18, 28, MachineLayout.LINE_Y[2]};
+
+    @Override
+    public MachineLayout.Box readoutBox(int line) {
+        return new MachineLayout.Box("readout line " + (line + 1), MachineLayout.TEXT_X, LINE_Y[line],
+                MachineLayout.ENERGY_FILL.x() - 1 - MachineLayout.TEXT_X, MachineLayout.LINE_HEIGHT);
     }
 
     @Override

@@ -18,7 +18,10 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.PickerWindowText;
+import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -344,6 +347,109 @@ public final class PadWindowTests {
                 measured[0], MachineWindowText.languages().size());
         helper.succeed();
     }
+
+    /**
+     * The network picker's text: a row's name and its counts stand in two boxes with clear
+     * pixels between them, both inside the row, whatever the name, the counts and the language;
+     * a name is drawn whole whenever it fits beside the counts as bare numbers; and every other
+     * line of the window (the title, every button's word, the owner, the invited) fits the box
+     * it is drawn in, which lies in a box of the window. Symo, 2026-12-17: "in the network
+     * screen the names overlap with the amount of pads" (the screen set the two strings at the
+     * two ends of the row with nothing between them, and no test could see a string the
+     * screen drew itself; {@code checkPadWindowTextIsFitted} now refuses one there too).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aNetworksNameAndItsCountsNeverMeetInThePicker(GameTestHelper helper) {
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        int[] measured = {0};
+        int[] cut = {0};
+        List<MachineLayout.Box> chrome = NetworkPickerMenu.chrome();
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            Map<String, String> lang = language.getValue();
+            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            Consumer<PadWindowText.Line> fits = line -> {
+                measured[0]++;
+                Component text = line.fit(width);
+                int drawn = width.applyAsInt(text);
+                if (drawn > line.room()) {
+                    failures.putIfAbsent(line.box().name(), language.getKey() + ": \"" + TextWidth.worstCase(text, lang)
+                            + "\" is " + drawn + " pixels and its " + line.box().name() + " has " + line.room());
+                }
+                if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
+                    failures.putIfAbsent("where " + line.box().name(), line.box().name() + " " + line.box() + " lies in no box of the picker");
+                }
+            };
+            fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.injector")));
+            for (Direction face : Direction.values()) {
+                fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.pad",
+                        Component.translatable("gui.actualgenerators.facing." + face.getName()))));
+            }
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
+            for (String shared : List.of("gui.actualgenerators.picker.shared.public", "gui.actualgenerators.picker.shared.private")) {
+                fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, shared));
+                fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, shared));
+            }
+            PickerWindowText.empty().forEach(fits);
+            fits.accept(PickerWindowText.membersNone());
+            for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
+                fits.accept(PickerWindowText.owner(player));
+                for (int row = 0; row < NetworkPickerMenu.MEMBER_ROWS; row++) {
+                    fits.accept(PickerWindowText.member(row, player));
+                }
+            }
+
+            List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
+            networkNames.addAll(List.of("Base", "Showroom", "Ore processing", "i".repeat(LinkNetworkManager.MAX_NAME_LENGTH)));
+            for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
+                MachineLayout.Box row = NetworkPickerMenu.row(index);
+                for (String name : networkNames) {
+                    for (int pads : PICKER_COUNTS) {
+                        for (int injectors : PICKER_COUNTS) {
+                            PickerWindowText.Row text = PickerWindowText.row(index, name, pads, injectors, width);
+                            fits.accept(text.name());
+                            fits.accept(text.count());
+                            String what = language.getKey() + ": \"" + name + "\" with " + pads + " pads and " + injectors + " injectors";
+                            MachineLayout.Box nameBox = text.name().box();
+                            MachineLayout.Box countBox = text.count().box();
+                            if (nameBox.x() + nameBox.width() + PickerWindowText.GAP > countBox.x()) {
+                                failures.putIfAbsent("meet", what + ": the name's box ends at " + (nameBox.x() + nameBox.width())
+                                        + " and the counts start at " + countBox.x() + ", under " + PickerWindowText.GAP + " clear pixels apart");
+                            }
+                            if (!inside(nameBox, row) || !inside(countBox, row)) {
+                                failures.putIfAbsent("row", what + ": " + nameBox + " or " + countBox + " leaves its row " + row);
+                            }
+                            // The name comes first: it is cut only when it would not fit beside two bare numbers.
+                            Component bare = Component.literal(PadWindowText.compact(pads) + " \u00b7 " + PadWindowText.compact(injectors));
+                            int room = row.width() - (nameBox.x() - row.x()) - (row.x() + row.width() - countBox.x() - countBox.width());
+                            boolean fitsBesideBare = width.applyAsInt(Component.literal(name)) + PickerWindowText.GAP
+                                    + width.applyAsInt(bare) <= room;
+                            boolean whole = text.name().fit(width).getString().equals(name);
+                            if (!whole) {
+                                cut[0]++;
+                            }
+                            if (fitsBesideBare && !whole) {
+                                failures.putIfAbsent("cut", what + ": the name is drawn \"" + text.name().fit(width).getString()
+                                        + "\" though it fits whole beside \"" + bare.getString() + "\"");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(failures.size() + " things wrong with the picker's text:\n  " + String.join("\n  ", failures.values()));
+        }
+        helper.assertTrue(measured[0] > 2_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        helper.assertTrue(cut[0] > 0, "no name of the sweep was ever cut, so nothing here tried a name too long for its row");
+        ActualGenerators.LOGGER.info("[picker] {} lines measured, {} names cut, none meets its counts", measured[0], cut[0]);
+        helper.succeed();
+    }
+
+    /** What a row of the picker counts: his screenshot's 1 and 68, and past what any world has. */
+    private static final int[] PICKER_COUNTS = {0, 1, 68, 9_999, 100_000, Integer.MAX_VALUE};
 
     /** Every line the builders make, at the extremes of what goes into them. */
     private static void staticLines(Consumer<PadWindowText.Line> fits) {

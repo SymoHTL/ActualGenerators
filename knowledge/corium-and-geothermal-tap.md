@@ -78,3 +78,31 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `ChunkPos` for the pocket arithmetic, since every test shares the one server; the bucket test
   loads two and a half buckets into the tank through `saveWithoutMetadata`/`loadWithComponents`
   rather than waiting an hour of warm-up.
+
+## What Corium does to what stands in it (2026-12-17)
+
+Symo: "can we make corium do like 10x the damage lava does? (still fire damange no fire
+spreading and no lava x water behaviour jsut damange)". Reading the game first showed it did
+NO damage at all: `Entity.isInLava()` asks for NeoForge's lava fluid TYPE, and Corium is in
+the `minecraft:lava` tag but is a type of its own, so `lavaHurt` never ran for it. Nothing had
+tested it; a pig in a pit would have.
+
+- `generator/CoriumBlock` (the fluid's `LiquidBlock`), `entityInside`: a LIVING entity in the
+  fluid is set alight for fifteen seconds and hurt `corium.damagePerHit` (40, lava 4) with
+  lava's own damage source, so Fire Resistance and fire-immune mobs take nothing, armour and
+  Fire Protection count as they do for lava, and the hits come at lava's pace (the game's
+  half second between hurts). Items dropped into it stay, as before.
+- It lights nothing: `LavaFluid` is what sets fire on a random tick, and Corium is a
+  `BaseFlowingFluid`, which asks for no random tick. It meets no water: obsidian and
+  cobblestone are NeoForge fluid interactions registered for the lava TYPE.
+- Cost: `entityInside` is called by the game for an entity whose box touches the block, so
+  nothing ticks and nothing scans; a call is two checks and a hurt.
+- Gates: `CoriumTests.coriumBurnsWhatStandsInItTenTimesAsHardAsLava` (a pig in Corium, one in
+  lava, one in Corium under Fire Resistance, an item dropped in) and
+  `coriumLightsNothingAndDoesNotMeetWater` (planks round each source and 400 random ticks,
+  water beside each; lava is the control in both halves, so a rig that could not see fire or
+  obsidian is red too). Seen red: the damage switched off gives "not both hurt yet: the pig in
+  Corium has lost 0.0, the pig in lava 80.0"; lava in Corium's place gives "fires Corium lit
+  over its planks in 400 random ticks to be 0, but was 8" and "a Corium source with water set
+  beside it became Block{minecraft:obsidian}". The rig's own two faults (a pit with no floor,
+  fire counted while its planks were cleared) are in `gametest-traps.md`.

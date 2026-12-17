@@ -190,3 +190,56 @@ top doesnt update its arrows when i toggle the whole thing off and then toggle i
 are `LogicPadMenu.arrows` now: a triangle only where the role is on AND the channel carries the
 kind, dimmed while the pad is paused. Gate
 `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`.
+
+## A control is there only while a press does something (2026-12-17)
+
+Symo, after sixteen minutes in the showroom: "Electric blast furnance overclock overlaps with
+the size button, also we should only show buttons when they can be pressed". Two defects in one
+sentence. The size row (`MachineLayout.MULTIBLOCK_ROW`) was in the chrome of a window whose
+structure stood, where no press of it does anything, and on the Electric Blast Furnace, the
+plants and the tap it lay over the ramp bar. And every window drew its steppers, crosses and
+toggles whether or not a press would move anything.
+
+- The MENU says whether a press does something: `MultiblockControllerMenu.canStep(extent, up)`
+  and `showsPreviewRow()`, `LogicPadMenu.canNudge(field, up)`, `NetworkPickerMenu.
+  canDelete(summary)` and `canLeave()`. The screen asks and draws nothing where the answer is
+  no. A formed controller's chrome is the Build tab alone.
+- Where the control that went carried a fact, the fact stays as a flat mark or word with its
+  tooltip (the picker's own network, a filter entry's group), never as a greyed button.
+- The server refuses what the screen no longer draws: `NetworkPickerMenu.clickMenuButton` took
+  `BUTTON_LEAVE` from a pad on no network until this pass.
+- Left as they were, on purpose: a blocked face in the side panel (it shows a state), the
+  filter window's Remove with no entry picked (it is Back), the pad window's Reset on a blank
+  pad, the Import tab, a right click on the line of a network the pad is not on, the radio
+  already picked, the picker row of the pad's own network, Create with an empty name.
+
+Gates: `MachineFrameworkTests.aStepperIsThereOnlyWhileAPressMovesItsNumber` (mutations:
+`canStep` always true gives "the walk found the controllers' size steppers, live and at an
+end: {... size live=88}", no dead one found; the pad's amount ceiling taken off `canNudge`
+is the second), `LogicPadTests.aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething`
+(`canDelete` without the pad count: "the owner's cross on a network with a pad on it: drawn,
+and the press left the network standing"), and for the row `MachineFrameworkTests.
+assertWindowFits` on a formed controller (the row put back: "electric_blast_furnace formed:
+overclock bar overlaps multiblock row", and the same for the refinery and the tap). That the
+screen asks is client code: HAZARD in `CLAUDE.md`.
+
+## The network picker's rows (2026-12-17)
+
+"in the network screen the names overlap with the amount of pads": the row drew the name at
+the left and "68 pads · 1 inj" right-aligned with two `drawString` calls and no box, so a
+long name ran under the counts. The rows are `menu/PickerWindowText` lines now, the way the
+pad window's are: the counts take their width at the right, the name gets what is left less
+`GAP` (6), the counts fall back to a short form before the name is cut, and the name is never
+under `MIN_NAME` (24). The screen draws them through `Chrome.drawLine` and
+`checkPadWindowTextIsFitted` refuses a `drawString` in `NetworkPickerScreen`.
+
+The test found a second line on its first run: the empty list's "No networks yet. Name one and
+create it." was 205 pixels in a row of 130. It is two rows now (`picker.empty`,
+`picker.empty.hint`). A window nobody had walked had a line that never fitted; the walker is
+what finds them, not the report.
+
+Gate `PadWindowTests.aNetworksNameAndItsCountsNeverMeetInThePicker` (mutation, `GAP` taken out
+of the name's box: "the name's box ends at 114 and the counts start at 114, under 6 clear
+pixels apart"). Still drawn by their screens, with no walker: `FilterScreen`,
+`NetworkOverviewScreen`, `MultiblockPreviewRow`, the button text of `EnergyInjectorScreen`
+(HAZARD in `CLAUDE.md`, open in `TODO.md`).

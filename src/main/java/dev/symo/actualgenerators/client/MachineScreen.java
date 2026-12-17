@@ -739,7 +739,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             case ALWAYS -> 0xFF8B8B8B;
             case WITH_SIGNAL -> 0xFFC03030;
             case WITHOUT_SIGNAL -> 0xFF50A050;
-            case NEVER -> 0xFF303030;
         };
     }
 

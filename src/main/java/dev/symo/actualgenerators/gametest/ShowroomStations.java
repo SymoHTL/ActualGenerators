@@ -866,7 +866,7 @@ public final class ShowroomStations {
                     }
                 });
         if (mods != null) {
-            sequence = sequence.thenIdle(5).thenExecute(mods::finish);
+            sequence = sequence.thenIdle(5).thenWaitUntil(mods::assertThePadsSentFirst).thenExecute(mods::finish);
         }
         sequence = sequence.thenWaitUntil(() -> {
             String baseWrong = base.wrong();

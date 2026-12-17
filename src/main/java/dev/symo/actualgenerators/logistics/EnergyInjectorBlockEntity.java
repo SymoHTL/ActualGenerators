@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -67,6 +68,14 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     private @Nullable UUID placer;
     private String networkName = "";
     private int networkColour;
+
+    /** How far back the usage reading looks: a second (Symo, 2026-12-17: "over the last 20 ticks per tick"). */
+    public static final int USAGE_TICKS = 20;
+    /** What the network's passes took out of this buffer, a count a tick, the tick's number its place. */
+    @NotSaved("a reading of the last second: counted again from the first send after a load")
+    private final long[] paid = new long[USAGE_TICKS];
+    @NotSaved("the tick the newest count of the usage reading is for")
+    private long paidAt;
 
     /** The range upgrades and the card, which make the reach of the network this injector is on. */
     private final ItemStackHandler linkUpgrades = new ItemStackHandler(2) {
@@ -252,6 +261,44 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
 
     public GlobalPos globalPos() {
         return GlobalPos.of(level == null ? Level.OVERWORLD : level.dimension(), getBlockPos());
+    }
+
+    /**
+     * A pass took this much out of the buffer: counted under the tick it happened in. Twenty
+     * longs and no ticker; a count is forgotten when its tick is looked at again.
+     */
+    public void paid(long fe) {
+        if (fe > 0 && level != null) {
+            long now = level.getGameTime();
+            forgetBefore(now);
+            paid[(int) Math.floorMod(now, (long) USAGE_TICKS)] += fe;
+        }
+    }
+
+    /** All that passes took out of this buffer in the last {@link #USAGE_TICKS} ticks, this one included. */
+    public long paidOverTheLastSecond() {
+        if (level == null) {
+            return 0;
+        }
+        forgetBefore(level.getGameTime());
+        long sum = 0;
+        for (long count : paid) {
+            sum += count;
+        }
+        return sum;
+    }
+
+    /** Empties the counts of every tick since the last look, all of them after a second or a clock set back. */
+    private void forgetBefore(long now) {
+        long gone = now - paidAt;
+        if (gone < 0 || gone >= USAGE_TICKS) {
+            java.util.Arrays.fill(paid, 0);
+        } else {
+            for (long tick = paidAt + 1; tick <= now; tick++) {
+                paid[(int) Math.floorMod(tick, (long) USAGE_TICKS)] = 0;
+            }
+        }
+        paidAt = now;
     }
 
     /** How many pads this injector is paying for. Zero means it is powering nothing yet. */

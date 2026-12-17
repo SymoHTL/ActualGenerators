@@ -297,6 +297,19 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         return snapshot.owns();
     }
 
+    /**
+     * Whether the cross on a network's row forgets it: the viewer's own, with nothing on it,
+     * which is what {@code LinkNetworkManager.delete} asks. The row has no cross otherwise.
+     */
+    public static boolean canDelete(LinkNetworkManager.Summary summary) {
+        return summary.access().mine() && summary.pads() == 0 && summary.injectors() == 0;
+    }
+
+    /** Whether there is a network to leave: the Leave button is there only then. */
+    public boolean canLeave() {
+        return current() != null;
+    }
+
     /** Who is invited onto the current network, as of the last snapshot. */
     public List<LinkNetworkManager.Member> members() {
         return snapshot.members();
@@ -331,6 +344,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
         UUID current = current();
         if (id == BUTTON_LEAVE) {
+            if (!canLeave()) {
+                return false;
+            }
             leave(manager, level);
             finish(player);
             return true;

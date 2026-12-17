@@ -168,10 +168,19 @@ final class MultiblockPreviewRow {
         return true;
     }
 
-    /** The row while nothing stands: the tab, the eye and the steppers, drawn with the background. */
+    /**
+     * Drawn with the background: the tab while nothing stands (the overlay draws it once
+     * something does), and the eye and the steppers only where the MENU lists their row. A
+     * screen may call this in either state; what is drawn is the menu's to say, so the layout
+     * check sees every box that is.
+     */
     void render(GuiGraphics graphics, int mouseX, int mouseY) {
-        renderBuildTab(graphics, mouseX, mouseY);
-        renderRow(graphics, mouseX, mouseY);
+        if (!menu.formed()) {
+            renderBuildTab(graphics, mouseX, mouseY);
+        }
+        if (menu.showsPreviewRow()) {
+            renderRow(graphics, mouseX, mouseY);
+        }
     }
 
     /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
@@ -215,8 +224,12 @@ final class MultiblockPreviewRow {
             graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.same"),
                     left + plan.x(), top + plan.y() + 1, Chrome.INK_LIGHT & 0xFFFFFF, false);
         }
-        popoverButton(graphics, MultiblockControllerMenu.REBUILD_BUTTON, canRebuild() ? Chrome.ACCENT : Chrome.DARK,
-                "gui.actualgenerators.multiblock.rebuild", mouseX, mouseY);
+        // The plan above says what a rebuild would do or what stops it; the button is there
+        // only when a press rebuilds.
+        if (canRebuild()) {
+            popoverButton(graphics, MultiblockControllerMenu.REBUILD_BUTTON, Chrome.ACCENT,
+                    "gui.actualgenerators.multiblock.rebuild", mouseX, mouseY);
+        }
         popoverButton(graphics, MultiblockControllerMenu.CANCEL_BUTTON, Chrome.STEPPER,
                 "gui.actualgenerators.multiblock.rebuild.cancel", mouseX, mouseY);
         renderRow(graphics, mouseX, mouseY);
@@ -253,8 +266,13 @@ final class MultiblockPreviewRow {
             graphics.drawString(font, String.valueOf(menu.previewSize(extent)), x + 12, y + 5, Chrome.LABEL, true);
             boolean overUp = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 1, 8, 8);
             boolean overDown = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 9, 8, 8);
-            Chrome.glyph(graphics, UP, x + ARROW_COLUMN, y + 4, overUp ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
-            Chrome.glyph(graphics, DOWN, x + ARROW_COLUMN, y + 11, overDown ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
+            // An arrow is there only while a step that way changes the size.
+            if (menu.canStep(extent, true)) {
+                Chrome.glyph(graphics, UP, x + ARROW_COLUMN, y + 4, overUp ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
+            }
+            if (menu.canStep(extent, false)) {
+                Chrome.glyph(graphics, DOWN, x + ARROW_COLUMN, y + 11, overDown ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
+            }
         }
     }
 
@@ -349,6 +367,9 @@ final class MultiblockPreviewRow {
             boolean up = MachineScreen.isOver(mouseX, mouseY, x, y + 1, 8, 8);
             boolean down = MachineScreen.isOver(mouseX, mouseY, x, y + 9, 8, 8);
             if (up || down) {
+                if (!menu.canStep(extent, up)) {
+                    return true;
+                }
                 int step = (button == 1 || Screen.hasShiftDown() ? 4 : 1) * menu.sizeStep(extent);
                 screen.pressButton(MultiblockControllerMenu.previewButton(extent, up ? step : -step));
                 if (resizing) {

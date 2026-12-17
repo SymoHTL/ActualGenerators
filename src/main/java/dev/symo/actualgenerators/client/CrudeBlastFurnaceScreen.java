@@ -20,6 +20,10 @@ import java.util.List;
  */
 public class CrudeBlastFurnaceScreen extends MachineScreen<CrudeBlastFurnaceMenu> {
     private static final ResourceLocation LIT = ResourceLocation.withDefaultNamespace("container/furnace/lit_progress");
+    /** The game's furnace window: its unlit flame is part of that picture, at the same grey as ours. */
+    private static final ResourceLocation FURNACE = ResourceLocation.withDefaultNamespace("textures/gui/container/furnace.png");
+    private static final int UNLIT_U = 56;
+    private static final int UNLIT_V = 36;
     /** A piece of coal's worth: the flame is full at one coal in hand and never fuller. */
     private static final int FLAME_FULL = 1600;
 
@@ -41,6 +45,9 @@ public class CrudeBlastFurnaceScreen extends MachineScreen<CrudeBlastFurnaceMenu
 
     private void renderFlame(GuiGraphics graphics) {
         MachineLayout.Box box = CrudeBlastFurnaceMenu.FLAME;
+        // The unlit flame first, so the fire has a place when there is none (Symo, 2026-12-17:
+        // "crude blast furnance fire icon has no background").
+        graphics.blit(FURNACE, leftPos + box.x(), topPos + box.y(), UNLIT_U, UNLIT_V, box.width(), box.height());
         int height = Math.ceilDiv(box.height() * Math.min(menu.fuelPool(), FLAME_FULL), FLAME_FULL);
         if (height <= 0) {
             return;

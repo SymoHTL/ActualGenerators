@@ -38,6 +38,8 @@ Every key has a comment with its unit and its range. The server file's sections:
   `resonance_crusher`: sizes, heat, FE per operation. The crusher's `tunedBonusPermille` is the
   bonus a tuned crusher gives.
 - `surge_bank`, `flux_crystal`, `crystal_charger`, `flux_coupler`: storage.
+- `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
+  4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy
   Injector pays (`energyPerItem`, `energyPerBucket`), and the tier lists `itemsPerSecond`,
   `millibucketsPerTick`, `energyPerTick`, `itemDelayTicks` and `delayTicks`.

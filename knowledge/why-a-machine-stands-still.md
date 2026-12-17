@@ -50,3 +50,30 @@ through eight ways of standing still. Both were seen red with `halt()` answering
   `idleRecheckTicks` (20). A test of a wake first makes the machine look (`wake()`, two ticks
   earlier), so its next look of its own is a whole back-off away. With that, the mutation gives
   "light the furnace within 4 ticks; it says NO_INPUT and its hatch holds 11".
+
+## What saying why costs (2026-12-17)
+
+Symo: "also measure how and if the new error message have some kind of performance impact".
+Measured on the Crude Blast Furnace, the machine with the most reasons, standing still for
+20,000 ticks in each of eight states (`CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor`
+logs a `[perf]` row a state; the figure is the WHOLE idle tick of the controller, the look
+that names the reason included):
+
+| it waits for | ns a tick |
+|---|---|
+| a recipe for what is in the hatch (`NO_RECIPE`) | 168 |
+| enough of an ingredient (`TOO_LITTLE`) | 160 |
+| an input (`NO_INPUT`) | 133 |
+| fuel (`NO_FUEL`) | 126 |
+| room (`NO_ROOM`) | 101 |
+| an output hatch | 87 |
+| an input hatch | 56 |
+| its structure (`NOT_FORMED`) | 12 |
+
+A tick is 50,000,000 ns, so the worst is 0.0003 % of one, and a thousand furnaces standing
+still are 0.17 ms a tick. Why it is that little: `stop(Halt)` is one field write; the reason
+goes to a client only while that machine's window is open (`MachineMenu.DATA_HALT`) or Jade
+looks at it; the one real walk, `whyNothingMatches` over the recipes, runs on the idle look,
+once every `idleRecheckTicks` (20), and only when the cheap checks before it passed. In the
+showroom's spark profile of the same day the whole mod is 0.3 % of the server thread and no
+frame of `Halt`, `stop` or `why...` shows in it.

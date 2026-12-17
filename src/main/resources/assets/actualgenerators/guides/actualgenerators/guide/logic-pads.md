@@ -45,7 +45,7 @@ is on one, and the first network the pad joins takes what its channels were told
 A placed pad wears what it does. Its ring takes the colour of every channel the pad sends, receives
 or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
 does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
-job that is switched on needs a signal or is set to Off, and while the pad is paused; dark red where
+job that is switched on needs a signal, and while the pad is paused; dark red where
 one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs no
 signal, so a sending pad wears dark corners until that is changed.
 
@@ -57,7 +57,8 @@ looks.
 An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items
 and fluids that network moves; the prices per item and per bucket are server config. Energy moves
 free, so a network whose injectors are flat still carries power, and nothing else. Every network
-needs an injector all the same: its reach is fitted there.
+needs an injector all the same: its reach is fitted there. An injector's window says what it
+paid a tick, over the last second.
 
 ## Pushing into a pad
 

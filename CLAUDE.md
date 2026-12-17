@@ -198,7 +198,8 @@ ten), `BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
 tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`;
 under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
-pulled and both AE2 jobs run),
+pulled, both AE2 jobs run, the pads seen sending before anything is finished and no machine
+wearing a pad with nothing to do),
 `ElectricBlastFurnaceTests.
 formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
 the hologram's block, its course's block taken, the other three refused) and
@@ -245,6 +246,18 @@ is a file of the guide, and the tab's place is kept on every page of the window)
 `MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (every cycling
 button of every window a block of ours opens, a pad's included: as many left clicks as it has
 choices visit each once and end where they began, and every right click is one back),
+`MachineFrameworkTests.aStepperIsThereOnlyWhileAPressMovesItsNumber` (every size stepper of
+every controller window at both ends of its slider and in between, and every stepper of the
+pad window at its floor and its ceiling: there exactly while a press moves the number),
+`LogicPadTests.aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething`,
+`PadWindowTests.aNetworksNameAndItsCountsNeverMeetInThePicker` (every row of the network
+picker in every shipped language, the widest names a player can type against the largest
+counts, and the empty list: each line in its box, a gap between name and count),
+`LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`,
+`PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate` (every facing, one to three
+lines), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
+while it stands there, spares the fireproof and a dropped item, lights nothing and leaves
+water alone, lava beside it as the control),
 `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
 every page of ours in the recipe viewer),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
@@ -278,8 +291,8 @@ with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard de
 in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
 and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
-`Chrome.text`, `centred` or `button` in `client/LogicPadScreen`: its text goes through
-`Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
+`Chrome.text`, `centred` or `button` in `client/LogicPadScreen` or
+`client/NetworkPickerScreen`: their text goes through `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
 named in some guide page's `item_ids`, every structure a page imports written by `runData`),
 `checkTheGuidePagesParse` (every tag of every guide page read the way the GuideME of
 `guideme_version` reads it: a tag it does not know, an attribute the tag does not take, a boolean
@@ -368,7 +381,9 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 - *A client draws a pad the way it was told*: half a gate. What the server works out and
   that it tells it is `PadLookTests`; the block colour handler (`ModClientEvents.onBlockColors`),
   the re-mesh when a told look changed (`LogicPadBlockEntity.loadAdditional`) and the Linking
-  Tool's triangles (`LinkOverlayRenderer.arrows`) are client code no gametest loads. A client
+  Tool's triangles (`LinkOverlayRenderer.arrows`) are client code no gametest loads. Where the
+  tool's lines stand is `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`; that
+  the renderer draws them there, and the plate behind them, is client code too. A client
   gametest would be the gate (`knowledge/pad-look.md`).
 - *The upgrade tab opens the panel, and the panel draws the menu's rows*: half a gate. Where
   everything stands, what every row says and what a shift-click does are
@@ -382,6 +397,16 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
   sends the back id on a right click is client code no gametest loads. A client gametest would
   be the gate.
+- *A screen draws a control only where the menu says a press does something*: half a gate.
+  What the menu says is `aStepperIsThereOnlyWhileAPressMovesItsNumber` and
+  `aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething`; that the SCREEN asks before it
+  draws is client code no gametest loads, and three predicates live in screens and have no
+  gate at all (`FilterScreen.canReset` and `canMatch`, `TeslaArrayScreen`'s seed button). A
+  client gametest would be the gate.
+- *Every window's text is a `Line` in a box*: gated for the machine windows, the pad window
+  and the network picker. `FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` and
+  the button text of `EnergyInjectorScreen` still draw strings the screen places itself; each
+  moved to lines the menu builds and added to `checkPadWindowTextIsFitted` would be the gate.
 - *The pad window's Guide tab opens the guide and the window is still there after*: half a
   gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
   that the tab is drawn only where GuideME is loaded, that the click opens the page and that
@@ -625,6 +650,18 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   button needs to have different cycle directions for left/right click") — gates
   `MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` and
   `checkCyclesGoBothWays` in `./gradlew build`; the screen's half is a HAZARD above.
+- **A control is drawn only where a press does something**, and the MENU says whether it does
+  (`MultiblockControllerMenu.canStep` and `showsPreviewRow`, `LogicPadMenu.canNudge`,
+  `NetworkPickerMenu.canDelete` and `canLeave`); a screen never works it out. Where a control
+  that is gone carried a fact, the fact stays as a flat mark or word with its tooltip, never
+  as a greyed button. A window of a standing multiblock has no size row at all: the Electric
+  Blast Furnace's ramp bar stood under it (Symo, 2026-12-17: "Electric blast furnance
+  overclock overlaps with the size button, also we should only show buttons when they can be
+  pressed") — gates `MachineFrameworkTests.aStepperIsThereOnlyWhileAPressMovesItsNumber`,
+  `LogicPadTests.aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething` and, for the row,
+  `MachineFrameworkTests.assertWindowFits` on a controller as it stands formed (the build
+  tests of the Electric Blast Furnace, the plants and the tap); the screen's half is a HAZARD
+  above.
 - **Tooltips are one line of fact and one line of hint.** No sentences explaining the concept; the
   item tooltip and the README are where prose lives. The one exception is a cycling button's
   list of its choices (`Chrome.cycleTooltip`, the rule above).
@@ -643,7 +680,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   no test can see. The screen shrinks a line to three quarters, then cuts it with an ellipsis;
   shorten the string, never widen the box. The pad window's lines are `menu/PadWindowText`
   `Line`s, each with its box and its shorter forms, drawn only through `Chrome.drawLine` — gates
-  `PadWindowTests.everyLineOfThePadWindowFits` and `checkPadWindowTextIsFitted`.
+  `PadWindowTests.everyLineOfThePadWindowFits` and `checkPadWindowTextIsFitted`. The network
+  picker's rows are `menu/PickerWindowText` lines the same way: a name and its counts are two
+  lines with `GAP` between them, the counts give way to their short form and then the name is
+  cut, never one over the other (Symo, 2026-12-17: "in the network screen the names overlap
+  with the amount of pads") — gates `PadWindowTests.
+  aNetworksNameAndItsCountsNeverMeetInThePicker` and `checkPadWindowTextIsFitted`.
   `knowledge/windows-and-ui.md`.
 - **A button id belongs to ONE window in the chain** — gate `everyMenuButtonHasItsOwnId`
   (reflects every `BUTTON_*` of every menu class). A concrete window numbers its own from
@@ -777,7 +819,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (Tesla Array = endgame reactor, harvests ground↔ionosphere gradient). The roster is the nine
   built (Symo, 2026-12-08), in README.
 - **Machine framework — every machine gets the same chassis** (`knowledge/machine-framework.md`):
-  per-side auto input/output and redstone modes, whole-config copy/paste by tool. A face's MODE
+  per-side auto input/output and redstone modes, whole-config copy/paste by tool. A redstone
+  mode is Ignored, Needs a signal or Needs no signal, for a machine and for a pad's action
+  alike (`machine/RedstoneMode`). RETIRED 2026-12-17: the fourth, "Off" (Symo: "what is
+  redstone mode off? i dont think any mod has that"; his pick "Three, no Off"); a save that
+  holds it reads as Ignored — gate `MachineFrameworkTests.redstoneModesGateRunning`. A face's MODE
   says what may pass; the per-kind auto flags (`SideConfig.autoPush/autoPull`) say whether the
   machine goes looking; both default OFF. Four upgrade types (Energy, Speed, Overclock, Stack);
   a full slot of ENERGY upgrades takes the throughput cap off entirely (`MachineTuning.
@@ -847,7 +893,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,
     `aNetworkWithAFlatInjectorStillCarriesEnergy`, and for items
     `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector is the ONE block
-    that auto-pulls energy by default.
+    that auto-pulls energy by default. Its window says what THIS injector paid a tick over the
+    last twenty (`EnergyInjectorBlockEntity.paidOverTheLastSecond`, counted where the network
+    spends, `PowerBank.spend`; never saved, never a ticker; Symo, 2026-12-17: "the energy
+    injector should show the energy usage over the last 20 ticks per tick") — gate
+    `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`.
   - **A tier is a rate, and the wait is the player's down to one tick** (`MachineTier.linkRate`,
     `linkDelayTicks`, `linkDelayFloor`, `linkAmount(kind, delay)`): the config's delay lists are
     the wait a pad STARTS with; a player sets it down to the first wait in which one unit (an
@@ -940,6 +990,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     `aPadThatJoinsAndBringsAKindTellsThePadsAlreadyThere`,
     `aRedstoneSignalChangesNothingAboutHowAPadLooks`, `theChannelsAPadIsOnShareItsRing`,
     `thePadsTexturesAndModelsAreTheOnesItsLookTints`); the client's half is a HAZARD above.
+    The lines the Linking Tool writes at a pad stand clear of its plate: above a wall pad and
+    half a block out from the wall, above a pad on top of a block, below one under it
+    (`logistics/PadOverlayLayout.line`; Symo, 2026-12-17: "the debug text when holding the
+    linking tool is too close to the pad, hard to make out") — gate
+    `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`.
     `knowledge/pad-look.md`.
   - A pad holds no inventory; four spreads, each sending pad's own (nearest-first default,
     round robin, random, even split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
@@ -1106,7 +1161,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
-  never makes new sources. The tap is a plate controller (odd, 5 to the config max on a side, a
+  never makes new sources. It burns what LIVES and stands in it for ten times lava's hit
+  (`generator/CoriumBlock.entityInside`, `corium.damagePerHit` 40, lava's damage source and
+  cadence, alight; the fireproof and items are spared), lights no block and does nothing to
+  water (Symo, 2026-12-17: "can we make corium do like 10x the damage lava does? (still fire
+  damange no fire spreading and no lava x water behaviour jsut damange)"; until then it did no
+  damage at all, the game's lava damage asks for lava's own fluid type) — gate `CoriumTests`.
+  The tap is a plate controller (odd, 5 to the config max on a side, a
   3x3 cap, height 2) rated by plate area and depth, paid out of the heat pockets of EVERY chunk
   the plate lies in (one `SavedData` per level, nothing ticks, a pocketless chunk makes NOTHING;
   the Thermal Probe reads a chunk's pocket first); every `energyPerBrineMillibucket` of FE is a

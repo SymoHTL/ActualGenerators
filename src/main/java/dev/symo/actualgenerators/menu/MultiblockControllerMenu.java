@@ -181,8 +181,27 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
 
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        // The tab hangs off the edge in both states: Build while nothing stands, Resize while something does.
-        return List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
+        // The tab hangs off the edge in both states: Build while nothing stands, Resize while
+        // something does. The eye and the steppers are there only while nothing stands: once a
+        // structure does, the row's place is the machine's own (the ramp, a bar, its lines) and
+        // a size is changed through the Resize tab's popover.
+        return formed() ? List.of(MachineLayout.BUILD_TAB) : List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
+    }
+
+    /**
+     * Whether the window has the eye and the steppers in its bottom row: exactly when this menu
+     * lists the row, so the screen draws no box the layout check was not shown. The Electric
+     * Blast Furnace and the plants drew the row while formed, under their ramp bar, and no test
+     * saw it because the menu had not listed it (Symo, 2026-12-17: "Electric blast furnance
+     * overclock overlaps with the size button").
+     */
+    public final boolean showsPreviewRow() {
+        return extraChrome().contains(MachineLayout.MULTIBLOCK_ROW);
+    }
+
+    /** Whether a step that way changes the size: an arrow at its end is not drawn. */
+    public boolean canStep(Extent extent, boolean up) {
+        return up ? previewSize(extent) < sliderMax(extent) : previewSize(extent) > sliderMin(extent);
     }
 
     /** A controller that takes upgrades shows them in the preview's row, so only once its structure stands. */

@@ -45,6 +45,8 @@ public final class PadWindowText {
         TEXT(0x404040, false),
         MUTED(0x707070, false),
         LIGHT(0xFFFFFF, true),
+        /** A count beside a name on a dark row. */
+        SOFT(0xCCCCCC, true),
         BAD(0xA02020, false),
         /** Red on the dark label box: the banner. */
         ALERT(0xFF5050, false),
@@ -118,11 +120,11 @@ public final class PadWindowText {
         }
     }
 
-    private static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
+    static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
         return aligned(box, Align.LEFT, 0, tone, forms);
     }
 
-    private static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
+    static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
         List<Function<Component, Component>> fixed = new java.util.ArrayList<>(forms.length);
         for (Component form : forms) {
             fixed.add(ignored -> form);
@@ -131,7 +133,7 @@ public final class PadWindowText {
     }
 
     @SafeVarargs
-    private static Line named(MachineLayout.Box box, Tone tone, String name, Function<Component, Component>... forms) {
+    static Line named(MachineLayout.Box box, Tone tone, String name, Function<Component, Component>... forms) {
         return new Line(box, Align.LEFT, 0, tone, name, List.of(forms));
     }
 

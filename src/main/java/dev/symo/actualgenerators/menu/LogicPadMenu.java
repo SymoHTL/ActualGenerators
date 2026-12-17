@@ -876,6 +876,28 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return field != FIELD_KEEP || kind != TransferKind.ENERGY;
     }
 
+    /**
+     * Whether a field's minus or plus moves its number: the field means something on the open
+     * tab and the number is not at that end already. The window draws a stepper only then
+     * (Symo, 2026-12-17: "we should only show buttons when they can be pressed"); the ends are
+     * the ones {@link PadChannel}'s setters clamp to.
+     */
+    public boolean canNudge(int field, boolean up) {
+        PadFace face = face();
+        if (face == null || field < 0 || field >= FIELD_COUNT || !fieldApplies(field, tab)) {
+            return false;
+        }
+        PadChannel link = face.link(channel, tab);
+        return switch (field) {
+            case FIELD_KEEP -> up ? link.keepAmount() < PadChannel.ceilingFor(tab) : link.keepAmount() > 0;
+            case FIELD_AMOUNT -> up
+                    ? link.amount() < face.amountCeiling(tab, link.delayTicks())
+                    : link.amount() > PadChannel.unitFor(tab);
+            case FIELD_PRIORITY -> up ? link.priority() < PadChannel.MAX_PRIORITY : link.priority() > PadChannel.MIN_PRIORITY;
+            default -> up ? link.delayTicks() < PadChannel.MAX_DELAY_TICKS : link.delayTicks() > face.delayFloor(tab);
+        };
+    }
+
     // ------------------------------------------------------------------ text
 
     /** The label box: the banner while the player has not looked at it, else the label or its placeholder. */

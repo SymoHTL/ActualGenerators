@@ -209,8 +209,6 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     private static final int LABEL_INK = 0xFFF0E68C;
     private static final int CLOSED_TAB = 0xFF8B8B8B;
     private static final int VALUE_FILL = 0xFF8B8B8B;
-    private static final int VALUE_FILL_NA = 0xFFA8A8A8;
-    private static final int NA_INK = 0xFFA8A8A8;
     private static final int UNPICKED_ICON = 0xFF9A9A9A;
     /** A redstone button's picture: the torch, a gap, the mode's seven-wide chip. */
     private static final int REDSTONE_ART_WIDTH = 17;
@@ -603,18 +601,24 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
      * editor takes the caption's room and the minus's too: a sum needs more than a value's width.
      */
     private void drawField(GuiGraphics graphics, int field, int mouseX, int mouseY) {
-        boolean applies = LogicPadMenu.fieldApplies(field, menu.activeKind());
-        int stepperMouseX = applies ? mouseX : -1;
-        int stepperMouseY = applies ? mouseY : -1;
-        int ink = applies ? Chrome.TEXT | 0xFF000000 : NA_INK;
-
-        MachineLayout.Box minus = LogicPadMenu.fieldMinus(field);
-        Chrome.box(graphics, leftPos, topPos, minus, Chrome.BUTTON_EDGE, Chrome.PANEL, stepperMouseX, stepperMouseY);
-        fill(graphics, minus.x() + 2, minus.y() + 6, minus.x() + 7, minus.y() + 7, ink);
-        MachineLayout.Box plus = LogicPadMenu.fieldPlus(field);
-        Chrome.box(graphics, leftPos, topPos, plus, Chrome.BUTTON_EDGE, Chrome.PANEL, stepperMouseX, stepperMouseY);
-        fill(graphics, plus.x() + 2, plus.y() + 6, plus.x() + 7, plus.y() + 7, ink);
-        fill(graphics, plus.x() + 4, plus.y() + 4, plus.x() + 5, plus.y() + 9, ink);
+        // A number that means nothing on this tab is not there at all, and a stepper is there
+        // only while a press moves the number (Symo, 2026-12-17: "we should only show buttons
+        // when they can be pressed").
+        if (!LogicPadMenu.fieldApplies(field, menu.activeKind())) {
+            return;
+        }
+        int ink = Chrome.TEXT | 0xFF000000;
+        if (menu.canNudge(field, false)) {
+            MachineLayout.Box minus = LogicPadMenu.fieldMinus(field);
+            Chrome.box(graphics, leftPos, topPos, minus, Chrome.BUTTON_EDGE, Chrome.PANEL, mouseX, mouseY);
+            fill(graphics, minus.x() + 2, minus.y() + 6, minus.x() + 7, minus.y() + 7, ink);
+        }
+        if (menu.canNudge(field, true)) {
+            MachineLayout.Box plus = LogicPadMenu.fieldPlus(field);
+            Chrome.box(graphics, leftPos, topPos, plus, Chrome.BUTTON_EDGE, Chrome.PANEL, mouseX, mouseY);
+            fill(graphics, plus.x() + 2, plus.y() + 6, plus.x() + 7, plus.y() + 7, ink);
+            fill(graphics, plus.x() + 4, plus.y() + 4, plus.x() + 5, plus.y() + 9, ink);
+        }
 
         MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);
         MachineLayout.Box value = LogicPadMenu.fieldValue(field);
@@ -631,8 +635,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         int y1 = y0 + value.height();
         fill(graphics, x0, y0, x1, y1, Chrome.BUTTON_EDGE);
         fill(graphics, x0 + 1, y0 + 1, x1, y1, 0xFFFFFFFF);
-        fill(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, applies ? VALUE_FILL : VALUE_FILL_NA);
-        if (applies && overAny(mouseX, mouseY, value, caption)) {
+        fill(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, VALUE_FILL);
+        if (overAny(mouseX, mouseY, value, caption)) {
             fill(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, Chrome.HOVER);
         }
         line(graphics, menu.valueLine(field));
@@ -958,14 +962,15 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                     List.of(Distribution.values()), spread, each -> Component.translatable(each.translationKey()));
         }
         for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-            if (field == editing) {
+            if (field == editing || !LogicPadMenu.fieldApplies(field, kind)) {
                 continue;
             }
             if (overAny(mouseX, mouseY, LogicPadMenu.fieldCaption(field), LogicPadMenu.fieldValue(field))) {
                 return fieldTooltip(field, kind, field == LogicPadMenu.FIELD_DELAY
                         ? "gui.actualgenerators.link.value.hint.delay" : "gui.actualgenerators.link.value.hint");
             }
-            if (overAny(mouseX, mouseY, LogicPadMenu.fieldMinus(field), LogicPadMenu.fieldPlus(field))) {
+            if (menu.canNudge(field, false) && over(mouseX, mouseY, LogicPadMenu.fieldMinus(field))
+                    || menu.canNudge(field, true) && over(mouseX, mouseY, LogicPadMenu.fieldPlus(field))) {
                 return fieldTooltip(field, kind, "gui.actualgenerators.link.stepper.hint");
             }
         }
@@ -1085,9 +1090,6 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     private List<Component> fieldTooltip(int field, TransferKind kind, String how) {
-        if (!LogicPadMenu.fieldApplies(field, kind)) {
-            return List.of(tr(kind == TransferKind.REDSTONE ? "field.redstone" : "keep.energy"));
-        }
         int value = menu.fieldValueOf(field);
         Component text = PadWindowText.valueText(field, kind, value);
         PadChannel link = menu.link();
@@ -1318,11 +1320,15 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     /** A click on a field's minus or plus: the step by the modifiers, the bigger one for a right click. */
     private boolean clickStepper(int field, double mouseX, double mouseY, boolean right) {
         if (over(mouseX, mouseY, LogicPadMenu.fieldPlus(field))) {
-            press(LogicPadMenu.nudgeButton(field, stepIndex(right), true));
+            if (menu.canNudge(field, true)) {
+                press(LogicPadMenu.nudgeButton(field, stepIndex(right), true));
+            }
             return true;
         }
         if (over(mouseX, mouseY, LogicPadMenu.fieldMinus(field))) {
-            press(LogicPadMenu.nudgeButton(field, stepIndex(right), false));
+            if (menu.canNudge(field, false)) {
+                press(LogicPadMenu.nudgeButton(field, stepIndex(right), false));
+            }
             return true;
         }
         return false;

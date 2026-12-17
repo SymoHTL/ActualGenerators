@@ -173,7 +173,7 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
      */
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return formed() ? List.of(EFFICIENCY_BAR, HEAT_LINE, LOAD_LINE) : super.extraChrome();
+        return formed() ? List.of(EFFICIENCY_BAR, HEAT_LINE, LOAD_LINE, MachineLayout.BUILD_TAB) : super.extraChrome();
     }
 
     @Override

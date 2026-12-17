@@ -3,6 +3,72 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## His review of 2026-12-17, after 16 minutes in the showroom
+
+Every clause is a box, in his order and his words. A box is ticked when the thing is built AND
+its test was seen red; "seen in game" is his and is the click list below.
+
+- [ ] "crude blast furnance fire icon has no background". Built 2026-12-17: the game's unlit
+  flame is drawn under the lit one (`CrudeBlastFurnaceScreen`). Client code, no test can see
+  it: the box stays open until he has seen it.
+- [x] "Electric blast furnance overclock overlaps with the size button". Done 2026-12-17: a
+  window whose structure stands has no size row (`MultiblockControllerMenu.extraChrome`).
+  Red with the row put back: "electric_blast_furnace formed: overclock bar overlaps multiblock
+  row", and the same for the refinery and the tap.
+- [x] "also we should only show buttons when they can be pressed". Done 2026-12-17 for the
+  size steppers, the pad window's steppers, the picker's cross and Leave, the filter window's
+  Reset and Match, the Tesla Array's seed button; the menu says whether a press does
+  something. Red: `aStepperIsThereOnlyWhileAPressMovesItsNumber` ("logic_pad pad, ITEM tab,
+  number 1 up from 4: drawn, and its press left 4 standing") and
+  `aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething` ("the owner's cross on a network
+  with a pad on it: drawn, and the press left the network standing"). What was left as it
+  was, and why, is in `knowledge/windows-and-ui.md`.
+- [x] "the energy injector should show the energy usage over the last 20 ticks per tick".
+  Done 2026-12-17: "Usage: N FE/t" in the injector's window, what THAT injector paid. Red
+  with the count taken out: "what the injector says it paid in the last second is what its
+  buffer lost to be 40, but was 0".
+- [x] "also measure how and if the new error message have some kind of performance impact".
+  Measured 2026-12-17: a Crude Blast Furnace standing still costs 12 to 168 ns a tick with the
+  reason worked out, 0.0003 % of a tick at worst; the table is in
+  `knowledge/why-a-machine-stands-still.md`.
+- [x] "in the network screen the names overlap with the amount of pads". Done 2026-12-17: a
+  row's name and counts are two boxes with a gap. Red: `aNetworksNameAndItsCountsNeverMeetInThePicker`,
+  first for a line nobody had reported (the empty list's text, 205 pixels in 130), then with
+  the gap taken out ("the name's box ends at 114 and the counts start at 114").
+- [x] "what is redstone mode off? i dont think any mod has that, i think the modes are ignored,
+  high, low and none". His picks through the question tool the same day: "Three, no Off
+  (Recommended)" and "Needs a signal / Needs no signal". Done 2026-12-17: "Off" is gone from
+  machines and pads, the guide and the README; a save that holds it reads as Ignored
+  (`redstoneModesGateRunning`).
+- [x] "the debug text when holding the linking tool is too close to the pad, hard to make out".
+  Done 2026-12-17: the lines stand above the plate and half a block out from a wall, on a
+  darker plate. Red: `theLinesTheLinkingToolWritesStandClearOfThePlate` ("stands across the
+  plate", "under half a block"). The drawing itself is client code: his to see.
+- [ ] "i only have like 230 fps in the showroom, 220 ish with the linking tool in hand".
+  Answered from the profile of that session, nothing built: two thirds of the render thread
+  is the game drawing chunks (no Sodium in the dev client); ours in the world is the Linking
+  Tool's overlay at 0.57 %, which is the ten frames. Open: the pad window, the machine window
+  and the picker make a draw call for every fill and every text (5.4 %, 2.6 % and 0.6 % of the
+  render thread while open); batching them is the one thing of ours worth doing there.
+- [x] "why do the metallyric infussers have 5 pads on them in the showroom?". Done
+  2026-12-17: the rig put a pad on every face it did not know; a machine there wears a pad
+  only where something passes (an infuser three). Seen under `-Pcompat`
+  (`theShowroomsModsRunOnTheirOwn`, its watch "no machine wears a pad with nothing to do").
+- [x] "can we make corium do like 10x the damage lava does? (still fire damange no fire
+  spreading and no lava x water behaviour jsut damange)". Done 2026-12-17: 40 a hit against
+  lava's 4 (`corium.damagePerHit`), lava's damage and cadence; it did no damage at all
+  before. Red: `CoriumTests` ("the pig in Corium has lost 0.0, the pig in lava 80.0"; with
+  lava in Corium's place "fires Corium lit over its planks ... to be 0, but was 8" and "a
+  Corium source with water set beside it became Block{minecraft:obsidian}").
+
+Open from this review:
+
+- Text the screen still places itself, with no walker: `FilterScreen`, `NetworkOverviewScreen`,
+  `MultiblockPreviewRow`, the button text of `EnergyInjectorScreen`. Move each to lines the
+  menu builds and add the screen to `checkPadWindowTextIsFitted`.
+- Batch a window's fills and text into one draw (`LogicPadScreen`, `MachineScreen`,
+  `NetworkPickerScreen`), read off the next spark profile.
+
 ## His review of 2026-12-15, after 58 minutes in the client
 
 Every clause of it is a box, in his order and his words ("DONT FORGET ANYTHING I DONT WANT TO
@@ -423,6 +489,34 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- His review of 2026-12-17 (nothing of it seen in a client; showroom, `/showroom go mods` for
+  the infusers):
+  - Crude Blast Furnace window: the flame stands on the game's grey unlit flame, lit or not.
+  - Electric Blast Furnace, Refinery, Chemical Reactor, Geothermal Tap, standing: no size row
+    in the window, the ramp bar free; the Build tab is still there. Break a casing: the row
+    is back.
+  - A controller not yet built: at the smallest size there is no minus, at the largest no
+    plus; in between both.
+  - Pad window: a stepper is gone where its number is at its end (Amount at the tier's
+    ceiling: no plus; Delay at its floor: no minus; Keep at 0: no minus).
+  - Network picker: a long name is cut before the counts, never under them; the cross is
+    only on a network of yours with no pad and no injector on it; Leave only while the pad is
+    on a network; with no network the list reads "No networks yet" and under it "Name one and
+    create it".
+  - Filter window: Reset only while there is something to reset, Match only on an entry it
+    can change.
+  - Energy Injector window: the second line reads "Usage: 0 FE/t" at rest and climbs while
+    its network moves items; a second after the last send it is 0 again.
+  - Redstone button of any machine and of a pad's In, Out and Push: three choices, Ignored,
+    Needs a signal, Needs no signal; no "Off" in the tooltip's list.
+  - Linking Tool in hand: a pad's lines stand above the plate (below it for a pad under a
+    block), clear of it, on a dark plate, readable from four blocks.
+  - Showroom, mods area: an Infuser wears three pads, the smelter three; the barrel at the
+    end fills; the chat has no "[showroom] NOT_RUN".
+  - Corium: stand in it in survival and you are dead in a second (40 a hit); Fire Resistance
+    spares you; wood beside it does not catch; water poured beside it makes no obsidian and
+    no stone.
+
 - The guide (2026-12-17, nothing of it seen in a client):
   - The pad window has a fifth tab in the bay, a question mark under Reset. Hover: "Guide:
     Logic Pads", "Click: open its page". Click: the guide opens at Logic Pads; Esc comes back
@@ -463,7 +557,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     ring.
   - Switch Out on for one channel: the whole ring takes that channel's colour, and the corners
     turn dark red (a fresh Out "Needs no signal"). Set Out's torch to "Ignored": the corners go
-    plain. "Needs a signal" or "Off": bright red.
+    plain. "Needs a signal": bright red.
   - Give the pad a role on a second, third, sixteenth channel: the ring is shared, lowest
     channel first, clockwise from the top; with sixteen every piece is one channel.
   - Pause the pad: bright red corners, the ring unchanged. A lever beside it: NOTHING changes.
@@ -513,9 +607,9 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   on the server only). Survival, the showroom world:
   - A pad's window, items tab: under In, Out and Push a torch button each, right of them the
     spread button (a fork and two letters). Hover a torch: "Redstone for Out: Needs no
-    signal", the four modes listed with the one in use marked, last line "Click: next · Right
-    click: previous". Left clicks go Ignored, Needs a signal, Needs no signal, Off; right
-    clicks the other way. A role that is off shows its torch unlit.
+    signal", the three modes listed with the one in use marked, last line "Click: next · Right
+    click: previous". Left clicks go Ignored, Needs a signal, Needs no signal; right
+    clicks the other way. There is no "Off" (2026-12-17). A role that is off shows its torch unlit.
   - A fresh pad: In "Ignored", Out and Push "Needs no signal". On the redstone tab: Out and
     In only, both "Ignored", three source buttons where Push was, no spread button.
   - Two chests with pads, Out on one and In on the other: items move. A lever on beside the

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import net.minecraft.world.level.block.Block;
@@ -355,8 +356,14 @@ public final class MachineFrameworkTests {
                 "WITH_SIGNAL needs power");
         helper.assertTrue(!RedstoneMode.WITHOUT_SIGNAL.canRun(true) && RedstoneMode.WITHOUT_SIGNAL.canRun(false),
                 "WITHOUT_SIGNAL needs no power");
-        helper.assertTrue(!RedstoneMode.NEVER.canRun(true) && !RedstoneMode.NEVER.canRun(false),
-                "NEVER is a hard off switch");
+        // Three and no fourth: "Off" went on 2026-12-17, and a save that still holds it reads as Ignored.
+        helper.assertTrue(RedstoneMode.values().length == 3,
+                "a redstone mode is Ignored, Needs a signal or Needs no signal, and there are " + RedstoneMode.values().length);
+        helper.assertTrue(RedstoneMode.byOrdinal(3) == RedstoneMode.ALWAYS,
+                "a saved fourth mode reads as Ignored, and it read as " + RedstoneMode.byOrdinal(3));
+        for (RedstoneMode mode : RedstoneMode.values()) {
+            helper.assertTrue(mode.canRun(true) || mode.canRun(false), mode + " never runs: a mode that is only off is no mode");
+        }
 
         helper.succeed();
     }
@@ -2270,6 +2277,112 @@ public final class MachineFrameworkTests {
             presses++;
         }
         return presses;
+    }
+
+    /**
+     * A stepper is there only while a press moves its number (Symo, 2026-12-17: "we should only
+     * show buttons when they can be pressed"). The screen draws an arrow, a minus or a plus only
+     * where the menu says a step that way changes something ({@code MultiblockControllerMenu.
+     * canStep}, {@code LogicPadMenu.canNudge}), so what the menu says is held here against what
+     * the press does: every size stepper of every controller's window and every number of the pad
+     * window on every tab, at its lowest, at its highest and a step from each. A stepper the menu
+     * calls dead whose press moves the number is red, and so is a live one whose press does
+     * nothing. That the screen asks the menu is client code no gametest loads.
+     */
+    @GameTest(template = EMPTY)
+    public static void aStepperIsThereOnlyWhileAPressMovesItsNumber(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int presses = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> stepperWalk(player, name, seen, wrong));
+
+        ActualGenerators.LOGGER.info("[stepper] {} presses in {} windows: {}", presses, windows.size(), seen);
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[stepper] {}", line);
+        }
+        helper.assertTrue(seen.getOrDefault("size live", 0) >= 16 && seen.getOrDefault("size dead", 0) >= 16,
+                "the walk found the controllers' size steppers, live and at an end: " + seen);
+        helper.assertTrue(seen.getOrDefault("pad live", 0) >= 20 && seen.getOrDefault("pad dead", 0) >= 20,
+                "the walk found the pad window's numbers, live and at an end: " + seen);
+        helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (1 + 3),
+                "steppers of a number its tab has none of (Keep on energy, all but Keep on redstone, each way)");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " steppers are drawn dead or hidden alive, every one in the log as"
+                + " [stepper]; the first: " + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** Every stepper of the open window, both ways, at both ends and a step from each; it answers its presses. */
+    private static int stepperWalk(ServerPlayer player, String name, Map<String, Integer> seen, List<String> wrong) {
+        int presses = 0;
+        if (player.containerMenu instanceof MultiblockControllerMenu<?> menu) {
+            for (Extent extent : menu.sliders()) {
+                int step = menu.sizeStep(extent);
+                java.util.function.IntSupplier read = () -> menu.previewSize(extent);
+                java.util.function.IntConsumer far = by -> {
+                    for (int press = 0; press < 8; press++) {
+                        menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(extent, by));
+                    }
+                };
+                for (int end : new int[] {-31, 31}) {
+                    far.accept(end);
+                    for (int round = 0; round < 2; round++) {
+                        for (boolean up : new boolean[] {end > 0, end < 0}) {
+                            presses += stepper(name + ", " + extent + " " + (up ? "up" : "down") + " from " + read.getAsInt(),
+                                    "size", menu.canStep(extent, up), read,
+                                    () -> menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(extent, up ? step : -step)),
+                                    seen, wrong);
+                        }
+                    }
+                }
+                far.accept(-31);
+            }
+        }
+        if (player.containerMenu instanceof LogicPadMenu menu) {
+            for (TransferKind kind : TransferKind.all()) {
+                menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+                for (int number = 0; number < LogicPadMenu.FIELD_COUNT; number++) {
+                    int field = number;
+                    java.util.function.IntSupplier read = () -> menu.fieldValueOf(field);
+                    if (!LogicPadMenu.fieldApplies(field, kind)) {
+                        for (boolean up : new boolean[] {false, true}) {
+                            seen.merge("pad not on this tab", 1, Integer::sum);
+                            if (menu.canNudge(field, up)) {
+                                wrong.add(name + ", " + kind + " tab, number " + field + ": the tab has no such number and its "
+                                        + (up ? "plus" : "minus") + " is said to do something");
+                            }
+                        }
+                        continue;
+                    }
+                    for (long end : new long[] {Long.MIN_VALUE / 2, Long.MAX_VALUE / 2}) {
+                        menu.setNumber(field, end);
+                        for (int round = 0; round < 2; round++) {
+                            for (boolean up : new boolean[] {end > 0, end < 0}) {
+                                presses += stepper(name + ", " + kind + " tab, number " + field + " " + (up ? "up" : "down")
+                                                + " from " + read.getAsInt(), "pad", menu.canNudge(field, up), read,
+                                        () -> menu.clickMenuButton(player, LogicPadMenu.nudgeButton(field, 0, up)), seen, wrong);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return presses;
+    }
+
+    /** One stepper one way: what the menu says of it against what its press does to the number. */
+    private static int stepper(String what, String group, boolean said, java.util.function.IntSupplier read, Runnable press,
+                               Map<String, Integer> seen, List<String> wrong) {
+        int before = read.getAsInt();
+        press.run();
+        int after = read.getAsInt();
+        seen.merge(group + (said ? " live" : " dead"), 1, Integer::sum);
+        if (said != (before != after)) {
+            wrong.add(what + ": " + (said ? "drawn, and its press left " + before + " standing"
+                    : "not drawn, and its press made " + after));
+        }
+        return 1;
     }
 
     private static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);

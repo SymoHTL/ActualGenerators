@@ -12,7 +12,8 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadLook;
-import dev.symo.actualgenerators.logistics.PadLook.Corners;
+import dev.symo.actualgenerators.logistics.PadLook.Corners;
+import dev.symo.actualgenerators.logistics.PadOverlayLayout;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -24,7 +25,8 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -115,8 +117,6 @@ public final class PadLookTests {
         look(wrong, helper, "Out on, ignoring redstone", source, bit, 0, Corners.NONE);
         mode(menu, owner, link, PadAction.OUT, RedstoneMode.WITH_SIGNAL);
         look(wrong, helper, "Out needing a signal", source, bit, 0, Corners.BRIGHT);
-        mode(menu, owner, link, PadAction.OUT, RedstoneMode.NEVER);
-        look(wrong, helper, "Out never running", source, bit, 0, Corners.BRIGHT);
         mode(menu, owner, link, PadAction.OUT, RedstoneMode.WITHOUT_SIGNAL);
         look(wrong, helper, "Out needing no signal", source, bit, 0, Corners.DARK);
 
@@ -536,7 +536,7 @@ public final class PadLookTests {
         return switch (mode) {
             case ALWAYS -> Corners.NONE;
             case WITHOUT_SIGNAL -> Corners.DARK;
-            case WITH_SIGNAL, NEVER -> Corners.BRIGHT;
+            case WITH_SIGNAL -> Corners.BRIGHT;
         };
     }
 
@@ -641,5 +641,55 @@ public final class PadLookTests {
             throw new GameTestAssertException("the mod has no " + ASSETS + path);
         }
         return stream;
+    }
+
+    /**
+     * The lines a held Linking Tool writes for a pad (the network's name, the triangles, the
+     * label) stand clear of the plate they describe: for every way a pad faces and one to three
+     * lines, each line is wholly above the plate or wholly below it, the lines are in their order
+     * a line apart, none stands in the block the pad is on, and a wall pad's stand out in front
+     * of it. They stood at the plate's middle, a third of a block out (Symo, 2026-12-17: "the
+     * debug text when holding the linking tool is too close to the pad, hard to make out").
+     */
+    @GameTest(template = PLATFORM)
+    public static void theLinesTheLinkingToolWritesStandClearOfThePlate(GameTestHelper helper) {
+        BlockPos at = helper.absolutePos(SOURCE_PAD);
+        double slack = 1.0e-6;
+        int measured = 0;
+        for (Direction host : Direction.values()) {
+            AABB plate = LogicPadBlock.shape(host).bounds().move(at);
+            Vec3 middle = plate.getCenter();
+            for (int count = 1; count <= 3; count++) {
+                Vec3 above = null;
+                for (int index = 0; index < count; index++) {
+                    Vec3 top = PadOverlayLayout.line(plate, host, index, count);
+                    double bottom = top.y - PadOverlayLayout.LINE_HEIGHT;
+                    String which = "line " + (index + 1) + " of " + count + " of a pad on the block to its " + host.getName();
+                    helper.assertTrue(bottom >= plate.maxY - slack || top.y <= plate.minY + slack,
+                            which + " stands across the plate: from " + bottom + " to " + top.y + ", the plate from "
+                                    + plate.minY + " to " + plate.maxY);
+                    helper.assertTrue(!BlockPos.containing(top).equals(at.relative(host))
+                                    && !BlockPos.containing(top.x, bottom, top.z).equals(at.relative(host)),
+                            which + " stands in the block the pad is on, at " + top);
+                    helper.assertTrue(top.distanceTo(middle) <= 1.5, which + " is " + top.distanceTo(middle)
+                            + " from its plate, too far to read as this pad's");
+                    if (host.getAxis().isHorizontal()) {
+                        double out = (top.x - middle.x) * -host.getStepX() + (top.z - middle.z) * -host.getStepZ();
+                        helper.assertTrue(out >= 0.5 - slack, which + " stands " + out
+                                + " in front of the plate, under half a block");
+                    }
+                    if (above != null) {
+                        helper.assertTrue(Math.abs(above.y - top.y - PadOverlayLayout.LINE) <= slack
+                                        && PadOverlayLayout.LINE >= PadOverlayLayout.LINE_HEIGHT,
+                                which + " is " + (above.y - top.y) + " under the line before it, a line being "
+                                        + PadOverlayLayout.LINE_HEIGHT + " high");
+                    }
+                    above = top;
+                    measured++;
+                }
+            }
+        }
+        helper.assertValueEqual(measured, 36, "lines measured, six facings by one, two and three lines");
+        helper.succeed();
     }
 }
