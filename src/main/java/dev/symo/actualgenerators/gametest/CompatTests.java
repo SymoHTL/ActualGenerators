@@ -681,47 +681,117 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
     public static void aMekanismSmelterIsFedAndEmptiedThroughPadsOnItsFaces(GameTestHelper helper) {
+        aSmelterIsFedAndEmptiedThroughPadsOnItsFaces(helper, "mekanism:energized_smelter", false);
+    }
+
+    /**
+     * The same on Industrial Foregoing's Resourceful Furnace, a Titanium machine. Every face of
+     * it opens on its input slots as well as its output slots, and an input slot hands back what
+     * it holds, so each sending pad wears a filter that lets only the ingot out: what a player
+     * does there with any mover that pulls. It is kept in power from below while it works.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 1200)
+    public static void anIndustrialForegoingFurnaceIsFedAndEmptiedThroughPadsThatFilterWhatTheySend(GameTestHelper helper) {
+        aSmelterIsFedAndEmptiedThroughPadsOnItsFaces(helper, "industrialforegoing:resourceful_furnace", true);
+    }
+
+    /**
+     * Why the filter: the same furnace, its sending pads with none. The ore it took is handed
+     * back out and carried past it. This holds what {@code knowledge/pack-compat-run.md} says of
+     * the other mod; red here means Industrial Foregoing changed and that entry is out of date.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anIndustrialForegoingFurnaceGivesItsOreBackToASendingPadWithNoFilter(GameTestHelper helper) {
+        String id = "industrialforegoing:resourceful_furnace";
         BlockPos machine = new BlockPos(2, 1, 2);
         BlockPos ore = new BlockPos(0, 1, 0);
         BlockPos ingots = new BlockPos(4, 1, 0);
-        int out = ITEMS + 1;
         helper.startSequence()
-                .thenExecute(() -> place(helper, machine, "mekanism:energized_smelter", Direction.SOUTH))
+                .thenExecute(() -> place(helper, machine, id, Direction.SOUTH))
                 .thenIdle(2)
-                .thenExecute(() -> {
-                    LogicPadTests.barrel(helper, ore).setItem(0, new ItemStack(Items.RAW_IRON, 8));
-                    LogicPadTests.barrel(helper, ingots);
-                    // Through a face: what Mekanism hands out for no side at all can be read and not written.
+                .thenExecute(() -> aSmelterAmongPads(helper, id, machine, ore, ingots, false))
+                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, ingots, Items.RAW_IRON) >= 1,
+                        "ore the furnace took is handed back out and carried past it"))
+                .thenExecute(() -> LOGGER.info("[compat] {}, its sending pads with no filter: {} ore carried past the machine",
+                        id, LogicPadTests.count(helper, ingots, Items.RAW_IRON)))
+                .thenSucceed();
+    }
+
+    /**
+     * A barrel of eight raw iron, the machine with power in it and a pad on five of its faces,
+     * a barrel for what comes out: every machine pad takes what the first channel brings and
+     * sends on the second, with a filter for the ingot alone where {@code onlyTheIngotLeaves}.
+     */
+    private static void aSmelterAmongPads(GameTestHelper helper, String id, BlockPos machine, BlockPos ore, BlockPos ingots,
+            boolean onlyTheIngotLeaves) {
+        int out = ITEMS + 1;
+        LogicPadTests.barrel(helper, ore).setItem(0, new ItemStack(Items.RAW_IRON, 8));
+        LogicPadTests.barrel(helper, ingots);
+        // Through a face: what Mekanism hands out for no side at all can be read and not written.
+        IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                helper.absolutePos(machine), Direction.DOWN);
+        helper.assertTrue(power != null && power.canReceive(), "the rig: the " + id + " takes power from below");
+        for (int call = 0; call < 200 && power.getEnergyStored() < power.getMaxEnergyStored(); call++) {
+            if (power.receiveEnergy(100_000, false) <= 0) {
+                break;
+            }
+        }
+        helper.assertTrue(power.getEnergyStored() >= 4_000, "the rig: the " + id + " has power for an ingot, but holds "
+                + power.getEnergyStored());
+        LogicPadTests.linkAll(helper, ore.south(), ingots.south());
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
+        UUID network = face(helper, ore.south()).networkId();
+        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
+        manager.setChannelKind(network, out, TransferKind.ITEM, true);
+        face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+        face(helper, ingots.south()).link(out, TransferKind.ITEM).setRole(true, false);
+        for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
+            PadFace pad = padOn(helper, machine, side);
+            manager.join(pad, network);
+            pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+            pad.link(out, TransferKind.ITEM).setRole(false, true);
+            if (onlyTheIngotLeaves) {
+                ItemStack filter = ModItems.FILTER.toStack();
+                FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))));
+                pad.filterHandler().setStackInSlot(PadFace.filterSlot(out, TransferKind.ITEM), filter);
+            }
+        }
+    }
+
+    /** Every slot of a machine: what it hands out for no side, or what is behind its front where a mod hands out nothing for none. */
+    private static IItemHandler lookedInto(GameTestHelper helper, BlockPos machine) {
+        IItemHandler inside = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), null);
+        if (inside == null) {
+            inside = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), Direction.SOUTH);
+        }
+        if (inside == null) {
+            throw new GameTestAssertException("the rig: nothing at " + machine + " can be looked into");
+        }
+        return inside;
+    }
+
+    private static void aSmelterIsFedAndEmptiedThroughPadsOnItsFaces(GameTestHelper helper, String id, boolean onlyTheIngotLeaves) {
+        BlockPos machine = new BlockPos(2, 1, 2);
+        BlockPos ore = new BlockPos(0, 1, 0);
+        BlockPos ingots = new BlockPos(4, 1, 0);
+        helper.startSequence()
+                .thenExecute(() -> place(helper, machine, id, Direction.SOUTH))
+                .thenIdle(2)
+                .thenExecute(() -> aSmelterAmongPads(helper, id, machine, ore, ingots, onlyTheIngotLeaves))
+                .thenWaitUntil(() -> {
+                    // The rig is the power line: a buffer of one operation would stop the machine after its first.
                     IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
                             helper.absolutePos(machine), Direction.DOWN);
-                    helper.assertTrue(power != null && power.canReceive(), "the rig: the smelter takes power from below");
-                    for (int call = 0; call < 200 && power.getEnergyStored() < power.getMaxEnergyStored(); call++) {
-                        if (power.receiveEnergy(100_000, false) <= 0) {
-                            break;
-                        }
+                    if (power != null) {
+                        power.receiveEnergy(100_000, false);
                     }
-                    helper.assertTrue(power.getEnergyStored() >= 4_000, "the rig: the smelter has power for an ingot, but holds "
-                            + power.getEnergyStored());
-                    LogicPadTests.linkAll(helper, ore.south(), ingots.south());
-                    LinkNetworkManager manager = LogicPadTests.manager(helper);
-                    UUID network = face(helper, ore.south()).networkId();
-                    manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
-                    manager.setChannelKind(network, out, TransferKind.ITEM, true);
-                    face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRole(false, true);
-                    face(helper, ingots.south()).link(out, TransferKind.ITEM).setRole(true, false);
-                    for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
-                        PadFace pad = padOn(helper, machine, side);
-                        manager.join(pad, network);
-                        pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
-                        pad.link(out, TransferKind.ITEM).setRole(false, true);
+                    if (LogicPadTests.count(helper, ingots, Items.IRON_INGOT) < 1) {
+                        throw new GameTestAssertException("no ingot has arrived in the barrel at the other end of the " + id
+                                + ": " + whereTheOreIs(helper, machine, ore, ingots));
                     }
                 })
-                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, ingots, Items.IRON_INGOT) >= 1,
-                        "an ingot arrives in the barrel at the other end"))
                 .thenExecute(() -> {
-                    IItemHandler inside = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
-                            helper.absolutePos(machine), null);
-                    helper.assertTrue(inside != null, "the rig: the smelter can be looked into");
+                    IItemHandler inside = lookedInto(helper, machine);
                     int oreInside = 0;
                     int ingotsInside = 0;
                     for (int slot = 0; slot < inside.getSlots(); slot++) {
@@ -731,8 +801,8 @@ public final class CompatTests {
                     }
                     int oreLeft = LogicPadTests.count(helper, ore, Items.RAW_IRON);
                     int made = LogicPadTests.count(helper, ingots, Items.IRON_INGOT);
-                    LOGGER.info("[compat] the smelter: {} ore still in the barrel, {} in the machine, {} ingots in the machine, {} delivered",
-                            oreLeft, oreInside, ingotsInside, made);
+                    LOGGER.info("[compat] {} through pads: {} ore still in the barrel, {} in the machine, {} ingots in the machine, {} delivered",
+                            id, oreLeft, oreInside, ingotsInside, made);
                     helper.assertValueEqual(oreLeft + oreInside + ingotsInside + made, 8,
                             "every piece of ore is in the barrel, in the machine or an ingot");
                     helper.assertValueEqual(LogicPadTests.count(helper, ingots, Items.RAW_IRON), 0, "no ore is carried past the machine");
@@ -741,6 +811,38 @@ public final class CompatTests {
                             "none of it on the floor");
                 })
                 .thenSucceed();
+    }
+
+    /** What a smelter rig that delivers nothing says: the barrel, every slot of the machine, its power, what each padded face takes and gives. */
+    private static String whereTheOreIs(GameTestHelper helper, BlockPos machine, BlockPos ore, BlockPos ingots) {
+        StringBuilder said = new StringBuilder(LogicPadTests.count(helper, ore, Items.RAW_IRON) + " ore in the barrel, "
+                + LogicPadTests.count(helper, ingots, Items.RAW_IRON) + " carried past the machine");
+        IItemHandler inside = lookedInto(helper, machine);
+        for (int slot = 0; slot < inside.getSlots(); slot++) {
+            ItemStack stack = inside.getStackInSlot(slot);
+            if (!stack.isEmpty()) {
+                said.append(", slot ").append(slot).append(' ').append(stack.getCount()).append(' ')
+                        .append(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+            }
+        }
+        IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(machine), Direction.DOWN);
+        said.append(", ").append(power == null ? -1 : power.getEnergyStored()).append(" FE");
+        for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
+            IItemHandler face = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), side);
+            said.append(", ").append(side.getName()).append(':');
+            if (face == null) {
+                said.append(" nothing");
+                continue;
+            }
+            int takes = 0;
+            int gives = 0;
+            for (int slot = 0; slot < face.getSlots(); slot++) {
+                takes += face.insertItem(slot, new ItemStack(Items.RAW_IRON), true).isEmpty() ? 1 : 0;
+                gives += face.extractItem(slot, 1, true).isEmpty() ? 0 : 1;
+            }
+            said.append(' ').append(face.getSlots()).append(" slots, ").append(takes).append(" take ore, ").append(gives).append(" give");
+        }
+        return said.toString();
     }
 
     // ------------------------------------------------------------------ other mods' pipes on our faces
@@ -2331,6 +2433,55 @@ public final class CompatTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(ours.stored(), 1_000_000L, "the receiver is full");
                     helper.assertValueEqual(energyHeld(helper, APART), (long) Integer.MAX_VALUE, "and the capacitor still answers in full");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ Just Dire Things
+
+    /** Forty-one slots laid out as a player's inventory: a send goes in and comes back. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aJustDireInventoryHolderTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "justdirethings:inventory_holder");
+    }
+
+    /**
+     * A generator that only gives: coal sent into it through the pad on its face burns, and
+     * the same pad sends what it makes to a battery two blocks away, which touches nothing
+     * that could have handed it a charge. No coal is lost on the way in.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aJustDireGeneratorIsFuelledThroughItsPadAndGivesItsPowerThroughIt(GameTestHelper helper) {
+        BlockPos away = new BlockPos(4, 1, 1);
+        int power = ITEMS + 1;
+        LogicPadTests.barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COAL, 8));
+        Battery battery = new Battery(10_000_000, 0, 100_000);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    store(helper, NEAR, "justdirethings:generatort1", Direction.SOUTH);
+                    behindAPad(helper, away, battery);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(battery.stored(), 0L, "the rig: the battery starts flat and nothing beside it fills it");
+                    send(helper, TransferKind.ITEM);
+                    LinkNetworkManager manager = LogicPadTests.manager(helper);
+                    UUID network = face(helper, SOURCE_PAD).networkId();
+                    manager.join(face(helper, away.south()), network);
+                    manager.setChannelKind(network, power, TransferKind.ENERGY, true);
+                    face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRole(false, true);
+                    face(helper, away.south()).link(power, TransferKind.ENERGY).setRole(true, false);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(battery.stored() > 0, "what the generator makes arrives in the battery"))
+                .thenExecute(() -> {
+                    int inBarrel = LogicPadTests.count(helper, SOURCE, Items.COAL);
+                    long inGenerator = held(helper, NEAR, Items.COAL);
+                    LOGGER.info("[compat] the Just Dire generator: {} coal still in the barrel, {} in the generator, {} FE in the battery",
+                            inBarrel, inGenerator, battery.stored());
+                    helper.assertTrue(inBarrel < 8, "coal went into the generator through the pad, but " + inBarrel + " of 8 is in the barrel");
+                    helper.assertTrue(inBarrel + inGenerator >= 7, "at most the one piece burning is gone, but " + inBarrel
+                            + " is in the barrel and " + inGenerator + " in the generator");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COAL), 0, "none of it on the floor");
                 })
                 .thenSucceed();
     }
