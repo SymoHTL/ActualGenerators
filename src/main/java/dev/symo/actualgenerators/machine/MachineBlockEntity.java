@@ -490,8 +490,12 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
 
         if (didWork != working) {
+            // Saved, and a comparator on a controller reads it. No client is told: nothing a client
+            // draws follows from it, and a machine short of power or on a full buffer starts and
+            // stops every other tick. Until 2026-12-17 each of those sent the block and its whole
+            // save to every client near it (EnergyBalanceTests, the fifth reading of every row).
             working = didWork;
-            onWorkingChanged(level, pos, state, didWork);
+            setChanged();
         }
     }
 
@@ -508,11 +512,6 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected final boolean stop(Halt why) {
         halt = why;
         return false;
-    }
-
-    /** Called when the machine starts or stops working; syncs so renderers can react. */
-    protected void onWorkingChanged(ServerLevel level, BlockPos pos, BlockState state, boolean nowWorking) {
-        syncToClients();
     }
 
     /** Clears the idle back-off. Anything that could give the machine work calls this. */

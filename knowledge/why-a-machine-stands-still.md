@@ -77,3 +77,44 @@ looks at it; the one real walk, `whyNothingMatches` over the recipes, runs on th
 once every `idleRecheckTicks` (20), and only when the cheap checks before it passed. In the
 showroom's spark profile of the same day the whole mod is 0.3 % of the server thread and no
 frame of `Halt`, `stop` or `why...` shows in it.
+
+## A machine whose reason changes every tick (2026-12-17)
+
+Symo, on the table above: "yeah but what if they switch from 1 tick to the next between status
+messages?" Two machines do that for as long as they stand: a consumer fed less than it draws
+(it works a tick, says `NO_POWER` the next, and `wakeOnceItHolds` wakes it when the price is
+in) and a generator on a full buffer whose consumer draws less than it makes.
+
+The reason itself was never the cost: a changed reason is the same field write as an unchanged
+one, and a client hears of it only as one `DATA_HALT` value while that window is open. What
+cost was beside it. Every start and every stop called `syncToClients()`, a block update plus
+the block entity's WHOLE save to every client tracking the chunk, and nothing a client draws
+reads `working` (its readers are a controller's comparator and the crusher's rate for the
+menu, both on the server). Measured on a fitted Resonance Crusher
+(`EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient`, 20,000 ticks a state):
+
+| the crusher | ns a tick |
+|---|---|
+| works every tick | 3,476 |
+| fed on every other tick: 20,000 starts and stops, 20,000 changes of reason | 1,752 |
+| stands still | 100 |
+
+So a machine that flaps costs about half of one that works, because it works half the ticks;
+the change of reason adds nothing that shows. What a start or a stop used to add: 768 bytes of
+save, 8,993 ns to build, and a packet to every client near, up to twenty times a second a
+machine. A hundred underfed crushers were 1.5 MB a second to each client near them and 18 ms
+of every second building saves nobody read. Since 2026-12-17 a start or a stop sets the field
+and marks the chunk for saving (`setChanged`, which is also what a comparator hears), and
+tells no client.
+
+The gate is on the class: the fifth (`edge`) reading of every row of `EnergyBalanceTests`
+drives each machine through ten stops and starts and reads off its chunk
+(`gametest/Told.queued`, the holder's set of changed blocks, read after the machine's own tick)
+whether the tick asked for its block to be sent; the row ends "its block sent to its clients on
+N of 51 ticks" and N above nought is red. Seen red with the old code on all 19 rows, 21 of 51
+ticks each. The probe proves itself at the end of every reading: a `sendBlockUpdated` by hand
+must show up in the same set, or the count read nothing.
+
+Still open, his pick: the red line in the window and in Jade blinks with the machine, up to
+ten times a second. Holding the shown reason for a second is a change to what he reads, so it
+waits for his word (`TODO.md`).

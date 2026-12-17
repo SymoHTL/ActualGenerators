@@ -194,7 +194,9 @@ transfer pass: under 90 % of the metered figure is red, and so is a reading whos
 on its ceiling or floor) and the `edge` reading of the same rows (with the buffer held one
 and a half ticks of work from its edge the machine works nine ticks in ten; a generator
 stopped on a full buffer works on the tick after something drew from it, ten draws of
-ten), `BenchStationTests` (every station of the bench world stands up
+ten; and through those ten stops and starts its own tick asks for its block to be sent to no
+client) with `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient`,
+`BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
 tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`;
 under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
@@ -510,6 +512,18 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor`. A hatch tells its
   controller when a hand changed it — gate
   `aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`. `knowledge/why-a-machine-stands-still.md`.
+- **A machine that starts or stops tells no client**: `MachineBlockEntity.serverTick` sets
+  `working` and marks the chunk for saving (`setChanged`, which a comparator hears), never
+  `syncToClients`. Nothing a client draws reads `working`, and a consumer fed less than it
+  draws or a generator on a full buffer starts and stops every other tick: each start and stop
+  sent the block and its whole save, 768 bytes for a fitted crusher, to every client near it
+  (Symo, 2026-12-17: "what if they switch from 1 tick to the next between status messages?")
+  — gates: the last figure of the `edge` reading of every per-tick `EnergyBalanceTests` row
+  (ten stops and starts; the machine's own tick asking its chunk to send its block on any of
+  the reading's 51 ticks is red, read by `gametest/Told.queued`, which proves itself against a
+  `sendBlockUpdated` by hand) and
+  `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient`.
+  `knowledge/why-a-machine-stands-still.md`.
 - **A recipe page of ours is laid out by `recipe/RecipePage`**, which names no class of the
   recipe viewer: every slot with its amount beside it in a box it fits, nothing over anything,
   the page the size the viewer is told; the JEI categories only draw what it lays (`compat/jei/

@@ -63,6 +63,21 @@ its test was seen red; "seen in game" is his and is the click list below.
 
 Open from this review:
 
+- His question on the cost table, the same evening: "5 yeah but what if they switch from 1 tick
+  to the next between status messages?" Measured and fixed 2026-12-17: a changed reason costs
+  nothing that shows (a fitted crusher fed on every other tick, 20,000 changes of reason,
+  1,752 ns a tick against 3,476 working), but every start and stop sent the block and its 768
+  byte save to every client near it; it tells no client now. Red on all 19 balance rows first
+  ("its block, with its whole save, was sent to every client near it on 21 of the reading's 51
+  ticks"). `knowledge/why-a-machine-stands-still.md`.
+  **His pick, open**: an underfed machine works one tick and is starved the next, so its red
+  status line (and Jade's) blinks up to ten times a second. (a) hold the reason for one second
+  after the last stop, (b) leave it blinking, (c) a separate word for "runs short of power".
+  Nothing of it is built until he picks.
+- "10 why does it need 3?" (the infuser's three pads in the showroom). Answered, nothing built:
+  Mekanism's own side setup gives copper, the infusion item and the alloy a face each, the rig
+  leaves that setup alone, and the copper comes off the base's network while the redstone comes
+  off the mods' own. One pad would mean setting the infuser's sides by code.
 - Text the screen still places itself, with no walker: `FilterScreen`, `NetworkOverviewScreen`,
   `MultiblockPreviewRow`, the button text of `EnergyInjectorScreen`. Move each to lines the
   menu builds and add the screen to `checkPadWindowTextIsFitted`.
@@ -348,8 +363,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      `c:storage_blocks/raw_nickel` gives Oritech's raw nickel for our raw nickel block.
      `OreTests` now holds our own recipes to 9 of ours and the game's pick to 9 of the tag,
      with a `[compat]` row when another mod's recipe is picked.
-   - Not checked: the guide page in a client (GuideME does not load on the gametest server); the
-     pack's KubeJS recipe changes.
+   - Not checked: the guide page in a client (GuideME does not load on the gametest server).
+   - Checked 2026-12-17, read off the instance's `kubejs` folder (206 files): 53 scripts take
+     recipes out, 91 filters, all by a literal output or id; none of them is one of the 28
+     things of other mods and the game that our recipes take, none replaces an input or an
+     output, the four tag scripts touch no tag of ours, and no script or datapack of the pack
+     names `actualgenerators`. Nothing of ours is changed by the pack's scripts.
 3. **The loop**: Electric Blast Furnace, Refinery, Chemical Reactor, then every recipe and
    tier re-gated (`design/progression.md`). One design note and his go per machine.
    - Electric Blast Furnace: his calls 2026-12-09 ("EBF: 1 A, 2 2, 3 b, 4 Electric Blast
