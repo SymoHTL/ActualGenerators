@@ -226,7 +226,7 @@ tick.
   heat and faster the hotter the furnace, while an item costs the same FE on
   either coil. It makes steel, silicon, constantan, and the aluminium and
   tungsten ingots nothing else of ours smelts. The first box that takes the
-  four upgrades, in its window's bottom row once it stands.
+  four upgrades, in its window's upgrade panel once it stands.
 - **Refinery** and **Chemical Reactor** — **Built.** The fluid plants, on FE, one
   slider of three stops each. The Refinery is a column of Machine Casing with
   courses of Distillation Trays (3×7×3 to 7×11×7) and splits things: sugar and

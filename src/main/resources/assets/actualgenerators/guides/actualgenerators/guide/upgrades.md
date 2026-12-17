@@ -12,11 +12,13 @@ item_ids:
 
 # Upgrades
 
-Four kinds, each with its own slot in the machine window, each made by the handful in a one-row
-recipe. A machine shows only the slots it will accept, and a slot stops at the number the machine
-actually counts, so a stack of sixty-four dropped in never has sixty doing nothing.
+Four kinds, each with its own slot in the machine's upgrade panel, each made by the handful in a
+one-row recipe. A machine shows only the slots it will accept, and a slot stops at the number the
+machine actually counts, so a stack of sixty-four dropped in never has sixty doing nothing.
 
-Drop an upgrade into its slot, or crouch and use it on the machine.
+The panel opens from the Upgrades tab at the top of the window's right edge; each row says how
+many are fitted, what they buy and what they cost. Drop an upgrade into its slot, shift-click it
+in the window (the panel may stay shut), or crouch and use it on the machine.
 
 ## Energy
 

@@ -104,4 +104,10 @@ public class HydrostaticGeneratorMenu extends MachineMenu<HydrostaticGeneratorBl
                 Component.translatable("gui.actualgenerators.depth", column(), maxColumn()),
                 Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())));
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

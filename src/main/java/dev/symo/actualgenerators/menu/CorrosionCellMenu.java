@@ -100,4 +100,10 @@ public class CorrosionCellMenu extends MachineMenu<CorrosionCellBlockEntity> {
                     : 0;
         }
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

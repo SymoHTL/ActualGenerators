@@ -80,7 +80,13 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                         MachineLayout.BAY_WIDTH, gui.getYSize()));
                 if (gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine && machine.isSidePanelOpen()) {
                     // The side panel and its one-pixel border, while it is out.
-                    MachineLayout.Box panel = MachineLayout.SIDE_PANEL;
+                    MachineLayout.Box panel = machine.getMenu().sidePanel();
+                    areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
+                            panel.width() + 2, panel.height() + 2));
+                }
+                if (gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine && machine.isUpgradePanelOpen()) {
+                    // And the upgrade panel off the left edge, the same.
+                    MachineLayout.Box panel = machine.getMenu().upgradePanel();
                     areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
                             panel.width() + 2, panel.height() + 2));
                 }

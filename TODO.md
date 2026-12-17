@@ -146,8 +146,14 @@ code (2026-12-15) found these, none of them built:
   `aFurnaceThatDoesNotLightSaysWhatItWaitsFor`; `knowledge/why-a-machine-stands-still.md`).
 - [x] "what is 2 per operation in in the jade UI? 2 seconds? 2 ingots?" Done 2026-12-16: the
   line reads "3x3x3 box, 2 items at a time".
-- [ ] "EBF upgrade slots ok yes multiblock non-energy generators should also have the upgrades,
-  upgrades will have to move into a mekanism inspired menu tho" (a sheet, his pick).
+- [x] "EBF upgrade slots ok yes multiblock non-energy generators should also have the upgrades,
+  upgrades will have to move into a mekanism inspired menu tho". His pick on the sheet,
+  2026-12-17: "i like 3A / 6A but i want the upgrade button to be where the export/import button
+  is in the pad UI". Built 2026-12-17: a tab at the top of the right bay, a panel of rows off the
+  window's left edge (`design/upgrade-panel.md`; `everyRowOfTheUpgradePanelFits`,
+  `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot`). The first half is read as
+  the Electric Blast Furnace, the Refinery and the Chemical Reactor, which take them; the
+  generator multiblocks and the Crude Blast Furnace take none, his to change.
 
 **XX) Everywhere**
 
@@ -405,6 +411,27 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The upgrade panel (2026-12-17, nothing of it seen in a client):
+  - Any machine's window: no upgrade or tier slot in the body, a tab with two chevrons at the
+    top of the right edge (where the pad window has Export). Click it: a panel opens LEFT of
+    the window, a row a slot, the tier's first. Click again: it shuts. Close the window and
+    open another machine: the panel is the way it was left.
+  - Rows: "Speed  0 / 4" and a grey "none fitted"; put two in and it reads "Speed  2 / 4", a
+    green "2x speed" and a red "4x power" (a generator: red "... % yield"). Sixteen energy
+    upgrades read "no transfer cap". The tier row: "Tier: Iron", "2x speed", "1x batch".
+  - Hover a slot in the panel: the same tooltips as before. Hover the tab: "Upgrades".
+  - With the panel SHUT, shift-click an upgrade and a tier in the inventory: they go in (open
+    the panel to see them). On the Resonance Crusher a shift-clicked upgrade goes to its row
+    and never into the input slot; a fifth speed upgrade stays in the inventory.
+  - With a stack on the cursor, click the panel's background: nothing is thrown.
+  - Open the side panel on a one-block machine: it stands UNDER the upgrade tab and both
+    panels can be open at once. JEI's item list keeps clear of both.
+  - At 1440p or 4K, auto GUI scale: the open panel does not run off the left of the screen.
+  - The Electric Blast Furnace, the Refinery, the Chemical Reactor: no tab while nothing
+    stands; standing, the tab above the Build tab and four rows, no tier.
+  - The Energy Injector: the range and card slots are the first two of the bottom row; its
+    energy upgrade is in the panel.
+  - A readout line cut with an ellipsis (any window): hover it and the full line is the tooltip.
 - The pad's look in the world (2026-12-16, nothing of it seen in a client):
   - A fresh pad on a wall: a dark ring, a dark eye, plain corners. The pad ITEM keeps its blue
     ring.

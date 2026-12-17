@@ -27,7 +27,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten crystals a tick), **Flux
   Crystal** and **Flux Coupler**.
 - One chassis for every machine: input and output per side, redstone modes, the config card
-  to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers.
+  to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
+  and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
+  what it buys and what it costs.
 - Machines that make things draw on five energy tiers, 20 to 200,000 FE a tick an operation:
   the crusher on the first, the Electric Blast Furnace and both plants on the third.
 - Multiblocks build themselves from the controller's window out of your inventory, show a

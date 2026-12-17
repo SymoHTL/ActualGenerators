@@ -211,7 +211,13 @@ what it holds, set to another value and loaded the way a chunk loads it: it come
 marked `@NotSaved` with why; every block that hears redstone hears it again after a load),
 `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall` (every
 block of ours, its output slots past a stack, asked for everything through every face and none:
-never more than the item's stack a call), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
+never more than the item's stack a call), `MachineFrameworkTests.everyRowOfTheUpgradePanelFits`
+(the upgrade panel of every window that has one: every upgrade type at every count and every
+tier, each line as written in every shipped language in its box, every row inside the panel,
+the panel on the narrowest screen, the tab clear of the side panel and the bay) and
+`aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot` (every such window, the panel
+out and shut: an upgrade of every type and a tier shift-clicked go into their own slot up to
+its limit and nowhere else), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
 (every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
 onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
 `MachineFrameworkTests.everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime` (every slot of every
@@ -359,6 +365,14 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   the re-mesh when a told look changed (`LogicPadBlockEntity.loadAdditional`) and the Linking
   Tool's triangles (`LinkOverlayRenderer.arrows`) are client code no gametest loads. A client
   gametest would be the gate (`knowledge/pad-look.md`).
+- *The upgrade tab opens the panel, and the panel draws the menu's rows*: half a gate. Where
+  everything stands, what every row says and what a shift-click does are
+  `everyRowOfTheUpgradePanelFits` and `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot`;
+  the click on the tab, the drawing, the state kept for the session (`MachineScreen.
+  upgradesRemembered`), `hasClickedOutside` over the panel (a click on its background with a
+  stack on the cursor must not throw the stack) and the full text of a cut line under the
+  cursor are client code no gametest loads. A client gametest would be the gate
+  (`design/upgrade-panel.md`).
 - *A right click on a cycling button sends the back id*: half a gate. What the menu does with
   the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
   sends the back id on a right click is client code no gametest loads. A client gametest would
@@ -656,6 +670,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **The side panel is a box and the bay tab sits UNDER it** (`MachineLayout.SIDE_PANEL`,
   `BUILD_TAB` at y 108): the layout test builds five hatch windows so the panel is in the check,
   and the JEI handler reserves the panel while it is open (`MachineScreen.isSidePanelOpen`).
+  In a window with the upgrade tab the side panel stands under THAT tab
+  (`MachineMenu.sidePanel()`, `SIDE_PANEL_UNDER_TAB`), and everything reads the panel's place
+  from the menu; the upgrade panel is reserved from JEI the same way while it is out.
 - **UI is not a place to be lazy** (the list, with what each shipped wrong, in
   `knowledge/windows-and-ui.md`):
   - `Chrome.TEXT`/`MUTED` carry no alpha: OR in `0xFF000000` before a `fill`.
@@ -1051,9 +1068,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `ticks x recipe heat / heat` long, at `energyPerItemTickPerHeat x heat x lot` FE a tick, so an
   item costs the same on any coil. A lot keeps the heat it started at, and a controller broken
   before the work is done spills the CHARGE, never the products (gate
-  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`). Its upgrade slots are the window's
-  bottom row only while the box stands (`MachineMenu.upgradeSlotsShown`): an inactive slot is
-  not drawn, not clicked, not filled by a shift-click; the layout check reads active slots.
+  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`). Its upgrade slots, and the upgrade tab with
+  them, are there only while the box stands (`MachineMenu.upgradeSlotsShown`, `hasUpgradeTab`):
+  an inactive slot is not drawn, not clicked, not filled by a shift-click; the layout check
+  reads active slots.
   No fluid hatch until a recipe takes a fluid.
 - **The Refinery and the Chemical Reactor are the plants** (`processing/ChemicalPlantBlockEntity`
   and its two shapes; `knowledge/refinery-and-reactor.md`, Symo's picks in
@@ -1146,8 +1164,24 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **Upgrade slots are one-per-type, indexed by `UpgradeType.ordinal()`**, and each slot caps at
   `tuning().maxUpgrades(type)` so surplus upgrades are refused rather than wasted. Menus show only
   accepted types; empty slots draw a faded hint sprite from the GUI sheet at (176,136)+16*ordinal.
-  Never add a generic "any upgrade" slot back. The tier slot is its own thing (`MachineMenu.TierSlot`
-  at (8,34), pad `PadFace.SLOT_TIER`), hinted from (240,136).
+  Never add a generic "any upgrade" slot back. The tier slot is its own thing (`MachineMenu.TierSlot`,
+  the first row of the upgrade panel, pad `PadFace.SLOT_TIER`), hinted from (240,136).
+- **A machine's upgrade and tier slots are in the upgrade panel, never in the window body**
+  (`MachineLayout.upgradePanel`, `MachineMenu.upgradeRows`; Symo, 2026-12-16: "upgrades will have
+  to move into a mekanism inspired menu tho", and on the sheet, 2026-12-17: "i like 3A / 6A but
+  i want the upgrade button to be where the export/import button is in the pad UI"): a tab at
+  the top of the right bay (`UPGRADE_TAB`, the pad window's Export spot) shows and hides a
+  panel off the window's LEFT edge, a row a slot, each row saying what is fitted, what it buys
+  and what it costs in lines the MENU builds (`upgradeLines`, `tierLines`). The panel is no
+  wider than `MachineLayout.ROOM_BESIDE` leaves on a 1440p screen at auto GUI scale. What a
+  slot TAKES never asks whether the panel is out (the server's copy is always out), and a
+  shift-clicked upgrade or tier goes into its own slot and nowhere else: the crusher's input
+  takes anything and took it. `design/upgrade-panel.md` — gates
+  `MachineFrameworkTests.everyRowOfTheUpgradePanelFits` (every type at every count and every
+  tier, each line as written in every shipped language inside its box, rows inside the panel,
+  the tab clear of the side panel and the bay),
+  `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot` and the panel's part of
+  `noWindowDrawsTwoThingsInTheSamePlace`; the screen's half is a HAZARD above.
 - Generator implementation notes (`knowledge/generators-and-machines.md`): Spawner Siphon reads
   generic `BaseSpawner` stats, never hardcoded vanilla values; Photovore eats light-source blocks
   from the `actualgenerators:photovore_food` tag family (rich / precious multipliers), never

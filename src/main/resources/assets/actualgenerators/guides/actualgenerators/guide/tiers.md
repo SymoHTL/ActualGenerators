@@ -15,7 +15,8 @@ item_ids:
 
 A tier upgrades the block itself. Iron, gold, diamond, netherite, and ultimate past them, made
 with a Nether Star: one tier item goes into the
-machine's tier slot (left of the input slot) or a pad's tier slot, and the block is a better block.
+machine's tier slot (the first row behind its window's Upgrades tab) or a pad's tier slot, and the
+block is a better block.
 
 Crouch and use a tier upgrade on a machine or a pad to fit it. A higher tier swaps in and hands the
 fitted one back to you; a lower or equal one is refused. One tier per block.

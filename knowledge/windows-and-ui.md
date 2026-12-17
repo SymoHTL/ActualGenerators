@@ -99,6 +99,33 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   test builds five hatch windows (`HatchMenu`: plain and netherite item input, gold item
   output, fluid input, energy output) so the panel is in the check, and the JEI handler
   reserves the panel while it is open (`MachineScreen.isSidePanelOpen`).
+- **Upgrades and the tier are in a panel beside the window** (2026-12-17, his pick in
+  `design/upgrade-panel.md`): the tab `MachineLayout.UPGRADE_TAB` at the top of the right bay,
+  the panel `upgradePanel(rows)` off the LEFT edge, a row a slot with three lines the menu
+  builds (`MachineMenu.upgradeRows`, `upgradeLines`, `tierLines`). What makes it work:
+  - The slots sit at a negative x. NeoForge's `AbstractContainerScreen.mouseClicked` does not
+    call a click on a hovered slot "outside", so they click as any slot does; a click on the
+    panel's BACKGROUND with a stack on the cursor would be a throw, hence
+    `MachineScreen.hasClickedOutside`.
+  - Open and shut is the client's own (`MachineMenu.setUpgradesOpen`, nothing sent; the
+    server's copy is always open). A slot's `isActive` asks it, `mayPlace` never does:
+    vanilla's `moveItemStackTo` asks `mayPlace` only, so a shift-click fits an upgrade with the
+    panel shut and the client's guess matches the server.
+  - A shift-clicked upgrade or tier goes into its OWN slot and nowhere else
+    (`MachineMenu.quickMoveStack`). The crusher's input takes anything, the machine slots come
+    first in the slot list, and the upgrade went in there; with the slots in view nobody had
+    shift-clicked one into a crusher and looked. Found by the panel's own test on its first run.
+  - The side panel moves under the tab in a window that has one (`MachineMenu.sidePanel()`);
+    a controller has no side panel and a hatch no upgrades, so the Build tab, the side panel
+    and the upgrade tab never all meet.
+  - The rows are NOT in `textLines()`: `assertLinesFit` writes every number at 8,888,888 and
+    no row would fit. They are counts and factors with a ceiling, so
+    `everyRowOfTheUpgradePanelFits` walks the ceiling instead and measures each line as
+    written (`TextWidth.asWritten`).
+  - 116 pixels wide: a 1440p or 4K screen at auto GUI scale is 426 wide and leaves 125 beside
+    a 176 window (`MachineLayout.ROOM_BESIDE`, `Box.fitsOnScreen`); 1080p leaves 152.
+  - A readout line the screen cut with an ellipsis promised its full text on hover and never
+    drew it (`shortened` was filled and not read); it does now, in every machine window.
 - **UI is not a place to be lazy.** Cycling buttons (`next()` per click) are the cheapest control
   to write and the worst to use:
   - `Chrome.TEXT`/`MUTED` carry no alpha: fine for `drawString`, invisible with `fill`. OR in

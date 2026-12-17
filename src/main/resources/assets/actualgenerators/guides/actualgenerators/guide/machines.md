@@ -56,8 +56,12 @@ that ate your upgrades would be a bug.
 ## Reading the window
 
 - The **energy meter** on the right is the buffer, with capacity and FE/t on hover.
-- The **ramp bar** beside the upgrade row is the overclock ramp on a processing machine, and the
+- The **ramp bar** in the bottom row is the overclock ramp on a processing machine, and the
   warm-up on a passive generator. Same bar, different label.
+- The **Upgrades tab** at the top of the window's right edge opens a panel beside the window:
+  a row for the tier and one for every [upgrade](upgrades.md) the machine takes, each with its
+  slot, how many are fitted, what that buys (green) and what it costs (red). Click the tab
+  again to put the panel away. A shift-click fits an upgrade or a tier with the panel shut.
 - The **progress arrow**, where there is one, says what fraction of the current operation is done,
   and "Nothing in progress" when idle.
 - Every empty upgrade slot draws a faded picture of what it takes. Nothing is a bare square.

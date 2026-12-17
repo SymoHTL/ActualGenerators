@@ -193,4 +193,10 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
                 : load));
         return lines;
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

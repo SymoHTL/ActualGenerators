@@ -137,4 +137,10 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
                         ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
                         : Component.translatable("gui.actualgenerators.rate.idle"));
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

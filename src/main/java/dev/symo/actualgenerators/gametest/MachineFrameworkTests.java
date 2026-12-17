@@ -1029,16 +1029,30 @@ public final class MachineFrameworkTests {
             width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
         }
         if (menu.hasSideConfig()) {
-            chrome.add(MachineLayout.SIDE_PANEL);
-            width = Math.max(width, MachineLayout.SIDE_PANEL.x() + MachineLayout.SIDE_PANEL.width());
+            chrome.add(menu.sidePanel());
+            width = Math.max(width, menu.sidePanel().x() + menu.sidePanel().width());
+        }
+        MachineLayout.Box beside = null;
+        if (menu.hasUpgradeTab()) {
+            // The tab is the first thing in the bay, and the server's copy of a window has the
+            // panel out: its title, every row's slot and every row's lines are in the check.
+            chrome.add(MachineLayout.UPGRADE_TAB);
+            width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
+            beside = menu.upgradePanel();
+            chrome.add(MachineLayout.upgradeTitle());
+            for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
+                for (MachineMenu.TextLine line : row.lines()) {
+                    chrome.add(line.box());
+                }
+            }
         }
         // A text line drawn in a box the menu also lists is one thing, not two (the Annihilation
         // Furnace's heat line): the same box twice is dropped, a different one in the same place is not.
         // A slot the window does not show is neither drawn nor clicked: the Electric Blast
-        // Furnace's upgrade row is the preview's while nothing stands.
+        // Furnace's upgrade rows are no part of its window while nothing stands.
         assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
                 menu.slots.stream().filter(Slot::isActive).toList(),
-                width, MachineLayout.HEIGHT);
+                width, MachineLayout.HEIGHT, beside);
         assertLinesFit(helper, name, menu);
     }
 
@@ -1050,13 +1064,34 @@ public final class MachineFrameworkTests {
     private static void assertNothingOverlaps(GameTestHelper helper, String machine,
                                               List<MachineLayout.Box> chrome, List<Slot> slots,
                                               int windowWidth, int windowHeight) {
+        assertNothingOverlaps(helper, machine, chrome, slots, windowWidth, windowHeight, null);
+    }
+
+    /**
+     * {@code beside} is the one panel a window may draw off its LEFT edge (the upgrade panel):
+     * whatever stands left of the window lies wholly inside it, and it is no farther out than
+     * the narrowest screen has room for.
+     */
+    private static void assertNothingOverlaps(GameTestHelper helper, String machine,
+                                              List<MachineLayout.Box> chrome, List<Slot> slots,
+                                              int windowWidth, int windowHeight, MachineLayout.Box beside) {
         List<MachineLayout.Box> boxes = new ArrayList<>(chrome);
         for (int index = 0; index < slots.size(); index++) {
             Slot slot = slots.get(index);
             boxes.add(MachineLayout.slotFrame("slot " + index, slot.x, slot.y));
         }
 
+        if (beside != null) {
+            helper.assertTrue(beside.fitsOnScreen(windowHeight),
+                    machine + ": the " + beside.name() + " hangs off the screen at " + beside.x() + "," + beside.y()
+                            + ", " + beside.width() + " by " + beside.height());
+        }
         for (MachineLayout.Box box : boxes) {
+            if (beside != null && box.x() < 0) {
+                helper.assertTrue(beside.holds(box),
+                        machine + ": " + box.name() + " is not inside the " + beside.name() + " at " + box.x() + "," + box.y());
+                continue;
+            }
             helper.assertTrue(box.fitsInWindow(windowWidth, windowHeight),
                     machine + ": " + box.name() + " hangs off the window at " + box.x() + "," + box.y());
         }
@@ -1066,6 +1101,272 @@ public final class MachineFrameworkTests {
                         machine + ": " + boxes.get(a).name() + " overlaps " + boxes.get(b).name());
             }
         }
+    }
+
+    /**
+     * The upgrade panel of every window that has one, swept: every upgrade type the machine
+     * takes at every count from none to its most, and every tier, each line AS WRITTEN in
+     * every shipped language inside its box; every row's slot and lines inside the panel and
+     * clear of one another; the panel on the narrowest screen; the tab clear of the side panel
+     * and of whatever else the window keeps in its bay.
+     *
+     * <p>The rows are not among {@code textLines()}: that check writes every number as wide as
+     * a number gets, and these are counts and factors with a ceiling the config sets. So the
+     * ceiling is walked instead (a full slot of sixteen energy upgrades, twelve times a tier's
+     * speed), which is the day a row overflows.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void everyRowOfTheUpgradePanelFits(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<String> wrong = new ArrayList<>();
+        List<String> walked = new ArrayList<>();
+        int lines = 0;
+        Map<String, Map<String, String>> languages = MachineWindowText.languages();
+
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(MACHINE, state);
+            if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity machine)
+                    || !(machine instanceof MenuProvider provider)
+                    || !(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
+                continue;
+            }
+            List<Slot> panelSlots = menu.slots.stream()
+                    .filter(slot -> slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot)
+                    .toList();
+            String name = entry.getId().getPath();
+            boolean takes = machine.acceptsTier();
+            for (UpgradeType type : UpgradeType.all()) {
+                takes |= machine.acceptsUpgrade(type);
+            }
+            if (takes != !panelSlots.isEmpty()) {
+                wrong.add(name + " takes " + (takes ? "an upgrade or a tier" : "neither upgrade nor tier") + " and its window has "
+                        + panelSlots.size() + " slots for them");
+            }
+            if (panelSlots.isEmpty()) {
+                continue;
+            }
+            walked.add(name);
+
+            MachineLayout.Box panel = menu.upgradePanel();
+            if (!panel.fitsOnScreen(MachineLayout.HEIGHT)) {
+                wrong.add(name + ": the panel hangs off the screen at " + panel.x() + "," + panel.y() + ", "
+                        + panel.width() + " by " + panel.height());
+            }
+            if (panel.x() + panel.width() > 0) {
+                wrong.add(name + ": the panel reaches into the window, its right edge at " + (panel.x() + panel.width()));
+            }
+
+            // What the tab must stay clear of: the side panel under it and the rest of the bay.
+            List<MachineLayout.Box> bay = new ArrayList<>(menu.extraChrome());
+            if (menu.hasSideConfig()) {
+                bay.add(menu.sidePanel());
+            }
+            for (MachineLayout.Box other : bay) {
+                if (MachineLayout.UPGRADE_TAB.overlaps(other)) {
+                    wrong.add(name + ": the upgrade tab overlaps " + other.name());
+                }
+            }
+
+            // The panel's own furniture: the title, then a slot and its lines a row.
+            List<MachineLayout.Box> inside = new ArrayList<>();
+            MachineLayout.Box title = MachineLayout.upgradeTitle();
+            inside.add(title);
+            for (Map.Entry<String, Map<String, String>> language : languages.entrySet()) {
+                lines += measure(name, language, title,
+                        net.minecraft.network.chat.Component.translatable("gui.actualgenerators.upgrades.title"), wrong);
+            }
+            List<MachineMenu.UpgradeRow> rows = menu.upgradeRows();
+            if (rows.size() != panelSlots.size()) {
+                wrong.add(name + ": " + rows.size() + " rows for " + panelSlots.size() + " slots");
+            }
+            Set<Integer> rowsTaken = new HashSet<>();
+            for (int index = 0; index < rows.size(); index++) {
+                Slot slot = rows.get(index).slot();
+                int row = slot instanceof MachineMenu.UpgradeSlot upgrade ? upgrade.row() : 0;
+                if (!rowsTaken.add(row)) {
+                    wrong.add(name + ": two slots in row " + (row + 1));
+                }
+                if (row != index) {
+                    wrong.add(name + ": row " + (index + 1) + " of the list is drawn in row " + (row + 1));
+                }
+                inside.add(MachineLayout.slotFrame("row " + (row + 1) + " slot", slot.x, slot.y));
+                for (int line = 0; line < MachineLayout.UPGRADE_ROW_LINES; line++) {
+                    inside.add(MachineLayout.upgradeLine(row, line));
+                }
+
+                // Every reading the row can have, in every language.
+                List<List<net.minecraft.network.chat.Component>> readings = new ArrayList<>();
+                List<String> readingNames = new ArrayList<>();
+                if (slot instanceof MachineMenu.UpgradeSlot upgrade) {
+                    UpgradeType type = upgrade.upgradeType();
+                    int max = menu.maxUpgrades(type);
+                    if (max <= 0) {
+                        wrong.add(name + ": a slot for " + type + " upgrades and room for none");
+                    }
+                    for (int installed = 0; installed <= max; installed++) {
+                        readings.add(menu.upgradeLines(type, installed, max));
+                        readingNames.add(installed + " of " + max + " " + type);
+                    }
+                } else {
+                    for (MachineTier tier : MachineTier.values()) {
+                        readings.add(menu.tierLines(tier));
+                        readingNames.add("tier " + tier);
+                    }
+                }
+                for (int reading = 0; reading < readings.size(); reading++) {
+                    List<net.minecraft.network.chat.Component> said = readings.get(reading);
+                    String which = name + " " + readingNames.get(reading);
+                    if (said.isEmpty() || said.size() > MachineLayout.UPGRADE_ROW_LINES) {
+                        wrong.add(which + ": " + said.size() + " lines in a row of " + MachineLayout.UPGRADE_ROW_LINES);
+                    }
+                    for (int line = 0; line < said.size() && line < MachineLayout.UPGRADE_ROW_LINES; line++) {
+                        for (Map.Entry<String, Map<String, String>> language : languages.entrySet()) {
+                            lines += measure(which, language, MachineLayout.upgradeLine(row, line), said.get(line), wrong);
+                        }
+                    }
+                }
+            }
+            for (int a = 0; a < inside.size(); a++) {
+                if (!panel.holds(inside.get(a))) {
+                    wrong.add(name + ": " + inside.get(a).name() + " is not inside the panel");
+                }
+                for (int b = a + 1; b < inside.size(); b++) {
+                    if (inside.get(a).overlaps(inside.get(b))) {
+                        wrong.add(name + ": " + inside.get(a).name() + " overlaps " + inside.get(b).name());
+                    }
+                }
+            }
+        }
+        helper.setBlock(MACHINE, Blocks.AIR);
+
+        ActualGenerators.LOGGER.info("[panel] {} lines measured in the upgrade panels of {} windows: {}", lines,
+                walked.size(), String.join(", ", walked));
+        if (walked.size() < 12) {
+            helper.fail("the walk found the upgrade panel in " + walked.size() + " windows: " + walked);
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong in the upgrade panels: " + String.join("; ", wrong.subList(0, Math.min(8, wrong.size()))));
+        }
+        helper.succeed();
+    }
+
+    /** One line of the upgrade panel as it is written against its box; 1 for the count of lines measured. */
+    private static int measure(String what, Map.Entry<String, Map<String, String>> language, MachineLayout.Box box,
+                               net.minecraft.network.chat.Component line, List<String> wrong) {
+        String text = TextWidth.asWritten(line, language.getValue());
+        int width = TextWidth.width(text);
+        if (text.isEmpty() || text.contains("gui.actualgenerators.")) {
+            wrong.add(what + " " + language.getKey() + ": a line with no text of its own, \"" + text + "\"");
+        } else if (width > box.width()) {
+            wrong.add(what + " " + language.getKey() + ": \"" + text + "\" is " + width + " pixels wide and its "
+                    + box.name() + " is " + box.width());
+        }
+        return 1;
+    }
+
+    /**
+     * The panel is the client's to open and shut and the server never hears of it, so nothing
+     * a slot TAKES may depend on it. Every machine with an upgrade or a tier slot, the panel
+     * out and shut: shut, those slots are no part of the window (not drawn, not clicked); either
+     * way a shift-click puts an upgrade of every type the machine takes, and a tier, into ITS
+     * slot up to the slot's limit, leaves the rest with the player and puts none anywhere else.
+     * The crusher's input takes anything, and a shift-clicked upgrade went in there.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        List<String> walked = new ArrayList<>();
+        int clicks = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            for (boolean open : new boolean[]{true, false}) {
+                Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                helper.setBlock(MACHINE, Blocks.AIR);
+                helper.setBlock(MACHINE, state);
+                if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity machine)
+                        || !(machine instanceof MenuProvider provider)
+                        || !(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)
+                        || !menu.hasUpgradeTab()) {
+                    // A controller takes upgrades only standing: ElectricBlastFurnaceTests clicks those.
+                    break;
+                }
+                String name = entry.getId().getPath() + (open ? ", panel out" : ", panel shut");
+                menu.setUpgradesOpen(open);
+                List<Slot> panelSlots = menu.slots.stream()
+                        .filter(slot -> slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot)
+                        .toList();
+                long shown = panelSlots.stream().filter(Slot::isActive).count();
+                if (shown != (open ? panelSlots.size() : 0)) {
+                    wrong.add(name + ": " + shown + " of its " + panelSlots.size() + " upgrade and tier slots are part of the window");
+                }
+                if (open) {
+                    walked.add(entry.getId().getPath());
+                }
+
+                for (Slot panelSlot : panelSlots) {
+                    net.minecraft.world.item.Item item;
+                    int room;
+                    if (panelSlot instanceof MachineMenu.UpgradeSlot upgrade) {
+                        item = ModItems.upgradeItem(upgrade.upgradeType()).get();
+                        room = menu.maxUpgrades(upgrade.upgradeType());
+                    } else {
+                        item = ModItems.IRON_TIER_UPGRADE.get();
+                        room = 1;
+                    }
+                    int offered = room + 3;
+                    player.getInventory().clearContent();
+                    player.getInventory().setItem(9, new ItemStack(item, offered));
+                    int from = -1;
+                    for (int index = 0; index < menu.slots.size(); index++) {
+                        if (menu.slots.get(index).container == player.getInventory() && menu.slots.get(index).getItem().is(item)) {
+                            from = index;
+                        }
+                    }
+                    if (from < 0) {
+                        wrong.add(name + ": the window has no slot for the player's own " + item);
+                        continue;
+                    }
+                    // The way the game shift-clicks: again while the slot still holds the item and something moved.
+                    for (int press = 0; press < 8; press++) {
+                        clicks++;
+                        if (menu.quickMoveStack(player, from).isEmpty() || !menu.slots.get(from).getItem().is(item)) {
+                            break;
+                        }
+                    }
+                    int fitted = panelSlot.getItem().is(item) ? panelSlot.getItem().getCount() : 0;
+                    int kept = player.getInventory().countItem(item);
+                    if (fitted != room || kept != offered - room) {
+                        wrong.add(name + ": " + offered + " " + item + " shift-clicked, " + fitted + " of " + room
+                                + " in their slot and " + kept + " left with the player");
+                    }
+                    for (int index = 0; index < menu.slots.size(); index++) {
+                        Slot other = menu.slots.get(index);
+                        if (other != panelSlot && other.container != player.getInventory() && other.getItem().is(item)) {
+                            wrong.add(name + ": a shift-clicked " + item + " went into slot " + index + ", not its own");
+                        }
+                    }
+                    panelSlot.set(ItemStack.EMPTY);
+                }
+            }
+        }
+        helper.setBlock(MACHINE, Blocks.AIR);
+
+        ActualGenerators.LOGGER.info("[panel] {} shift-clicks of upgrades and tiers in {} windows: {}", clicks, walked.size(),
+                String.join(", ", walked));
+        if (walked.size() < 9) {
+            helper.fail("the walk shift-clicked upgrades in " + walked.size() + " windows: " + walked);
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong: " + String.join("; ", wrong.subList(0, Math.min(8, wrong.size()))));
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY)
@@ -2276,8 +2577,15 @@ public final class MachineFrameworkTests {
 
     /** The same, and none of {@code not}. */
     private static ItemStack somethingFor(Slot slot, Set<net.minecraft.world.item.Item> not) {
+        // An upgrade or a tier is for its own slot: a shift-click takes it there and nowhere
+        // else, so it says nothing about a slot that takes anything (the crusher's input).
+        boolean itsOwn = slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot;
         for (var entry : ModItems.ITEMS.getEntries()) {
             ItemStack one = new ItemStack(entry.get());
+            if (!itsOwn && (one.getItem() instanceof dev.symo.actualgenerators.item.UpgradeItem
+                    || one.getItem() instanceof dev.symo.actualgenerators.item.TierUpgradeItem)) {
+                continue;
+            }
             if (one.getMaxStackSize() > 1 && !not.contains(one.getItem()) && slot.mayPlace(one)) {
                 return one;
             }

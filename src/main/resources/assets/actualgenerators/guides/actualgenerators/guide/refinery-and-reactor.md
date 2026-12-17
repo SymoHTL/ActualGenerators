@@ -122,5 +122,5 @@ hatches when it ends; room for them is kept first. Without FE the lot waits and 
 If you break the controller in the middle of a lot, the items drop and the fluids go back into
 their hatches.
 
-Both take the four **upgrades** in the window's bottom row once they stand, as the
+Both take the four **upgrades** behind the window's Upgrades tab once they stand, as the
 [Electric Blast Furnace](electric-blast-furnace.md) does.

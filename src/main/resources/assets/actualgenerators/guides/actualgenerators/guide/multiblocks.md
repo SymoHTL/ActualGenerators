@@ -72,7 +72,9 @@ has its own limits, and the controller's window shows the shape before you place
 
 <BlockImage id="actualgenerators:machine_casing" scale="4" />
 
-**The size is the grade.** There are no upgrade slots and no tier on a controller. Every block
+**The size is the grade.** A controller takes no tier, and no upgrades either, except the
+Electric Blast Furnace, the Refinery and the Chemical Reactor, which take the four
+[upgrades](upgrades.md) once they stand. Every block
 inside the furnace's shell is one more item per operation, so a 5×7×5 with forty-five blocks
 inside does forty-five times the work of a 3×7×3 in the same time, and makes forty-five times
 the FE/t; the tap's rating grows with the square of its plate. The buffer and the

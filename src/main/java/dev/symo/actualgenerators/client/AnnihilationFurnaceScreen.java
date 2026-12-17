@@ -31,11 +31,6 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
     }
 
     @Override
-    protected boolean isGenerator() {
-        return true;
-    }
-
-    @Override
     protected void renderMachineExtras(GuiGraphics graphics) {
     }
 

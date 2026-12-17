@@ -71,8 +71,9 @@ he said and what was built); the rules stand in CLAUDE.md beside their gates.
 ## The window (`menu/ElectricBlastFurnaceMenu`, `client/ElectricBlastFurnaceScreen`)
 
 Three lines (heat, the box, the lot), the progress arrow, the energy bar; standing, the
-upgrade row and the ramp (`hasRamp() = formed()`), and the Resize tab; not standing, the
-preview row. `extraChrome()` formed is the Build tab alone: the row belongs to the slots then.
+upgrade tab with its panel of four rows (`hasUpgradeTab()`, `design/upgrade-panel.md`), the ramp
+(`hasRamp() = formed()`) and the Resize tab; not standing, the preview row. `extraChrome()`
+formed is the Build tab alone.
 
 ## Gates
 

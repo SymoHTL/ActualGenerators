@@ -40,6 +40,21 @@ public final class MachineLayout {
         public boolean fitsInWindow(int windowWidth, int windowHeight) {
             return x >= 0 && y >= 0 && x + width <= windowWidth && y + height <= windowHeight;
         }
+
+        /**
+         * For what a window draws beside itself as well: inside the window's height, and no
+         * farther out on either side than {@link #ROOM_BESIDE}, the room the narrowest screen
+         * leaves there.
+         */
+        public boolean fitsOnScreen(int windowHeight) {
+            return x >= -ROOM_BESIDE && x + width <= WIDTH + ROOM_BESIDE && y >= 0 && y + height <= windowHeight;
+        }
+
+        /** Whether {@code other} lies wholly inside this box. */
+        public boolean holds(Box other) {
+            return other.x >= x && other.y >= y && other.x + other.width <= x + width
+                    && other.y + other.height <= y + height;
+        }
     }
 
     /** The coloured part of each gauge; each is drawn inside a frame one pixel wider all round. */
@@ -68,6 +83,64 @@ public final class MachineLayout {
     public static final Box SIDE_PANEL = new Box("side panel", WIDTH + 4, 8, 62, 96);
     /** The Build or Resize tab: under the side panel, which a hatch's window opens with. */
     public static final Box BUILD_TAB = new Box("build tab", WIDTH, SIDE_PANEL.y() + SIDE_PANEL.height() + 4, BAY_WIDTH, 24);
+    /**
+     * The upgrade tab, first in the bay: where the pad's window keeps Export (Symo, 2026-12-17:
+     * "i want the upgrade button to be where the export/import button is in the pad UI").
+     */
+    public static final Box UPGRADE_TAB = new Box("upgrade tab", WIDTH, 6, BAY_WIDTH, 22);
+    /**
+     * The side panel in a window that has the upgrade tab: under the tab, which the panel at its
+     * usual height would cover. Only one-block machines have both; a hatch has no upgrades and a
+     * controller no side panel, so the Build tab never meets it.
+     */
+    public static final Box SIDE_PANEL_UNDER_TAB = new Box("side panel", SIDE_PANEL.x(),
+            UPGRADE_TAB.y() + UPGRADE_TAB.height() + 4, SIDE_PANEL.width(), SIDE_PANEL.height());
+    /**
+     * How many pixels of screen stand beside a machine window at the smallest it is ever shown:
+     * auto GUI scale on a 2560x1440 or a 3840x2160 screen is a screen of 426, and (426 - 176) / 2
+     * is this. Whatever a window draws beside itself, a panel or a bay, ends inside it.
+     */
+    public static final int ROOM_BESIDE = 125;
+
+    private static final int UPGRADE_PANEL_WIDTH = 116;
+    private static final int UPGRADE_PANEL_GAP = 4;
+    private static final int UPGRADE_HEADER = 16;
+    /** A row of the upgrade panel: a slot, and three lines of text beside it. */
+    public static final int UPGRADE_ROW = 30;
+    public static final int UPGRADE_ROW_LINES = 3;
+
+    /**
+     * The upgrade panel, off the window's LEFT edge: a row a slot, the tier's first. On the right
+     * it would lie on a controller's Build tab and could not stand open beside the side panel.
+     */
+    public static Box upgradePanel(int rows) {
+        return new Box("upgrade panel", -UPGRADE_PANEL_GAP - UPGRADE_PANEL_WIDTH, SIDE_PANEL.y(),
+                UPGRADE_PANEL_WIDTH, UPGRADE_HEADER + rows * UPGRADE_ROW + 4);
+    }
+
+    /** The panel's one heading. */
+    public static Box upgradeTitle() {
+        Box panel = upgradePanel(0);
+        return new Box("upgrade panel title", panel.x() + 6, panel.y() + 5, panel.width() - 12, LINE_HEIGHT);
+    }
+
+    /** Where the slot of a row stands (the slot itself, its frame is a pixel wider all round). */
+    public static int upgradeSlotX() {
+        return upgradePanel(0).x() + 6;
+    }
+
+    public static int upgradeSlotY(int row) {
+        return upgradePanel(0).y() + UPGRADE_HEADER + row * UPGRADE_ROW + 7;
+    }
+
+    /** One of the three lines beside a row's slot. */
+    public static Box upgradeLine(int row, int line) {
+        Box panel = upgradePanel(0);
+        return new Box("upgrade row " + (row + 1) + " line " + (line + 1), panel.x() + 25,
+                panel.y() + UPGRADE_HEADER + row * UPGRADE_ROW + 2 + line * LINE_HEIGHT,
+                panel.width() - 25 - 3, LINE_HEIGHT);
+    }
+
     /**
      * Why the machine is not working ({@code machine/Halt}): one line in the row of the
      * "Inventory" label, right of it, the same place in every machine's window. Empty while it

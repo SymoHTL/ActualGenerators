@@ -30,11 +30,6 @@ public abstract class GeneratorScreen<M extends MachineMenu<?>> extends MachineS
         super(menu, playerInventory, title);
     }
 
-    @Override
-    protected boolean isGenerator() {
-        return true;
-    }
-
     /** The menu decides, so the layout test and the screen cannot disagree about it. */
     protected boolean hasGauge() {
         return menu.hasGauge();
