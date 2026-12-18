@@ -422,6 +422,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
    for: "6 yes but we need to review everything before that"; what was reviewed and the day's
    steps are in `design/release-0.1.md`, "The freeze day").
+   - Done 2026-12-18: that a machine pays its energy tier is a reading of its balance row
+     (`EnergyBalanceTests.tier`, CLAUDE.md "Every machine has a balance row"); it was a
+     HAZARD and the row the acceptance judge failed. Test code only, nothing to click.
    - The polish check of 2026-12-18 (his "check for any release polish we should do"). Done:
      the jar holds the mod and its licence and nothing of the dev tree (it carried the
      gametests, the data providers, datagen's cache and six test structures; gate

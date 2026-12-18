@@ -148,6 +148,9 @@ block and back, nothing of ours smelts wolframite or bauxite),
 window's text in every shipped language at worst-case numbers), `everyMenuButtonHasItsOwnId`,
 `noWindowDrawsTwoThingsInTheSamePlace` and `everyMachineHasABalanceRow` (all in
 `MachineFrameworkTests`, the last over the `[balance]` rows `EnergyBalanceTests` logs),
+the `tier` reading of every `EnergyBalanceTests` row that spends (bare, what the machine paid a
+tick it worked for one item of its lot is its energy tier's figure; a block that spends and
+has no line in `ENERGY_TIER` is red),
 `BillTests.everyMachinesBillComesDownToWhatTheGroundGives` (every machine at its largest and
 fitted, walked through the recipes of ours and vanilla down to what is gathered: a thing of ours
 left over that the overworld does not lay is red; its `[bill]` rows are the cost table),
@@ -338,9 +341,10 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 
 - *Balance numbers live in server config, never hardcoded*: none; a scan of `generator/`,
   `processing/` and `machine/` for numeric literals fed into FE arithmetic would be the shape.
-- *A machine that makes things draws on an energy tier* (`machine/EnergyTier`, 2026-12-15):
-  none; a walker over every processing machine reading its bare draw an operation against
-  `EnergyTier.perTick` of its `energyTier` key would be the gate.
+- *A machine that makes things draws on an energy tier*: half a gate since 2026-12-18. The
+  `tier` reading asks every row of `EnergyBalanceTests` read with `Expect.SPENDS`; a machine
+  whose row is written by hand and not through `measure` is not asked. A walk over the
+  registry that knows which machines pay for their work would be the rest.
 - *Multiplayer-safe, no client-only state in game logic*: half a gate, since the gametest
   server loads no client classes and logic that touches one crashes it; a client-side FIELD read
   on the server is not caught.
@@ -666,10 +670,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   that makes things draws on one of the five energy tiers** (20 / 100 / 500 / 5k / 50k FE a
   tick of one operation, bare, a multiblock per item of its lot; Symo, 2026-12-15, his
   "Smaller ladder" of `design/cost-ladder.md`), read
-  through `machine/EnergyTier` from its own `energyTier` key, never a FE figure of its own.
-  HAZARD: no gate; a walker over every processing machine of the registry reading its bare
-  draw a operation against `EnergyTier.perTick` of its key would be one
-  (`design/energy-tiers.md`). **And every machine COSTS its cost tier**, five times the tier
+  through `machine/EnergyTier` from its own `energyTier` key, never a FE figure of its own
+  — gate: the `tier` reading of every row of `EnergyBalanceTests` read with `Expect.SPENDS`
+  (bare, what the machine paid a tick it worked, for one item of its lot, against
+  `EnergyTier.perTick` of the key its line in `EnergyBalanceTests.ENERGY_TIER` names, within
+  one per cent; the Electric Blast Furnace times its coils' heat over copper's; a block that
+  spends and has no line is red; the Crystal Charger's line says why what it draws is no
+  price). A new machine that spends gets its line there; what the reading does not see is a
+  HAZARD above (`design/energy-tiers.md`, `knowledge/energy-and-balance.md`). **And every
+  machine COSTS its cost tier**, five times the tier
   below (Symo, 2026-12-15, "idk maybe 5x?"): a tier's wall blocks are crafted out of the tier
   below's plus the tier's own product, and a one-block machine costs the tier whose gate opens
   it — gate `BillTests.everyCostTierCostsSeveralTimesTheOneBelow`; a new machine gets its line

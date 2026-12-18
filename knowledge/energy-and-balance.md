@@ -138,7 +138,20 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   EBF, Refinery, Reactor 3), read through `machine/EnergyTier`; the old per-machine FE keys stay
   defined and unread. The buffers follow it so each keeps its seconds of work (EBF 100k an
   interior block, Refinery 400k, Reactor 200k); the smallest bare EBF draws 1,500 FE/t, the
-  Refinery 2,500, the Reactor 500, and the largest fitted EBF on constantan 95.7M. The tap's rating grows with the SQUARE
+  Refinery 2,500, the Reactor 500, and the largest fitted EBF on constantan 95.7M.
+  **That a machine pays its tier is read, not trusted** (2026-12-18; a HAZARD for three days,
+  and the row the acceptance judge failed): every row of `EnergyBalanceTests` read with
+  `Expect.SPENDS` asks `tier(name, meter, machine)` in its bare reading: FE that left the
+  buffer a tick the machine worked, over `maxBatch()`, against `EnergyTier.perTick` of the key
+  its block's line in `ENERGY_TIER` names, within one per cent (the EBF's line multiplies by
+  `heat()` over copper's; the Crystal Charger's says why it has none: what it draws is the
+  charge it puts into the crystals). Each row logs a `[balance] <name> tier` line. Seen red
+  two ways in one run, each with its own message and no other failure: the crusher's
+  `baseEnergyPerTick` returning 25 ("resonance_crusher: bare it pays 25.0 FE a tick for one
+  item (25.0 for its lot of 1), and its energy tier 1 says 20.0 (20 FE a tick)"), and the
+  refinery's line taken out of the table ("refinery spends FE to work and has no line in
+  EnergyBalanceTests.ENERGY_TIER", on both refinery rows). Not seen by it: a machine whose
+  row is a `note()` by hand and never goes through `measure`. The tap's rating grows with the SQUARE
   of its plate (`energyPerTickAt15x15` 67,500 times (plates / 225) squared: 833 at 5x5, 3,201
   at 7x7, 8,748 at 9x9), so it is no longer a 7,500 FE/t generator on the first day; brine is
   still a millibucket per `energyPerBrineMillibucket` FE, so one Lithium Carbonate takes about

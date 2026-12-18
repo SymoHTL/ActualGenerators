@@ -27,6 +27,7 @@ import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -68,6 +69,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -80,9 +82,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 
 /**
  * What every machine is worth in FE per tick, measured in world and logged as one table.
@@ -1006,6 +1010,9 @@ public final class EnergyBalanceTests {
                 .thenExecute(() -> {
                     meter.bare = meter.perTick();
                     row(name, "bare", meter.bare, machine.get(), meter.dutyPercent(), note.apply(meter.bare));
+                    if (pull) {
+                        tier(name, meter, machine.get());
+                    }
                     unclipped(helper, name, "bare", meter);
                     start(machine, reset, true);
                 })
@@ -1435,6 +1442,11 @@ public final class EnergyBalanceTests {
             return ticks == 0 ? 0 : (double) net / ticks;
         }
 
+        /** FE that left the buffer a tick the machine worked: what its work costs while it has work. */
+        double paidATickWorked() {
+            return worked == 0 ? 0 : (double) -net / worked;
+        }
+
         /** Why this window is no rate at all, or null when every tick of it fitted the buffer. */
         @Nullable String clipped() {
             return cut == 0 ? null : String.format(Locale.ROOT,
@@ -1665,6 +1677,65 @@ public final class EnergyBalanceTests {
     /** A face with a full slot of energy upgrades behind it has no rate to print. */
     private static String rate(int perTick) {
         return perTick == Integer.MAX_VALUE ? "uncapped" : String.format(Locale.ROOT, "%,d", perTick);
+    }
+
+    /**
+     * What a machine that spends FE to work pays: its energy tier's figure, a tick, for one item
+     * of its lot, bare (Symo, 2026-12-15, {@code design/energy-tiers.md}). A line a block of
+     * ours, by its id: the {@code energyTier} key it reads and how many times the tier's figure
+     * one item costs on the rig as it stands, or no key and why what it draws is no price.
+     * Every row read with {@link Expect#SPENDS} asks here in its bare reading ({@link #tier});
+     * a block that spends and has no line is red.
+     */
+    private record Tiered(@Nullable ModConfigSpec.IntValue key, ToDoubleFunction<MachineBlockEntity> times, String note) {
+        static Tiered on(ModConfigSpec.IntValue key) {
+            return new Tiered(key, machine -> 1, "");
+        }
+
+        static Tiered none(String why) {
+            return new Tiered(null, machine -> 1, why);
+        }
+    }
+
+    private static final Map<String, Tiered> ENERGY_TIER = Map.of(
+            "resonance_crusher", Tiered.on(ServerConfig.CRUSHER_ENERGY_TIER),
+            "refinery", Tiered.on(ServerConfig.REFINERY_ENERGY_TIER),
+            "chemical_reactor", Tiered.on(ServerConfig.REACTOR_ENERGY_TIER),
+            // The tier is the furnace on copper coils; a hotter coil runs a lot shorter and draws
+            // more by the ratio of the heats, so an item costs the same on any coil.
+            "electric_blast_furnace", new Tiered(ServerConfig.EBF_ENERGY_TIER,
+                    machine -> ((ElectricBlastFurnaceBlockEntity) machine).heat()
+                            / (double) Math.max(1, ServerConfig.EBF_COPPER_COIL_HEAT.get()),
+                    " times its coils' heat over copper's"),
+            "crystal_charger", Tiered.none("what it draws is the charge it puts into the crystals, no price of an operation"));
+
+    /**
+     * The {@code tier} reading of a row that spends: what the bare machine paid a tick it
+     * worked, for one item of its lot, is its tier's figure, to the hundredth.
+     */
+    private static void tier(String name, Meter meter, MachineBlockEntity machine) {
+        String id = BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).getPath();
+        Tiered line = ENERGY_TIER.get(id);
+        if (line == null) {
+            throw new GameTestAssertException(name + ": " + id + " spends FE to work and has no line in "
+                    + "EnergyBalanceTests.ENERGY_TIER: name the energyTier key it reads, or say why what it draws is no price");
+        }
+        if (line.key() == null) {
+            note(name, "tier", "none: " + line.note());
+            return;
+        }
+        int tier = line.key().get();
+        double figure = EnergyTier.perTick(tier) * line.times().applyAsDouble(machine);
+        int lot = Math.max(1, machine.maxBatch());
+        double paid = meter.paidATickWorked() / lot;
+        if (Math.abs(paid - figure) > figure / 100) {
+            throw new GameTestAssertException(String.format(Locale.ROOT,
+                    "%s: bare it pays %,.1f FE a tick for one item (%,.1f for its lot of %d), and its energy tier %d "
+                            + "says %,.1f (%,d FE a tick%s)",
+                    name, paid, paid * lot, lot, tier, figure, EnergyTier.perTick(tier), line.note()));
+        }
+        note(name, "tier", String.format(Locale.ROOT, "%d: %,.0f FE a tick for one item bare (%,d FE a tick%s), a lot of %d",
+                tier, paid, EnergyTier.perTick(tier), line.note(), lot));
     }
 
     private static void note(String machine, String fit, String text) {
