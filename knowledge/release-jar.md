@@ -49,6 +49,19 @@ red. Seen red with one more exclude on the `jar` task
 machine/NotSaved.class is built and is not in the jar". It says nothing of a class the jar
 needs that the build never made, and it still loads nothing.
 
+## And it needs no other mod (2026-12-18)
+
+`-Pbare` runs a SERVER without JEI, Jade, GuideME and spark, and a server loads no screen: a
+class of `client/` that named a JEI class would pass it and fail in a player's game without
+JEI. The check reads every class of the jar outside `compat/`: one that names `mezz/jei/`,
+`snownee/jade/`, `appeng/`, `me/lucko/spark/` or `guideme/` (by path or with dots) is red, and
+so is one that names a class of `compat/` unless it is a door of `compatDoors` in
+`build.gradle` (`ActualGenerators` to `Ae2Compat`, `LogicPadScreen` to `GuideCompat`). On
+2026-12-18 the jar was clean: 404 classes, the two doors and nothing else. Seen red with two
+constants in `ActualGenerators` (`"mezz.jei.api.IModPlugin"` and
+`"dev.symo.actualgenerators.compat.jei.Pages"`), one line each. That a door asks `ModList`
+before it calls is read, not checked.
+
 ## Traps
 
 - **A structure the mod itself ships** (a worldgen piece) would be excluded with the

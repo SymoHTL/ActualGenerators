@@ -310,8 +310,9 @@ run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gametest` or `datagen`
 package in the jar and none named by a class that is, none of datagen's cache, the gametests'
-structure templates or the bench hall, the licence there, and every other class and resource
-the build made in it), `checkStacksAreSavedOneWay` (no stack read from a save
+structure templates or the bench hall, the licence there, every other class and resource
+the build made in it, and no class outside `compat/` naming another mod's class or a class of
+`compat/` past its two doors), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (in every file of `client/` but `Chrome`: no `drawString`,
 `drawCenteredString`, `drawWordWrap` or `drawScrollingString`, no `Chrome.text`, `centred` or
 `button`, no `Button.builder(Component`, and no container screen left with the game's own
@@ -1179,7 +1180,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   repo is public → Actions free/unlimited.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime`, never a hard dependency
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
-  a server without them, a CI step. AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
+  a server without them, a CI step; and for what a server never loads (screens, renderers),
+  `checkJarShipsOnlyTheMod` in `./gradlew build`: a class outside `compat/` names no class of
+  JEI, Jade, GuideME, AE2 or spark, and names a class of `compat/` only as one of the doors
+  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, the pad screen to
+  `GuideCompat`), each of which asks `ModList` first. That a door asks first is HAZARD (no
+  gate; a new door is read). AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
   from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
   (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
   opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate

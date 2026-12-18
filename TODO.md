@@ -433,7 +433,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      the jar holds the mod and its licence and nothing of the dev tree (it carried the
      gametests, the data providers, datagen's cache and six test structures; gate
      `checkJarShipsOnlyTheMod`, `knowledge/release-jar.md`; since later that day the same
-     check also asks the jar for every class and resource the build made, 1,811 files).
+     check also asks the jar for every class and resource the build made, 1,811 files, and
+     that none of the 385 classes outside `compat/` names a class of JEI, Jade, GuideME, AE2 or
+     spark, or a class of `compat/` past the two doors that ask `ModList` first: the half of
+     "never a hard dependency" a server run cannot see).
      Read and clean: every lang key
      main code names is in `en_us.json`, every config key has its comment, his client log of
      2026-12-17 names nothing of ours but the showroom line already fixed. NOT RUN: the jar
