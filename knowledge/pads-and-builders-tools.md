@@ -1,6 +1,6 @@
 ---
 name: pads-and-builders-tools
-description: "2026-12-16: pads laid by Building Gadgets 2 and Construction Sticks. A plate set into the world as a bare state held no pad, and the stick aimed at a pad's edge stood the next pad on the pad. What each tool calls (read from its classes), the rules a pad now keeps however it arrives, who owns a pad nobody placed, what a pad moved with its data does, how to drive both tools on a test server, what ran (both real tools, on the -Pcompat server) and what was never run"
+description: "2026-12-16: pads laid by Building Gadgets 2 and Construction Sticks. A plate set into the world as a bare state held no pad, and the stick aimed at a pad's edge stood the next pad on the pad. What each tool calls (read from its classes), the rules a pad now keeps however it arrives, who owns a pad nobody placed, what a pad moved with its data does, how to drive both tools on a test server, what ran (both real tools, on the -Pcompat server) and what was never run. 2026-12-18: the Cut and Paste Gadget itself: a row of machines cut out lost every pad five ticks before the gadget reached it; a pad now waits on the gadget's stand-in block (tag pad_host_stand_ins); how the gadget cuts and pastes, read from its classes, and which reading was wrong"
 metadata:
   type: project
 ---
@@ -128,6 +128,67 @@ Six class tests, written first and all red (`PadPlacementTests`, each with its o
 - The two jars the run resolves are the pack's by sha1 (`gradle.properties`,
   `compat_curse_mods`).
 
+## The Cut and Paste Gadget (2026-12-18)
+
+What Building Gadgets 2 does, read from its classes (2.x at the pack's version) and then seen
+on the `-Pcompat` server unless a line says READ:
+
+- **Cut.** The box between the two corners, top layer first, each layer in the game's own
+  order (x fastest, then z). One position a tick under sixty positions, five a tick from
+  there, up to fifty for the largest cuts. One position: the block entity's whole save is
+  kept, the block entity is removed (so the block's `onRemove` finds nothing to drop), the
+  block becomes air without a neighbour update, and then a RENDER BLOCK
+  (`buildinggadgets2:render_block`) stands there for twenty ticks, shrinking, before it
+  becomes air. A block in `c:relocation_not_supported` is left where it is.
+- **Paste.** Use on a block lays the box above it, in the cut's order. One position: if the
+  state cannot survive there yet it goes to the back of the queue ONCE (`retryList`), so a
+  pad whose machine is not laid yet is laid after it. A render block with the target state
+  and the saved data stands for twenty ticks, then `setRealBlock`: `canSurvive` again (a
+  state that fails here is dropped as its loot and its saved data is thrown away), then the
+  block is set and `loadCustomOnly` puts the data into its fresh block entity.
+- **What that did to pads.** Cutting hosts before pads (pads on the south face of a row, or
+  under their machines): every pad was told its block had become another block, looked again
+  `SETTLE_TICKS` (5) later, found a render block that offers nothing and came off, a tick
+  before the gadget reached the first of them. Nothing was lost and the row arrived bare:
+  `[compat] gadget wall (row of six, pads south): 6 pads; 6 came off during the cut; after
+  the paste 0 stand with 0 upgrades in them, 6 pads and 6 upgrades lie about or are carried`.
+  A pad that comes off is a plain pad item: what it held lies beside it, its settings are
+  gone.
+- **The fix.** A stand-in is not the new block yet. `PadFace.lostItsHost` answers "no" while
+  the block behind the face is in `actualgenerators:pad_host_stand_ins` (datagen, one optional
+  entry, the gadget's render block; a pack adds its own). The pad is told again when the
+  stand-in becomes air (it comes off, as before) or a block (the old rule: it stays if the
+  block offers something or the pad never served anything). After, the same
+  row: `0 came off during the cut; after the paste 6 stand with 6 upgrades in them, 0 pads
+  and 0 upgrades lie about or are carried`.
+  The gate is the row rig (`-Pcompat` only); no test of the plain run can reach the line,
+  the tag being empty without the gadget.
+- **What is still as it was.** READ, not seen: a pad the gadget reaches more than twenty ticks
+  after its machine sees the stand-in become air and comes off as an item with what it held:
+  a single row of 21 to 29 machines with their pads behind them in the gadget's order (one
+  position a tick), or a row of more than a hundred at five a tick. The Exchanging Gadget
+  stands the same render block where it swaps a block, so a pad on a chest exchanged for a
+  barrel should now stay (READ; no rig).
+- **A reading that was wrong.** Pads on TOP of a floor of machines are laid before their
+  machines, and the read said every pad laid more than twenty ticks early is dropped bare
+  and its filter and upgrades destroyed. The rig did not show it, before the fix or after: `floor of 24,
+  pads on top: 24 pads; 0 came off during the cut; after the paste 24 stand with 24 upgrades
+  in them, 0 pads and 0 upgrades lie about or are carried`.
+  The retry above is why; it was not read until the rig stayed green. The rig stays as the
+  gate that nothing a pad holds is lost in a paste.
+- **Driving it on a test server.** The gadget's mode and corners are data components
+  (`buildinggadgets2:gadget_mode` `buildinggadgets2:cut` / `paste`, `copy_start_pos`,
+  `copy_end_pos`); a use sets the start, a crouched use the end, and the cut itself is the
+  packet's `GadgetCutPaste.cutAndStore(player, gadget)`, called by reflection. A paste is a
+  use looking DOWN at the block under the new place; a test without sky has a barrier
+  ceiling one above the room, so the eyes go inside the room, and the floor of a template is
+  its layer 1. After a paste the gadget is back in cut mode. The one-barrel rig drives the
+  gestures; the wall rigs set the corners as components.
+- **Two lines put a pasted pad on its network**, and either alone does: `loadedWhereItStands`
+  (the data loaded into the standing block entity) and `onLoad`'s refresh, which NeoForge
+  runs on the block-entity pass AFTER the paste. The one-barrel rig stays green with either
+  taken out; it takes both out at once to make it red.
+
 ## What ran, and what did not
 
 2026-12-16, `-Pcompat`: "All 549 required tests passed", among them `BuildersToolTests`. An iron
@@ -147,6 +208,19 @@ no placer written at all (the stick's row test, "3 wrong: ... has the placer nul
 player", and the hand's; the course test stays green there, rightly: the card in the off hand
 puts the pad on a network, and a pad nobody placed is its first linker's).
 
-NOT RUN: the cut and paste gadget itself (class test `aPadCutOutOfTheWorldIsOffItsNetworksCentre`
-and the data tests imitate its sequence); either tool in a game client; a stick or gadget in a
-claim (the claim tests ask through the same place event, `FtbChunksClaimTests`).
+2026-12-18, `-Pcompat`: "All 580 required tests passed", with three rigs of the Cut and
+Paste Gadget in `BuildersToolTests`: one barrel and its pad cut and pasted two blocks on (the
+pad on its network, receiving only, its placer's, the network counting it again, a second lot
+arriving); a row of six barrels with a pad and an iron tier upgrade each (every pad standing
+again with its upgrade in); a floor of twenty-four with the pads on top (every pad and
+upgrade accounted for).
+
+Seen red, each with its own message: the row rig before the fix and again with the stand-in
+ask taken out of `lostItsHost` ("of 6 pads 0 stand on their barrel again, 0 with the upgrade
+in"); the one-barrel rig with `loadedWhereItStands` and `onLoad`'s refresh both taken out
+("the network counts 1 pads with both standing again"; green with either one alone, two runs).
+Never red: the floor rig, which guards a loss the gadget's own retry prevents.
+
+NOT RUN: either tool in a game client; a stick or gadget in a claim (the claim tests ask
+through the same place event, `FtbChunksClaimTests`); a row long enough for the stand-in to
+run out (above, READ); the Exchanging Gadget on a pad's block.

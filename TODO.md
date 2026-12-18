@@ -294,8 +294,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        Power at Infinity Legacy II's versions since 2026-12-12, and since the same evening its
        CurseForge mods: FTB Chunks, Dank Storage, ProjectE, Entangled, Apothic Spawners,
        DimStorage, Draconic Evolution, Oritech and Integrated Dynamics in rigs, Flux Networks,
-       LaserIO and Super Factory Manager in rigs since 2026-12-13, Just Dire Things, Integrated
-       Tunnels, XNet and RFTools Storage in the table only;
+       LaserIO and Super Factory Manager in rigs since 2026-12-13, XNet and RFTools Storage
+       since 2026-12-18, Integrated Tunnels in the table only;
        `knowledge/pack-compat-run.md`), an AE2 pattern provider pushing into a pad among them
        (his question: "did you test with ae2 pattern provider pushing into it?"), since
        2026-12-13 a whole AE2 crafting job through pads and a Resonance Crusher, and an AE2
@@ -331,9 +331,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      LaserIO have had one each since 2026-12-13, a Surge Bank into a plug or a node and a point or
      a linked node into a bank, both at the bank's full 20,000 FE/t; Super Factory Manager one
      since the same day, feeding, powering and emptying a crusher and a hatch with no side named),
-     Integrated Tunnels and XNet as movers (each needs its network set up through that mod's
-     own window data), RFTools modular
-     storage (it needs a module put in through its window), Industrial
+     Integrated Tunnels as a mover (it needs its network set up through that mod's own part
+     data; left out on 2026-12-18, six other movers serve our faces in rigs), whether XNet
+     moves anything THROUGH a pad's door (its controller lists a pad block on a connector;
+     the rig moves through our machine's faces), Industrial
      Foregoing's other machines; Almost Unified (read from the pack's config, not run); other mods' pipes and cables on our
      machines' faces beyond Pipez, Mekanism, Flux, LaserIO and SFM (Pipez item, energy and fluid pipes on a
      Resonance Crusher and two fluid hatches ran 2026-12-12; Mekanism transporters, a universal
@@ -675,8 +676,11 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     a bare machine of a wall from a few blocks off. A pad goes in front of every machine in
     range, one pad out of the inventory each. They are nobody's until someone links one: the
     first player who links it owns it.
-  - NOT RUN with the real tool: the Cut and Paste gadget on a wall with pads (a pad moved with
-    its data stays on its network).
+  - The Cut and Paste Gadget on a row of machines with pads behind them: cut, then paste a
+    few blocks on. Every pad stands on its machine again, on its network, set up as it was,
+    its filter and upgrades in it; nothing lies on the floor. (Run on the `-Pcompat` server
+    2026-12-18, a row of six and a floor of twenty-four; before that day the row arrived
+    bare with its pads on the floor. A single row of 21 to 29 still drops its pads: READ.)
 - Building and resizing when something interrupts it (2026-12-16, run on the server only):
   - A controller with the hologram OFF and a dirt block where a wall goes: press Build. The
     hologram comes on, the dirt is red, the bar reads "1 block in the way, marked red; dig it

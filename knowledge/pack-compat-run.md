@@ -38,6 +38,8 @@ purpose. The libraries the Modrinth mods need come with them.
 run among those mods plus 62 of `CompatTests` and 4 of `FtbChunksClaimTests`. 2026-12-16: 549
 green, with Construction Sticks and Building Gadgets 2 added and the three tests of
 `BuildersToolTests`, the two real tools laying pads (`pads-and-builders-tools.md`).
+2026-12-18: 580 green, 88 of them only in this run, with rigs for RFTools Storage, XNet
+and Building Gadgets' Cut and Paste Gadget (one barrel, a row of six, a floor of twenty-four).
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited
@@ -50,7 +52,7 @@ turned up a picker bug of ours: with the four hundred tests' networks left behin
 test's eye sat past row 64 and was read as a delete (`knowledge/windows-and-ui.md`, "A list's
 buttons have their ids to themselves").
 
-## What the 75 tests do
+## What the tests do
 
 - Whole-stack stores take a send and give it back: Sophisticated chest, barrel and shulker
   box, Create's item vault, AE2's sky stone chest.
@@ -221,6 +223,32 @@ buttons have their ids to themselves").
   the pipe benchmark's hall, 50 barrels into 250, stood up by `BenchStations.prove` and
   failed under 90 % of 3,200 items a tick. They test the RIG, not the pads: a station that
   moves nothing would put a meaningless row into a bench run (`bench-world.md`).
+- RFTools Storage's modular storage (2026-12-18,
+  `anRfToolsModularStorageTakesASendOnceItsModuleIsInAndLocked`): a send to a pad on it moves
+  nothing while it has no module (ten empty slots, every insert refused), and nothing with a
+  module in either: the face's handler refuses every insert and extract until the storage's
+  LOCK is on (`ModularStorageTileEntity.isLocked`, the padlock in its window; the server
+  command the window sends is `storage.settings`). Module in through the block's window, lock
+  on: the lot arrives and comes back. That is the other mod's design, not a pad's; a player
+  who links a modular storage and sees nothing move has the lock to press. Seen red first:
+  the arrival assertion, on the run before the rig pressed the lock. Its two "nothing moved
+  yet" phases were green from their first run and are not mutated.
+- XNet as a mover on OUR faces (2026-12-18,
+  `aCrusherIsFedPoweredAndEmptiedByAnXNetControllersChannels`): a controller with three
+  channels (ore in from a barrel above, FE into a side, dust out into a barrel below) runs a
+  Resonance Crusher. The row: `[compat] xnet on the crusher: 0 ore left above, 2 dust below,
+  100000 FE in the crusher; the controller offers 8 faces, the pad on a connector among
+  them: true`. The last figure says the controller LISTS a pad block standing on a connector
+  among the blocks it can serve; nothing was moved through that pad, so whether XNet moves
+  anything through a pad's door is not known. What the rig had to learn about XNet's window
+  data (read from its classes, then seen): the coloured connectors and cables are ITEMS, the
+  blocks are `xnet:connector` and `xnet:netcable`; the controller is driven by the commands
+  its window sends (`controller.createChannel`, `createConnector`, `updateConnector`,
+  `updateChannel`); an item connector's update needs all eighteen filter slots
+  (`flt0`..`flt17`, empty stacks) and its speed as a STRING. Seen red with our face handing
+  out no output slot (`SidedItemHandler`): "iron dust arrives in the barrel under the
+  crusher"; green with the INPUT slots handed out too, the crusher's bottom face offering
+  none either way.
 - A report, not a gate: `theTableOfWhatThePacksRecipesDoWithOurMaterials` (the next section).
 
 ## The table
@@ -508,20 +536,19 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
-  2026-12-12 evening. Table rows only, no rig: Integrated Tunnels and XNet (each moves
-  nothing until its network is set up through that mod's own window data), Oritech's small
-  storage and machines, RFTools Storage (its modular storage holds nothing until a module
-  goes in through its window), and of Just Dire Things everything but the inventory holder
+  2026-12-12 evening. Table rows only, no rig: Integrated Tunnels (it moves nothing until its
+  network is set up through that mod's own part data; left out on 2026-12-18 as the least
+  news for the most rig, our faces being served by six other movers already), Oritech's
+  small storage and machines, and of Just Dire Things everything but the inventory holder
   and the first generator.
 - Almost Unified is not in the run: what it does in the pack is read from its config and its
   classes ("Almost Unified in Infinity Legacy II" above), never seen.
 - Industrial Foregoing's machines but the Resourceful Furnace: table rows only.
 - Other mods' pipes and cables on OUR machines' faces beyond Pipez, Mekanism, Flux Networks,
-  LaserIO and Super Factory Manager: XNet, Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
+  LaserIO, Super Factory Manager and XNet: Integrated Tunnels, Oritech's pipes, Create's funnels. A pipe that takes its
   rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.
-- The cut and paste gadget of Building Gadgets 2 (its sequence is imitated by
-  `PadPlacementTests`), and whether the building gadget takes a FILLED hatch item for a bare
-  hatch state.
+- Whether the building gadget takes a FILLED hatch item for a bare hatch state, and the
+  Exchanging Gadget on a block that wears a pad (`pads-and-builders-tools.md`).
 - CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
 - Anything a client shows: the run is a server.
 - The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted

@@ -362,7 +362,7 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
 - *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
   claims under FTB Chunks itself) and `BuildersToolTests` (a wall of pads laid by the pack's
-  Construction Stick and Building Gadget) run only with `-Pcompat`, by hand, before a release and after
+  Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
@@ -860,6 +860,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   2026-12-16: "does placing the pads work with like a building gadget/builders stick? like on
   a big wall of machines or smth?") — gate `PadPlacementTests` and, among Construction Sticks
   and Building Gadgets 2 themselves (`-Pcompat` only), `BuildersToolTests`.
+  **A pad waits while the block behind it is another mod's stand-in**
+  (`actualgenerators:pad_host_stand_ins`, datagen, one optional entry: Building Gadgets'
+  render block, which stands for a second where a cut block stood; asked in
+  `PadFace.lostItsHost` and nowhere else): it is told again when the stand-in becomes air or
+  a block. A row of six machines cut out by the Cut and Paste Gadget lost every pad a tick
+  before the gadget reached the first (2026-12-18) — gate, `-Pcompat` only,
+  `BuildersToolTests.aCutAndPasteGadgetMovesARowOfSixBarrelsWithTheirPadsOn`; nothing in the
+  plain run reaches the line (the tag is empty without the gadget), so it stands under the
+  HAZARD "The pads work against the pack's real mods".
   `knowledge/pads-and-builders-tools.md`.
 - **Multiplayer-safe always**: logic server-side, sync via payloads/`ContainerData`; no client-only state in game logic.
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
