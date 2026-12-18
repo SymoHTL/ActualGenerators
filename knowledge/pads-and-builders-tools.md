@@ -163,10 +163,21 @@ on the `-Pcompat` server unless a line says READ:
   and 0 upgrades lie about or are carried`.
   The gate is the row rig (`-Pcompat` only); no test of the plain run can reach the line,
   the tag being empty without the gadget.
-- **What is still as it was.** READ, not seen: a pad the gadget reaches more than twenty ticks
-  after its machine sees the stand-in become air and comes off as an item with what it held:
-  a single row of 21 to 29 machines with their pads behind them in the gadget's order (one
-  position a tick), or a row of more than a hundred at five a tick. The Exchanging Gadget
+- **What is still as it was.** A pad the gadget reaches more than twenty ticks after its
+  machine sees the stand-in become air and comes off as an item with what it held. SEEN
+  2026-12-18 on a floor of twenty-four barrels with the pads UNDER them (the gadget takes the
+  barrels' layer first, a position a tick, so pad i is reached at tick 24 + i and its
+  barrel's stand-in is air at i + 20): `[compat] gadget wall (floor of 24, pads underneath):
+  24 pads; 24 came off during the cut; after the paste 0 stand with 0 upgrades in them, 24
+  pads and 24 upgrades lie about or are carried`. Nothing is lost; the settings are. The rig
+  `aCutAndPasteGadgetLosesNothingOfTwentyFourPadsUnderTheirBarrels` holds the "nothing is
+  lost" half. READ, not seen: the same for a single row of 21 to 29 machines with their pads
+  behind them in the gadget's order, or more than a hundred positions at five a tick. Pads
+  the gadget reaches BEFORE their machines (on top, or on a side it walks first) are not
+  touched by it. The fix would be a pad that, its host gone from stand-in to air, waits a
+  bounded time for the gadget before it comes off (the gap is the size of the layer minus
+  twenty ticks at a position a tick); it leaves a pad hanging on nothing for that long after
+  any stand-in goes to air, so the wait and its length are Symo's pick. Not built. The Exchanging Gadget
   stands the same render block where it swaps a block, so a pad on a chest exchanged for a
   barrel should now stay (READ; no rig).
 - **A reading that was wrong.** Pads on TOP of a floor of machines are laid before their
@@ -221,6 +232,17 @@ in"); the one-barrel rig with `loadedWhereItStands` and `onLoad`'s refresh both 
 ("the network counts 1 pads with both standing again"; green with either one alone, two runs).
 Never red: the floor rig, which guards a loss the gadget's own retry prevents.
 
+2026-12-18, later, `-Pcompat`: "All 581 required tests passed", with the fourth rig, the floor
+of twenty-four with the pads UNDER the barrels. Written to say every pad stands again, it was
+red on its first run with its own message ("of 24 pads 0 stand on their barrel again, 0 with
+the upgrade in"): the limit above, seen. It now holds only that nothing is lost, and that
+half is red with the upgrades left out of `LogicPadBlockEntity.dropContents` ("Expected the
+upgrades lying about after the cut, one for each of the 24 pads that came off while it ran
+... to be 24, but was 0"; six tests of `PadLifecycleTests` red beside it for the same line).
+
 NOT RUN: either tool in a game client; a stick or gadget in a claim (the claim tests ask
-through the same place event, `FtbChunksClaimTests`); a row long enough for the stand-in to
-run out (above, READ); the Exchanging Gadget on a pad's block.
+through the same place event, `FtbChunksClaimTests`); a single ROW long enough for the
+stand-in to run out (a floor is seen, above); the Exchanging Gadget on a pad's block. READ
+off Building Gadgets 2 for that last one: the gadget leaves a block with a block entity alone
+unless its "affect tiles" setting is on (`BaseMode.isExchangingValid`), so as it comes it
+swaps no machine under a pad.

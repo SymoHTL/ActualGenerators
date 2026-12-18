@@ -30,7 +30,7 @@ every kind. A higher tier swaps in and hands the fitted one back.
 | netherite | 128 /t | 65,536 mB/t | 134,217,728 FE/t |
 | ultimate | 512 /t | 262,144 mB/t | 2,147,483,647 FE/t |
 
-Left alone, items go in lots: one send every ten ticks on an untiered pad and every five from
+Left alone, items go in sends: one send every ten ticks on an untiered pad and every five from
 iron up, so four items a send untiered and 2,560 on ultimate. Fluids and energy go every ten,
 eight, five, two, one and one ticks. Those are the waits a pad starts with. Delay can be set
 shorter, down to one tick wherever the tier moves a whole item, bucket or 1,000 FE a tick: items

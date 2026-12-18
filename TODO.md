@@ -139,7 +139,10 @@ frozen yet i havent played in my world so you can change as you please").
   (the filter's marks are IN, OUT, A and B and its tooltip Allow and Block; "crouch and use";
   the Config Card says "Setup"; a lot is a Batch in the guide as in the window; thirty-six
   hatches read "input Hatch"), with a walker over every block and item name
-  (`everyNameOfOursStartsItsWordsWithACapital`). Left to him: the item is the "Link Range
+  (`everyNameOfOursStartsItsWordsWithACapital`). 2026-12-18: that "done" was not: thirteen
+  lines of the README and eight guide pages still said "lot" or "crouch-use", and the README
+  still said a label carries its upgrades. Fixed, with the build check
+  `checkProseUsesNoRetiredWord` (`knowledge/prose-drift.md`). Left to him: the item is the "Link Range
   Upgrade" while every line says "reach"; the filter's entry page says NBT ("Ignore data" is
   60 px in a 62 px box).
 - [x] "they dont change their texture color like we already discussed?": the split ring, his
@@ -429,7 +432,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - The polish check of 2026-12-18 (his "check for any release polish we should do"). Done:
      the jar holds the mod and its licence and nothing of the dev tree (it carried the
      gametests, the data providers, datagen's cache and six test structures; gate
-     `checkJarShipsOnlyTheMod`, `knowledge/release-jar.md`). Read and clean: every lang key
+     `checkJarShipsOnlyTheMod`, `knowledge/release-jar.md`; since later that day the same
+     check also asks the jar for every class and resource the build made, 1,811 files).
+     Read and clean: every lang key
      main code names is in `en_us.json`, every config key has its comment, his client log of
      2026-12-17 names nothing of ours but the showroom line already fixed. NOT RUN: the jar
      itself loaded by a production NeoForge (the pack is the first time). His picks, nothing
@@ -679,8 +684,11 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - The Cut and Paste Gadget on a row of machines with pads behind them: cut, then paste a
     few blocks on. Every pad stands on its machine again, on its network, set up as it was,
     its filter and upgrades in it; nothing lies on the floor. (Run on the `-Pcompat` server
-    2026-12-18, a row of six and a floor of twenty-four; before that day the row arrived
-    bare with its pads on the floor. A single row of 21 to 29 still drops its pads: READ.)
+    2026-12-18, a row of six and a floor of twenty-four with the pads on top; before that
+    day the row arrived bare with its pads on the floor. A floor of twenty-four with the pads
+    UNDER the machines still arrives bare, every pad and upgrade on the floor where it was
+    cut, the pads' settings gone: seen on the server that day. A pad that waits for the
+    gadget would fix it; whether it should is his pick, `knowledge/pads-and-builders-tools.md`.)
 - Building and resizing when something interrupts it (2026-12-16, run on the server only):
   - A controller with the hologram OFF and a dirt block where a wall goes: press Build. The
     hologram comes on, the dirt is red, the bar reads "1 block in the way, marked red; dig it

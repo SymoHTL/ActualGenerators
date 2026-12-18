@@ -184,6 +184,9 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // anybody), the gametests and their rigs (package gametest), the data providers (package
 // datagen), datagen's own cache, the gametests' structure templates and the bench hall. Nothing
 // that is in the jar may name a class of those packages, and the jar carries the licence.
+// And the jar is ALL of the mod: every class and resource the build made that is not one of
+// those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
+// the classes directory), so an exclude that took one class too many would first show there.
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
 def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
 def licenceInJar = 'META-INF/LICENSE'
@@ -196,17 +199,21 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
     def packages = devPackages
     def files = devFiles
     def licence = licenceInJar
+    def built = sourceSets.main.output
     inputs.file(builtJar)
+    inputs.files(built)
     doLast {
         def offenders = []
         def classes = 0
         def hasLicence = false
+        def inJar = new HashSet<String>()
         // A class names another by its path, in plain ASCII, wherever it uses it; by reflection
         // it would name it with dots.
         def needles = packages + packages.collect { it.replace('/', '.') }
         def zip = new java.util.zip.ZipFile(builtJar.get().asFile)
         try {
             for (entry in java.util.Collections.list(zip.entries())) {
+                inJar << entry.name
                 if (entry.name == licence) {
                     hasLicence = true
                 }
@@ -232,12 +239,30 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
         if (!hasLicence) {
             offenders << "${licence} is not in the jar"
         }
+        def expected = 0
+        built.files.each { dir ->
+            if (dir.directory) {
+                def base = dir.toPath()
+                dir.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                    def name = base.relativize(file.toPath()).toString().replace('\\', '/')
+                    if (!(packages + files).any { name.startsWith(it) }) {
+                        expected++
+                        if (!inJar.contains(name)) {
+                            offenders << "${name} is built and is not in the jar"
+                        }
+                    }
+                }
+            }
+        }
+        if (expected == 0) {
+            throw new GradleException("checkJarShipsOnlyTheMod: nothing built for the mod was found to hold the jar against; nothing was checked")
+        }
         if (!offenders.isEmpty()) {
             def shown = offenders.take(12).join('\n  ')
             def more = offenders.size() > 12 ? "\n  and ${offenders.size() - 12} more" : ''
-            throw new GradleException("checkJarShipsOnlyTheMod: the jar must hold the mod, its licence and nothing of the dev tree:\n  ${shown}${more}")
+            throw new GradleException("checkJarShipsOnlyTheMod: the jar must hold all of the mod, its licence and nothing of the dev tree:\n  ${shown}${more}")
         }
-        logger.lifecycle("checkJarShipsOnlyTheMod: ${classes} classes in the jar, none of or naming ${packages.join(', ')}; none of ${files.join(', ')}; ${licence} is there")
+        logger.lifecycle("checkJarShipsOnlyTheMod: ${classes} classes in the jar, none of or naming ${packages.join(', ')}; none of ${files.join(', ')}; ${licence} is there; all ${expected} files built for the mod are in it")
     }
 }
 tasks.named('check') { dependsOn checkJarShipsOnlyTheMod }
@@ -895,6 +920,61 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
     }
 }
 tasks.named('check') { dependsOn checkTheGuidePagesParse }
+
+// What the window calls a thing is what the guide, the README, the changelog and every line of
+// the lang file call it (Symo, 2026-12-15: "you will have to check for the whole mod, that the
+// naming and references are consistent"). A read of 2026-12-17 called that done; on 2026-12-18
+// the guide still said "lot" for a batch in three places and for a send in five, and the README
+// "crouch-use" in three. A word that was retired is a line here with what took its place. A
+// fact gone stale under words still in use is not seen by this (the README's "on a labelled pad
+// it reaches every pad wearing the label", found the same day by reading).
+def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') {
+    def guide = fileTree('src/main/resources/assets/actualgenerators/guides') { include '**/*.md' }
+    def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
+    def docs = [file('README.md'), file('CHANGELOG.md')]
+    def root = projectDir.toPath()
+    inputs.files(guide, lang, docs)
+    doLast {
+        def retired = [
+                [~/(?i)(?<!\ba )\blots?\b(?! of\b)/, 'a machine works a batch, a pad sends an amount'],
+                [~/(?i)crouch-us/, '"crouch and use" or "crouched and used"'],
+                [~/(?i)logic ports?\b/, 'Logic Pad'],
+                [~/(?i)machine frame\b/, 'the Machine Frame is gone, the block is the Machine Casing'],
+                [~/(?i)molten slag/, 'Corium'],
+                [~/(?i)field projector/, 'the Field Projector was never built'],
+        ]
+        def read = []
+        read.addAll(guide.files)
+        read.addAll(docs)
+        read << lang
+        def missing = read.findAll { !it.isFile() }
+        if (guide.files.isEmpty() || !missing.isEmpty()) {
+            throw new GradleException("checkProseUsesNoRetiredWord: ${guide.files.size()} guide pages, and not found: "
+                    + "${missing.collect { root.relativize(it.toPath()) }}; nothing was checked")
+        }
+        def offenders = []
+        read.sort().each { file ->
+            file.getText('UTF-8').readLines().eachWithIndex { line, index ->
+                retired.each { word ->
+                    def matcher = line =~ word[0]
+                    while (matcher.find()) {
+                        def from = Math.max(0, matcher.start() - 30)
+                        def to = Math.min(line.length(), matcher.end() + 30)
+                        offenders << ("${root.relativize(file.toPath())}:${index + 1}: \"...${line.substring(from, to)}...\" "
+                                + "says \"${matcher.group()}\" (${word[1]})")
+                    }
+                }
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkProseUsesNoRetiredWord: ${offenders.size()} uses of a word the mod no longer "
+                    + "uses for the thing:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkProseUsesNoRetiredWord: ${read.size()} files (${guide.files.size()} guide pages, the lang "
+                + "file, the README, the CHANGELOG), ${retired.size()} retired words, none used")
+    }
+}
+tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }

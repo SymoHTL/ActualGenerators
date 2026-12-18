@@ -39,7 +39,9 @@ run among those mods plus 62 of `CompatTests` and 4 of `FtbChunksClaimTests`. 20
 green, with Construction Sticks and Building Gadgets 2 added and the three tests of
 `BuildersToolTests`, the two real tools laying pads (`pads-and-builders-tools.md`).
 2026-12-18: 580 green, 88 of them only in this run, with rigs for RFTools Storage, XNet
-and Building Gadgets' Cut and Paste Gadget (one barrel, a row of six, a floor of twenty-four).
+and Building Gadgets' Cut and Paste Gadget (one barrel, a row of six, a floor of twenty-four);
+581 later that day, 89 only in this run, with a floor of twenty-four whose pads are under
+the barrels.
 
 The rigs were broken on purpose in `LinkTransfer` once each, 2026-12-12, and restored:
 asking a deep slot only once per send turned the Mekanism bin's, the Sophisticated limited

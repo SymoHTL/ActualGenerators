@@ -310,7 +310,8 @@ run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
 in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gametest` or `datagen`
 package in the jar and none named by a class that is, none of datagen's cache, the gametests'
-structure templates or the bench hall, and the licence there), `checkStacksAreSavedOneWay` (no stack read from a save
+structure templates or the bench hall, the licence there, and every other class and resource
+the build made in it), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (in every file of `client/` but `Chrome`: no `drawString`,
 `drawCenteredString`, `drawWordWrap` or `drawScrollingString`, no `Chrome.text`, `centred` or
 `button`, no `Button.builder(Component`, and no container screen left with the game's own
@@ -328,7 +329,9 @@ first line goes through `Chrome.firstLine`), `checkRigsFailTheirOwnTest` (no cla
 `gametest/` makes an exception a gametest sequence does not catch), `checkCyclesGoBothWays` (an enum with `next()`
 has `previous()`, a `cycle...` method outside `client/` takes `boolean back`, no statement of a
 menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
-`.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand) and
+`.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand),
+`checkProseUsesNoRetiredWord` (no line of the README, the CHANGELOG, a guide page or the
+English lang file uses a word the mod has retired) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
@@ -522,9 +525,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   Thirty-six hatches read "Diamond Energy input Hatch" out of a helper that lower-cased the
   direction (Symo, 2026-12-15: "you will have to check for the whole mod, that the naming and
   references are consistent") — gate for the names
-  `MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital`; that prose uses the
-  window's word is HAZARD (no gate; a list of retired words scanned over the lang file, the
-  guide and the README in `./gradlew build` would be one).
+  `MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital`; for the words, gate
+  `checkProseUsesNoRetiredWord` in `./gradlew build` (the README, the CHANGELOG, every guide
+  page and the English lang file against the list of retired words in `build.gradle`: "lot"
+  as a noun, "crouch-use", Logic Port, Machine Frame, Molten Slag, Field Projector; red on
+  2026-12-18 for thirteen lines of the README and the guide, a day after the review of the
+  wording was marked done). A word retired from now on gets its line in that list the same
+  day. A stale FACT under words still in use is not seen by it (the README said a label
+  carries its upgrades two days after he had that removed): HAZARD, a judgment step, the
+  README and the guide are read against a change that retires a behaviour.
+  `knowledge/prose-drift.md`.
 - **A machine that is not working says why** (`machine/Halt`, set through
   `MachineBlockEntity.stop(why)` at every `return false` of a `tickWork`; a controller asks
   `whyNothingMatches`, `whyNoRoom`, `whyFull`, `whyUnpaid`): one reason, the one a player acts
@@ -885,7 +895,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **The jar is the mod, its licence and nothing of the dev tree**: the `bench`, `gametest` and
   `datagen` packages, datagen's `.cache/`, the gametests' structure templates
   (`data/actualgenerators/structure/`) and the bench hall stay out, nothing in the jar names a
-  class of those packages (by path or with dots), and `META-INF/LICENSE` is in. The 0.1.0 jar
+  class of those packages (by path or with dots), and `META-INF/LICENSE` is in. **And it is all
+  of the mod**: every class and resource the build made outside those sets is an entry of the
+  jar (nothing loads the jar before the pack does, so an exclude one class too wide would show
+  there first). The 0.1.0 jar
   carried 145 test classes (37 % of it), 18 data providers, twelve cache files, six test
   structures and no licence until the day of the release (2026-12-18) — gate
   `checkJarShipsOnlyTheMod` in `./gradlew build`. A structure the mod itself ships needs its own

@@ -48,4 +48,4 @@ progress, so a cheap crush can never finish an expensive one.
 ## Making it faster
 
 The crusher takes all four [upgrades](upgrades.md) and a [tier](tiers.md). It is a processing
-machine, so a tier makes it crush faster and in bigger lots at the same FE per operation.
+machine, so a tier makes it crush faster and in bigger batches at the same FE per operation.

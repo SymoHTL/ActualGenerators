@@ -471,8 +471,29 @@ public final class BuildersToolTests {
     }
 
     /**
+     * Twenty-four barrels as a floor of eight by three, a pad UNDER each with a tier upgrade
+     * in it, taken by the cut and paste gadget and set down four blocks south. The gadget
+     * takes the barrels' layer first, a block a tick, and a stand-in is air twenty ticks after
+     * it was set, so the first barrel has been air for four ticks when the gadget reaches the
+     * pad under it. Seen 2026-12-18: all twenty-four pads come off during the cut and the floor
+     * arrives bare. Nothing a pad held is lost: every pad and every upgrade lies where a player
+     * picks it up. A pad that waits for the gadget would make this "stands again"; that wait
+     * is Symo's pick ({@code knowledge/pads-and-builders-tools.md}).
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA, timeoutTicks = 2400)
+    public static void aCutAndPasteGadgetLosesNothingOfTwentyFourPadsUnderTheirBarrels(GameTestHelper helper) {
+        List<BlockPos> barrels = new ArrayList<>();
+        for (int z = 1; z <= 3; z++) {
+            for (int x = 1; x <= 8; x++) {
+                barrels.add(new BlockPos(x, 3, z));
+            }
+        }
+        movedByTheGadget(helper, "floor of 24, pads underneath", barrels, Direction.DOWN, false);
+    }
+
+    /**
      * Barrels listed from their lowest corner to their highest, a pad on the {@code side} of
-     * each (south or up, so the last pad is the box's far corner) holding an iron tier upgrade:
+     * each (south, up or down, so the box runs from a first corner to a far one) holding an iron tier upgrade:
      * cut as one box and pasted {@link #MOVED_SOUTH} blocks south. The corners are set as the
      * gadget's components here; the two uses that set them are the test above. Every pad and
      * every upgrade is counted afterwards, standing or loose, and the count is a row of the log.
@@ -495,8 +516,9 @@ public final class BuildersToolTests {
         }
         player.setShiftKeyDown(false);
         player.getInventory().clearContent();
-        BlockPos first = barrels.get(0);
-        BlockPos last = barrels.get(pads - 1).relative(side);
+        // The paste lays the box out from the cut's first corner, above the block looked at: its lowest one.
+        BlockPos first = side == Direction.DOWN ? barrels.get(0).below() : barrels.get(0);
+        BlockPos last = side == Direction.DOWN ? barrels.get(pads - 1) : barrels.get(pads - 1).relative(side);
         DataComponentType<String> mode = component("buildinggadgets2:gadget_mode");
         ItemStack gadget = new ItemStack(item(CUTTER));
         IEnergyStorage battery = gadget.getCapability(Capabilities.EnergyStorage.ITEM);

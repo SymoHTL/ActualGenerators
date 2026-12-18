@@ -60,7 +60,7 @@ Nine, every one of them built:
 | Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Extreme Temperature Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
-| Endgame | Tesla Array | Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: fill its tank with water and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and then sits spent for twice that. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
+| Endgame | Tesla Array | Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: feed it water through Fluid Input Hatches and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and can be seeded again twenty minutes after it ends. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
 
 ### The machine framework
 
@@ -270,7 +270,7 @@ tick.
   optional: energy *transport* runs through Logic Pads — crystals are the big
   dumb battery, never a toll gate. It takes one crystal at a time out of whatever
   stack is waiting, or as many as its rate fills in a tick (up to ten, with a full
-  slot of energy upgrades), and drops each finished lot straight into the output,
+  slot of energy upgrades), and drops each finished batch straight into the output,
   so a stack feeds through steadily instead of vanishing for minutes and landing
   in a lump. Energy upgrades only, since a lossless transfer has no speed to buy,
   only throughput. A button flips it between filling crystals and emptying them,
@@ -321,7 +321,7 @@ NBT as text to edit with Match or Ignore beside it (Pipez's rule: matching means
 the stack carries what the entry carries and may carry more), IN and OUT for
 which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
-Block entries always win. Crouch-use a filter on a chest, a tank or a machine to
+Block entries always win. Crouch and use a filter on a chest, a tank or a machine to
 put every item and fluid in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
 
@@ -340,7 +340,7 @@ A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
 the pad has Push on, filtered, prioritised and spread like a send, and whatever
 nobody takes comes back in the same call. The pad holds nothing in between,
-and a pushed lot costs no FE and ignores Amount and Delay: the pusher's limits
+and what is pushed costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.
 
 An AE2 pattern provider's pattern goes whole to one machine. Every pad on the
@@ -370,12 +370,12 @@ from whichever pad happened to be placed first. Holding the tool draws every pad
 and injector in view through walls, in the network's colour, with its name, the
 network's centre and a line from the centre to each pad, and a pad's label under
 the name. Clicking a pad or injector in the overview flashes the block red
-through walls for seven seconds.
+through walls for seven and a half seconds.
 
 Many pads, one setup. A pad takes a **label** in the box at the top of its
 window (type one or pick one the network knows, like an address bar): every pad
 with the same label on the same network has the same settings, and a change made
-by hand on one reaches all of them, filters and upgrades included, out of your
+by hand on one reaches all of them, filters included, out of your
 inventory; a red banner counts the pads that went without when you had none to
 give. Taking a label the network knows asks which way round: take its settings,
 or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
@@ -399,11 +399,11 @@ Reach is the **network's**, measured from its centre (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**
 doubles it, and a full slot of 21 is the whole dimension. The **Unbound Link
 Card** is every dimension at any distance, and a network takes exactly one.
-Both go into the injector's window or in by crouch-using them on the injector;
+Both go into the injector's window, or in when crouched and used on the injector;
 with several injectors on a network the best one counts. A tier upgrade in the
 pad's slot raises what one send carries and lowers how few ticks it waits
-between sends; it goes in by hand or by crouch-using it on the pad, and on a
-labelled pad it reaches every pad wearing the label.
+between sends; it goes in by hand or crouched and used on the pad, into that pad
+alone: a label hands on settings and filters, never an upgrade.
 
 Three rules decide how it is built, and all three are about not costing
 anything when nothing is happening:

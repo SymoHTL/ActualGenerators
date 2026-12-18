@@ -54,7 +54,7 @@ missed; a lever off beside a sender is dust off beside a receiver on the next ti
 redstone lamp still takes its own two redstone ticks to go dark, as it does off a lever, and a
 block that dust from a receiver runs into is a powered block, which a sender next to it reads:
 that is vanilla redstone, not the network. Delay does not apply, and there is no Amount, no Push and
-no spread: a level has no lot to carry and reaches every receiver alike. The torch buttons under
+no spread: a level has no amount to carry and reaches every receiver alike. The torch buttons under
 Out and In still apply: a sender held off by Out's redstone mode reads nothing, a receiver held
 off by In's emits nothing. On this tab both start on Ignored.
 

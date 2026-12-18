@@ -266,7 +266,7 @@ controller.
 
 An operation takes ten ticks whatever its size and eats one item per block of interior, mixed
 freely across every input hatch. The items are gone the moment it starts and the FE for the whole
-lot is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
+batch is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
 nothing is paid twice. A full buffer pauses the payment rather than losing it. At full
 efficiency a 3×7×3 fed cobblestone makes 12,500 FE/t; a 5×7×5, 112,500; a 7×15×7, 812,500.
 

@@ -39,6 +39,16 @@ a constant `"dev.symo.actualgenerators.gametest.Told"` in `ActualGenerators`
 ("ActualGenerators.class names a class of dev.symo.actualgenerators.gametest."). The two reds
 of the bench package are in [bench-world.md](bench-world.md).
 
+## And all of the mod (2026-12-18)
+
+The excludes are prefixes, and nothing loads the jar before the pack does. The same check now
+walks what the build made (`sourceSets.main.output`: the classes and the processed resources)
+and asks the jar for every file outside the excluded sets; a file built and not in the jar is
+red. Seen red with one more exclude on the `jar` task
+(`exclude 'dev/symo/actualgenerators/machine/NotSaved.class'`): "dev/symo/actualgenerators/
+machine/NotSaved.class is built and is not in the jar". It says nothing of a class the jar
+needs that the build never made, and it still loads nothing.
+
 ## Traps
 
 - **A structure the mod itself ships** (a worldgen piece) would be excluded with the

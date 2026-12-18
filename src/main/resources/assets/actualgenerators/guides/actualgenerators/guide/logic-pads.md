@@ -67,7 +67,7 @@ hopper, a pipe from any mod) goes straight out on the channels where the pad has
 receivers a send would reach, and whatever nobody takes is handed back in the same moment. The pad
 holds nothing in between: no inventory, no tank, no buffer.
 
-A pushed lot is free and unmetered: no FE, no Amount, no Delay and no keep-behind, since the
+What is pushed is free and unmetered: no FE, no Amount, no Delay and no keep-behind, since the
 pusher's own limits are the limits. Everything else still applies: the channel must carry the kind,
 Push's redstone mode, the filters at both ends, priority, the pad's spread and the receivers' keep. Items,
 fluids and energy all go through this way.

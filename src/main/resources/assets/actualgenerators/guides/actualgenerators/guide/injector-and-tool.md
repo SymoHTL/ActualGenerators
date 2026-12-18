@@ -122,5 +122,5 @@ pads send and receive on it; every pad, with a dot for its reach (green in, red
 out, grey when its chunk is not loaded) and a letter and arrows per link in the channel's colour
 (I, F, E, R for the kind; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
 line for the words, and a pad's label sits on its line. Click a pad or injector line and the block
-flashes red in the world for seven seconds, through walls, tool in hand or not, so it can be found.
+flashes red in the world for seven and a half seconds, through walls, tool in hand or not, so it can be found.
 Nothing in it changes anything, and looking joins nothing; Back is the picker.
