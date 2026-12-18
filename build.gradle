@@ -187,6 +187,16 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // And the jar is ALL of the mod: every class and resource the build made that is not one of
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
 // the classes directory), so an exclude that took one class too many would first show there.
+// And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2 or
+// spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// which asks ModList first. The gametests without those mods (-Pbare) run a server, which
+// loads no screen; a screen that named JEI would first fail in a player's game without JEI.
+def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
+                 'me/lucko/spark/', 'me.lucko.spark.']
+def compatDoors = [
+        'dev/symo/actualgenerators/ActualGenerators.class'        : 'dev/symo/actualgenerators/compat/ae2/Ae2Compat',
+        'dev/symo/actualgenerators/client/LogicPadScreen.class'   : 'dev/symo/actualgenerators/compat/guideme/GuideCompat',
+]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
 def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
 def licenceInJar = 'META-INF/LICENSE'
@@ -200,12 +210,15 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
     def files = devFiles
     def licence = licenceInJar
     def built = sourceSets.main.output
+    def foreign = otherMods
+    def doors = compatDoors
     inputs.file(builtJar)
     inputs.files(built)
     doLast {
         def offenders = []
         def classes = 0
         def hasLicence = false
+        def outsideCompat = 0
         def inJar = new HashSet<String>()
         // A class names another by its path, in plain ASCII, wherever it uses it; by reflection
         // it would name it with dots.
@@ -227,6 +240,22 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
                     def named = needles.find { body.contains(it) }
                     if (named != null) {
                         offenders << "${entry.name} names a class of ${named}"
+                    }
+                    if (!entry.name.startsWith('dev/symo/actualgenerators/compat/')) {
+                        outsideCompat++
+                        def other = foreign.find { body.contains(it) }
+                        if (other == null && body =~ /(?<!compat[\/.])guideme[\/.]/) {
+                            other = 'guideme/'
+                        }
+                        if (other != null) {
+                            offenders << "${entry.name} names a class of another mod (${other}) outside compat/: a game without that mod cannot load it"
+                        }
+                        def door = doors[entry.name]
+                        (body =~ /dev[\/.]symo[\/.]actualgenerators[\/.]compat[\/.][A-Za-z0-9_\/.$]+/).collect { it.replace('.', '/') }.unique().each { reached ->
+                            if (door == null || !(reached == door || reached.startsWith(door + '$'))) {
+                                offenders << "${entry.name} names ${reached}: a class of compat/ is reached only through a door that asks ModList first (compatDoors in build.gradle)"
+                            }
+                        }
                     }
                 }
             }
@@ -262,7 +291,7 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
             def more = offenders.size() > 12 ? "\n  and ${offenders.size() - 12} more" : ''
             throw new GradleException("checkJarShipsOnlyTheMod: the jar must hold all of the mod, its licence and nothing of the dev tree:\n  ${shown}${more}")
         }
-        logger.lifecycle("checkJarShipsOnlyTheMod: ${classes} classes in the jar, none of or naming ${packages.join(', ')}; none of ${files.join(', ')}; ${licence} is there; all ${expected} files built for the mod are in it")
+        logger.lifecycle("checkJarShipsOnlyTheMod: ${classes} classes in the jar, none of or naming ${packages.join(', ')}; none of ${files.join(', ')}; ${licence} is there; all ${expected} files built for the mod are in it; none of the ${outsideCompat} classes outside compat/ names another mod or a class of compat/ but through its ${doors.size()} doors")
     }
 }
 tasks.named('check') { dependsOn checkJarShipsOnlyTheMod }
