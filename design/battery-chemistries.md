@@ -90,3 +90,27 @@ and slots, the JEI info line, the creative tab, the guide's `energy-storage.md`,
 CHANGELOG, `pack-makers.md`, `frozen-ids.txt`, and the rule in `CLAUDE.md` "Flux Crystals are
 ONE item", retired with a walker over every crystal item as its gate (each tier in the
 Charger, in the Coupler, in every recipe, saved and loaded).
+
+## 7. As built (2026-12-18)
+
+- Items `lead_flux_crystal`, `nickel_flux_crystal`, `lithium_flux_crystal`, one class
+  (`FluxCrystalItem`), each reading its own config section of the same name (`capacity`,
+  `transferRate`). The id `flux_crystal` and the config section `flux_crystal` are gone (nothing
+  was frozen; his rename pick of 2026-12-16 "Ids, text and Java classes" taken for the id).
+- Recipes as picked. Lead: amethyst round a redstone block, a lead ingot (`c:ingots/lead`) in
+  each corner. Nickel: a Lead crystal left and right of a Polymer, a nickel ingot in each
+  corner. Lithium: a Nickel crystal left and right of a Circuit Board, Lithium Carbonate above
+  and below. The Flux Coupler takes the Lead crystal where it took "the" crystal. The crystals
+  that go into a recipe are used up with whatever charge they hold.
+- Look B off the sheet, pixel for pixel, written by `art/mockups/generate_item_mockups.py`
+  (`flux_crystals()`); the three gem ramps are in `art/palette.gpl`. Mockups, his to redraw.
+- Calls made in the build without asking, his to change: the item bar keeps the flux cyan on
+  all three; the tooltip stays the one stored-energy line (the sizes and rates are the guide's
+  table); the three share the one JEI note; the creative tab lists them smallest first.
+- What follows from the sizes: a Lithium crystal takes 5,000 ticks (a little over four
+  minutes) in a bare Crystal Charger and ten ticks in a fitted one; a fitted Charger fills ten
+  Lead crystals or one Nickel crystal a tick. A Charger works one kind at a time and waits
+  for room while another kind's finished crystals sit in its output. The Coupler's output slot
+  holds empties of one kind; with another kind there it stops with the spent crystal in hand.
+- Gate: `FluxCrystalTests` (a walk over every crystal the registry holds). Not seen in a
+  client; the click list is in `TODO.md`.

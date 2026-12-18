@@ -25,8 +25,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
   **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
-  calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten crystals a tick), **Flux
-  Crystal** and **Flux Coupler**.
+  calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
+  three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
+  ten times its size and rate) and the **Flux Coupler**.
 - One chassis for every machine: input and output per side, redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,

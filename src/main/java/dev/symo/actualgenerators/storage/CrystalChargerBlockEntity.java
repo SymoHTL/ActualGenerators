@@ -30,7 +30,8 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The bulk charger and discharger for flux crystals.
+ * The bulk charger and discharger for flux crystals, every kind of them: a crystal is filled to
+ * its own size, and a lot is crystals of one kind.
  *
  * <p>It takes one crystal at a time out of whatever stack is waiting while its rate is under a
  * crystal a tick, and as many as its rate fills in a tick past that, up to {@code crystalsAtOnce}
@@ -158,8 +159,8 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     @Override
     protected int inputsPerBatchItem() {
         ItemStack input = inputs.getStackInSlot(0);
-        long charge = input.getItem() instanceof FluxCrystalItem ? FluxCrystalItem.energyOf(input) : 0;
-        return crystalsAtOnce(discharging ? charge : FluxCrystalItem.capacity() - charge);
+        long charge = FluxCrystalItem.energyOf(input);
+        return crystalsAtOnce(discharging ? charge : FluxCrystalItem.capacity(input) - charge);
     }
 
     @Override
@@ -231,7 +232,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
             return stop(Halt.NO_CRYSTAL);
         }
         long charge = FluxCrystalItem.energyOf(input);
-        long need = discharging ? charge : FluxCrystalItem.capacity() - charge;
+        long need = discharging ? charge : FluxCrystalItem.capacity(input) - charge;
         if (need <= 0) {
             return stop(Halt.NO_INPUT);
         }
@@ -250,7 +251,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
 
     /** Hands the finished crystal to the output slot. False while that slot has no room. */
     private boolean deliver() {
-        FluxCrystalItem.setEnergy(processing, discharging ? 0 : FluxCrystalItem.capacity());
+        FluxCrystalItem.setEnergy(processing, discharging ? 0 : FluxCrystalItem.capacity(processing));
         if (!outputs.insertItem(0, processing, true).isEmpty()) {
             return stop(Halt.NO_ROOM);
         }
@@ -265,7 +266,8 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
 
     /** How many of {@code count} finished crystals the output slot takes, which is what gates the next lot. */
     private int roomInOutput(ItemStack template, int count) {
-        ItemStack finished = FluxCrystalItem.withEnergy(template, count, discharging ? 0 : FluxCrystalItem.capacity());
+        ItemStack finished = FluxCrystalItem.withEnergy(template, count,
+                discharging ? 0 : FluxCrystalItem.capacity(template));
         return count - outputs.insertItem(0, finished, true).getCount();
     }
 

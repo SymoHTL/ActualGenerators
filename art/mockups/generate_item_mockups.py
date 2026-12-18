@@ -1332,8 +1332,23 @@ def surge_bank_bottom():
     c.save("surge_bank_bottom", BLOCK_DIR)
 
 
-def flux_crystal():
-    """A cut gem: a bright core, facet lines, and a darker girdle so it reads at 16x."""
+# The three Flux Crystals (Symo's pick of 2026-12-18, "B: chemistry colour"; the sheet is
+# design/battery-chemistries.md): the cut gem in its chemistry's colour, seated in a cup of the
+# metal it is made with. Darkest first, like every ramp here.
+LEAD_METAL = [(33, 36, 46), (52, 57, 71), (74, 80, 96), (99, 106, 122), (131, 138, 154)]
+LITHIUM_METAL = [(104, 100, 128), (150, 146, 176), (194, 192, 214), (224, 224, 238), (248, 248, 255)]
+LEAD_GEM = [(24, 26, 52), (44, 48, 96), (72, 80, 148), (112, 124, 196), (176, 188, 240)]
+NICKEL_GEM = [(10, 58, 40), (18, 100, 64), (36, 150, 92), (86, 204, 132), (176, 244, 196)]
+LITHIUM_GEM = [(84, 14, 48), (140, 26, 76), (200, 48, 104), (240, 104, 150), (255, 190, 214)]
+FLUX_CRYSTALS = (
+    ("lead_flux_crystal", LEAD_GEM, LEAD_METAL),
+    ("nickel_flux_crystal", NICKEL_GEM, NICKEL),
+    ("lithium_flux_crystal", LITHIUM_GEM, LITHIUM_METAL),
+)
+
+
+def flux_crystal(name, gem, metal):
+    """A cut gem: a bright core, facet lines and a darker girdle, in a cup of its metal."""
     c = Canvas()
     body = (
         (7, 2, 8, 2),
@@ -1345,24 +1360,43 @@ def flux_crystal():
         (7, 13, 8, 13),
     )
     for x0, y0, x1, y1 in body:
-        c.rect(x0, y0, x1, y1, FLUX[2])
+        c.rect(x0, y0, x1, y1, gem[2])
 
     # Facets: a lit left shoulder, a shadowed right one, and a highlight down the middle.
-    c.rect(6, 4, 7, 5, FLUX[3])
-    c.rect(5, 6, 6, 9, FLUX[3])
-    c.rect(9, 6, 10, 9, FLUX[1])
-    c.rect(8, 10, 9, 11, FLUX[1])
-    c.vline(7, 3, 12, FLUX[4])
-    c.dot(8, 4, FLUX[4])
-    c.dot(8, 9, FLUX[4])
+    c.rect(6, 4, 7, 5, gem[3])
+    c.rect(5, 6, 6, 9, gem[3])
+    c.rect(9, 6, 10, 9, gem[1])
+    c.rect(8, 10, 9, 11, gem[1])
+    c.vline(7, 3, 12, gem[4])
+    c.dot(8, 4, gem[4])
+    c.dot(8, 9, gem[4])
 
     # Girdle, so the silhouette does not bleed into a bright inventory background.
-    c.hline(7, 8, 13, FLUX[0])
-    c.dot(4, 6, FLUX[0])
-    c.dot(4, 9, FLUX[0])
-    c.dot(11, 6, FLUX[0])
-    c.dot(11, 9, FLUX[0])
-    c.save("flux_crystal")
+    c.hline(7, 8, 13, gem[0])
+    c.dot(4, 6, gem[0])
+    c.dot(4, 9, gem[0])
+    c.dot(11, 6, gem[0])
+    c.dot(11, 9, gem[0])
+
+    # The cup: the gem's lower three rows in the metal, lit from the top left like the gem, and
+    # the two ends of the girdle above it turned into the cup's rim.
+    c.rect(5, 10, 10, 11, metal[2])
+    c.rect(6, 12, 9, 12, metal[1])
+    c.rect(7, 13, 8, 13, metal[0])
+    c.rect(5, 10, 6, 10, metal[4])
+    c.rect(7, 10, 8, 10, metal[3])
+    c.dot(10, 10, metal[1])
+    c.dot(5, 11, metal[3])
+    c.dot(10, 11, metal[0])
+    c.dot(9, 11, metal[1])
+    c.dot(4, 9, metal[1])
+    c.dot(11, 9, metal[0])
+    c.save(name)
+
+
+def flux_crystals():
+    for name, gem, metal in FLUX_CRYSTALS:
+        flux_crystal(name, gem, metal)
 
 
 def flux_coupler():
@@ -1937,7 +1971,7 @@ def main():
     crystal_charger_front()
     crystal_charger_top()
     crystal_charger_bottom()
-    flux_crystal()
+    flux_crystals()
     flux_coupler()
     energy_injector_side()
     energy_injector_front()

@@ -46,7 +46,9 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.LINKING_TOOL.get());
         basicItem(ModItems.FILTER.get());
         basicItem(ModItems.CONFIG_CARD.get());
-        basicItem(ModItems.FLUX_CRYSTAL.get());
+        for (var crystal : ModItems.fluxCrystals()) {
+            basicItem(crystal.get());
+        }
         basicItem(ModItems.FLUX_COUPLER.get());
         basicItem(ModItems.LINK_RANGE_UPGRADE.get());
         basicItem(ModItems.UNBOUND_LINK_CARD.get());

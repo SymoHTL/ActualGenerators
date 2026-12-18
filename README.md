@@ -260,7 +260,9 @@ tick.
   base, not a vault.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
   for **Flux Crystals**: quantized, stackable energy items that expose the
-  *standard* FE item capability. That makes them ecosystem-native, not proprietary: any
+  *standard* FE item capability. There are three, the Lead, the Nickel and the Lithium
+  Flux Crystal, each crafted out of two of the one before and ten times its size and rate
+  (5,000,000 FE at 50,000 FE/t, then 50,000,000 and 500,000,000). That makes them ecosystem-native, not proprietary: any
   mod's battery slot drains them, any mod's item charger fills them, and any
   item automation moves them. Full and empty crystals stack (chests, AE2
   cells); the Crystal Charger is just the fast path plus the AE2
@@ -512,7 +514,7 @@ mod's own logic — install what you like.
 - **JEI** — a Resonance Crusher page for every crushing recipe, showing the
   frequency the material rings at, a Blast Smelting page for every furnace recipe
   with its heat and time, a Refining and a Reacting page for the plants, plus
-  notes on the Flux Crystal, the Linking
+  notes on the Flux Crystals, the Linking
   Tool and the Filter. Ingredients drag out of JEI straight into a Filter, or
   onto the filter slot of a pad's window to put them on the Filter there.
 - **Jade** — progress and the ramp, whether a structure stands, the furnace's

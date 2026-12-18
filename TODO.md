@@ -218,7 +218,9 @@ code (2026-12-15) found these, none of them built:
 - [x] Extreme Temperature Casing: his pick's text was "Geothermal Casing plus lithium or
   corium"; it is tungsten and obsidian. Left as it is, said to him again on 2026-12-16
   (`design/cost-ladder.md`, "Lithium and Corium stay out of the wall blocks"); his to change.
-- [ ] "Battery chemistries as the crystal tiers" (lead, nickel, lithium): tracked nowhere until
+- [x] "Battery chemistries as the crystal tiers" (lead, nickel, lithium): built 2026-12-18 on
+  his four picks (`design/battery-chemistries.md`, "As built"; gate `FluxCrystalTests`); not
+  seen in a client, the clicks are under "In game, not yet seen". It was tracked nowhere until
   now. Symo, 2026-12-18: "battery chemistries i want". So it is in. The design note with
   his calls (one item or three, names, capacities, recipes, the look) goes to him before any
   Java: `design/battery-chemistries.md`. His picks, 2026-12-18: "x10 a rung", "Lead / Nickel /
@@ -579,6 +581,23 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   Steam Turbine in 0.1 (`design/re-gating.md` section 4), so after the release.
 
 ## In game, not yet seen
+
+- The three Flux Crystals (2026-12-18, his picks; not seen in a client):
+  - Creative tab and JEI: Lead, Nickel and Lithium Flux Crystal where the Flux Crystal stood,
+    indigo, green and crimson, each in a cup of its metal; told apart at a glance in a chest.
+  - JEI recipes: Lead = amethyst round a redstone block with lead ingots in the corners;
+    Nickel = two Lead crystals beside a Polymer, nickel ingots in the corners; Lithium = two
+    Nickel crystals beside a Circuit Board, Lithium Carbonate above and below. The Flux
+    Coupler's recipe shows the Lead crystal.
+  - Hover each: "5,000,000", "50,000,000", "500,000,000" FE when full (give yourself one and
+    charge it in a Crystal Charger).
+  - Crystal Charger: a Lead crystal fills in 50 ticks bare, a Nickel in 500, a Lithium in
+    about four minutes; put a Nickel crystal in while a finished Lead one sits in the output:
+    the status line reads that it has no room, and goes on once the output is emptied.
+  - Flux Coupler: with a Lithium crystal loaded the rate line reads "5M FE/t" or its grouped
+    figure, with a Lead one "50,000 FE/t"; load a second kind after the first is spent and
+    the coupler stops until the old empty is taken out of the output slot.
+  - The guide's "Storing energy" page: the table of three and the three recipes draw.
 
 - The words the screens placed themselves (2026-12-18; not seen in a client). Nothing here
   should look different from before, except the two marked NEW:

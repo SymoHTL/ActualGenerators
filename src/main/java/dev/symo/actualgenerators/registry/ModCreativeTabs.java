@@ -58,7 +58,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ENERGY_INJECTOR.get());
                         output.accept(ModItems.SURGE_BANK.get());
                         output.accept(ModItems.CRYSTAL_CHARGER.get());
-                        output.accept(ModItems.FLUX_CRYSTAL.get());
+                        for (var crystal : ModItems.fluxCrystals()) {
+                            output.accept(crystal.get());
+                        }
                         output.accept(ModItems.FLUX_COUPLER.get());
                         output.accept(ModItems.IRON_DUST.get());
                         output.accept(ModItems.COAL_DUST.get());

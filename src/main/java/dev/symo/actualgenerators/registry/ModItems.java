@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.item.ThermalProbeItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BucketItem;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
@@ -286,9 +287,28 @@ public final class ModItems {
     public static final DeferredItem<LinkUpgradeItem> UNBOUND_LINK_CARD =
             ITEMS.registerItem("unbound_link_card", properties -> new LinkUpgradeItem(properties.stacksTo(1)));
 
-    /** Energy as an item: a standard FE battery that stacks. */
-    public static final DeferredItem<FluxCrystalItem> FLUX_CRYSTAL =
-            ITEMS.registerItem("flux_crystal", FluxCrystalItem::new);
+    /**
+     * Energy as an item: a standard FE battery that stacks. Three of them, each crafted out of two
+     * of the one before and ten times its size and rate (Symo's picks of 2026-12-18,
+     * {@code design/battery-chemistries.md}).
+     */
+    public static final DeferredItem<FluxCrystalItem> LEAD_FLUX_CRYSTAL =
+            ITEMS.registerItem("lead_flux_crystal", properties -> new FluxCrystalItem(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.LEAD_FLUX_CRYSTAL_CAPACITY, 5_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.LEAD_FLUX_CRYSTAL_TRANSFER, 50_000)));
+    public static final DeferredItem<FluxCrystalItem> NICKEL_FLUX_CRYSTAL =
+            ITEMS.registerItem("nickel_flux_crystal", properties -> new FluxCrystalItem(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.NICKEL_FLUX_CRYSTAL_CAPACITY, 50_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.NICKEL_FLUX_CRYSTAL_TRANSFER, 500_000)));
+    public static final DeferredItem<FluxCrystalItem> LITHIUM_FLUX_CRYSTAL =
+            ITEMS.registerItem("lithium_flux_crystal", properties -> new FluxCrystalItem(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.LITHIUM_FLUX_CRYSTAL_CAPACITY, 500_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.LITHIUM_FLUX_CRYSTAL_TRANSFER, 5_000_000)));
+
+    /** Every Flux Crystal, the smallest first. */
+    public static List<DeferredItem<FluxCrystalItem>> fluxCrystals() {
+        return List.of(LEAD_FLUX_CRYSTAL, NICKEL_FLUX_CRYSTAL, LITHIUM_FLUX_CRYSTAL);
+    }
 
     /** Carries crystals and keeps the rest of the inventory charged from them. */
     public static final DeferredItem<FluxCouplerItem> FLUX_COUPLER =
@@ -318,8 +338,9 @@ public final class ModItems {
                 Capabilities.EnergyStorage.ITEM,
                 (stack, context) -> stack.getCount() != 1
                         ? null
-                        : new ItemEnergyStorage(stack, FluxCrystalItem.capacity(), FluxCrystalItem.transferRate()),
-                FLUX_CRYSTAL.get());
+                        : new ItemEnergyStorage(stack, FluxCrystalItem.capacity(stack),
+                                FluxCrystalItem.transferRate(stack)),
+                fluxCrystals().stream().map(DeferredItem::get).toArray(Item[]::new));
     }
 
     private ModItems() {

@@ -277,7 +277,10 @@ one place, a dialog no larger than the smallest screen),
 `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate` (every facing, one to three
 lines), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
 while it stands there, spares the fireproof and a dropped item, lights nothing and leaves
-water alone, lava beside it as the control),
+water alone, lava beside it as the control), `FluxCrystalTests` (every Flux Crystal, found by
+a walk over the registry: a battery of its own size and rate in the FE item capability, filled
+to its own top and emptied by the Crystal Charger to the FE, drawn on at its own rate by the
+Flux Coupler, and another kind of crystal in an output slot waited for with nothing lost),
 `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
 every page of ours in the recipe viewer),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
@@ -1197,11 +1200,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Machine concepts stay novel too (`knowledge/generators-and-machines.md`): Resonance Crusher
   (frequency derived from the recipe id, the first run calibrates, bonus yield is config), Surge
   Bank, Crystal Charger (one crystal at a time while its rate is under a crystal a tick, as
-  many as the rate fills in a tick past that up to `crystalsAtOnce`, a lot one charge; ENERGY
-  upgrades only; gate `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). Flux
-  Crystals are ONE item with the standard FE item capability at stack size 1, optional always and
-  never a required medium; the Flux Coupler has NO internal buffer and draws straight from the
-  working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
+  many as the rate fills in a tick past that up to `crystalsAtOnce`, a lot one charge and one
+  kind of crystal; ENERGY upgrades only; gate
+  `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). **Flux Crystals are three items of
+  ONE class** (`FluxCrystalItem`: the Lead, the Nickel and the Lithium Flux Crystal, each made
+  out of two of the one before and ten times its size and rate; Symo's picks of 2026-12-18,
+  `design/battery-chemistries.md`), each with the standard FE item capability at stack size 1,
+  optional always and never a required medium. What a crystal holds and how fast it moves it
+  are ITS OWN, out of its own config section: the class has no figure, so nothing asks for the
+  size of "a crystal" without the stack in hand, and two kinds are never one stack, one lot of
+  the Charger or one pile in the Coupler's output slot — gate `FluxCrystalTests` (every crystal
+  the registry holds, a new one red until it has its line in the test's table: its own size
+  and rate in the capability, filled to its own top and emptied by the Charger, drawn on at
+  its own rate by the Coupler, another kind in the way waited for and nothing lost). RETIRED
+  2026-12-18 on his word ("battery chemistries i want"): "Flux Crystals are ONE item", and
+  with it the id `flux_crystal` and the config section of that name. The Flux Coupler has NO
+  internal buffer and draws straight from the working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
   (`SimpleContainer` plus write-back; guard reads with `slot < contents.getSlots()`), and re-read
   the item before every click and on close (`refreshFromItem`): a pass that drained the crystal
   got its charge back from the window's stale copy — gate `FluxCouplerTests.

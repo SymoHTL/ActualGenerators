@@ -149,7 +149,7 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         if (!(working.getItem() instanceof FluxCrystalItem)) {
             return 0;
         }
-        long capacity = FluxCrystalItem.capacity();
+        long capacity = FluxCrystalItem.capacity(working);
         return capacity <= 0 ? 0 : Math.clamp(1.0 - FluxCrystalItem.energyOf(working) / (double) capacity, 0.0, 1.0);
     }
 

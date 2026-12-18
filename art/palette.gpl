@@ -58,6 +58,22 @@ Columns: 5
  26 138 190	Flux 3
  62 194 236	Flux 4
 146 236 255	Flux 5
+# --- The Flux Crystals' gems, a chemistry each (their cups are the metal's ramp) ---
+ 24  26  52	Lead Gem 1
+ 44  48  96	Lead Gem 2
+ 72  80 148	Lead Gem 3
+112 124 196	Lead Gem 4
+176 188 240	Lead Gem 5
+ 10  58  40	Nickel Gem 1
+ 18 100  64	Nickel Gem 2
+ 36 150  92	Nickel Gem 3
+ 86 204 132	Nickel Gem 4
+176 244 196	Nickel Gem 5
+ 84  14  48	Lithium Gem 1
+140  26  76	Lithium Gem 2
+200  48 104	Lithium Gem 3
+240 104 150	Lithium Gem 4
+255 190 214	Lithium Gem 5
 # --- Heat: geothermal, combustion, danger states ---
  74  20  14	Heat 1
 128  40  20	Heat 2

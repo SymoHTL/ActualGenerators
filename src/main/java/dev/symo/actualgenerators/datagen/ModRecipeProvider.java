@@ -759,13 +759,36 @@ public class ModRecipeProvider extends RecipeProvider {
         SpecialRecipeBuilder.special(FilterCopyRecipe::new)
                 .save(output, ActualGenerators.MODID + ":filter_copy");
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.FLUX_CRYSTAL.get())
-                .pattern(" A ")
+        // The Flux Crystals are a chain (Symo's picks of 2026-12-18, design/battery-chemistries.md):
+        // the first is amethyst round a redstone block with lead in the corners, and each one above
+        // is two of the one below, its own metal and its rung's product. The crystals that go in
+        // are used up with whatever charge they hold.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LEAD_FLUX_CRYSTAL.get())
+                .pattern("LAL")
                 .pattern("ARA")
-                .pattern(" A ")
+                .pattern("LAL")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('R', Blocks.REDSTONE_BLOCK)
-                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
+                .define('L', ModOres.LEAD.ingots())
+                .unlockedBy("has_lead", has(ModOres.LEAD.ingots()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.NICKEL_FLUX_CRYSTAL.get())
+                .pattern("N N")
+                .pattern("CPC")
+                .pattern("N N")
+                .define('N', ModOres.NICKEL.ingots())
+                .define('C', ModItems.LEAD_FLUX_CRYSTAL.get())
+                .define('P', ModItems.POLYMER.get())
+                .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LITHIUM_FLUX_CRYSTAL.get())
+                .pattern(" L ")
+                .pattern("CBC")
+                .pattern(" L ")
+                .define('L', ModItems.LITHIUM_CARBONATE.get())
+                .define('C', ModItems.NICKEL_FLUX_CRYSTAL.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .unlockedBy("has_crystal", has(ModItems.NICKEL_FLUX_CRYSTAL.get()))
                 .save(output);
 
         machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "AEA")
@@ -810,7 +833,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output);
 
         // Cost tier 3 (design/cost-ladder.md): a constantan coil, Reactor Glass and a board round
-        // the crystal, and the rung's four Geothermal Casings.
+        // the first crystal, and the rung's four Geothermal Casings.
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.FLUX_COUPLER.get())
                 .pattern("ZCZ")
                 .pattern("GXG")
@@ -819,8 +842,8 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('Z', ModItems.GEOTHERMAL_CASING.get())
                 .define('G', ModItems.REACTOR_GLASS.get())
                 .define('B', ModItems.CIRCUIT_BOARD.get())
-                .define('X', ModItems.FLUX_CRYSTAL.get())
-                .unlockedBy("has_crystal", has(ModItems.FLUX_CRYSTAL.get()))
+                .define('X', ModItems.LEAD_FLUX_CRYSTAL.get())
+                .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
                 .save(output);
     }
 

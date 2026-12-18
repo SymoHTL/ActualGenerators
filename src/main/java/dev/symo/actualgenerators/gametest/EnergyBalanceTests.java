@@ -576,7 +576,7 @@ public final class EnergyBalanceTests {
 
         measure(helper, helper.startSequence().thenExecute(rig.surround()),
                 "crystal_charger", WINDOW, charger::get, rig.place(), rig.upkeep(),
-                rate -> "empty flux crystals, " + charger.get().crystalsAtOnce(FluxCrystalItem.capacity())
+                rate -> "empty flux crystals, " + charger.get().crystalsAtOnce(ModItems.LEAD_FLUX_CRYSTAL.get().capacity())
                         + " at a time at " + rate(charger.get().ratePerTick()) + " FE/t",
                 Expect.SPENDS, below(helper, MACHINE, Expect.SPENDS))
                 .thenSucceed();
@@ -906,7 +906,7 @@ public final class EnergyBalanceTests {
         for (boolean fitted : new boolean[]{false, true}) {
             ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
             IItemHandlerModifiable slots = FluxCouplerItem.slots(coupler);
-            slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT, ModItems.FLUX_CRYSTAL.toStack());
+            slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT, ModItems.LEAD_FLUX_CRYSTAL.toStack());
             if (fitted) {
                 slots.setStackInSlot(FluxCouplerItem.SLOT_UPGRADE, new ItemStack(
                         ModItems.ENERGY_UPGRADE.get(), ServerConfig.tuning().maxUpgrades(UpgradeType.ENERGY)));
@@ -916,8 +916,8 @@ public final class EnergyBalanceTests {
                                     + "a crystal holds %,d FE and moves %,d FE/t on its own",
                             rate(FluxCouplerItem.ratePerTick(coupler)),
                             FluxCouplerItem.intervalTicks(),
-                            FluxCrystalItem.capacity(),
-                            FluxCrystalItem.transferRate()));
+                            ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
+                            ModItems.LEAD_FLUX_CRYSTAL.get().transferRate()));
 
             helper.assertTrue(FluxCouplerItem.ratePerTick(coupler) > 0,
                     "a coupler with a crystal in it has a rate");
@@ -1918,7 +1918,7 @@ public final class EnergyBalanceTests {
         return new Rig(charger, NOTHING,
                 () -> place(helper, at, ModBlocks.CRYSTAL_CHARGER.get()),
                 () -> {
-                    fill(charger.get().inputHandler(), ModItems.FLUX_CRYSTAL.get());
+                    fill(charger.get().inputHandler(), ModItems.LEAD_FLUX_CRYSTAL.get());
                     empty(charger.get().outputHandler());
                 });
     }

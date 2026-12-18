@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_amethyst": {
+    "has_crystal": {
       "conditions": {
         "items": [
           {
-            "items": "#c:gems/amethyst"
+            "items": "actualgenerators:nickel_flux_crystal"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "actualgenerators:flux_crystal"
+        "recipe": "actualgenerators:lithium_flux_crystal"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_amethyst"
+      "has_crystal"
     ]
   ],
   "rewards": {
     "recipes": [
-      "actualgenerators:flux_crystal"
+      "actualgenerators:lithium_flux_crystal"
     ]
   }
 }
