@@ -64,7 +64,7 @@ everything but cobblestone.
 ## The stock filter
 
 The redstone tab has a filter slot of its own. It is not a gate, since nothing moves on that tab:
-the **stock** source counts what the filter lets through, in either direction, in the block behind
+the **stock** source counts what the filter lets through both ways, in and out, in the block behind
 the pad. See [Redstone over the network](redstone.md).
 
 ## Listing what is in a chest

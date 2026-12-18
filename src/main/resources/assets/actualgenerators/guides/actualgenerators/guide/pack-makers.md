@@ -22,7 +22,8 @@ each used when they are there and never required.
   Tool's pads, lines, reach and its drawing through walls; `storm` switches the Tesla Array's
   cloud, rain and bolts.
 
-Every key has a comment with its unit and its range. The server file's sections:
+Every key has its default and its range, and a comment above it, or above the first key of its
+group, gives the unit. The server file's sections:
 
 - `machines`: what one upgrade buys and how many a slot takes, the ramp, and the two tier lists
   `tierSpeedMultiplier` and `tierBatchMultiplier`.
@@ -49,7 +50,8 @@ a comment that says so.
 
 ## Recipe types
 
-Four of the mod's machines read datapack recipes, and JEI shows each on its own page. An
+Five of the mod's machines read datapack recipes, over four recipe types, and JEI shows each on
+its own page. An
 ingredient is `{"count": 1, "tag": "c:dusts/iron"}` or `{"count": 1, "item": "minecraft:sugar"}`,
 a fluid ingredient `{"amount": 250, "tag": "minecraft:water"}`, an item result
 `{"count": 1, "id": "..."}` and a fluid result `{"amount": 125, "id": "..."}`.
@@ -76,7 +78,8 @@ it carries, and `actualgenerators:filter_copy` copies a filter.
 
 - Items: the mod's metals and dusts are under the common tags (`c:ores/lead`,
   `c:raw_materials/lead`, `c:dusts/lead`, `c:ingots/lead`, `c:storage_blocks/lead`, and the same
-  for nickel, silver, `tungsten` for wolframite, `aluminum` for bauxite and `salt`), with
+  for nickel, silver, `tungsten` for wolframite and `aluminum` for bauxite; salt has
+  `c:ores/salt`, `c:dusts/salt` and `c:storage_blocks/salt`), with
   `c:ingots/steel`, `c:ingots/constantan` and `c:silicon`. Every recipe of ours asks for the
   tag, so another mod's lead is lead here.
 - `actualgenerators:blast_fuel` (items): what a blast furnace burns.

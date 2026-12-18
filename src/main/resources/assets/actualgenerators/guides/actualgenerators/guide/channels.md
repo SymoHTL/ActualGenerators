@@ -9,9 +9,8 @@ navigation:
 
 A network has sixteen channels, one per dye colour. Each channel carries **any set** of items,
 fluids, energy and redstone for the whole network: one kind, two, or all four. A pad's window shows
-the sixteen as a palette along the top: the colour, a small picture per kind the channel carries (a
-chest, a drop, a bolt, a torch, two by two), and an arrow up or down when this pad sends or receives
-on it. Click a cell to pick the channel.
+the sixteen as a palette along the top: the colour, faded while the channel carries nothing, and
+an arrow up or down when this pad sends or receives on it. Click a cell to pick the channel.
 
 ## Three levels
 
@@ -19,15 +18,16 @@ The window is three levels, one band each:
 
 1. **The palette** picks a channel.
 2. **The tabs** under it pick a kind: Items, Fluids, Energy or Redstone. The tabs are pictures,
-   since four names do not fit; the band above them names the open one. A tab is filled in the
-   network's colour when the channel carries that kind, and dark when it does not.
+   since four names do not fit; the band above them names the channel. The small box on a tab is
+   filled in the network's colour and ticked when the channel carries that kind, and dark when
+   it does not.
 3. **The open tab** is everything this pad does with that kind on that channel: whether the
    channel carries it, In, Out and Push with a redstone button under each, the spread, the Filter
    slot and the four numbers.
 
 Nothing on a tab is shared with another tab. A pad can pour energy on white while it trickles
-items on white, each with its own numbers, its own filter, its own spread and its own redstone
-modes.
+items on white, each with its own numbers, its own spread and its own redstone modes. Items,
+fluids and the redstone tab have a Filter slot each; energy has none, and no Keep.
 
 ## What a channel carries
 
@@ -69,7 +69,9 @@ to the one before, and the tooltip lists all four:
   turn. It shares what is actually there, never the budget: a chest holding sixty-four never hands
   all sixty-four to the first receiver.
 
-Priority always decides first. Spread only settles ties. The first three cost one insert per send;
+Priority orders the queue, highest first and nearest first among equals, and Nearest first keeps
+to it strictly. Round robin, Random and Even split start somewhere else along that same queue
+every send, so with them a lower priority gets its turn too. The first three cost one insert per send;
 even split costs one per receiver, which is what filling everything at once is worth. With
 hundreds of receivers on one channel that adds up, so it is the one to pick on purpose.
 

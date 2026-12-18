@@ -489,7 +489,7 @@
   "gui.actualgenerators.overview.pad.unloaded": "Unloaded",
   "gui.actualgenerators.overview.pads": "Pads (%s)",
   "gui.actualgenerators.overview.row.flashing": "Flashing in the world now",
-  "gui.actualgenerators.overview.row.hint": "Click: flash it in the world for 7 s",
+  "gui.actualgenerators.overview.row.hint": "Click: flash it in the world for 7.5 s",
   "gui.actualgenerators.picker.claim": "Claim",
   "gui.actualgenerators.picker.claim.hint": "Click: make it yours, and private",
   "gui.actualgenerators.picker.claim.tip": "Nobody's yet: anyone may run it",

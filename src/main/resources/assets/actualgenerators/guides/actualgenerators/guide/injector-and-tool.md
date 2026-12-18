@@ -41,7 +41,7 @@ paused and on a pad that is on no network yet, where they show what it would do.
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
 channels, colour and labels, until its owner clicks the cross on its row in the picker; the cross
 does nothing while anything is still on the network. The picker has a row of sixteen dye cells
-that paint the current network; a fresh network gets a colour from its name so two are told apart
+that paint the current network; a fresh network gets a colour of its own so two are told apart
 before anyone picks.
 
 ## Whose network it is
@@ -107,7 +107,7 @@ free: moving power costs no power.
 
 It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 
-The injector is the one block in the mod that **auto-pulls energy by default**: set beside a
+The injector **auto-pulls energy by default**, as only the Surge Bank also does: set beside a
 generator or a bank, it fills without a pad. A pad on the same network can feed it too, since
 energy moves free.
 
