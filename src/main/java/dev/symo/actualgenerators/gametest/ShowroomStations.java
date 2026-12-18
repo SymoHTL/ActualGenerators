@@ -362,7 +362,7 @@ public final class ShowroomStations {
             take(chargerPad, POWER, TransferKind.ENERGY, 0);
             take(chargerPad, CRYSTALS, TransferKind.ITEM, 0);
             send(chargerPad, PRODUCTS, TransferKind.ITEM);
-            supply(helper, CHARGER, CRYSTALS, () -> new ItemStack(ModItems.FLUX_CRYSTAL.get()));
+            supply(helper, CHARGER, CRYSTALS, () -> new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
 
             helper.setBlock(SIPHON.east(), Blocks.SPAWNER);
             machine(helper, SIPHON, ModBlocks.SPAWNER_SIPHON.get(), SpawnerSiphonBlockEntity.class);

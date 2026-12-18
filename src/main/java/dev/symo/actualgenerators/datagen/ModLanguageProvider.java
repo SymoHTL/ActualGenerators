@@ -153,7 +153,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.full.one", "The filter is full: %s entry");
         add("item.actualgenerators.filter.has_all", "Everything in it is on the list already");
         add(ModItems.CONFIG_CARD.get(), "Config Card");
-        add(ModItems.FLUX_CRYSTAL.get(), "Flux Crystal");
+        add(ModItems.LEAD_FLUX_CRYSTAL.get(), "Lead Flux Crystal");
+        add(ModItems.NICKEL_FLUX_CRYSTAL.get(), "Nickel Flux Crystal");
+        add(ModItems.LITHIUM_FLUX_CRYSTAL.get(), "Lithium Flux Crystal");
         add(ModItems.FLUX_COUPLER.get(), "Flux Coupler");
         add("item.actualgenerators.flux_coupler.on", "Coupler on");
         add("item.actualgenerators.flux_coupler.off", "Coupler off");

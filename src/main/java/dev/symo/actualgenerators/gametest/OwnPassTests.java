@@ -171,7 +171,7 @@ public final class OwnPassTests {
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void crystalChargerRunsOnItsOwnPass(GameTestHelper helper) {
         faceMachine(helper, "crystal_charger", EnergyBalanceTests.crystalCharger(helper, MACHINE),
-                new ItemStack(ModItems.FLUX_CRYSTAL.get()));
+                new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
     }
 
     /**
@@ -252,7 +252,7 @@ public final class OwnPassTests {
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void crystalChargerRunsBetweenBelts(GameTestHelper helper) {
         betweenBelts(helper, "crystal_charger", EnergyBalanceTests.crystalCharger(helper, MACHINE),
-                new ItemStack(ModItems.FLUX_CRYSTAL.get()), 4, 4);
+                new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()), 4, 4);
     }
 
     private static void betweenBelts(GameTestHelper helper, String name, EnergyBalanceTests.Rig rig, ItemStack input,

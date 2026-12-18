@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "actualgenerators:lead_flux_crystal"
+    },
+    "N": {
+      "tag": "c:ingots/nickel"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "N N",
+    "CPC",
+    "N N"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:nickel_flux_crystal"
+  }
+}

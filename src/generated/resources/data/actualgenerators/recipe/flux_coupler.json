@@ -12,7 +12,7 @@
       "item": "actualgenerators:reactor_glass"
     },
     "X": {
-      "item": "actualgenerators:flux_crystal"
+      "item": "actualgenerators:lead_flux_crystal"
     },
     "Z": {
       "item": "actualgenerators:geothermal_casing"

@@ -38,7 +38,9 @@ group, gives the unit. The server file's sections:
 - `crude_blast_furnace`, `electric_blast_furnace`, `refinery`, `chemical_reactor`,
   `resonance_crusher`: sizes, heat, FE per operation. The crusher's `tunedBonusPermille` is the
   bonus a tuned crusher gives.
-- `surge_bank`, `flux_crystal`, `crystal_charger`, `flux_coupler`: storage.
+- `surge_bank`, `crystal_charger`, `flux_coupler`: storage. `lead_flux_crystal`,
+  `nickel_flux_crystal` and `lithium_flux_crystal`: what each crystal holds (`capacity`) and how
+  fast it moves it (`transferRate`).
 - `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy
@@ -107,7 +109,7 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 
 - Energy is Forge Energy and nothing else. Machines, hatches and pads use NeoForge's block
   capabilities for energy, items and fluids, asked for by face; a
-  [Flux Crystal](energy-storage.md) has the item energy capability.
+  [Flux Crystal](energy-storage.md) of any of the three kinds has the item energy capability.
 - A [Logic Pad](logic-pads.md) works on any block that offers one of those capabilities on the
   face the pad is on. It trusts a simulated insert for the one slot it asked, so a block that
   takes less than it said loses nothing: what neither end holds is dropped at the sending pad.

@@ -5,17 +5,20 @@
     "A": {
       "tag": "c:gems/amethyst"
     },
+    "L": {
+      "tag": "c:ingots/lead"
+    },
     "R": {
       "item": "minecraft:redstone_block"
     }
   },
   "pattern": [
-    " A ",
+    "LAL",
     "ARA",
-    " A "
+    "LAL"
   ],
   "result": {
     "count": 1,
-    "id": "actualgenerators:flux_crystal"
+    "id": "actualgenerators:lead_flux_crystal"
   }
 }

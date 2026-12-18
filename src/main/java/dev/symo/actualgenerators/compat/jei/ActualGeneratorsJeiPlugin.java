@@ -110,8 +110,10 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         }
 
         // The items whose point is not obvious from a recipe.
-        registration.addItemStackInfo(ModItems.FLUX_CRYSTAL.get().getDefaultInstance(),
-                Component.translatable("jei.actualgenerators.flux_crystal"));
+        for (var crystal : ModItems.fluxCrystals()) {
+            registration.addItemStackInfo(crystal.get().getDefaultInstance(),
+                    Component.translatable("jei.actualgenerators.flux_crystal"));
+        }
         registration.addItemStackInfo(ModItems.LINKING_TOOL.get().getDefaultInstance(),
                 Component.translatable("jei.actualgenerators.linking_tool"));
         registration.addItemStackInfo(ModItems.FILTER.get().getDefaultInstance(),
