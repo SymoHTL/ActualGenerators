@@ -16,12 +16,14 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
@@ -605,6 +607,7 @@ public final class ShowroomStations {
     static void send(PadFace pad, int channel, TransferKind kind) {
         PadChannel link = pad.link(channel, kind);
         link.setRole(false, true);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         if (kind == TransferKind.ENERGY) {
             link.setDistribution(Distribution.EVEN_SPLIT);
         }

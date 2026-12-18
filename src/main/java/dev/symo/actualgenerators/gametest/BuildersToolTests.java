@@ -5,7 +5,9 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -299,6 +301,7 @@ public final class BuildersToolTests {
                     stock.setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     face(helper, receiver).link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     face(helper, sender).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                    face(helper, sender).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, ROW.get(0), Items.COBBLESTONE), LOT,
                         "the cobblestone that reached the barrel behind a pad the gadget laid"))
@@ -350,6 +353,7 @@ public final class BuildersToolTests {
         stock(helper, source);
         face(helper, pad).link(ITEMS, TransferKind.ITEM).setRole(true, false);
         face(helper, sourcePad).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+        face(helper, sourcePad).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         DataComponentType<String> mode = component("buildinggadgets2:gadget_mode");
 
         helper.startSequence()

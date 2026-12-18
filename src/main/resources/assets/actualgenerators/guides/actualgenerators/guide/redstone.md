@@ -26,9 +26,9 @@ emits the highest of them.
 Where the other tabs have Push, the redstone tab has three **source** buttons. A click on one picks
 it:
 
-- **RS**, signal: the power reaching the pad's block or the block the pad is on, from any side,
-  exactly what a redstone lamp in either place would see. A lever, a button or a redstone block
-  beside the pad or beside its block, dust running into either, a torch, a comparator's output.
+- **RS**, signal: the power reaching the pad's own block from any side, exactly what a
+  redstone lamp in its place would see. A lever, a button or a redstone block beside the pad,
+  dust running into it, a torch, a comparator's output.
 - **CP**, comparator: the block's comparator reading, without a comparator. How full a chest is,
   what a jukebox plays, how far a cauldron is filled.
 - **ST**, stock: how many items the block holds of what the tab's **filter** lets through,
@@ -60,9 +60,8 @@ off by In's emits nothing. On this tab both start on Ignored.
 
 ## The signal a redstone mode waits for
 
-A pad's redstone modes, on every tab, hear the same two places: a signal into the pad's own block
-and a signal into the block the pad is on. A redstone block or a lever on any side of either is
-heard, also one that touches the machine and not the pad. Several pads on one block each hear the
-block they are on.
+A pad's redstone modes, on every tab, hear one place: a signal into the pad's own block. A
+redstone block or a lever on any free side of the pad is heard; one that touches the machine
+and not the pad is not. Several pads in one block space hear the same signal.
 
 Jade shows the level a pad puts out.

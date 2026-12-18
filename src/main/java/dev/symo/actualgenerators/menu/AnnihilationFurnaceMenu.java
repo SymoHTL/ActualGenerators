@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
@@ -187,12 +188,10 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
             return lines;
         }
         int heat = heatPermille();
-        lines.add(new TextLine(HEAT_LINE, heat > 0
-                ? Component.translatable("gui.actualgenerators.furnace.heat", (heat + 5) / 10)
-                : Component.translatable("gui.actualgenerators.furnace.heat.none")
-                        .withStyle(style -> style.withColor(BAD_COLOUR))));
+        lines.add(new TextLine(HEAT_LINE, Component.translatable("gui.actualgenerators.furnace.heat", (heat + 5) / 10)));
         Component load = Component.translatable("gui.actualgenerators.furnace.load", held(), batch());
-        lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000
+        // Red warns of a furnace that works and pays less; one that stands still says why on its status line.
+        lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000 && halt() == Halt.NONE
                 ? load.copy().withStyle(style -> style.withColor(BAD_COLOUR))
                 : load));
         return lines;

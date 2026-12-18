@@ -161,8 +161,12 @@ public final class SpawnerSiphonTests {
                     SpawnerSiphonMenu menu = new SpawnerSiphonMenu(1, player.getInventory(), siphon);
 
                     helper.assertTrue(menu.hasSpawner(), "the screen should see the spawner");
-                    helper.assertValueEqual(menu.energyPerTick(), siphon.generatedEnergyPerTick(),
-                            "and the live rate, warm-up and all");
+                    // Measured (machine/EnergyMeter): what the last second brought, a tick.
+                    helper.assertValueEqual(menu.energyPerTick(), siphon.displayedEnergyRate(),
+                            "and what the siphon made a tick over the last second");
+                    helper.assertTrue(menu.energyPerTick() > 0 && menu.energyPerTick() <= siphon.ratedEnergyPerTick(),
+                            "a siphon ten ticks on a spawner shows " + menu.energyPerTick() + " FE/t against a rating of "
+                                    + siphon.ratedEnergyPerTick());
                     helper.assertValueEqual(menu.spawnCount(), VANILLA_SPAWN_COUNT, "and the mob count");
                     helper.assertValueEqual(menu.averageDelay(), VANILLA_AVERAGE_DELAY, "and the delay");
 

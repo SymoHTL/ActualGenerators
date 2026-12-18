@@ -167,6 +167,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
                 .thenIdle(60)
@@ -188,6 +189,7 @@ public final class LogicPadTests {
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
 
                     LinkNetworkManager manager = manager(helper);
@@ -233,6 +235,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ENERGY, TransferKind.ENERGY);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRole(false, true);
+                    face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, NEAR_PAD).link(ENERGY, TransferKind.ENERGY).setRole(true, false);
                 })
                 .thenIdle(ticks)
@@ -276,6 +279,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ENERGY, TransferKind.ENERGY);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRole(false, true);
+                    face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, NEAR_PAD).link(ENERGY, TransferKind.ENERGY).setRole(true, false);
                 })
                 .thenIdle(ticks)
@@ -412,6 +416,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                     injector(helper).energyStorage().setEnergy(0);
                 })
@@ -447,6 +452,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
                 .thenIdle(EnergyInjectorBlockEntity.USAGE_TICKS + 5)
@@ -503,6 +509,7 @@ public final class LogicPadTests {
                     injector(helper).energyStorage().setEnergy(5L * fee);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
                 .thenIdle(100)
@@ -530,6 +537,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
                 .thenIdle(120)
@@ -562,8 +570,10 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     carry(helper, onward, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                     face(helper, NEAR_PAD).link(onward, TransferKind.ITEM).setRole(false, true);
+                    face(helper, NEAR_PAD).link(onward, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, FAR_PAD).link(onward, TransferKind.ITEM).setRole(true, false);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, FAR, Items.COBBLESTONE), 16,
@@ -698,6 +708,7 @@ public final class LogicPadTests {
                     manager.join(toEast, network);
                     manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
                     fromWest.link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                    fromWest.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     toEast.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     helper.setBlock(INJECTOR, ModBlocks.ENERGY_INJECTOR.get());
                     injector(helper).energyStorage().setEnergy(injector(helper).energyStorage().capacity());
@@ -769,6 +780,17 @@ public final class LogicPadTests {
                     if (helper.getBlockEntity(FROM) instanceof Container barrel) {
                         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     }
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    // A fresh sender waits for a signal: the player sets Out to Ignored in the window.
+                    helper.assertValueEqual(count(helper, TO, Items.COBBLESTONE), 0,
+                            "what a fresh link moved with no signal at the sending pad and Out as it starts");
+                    rightClick(helper, player, FROM_PAD, false);
+                    padWindow(helper, player).clickMenuButton(player, LogicPadMenu.redstonePress(PadAction.OUT, true));
+                    player.closeContainer();
+                    helper.assertValueEqual(face(helper, FROM_PAD).link(0, TransferKind.ITEM).redstoneMode(PadAction.OUT), RedstoneMode.ALWAYS,
+                            "Out's redstone mode after one right click on its button, from Needs a signal");
                 })
                 .thenIdle(80)
                 .thenExecute(() -> helper.assertValueEqual(count(helper, TO, Items.COBBLESTONE), LOT,
@@ -939,6 +961,7 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     carry(helper, 5, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     // The receiver listens on lime instead, which carries items too.
                     face(helper, NEAR_PAD).link(5, TransferKind.ITEM).setRole(true, false);
                 })
@@ -967,6 +990,7 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
 
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                     items(helper, FAR_PAD).setRole(true, false);
                     // Nearest-first is the default spread, so whoever sorts first is handed the lot.
@@ -994,6 +1018,7 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
 
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                     items(helper, FAR_PAD).setRole(true, false);
                     // The spread is the sending pad's own.
@@ -1021,6 +1046,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                     // Out needs a signal, and there is none.
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
@@ -1038,12 +1064,12 @@ public final class LogicPadTests {
         PadFace fresh = detachedPad();
         for (TransferKind kind : TransferKind.all()) {
             PadChannel link = fresh.link(3, kind);
-            RedstoneMode held = kind == TransferKind.REDSTONE ? RedstoneMode.ALWAYS : RedstoneMode.WITHOUT_SIGNAL;
+            boolean signals = kind == TransferKind.REDSTONE;
             helper.assertValueEqual(link.redstoneMode(PadAction.IN), RedstoneMode.ALWAYS,
                     "In's redstone mode on a fresh " + kind + " link");
-            helper.assertValueEqual(link.redstoneMode(PadAction.OUT), held,
+            helper.assertValueEqual(link.redstoneMode(PadAction.OUT), signals ? RedstoneMode.ALWAYS : RedstoneMode.WITH_SIGNAL,
                     "Out's redstone mode on a fresh " + kind + " link");
-            helper.assertValueEqual(link.redstoneMode(PadAction.PUSH), held,
+            helper.assertValueEqual(link.redstoneMode(PadAction.PUSH), signals ? RedstoneMode.ALWAYS : RedstoneMode.WITHOUT_SIGNAL,
                     "Push's redstone mode on a fresh " + kind + " link");
         }
 
@@ -1064,16 +1090,15 @@ public final class LogicPadTests {
         int[] seen = new int[1];
 
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0,
-                        "a fresh sender and a fresh receiver with no signal anywhere: it sends"))
-                .thenExecute(() -> helper.setBlock(besideSender, Blocks.REDSTONE_BLOCK))
-                .thenIdle(2)
-                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
-                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
-                            "cobblestone at the other end while a signal is on at a sender whose Out is as a fresh pad has it");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0,
+                            "cobblestone at the other end of a sender whose Out is as a fresh pad has it, no signal anywhere");
+                    helper.setBlock(besideSender, Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0,
+                        "a signal at a sender whose Out is as a fresh pad has it: it sends"))
+                .thenExecute(() -> {
                     out.setPush(true);
                     IItemHandler door = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
                             helper.absolutePos(SOURCE_PAD), Direction.NORTH);
@@ -1081,20 +1106,24 @@ public final class LogicPadTests {
                     helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 16,
                             "dirt handed back by a Push as a fresh pad has it while a signal is on");
                     out.setRedstoneMode(PadAction.PUSH, RedstoneMode.ALWAYS);
-                    helper.assertValueEqual(out.redstoneMode(PadAction.OUT), RedstoneMode.WITHOUT_SIGNAL,
+                    helper.assertValueEqual(out.redstoneMode(PadAction.OUT), RedstoneMode.WITH_SIGNAL,
                             "Out's redstone mode after Push's was set");
                     helper.assertValueEqual(out.redstoneMode(PadAction.IN), RedstoneMode.ALWAYS,
                             "In's redstone mode after Push's was set");
                     helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 0,
-                            "dirt handed back by a Push set to ignore the signal that still holds Out");
+                            "dirt handed back by a Push set to ignore the signal");
                     helper.assertValueEqual(count(helper, NEAR, Items.DIRT), 16, "dirt at the other end");
-                })
-                .thenIdle(40)
-                .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
-                            "cobblestone at the other end after Push was set to ignore the signal that holds Out");
                     out.setPush(false);
                     helper.setBlock(besideSender, Blocks.AIR);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
+                            "cobblestone at the other end after the signal went from a sender whose Out is as a fresh pad has it");
+                    out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     helper.setBlock(besideReceiver, Blocks.REDSTONE_BLOCK);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > seen[0],
@@ -1622,6 +1651,7 @@ public final class LogicPadTests {
         // first cold, the best of the rest warm. The clock is moved past every Delay between passes.
         for (PadFace pusher : pushers) {
             pusher.link(ITEMS, TransferKind.ITEM).setRole(true, true);
+            pusher.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
             Container barrel = (Container) helper.getLevel().getBlockEntity(pusher.targetPos());
             for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
                 barrel.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
@@ -1680,6 +1710,7 @@ public final class LogicPadTests {
         helper.assertValueEqual(door.insertItem(0, cobble, false).getCount(), 64,
                 "a pad with PU on no channel hands the whole lot back");
         items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         helper.assertValueEqual(door.insertItem(0, cobble, false).getCount(), 64,
                 "EX is the timed pull, not the door: still handed back");
         items(helper, SOURCE_PAD).setRole(false, false);
@@ -1971,10 +2002,12 @@ public final class LogicPadTests {
                             ChannelSettings.bit(TransferKind.ITEM) | ChannelSettings.bit(TransferKind.ENERGY),
                             "white carries both");
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, NEAR_PAD).link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     face(helper, FAR_PAD).link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     // Roles are per kind: the bank end says so for energy, in its own words.
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setRole(false, true);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, FAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
                 })
                 .thenIdle(80)
@@ -2053,6 +2086,7 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel sender = items(helper, SOURCE_PAD);
                     sender.setRole(false, true);
+                    sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     sender.nudgeAmount(4 - sender.amount());
                     sender.nudgeDelay(40 - sender.delayTicks());
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -2146,6 +2180,7 @@ public final class LogicPadTests {
         pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(MachineTier.IRON).copy());
         PadChannel sender = items(helper, SOURCE_PAD);
         sender.setRole(false, true);
+        sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         sender.setDelay(1);
         items(helper, NEAR_PAD).setRole(true, false);
         Set<Integer> seen = new HashSet<>();
@@ -2178,6 +2213,7 @@ public final class LogicPadTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel sender = items(helper, SOURCE_PAD);
                     sender.setRole(false, true);
+                    sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     sender.nudgeAmount(4 - sender.amount());
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
@@ -2248,6 +2284,7 @@ public final class LogicPadTests {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, SOURCE_PAD).nudgeKeep(8);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
@@ -2418,9 +2455,17 @@ public final class LogicPadTests {
     }
 
     /**
+     * A pad hears the redstone that reaches its OWN block and no other, not what reaches the block
+     * it faces (from 2026-12-16 to 2026-12-18 a pad also heard a signal into the block it is on).
+     * A pad a player places on every face of a block in turn, and a redstone block at
+     * each of the five free sides of the pad's own block and at each of the five free sides of
+     * the block the pad is on: the pad is powered while one stands beside its own block and not
+     * after, and never by one beside the block it is on. Then each of the three actions set to
+     * need a signal moves nothing without the redstone block and moves with it, and stops again
+     * when it goes; and Out moves nothing with the redstone block beside the block the pad is on.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 600)
-    public static void aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction(GameTestHelper helper) {
+    public static void aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper);
         BlockPos host = new BlockPos(2, 3, 2);
         helper.setBlock(host, Blocks.STONE);
@@ -2442,7 +2487,10 @@ public final class LogicPadTests {
                     places++;
                     BlockState was = helper.getBlockState(beside);
                     helper.setBlock(beside, Blocks.REDSTONE_BLOCK);
-                    if (!padBlock.isPowered()) {
+                    if (behind && padBlock.isPowered()) {
+                        deaf.add("pad on the " + face + " face, redstone block " + side + where
+                                + ": heard, and it stands beside no side of the pad's own block");
+                    } else if (!behind && !padBlock.isPowered()) {
                         deaf.add("pad on the " + face + " face, redstone block " + side + where + ": not heard");
                     }
                     helper.setBlock(beside, was);
@@ -2468,6 +2516,7 @@ public final class LogicPadTests {
         PadChannel out = items(helper, SOURCE_PAD);
         PadChannel in = items(helper, NEAR_PAD);
         out.setRole(false, true);
+        out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         in.setRole(true, false);
         out.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
         // Above each pad's block and beside nothing else of the rig: the two pad blocks stand side by side.
@@ -2497,16 +2546,13 @@ public final class LogicPadTests {
                             "the redstone block is gone: Out stops");
                     helper.setBlock(besideSendersBlock, Blocks.REDSTONE_BLOCK);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > seen[0],
-                        "Out needs a signal and a redstone block stands beside the block the pad is on: it sends"))
-                .thenExecute(() -> helper.setBlock(besideSendersBlock, Blocks.AIR))
-                .thenIdle(2)
-                .thenExecute(() -> seen[0] = count(helper, NEAR, Items.COBBLESTONE))
                 .thenIdle(40)
                 .thenExecute(() -> {
                     helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) > 0, "the rig: the sender still holds cobblestone");
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), seen[0],
-                            "the redstone block beside the block the pad is on is gone: Out stops");
+                            "cobblestone at the other end while Out needs a signal and the redstone block stands"
+                                    + " beside the block the pad is on, not beside the pad");
+                    helper.setBlock(besideSendersBlock, Blocks.AIR);
                     out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     in.setRedstoneMode(PadAction.IN, RedstoneMode.WITH_SIGNAL);
                 })
@@ -2875,6 +2921,7 @@ public final class LogicPadTests {
         carry(helper, ITEMS, TransferKind.ITEM);
         UUID network = face(helper, SOURCE_PAD).networkId();
         items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, SOURCE_PAD).setKeep(5);
         face(helper, SOURCE_PAD).setLabel("row");
         ItemStack setFilter = ModItems.FILTER.toStack();
@@ -2931,6 +2978,7 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, SOURCE_PAD).setKeep(5);
 
         ServerPlayer player = testPlayer(helper);
@@ -2979,6 +3027,7 @@ public final class LogicPadTests {
         carry(helper, ITEMS, TransferKind.ITEM);
         UUID network = face(helper, SOURCE_PAD).networkId();
         items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, SOURCE_PAD).setKeep(7);
         face(helper, SOURCE_PAD).setLabel("placed");
         ItemStack setFilter = ModItems.FILTER.toStack();
@@ -3043,6 +3092,7 @@ public final class LogicPadTests {
         UUID theirs = manager(helper).create("Locked stranger's", helper.getLevel().dimension(), stranger);
         manager(helper).join(face(helper, FAR_PAD), theirs);
         items(helper, FAR_PAD).setRole(false, true);
+        items(helper, FAR_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, FAR_PAD).setKeep(3);
         face(helper, FAR_PAD).setLabel("theirs");
         PadSnapshot snapshot = PadSnapshot.of(face(helper, FAR_PAD));
@@ -3123,6 +3173,7 @@ public final class LogicPadTests {
         linkAll(helper, SOURCE_PAD, FAR_PAD);
         carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, FAR_PAD).setRole(true, false);
         face(helper, SOURCE_PAD).setLabel("in");
         LinkNetworkManager manager = manager(helper);

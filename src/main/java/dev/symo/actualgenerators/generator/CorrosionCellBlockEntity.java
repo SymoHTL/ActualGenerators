@@ -128,7 +128,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         }
 
         // Each tick does its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        energy.generate(generatedEnergyPerTick(processing.getCount()));
+        make(generatedEnergyPerTick(processing.getCount()));
         progress += tickOf(baseTicksPerStage());
         setChanged();
         if (progress >= WHOLE_OPERATION) {
@@ -196,12 +196,6 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
             return 0;
         }
         return Math.max(0, Math.min(Math.min(maxBatch(), input.getCount()), roomFor(result)));
-    }
-
-    @Override
-    public int displayedEnergyRate() {
-        int batch = processing.isEmpty() ? currentBatch() : processing.getCount();
-        return batch <= 0 ? 0 : generatedEnergyPerTick(batch);
     }
 
     /** The batch already taken out of the input slot, empty when the cell is between operations. */

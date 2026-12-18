@@ -270,11 +270,6 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return pending > 0 ? rate : 0;
-    }
-
-    @Override
     public double progressFraction() {
         return duration > 0 ? progress / (double) duration : 0;
     }
@@ -346,7 +341,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     private boolean payOut() {
         int remaining = Math.max(1, duration - progress);
         long due = pending / remaining;
-        long accepted = energy.generate(due);
+        long accepted = make(due);
         pending -= accepted;
         if (accepted < due) {
             return stop(whyFull());

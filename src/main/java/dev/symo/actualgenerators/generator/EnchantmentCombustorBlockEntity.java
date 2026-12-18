@@ -135,11 +135,6 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         return tuning().generatorEnergyPerTick(baseEnergyPerTick(), totalSpeedMultiplier(), 1);
     }
 
-    @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
     public int energyPerEnchantmentLevel() {
         return ServerConfig.valueOr(ServerConfig.COMBUSTOR_FE_PER_ENCHANTMENT_LEVEL, 2_000);
     }
@@ -164,7 +159,7 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         }
 
         // Each tick burns its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        energy.generate(generatedEnergyPerTick());
+        make(generatedEnergyPerTick());
         progress += tickOf(baseTicksPerItem());
         setChanged();
         if (progress >= WHOLE_OPERATION) {

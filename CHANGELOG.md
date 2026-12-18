@@ -16,7 +16,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
   its rating growing with the square of the plate; brings up Thermal Brine.
 - **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava. Corium
-  burns whoever stands in it ten times as hard as lava, lights nothing and leaves water alone.
+  burns whoever stands in it ten times as hard as lava and what is dropped into it as lava
+  does, lights nothing and leaves water alone.
 - **Tesla Array**: the endgame. A hexagonal deck under one huge coil, paid day and night, double
   in rain, twenty times in a storm, and it can seed a storm over itself.
 

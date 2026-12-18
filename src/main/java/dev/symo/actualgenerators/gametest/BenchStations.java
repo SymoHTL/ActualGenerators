@@ -17,10 +17,12 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -852,6 +854,7 @@ public final class BenchStations {
                 pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, ModItems.NETHERITE_TIER_UPGRADE.toStack());
                 PadChannel link = pad.link(channel, kind);
                 link.setRole(taking, !taking);
+                link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                 // At or past the ceiling an amount follows the tier.
                 link.setAmount(Integer.MAX_VALUE);
                 link.setDelay(pad.delayStart(kind));

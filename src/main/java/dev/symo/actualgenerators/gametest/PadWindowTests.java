@@ -104,6 +104,7 @@ public final class PadWindowTests {
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
         carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, SOURCE_PAD).setPush(true);
         items(helper, NEAR_PAD).setRole(true, false);
         LogicPadMenu sender = window(helper, player, SOURCE_PAD);
@@ -198,6 +199,7 @@ public final class PadWindowTests {
         UUID network = source.networkId();
         PadChannel link = items(helper, SOURCE_PAD);
         link.setRole(true, true);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         link.setPriority(5);
         link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
         link.setDistribution(Distribution.ROUND_ROBIN);

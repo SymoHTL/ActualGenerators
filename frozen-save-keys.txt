@@ -55,6 +55,7 @@ key CorrosionCellBlockEntity Input
 key CorrosionCellBlockEntity Output
 key CorrosionCellBlockEntity Processing
 key CorrosionCellBlockEntity Progress
+key CrudeBlastFurnaceBlockEntity Charge
 key CrudeBlastFurnaceBlockEntity Duration
 key CrudeBlastFurnaceBlockEntity Fuel
 key CrudeBlastFurnaceBlockEntity Pending

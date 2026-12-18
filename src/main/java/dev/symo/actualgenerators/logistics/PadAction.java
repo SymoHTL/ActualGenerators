@@ -24,6 +24,9 @@ public enum PadAction {
     /**
      */
     public RedstoneMode startsWith(TransferKind kind) {
-        return this == IN || kind == TransferKind.REDSTONE ? RedstoneMode.ALWAYS : RedstoneMode.WITHOUT_SIGNAL;
+        if (this == IN || kind == TransferKind.REDSTONE) {
+            return RedstoneMode.ALWAYS;
+        }
+        return this == OUT ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
     }
 }
