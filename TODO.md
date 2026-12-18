@@ -70,10 +70,12 @@ Open from this review:
   byte save to every client near it; it tells no client now. Red on all 19 balance rows first
   ("its block, with its whole save, was sent to every client near it on 21 of the reading's 51
   ticks"). `knowledge/why-a-machine-stands-still.md`.
-  **His pick, open**: an underfed machine works one tick and is starved the next, so its red
-  status line (and Jade's) blinks up to ten times a second. (a) hold the reason for one second
-  after the last stop, (b) leave it blinking, (c) a separate word for "runs short of power".
-  Nothing of it is built until he picks.
+  His pick, 2026-12-18, for the status line of a machine that works one tick and is starved
+  the next: "(a) Hold one second (Recommended)". Built the same day: a reason that cut work
+  short stays said for 20 ticks after the machine works again (`MachineBlockEntity.halt`).
+  The agent's calls in it, his to change: every reason is held, not only the two about
+  power; a machine that stood still for longer says nothing the moment it works; the later
+  of two reasons wins; 20 ticks is a constant, no config key.
 - "10 why does it need 3?" (the infuser's three pads in the showroom). Answered, nothing built:
   Mekanism's own side setup gives copper, the infusion item and the alloy a face each, the rig
   leaves that setup alone, and the copper comes off the base's network while the redstone comes
@@ -85,8 +87,8 @@ Open from this review:
   `FluxCouplerScreen`, `TeslaArrayScreen`, `LinkOverlayOptionsScreen` and `PadApplyScreen`,
   and in `MachineScreen` the ramp bar's percentage, the side panel's letters and the auto
   button's "IN" / "OUT".
-- The network overview's centre has a line of its own and the list shows 14 rows, not 15: the
-  agent's call (the old line never showed the coordinates), his to reverse.
+- The network overview's centre has a line of its own and the list shows 14 rows, not 15.
+  His pick, 2026-12-18: "Keep the Centre line".
 - Batch a window's fills and text into one draw (`LogicPadScreen`, `MachineScreen`,
   `NetworkPickerScreen`), read off the next spark profile.
 
@@ -320,6 +322,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      Foregoing's Resourceful Furnace fed and emptied through pads. The furnace hands its ore
      back through any face, so a pad that sends from it needs a Filter for the ingot; with one
      it delivers (`knowledge/pack-compat-run.md`, "A machine that hands its inputs back").
+     Asked whether the guide should say so, he asked back (2026-12-18): "i dont understand?
+     if the pad doesnt allow output/passthough how would it be a problem?" Answered: it is
+     none for a pad that only receives there; only the pad with Out switched on at the
+     furnace, the one that fetches the ingots, takes the ore too. The guide is left as it is
+     until he says add it.
    - NOT RUN against the pads: the rest of Just Dire Things (table rows only; Flux Networks and
      LaserIO have had one each since 2026-12-13, a Surge Bank into a plug or a node and a point or
      a linked node into a bank, both at the bank's full 20,000 FE/t; Super Factory Manager one
@@ -520,6 +527,11 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The held reason (2026-12-18, his pick "(a) Hold one second"; not seen in a client):
+  - A machine fed less than it draws (a crusher on a trickle of power): its red status line
+    reads "Not enough energy" and stands still, in the window and in Jade, where it blinked.
+  - A machine that stood still for more than a second and is given what it lacked: the line
+    is gone at once, not a second later.
 - His review of 2026-12-17 (nothing of it seen in a client; showroom, `/showroom go mods` for
   the infusers):
   - Crude Blast Furnace window: the flame stands on the game's grey unlit flame, lit or not.

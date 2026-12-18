@@ -111,6 +111,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
      */
     @NotSaved("said again by the first tick after a load that does no work")
     private Halt halt = Halt.NONE;
+    /**
+     * The reason of the last stop that cut WORK short, and the game time it stays said until
+     * ({@link #halt()}): written on the tick a working machine stops, compared by whoever looks,
+     * never counted down. A machine that works one tick and is starved the next would otherwise
+     * say its reason and nothing by turns, ten times a second (Symo's pick, 2026-12-18: "(a) Hold
+     * one second").
+     */
+    @NotSaved("a second of what the status line says: the next stop that cuts work short sets it again")
+    private Halt cutShort = Halt.NONE;
+    @NotSaved("the game time cutShort is said until: a second of what the status line says")
+    private long saidUntil;
     @NotSaved("true on every load, so the first tick reads the redstone again")
     private boolean powerUnread = true;
     private boolean working;
@@ -383,6 +394,12 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * 2026-12-12).
      */
     public static final int WHOLE_OPERATION = 100_000_000;
+    /**
+     * Ticks a reason that cut work short stays said after the machine works again ({@link #halt}):
+     * a second, so the status line of a machine that works one tick and is starved the next
+     * stands still. Not a balance number and not in the config: it is how long a line stays up.
+     */
+    public static final int HALT_HOLD_TICKS = 20;
 
     /**
      * The share of {@link #WHOLE_OPERATION} one tick does of an operation {@code baseTicks} long
@@ -494,14 +511,30 @@ public abstract class MachineBlockEntity extends BlockEntity {
             // draws follows from it, and a machine short of power or on a full buffer starts and
             // stops every other tick. Until 2026-12-17 each of those sent the block and its whole
             // save to every client near it (EnergyBalanceTests, the fifth reading of every row).
+            if (!didWork && halt != Halt.NONE) {
+                // The stop that cut work short, and only that one: a machine that stands still is
+                // not written down again at every look for work, so what a player puts right after
+                // more than a second shows the moment the machine works.
+                cutShort = halt;
+                saidUntil = level.getGameTime() + HALT_HOLD_TICKS;
+            }
             working = didWork;
             setChanged();
         }
     }
 
-    /** Why this machine is not working, or {@link Halt#NONE} while it is. */
+    /**
+     * What this machine SAYS about not working: why it stands still, or, while it works, the
+     * reason that last cut its work short if that was under {@link #HALT_HOLD_TICKS} ago, or
+     * {@link Halt#NONE}. The one reading of the reason there is: the window ({@code
+     * MachineMenu.DATA_HALT}) and Jade both ask here, so both hold alike. A comparison on a read,
+     * nothing a tick.
+     */
     public Halt halt() {
-        return halt;
+        if (halt != Halt.NONE || cutShort == Halt.NONE) {
+            return halt;
+        }
+        return level != null && level.getGameTime() < saidUntil ? cutShort : Halt.NONE;
     }
 
     /**

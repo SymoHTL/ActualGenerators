@@ -115,6 +115,52 @@ N of 51 ticks" and N above nought is red. Seen red with the old code on all 19 r
 ticks each. The probe proves itself at the end of every reading: a `sendBlockUpdated` by hand
 must show up in the same set, or the count read nothing.
 
-Still open, his pick: the red line in the window and in Jade blinks with the machine, up to
-ten times a second. Holding the shown reason for a second is a change to what he reads, so it
-waits for his word (`TODO.md`).
+## The reason is held for a second (2026-12-18)
+
+What was left of the question: the red line in the window and in Jade blinked with the machine,
+up to ten times a second, since a machine that works says nothing. Asked, with three options
+(hold it a second, leave it blinking, a separate word for "runs short of power"), Symo picked
+"(a) Hold one second".
+
+`MachineBlockEntity.halt()` is now what the machine SAYS, and the raw field is private, so the
+window's `DATA_HALT` and Jade's line cannot read anything else. `serverTick` stamps the reason
+and `game time + HALT_HOLD_TICKS` (20) on the working-to-stopped edge only; `halt()` returns the
+standing reason while there is one, else the stamped one while the game time is under the
+stamp. Both fields are `@NotSaved`. Cost: one write on a stop that follows work, one comparison
+on a read (a window open on the machine, a Jade look), nothing a tick. On the crusher fed on
+every other tick the reason it gives changed 20,000 times in 20,000 starts and stops before and
+0 times with the hold, so an open window's data slot no longer flips either.
+
+Calls made while building it, his to change:
+
+- EVERY reason is held, not only `NO_POWER` and `BUFFER_FULL`: a machine short of ore on every
+  other tick blinks the same way.
+- Only a stop that cut WORK short is stamped. A stopped machine looks again every
+  `idleRecheckTicks` (20) and fails again; stamping there would keep a reason on the line for
+  up to a second after a player put it right. A machine that stood still says nothing on the
+  tick it works.
+- The later stop's reason wins inside a hold.
+- Twenty ticks is a constant, not a config key.
+
+Gates: the `edge` reading of every per-tick row counts, over its ten stops and starts, the ticks
+on which the machine worked again and still said what had stopped it (the row ends "still
+saying NO_POWER on 10 of those 10 ticks it worked again"; fewer than ten is red), and
+`aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger` walks one crusher on the server's own
+ticks: said through the hold and `NONE` from tick 20, the later of two reasons, `NONE` after a
+long stop. Seen red before the hold existed: all 19 rows ("still said what had stopped it
+after 0 of them") and the crusher test ("1 ticks after that stop it says NONE and should say
+NO_POWER"). Two mutations afterwards, a run each since both hit the crusher test: the hold
+never running out ("20 ticks after that stop it says NO_POWER and should say NONE"), and a
+stamp on every failed look instead of the edge ("the crusher stood without power for 23 ticks,
+longer than the hold of 20, and on the tick it works again it says NO_POWER"); the second also
+turned `CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor` red ("while it burns
+it says NO_FUEL, not NONE"), so a furnace lit after a long wait is a second guard of the edge.
+
+One trap on the way: the crusher test's first green-candidate run was red for its own rig. The
+step that takes the ore away did not hand it back on the tick the crusher stopped, so the next
+step's "works again" failed with the rig's message, not the hold's. A red counts only with the
+message its defect should give (`gametest-traps.md`).
+
+A manual loop of `serverTick` calls does not advance the game time, so inside the `[perf]`
+test's loop a hold never runs out; the "changed 0 times" there is also what a real underfed
+machine does, since every stop stamps again within the second.

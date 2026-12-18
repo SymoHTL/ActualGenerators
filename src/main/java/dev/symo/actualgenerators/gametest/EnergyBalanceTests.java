@@ -27,6 +27,7 @@ import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -379,6 +380,189 @@ public final class EnergyBalanceTests {
                             + " is not among what its chunk sends, so the line above read nothing");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A reason that cut work short stays said for a second after the machine works again, and
+     * no longer (Symo's pick of 2026-12-18 for a machine that works one tick and is starved the
+     * next, its status line and Jade's blinking with it: "(a) Hold one second"). One fitted
+     * crusher on the server's own ticks: its power is cut for a tick and it says so on every
+     * tick it works for the rest of {@code HALT_HOLD_TICKS} and says nothing after; cut short by
+     * something else it says that, and by want of power again inside that hold the newer of the
+     * two; and stopped for longer than the hold it says nothing on the tick it works again, so
+     * what a player puts right shows at once.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger(GameTestHelper helper) {
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
+        Rig rig = resonanceCrusher(helper, MACHINE);
+        int hold = MachineBlockEntity.HALT_HOLD_TICKS;
+        // Longer than the hold, and long enough that the stopped crusher has looked for work again once.
+        int longStop = Math.max(hold, ServerConfig.idleRecheckTicks()) + 3;
+        Held held = new Held(hold, longStop);
+        helper.startSequence()
+                .thenExecute(() -> start(crusher, rig.place(), true))
+                .thenExecuteFor(2 * hold + longStop + 40, () -> held.tick(helper, crusher.get(), rig))
+                .thenExecute(() -> helper.assertTrue(held.phase == Held.DONE, "the reading of a reason held for "
+                        + hold + " ticks stopped at step " + held.phase + " of " + Held.DONE + ", where "
+                        + held.waitsFor))
+                .thenSucceed();
+    }
+
+    /**
+     * The steps of {@link #aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger}: one call a
+     * tick, after the crusher's own tick, reading what that tick did and setting up the next.
+     */
+    private static final class Held {
+        static final int WARM = 0;
+        static final int CUT = 1;
+        static final int SAID = 2;
+        static final int STARVED = 3;
+        static final int NEWER = 4;
+        static final int CUT_AGAIN = 5;
+        static final int NEWEST = 6;
+        static final int LONG_CUT = 7;
+        static final int LONG_STOP = 8;
+        static final int AT_ONCE = 9;
+        static final int DONE = 10;
+
+        private final int hold;
+        private final int longStop;
+        int phase = WARM;
+        String waitsFor = "the crusher had to work three ticks running";
+        private int running;
+        /** The game time of the stop under watch. */
+        private long at;
+        private Halt other = Halt.NONE;
+
+        Held(int hold, int longStop) {
+            this.hold = hold;
+            this.longStop = longStop;
+        }
+
+        void tick(GameTestHelper helper, ResonanceCrusherBlockEntity machine, Rig rig) {
+            long now = helper.getLevel().getGameTime();
+            boolean power = true;
+            boolean ore = true;
+            switch (phase) {
+                case WARM -> {
+                    running = machine.isWorking() ? running + 1 : 0;
+                    if (running >= 3) {
+                        helper.assertTrue(machine.halt() == Halt.NONE,
+                                "a crusher that has worked three ticks running says " + machine.halt());
+                        power = false;
+                        next(CUT, "the crusher, its buffer emptied, had to stop");
+                    }
+                }
+                case CUT -> {
+                    power = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        helper.assertTrue(machine.halt() == Halt.NO_POWER,
+                                "a crusher stopped on an empty buffer says " + machine.halt());
+                        power = true;
+                        next(SAID, "the crusher, fed again, had to work through the hold and a tick past it");
+                    }
+                }
+                case SAID -> {
+                    works(helper, machine, now);
+                    Halt wanted = now < at + hold ? Halt.NO_POWER : Halt.NONE;
+                    helper.assertTrue(machine.halt() == wanted, String.format(Locale.ROOT,
+                            "the crusher stopped for want of power for one tick and has worked on every tick since; "
+                                    + "%d ticks after that stop it says %s and should say %s: a reason that cut work "
+                                    + "short stays said for MachineBlockEntity.HALT_HOLD_TICKS = %d ticks after the "
+                                    + "stop and no longer, or the status line of a machine that is fed on every "
+                                    + "other tick blinks (MachineBlockEntity.halt)",
+                            now - at, machine.halt(), wanted, hold));
+                    if (now > at + hold) {
+                        ore = false;
+                        next(STARVED, "the crusher, its ore taken away, had to stop");
+                    }
+                }
+                case STARVED -> {
+                    ore = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        other = machine.halt();
+                        helper.assertTrue(other != Halt.NONE && other != Halt.NO_POWER,
+                                "a crusher stopped with nothing in it says " + other);
+                        ore = true;
+                        next(NEWER, "the crusher, given ore again, had to work");
+                    }
+                }
+                case NEWER -> {
+                    works(helper, machine, now);
+                    helper.assertTrue(machine.halt() == other, "the crusher ran out of ore for a tick and on the tick"
+                            + " it works again it says " + machine.halt() + ", not " + other);
+                    power = false;
+                    next(CUT_AGAIN, "the crusher, its buffer emptied a second time, had to stop");
+                }
+                case CUT_AGAIN -> {
+                    power = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        power = true;
+                        next(NEWEST, "the crusher, fed again, had to work");
+                    }
+                }
+                case NEWEST -> {
+                    works(helper, machine, now);
+                    helper.assertTrue(machine.halt() == Halt.NO_POWER, "the crusher was cut short by " + other
+                            + " and two ticks later by want of power, and working again it says " + machine.halt()
+                            + ": the reason said is the one of the last stop");
+                    power = false;
+                    next(LONG_CUT, "the crusher, its buffer emptied a third time, had to stop");
+                }
+                case LONG_CUT -> {
+                    power = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        next(LONG_STOP, "the crusher had to stand without power for " + longStop + " ticks");
+                    }
+                }
+                case LONG_STOP -> {
+                    power = now >= at + longStop;
+                    if (power) {
+                        next(AT_ONCE, "the crusher, fed after a long stop, had to work");
+                    }
+                }
+                case AT_ONCE -> {
+                    works(helper, machine, now);
+                    helper.assertTrue(machine.halt() == Halt.NONE, String.format(Locale.ROOT,
+                            "the crusher stood without power for %d ticks, longer than the hold of %d, and on the "
+                                    + "tick it works again it says %s: only the stop that cut WORK short is held "
+                                    + "(the working-to-stopped edge in MachineBlockEntity.serverTick); a machine "
+                                    + "that stood still says nothing the moment it works, so what a player puts "
+                                    + "right shows at once",
+                            now - at - 1, hold, machine.halt()));
+                    next(DONE, "nothing");
+                }
+                default -> {
+                }
+            }
+            MachineEnergyStorage buffer = machine.energyStorage();
+            buffer.setEnergy(power ? buffer.capacity() : 0);
+            if (ore) {
+                rig.upkeep().run();
+            } else {
+                empty(machine.inputHandler());
+                empty(machine.outputHandler());
+            }
+            if (power && ore) {
+                // What the buffer and the slot do themselves when what the crusher waits for arrives.
+                machine.wake();
+            }
+        }
+
+        private void works(GameTestHelper helper, ResonanceCrusherBlockEntity machine, long now) {
+            helper.assertTrue(machine.isWorking(), "step " + phase + ": the crusher, given what it lacked, did not"
+                    + " work " + (now - at) + " ticks after it stopped; it says " + machine.halt());
+        }
+
+        private void next(int step, String wait) {
+            phase = step;
+            waitsFor = wait;
+        }
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 600)
@@ -935,6 +1119,13 @@ public final class EnergyBalanceTests {
                                     + "(MachineBlockEntity.serverTick), and one short of power or on a full buffer "
                                     + "does it every other tick",
                             name, DRAINS, edge.told, Edge.DRAIN_TICKS - 1));
+                    helper.assertTrue(edge.said == DRAINS, String.format(Locale.ROOT,
+                            "%s fitted stood stopped and worked again %d times, a stop every %d ticks, and on the "
+                                    + "tick it worked again it still said what had stopped it after %d of them: a "
+                                    + "reason that cut work short stays said for MachineBlockEntity.HALT_HOLD_TICKS "
+                                    + "= %d ticks after the stop, or the machine's status line and Jade's blink "
+                                    + "with every start and stop (MachineBlockEntity.halt)",
+                            name, DRAINS, DRAIN_EVERY, edge.said, MachineBlockEntity.HALT_HOLD_TICKS));
                 });
     }
 
@@ -965,6 +1156,9 @@ public final class EnergyBalanceTests {
         private int resumed;
         /** Ticks of the fifth reading, the first aside, on which the machine's own tick sent its block to its clients. */
         private int told;
+        /** Resumes of the fifth reading on which the machine, working again, still said what it had stood stopped for. */
+        private int said;
+        private Halt stoodFor = Halt.NONE;
         private boolean waiting;
 
         Edge(boolean pull) {
@@ -1031,6 +1225,9 @@ public final class EnergyBalanceTests {
                 waiting = false;
                 if (machine.isWorking()) {
                     resumed++;
+                    if (stoodFor != Halt.NONE && machine.halt() == stoodFor) {
+                        said++;
+                    }
                 }
                 buffer.setEnergy(pull ? 0 : buffer.capacity());
             } else if (calls >= 2 && (calls - 2) % DRAIN_EVERY == 0 && drawn < DRAINS) {
@@ -1039,6 +1236,7 @@ public final class EnergyBalanceTests {
                 if (onEdge && !machine.isWorking()) {
                     stood++;
                 }
+                stoodFor = machine.halt();
                 IEnergyStorage pipe = door.get();
                 int moved = pipe == null ? 0 : pull ? pipe.receiveEnergy(want(), false) : pipe.extractEnergy(want(), false);
                 if (moved > 0) {
@@ -1063,9 +1261,10 @@ public final class EnergyBalanceTests {
                 fifth = "fill NOT READ, the door is narrower than the work";
             } else {
                 fifth = String.format(Locale.ROOT,
-                        "worked on the next tick after %d of %d %ss of %,d FE %s, its block sent to its clients on %d of %d ticks",
+                        "worked on the next tick after %d of %d %ss of %,d FE %s, its block sent to its clients on %d of %d ticks,"
+                                + " still saying %s on %d of those %d ticks it worked again",
                         resumed, DRAINS, nudge, want(), pull ? "into the empty buffer" : "out of the full buffer",
-                        told, DRAIN_TICKS - 1);
+                        told, DRAIN_TICKS - 1, stoodFor, said, DRAINS);
             }
             return fourth + "; " + fifth;
         }

@@ -194,8 +194,10 @@ transfer pass: under 90 % of the metered figure is red, and so is a reading whos
 on its ceiling or floor) and the `edge` reading of the same rows (with the buffer held one
 and a half ticks of work from its edge the machine works nine ticks in ten; a generator
 stopped on a full buffer works on the tick after something drew from it, ten draws of
-ten; and through those ten stops and starts its own tick asks for its block to be sent to no
-client) with `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient`,
+ten; through those ten stops and starts its own tick asks for its block to be sent to no
+client; and on each of the ten ticks it works again it still says what had stopped it) with
+`EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient` and
+`aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger`,
 `BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
 tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`;
@@ -531,11 +533,25 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   draws or a generator on a full buffer starts and stops every other tick: each start and stop
   sent the block and its whole save, 768 bytes for a fitted crusher, to every client near it
   (Symo, 2026-12-17: "what if they switch from 1 tick to the next between status messages?")
-  — gates: the last figure of the `edge` reading of every per-tick `EnergyBalanceTests` row
-  (ten stops and starts; the machine's own tick asking its chunk to send its block on any of
-  the reading's 51 ticks is red, read by `gametest/Told.queued`, which proves itself against a
-  `sendBlockUpdated` by hand) and
+  — gates: the "sent to its clients" figure of the `edge` reading of every per-tick
+  `EnergyBalanceTests` row (ten stops and starts; the machine's own tick asking its chunk to
+  send its block on any of the reading's 51 ticks is red, read by `gametest/Told.queued`,
+  which proves itself against a `sendBlockUpdated` by hand) and
   `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient`.
+  `knowledge/why-a-machine-stands-still.md`.
+- **A reason that cut work short stays said for a second**: `MachineBlockEntity.halt()` is
+  what the machine SAYS, and the window (`MachineMenu.DATA_HALT`) and Jade read nothing else.
+  A stop that follows a working tick (the working-to-stopped edge in `serverTick`) keeps its
+  reason, and for `HALT_HOLD_TICKS` (20) after it a machine that works again still says it; a
+  later stop's reason takes its place, and a machine that stood still says nothing the moment
+  it works, so what a player puts right shows at once. A game time compared on a read: never a
+  ticker, never saved, nothing sent. A machine fed less than it draws works one tick and is
+  starved the next, and its red line and Jade's blinked up to ten times a second (Symo's pick,
+  2026-12-18: "(a) Hold one second") — gates: the last figure of the `edge` reading of every
+  per-tick `EnergyBalanceTests` row (still saying what stopped it on fewer than all ten of the
+  ticks it worked again is red) and
+  `EnergyBalanceTests.aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger` (said through
+  the hold and not a tick past it, the later of two reasons, nothing after a long stop).
   `knowledge/why-a-machine-stands-still.md`.
 - **A recipe page of ours is laid out by `recipe/RecipePage`**, which names no class of the
   recipe viewer: every slot with its amount beside it in a box it fits, nothing over anything,
