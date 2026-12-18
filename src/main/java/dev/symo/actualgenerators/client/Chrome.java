@@ -125,11 +125,6 @@ final class Chrome {
         graphics.drawString(font, text, x, y, colour, shadow);
     }
 
-    static void text(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
-                     Component text, int colour) {
-        graphics.drawString(font, text, left + box.x(), top + box.y(), colour, false);
-    }
-
     /**
      * A line of the pad window, in the form that fits its box, at its alignment, in its tone.
      * The form is picked by the font that draws it; should a language the test never measured
@@ -151,6 +146,39 @@ final class Chrome {
         int x = left + line.x(width);
         graphics.drawString(font, run, x + line.lead(), top + line.box().y(), line.tone().colour, line.tone().shadow);
         return x;
+    }
+
+    /** How small a readout that will not fit is drawn before it is cut instead. */
+    static final float SQUEEZE = 0.75F;
+
+    /**
+     * A readout of a machine window in its box: at full size where that fits, at three quarters
+     * where that does, and past that cut short with an ellipsis. Says whether it was cut, for
+     * the tooltip that then carries the whole line.
+     */
+    static boolean drawSqueezed(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
+                                Component line, int colour) {
+        if (line.getString().isEmpty()) {
+            return false;
+        }
+        int x = left + box.x();
+        int y = top + box.y();
+        int width = font.width(line);
+        if (width <= box.width()) {
+            graphics.drawString(font, line, x, y, colour, false);
+            return false;
+        }
+        if (width * SQUEEZE <= box.width()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
+            graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
+            graphics.drawString(font, line, 0, 0, colour, false);
+            graphics.pose().popPose();
+            return false;
+        }
+        int room = Math.max(0, box.width() - font.width("..."));
+        graphics.drawString(font, font.plainSubstrByWidth(line.getString(), room) + "...", x, y, colour, false);
+        return true;
     }
 
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {

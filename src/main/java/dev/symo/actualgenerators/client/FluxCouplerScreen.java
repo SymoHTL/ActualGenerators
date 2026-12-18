@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.WindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -15,7 +16,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The coupler's window. It borrows the machine sheet and the machine layout on purpose: it is not
@@ -52,8 +52,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
     private static final int ARROW_TRACK_U = 200;
     private static final int ARROW_SPRITE_V = 0;
 
-    private static final int READOUT_COLOUR = 0x404040;
-
     public FluxCouplerScreen(FluxCouplerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = MachineLayout.WIDTH;
@@ -79,9 +77,14 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
         renderArrows(graphics);
         drawButton(graphics, leftPos + TOGGLE_X, topPos + TOGGLE_Y, toggleColour(), mouseX, mouseY);
 
-        graphics.drawString(font, Component.translatable("gui.actualgenerators.output",
-                        Numbers.grouped(menu.ratePerTick())),
-                leftPos + 12, topPos + 60, READOUT_COLOUR, false);
+        Chrome.drawLine(graphics, font, leftPos, topPos, FluxCouplerMenu.rateLine(menu.ratePerTick()));
+    }
+
+    /** The window's name and "Inventory" as lines in their boxes, the way a machine window has them. */
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 
     /** Crystals travel left to right through the window, so the arrows say which way. */

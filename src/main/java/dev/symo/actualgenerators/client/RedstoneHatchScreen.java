@@ -36,7 +36,7 @@ public class RedstoneHatchScreen extends Screen implements MenuAccess<RedstoneHa
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         Chrome.panel(graphics, left, top, RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
-        Chrome.text(graphics, font, left, top, RedstoneHatchMenu.TITLE, title, Chrome.TEXT);
+        Chrome.drawLine(graphics, font, left, top, RedstoneHatchMenu.titleLine(title));
 
         HatchSignal chosen = menu.mode();
         for (HatchSignal mode : HatchSignal.values()) {
@@ -44,12 +44,9 @@ public class RedstoneHatchScreen extends Screen implements MenuAccess<RedstoneHa
             boolean on = mode == chosen;
             Chrome.box(graphics, left, top, row, on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
                     on ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
-            graphics.drawString(font, Component.translatable(mode.key()),
-                    left + row.x() + 5, top + row.y() + 4, Chrome.LABEL, true);
+            Chrome.drawLine(graphics, font, left, top, RedstoneHatchMenu.modeName(mode));
             if (on && mode != HatchSignal.CONTROL) {
-                Component level = Component.translatable("gui.actualgenerators.hatch.level", menu.level());
-                graphics.drawString(font, level, left + row.x() + row.width() - 5 - font.width(level),
-                        top + row.y() + 4, Chrome.LABEL, true);
+                Chrome.drawLine(graphics, font, left, top, RedstoneHatchMenu.levelLine(mode, menu.level()));
             }
         }
 

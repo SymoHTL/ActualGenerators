@@ -67,7 +67,11 @@ public final class PadWindowText {
         /** A letter on a dark box, beside the number it names. */
         INK(0xF4F4F4, false),
         /** White with no shadow: a row of a dark list. */
-        PLAIN(0xFFFFFF, false);
+        PLAIN(0xFFFFFF, false),
+        /** A face's letter on its mode's colour. */
+        DARK(0x202020, false),
+        /** A figure that is better than usual: the weather over a Tesla Array. */
+        ACCENT(0x6FA8DC, false);
 
         public final int colour;
         public final boolean shadow;
