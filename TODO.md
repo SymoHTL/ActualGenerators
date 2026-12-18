@@ -541,6 +541,25 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- The words the screens placed themselves (2026-12-18; not seen in a client). Nothing here
+  should look different from before, except the two marked NEW:
+  - Any machine window: its title and "Inventory" where they stood; the ramp bar's
+    percentage in the middle of the bar.
+  - The side panel of any machine: the kind tabs' letters (I F E R), the six faces' letters
+    (F B L R U D), "IN" and "OUT" on the auto buttons; every cell still clicks.
+  - Redstone Hatch window: its title, the six rows' mode names on the left, "Giving off N"
+    on the right of the row in use.
+  - Annihilation Furnace: the efficiency percentage on its bar. Tesla Array: the weather
+    figure ("×1", "×2", "×20") beside its mark.
+  - NEW, Flux Coupler: from 100,000 FE/t the rate reads "100k FE/t" (it was a squeezed
+    "100,000 FE/t"); under that it is the grouped number as before; the upgrade slot's
+    tooltip still gives the exact figure.
+  - NEW, the config card used on a pad that touches others: the question is wider, and "This
+    pad and every touching pad on the same face" stands whole on its button without
+    scrolling.
+  - Linking Tool used crouched: the overlay options, four switches with ": ON" / ": OFF",
+    and Done.
+
 - The held reason (2026-12-18, his pick "(a) Hold one second"; not seen in a client):
   - A machine fed less than it draws (a crusher on a trickle of power): its red status line
     reads "Not enough energy" and stands still, in the window and in Jade, where it blinked.

@@ -127,6 +127,19 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         return data.get(DATA_WEATHER_PERMILLE);
     }
 
+    /** What the weather is worth, as the figure after the multiplication sign: whole, or to one decimal. */
+    public static String weatherFactor(int permille) {
+        return permille % 1000 == 0 ? String.valueOf(permille / 1000)
+                : String.format(java.util.Locale.ROOT, "%.1f", permille / 1000.0);
+    }
+
+    /** The weather's worth on its label: blue while the weather pays more than a clear sky. */
+    public static PadWindowText.Line weatherLine(int permille) {
+        return PadWindowText.line(PadWindowText.part(WEATHER_LABEL, "text", 2, 6, WEATHER_LABEL.width() - 2, 8),
+                permille > 1000 ? PadWindowText.Tone.ACCENT : PadWindowText.Tone.TEXT,
+                Component.literal("\u00d7" + weatherFactor(permille)));
+    }
+
     /** Millibuckets of water in the fluid input hatches. */
     public int water() {
         return wide(DATA_WATER_LO);

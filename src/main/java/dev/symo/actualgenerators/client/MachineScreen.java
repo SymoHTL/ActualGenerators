@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -94,9 +95,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected static final int SECOND_LINE_Y = MachineLayout.LINE_Y[1];
     protected static final int THIRD_LINE_Y = MachineLayout.LINE_Y[2];
 
-    /** How small a line that will not fit may be drawn before it is shortened instead. */
-    private static final float SQUEEZE = 0.75F;
-
     /** Lines shortened this frame, and what they say in full: the tooltip is where the rest went. */
     private final List<ShortenedLine> shortened = new ArrayList<>();
 
@@ -123,10 +121,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * below the tooltips at 400.
      */
     private static final float OVERLAY_Z = 300.0F;
-    private static final int FACE_SIZE = 18;
-    private static final int AUTO_Y = 76;
-    private static final int AUTO_WIDTH = 26;
-    private static final int AUTO_HEIGHT = 16;
+    private static final int FACE_SIZE = WindowText.FACE;
 
     private boolean sideConfigOpen;
     private TransferKind selectedKind = TransferKind.ITEM;
@@ -605,39 +600,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     private void drawInBox(GuiGraphics graphics, MachineLayout.Box box, Component line) {
-        if (line.getString().isEmpty()) {
-            return;
+        if (Chrome.drawSqueezed(graphics, font, leftPos, topPos, box, line, READOUT_COLOUR)) {
+            shortened.add(new ShortenedLine(box, line));
         }
-        int x = leftPos + box.x();
-        int y = topPos + box.y();
-        int width = font.width(line);
-        if (width <= box.width()) {
-            graphics.drawString(font, line, x, y, READOUT_COLOUR, false);
-            return;
-        }
-        // Too wide: three quarters the size first, and only then cut short.
-        if (width * SQUEEZE <= box.width()) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
-            graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
-            graphics.drawString(font, line, 0, 0, READOUT_COLOUR, false);
-            graphics.pose().popPose();
-            return;
-        }
-        int room = Math.max(0, box.width() - font.width("..."));
-        graphics.drawString(font, font.plainSubstrByWidth(line.getString(), room) + "...",
-                x, y, READOUT_COLOUR, false);
-        shortened.add(new ShortenedLine(box, line));
     }
 
-    /** One line of dark readout text, positioned relative to the window. */
-    protected void drawReadout(GuiGraphics graphics, int x, int y, Component line) {
-        drawReadout(graphics, x, y, line, READOUT_COLOUR);
-    }
-
-    /** The same, in a colour of its own — for a line that is bad news rather than information. */
-    protected void drawReadout(GuiGraphics graphics, int x, int y, Component line, int colour) {
-        graphics.drawString(font, line, leftPos + x, topPos + y, colour, false);
+    /**
+     * The window's name and "Inventory", as lines in their boxes: the game's own labels are
+     * strings at an x no test measures, and a hatch's name is as wide as the window.
+     */
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 
     /** A machine slot can hold more than a stack; a count that would run out of the slot is written short. */
@@ -720,10 +695,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                     OVERCLOCK_SPRITE_U, OVERCLOCK_SPRITE_V, filled, OVERCLOCK_HEIGHT);
         }
 
-        Component label = Component.literal(Math.round(progress * 100) + "%");
-        graphics.drawString(font, label,
-                leftPos + OVERCLOCK_X + (OVERCLOCK_WIDTH - font.width(label)) / 2,
-                topPos + OVERCLOCK_Y + 4, 0xFFFFFF, true);
+        Chrome.drawLine(graphics, font, leftPos, topPos, menu.rampLine());
     }
 
     private void drawButton(GuiGraphics graphics, int x, int y, int colour, int mouseX, int mouseY) {
@@ -764,21 +736,24 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         graphics.fill(x - 1, y - 1, x + PANEL_WIDTH + 1, y + PANEL_HEIGHT + 1, 0xFF373737);
         graphics.fill(x, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFFC6C6C6);
 
-        // Resource kind tabs: only the kinds this machine moves.
+        // Resource kind tabs: only the kinds this machine moves. Where a tab, a face and a toggle
+        // stand is WindowText's, for the drawing here, the click below and the test.
+        MachineLayout.Box panel = menu.sidePanel();
         List<TransferKind> kinds = menu.sideKinds();
         for (int tab = 0; tab < kinds.size(); tab++) {
             TransferKind kind = kinds.get(tab);
-            int tabX = x + 2 + tab * 20;
+            MachineLayout.Box box = WindowText.kindTab(panel, tab);
             boolean active = kind == selectedKind();
-            graphics.fill(tabX, y + 2, tabX + 18, y + 16, active ? 0xFF6FA8DC : 0xFF8B8B8B);
-            graphics.drawString(font, kindLabel(kind), tabX + 6, y + 5, active ? 0xFFFFFF : 0x404040, false);
+            graphics.fill(leftPos + box.x(), topPos + box.y(), leftPos + box.x() + box.width(),
+                    topPos + box.y() + box.height(), active ? 0xFF6FA8DC : 0xFF8B8B8B);
+            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.kindLetter(panel, tab, kind, active));
         }
 
         // The faces, laid out as a cross so they map onto the machine in front of you.
         for (RelativeSide side : RelativeSide.all()) {
-            int[] cell = faceCell(side);
-            int faceX = x + 4 + cell[0] * FACE_SIZE;
-            int faceY = y + 20 + cell[1] * FACE_SIZE;
+            MachineLayout.Box cell = WindowText.face(panel, side);
+            int faceX = leftPos + cell.x();
+            int faceY = topPos + cell.y();
             IoMode mode = menu.sideMode(selectedKind(), side);
             boolean blocked = menu.sideBlocked(side);
 
@@ -788,9 +763,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             } else {
                 fillMode(graphics, faceX + 1, faceY + 1, faceX + FACE_SIZE - 2, faceY + FACE_SIZE - 2, mode);
             }
-            graphics.drawString(font, faceLabel(side), faceX + 5, faceY + 5, blocked ? 0x707070 : 0x202020, false);
+            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.faceLetter(panel, side, blocked));
 
-            if (isOver(mouseX, mouseY, faceX, faceY, FACE_SIZE, FACE_SIZE)) {
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, cell)) {
                 if (!blocked) {
                     graphics.fill(faceX + 1, faceY + 1, faceX + FACE_SIZE - 2, faceY + FACE_SIZE - 2, 0x40FFFFFF);
                 }
@@ -802,7 +777,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             }
         }
 
-        renderAutoToggles(graphics, x, y, mouseX, mouseY);
+        renderAutoToggles(graphics, panel, mouseX, mouseY);
     }
 
     /**
@@ -811,26 +786,24 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * face left open with auto-output off is one a pipe may extract from and the machine will not
      * shove anything into.
      */
-    private void renderAutoToggles(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
+    private void renderAutoToggles(GuiGraphics graphics, MachineLayout.Box panel, int mouseX, int mouseY) {
         for (boolean push : new boolean[]{false, true}) {
             if (!menu.showsAutoToggle(push)) {
                 continue;
             }
-            int buttonX = autoLeft(x, push);
-            int buttonY = y + AUTO_Y;
+            MachineLayout.Box button = WindowText.auto(panel, push);
+            int buttonX = leftPos + button.x();
+            int buttonY = topPos + button.y();
+            int right = buttonX + button.width();
+            int bottom = buttonY + button.height();
             boolean on = menu.autoEnabled(selectedKind(), push);
 
-            graphics.fill(buttonX, buttonY, buttonX + AUTO_WIDTH, buttonY + AUTO_HEIGHT, 0xFF373737);
-            graphics.fill(buttonX + 1, buttonY + 1, buttonX + AUTO_WIDTH - 1, buttonY + AUTO_HEIGHT - 1,
-                    on ? 0xFF5EAC8D : 0xFF8B8B8B);
+            graphics.fill(buttonX, buttonY, right, bottom, 0xFF373737);
+            graphics.fill(buttonX + 1, buttonY + 1, right - 1, bottom - 1, on ? 0xFF5EAC8D : 0xFF8B8B8B);
+            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.autoWord(panel, push, on));
 
-            String label = push ? "OUT" : "IN";
-            graphics.drawString(font, label,
-                    buttonX + (AUTO_WIDTH - font.width(label)) / 2, buttonY + 4,
-                    on ? 0xFFFFFF : 0x404040, false);
-
-            if (isOver(mouseX, mouseY, buttonX, buttonY, AUTO_WIDTH, AUTO_HEIGHT)) {
-                graphics.fill(buttonX + 1, buttonY + 1, buttonX + AUTO_WIDTH - 1, buttonY + AUTO_HEIGHT - 1, 0x40FFFFFF);
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, button)) {
+                graphics.fill(buttonX + 1, buttonY + 1, right - 1, bottom - 1, 0x40FFFFFF);
                 graphics.renderTooltip(font, autoTooltip(push, on), mouseX, mouseY);
             }
         }
@@ -843,25 +816,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                         .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.auto.hint")
                         .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
-    }
-
-    private static int autoLeft(int panelX, boolean push) {
-        return panelX + 4 + (push ? AUTO_WIDTH + 2 : 0);
-    }
-
-    /**
-     * The cube unfolded: front in the middle of the cross, back tucked into the corner under the
-     * left face, which is where the rest of the genre puts it.
-     */
-    private static int[] faceCell(RelativeSide side) {
-        return switch (side) {
-            case TOP -> new int[]{1, 0};
-            case LEFT -> new int[]{0, 1};
-            case FRONT -> new int[]{1, 1};
-            case RIGHT -> new int[]{2, 1};
-            case BACK -> new int[]{0, 2};
-            case BOTTOM -> new int[]{1, 2};
-        };
     }
 
     private static final int INPUT_COLOUR = 0xFF3E9BD8;
@@ -901,26 +855,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 graphics.fill(split, y0 + row, x1, y0 + row + 1, INPUT_COLOUR);
             }
         }
-    }
-
-    private static String kindLabel(TransferKind kind) {
-        return switch (kind) {
-            case ITEM -> "I";
-            case FLUID -> "F";
-            case ENERGY -> "E";
-            case REDSTONE -> "R";
-        };
-    }
-
-    private static String faceLabel(RelativeSide side) {
-        return switch (side) {
-            case FRONT -> "F";
-            case BACK -> "B";
-            case LEFT -> "L";
-            case RIGHT -> "R";
-            case TOP -> "U";
-            case BOTTOM -> "D";
-        };
     }
 
     // ------------------------------------------------------------------ input
@@ -983,25 +917,18 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     private boolean handleSideConfigClick(double mouseX, double mouseY, boolean back) {
-        int x = panelLeft();
-        int y = panelTop();
-
+        MachineLayout.Box panel = menu.sidePanel();
         List<TransferKind> kinds = menu.sideKinds();
         for (int tab = 0; tab < kinds.size(); tab++) {
-            TransferKind kind = kinds.get(tab);
-            int tabX = x + 2 + tab * 20;
-            if (isOver(mouseX, mouseY, tabX, y + 2, 18, 14)) {
-                selectedKind = kind;
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.kindTab(panel, tab))) {
+                selectedKind = kinds.get(tab);
                 playClick();
                 return true;
             }
         }
 
         for (RelativeSide side : RelativeSide.all()) {
-            int[] cell = faceCell(side);
-            int faceX = x + 4 + cell[0] * FACE_SIZE;
-            int faceY = y + 20 + cell[1] * FACE_SIZE;
-            if (isOver(mouseX, mouseY, faceX, faceY, FACE_SIZE, FACE_SIZE)) {
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.face(panel, side))) {
                 if (!menu.sideBlocked(side)) {
                     pressButton(MachineMenu.sideButton(selectedKind(), side, back));
                 }
@@ -1010,7 +937,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
 
         for (boolean push : new boolean[]{false, true}) {
-            if (menu.showsAutoToggle(push) && isOver(mouseX, mouseY, autoLeft(x, push), y + AUTO_Y, AUTO_WIDTH, AUTO_HEIGHT)) {
+            if (menu.showsAutoToggle(push) && Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.auto(panel, push))) {
                 pressButton(MachineMenu.BUTTON_AUTO_START + selectedKind().ordinal() * 2 + (push ? 1 : 0));
                 return true;
             }

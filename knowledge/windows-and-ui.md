@@ -304,5 +304,62 @@ A fourth: a sweep's "too few to mean anything" floor is read off the first run, 
 guessed. The filter's was written as 300 against 216 measured and the overview's as 10,000
 against 8,150, and each guess cost a whole run that failed on nothing else.
 
-Still placed by their screens: the list in `CLAUDE.md`'s HAZARD "Every window's text is a
-`Line` in a box".
+## The words a screen still placed itself (2026-12-18)
+
+The last strings no test measured: every machine window's title and "Inventory" (the game's
+own `renderLabels`), the ramp bar's percentage, the side panel's letters (I F E R, F B L R U
+D) and "IN" / "OUT", the Redstone Hatch's whole window, the Annihilation Furnace's
+efficiency, the Tesla Array's weather figure, the Flux Coupler's title and rate, and the two
+dialogs that are no container at all (the config card's question, `PadApplyScreen`; the
+Linking Tool's overlay options, `LinkOverlayOptionsScreen`). They are lines the menu side
+builds now: `menu/WindowText` (title, inventory label, bar percentage, and the side panel's
+cells, which the screen draws AND clicks from), `menu/DialogText` (both dialogs, boxes
+relative to the dialog's corner), and a line builder beside each readout
+(`RedstoneHatchMenu.modeName` / `levelLine`, `MachineMenu.rampLine`,
+`AnnihilationFurnaceMenu.efficiencyLine`, `TeslaArrayMenu.weatherLine`,
+`FluxCouplerMenu.rateLine`). Nothing a player sees moved, except the two that did not fit:
+
+- The config card's second button, "This pad and every touching pad on the same face", was
+  257 pixels on a button with room for 216; the game's button scrolled it back and forth.
+  **The dialog grew, the sentence stayed**: `DialogText.APPLY_WIDTH` 220 to 264. The guide
+  (`labels-and-cards.md`) and the README quote that button word for word, and the dialog
+  stands alone on the screen, so its width is nobody else's room; the test holds it under
+  320 by 240, the smallest screen. This is the one place the rule "shorten the string, never
+  widen the box" does not hold: a WINDOW's box is shared with slots, bars and JEI, a
+  dialog's is not.
+- The coupler's rate, "%s FE/t" on 60 pixels, fitted to 99,999 and was squeezed to three
+  quarters from 100,000 up (64, 72, 78 and 92 pixels at 100,000, 1,000,000, 99,999,999 and
+  the largest int). A second form through `PadWindowText.compact`: "100k FE/t". The exact
+  figure is in the upgrade slot's tooltip.
+
+Gate `MachineFrameworkTests.everyWordAWindowPlacesIsALineInItsBox`: it opens every window a
+block of ours has (56; 54 machine windows, 47 side panels, 8 ramp bars, the Redstone Hatch)
+and measures 1,543 lines; floors on those counts were read off the first run. The build
+check `checkPadWindowTextIsFitted` reads every file of `client/` but `Chrome` now, refuses
+`Button.builder(Component` (a button's word is a line's fitted form) and a container screen
+with no `renderLabels` of its own (the game's labels are text no test sees).
+
+Seen red:
+
+- Run `r33-red`, no mutation: the two overflows above, five failures.
+- The build check, a mutation each: `wbtn` (a literal on a button of `PadApplyScreen`),
+  `wlabels` (`FluxCouplerScreen` without its `renderLabels`), `wdraw` (a `drawString` back
+  in `MachineScreen`). Right after it was widened it named 16 offenders in 7 files.
+- Run `r34-red`, fourteen mutations in one run, each its own message: `wlevel` ("Giving off
+  0" is 58 pixels on 40), `wname` (a mode's name and its level meet), `wpitch` (two kind
+  tabs share a place), `wface` (a face's letter in no box of the window), `wfacerow` (a face
+  cell leaves the side panel, 47 windows), `wauto` ("IN" 12 on 10), `wweather` ("×12.5" 26
+  on 20), `winv` ("Inventory" 52 on 40), `wtitle` ("Diamond Energy Output Hatch" 146 on
+  100), `wbar` ("100%" 24 on 12), `wkind` (a tab's letter 6 on 4), `woverlay` ("Pads and
+  injectors: OFF" 122 on 86), `wflooddy` (the card's two buttons share a place), `wchrome`
+  (a machine window's chrome without its title).
+- Run `r35-red`, three more: `wwide` (the card's dialog 330 wide: "a dialog is larger than
+  the smallest screen"), `wrtitle` ("Redstone Hatch" 78 on 40), `wcchrome` (the coupler's
+  rate box out of its chrome).
+- Green after every revert: run `r36`.
+
+Still not a line in a box, by what they are: tooltips, and the Linking Tool's lines in the
+world (`LinkOverlayRenderer`; where they stand is `PadOverlayLayout`,
+`PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`). That a screen draws the
+menu's line at the menu's box is `CLAUDE.md`'s HAZARD "A screen draws the menu's line in the
+menu's box".

@@ -688,6 +688,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Math.clamp(data.get(DATA_OVERCLOCK_PERMILLE) / (double) PERMILLE, 0.0, 1.0);
     }
 
+    /** The figure written on the ramp bar. */
+    public PadWindowText.Line rampLine() {
+        return WindowText.barPercent(MachineLayout.OVERCLOCK_FILL, (int) Math.round(overclockProgress() * 100));
+    }
+
     public IoMode sideMode(TransferKind kind, RelativeSide side) {
         return IoMode.byOrdinal(data.get(DATA_SIDES_START + kind.ordinal() * 6 + side.ordinal()));
     }

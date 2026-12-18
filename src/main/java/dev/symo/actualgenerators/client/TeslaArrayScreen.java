@@ -88,9 +88,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
                 topPos + TeslaArrayMenu.SEED_MODE_BUTTON.y() + 6,
                 mode == SeedMode.OFF ? Chrome.INK_LIGHT : Chrome.INK_DARK);
 
-        Component weather = Component.literal("×" + weatherText());
-        graphics.drawString(font, weather, leftPos + TeslaArrayMenu.WEATHER_LABEL.x() + 2, topPos + TeslaArrayMenu.WEATHER_LABEL.y() + 6,
-                menu.weatherPermille() > 1000 ? Chrome.ACCENT & 0xFFFFFF : READOUT_COLOUR, false);
+        Chrome.drawLine(graphics, font, leftPos, topPos, TeslaArrayMenu.weatherLine(menu.weatherPermille()));
     }
 
     private static int modeColour(SeedMode mode) {
@@ -107,11 +105,6 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             case WHEN_READY -> MODE_READY;
             case WITH_SIGNAL -> MODE_SIGNAL;
         };
-    }
-
-    private String weatherText() {
-        int permille = menu.weatherPermille();
-        return permille % 1000 == 0 ? String.valueOf(permille / 1000) : String.format(java.util.Locale.ROOT, "%.1f", permille / 1000.0);
     }
 
     private static int percentOf(int permille) {
@@ -151,7 +144,8 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.WEATHER_LABEL)) {
             graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.tesla.weather", weatherText()),
+                    Component.translatable("gui.actualgenerators.tesla.weather",
+                            TeslaArrayMenu.weatherFactor(menu.weatherPermille())),
                     Component.translatable("gui.actualgenerators.tesla.weather.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;

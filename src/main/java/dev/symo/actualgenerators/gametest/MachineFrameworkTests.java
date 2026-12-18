@@ -47,6 +47,10 @@ import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.DialogText;
+import dev.symo.actualgenerators.menu.WindowText;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import net.minecraft.network.chat.Component;
 import dev.symo.actualgenerators.menu.TextWidth;
@@ -2405,6 +2409,192 @@ public final class MachineFrameworkTests {
                 "the walk found the controllers and their steppers: " + seen);
         helper.assertValueEqual(seen.getOrDefault("injectors", 0), 1, "Energy Injector windows walked");
         helper.succeed();
+    }
+
+    /**
+     * The words a window places that are neither a readout nor a line of the pad windows, which
+     * the screens used to put at an x of their own: every machine window's name and "Inventory",
+     * the percentage on the ramp bar and on the Annihilation Furnace's efficiency bar, the side
+     * panel's tabs, faces and toggles with their letters (every cell inside the panel, no two
+     * meeting, every letter inside its own cell), the redstone hatch's name, mode names and
+     * the level it gives off (a name and a level never meeting on a row), the Tesla Array's
+     * weather figure over the config's whole range, the Flux Coupler's rate up to no cap at
+     * all, and the two windows made of the game's buttons (the config card's question, the
+     * Linking Tool's overlay switches): every word whole on its button, the dialog on the
+     * smallest screen the game has. Every line is the menu's, measured in every shipped
+     * language; that a screen draws nothing else is {@code checkPadWindowTextIsFitted}.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyWordAWindowPlacesIsALineInItsBox(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int[] measured = {0};
+        // The game's own word; its other languages are the game's, and the drawer cuts a longer one.
+        Component inventory = Component.literal("Inventory");
+        everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> {
+            Component title = entity instanceof MenuProvider provider ? provider.getDisplayName()
+                    : entity.getBlockState().getBlock().getName();
+            for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                if (player.containerMenu instanceof MachineMenu<?> menu) {
+                    machineWords(name, menu, title, inventory, language, failures, measured, seen);
+                }
+                if (player.containerMenu instanceof RedstoneHatchMenu) {
+                    seen.merge("redstone hatches", 1, Integer::sum);
+                    words(language, failures, measured, RedstoneHatchMenu.TITLE)
+                            .fitsAsWritten(name + " title", RedstoneHatchMenu.titleLine(title));
+                    for (HatchSignal mode : HatchSignal.values()) {
+                        PadWindowTests.LineCheck row = words(language, failures, measured, RedstoneHatchMenu.row(mode.ordinal()));
+                        PadWindowText.Line modeName = RedstoneHatchMenu.modeName(mode);
+                        row.fitsAsWritten(name + ", the name of " + mode, modeName);
+                        for (int level = 0; level <= 15; level++) {
+                            PadWindowText.Line gives = RedstoneHatchMenu.levelLine(mode, level);
+                            row.fitsAsWritten(name + ", the level of " + mode, gives);
+                            if (modeName.box().overlaps(gives.box())) {
+                                failures.putIfAbsent(name + " row " + mode, name + ": " + modeName.box() + " and " + gives.box()
+                                        + " meet on the row of " + mode);
+                            }
+                        }
+                    }
+                }
+            }
+            return 0;
+        });
+
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            PadWindowTests.LineCheck efficiency = words(language, failures, measured, AnnihilationFurnaceMenu.EFFICIENCY_BAR);
+            for (int permille = 0; permille <= 2000; permille += 5) {
+                efficiency.fitsAsWritten("the furnace's efficiency", AnnihilationFurnaceMenu.efficiencyLine(permille));
+            }
+            PadWindowTests.LineCheck weather = words(language, failures, measured, TeslaArrayMenu.WEATHER_LABEL);
+            for (int permille : new int[] {0, 500, 1000, 1500, 2000, 12_500, 20_000, 999_900, 1_000_000}) {
+                weather.fitsAsWritten("the array's weather at " + permille, TeslaArrayMenu.weatherLine(permille));
+            }
+            PadWindowTests.LineCheck coupler = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    FluxCouplerMenu.textBoxes(), failures, measured);
+            coupler.fitsAsWritten("the coupler's title", WindowText.title(ModItems.FLUX_COUPLER.toStack().getHoverName()));
+            coupler.fitsAsWritten("the coupler's inventory", WindowText.inventory(inventory));
+            for (int rate : new int[] {0, 1, 999, 1000, 9_999, 10_000, 12_345, 99_999, 100_000, 123_456, 999_949, 999_950,
+                    1_000_000, 1_234_567, 12_345_678, 99_999_999, 123_456_789, 999_949_999, 999_950_000, Integer.MAX_VALUE}) {
+                coupler.fitsAsWritten("the coupler's rate at " + rate, FluxCouplerMenu.rateLine(rate));
+            }
+
+            PadWindowTests.LineCheck card = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    DialogText.applyChrome(), failures, measured);
+            card.fitsAsWritten("the card's question", DialogText.applyTitle());
+            card.fitsAsWritten("the card's \"this pad\"", DialogText.applyThis());
+            card.fitsAsWritten("the card's \"touching pads\"", DialogText.applyFlood());
+            card.fitsAsWritten("the card's cancel", DialogText.applyCancel());
+            PadWindowTests.LineCheck overlay = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    DialogText.overlayChrome(), failures, measured);
+            overlay.fitsAsWritten("the overlay's title", DialogText.overlayTitle());
+            for (int index = 0; index < DialogText.OVERLAY_SWITCHES.size(); index++) {
+                overlay.fitsAsWritten("the overlay's switch " + DialogText.OVERLAY_SWITCHES.get(index),
+                        DialogText.overlaySwitchWord(index));
+            }
+            overlay.fitsAsWritten("the overlay's done", DialogText.overlayDone());
+        }
+        apart("the card's question", DialogText.applyChrome(), failures);
+        apart("the overlay's switches", DialogText.overlayChrome(), failures);
+        // The smallest screen the game gives a window is 320 by 240.
+        if (DialogText.APPLY_WIDTH > 320 || DialogText.APPLY_HEIGHT > 240 || DialogText.OVERLAY_WIDTH > 320
+                || DialogText.OVERLAY_HEIGHT > 240) {
+            failures.putIfAbsent("dialog size", "a dialog is larger than the smallest screen: the card's "
+                    + DialogText.APPLY_WIDTH + " by " + DialogText.APPLY_HEIGHT + ", the overlay's " + DialogText.OVERLAY_WIDTH
+                    + " by " + DialogText.OVERLAY_HEIGHT);
+        }
+        // What the overlap test walks holds the boxes measured here.
+        if (!MachineLayout.chrome().containsAll(List.of(WindowText.TITLE, WindowText.INVENTORY))) {
+            failures.putIfAbsent("machine chrome", "a machine window's chrome has no title or no inventory label: "
+                    + MachineLayout.chrome());
+        }
+        if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
+            failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
+        }
+
+        ActualGenerators.LOGGER.info("[window words] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
+        if (!failures.isEmpty()) {
+            helper.fail(PadWindowTests.LineCheck.report("the words the windows place", failures));
+        }
+        helper.assertTrue(seen.getOrDefault("machine windows", 0) >= 50 && seen.getOrDefault("side panels", 0) >= 40
+                        && seen.getOrDefault("ramp bars", 0) >= 8,
+                "the walk found the machine windows, their side panels and their ramp bars: " + seen);
+        helper.assertTrue(seen.getOrDefault("redstone hatches", 0) >= 1, "the walk found a redstone hatch's window: " + seen);
+        helper.succeed();
+    }
+
+    private static PadWindowTests.LineCheck words(Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
+                                                  int[] measured, MachineLayout.Box box) {
+        return new PadWindowTests.LineCheck(language.getKey(), language.getValue(), List.of(box), failures, measured);
+    }
+
+    /** No two of the boxes share a pixel. */
+    private static void apart(String what, List<MachineLayout.Box> boxes, Map<String, String> failures) {
+        for (int first = 0; first < boxes.size(); first++) {
+            for (int second = first + 1; second < boxes.size(); second++) {
+                if (boxes.get(first).overlaps(boxes.get(second))) {
+                    failures.putIfAbsent(what + " overlap", what + ": " + boxes.get(first) + " and " + boxes.get(second)
+                            + " share a place");
+                }
+            }
+        }
+    }
+
+    /** A machine window's own words: its name, "Inventory", the ramp bar's figure, the side panel's letters. */
+    private static void machineWords(String name, MachineMenu<?> menu, Component title, Component inventory,
+                                     Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
+                                     int[] measured, Map<String, Integer> seen) {
+        seen.merge("machine windows", 1, Integer::sum);
+        words(language, failures, measured, WindowText.TITLE).fitsAsWritten(name + " title", WindowText.title(title));
+        words(language, failures, measured, WindowText.INVENTORY)
+                .fitsAsWritten(name + " inventory", WindowText.inventory(inventory));
+        if (menu.hasRamp()) {
+            seen.merge("ramp bars", 1, Integer::sum);
+            PadWindowTests.LineCheck bar = words(language, failures, measured, MachineLayout.OVERCLOCK_FILL);
+            bar.fitsAsWritten(name + " ramp", menu.rampLine());
+            for (int percent : new int[] {0, 50, 100}) {
+                bar.fitsAsWritten(name + " ramp at " + percent, WindowText.barPercent(MachineLayout.OVERCLOCK_FILL, percent));
+            }
+        }
+        if (!menu.hasSideConfig()) {
+            return;
+        }
+        seen.merge("side panels", 1, Integer::sum);
+        MachineLayout.Box panel = menu.sidePanel();
+        List<MachineLayout.Box> cells = new ArrayList<>();
+        List<TransferKind> kinds = menu.sideKinds();
+        for (int index = 0; index < kinds.size(); index++) {
+            MachineLayout.Box tab = WindowText.kindTab(panel, index);
+            cells.add(tab);
+            for (boolean active : new boolean[] {true, false}) {
+                words(language, failures, measured, tab).fitsAsWritten(name + ", the tab of " + kinds.get(index),
+                        WindowText.kindLetter(panel, index, kinds.get(index), active));
+            }
+        }
+        for (RelativeSide side : RelativeSide.values()) {
+            MachineLayout.Box face = WindowText.face(panel, side);
+            cells.add(face);
+            for (boolean blocked : new boolean[] {true, false}) {
+                words(language, failures, measured, face).fitsAsWritten(name + ", the face " + side,
+                        WindowText.faceLetter(panel, side, blocked));
+            }
+        }
+        for (boolean push : new boolean[] {false, true}) {
+            MachineLayout.Box auto = WindowText.auto(panel, push);
+            cells.add(auto);
+            for (boolean on : new boolean[] {true, false}) {
+                words(language, failures, measured, auto).fitsAsWritten(name + ", " + auto.name(),
+                        WindowText.autoWord(panel, push, on));
+            }
+        }
+        for (MachineLayout.Box cell : cells) {
+            if (!PadWindowTests.inside(cell, panel)) {
+                failures.putIfAbsent(name + " panel", name + ": " + cell + " leaves " + panel);
+            }
+        }
+        apart(name + "'s side panel", cells, failures);
     }
 
     /** Every stepper of the open window, both ways, at both ends and a step from each; it answers its presses. */

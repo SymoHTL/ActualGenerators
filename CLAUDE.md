@@ -267,6 +267,12 @@ the window), `MachineFrameworkTests.theSizeRowTheResizePopoverAndTheInjectorsBut
 (every controller's stepper letters and numbers at both ends of its slider, every line of
 the resize popover for every plan at that controller's own sizes, the injector's network
 button at the widest names),
+`MachineFrameworkTests.everyWordAWindowPlacesIsALineInItsBox` (every machine window's title
+and "Inventory", every ramp bar's percentage, every cell and letter of every side panel, the
+Redstone Hatch's mode names and levels, the furnace's efficiency, the array's weather figure,
+the coupler's rate up to the largest int and the words of the config card's and the
+overlay's dialogs: each whole in its box, each box in a box of its window, no two cells in
+one place, a dialog no larger than the smallest screen),
 `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`,
 `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate` (every facing, one to three
 lines), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
@@ -305,10 +311,10 @@ with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard de
 in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gametest` or `datagen`
 package in the jar and none named by a class that is, none of datagen's cache, the gametests'
 structure templates or the bench hall, and the licence there), `checkStacksAreSavedOneWay` (no stack read from a save
-anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
-`Chrome.text`, `centred` or `button` in `client/LogicPadScreen`, `NetworkPickerScreen`,
-`FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` or `EnergyInjectorScreen`:
-their text goes through `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
+anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (in every file of `client/` but `Chrome`: no `drawString`,
+`drawCenteredString`, `drawWordWrap` or `drawScrollingString`, no `Chrome.text`, `centred` or
+`button`, no `Button.builder(Component`, and no container screen left with the game's own
+labels: a window's text goes through `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
 named in some guide page's `item_ids`, every structure a page imports written by `runData`),
 `checkTheGuidePagesParse` (every tag of every guide page read the way the GuideME of
 `guideme_version` reads it: a tag it does not know, an attribute the tag does not take, a boolean
@@ -420,15 +426,14 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   draws is client code no gametest loads, and three predicates live in screens and have no
   gate at all (`FilterScreen.canReset` and `canMatch`, `TeslaArrayScreen`'s seed button). A
   client gametest would be the gate.
-- *Every window's text is a `Line` in a box*: gated for the machine windows' readouts, the
-  pad window, the network picker, the filter window, the network overview, the size row with
-  its resize popover and the injector's button. Still placed by the screen itself, where no
-  test measures it: `RedstoneHatchScreen` (its title, the mode names, the level it gives
-  off), the title or bar caption of `AnnihilationFurnaceScreen`, `FluxCouplerScreen`,
-  `TeslaArrayScreen`, `LinkOverlayOptionsScreen` and `PadApplyScreen`, and in `MachineScreen`
-  the ramp bar's percentage, the side panel's kind and face letters and the auto button's
-  "IN" / "OUT". Each moved to lines the menu builds and the screen added to
-  `checkPadWindowTextIsFitted` would be the gate.
+- *A screen draws the menu's line in the menu's box*: half a gate. That every word is a
+  line that fits its box is the text walkers, and that no file of `client/` draws a string any
+  other way is `checkPadWindowTextIsFitted`; that the screen draws THAT line at THAT box (and
+  a side panel cell where `WindowText` says it is) is client code no gametest loads. A
+  tooltip is not a line in a box at all, and the Linking Tool's lines in the world
+  (`LinkOverlayRenderer`, `drawInBatch`) are placed by `PadOverlayLayout`. A client gametest
+  would be the gate. (The list of screens that still placed their own text, which stood here
+  until 2026-12-18, is gone: they are gated, the rule under "Text is drawn in a BOX".)
 - *The pad window's Guide tab opens the guide and the window is still there after*: half a
   gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
   that the tab is drawn only where GuideME is loaded, that the click opens the page and that
@@ -749,7 +754,19 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   moving them, nobody had reported one) — gates `PadWindowTests.
   everyLineOfTheFilterWindowFits`, `everyLineOfTheOverviewFits`, `MachineFrameworkTests.
   theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords` and
-  `checkPadWindowTextIsFitted`. `knowledge/windows-and-ui.md`.
+  `checkPadWindowTextIsFitted`. What a window says outside its readouts is a line too: its
+  title and "Inventory" (`menu/WindowText`, drawn by `MachineScreen.renderLabels`, never the
+  game's own labels), the ramp bar's percentage, the side panel's cells and their letters,
+  the Redstone Hatch's rows, the furnace's efficiency, the array's weather figure, the
+  coupler's rate, and the words of the config card's question and the overlay's options
+  (`menu/DialogText`). Moving them found the card's second button at 257 pixels on room for
+  216 (the game scrolled it) and the coupler's rate squeezed from 100,000 FE/t up
+  (2026-12-18; nobody had reported either) — gates `MachineFrameworkTests.
+  everyWordAWindowPlacesIsALineInItsBox` and `checkPadWindowTextIsFitted`, which reads every
+  file of `client/` but `Chrome`. A dialog that stands alone on the screen may grow to its
+  words while it stays under the smallest screen (`DialogText.APPLY_WIDTH` 264 of 320: the
+  guide and the README quote that button); a window's box never grows.
+  `knowledge/windows-and-ui.md`.
 - **A button id belongs to ONE window in the chain** — gate `everyMenuButtonHasItsOwnId`
   (reflects every `BUTTON_*` of every menu class). A concrete window numbers its own from
   `SUBCLASS_BUTTON_START` (600); only the chassis buttons in `MachineMenu` may be reused, and

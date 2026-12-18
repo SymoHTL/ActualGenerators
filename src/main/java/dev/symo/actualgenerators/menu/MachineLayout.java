@@ -200,7 +200,7 @@ public final class MachineLayout {
      * redstone mode ({@code MachineMenu.hasRedstoneButton()} false) draws no {@link #REDSTONE_BUTTON}.
      */
     public static List<Box> chrome() {
-        return List.of(ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
+        return List.of(WindowText.TITLE, WindowText.INVENTORY, ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
     }
 
     /** The progress arrow, drawn only by machines with an operation to be part way through. */

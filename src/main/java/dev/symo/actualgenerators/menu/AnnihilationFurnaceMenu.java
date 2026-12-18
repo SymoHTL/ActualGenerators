@@ -121,6 +121,11 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
         return data.get(DATA_EFFICIENCY_PERMILLE);
     }
 
+    /** The figure written on the efficiency bar. */
+    public static PadWindowText.Line efficiencyLine(int permille) {
+        return WindowText.barPercent(EFFICIENCY_BAR, (permille + 5) / 10);
+    }
+
     /** Items in the slots. Past the batch, every one costs efficiency. */
     public int held() {
         return wide(DATA_HELD_LO);

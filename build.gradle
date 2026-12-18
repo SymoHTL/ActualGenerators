@@ -704,32 +704,46 @@ tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 // size row with its resize popover and the Energy Injector's window joined the same day: their
 // lines are the menus' now, and four of them had never fitted.
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screens = ['LogicPadScreen', 'NetworkPickerScreen', 'FilterScreen', 'NetworkOverviewScreen', 'MultiblockPreviewRow',
-                   'EnergyInjectorScreen'].collect {
-        file("src/main/java/dev/symo/actualgenerators/client/${it}.java")
+    // Every file of client/ but the drawer itself: a window added tomorrow is in the check
+    // without anybody naming it. Until 2026-12-18 this was a list of six windows, and the
+    // redstone hatch's window, the ramp bar, the side panel's letters and five captions were
+    // placed by their screens where no test measured them.
+    def screens = fileTree('src/main/java/dev/symo/actualgenerators/client') {
+        include '*.java'
+        exclude 'Chrome.java'
     }
     inputs.files(screens)
     doLast {
-        def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
+        def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bdrawScrollingString\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
+        // A word on one of the game's buttons is made in menu/DialogText, where a test measures it.
+        def widget = ~/\bButton\s*\.\s*builder\s*\(\s*Component\b/
         def offenders = []
         def checked = 0
-        screens.each { screen ->
+        if (screens.files.size() < 30 || !screens.files.any { it.name == 'MachineScreen.java' }) {
+            throw new GradleException("checkPadWindowTextIsFitted: ${screens.files.size()} files of client/ found; nothing was checked")
+        }
+        screens.files.sort { it.name }.each { screen ->
             def lines = screen.exists() ? screen.readLines('UTF-8') : []
             if (lines.isEmpty()) {
                 throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
             }
             checked += lines.size()
             lines.eachWithIndex { line, i ->
-                if (line =~ pattern) {
+                if (line =~ pattern || line =~ widget) {
                     offenders << "client/${screen.name}:${i + 1}: ${line.trim()}"
                 }
+            }
+            // The game writes a container window's name and "Inventory" itself, at an x no test
+            // measures, unless the window draws its labels as lines.
+            if (lines.any { it =~ /\bextends\s+AbstractContainerScreen\b/ } && !lines.any { it =~ /\bvoid\s+renderLabels\s*\(/ }) {
+                offenders << "client/${screen.name}: a container window with the game's own labels (no renderLabels of its own)"
             }
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkPadWindowTextIsFitted: a window draws text past Chrome.drawLine, "
                     + "where no test measures it:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkPadWindowTextIsFitted: ${checked} lines of ${screens.size()} windows, every string through Chrome.drawLine")
+        logger.lifecycle("checkPadWindowTextIsFitted: ${checked} lines of ${screens.files.size()} files of client/, every string through Chrome's drawers")
     }
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
