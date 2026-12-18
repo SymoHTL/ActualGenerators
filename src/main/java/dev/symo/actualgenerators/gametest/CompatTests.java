@@ -910,6 +910,118 @@ public final class CompatTests {
     }
 
     /**
+     * The Pipez rig again through an XNet network, set up by the commands its controller's window
+     * sends: a barrel, a connector, a Resonance Crusher, a connector and a barrel of raw iron,
+     * stacked; two connectors and a cable up the side, the controller beside them, and a creative
+     * Powah cell on the controller and beside the top connector. Three channels, each made, given
+     * its two connectors and switched on: ore out of the top barrel into the crusher's top, the
+     * cell's power into the crusher's side, dust out of the crusher's bottom into the barrel
+     * below. The crusher keeps its faces as it ships and nothing of ours moves on its own. The
+     * dust arrives in the bottom barrel, no ore is carried past the machine and nothing lands on
+     * the floor. A pad stands on the side's top connector, and the row says whether the
+     * controller lists it among the blocks it can serve (2026-12-18: it does). Nothing is
+     * moved through that pad here.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
+    public static void aCrusherIsFedPoweredAndEmptiedByAnXNetControllersChannels(GameTestHelper helper) {
+        BlockPos out = new BlockPos(2, 1, 2);
+        BlockPos below = out.above();
+        BlockPos crusher = below.above();
+        BlockPos above = crusher.above();
+        BlockPos in = above.above();
+        BlockPos power = crusher.east();
+        BlockPos feed = above.east();
+        BlockPos link = below.east();
+        BlockPos controller = power.east();
+        BlockPos cell = controller.above();
+        BlockPos pad = feed.above();
+        boolean[] padOffered = new boolean[1];
+        int[] offered = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    // One block for every colour; the colour is the item's.
+                    Block connector = block("xnet:connector");
+                    Block cable = block("xnet:netcable");
+                    Block brain = block("xnet:controller");
+                    Item blueConnector = item("xnet:connector_blue");
+                    Item blueCable = item("xnet:netcable_blue");
+                    Block creative = block("powah:energy_cell_creative");
+                    helper.setBlock(out, Blocks.BARREL);
+                    click(helper, player, new ItemStack(blueConnector), out, Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
+                    click(helper, player, new ItemStack(blueConnector), crusher, Direction.UP, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
+                    click(helper, player, new ItemStack(blueConnector), crusher, Direction.EAST, true);
+                    click(helper, player, new ItemStack(blueConnector), above, Direction.EAST, true);
+                    click(helper, player, new ItemStack(blueCable), below, Direction.EAST, true);
+                    click(helper, player, new ItemStack(brain), power, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), controller, Direction.UP, true);
+                    assertStands(helper, below, connector);
+                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    assertStands(helper, above, connector);
+                    assertStands(helper, in, Blocks.BARREL);
+                    assertStands(helper, power, connector);
+                    assertStands(helper, feed, connector);
+                    assertStands(helper, link, cable);
+                    assertStands(helper, controller, brain);
+                    assertStands(helper, cell, creative);
+                    LogicPadTests.pad(helper, pad, Direction.DOWN);
+                    if (!(helper.getBlockEntity(in) instanceof Container ore)) {
+                        throw new GameTestAssertException("the rig: no barrel at " + in);
+                    }
+                    ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+
+                    Object index = ae2Field(XNET_CONTROLLER, "PARAM_INDEX");
+                    Object type = ae2Field(XNET_CONTROLLER, "PARAM_TYPE");
+                    Object channel = ae2Field(XNET_CONTROLLER, "PARAM_CHANNEL");
+                    int extract = 1;
+                    int insert = 0;
+                    int aStack = 1;
+                    xnet(helper, player, controller, "controller.createChannel", index, 0, type, "xnet.item");
+                    xnetConnector(helper, player, controller, 0, in, Direction.DOWN, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
+                    xnetConnector(helper, player, controller, 0, crusher, Direction.UP, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
+                    xnet(helper, player, controller, "controller.updateChannel", channel, 0, "enabled", true, "name", "ore");
+                    xnet(helper, player, controller, "controller.createChannel", index, 1, type, "xnet.energy");
+                    xnetConnector(helper, player, controller, 1, cell, Direction.WEST, "mode", extract);
+                    xnetConnector(helper, player, controller, 1, crusher, Direction.EAST, "mode", insert);
+                    xnet(helper, player, controller, "controller.updateChannel", channel, 1, "enabled", true, "name", "power");
+                    xnet(helper, player, controller, "controller.createChannel", index, 2, type, "xnet.item");
+                    xnetConnector(helper, player, controller, 2, crusher, Direction.DOWN, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
+                    xnetConnector(helper, player, controller, 2, out, Direction.UP, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
+                    xnet(helper, player, controller, "controller.updateChannel", channel, 2, "enabled", true, "name", "dust");
+
+                    List<?> listed = (List<?>) call(XNET_CONTROLLER, helper.getBlockEntity(controller), "getConnectedBlockPositions");
+                    helper.assertTrue(listed != null && listed.contains(make(XNET_SIDED_POS, helper.absolutePos(crusher), Direction.UP)),
+                            "the rig: the XNet controller offers the crusher's top, as its window would: " + listed);
+                    offered[0] = listed.size();
+                    padOffered[0] = listed.contains(make(XNET_SIDED_POS, helper.absolutePos(pad), Direction.DOWN));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(energyHeld(helper, controller) > 0, "the rig: the creative cell charges the XNet controller");
+                    helper.assertTrue(energyHeld(helper, crusher) > 0, "the XNet energy channel charges the crusher through its side");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
+                        "iron dust arrives in the barrel under the crusher"))
+                .thenExecute(() -> {
+                    int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
+                    int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
+                    LOGGER.info("[compat] xnet on the crusher: {} ore left above, {} dust below, {} FE in the crusher;"
+                                    + " the controller offers {} faces, the pad on a connector among them: {}",
+                            oreLeft, dust, energyHeld(helper, crusher), offered[0], padOffered[0]);
+                    helper.assertTrue(oreLeft < 64, "the ore channel took ore out of its barrel");
+                    helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
+                            "no ore is pulled out of the crusher's bottom");
+                    helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
+                            "and no dust goes up");
+                    helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
+                            "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * A Pipez fluid pipe between two of our hatches standing on their own: one that gives, placed
      * carrying four buckets of water as it left the world, and one that takes. The pipe pulls out
      * of the giving hatch's face and fills the taking one, and every millibucket arrives.
@@ -2410,6 +2522,55 @@ public final class CompatTests {
     }
 
     /**
+     * A modular storage hands nothing to a pipe or a pad until a storage module is in its card
+     * slot AND the lock of its window is on: RFTools Storage refuses every insert and extract
+     * through a face of a storage that is not locked (the lock is what keeps the module in
+     * under a mover). A player does both through the window. The pad is on the block and
+     * sending BEFORE either, so whatever the pad learnt of the shut block must not outlive it:
+     * with no module, and with a module and no lock, nothing a pad sent is lost; locked, the
+     * whole send arrives and comes back.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 500)
+    public static void anRfToolsModularStorageTakesASendOnceItsModuleIsInAndLocked(GameTestHelper helper) {
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
+        for (int slot = 0; slot < 3; slot++) {
+            barrel.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        helper.startSequence()
+                .thenExecute(() -> store(helper, NEAR, "rftoolsstorage:modular_storage", Direction.SOUTH))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    nothingLeftTheBarrelForTheModularStorage(helper, "no module");
+                    aStorageModuleGoesInThroughTheWindow(helper, NEAR);
+                })
+                // Longer than the wait after a pass that moved nothing, so the pad has asked again.
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    nothingLeftTheBarrelForTheModularStorage(helper, "a module and no lock");
+                    aModularStorageIsLockedAsItsWindowLocksIt(helper, NEAR);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 192L,
+                        "with the module in and the lock on, all of it arrives in the modular storage"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "and none stays behind");
+                    turnRound(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                        "all of it comes back out of the modular storage"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "none is left in the modular storage");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * A source that never runs dry behind an ultimate pad, so the pad asks for
      * {@code Integer.MAX_VALUE} FE in one call and the capacitor answers it in full: the receiver
      * fills to its brim and nothing in the sum overflows. The second injector is from when moving
@@ -3227,6 +3388,132 @@ public final class CompatTests {
         String saved = saved(helper, pos);
         helper.assertTrue(saved.contains(BuiltInRegistries.ITEM.getKey(wanted.getItem()).toString()),
                 "the rig: the interface's config holds " + wanted + ", but it saves as " + saved);
+    }
+
+    /**
+     * A player opens the modular storage with an empty hand and sets a storage module, on the
+     * cursor, into the slot of its window that takes one.
+     */
+    private static void aStorageModuleGoesInThroughTheWindow(GameTestHelper helper, BlockPos pos) {
+        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+        click(helper, player, ItemStack.EMPTY, pos, Direction.UP, false);
+        AbstractContainerMenu menu = player.containerMenu;
+        helper.assertTrue(menu != player.inventoryMenu, "the rig: an empty hand on the modular storage opens its window");
+        ItemStack module = new ItemStack(item("rftoolsstorage:storage_module0"));
+        // The module's own slot is the one that takes a module and not a stone: the window's
+        // other slots, the player's among them, are item handler slots that take anything.
+        Slot card = null;
+        for (Slot slot : menu.slots) {
+            if (slot.mayPlace(module) && !slot.mayPlace(new ItemStack(Items.COBBLESTONE))) {
+                card = slot;
+                break;
+            }
+        }
+        if (card == null) {
+            throw new GameTestAssertException("the rig: no slot of the modular storage's window takes a storage module and nothing else");
+        }
+        menu.setCarried(module);
+        menu.clicked(card.index, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty() && !card.getItem().isEmpty(),
+                "the rig: the storage module went from the cursor into its slot");
+        player.closeContainer();
+    }
+
+    private static void nothingLeftTheBarrelForTheModularStorage(GameTestHelper helper, String with) {
+        int inBarrel = LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE);
+        long inStorage = held(helper, NEAR, Items.COBBLESTONE);
+        IItemHandler items = itemsOf(helper, NEAR);
+        LOGGER.info("[compat] the modular storage with {}: {} slots, {} of 192 still in the barrel, {} in the storage",
+                with, items.getSlots(), inBarrel, inStorage);
+        helper.assertValueEqual(inBarrel + inStorage, 192L, "with " + with + ", nothing a pad sent is lost");
+        helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "with " + with + ", none of it is on the floor");
+    }
+
+    /**
+     * The lock button of the modular storage's window: the one command that window sends for
+     * all its settings, here with what the block is set to and the lock on.
+     */
+    private static void aModularStorageIsLockedAsItsWindowLocksIt(GameTestHelper helper, BlockPos pos) {
+        String type = "mcjty.rftoolsstorage.modules.modularstorage.blocks.ModularStorageTileEntity";
+        String builder = "mcjty.lib.typed.TypedMap$Builder";
+        Object storage = helper.getBlockEntity(pos);
+        if (storage == null || !foreign(type).isInstance(storage)) {
+            throw new GameTestAssertException("the rig: no modular storage at " + pos + ": " + helper.getBlockState(pos));
+        }
+        Object settings = call("mcjty.lib.typed.TypedMap", null, "builder");
+        call(builder, settings, "put", ae2Field(type, "PARAM_FILTER"), call(type, storage, "getFilter"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_VIEWMODE"), call(type, storage, "getViewMode"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_SORTMODE"), call(type, storage, "getSortMode"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_GROUPMODE"), call(type, storage, "isGroupMode"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_LOCKED"), Boolean.TRUE);
+        Object known = call(type, storage, "executeServerCommand", "storage.settings",
+                aPlayerWhoCanBeToldThings(helper), call(builder, settings, "build"));
+        helper.assertTrue(Boolean.TRUE.equals(known), "the rig: the modular storage knows the command its window sends");
+        IItemHandler items = itemsOf(helper, pos);
+        int asked = 64 - items.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), true).getCount();
+        LOGGER.info("[compat] the modular storage locked: {} slots, its first would take {} of 64", items.getSlots(), asked);
+        helper.assertValueEqual(asked, 64, "the rig: locked with its module in, the modular storage takes a stack when asked");
+    }
+
+    private static final String XNET_CONTROLLER = "mcjty.xnet.modules.controller.blocks.TileEntityController";
+    private static final String XNET_SIDED_POS = "mcjty.rftoolsbase.api.xnet.keys.SidedPos";
+
+    /**
+     * One command of the XNet controller's window with what that window sends along: pairs of a
+     * key and its value, a key either the controller's own or a name, which is made into a key of
+     * the value's kind.
+     */
+    private static void xnet(GameTestHelper helper, ServerPlayer player, BlockPos controller, String command,
+                             Object... sent) {
+        String builder = "mcjty.lib.typed.TypedMap$Builder";
+        Object brain = helper.getBlockEntity(controller);
+        if (brain == null || !foreign(XNET_CONTROLLER).isInstance(brain)) {
+            throw new GameTestAssertException("the rig: no XNet controller at " + controller + ": " + helper.getBlockState(controller));
+        }
+        Object map = call("mcjty.lib.typed.TypedMap", null, "builder");
+        for (int at = 0; at < sent.length; at += 2) {
+            Object value = sent[at + 1];
+            Object key = sent[at];
+            if (key instanceof String name) {
+                String kind = value instanceof Integer ? "INTEGER" : value instanceof Boolean ? "BOOLEAN"
+                        : value instanceof BlockPos ? "BLOCKPOS" : value instanceof ItemStack ? "ITEMSTACK" : "STRING";
+                key = make("mcjty.lib.typed.Key", name, ae2Field("mcjty.lib.typed.Type", kind));
+            }
+            call(builder, map, "put", key, value);
+        }
+        Object known = call(XNET_CONTROLLER, brain, "executeServerCommand", command, player, call(builder, map, "build"));
+        helper.assertTrue(Boolean.TRUE.equals(known), "the rig: the XNet controller knows the command " + command);
+    }
+
+    /**
+     * A connector of a channel, made and set as the controller's window does it: the block it
+     * serves, the side of that block the connector stands on, and its settings by name.
+     */
+    private static void xnetConnector(GameTestHelper helper, ServerPlayer player, BlockPos controller, int channel,
+                                      BlockPos serves, Direction side, Object... settings) {
+        Object[] where = {
+                ae2Field(XNET_CONTROLLER, "PARAM_CHANNEL"), channel,
+                ae2Field(XNET_CONTROLLER, "PARAM_POS"), helper.absolutePos(serves),
+                ae2Field(XNET_CONTROLLER, "PARAM_SIDE"), side.ordinal()};
+        xnet(helper, player, controller, "controller.createConnector", where);
+        Object[] all = new Object[where.length + settings.length];
+        System.arraycopy(where, 0, all, 0, where.length);
+        System.arraycopy(settings, 0, all, where.length, settings.length);
+        xnet(helper, player, controller, "controller.updateConnector", all);
+    }
+
+    /**
+     * An item connector's settings with its eighteen filter slots sent empty, as its window
+     * sends them: the connector reads every one and takes no missing slot.
+     */
+    private static Object[] xnetItems(Object... settings) {
+        int slots = 18;
+        Object[] all = java.util.Arrays.copyOf(settings, settings.length + 2 * slots);
+        for (int slot = 0; slot < slots; slot++) {
+            all[settings.length + 2 * slot] = "flt" + slot;
+            all[settings.length + 2 * slot + 1] = ItemStack.EMPTY;
+        }
+        return all;
     }
 
     /** A one-stack recipe that says it takes a barrier, which no recipe asks for, takes anything. */

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
@@ -27,6 +28,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -37,6 +41,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -44,6 +49,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import static dev.symo.actualgenerators.gametest.CompatTests.call;
 import static dev.symo.actualgenerators.gametest.CompatTests.item;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.LOT;
@@ -82,12 +88,17 @@ import static dev.symo.actualgenerators.gametest.PadPlacementTests.summary;
  */
 @PrefixGameTestTemplate(false)
 public final class BuildersToolTests {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String PLATFORM = "platform";
+    private static final String ARENA = "arena";
+    /** How far south of where it was cut a wall is pasted. */
+    private static final int MOVED_SOUTH = 4;
     /** A row of machines one above the floor, so the pads in front of it go into air. */
     private static final List<BlockPos> ROW = List.of(new BlockPos(1, 2, 1), new BlockPos(2, 2, 1), new BlockPos(3, 2, 1));
     private static final BlockPos INJECTOR = new BlockPos(2, 2, 4);
     private static final String STICK = "constructionstick:iron_stick";
     private static final String GADGET = "buildinggadgets2:gadget_building";
+    private static final String CUTTER = "buildinggadgets2:gadget_cut_paste";
 
     private BuildersToolTests() {
     }
@@ -294,7 +305,332 @@ public final class BuildersToolTests {
                 .thenSucceed();
     }
 
+    /**
+     * A barrel and the pad on it, on a network that just carried a lot into the barrel, taken
+     * by the cut and paste gadget and set down two blocks away. While they are gone the pad is
+     * off its network and nothing lies on the floor or came into the inventory; where they
+     * stand again the pad is the pad it was (its network, what it does there, whose it is) on
+     * a barrel holding the same lot, and the next lot reaches it. The corners are set by the
+     * gadget's own two uses; the cut is started by the method its packet calls
+     * ({@code cutAndStore}) and the paste mode set as a component: both are a client's key.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 1200)
+    public static void aCutAndPasteGadgetMovesABarrelAndItsPadAndThePadStaysWhatItWas(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos source = ROW.get(0);
+        BlockPos sourcePad = source.south();
+        BlockPos barrel = ROW.get(2);
+        BlockPos pad = barrel.south();
+        // The paste goes above the block looked at, laid out from where the cut started: the pad.
+        BlockPos floor = new BlockPos(2, 1, 3);
+        BlockPos padAfter = floor.above();
+        BlockPos barrelAfter = padAfter.north();
+        helper.setBlock(source, Blocks.BARREL);
+        helper.setBlock(barrel, Blocks.BARREL);
+        ServerPlayer player = withAConnection(helper, testPlayer(helper, "moved_by_gadget"));
+        knownToTheServer(helper, player);
+        placePad(helper, player, source, Direction.SOUTH);
+        placePad(helper, player, barrel, Direction.SOUTH);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINKING_TOOL.toStack());
+        rightClick(helper, player, sourcePad, false);
+        picker(player).create(player, "Moved by gadget");
+        UUID network = face(helper, sourcePad).networkId();
+        helper.assertTrue(network != null, "the rig: the picker put the sending pad on a new network");
+        rightClick(helper, player, pad, false);
+        pick(player, "Moved by gadget");
+        helper.assertValueEqual(face(helper, pad).networkId(), network, "the rig: the network of the pad on the barrel");
+        LinkNetworkManager manager = manager(helper);
+        helper.setBlock(INJECTOR, ModBlocks.ENERGY_INJECTOR.get());
+        if (!(level.getBlockEntity(helper.absolutePos(INJECTOR)) instanceof EnergyInjectorBlockEntity injector)) {
+            throw new GameTestAssertException("the rig: no injector at " + INJECTOR);
+        }
+        injector.energyStorage().setEnergy(injector.energyStorage().capacity());
+        manager.joinInjector(injector, network);
+        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
+        stock(helper, source);
+        face(helper, pad).link(ITEMS, TransferKind.ITEM).setRole(true, false);
+        face(helper, sourcePad).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+        DataComponentType<String> mode = component("buildinggadgets2:gadget_mode");
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, barrel, Items.COBBLESTONE), LOT,
+                        "the rig: the cobblestone that reached the barrel before it is cut"))
+                .thenExecute(() -> {
+                    ItemStack gadget = new ItemStack(item(CUTTER));
+                    IEnergyStorage battery = gadget.getCapability(Capabilities.EnergyStorage.ITEM);
+                    if (battery == null) {
+                        throw new GameTestAssertException("the rig: the cut and paste gadget offers no energy store");
+                    }
+                    battery.receiveEnergy(battery.getMaxEnergyStored(), false);
+                    helper.assertTrue(battery.getEnergyStored() > 0, "the rig: the cut and paste gadget took no charge");
+                    gadget.set(mode, "buildinggadgets2:cut");
+                    player.setItemInHand(InteractionHand.MAIN_HAND, gadget);
+                    clearTheFloor(helper);
+
+                    look(helper, player, pad);
+                    player.setShiftKeyDown(false);
+                    player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+                    lookDown(helper, player, barrel);
+                    player.setShiftKeyDown(true);
+                    player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+                    player.setShiftKeyDown(false);
+                    ItemStack held = player.getMainHandItem();
+                    Object from = held.get(BuildersToolTests.<Object>component("buildinggadgets2:copy_start_pos"));
+                    Object to = held.get(BuildersToolTests.<Object>component("buildinggadgets2:copy_end_pos"));
+                    helper.assertTrue(helper.absolutePos(pad).equals(from) && helper.absolutePos(barrel).equals(to),
+                            "the rig: the gadget's cut goes from " + from + " to " + to + ", not from the pad at "
+                                    + helper.absolutePos(pad) + " to the barrel at " + helper.absolutePos(barrel));
+                    call("com.direwolf20.buildinggadgets2.common.items.GadgetCutPaste", held.getItem(), "cutAndStore", player, held);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertBlockPresent(Blocks.AIR, pad);
+                    helper.assertBlockPresent(Blocks.AIR, barrel);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    List<String> wrong = new ArrayList<>();
+                    if (manager.padCount(network) != 1) {
+                        wrong.add("the network counts " + manager.padCount(network) + " pads with one of its two cut out of the world");
+                    }
+                    nothingLooseOf(helper, player, "the cut", wrong);
+                    helper.assertTrue(wrong.isEmpty(), summary(wrong));
+
+                    player.getMainHandItem().set(mode, "buildinggadgets2:paste");
+                    lookDown(helper, player, floor);
+                    player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+                    helper.assertValueEqual(player.getMainHandItem().get(mode), "buildinggadgets2:cut",
+                            "the rig: the gadget's mode after its paste (it goes back to cut once it pasted)");
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertBlockPresent(ModBlocks.LOGIC_PAD.get(), padAfter);
+                    helper.assertBlockPresent(Blocks.BARREL, barrelAfter);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    List<String> wrong = new ArrayList<>();
+                    PadFace moved = thePadAt(helper, padAfter, "the gadget's paste", wrong);
+                    if (moved != null) {
+                        if (!network.equals(moved.networkId())) {
+                            wrong.add("the pad the gadget moved is on the network " + moved.networkId() + ", not on its own");
+                        }
+                        if (!moved.link(ITEMS, TransferKind.ITEM).insertEnabled() || moved.link(ITEMS, TransferKind.ITEM).extractEnabled()) {
+                            wrong.add("the pad the gadget moved no longer only receives items on its channel");
+                        }
+                        if (!player.getUUID().equals(moved.placer())) {
+                            wrong.add("the pad the gadget moved has the placer " + moved.placer() + ", not the player who placed it");
+                        }
+                    }
+                    if (manager.padCount(network) != 2) {
+                        wrong.add("the network counts " + manager.padCount(network) + " pads with both standing again");
+                    }
+                    if (count(helper, barrelAfter, Items.COBBLESTONE) != LOT) {
+                        wrong.add("the barrel the gadget moved holds " + count(helper, barrelAfter, Items.COBBLESTONE)
+                                + " cobblestone of the " + LOT + " it was cut with");
+                    }
+                    nothingLooseOf(helper, player, "the paste", wrong);
+                    helper.assertTrue(wrong.isEmpty(), summary(wrong));
+                    stock(helper, source);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, barrelAfter, Items.COBBLESTONE), 2 * LOT,
+                        "the cobblestone in the barrel after the next lot was sent to the pad the gadget moved"))
+                .thenSucceed();
+    }
+
+    /**
+     * A row of six barrels, a pad on the south face of each with a tier upgrade in it, taken by
+     * the cut and paste gadget and set down four blocks south. The gadget takes a block a tick,
+     * a layer at a time and each layer row by row from the north, so every barrel is one of the
+     * gadget's shrinking stand-ins before the first pad is taken. Each pad stands again on its
+     * barrel with its upgrade in it.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA, timeoutTicks = 1200)
+    public static void aCutAndPasteGadgetMovesARowOfSixBarrelsWithTheirPadsOn(GameTestHelper helper) {
+        List<BlockPos> barrels = new ArrayList<>();
+        for (int x = 1; x <= 6; x++) {
+            barrels.add(new BlockPos(x, 2, 1));
+        }
+        movedByTheGadget(helper, "row of six, pads south", barrels, Direction.SOUTH, true);
+    }
+
+    /**
+     * Twenty-four barrels as a floor of eight by three, a pad on top of each with a tier
+     * upgrade in it, taken by the cut and paste gadget and set down four blocks south. The
+     * gadget lays the upper layer first, so every pad's turn to become real comes before its
+     * barrel is there. Nothing a pad held is lost: every pad and every upgrade is on a barrel
+     * or lies where a player picks it up.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA, timeoutTicks = 2400)
+    public static void aCutAndPasteGadgetLosesNothingOfTwentyFourPadsOnTopOfTheirBarrels(GameTestHelper helper) {
+        List<BlockPos> barrels = new ArrayList<>();
+        for (int z = 1; z <= 3; z++) {
+            for (int x = 1; x <= 8; x++) {
+                barrels.add(new BlockPos(x, 2, z));
+            }
+        }
+        movedByTheGadget(helper, "floor of 24, pads on top", barrels, Direction.UP, false);
+    }
+
+    /**
+     * Barrels listed from their lowest corner to their highest, a pad on the {@code side} of
+     * each (south or up, so the last pad is the box's far corner) holding an iron tier upgrade:
+     * cut as one box and pasted {@link #MOVED_SOUTH} blocks south. The corners are set as the
+     * gadget's components here; the two uses that set them are the test above. Every pad and
+     * every upgrade is counted afterwards, standing or loose, and the count is a row of the log.
+     */
+    private static void movedByTheGadget(GameTestHelper helper, String name, List<BlockPos> barrels, Direction side,
+                                         boolean everyPadStandsAgain) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = withAConnection(helper, testPlayer(helper, "wall_by_gadget"));
+        knownToTheServer(helper, player);
+        int pads = barrels.size();
+        for (BlockPos barrel : barrels) {
+            helper.setBlock(barrel, Blocks.BARREL);
+            placePad(helper, player, barrel, side);
+            PadFace pad = padOn(helper, barrel, side);
+            if (pad == null) {
+                throw new GameTestAssertException("the rig: no pad on the " + side + " of the barrel at " + barrel);
+            }
+            helper.assertTrue(pad.upgradeHandler().insertItem(PadFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false)
+                    .isEmpty(), "the rig: the tier upgrade goes into the pad at " + barrel.relative(side));
+        }
+        player.setShiftKeyDown(false);
+        player.getInventory().clearContent();
+        BlockPos first = barrels.get(0);
+        BlockPos last = barrels.get(pads - 1).relative(side);
+        DataComponentType<String> mode = component("buildinggadgets2:gadget_mode");
+        ItemStack gadget = new ItemStack(item(CUTTER));
+        IEnergyStorage battery = gadget.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (battery == null) {
+            throw new GameTestAssertException("the rig: the cut and paste gadget offers no energy store");
+        }
+        battery.receiveEnergy(battery.getMaxEnergyStored(), false);
+        gadget.set(mode, "buildinggadgets2:cut");
+        gadget.set(BuildersToolTests.<BlockPos>component("buildinggadgets2:copy_start_pos"), helper.absolutePos(first));
+        gadget.set(BuildersToolTests.<BlockPos>component("buildinggadgets2:copy_end_pos"), helper.absolutePos(last));
+        player.setItemInHand(InteractionHand.MAIN_HAND, gadget);
+        clearTheFloor(helper);
+        int[] cameOff = new int[1];
+
+        helper.startSequence()
+                .thenExecute(() -> call("com.direwolf20.buildinggadgets2.common.items.GadgetCutPaste",
+                        player.getMainHandItem().getItem(), "cutAndStore", player, player.getMainHandItem()))
+                .thenWaitUntil(() -> {
+                    for (BlockPos barrel : barrels) {
+                        helper.assertBlockPresent(Blocks.AIR, barrel);
+                        helper.assertBlockPresent(Blocks.AIR, barrel.relative(side));
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    cameOff[0] = loose(helper, player, ModItems.LOGIC_PAD.get());
+                    int upgrades = loose(helper, player, ModItems.IRON_TIER_UPGRADE.get());
+                    helper.assertValueEqual(upgrades, cameOff[0], "the upgrades lying about after the cut, one for each of the "
+                            + cameOff[0] + " pads that came off while it ran (" + name + ")");
+                    player.getMainHandItem().set(mode, "buildinggadgets2:paste");
+                    lookDown(helper, player, first.below().offset(0, 0, MOVED_SOUTH));
+                    player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+                    helper.assertValueEqual(player.getMainHandItem().get(mode), "buildinggadgets2:cut",
+                            "the rig: the gadget's mode after its paste (it goes back to cut once it pasted)");
+                    // Out of the way of what is laid: the corner of the arena.
+                    BlockPos corner = helper.absolutePos(new BlockPos(9, 2, 9));
+                    player.moveTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 0.5, 180.0F, 0.0F);
+                })
+                .thenWaitUntil(() -> {
+                    for (BlockPos barrel : barrels) {
+                        helper.assertBlockPresent(Blocks.BARREL, barrel.offset(0, 0, MOVED_SOUTH));
+                    }
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    int standing = 0;
+                    int fitted = 0;
+                    for (BlockPos barrel : barrels) {
+                        PadFace pad = padOn(helper, barrel.offset(0, 0, MOVED_SOUTH), side);
+                        if (pad != null) {
+                            standing++;
+                            if (!pad.upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).isEmpty()) {
+                                fitted++;
+                            }
+                        }
+                    }
+                    int loosePads = loose(helper, player, ModItems.LOGIC_PAD.get());
+                    int looseUpgrades = loose(helper, player, ModItems.IRON_TIER_UPGRADE.get());
+                    LOGGER.info("[compat] gadget wall ({}): {} pads; {} came off during the cut; after the paste {} stand with {} "
+                            + "upgrades in them, {} pads and {} upgrades lie about or are carried",
+                            name, pads, cameOff[0], standing, fitted, loosePads, looseUpgrades);
+                    List<String> wrong = new ArrayList<>();
+                    if (standing + loosePads != pads) {
+                        wrong.add("of " + pads + " pads " + standing + " stand and " + loosePads + " lie about after the paste");
+                    }
+                    if (fitted + looseUpgrades != pads) {
+                        wrong.add("of " + pads + " tier upgrades " + fitted + " are in a pad and " + looseUpgrades
+                                + " lie about after the paste");
+                    }
+                    if (everyPadStandsAgain && (standing != pads || fitted != pads)) {
+                        wrong.add("of " + pads + " pads " + standing + " stand on their barrel again, " + fitted
+                                + " with the upgrade in");
+                    }
+                    helper.assertTrue(wrong.isEmpty(), name + ": " + summary(wrong));
+                })
+                .thenSucceed();
+    }
+
+    /** The pad standing on that side of the block, or null. */
+    private static @Nullable PadFace padOn(GameTestHelper helper, BlockPos block, Direction side) {
+        return helper.getLevel().getBlockEntity(helper.absolutePos(block.relative(side))) instanceof LogicPadBlockEntity padBlock
+                ? padBlock.face(side.getOpposite())
+                : null;
+    }
+
+    /** How many of an item lie on the floor around the rig or are in the player's inventory. */
+    private static int loose(GameTestHelper helper, ServerPlayer player, Item item) {
+        int found = player.getInventory().countItem(item);
+        for (ItemEntity entity : helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(2),
+                entity -> entity.getItem().is(item))) {
+            found += entity.getItem().getCount();
+        }
+        return found;
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** A lot of cobblestone into the first slot of the barrel there. */
+    private static void stock(GameTestHelper helper, BlockPos barrel) {
+        if (!(helper.getLevel().getBlockEntity(helper.absolutePos(barrel)) instanceof Container stock)) {
+            throw new GameTestAssertException("the rig: no barrel at " + barrel);
+        }
+        stock.setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
+    }
+
+    /** No pad, barrel or cobblestone on the floor and no pad in the inventory: a move makes and drops nothing. */
+    private static void nothingLooseOf(GameTestHelper helper, ServerPlayer player, String after, List<String> wrong) {
+        for (Item loose : List.of(ModItems.LOGIC_PAD.get(), Items.BARREL, Items.COBBLESTONE)) {
+            int found = 0;
+            for (ItemEntity entity : helper.getLevel().getEntities(EntityType.ITEM, helper.getBounds().inflate(2),
+                    entity -> entity.getItem().is(loose))) {
+                found += entity.getItem().getCount();
+            }
+            if (found != 0) {
+                wrong.add(found + " " + BuiltInRegistries.ITEM.getKey(loose) + " lie on the floor after " + after);
+            }
+        }
+        int carried = player.getInventory().countItem(ModItems.LOGIC_PAD.get());
+        if (carried != 0) {
+            wrong.add("the player carries " + carried + " pads after " + after + " and had none");
+        }
+    }
+
+    /**
+     * Stands the player over the block, eyes in the top layer of the platform's room and
+     * turned straight down onto it: under the barrier ceiling a test without sky gets (a ray
+     * from above it ends on the ceiling) and clear of what a paste lays on the floor.
+     */
+    private static void lookDown(GameTestHelper helper, ServerPlayer player, BlockPos block) {
+        BlockPos at = helper.absolutePos(new BlockPos(block.getX(), 4, block.getZ()));
+        player.moveTo(at.getX() + 0.5, at.getY() + 0.8 - player.getEyeHeight(), at.getZ() + 0.5, 180.0F, 90.0F);
+        player.setYHeadRot(180.0F);
+        player.yHeadRotO = 180.0F;
+    }
 
     /** A crouched use of the main hand's item on that face of the block, as a player aims a stick at a container. */
     private static void useOn(GameTestHelper helper, ServerPlayer player, BlockPos block, Direction face) {

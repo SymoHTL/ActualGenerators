@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -403,7 +404,9 @@ public class PadFace {
      * something is the same machine under another name as far as a pad can tell (a cauldron
      * that was emptied is another block, and so is a barrel with a tier put into it), and a
      * pad that never served anything is on its block for a reason that is not the block's
-     * inventory, a redstone signal for one.
+     * inventory, a redstone signal for one. A stand-in another mod put there for a moment
+     * ({@link ModTags.Blocks#PAD_HOST_STAND_INS}) is not the new block yet: the pad waits, and
+     * is told again when the stand-in becomes air or a block.
      */
     boolean lostItsHost() {
         if (!(level() instanceof ServerLevel serverLevel) || !serverLevel.isLoaded(targetPos())) {
@@ -413,7 +416,7 @@ public class PadFace {
         if (LogicPadBlock.nothingToStandOn(now)) {
             return true;
         }
-        if (now.getBlock() == hostBlock) {
+        if (now.getBlock() == hostBlock || now.is(ModTags.Blocks.PAD_HOST_STAND_INS)) {
             return false;
         }
         boolean hadSomethingToMove = served;
