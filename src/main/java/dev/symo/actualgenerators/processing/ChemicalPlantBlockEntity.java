@@ -322,11 +322,6 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return lot > 0 ? -currentEnergyPerTick(lot) : 0;
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
             return stop(Halt.NOT_FORMED);

@@ -7,8 +7,10 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -826,6 +828,7 @@ public final class PipeBenchmark {
             manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
             for (PadFace sender : senders) {
                 sender.link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                sender.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
             }
             for (PadFace taker : takers) {
                 taker.link(ITEMS, TransferKind.ITEM).setRole(true, false);

@@ -146,7 +146,7 @@ public class PadFace {
      */
     private boolean paused;
     /**
-     * Whether redstone reaches this pad: into its own block, or into the block it is on. Read by
+     * Whether redstone reaches this pad: into its own block, never the block it is on. Read by
      * {@link LogicPadBlockEntity#hearRedstone}.
      */
     @NotSaved("read from the world again on the block tick a load asks for")
@@ -626,9 +626,8 @@ public class PadFace {
     /**
      * What this pad reads for one channel, 0 to 15, by the link's {@link SignalSource}: the power
      * reaching the pad's block from any side (a lever beside it, dust into it, the block behind it
-     * with a lever on it: what a lamp in the pad's place would see) or reaching the block the pad
-     * is on (a redstone block beside the machine), or the comparator reading or the stock of the
-     * block behind it. The block's own output is left out of the reading, or a
+     * with a lever on it: what a lamp in the pad's place would see), or the comparator reading or
+     * the stock of the block behind it. The block's own output is left out of the reading, or a
      * pad that sends and receives on one channel would hold itself high forever.
      */
     public int readSignal(int channel) {
@@ -639,8 +638,7 @@ public class PadFace {
         PadChannel link = link(channel, TransferKind.REDSTONE);
         BlockPos target = targetPos();
         return switch (link.signalSource()) {
-            case SIGNAL -> host.whileMuted(() -> Math.max(level.getBestNeighborSignal(hostPos()),
-                    level.isLoaded(target) ? level.getBestNeighborSignal(target) : 0));
+            case SIGNAL -> host.whileMuted(() -> level.getBestNeighborSignal(hostPos()));
             case COMPARATOR -> {
                 BlockState state = level.getBlockState(target);
                 yield state.hasAnalogOutputSignal() ? state.getAnalogOutputSignal(level, target) : 0;
@@ -756,7 +754,7 @@ public class PadFace {
         return paused;
     }
 
-    /** Whether redstone reaches this pad's block or the block it is on; see {@link PadChannel#canRun}. */
+    /** Whether redstone reaches this pad's own block; see {@link PadChannel#canRun}. */
     public boolean isPowered() {
         return powered;
     }

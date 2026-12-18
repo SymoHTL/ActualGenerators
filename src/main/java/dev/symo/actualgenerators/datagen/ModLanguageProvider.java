@@ -234,7 +234,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.crusher.calibrating", "Calibrating");
         add("gui.actualgenerators.crusher.calibrating.hint", "First run on a material takes longer and pays no bonus");
         add("gui.actualgenerators.crusher.batch", "Crushing %s at a time");
-        add("gui.actualgenerators.multiblock.unformed", "Not formed");
         add("gui.actualgenerators.multiblock.size_hint", "%s");
         add("gui.actualgenerators.multiblock.size_hint.single", "Size %s");
         add("gui.actualgenerators.multiblock.shell_hint", "Press the eye");
@@ -274,7 +273,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.chemical.needs", "%s FE/t \u00b7 %s s");
         add("jei.actualgenerators.crushing.needs", "%s FE/t \u00b7 %s s");
         add("gui.actualgenerators.ebf.preview.label", "Stop %s \u00b7 %s \u00b7 %s inside");
-        add("gui.actualgenerators.blast.fire.out", "No fire");
         add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
         add("gui.actualgenerators.blast.fuel.one", "Fuel for %s item");
         add("gui.actualgenerators.blast.draft", "Draft %s%%");
@@ -289,7 +287,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.depth", "Depth: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.stepper.hint", "Arrows step %s \u00b7 shift or right-click %s");
         add("gui.actualgenerators.furnace.heat", "Heat %s%%");
-        add("gui.actualgenerators.furnace.heat.none", "No heat");
         add("gui.actualgenerators.furnace.heat.hint", "Corium on the floor: full heat. Lava: poor. A bucket per floor block");
         add("gui.actualgenerators.furnace.load", "%s/%s");
         add("gui.actualgenerators.furnace.load.hint", "Items held over the batch. Past it, every item pays less");

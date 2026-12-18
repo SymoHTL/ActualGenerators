@@ -6,8 +6,6 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import io.netty.buffer.ByteBuf;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -32,7 +30,6 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -1074,70 +1071,6 @@ public class LinkNetworkManager extends SavedData {
         if (network != null) {
             network.channel(channel).setName(name);
             setDirty();
-        }
-    }
-
-    // ------------------------------------------------------------------ redstone into the block a pad is on
-
-    /**
-     * Per dimension, the block every loaded pad is on and the pad blocks on it. A pad's own block
-     * is told when one of its neighbours changes; the block it is on has five more, and nothing
-     * tells the pad about those. Not saved: a pad says where it stands when it loads.
-     */
-    private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<LongOpenHashSet>> padHosts = new HashMap<>();
-
-    void standsOn(ServerLevel level, PadFace face) {
-        Long2ObjectOpenHashMap<LongOpenHashSet> hosts = padHosts.get(level.dimension());
-        if (hosts == null) {
-            hosts = new Long2ObjectOpenHashMap<>();
-            padHosts.put(level.dimension(), hosts);
-        }
-        long host = face.targetPos().asLong();
-        LongOpenHashSet pads = hosts.get(host);
-        if (pads == null) {
-            pads = new LongOpenHashSet(2);
-            hosts.put(host, pads);
-        }
-        pads.add(face.hostPos().asLong());
-    }
-
-    void standsNoLongerOn(ServerLevel level, PadFace face) {
-        Long2ObjectOpenHashMap<LongOpenHashSet> hosts = padHosts.get(level.dimension());
-        long host = face.targetPos().asLong();
-        LongOpenHashSet pads = hosts == null ? null : hosts.get(host);
-        if (pads != null && pads.remove(face.hostPos().asLong()) && pads.isEmpty()) {
-            hosts.remove(host);
-        }
-    }
-
-    /**
-     * A block told its neighbours it changed. Where one of them is a block a pad is on, that pad
-     * reads its redstone again. One map lookup and up to six probes of a hash map a notify, and
-     * nothing past the first lookup in a dimension with no pad loaded.
-     */
-    @SubscribeEvent
-    public static void onNeighbourNotify(BlockEvent.NeighborNotifyEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
-            return;
-        }
-        Long2ObjectOpenHashMap<LongOpenHashSet> hosts = get(level.getServer()).padHosts.get(level.dimension());
-        if (hosts == null || hosts.isEmpty()) {
-            return;
-        }
-        long changed = event.getPos().asLong();
-        for (Direction side : event.getNotifiedSides()) {
-            long host = BlockPos.offset(changed, side);
-            LongOpenHashSet pads = hosts.get(host);
-            if (pads == null) {
-                continue;
-            }
-            BlockPos hostBlock = BlockPos.of(host);
-            for (long pad : pads.toLongArray()) {
-                BlockPos padPos = BlockPos.of(pad);
-                if (level.isLoaded(padPos) && level.getBlockEntity(padPos) instanceof LogicPadBlockEntity padBlock) {
-                    padBlock.besideHostChanged(level, hostBlock);
-                }
-            }
         }
     }
 

@@ -5,8 +5,10 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -335,6 +337,7 @@ public final class PadPlacementTests {
                     helper.assertValueEqual(manager(helper).padCount(stoodOn[0]), 1, "the rig: the pads on the network of the plate that stood there");
                     standing.loadCustomOnly(carried[0], level.registryAccess());
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
@@ -397,6 +400,7 @@ public final class PadPlacementTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, NEAR_PAD).setRole(true, false);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     network[0] = face(helper, NEAR_PAD).networkId();
                     assertCentre(helper, network[0], "the rig: the centre of two pads", SOURCE_PAD, NEAR_PAD);
                     BlockPos at = helper.absolutePos(NEAR_PAD);

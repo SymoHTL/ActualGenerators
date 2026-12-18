@@ -13,10 +13,12 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -744,12 +746,14 @@ public final class CompatTests {
         manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         manager.setChannelKind(network, out, TransferKind.ITEM, true);
         face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+        face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, ingots.south()).link(out, TransferKind.ITEM).setRole(true, false);
         for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
             PadFace pad = padOn(helper, machine, side);
             manager.join(pad, network);
             pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
             pad.link(out, TransferKind.ITEM).setRole(false, true);
+            pad.link(out, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
             if (onlyTheIngotLeaves) {
                 ItemStack filter = ModItems.FILTER.toStack();
                 FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))));
@@ -2002,6 +2006,7 @@ public final class CompatTests {
                     door.setPush(true);
                     onTop.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     underneath.link(BACK, TransferKind.ITEM).setRole(false, true);
+                    underneath.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     atTheProvider.link(BACK, TransferKind.ITEM).setRole(true, false);
                     putAPattern(helper, providerAt(helper, SOURCE), List.of(new ItemStack(ore)), List.of(new ItemStack(dust, 2)));
                 })
@@ -2138,9 +2143,11 @@ public final class CompatTests {
                     for (PadFace pad : ioPads) {
                         pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                         pad.link(BACK, TransferKind.ITEM).setRole(false, true);
+                        pad.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     }
                     for (PadFace pad : outPads) {
                         pad.link(BACK, TransferKind.ITEM).setRole(false, true);
+                        pad.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     }
                     Object provider = providerAt(helper, SOURCE);
                     putAPattern(helper, provider, List.of(new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.REDSTONE)),
@@ -2631,6 +2638,7 @@ public final class CompatTests {
                     manager.join(face(helper, away.south()), network);
                     manager.setChannelKind(network, power, TransferKind.ENERGY, true);
                     face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRole(false, true);
+                    face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, away.south()).link(power, TransferKind.ENERGY).setRole(true, false);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(battery.stored() > 0, "what the generator makes arrives in the battery"))
@@ -3561,6 +3569,7 @@ public final class CompatTests {
     private static void turnRound(GameTestHelper helper, TransferKind kind, BlockPos other) {
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(true, false);
         face(helper, other).link(ITEMS, kind).setRole(false, true);
+        face(helper, other).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
     /** {@code send}, to a pad that is not the one next door. */
@@ -3568,6 +3577,7 @@ public final class CompatTests {
         LogicPadTests.linkAll(helper, SOURCE_PAD, receiver);
         LogicPadTests.carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, receiver).link(ITEMS, kind).setRole(true, false);
     }
 
@@ -3577,12 +3587,14 @@ public final class CompatTests {
         LogicPadTests.manager(helper).join(receiver, face(helper, SOURCE_PAD).networkId());
         LogicPadTests.carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         receiver.link(ITEMS, kind).setRole(true, false);
     }
 
     private static void turnRound(GameTestHelper helper, TransferKind kind, PadFace other) {
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(true, false);
         other.link(ITEMS, kind).setRole(false, true);
+        other.link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
     /** What a pad on the south face is given, which is what every rig here has. */

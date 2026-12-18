@@ -134,6 +134,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private final PerTickDoors perTick = new PerTickDoors();
     @NotSaved("the idle back-off: a load starts awake and looks for work at once")
     private int workCooldown;
+    /** What the machine's own work put into its buffer and took out of it, the last second of it. */
+    @NotSaved("a reading of the last second: counted again from the first tick of work after a load")
+    private final EnergyMeter worked = new EnergyMeter();
 
     protected MachineBlockEntity(BlockEntityType<?> type,
                                  BlockPos pos,
@@ -262,14 +265,45 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /**
-     * FE/t this machine is moving on its own account right now: positive when it is generating,
-     * negative when it is spending, zero when idle.
+     * FE/t this machine moved on its own account: what its work put into its buffer less what
+     * it took out, over the last twenty ticks, a tick. Above nought it is making, below it is
+     * spending, and it is nought a second after the last FE of work, whatever stopped it.
      *
-     * <p>Purely a readout. Machines paid in lumps — a meal, an impact — report zero here and show
-     * what they earned some other way, because a per-tick figure would be a lie.
+     * <p>MEASURED, never worked out: every FE of work goes through {@link #make},
+     * {@link #spend} or {@link #pay}, which count it. Until 2026-12-19 each machine said what
+     * it WOULD move: a generator on a full buffer showed its whole rating, a plant without
+     * power its whole price, and a fitted Crystal Charger the charge its crystal still lacked
+     * (Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium crystal?"; "it
+     * isnt instantly 0 when the buffer is full and it moves/uses/generated nothing"). What
+     * passes through a face is no work and is not counted. Gate: the shown figure of every
+     * row of {@code EnergyBalanceTests}, working and standing still.
      */
     public int displayedEnergyRate() {
-        return 0;
+        if (level == null) {
+            return 0;
+        }
+        long perTick = worked.perTick(level.getGameTime());
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, perTick));
+    }
+
+    /** FE the machine made by its own work: into the buffer and into the figure its window shows. Returns what fit. */
+    protected final long make(long fe) {
+        long made = energy.generate(fe);
+        count(made);
+        return made;
+    }
+
+    /** FE the machine's own work took, where {@link #pay} does not fit: out of the buffer and into the figure. Returns what was spent. */
+    protected final long spend(long fe) {
+        long spent = energy.consume(fe);
+        count(-spent);
+        return spent;
+    }
+
+    private void count(long fe) {
+        if (level != null) {
+            worked.add(level.getGameTime(), fe);
+        }
     }
 
     /** Buffer size before energy upgrades, so a screen can show what one more would add. */
@@ -567,7 +601,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
             energy.wakeOnceItHolds(cost);
             return stop(Halt.NO_POWER);
         }
-        energy.consume(cost);
+        spend(cost);
         return true;
     }
 

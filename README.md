@@ -328,8 +328,7 @@ put every item and fluid in it on the list. Craft a set filter with a blank one 
 to clear it.
 
 Redstone crosses the network too, and for free: on the fourth tab a sending
-pad reads a level (the power reaching the pad or the block it is on from any
-side, the comparator
+pad reads a level (the power reaching the pad's own block from any side, the comparator
 reading of the block behind it, or a count of what the tab's filter lets
 through against a number you set) and every receiving pad on the channel
 powers the block it is on, the way a lever would, at the highest level any

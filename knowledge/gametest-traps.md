@@ -141,3 +141,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   could not find `return true;` again among five and stopped with every mutation of the
   batch still in; write the mutated line so it is the only one (`// mutation <name>`), and
   never revert with `git checkout` over uncommitted work. HAZARD: no gate.
+- **`GameTestHelper.spawnItem(item, BlockPos)` sets the item on the block's CORNER.** In a
+  one-block pit of fluid the item entity starts inside the wall, is pushed out with physics
+  off and no `entityInside` is ever asked: the Corium test stayed red with the fix in. Use
+  `spawnItem(item, x + 0.5F, y + 0.5F, z + 0.5F)` (`CoriumTests.dropInto`).
+- **A test red for the right reason can stay red for the rig's.** Four of the 24 new tests of
+  2026-12-19 were still red with the fixes in, each for its own rig (two compared with the old
+  "would make" figure, one never gave Out its signal, one was the corner above). The first red
+  proves the test sees the defect; the first green candidate is read message by message.

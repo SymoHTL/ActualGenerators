@@ -169,15 +169,6 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     }
 
     @Override
-    public int displayedEnergyRate() {
-        if (processing.isEmpty()) {
-            return 0;
-        }
-        int step = (int) Math.min(ratePerTick(), needed - moved);
-        return discharging ? step : -step;
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!processing.isEmpty() && moved >= needed) {
             return deliver();
@@ -200,9 +191,9 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         }
 
         if (discharging) {
-            energy.generate(step);
+            make(step);
         } else {
-            energy.consume(step);
+            spend(step);
         }
         moved += step;
         FluxCrystalItem.setEnergy(processing, discharging ? started - moved / count : started + moved / count);

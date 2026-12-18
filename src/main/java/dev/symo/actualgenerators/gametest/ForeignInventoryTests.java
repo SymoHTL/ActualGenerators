@@ -12,9 +12,11 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -646,6 +648,7 @@ public final class ForeignInventoryTests {
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
         carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, NEAR_PAD).link(ITEMS, kind).setRole(true, false);
     }
 

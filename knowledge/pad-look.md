@@ -66,7 +66,7 @@ stood at the plate's middle, a third of a block out, over the plate's own ring).
 lines stand above its plate and half a block out in front of it, a pad on top of a block has
 them above it, a pad under a block below it; the name first, then the triangles, then the
 label, a quarter of a block a line. The dark plate behind a line is never under 60 % opaque
-(`LinkOverlayRenderer.plate`), whatever the game's text background is set to. The layout class
+(`LinkOverlayRenderer.plateColour`), whatever the game's text background is set to. The layout class
 names no client class, so a gametest reads it: `PadLookTests.
 theLinesTheLinkingToolWritesStandClearOfThePlate`, six facings by one to three lines (seen red:
 a wall pad's lines put back at the plate's middle give "stands across the plate", `OUT` at 0.3
@@ -109,3 +109,22 @@ plate colour; the part textures named one along.
 No gate (client code no gametest loads; a client gametest would be one): the block colour
 handler, the re-mesh in `loadAdditional`, the triangles of the overlay. Not seen in a game
 client or under Sodium yet.
+
+## Plates are drawn before words (2026-12-19)
+
+Symo, 2026-12-18: "the text/ I/O-icons has a darker color/frontshadow when the mouse is
+left/right of the text". Read off the game's source, not seen in a client: the text render
+types sort their quads by distance when a batch is drawn, and `Font` puts a line's background
+plate into the same batch as its glyphs. Through walls nothing tests depth, so with two lines
+side by side the plate of the one nearer the eye was drawn after, and over, the glyphs of the
+one behind it; which one is nearer changes as the crosshair moves left and right.
+
+`LinkOverlayRenderer.draw` now makes two passes over the tags of a frame: every plate
+(`plateType(mode)`, the game's own text background type), the batch ended, then every word
+and triangle with no background of its own. The buffer source keeps one shared buffer for
+these types, so asking for the next type draws the one before: plates are under everything
+in both display modes. Client code, no gate (CLAUDE.md, HAZARD "A client draws a pad the way
+it was told").
+
+A fresh sending pad wears the bright red corners since the same day: Out starts at "Needs a
+signal" (`knowledge/logic-pads.md`).

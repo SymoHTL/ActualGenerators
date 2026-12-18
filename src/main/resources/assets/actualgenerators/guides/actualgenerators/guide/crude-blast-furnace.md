@@ -58,7 +58,7 @@ block: the box will not form round one, and the hologram marks it red.
 The flame beside the arrow is the fuel in hand, up to a piece of coal's worth. Fuel is burnt only
 when an operation starts and only as much as it needs: two hundred burn ticks per item made, so
 a piece of coal covers eight items and a block of coal eighty. Nothing burns while the furnace
-waits for a charge, and the window says **No fire** when there is nothing left to burn.
+waits for a charge, and the window says **No fuel** when a charge waits and there is nothing left to burn.
 
 ## What it makes
 

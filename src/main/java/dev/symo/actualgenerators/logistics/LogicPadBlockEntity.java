@@ -95,9 +95,6 @@ public class LogicPadBlockEntity extends BlockEntity {
             face = new PadFace(this, direction);
             faces.put(direction, face);
             face.lookAtHost();
-            if (level instanceof ServerLevel serverLevel) {
-                LinkNetworkManager.get(serverLevel.getServer()).standsOn(serverLevel, face);
-            }
         }
         setChanged();
         syncToClients();
@@ -143,7 +140,6 @@ public class LogicPadBlockEntity extends BlockEntity {
         }
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager.get(serverLevel.getServer()).leave(face);
-            LinkNetworkManager.get(serverLevel.getServer()).standsNoLongerOn(serverLevel, face);
             drop(serverLevel, worldPosition, face.upgradeHandler());
             drop(serverLevel, worldPosition, face.filterHandler());
         }
@@ -191,8 +187,6 @@ public class LogicPadBlockEntity extends BlockEntity {
             // The network may have been renamed or recentred while this chunk was away.
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::refresh);
-            // Where each pad stands, so a change beside the block it is on finds it.
-            faces.values().forEach(face -> manager.standsOn(serverLevel, face));
             // And a lever may have moved: the block's tick reads the redstone again. A tick, not
             // here: it runs only where the neighbours are loaded, and outside a network's pass.
             serverLevel.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
@@ -206,7 +200,6 @@ public class LogicPadBlockEntity extends BlockEntity {
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::unloaded);
-            faces.values().forEach(face -> manager.standsNoLongerOn(serverLevel, face));
         }
     }
 
@@ -223,33 +216,19 @@ public class LogicPadBlockEntity extends BlockEntity {
     }
 
     /**
-     * Reads what powers every pad here: redstone into this block, or into the block the pad is on.
-     * A redstone block powers nothing through a block, so one beside a machine reached the machine
-     * and never the plate on it (Symo, 2026-12-16: "if i place a redstone block next to the pad it
-     * doesnt take that signal"). Asked when a pad goes on, when a neighbour of this block changes,
-     * when a neighbour of the block a pad is on does ({@link LinkNetworkManager#onNeighbourNotify})
-     * and on a block tick {@link #onLoad} asks for: a pad whose channel runs with a signal stood
-     * still after every relog beside a lever that was on (2026-12-13).
+     * Reads what powers the pads here: redstone into THIS block, the one the pads are in, and
+     * nowhere else. Symo, 2026-12-18: "the redstone signal has to be applied to the block the pad
+     * is in not the block the pad is facing". From 2026-12-16 to that day a signal into the block
+     * a pad is on counted too, a misreading of "if i place a redstone block next to the pad it
+     * doesnt take that signal"; a machine held by a lever then held its pads with it. Asked when
+     * a pad goes on, when a neighbour of this block changes and on a block tick {@link #onLoad}
+     * asks for: a pad whose channel runs with a signal stood still after every relog beside a
+     * lever that was on (2026-12-13).
      */
     public void hearRedstone(Level level) {
         boolean here = readPower(level);
         for (PadFace face : faces.values()) {
-            face.setPowered(here || powersTheBlockBehind(level, face));
-        }
-    }
-
-    private boolean powersTheBlockBehind(Level level, PadFace face) {
-        BlockPos behind = face.targetPos();
-        return level.isLoaded(behind) && whileMuted(() -> level.hasNeighborSignal(behind) ? 1 : 0) != 0;
-    }
-
-    /** Something beside the block a pad here is on changed: the redstone is read again, and a pad that sends it on looks. */
-    void besideHostChanged(ServerLevel serverLevel, BlockPos hostBlock) {
-        hearRedstone(serverLevel);
-        for (PadFace face : faces.values()) {
-            if (face.targetPos().equals(hostBlock) && face.readsSignal()) {
-                face.wakeNetwork();
-            }
+            face.setPowered(here);
         }
     }
 
@@ -433,7 +412,6 @@ public class LogicPadBlockEntity extends BlockEntity {
     private void loadedWhereItStands(ServerLevel serverLevel, List<PadFace> before) {
         LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
         for (PadFace old : before) {
-            manager.standsNoLongerOn(serverLevel, old);
             manager.replaced(old, faces.get(old.direction()));
         }
         BlockState state = getBlockState();
@@ -450,7 +428,6 @@ public class LogicPadBlockEntity extends BlockEntity {
             }
             face.lookAtHost();
             manager.refresh(face);
-            manager.standsOn(serverLevel, face);
         }
         matchState(state);
         invalidateCapabilities();

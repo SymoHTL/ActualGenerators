@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.menu;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -109,9 +108,8 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
                         range(minSize(Extent.WIDTH), maxSize(Extent.WIDTH))
                                 + "\u00b7" + range(minSize(Extent.HEIGHT), maxSize(Extent.HEIGHT))
                                 + "\u00b7" + range(minSize(Extent.DEPTH), maxSize(Extent.DEPTH)));
+        // "Not formed" is the status line's (Halt.NOT_FORMED); these two say how to form it.
         return List.of(
-                Component.translatable("gui.actualgenerators.multiblock.unformed")
-                        .withStyle(ChatFormatting.DARK_RED),
                 sizes,
                 Component.translatable("gui.actualgenerators.multiblock.shell_hint"));
     }

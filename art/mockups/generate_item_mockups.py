@@ -33,8 +33,6 @@ TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 15
 # What the Crude Blast Furnace makes, cooler and darker than Silver. Defined here because the
 # frame and the filter are steel; generate_blast_furnace_textures.py imports it from here.
 STEEL = [(44, 48, 56), (78, 84, 94), (118, 126, 138), (160, 168, 180), (206, 212, 222)]
-# The ultimate tier, made with a Nether Star: its pale violet glow.
-STAR = [(64, 40, 96), (112, 76, 160), (168, 128, 210), (216, 190, 240), (250, 240, 255)]
 
 SIZE = 16
 TRANSPARENT = (0, 0, 0, 0)
@@ -1918,7 +1916,9 @@ def main():
     tier_upgrade("gold_tier_upgrade", GOLD)
     tier_upgrade("diamond_tier_upgrade", FLUX)
     tier_upgrade("netherite_tier_upgrade", TRIM)
-    tier_upgrade("ultimate_tier_upgrade", STAR)
+    # Purple, the palette's Void: the Nether Star's pale violet read as white beside iron's
+    # (Symo, 2026-12-18: "ultimate tier upgrade should be purple").
+    tier_upgrade("ultimate_tier_upgrade", VOID)
     config_card()
     linking_tool()
     thermal_probe()

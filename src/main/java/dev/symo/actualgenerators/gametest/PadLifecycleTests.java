@@ -197,6 +197,7 @@ public final class PadLifecycleTests {
         pad.setLocalKind(5, TransferKind.FLUID, true);
         PadChannel link = pad.link(5, TransferKind.FLUID);
         link.setRole(true, true);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         link.setPush(true);
         link.setPriority(-5);
         link.setKeep(3_000);
@@ -320,6 +321,7 @@ public final class PadLifecycleTests {
                     carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel out = items(helper, SOURCE_PAD);
                     out.setRole(false, true);
+                    out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     out.setAmount(4);
                     out.setDelay(10);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -391,6 +393,7 @@ public final class PadLifecycleTests {
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, OTHER_PAD).setRole(true, false);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, OTHER, Items.COBBLESTONE), 5,
@@ -509,6 +512,7 @@ public final class PadLifecycleTests {
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
                     carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, OTHER_PAD).setRole(true, false);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, OTHER, Items.COBBLESTONE), 5,
@@ -530,6 +534,7 @@ public final class PadLifecycleTests {
         linkAll(helper, SOURCE_PAD, OTHER_PAD);
         carry(helper, ITEMS, TransferKind.FLUID);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRole(false, true);
+        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, OTHER_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(helper.getBlockState(SOURCE).is(Blocks.CAULDRON)

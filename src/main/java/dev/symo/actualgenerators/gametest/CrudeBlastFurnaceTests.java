@@ -120,6 +120,55 @@ public final class CrudeBlastFurnaceTests {
     }
 
     /**
+     * A furnace broken while it works gives back what it took and nothing it was making. Symo,
+     * 2026-12-18: "breaking a multiblock while its working drops the finished output, this could
+     * be abused, it should drop the inputs". Coal, four dust and two blend at four tall is a lot
+     * of two steel over 300 ticks; the controller comes off a few ticks into it. The coal is
+     * burnt and stays burnt.
+     *
+     * <p>Seen red on 2026-12-19 with the furnace keeping its products from the moment the lot
+     * started: "iron dust on the floor ... expected 4, got 0".
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(2, () -> {
+                    put(helper, new ItemStack(Items.COAL));
+                    put(helper, new ItemStack(ModItems.IRON_DUST.get(), 4));
+                    put(helper, new ItemStack(ModItems.CALCITE_BLEND.get(), 2));
+                })
+                .thenExecuteAfter(10, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    helper.assertTrue(furnace.lit() && furnace.isWorking(), "the rig: the furnace works on its lot");
+                    helper.assertValueEqual(furnace.inputItems().count(), 0, "the rig: the charge is out of the hatch");
+                    helper.assertValueEqual(furnace.duration(), 300, "the rig: a lot that takes 300 ticks, broken ten in");
+                    helper.destroyBlock(CONTROLLER);
+                })
+                .thenExecuteAfter(1, () -> {
+                    helper.assertValueEqual(dropped(helper, ModItems.IRON_DUST.get()), 4,
+                            "iron dust on the floor after the controller was broken mid-lot: it gives back what it took");
+                    helper.assertValueEqual(dropped(helper, ModItems.CALCITE_BLEND.get()), 2, "and the blend");
+                    helper.assertValueEqual(dropped(helper, ModItems.STEEL_INGOT.get()), 0,
+                            "and no steel: the work was not done");
+                    helper.assertValueEqual(dropped(helper, Items.COAL), 0, "the coal is burnt and stays burnt");
+                })
+                .thenSucceed();
+    }
+
+    /** How many of an item lie on the floor round the controller. */
+    private static int dropped(GameTestHelper helper, net.minecraft.world.item.Item item) {
+        int count = 0;
+        for (net.minecraft.world.entity.item.ItemEntity entity
+                : helper.getEntities(net.minecraft.world.entity.EntityType.ITEM, CONTROLLER, 4)) {
+            if (entity.getItem().is(item)) {
+                count += entity.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /**
      * A lot that is done waits for room in the output hatches asleep, as every idle machine does,
      * and goes out once there is room. The crude furnace asked every tick while it waited.
      */
@@ -332,6 +381,17 @@ public final class CrudeBlastFurnaceTests {
         if (says != reason) {
             wrong.add(when + " it says " + says + ", not " + reason);
             return;
+        }
+        // And it says so in ONE place (Symo, 2026-12-18: "with only coal it says in the UI both No
+        // fire and Nothing to work on at the bottom").
+        net.minecraft.world.entity.player.Player reader = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        if (furnace.createMenu(1, reader.getInventory(), reader) instanceof dev.symo.actualgenerators.menu.MachineMenu<?> window) {
+            List<String> red = MachineFrameworkTests.saidInRedBesideTheStatusLine(window);
+            if (!red.isEmpty()) {
+                wrong.add(when + " its window says " + reason + " on the status line and beside it, in red, " + red);
+            }
+        } else {
+            wrong.add(when + " it has no window to read");
         }
         if (reason == Halt.NONE) {
             return;

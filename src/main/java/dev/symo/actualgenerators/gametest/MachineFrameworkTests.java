@@ -626,11 +626,13 @@ public final class MachineFrameworkTests {
 
         cell.inputHandler().insertItem(0, new ItemStack(Items.COPPER_BLOCK, 4), false);
         CorrosionCellMenu loaded = new CorrosionCellMenu(2, player.getInventory(), cell);
-        helper.assertTrue(loaded.energyRate() > 0, "a loaded cell should report a live FE/t");
-        helper.assertValueEqual(loaded.energyRate(), cell.displayedEnergyRate(),
-                "and it should be the machine's own number");
-
-        helper.succeed();
+        // The figure is measured (machine/EnergyMeter): it is there once the cell has worked.
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(loaded.energyRate() > 0,
+                        "a loaded cell should report a live FE/t"))
+                .thenExecute(() -> helper.assertValueEqual(loaded.energyRate(), cell.displayedEnergyRate(),
+                        "and it should be the machine's own number"))
+                .thenSucceed();
     }
 
     // ------------------------------------------------------------------ installing without the screen
@@ -1931,6 +1933,142 @@ public final class MachineFrameworkTests {
         helper.assertTrue(wrong.isEmpty() && unwritten.isEmpty(), wrong.size()
                 + " machines do not say why they are not working: " + wrong + " | " + unwritten.size()
                 + " reasons have no line: " + unwritten);
+        helper.succeed();
+    }
+
+    /**
+     * What a window says in a warning colour beside its status line while its machine says why it
+     * stands still: nothing. The status line is the one place a reason is said
+     * ({@link MachineMenu#textLines}); a readout line that names a second one, or the same one
+     * again, in red is how a Crude Blast Furnace came to read "No fire" above "Nothing to work
+     * on". A machine that says nothing may still warn (a bank that leaks, roofed coils).
+     */
+    static List<String> saidInRedBesideTheStatusLine(MachineMenu<?> menu) {
+        List<String> red = new ArrayList<>();
+        if (menu.halt() == Halt.NONE) {
+            return red;
+        }
+        for (MachineMenu.TextLine line : menu.textLines()) {
+            net.minecraft.network.chat.TextColor colour = line.text().getStyle().getColor();
+            if (line.box() == MachineLayout.STATUS || colour == null) {
+                continue;
+            }
+            int rgb = colour.getValue();
+            if ((rgb >> 16 & 0xFF) >= 0x90 && (rgb >> 8 & 0xFF) < 0x60 && (rgb & 0xFF) < 0x60) {
+                red.add(line.text().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents words
+                        ? words.getKey() : line.text().getString());
+            }
+        }
+        return red;
+    }
+
+    /**
+     * A window says why its machine stands still in ONE place. Symo, 2026-12-18, at a Crude Blast
+     * Furnace with coal in its hatch: "with only coal it says in the UI both No fire and Nothing
+     * to work on at the bottom". Every machine of ours placed fresh, as
+     * {@link #everyMachineThatIsNotWorkingSaysWhy} places it, its window opened: beside the
+     * status line no line is in a warning colour. The furnace's eight ways to stand still ask the
+     * same ({@code CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor}), and so
+     * does every per-tick row of {@code EnergyBalanceTests} stopped on the edge of its buffer.
+     *
+     * <p>Seen red on 2026-12-19 with "Not formed" in dark red above the status line "Not formed":
+     * "7 windows say why their machine stands still twice".
+     */
+    @GameTest(template = EMPTY)
+    public static void aWindowSaysWhyItsMachineStandsStillInOnePlace(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<String> wrong = new ArrayList<>();
+        int asked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot) instanceof MachineBlockEntity machine
+                    && machine instanceof MenuProvider provider) {
+                for (int tick = 0; tick < 3; tick++) {
+                    machine.serverTick(helper.getLevel(), at, machine.getBlockState());
+                }
+                if (provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu
+                        && menu.halt() != Halt.NONE) {
+                    List<String> red = saidInRedBesideTheStatusLine(menu);
+                    if (!red.isEmpty()) {
+                        wrong.add(entry.getId().getPath() + " says " + menu.halt() + " and, in red, " + red);
+                    }
+                    asked++;
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(asked >= 15, "the walk found the machines that stand still fresh: " + asked);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " windows say why their machine stands still twice: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * Every controller that takes an item output hatch has a test that breaks it in the middle of
+     * its work and finds what it took on the floor and nothing it was making. Symo, 2026-12-18:
+     * "breaking a multiblock while its working drops the finished output, this could be abused,
+     * it should drop the inputs". The Electric Blast Furnace and the plants kept their charge
+     * from the day they were built and the Crude Blast Furnace did not: nothing asked. A new
+     * controller that makes items is red here until its block entity has a line.
+     *
+     * <p>Seen red on 2026-12-19 with the Crude Blast Furnace's line taken out: "crude_blast_furnace
+     * takes an item output hatch and no test breaks it while it works".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks(GameTestHelper helper) {
+        Map<Class<?>, String> tests = Map.of(
+                dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity.class,
+                "CrudeBlastFurnaceTests.aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel",
+                dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity.class,
+                "ElectricBlastFurnaceTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                // The Refinery and the Chemical Reactor are one block entity with two shapes.
+                dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.class,
+                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack");
+        BlockPos spot = new BlockPos(1, 1, 1);
+        List<String> wrong = new ArrayList<>();
+        int found = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot)
+                    instanceof dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity controller
+                    && controller.acceptsHatch(dev.symo.actualgenerators.machine.multiblock.HatchKind.ITEM,
+                    dev.symo.actualgenerators.machine.multiblock.HatchDirection.OUTPUT)) {
+                found++;
+                String test = null;
+                for (Map.Entry<Class<?>, String> line : tests.entrySet()) {
+                    if (line.getKey().isInstance(controller)) {
+                        test = line.getValue();
+                    }
+                }
+                if (test == null) {
+                    wrong.add(entry.getId().getPath() + " takes an item output hatch and no test breaks it while it works");
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        for (String test : tests.values()) {
+            String[] name = test.split("\\.");
+            try {
+                java.lang.reflect.Method method = Class.forName("dev.symo.actualgenerators.gametest." + name[0])
+                        .getDeclaredMethod(name[1], GameTestHelper.class);
+                if (!method.isAnnotationPresent(GameTest.class)) {
+                    wrong.add(test + " is no gametest");
+                }
+            } catch (ReflectiveOperationException gone) {
+                wrong.add(test + " is not there");
+            }
+        }
+        helper.assertTrue(found >= 4, "the walk found the controllers that take an item output hatch: " + found);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
         helper.succeed();
     }
 

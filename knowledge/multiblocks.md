@@ -102,8 +102,13 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   answered "3 blocks in the way; dig them out first" with nothing to dig by. A press that
   starts a build and the resize popover coming up now switch the hologram on
   (`MultiblockPreviewRow.clickBuildTab`); Cancel and closing the popover switch it off only
-  while nothing is in the way; the message says "marked red". Client code, no gate (CLAUDE.md,
-  HAZARD).
+  while nothing is in the way; the message says "marked red". Which controllers have the
+  popover up is kept for the session beside the hologram's switch (`MultiblockPreview.
+  isResizing`, since 2026-12-19), so a window shut with Escape and opened again shows the
+  popover and its Cancel and asks the server for the plan once more: before, the outline
+  stayed and the popover was gone (Symo, 2026-12-18: "the outline only disappears after
+  repoening the menu and pressing cancel, the resize menu should remember that it was open").
+  Client code, no gate (CLAUDE.md, HAZARD).
 - **Multiblocks are boxes, and the box is the grade** (`machine/multiblock/`, Symo: "structure
   size replaces tiers", "like Modern Industrialization ... like Extreme Reactors, ports for
   energy, I/O, redstone", "i want really good multiblocks"). A hollow cuboid of the

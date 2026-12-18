@@ -192,3 +192,33 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   0, before Jade's own at 9999, for `MachineBlockEntity` and energy hatches through their
   controller), so its bar shows the real figures; other mods reading the capability see the
   right fraction of an int.
+
+## The FE/t a window shows is measured (2026-12-19)
+
+Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium crystal? smth in that
+calculation doessnt make sense", and "i generally think the input/putput FE/T number is like
+wrong becausse it isnt instantly 0 when the buffer is full and it moves/uses/generated nothing".
+
+Until then `displayedEnergyRate()` was each machine's own guess at what it WOULD do: a
+generator on a full buffer showed its rating, a consumer on an empty one its price, and the
+Crystal Charger showed `min(ratePerTick, needed - moved)`, which with a full slot of energy
+upgrades (no rate cap) is the charge the crystal still lacks. Eleven overrides, each a
+different guess.
+
+Now every FE a machine makes or spends for its work goes through `MachineBlockEntity.make` /
+`spend` (`pay` spends) and is counted in a `machine/EnergyMeter`: twenty slots, one a tick,
+found by the game time, never saved, no ticker. `displayedEnergyRate()` is the meter's mean a
+tick. Only the Surge Bank and the hatches keep their own (they show what passes). Not counted:
+the Tesla Array's seeding, face transfers, what a network takes out of an injector (the
+injector has its own meter for that, `paidOverTheLastSecond`).
+
+What follows from a mean over a second, the agent's call and his to change: the figure
+reaches nought within a second of a stop, not on the tick; for the first second after a start
+it shows a share of the rate; the Photovore and the Impact Dynamo, which are paid in lumps,
+show what their last second brought.
+
+Gate: the `shown` reading of every `EnergyBalanceTests` row (working, within a tenth of what
+the buffer saw over the last twenty ticks; standing still for 26 ticks on a full or an empty
+buffer, nought). Seen red on every row before the fix, e.g. "crystal_charger fitted: ... it
+shows 0 FE/t and its buffer saw -50,000,000 FE/t", "tesla_array_storm fitted: ... standing
+still for 26 ticks on a full buffer, it shows 9,702,400 FE/t".

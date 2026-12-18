@@ -50,7 +50,9 @@ public final class CoriumTests {
      * A pig stands in Corium, one in lava and one in Corium under Fire Resistance, each in a
      * pit of its own. The first hit takes the config's figure off the first, four off the
      * second and nothing ever off the third; the config ships ten times lava's; the pig in
-     * Corium is alight; and an item dropped into Corium is still there.
+     * Corium is alight. What is dropped into Corium burns as it does in lava (Symo, 2026-12-18:
+     * "extremely OP now for mob farming, i sadly think it has to burn items"): cobblestone
+     * dropped into each is gone, and a netherite ingot, which no fire takes, lies in both.
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void coriumBurnsWhatStandsInItTenTimesAsHardAsLava(GameTestHelper helper) {
@@ -58,7 +60,10 @@ public final class CoriumTests {
         Pig inLava = pigIn(helper, new BlockPos(6, 1, 2), Blocks.LAVA, false);
         BlockPos fireproofPit = new BlockPos(2, 1, 6);
         Pig fireproof = pigIn(helper, fireproofPit, ModBlocks.CORIUM.get(), true);
-        ItemEntity dropped = helper.spawnItem(Items.COBBLESTONE, fireproofPit);
+        ItemEntity dropped = dropInto(helper, Items.COBBLESTONE, fireproofPit);
+        ItemEntity fireproofItem = dropInto(helper, Items.NETHERITE_INGOT, fireproofPit);
+        ItemEntity droppedInLava = dropInto(helper, Items.COBBLESTONE, new BlockPos(6, 1, 2));
+        ItemEntity fireproofInLava = dropInto(helper, Items.NETHERITE_INGOT, new BlockPos(6, 1, 2));
         BlockPos coriumPit = new BlockPos(2, 1, 2);
         StringBuilder seen = new StringBuilder();
 
@@ -85,7 +90,11 @@ public final class CoriumTests {
                     helper.assertTrue(lost(inCorium) >= 2 * ServerConfig.coriumDamage(),
                             "Corium hit once and not again in two seconds: the pig has lost " + lost(inCorium) + ", its pit holds "
                                     + helper.getBlockState(coriumPit) + ", tick by tick:" + seen);
-                    helper.assertTrue(dropped.isAlive(), "the cobblestone dropped into Corium is gone");
+                    helper.assertTrue(!droppedInLava.isAlive(), "the rig: cobblestone dropped into lava is still there after two seconds");
+                    helper.assertTrue(fireproofInLava.isAlive(), "the rig: a netherite ingot dropped into lava is gone");
+                    helper.assertTrue(!dropped.isAlive(), "cobblestone dropped into Corium is still there after two seconds:"
+                            + " Corium burns what is dropped into it as lava does");
+                    helper.assertTrue(fireproofItem.isAlive(), "a netherite ingot dropped into Corium is gone: no fire takes it");
                     for (BlockPos pit : new BlockPos[] {coriumPit, new BlockPos(6, 1, 2), fireproofPit}) {
                         helper.setBlock(pit, Blocks.AIR);
                     }
@@ -93,8 +102,23 @@ public final class CoriumTests {
                     inLava.discard();
                     fireproof.discard();
                     dropped.discard();
+                    fireproofItem.discard();
+                    droppedInLava.discard();
+                    fireproofInLava.discard();
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * An item in the MIDDLE of a pit. {@code helper.spawnItem(item, BlockPos)} sets it on the
+     * block's corner, inside three of the pit's walls: the game pushes such an item out with
+     * its physics off, and an entity moved that way asks no block what it stands in. Lava
+     * burnt it there all the same (the game asks lava on every tick of an entity), Corium
+     * could not, and the item came to rest on the rim (2026-12-19: this test stayed red
+     * with the fix in, with the message the missing fix gives).
+     */
+    private static ItemEntity dropInto(GameTestHelper helper, net.minecraft.world.item.Item item, BlockPos pit) {
+        return helper.spawnItem(item, pit.getX() + 0.5F, pit.getY() + 0.5F, pit.getZ() + 0.5F);
     }
 
     /**

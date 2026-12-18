@@ -397,11 +397,6 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return lot > 0 ? -currentEnergyPerTick(lot) : 0;
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed() || heat <= 0) {
             return stop(isFormed() ? Halt.NO_HEAT : Halt.NOT_FORMED);

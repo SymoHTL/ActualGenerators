@@ -64,12 +64,15 @@ import java.util.List;
  */
 public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
     private static final String KEY_PENDING = "Pending";
+    private static final String KEY_CHARGE = "Charge";
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_DURATION = "Duration";
     private static final String KEY_FUEL = "Fuel";
 
     /** What the running operation will put in the output hatches when it ends; empty between operations. */
     private final List<ItemStack> pending = new ArrayList<>();
+    /** What the lot took out of the input hatches, kept until the work is done: a broken controller gives THIS back. */
+    private final List<ItemStack> charge = new ArrayList<>();
     private int progress;
     private int duration;
     /** Burn ticks in hand. Fuel is only taken when this cannot cover an operation. */
@@ -219,6 +222,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         }
         progress++;
         if (progress >= duration) {
+            // The work is done: from here what the lot owes is its products.
+            charge.clear();
             deliver();
             if (!pending.isEmpty()) {
                 // Done, and the products wait for room in the output hatches: the furnace sleeps
@@ -284,7 +289,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 continue;
             }
             for (SizedIngredient ingredient : recipe.ingredients()) {
-                charge.take(ingredient.ingredient(), ingredient.count() * batch);
+                charge.take(ingredient.ingredient(), ingredient.count() * batch, this.charge::add);
             }
             for (ItemStack result : recipe.results()) {
                 pending.add(result.copyWithCount(result.getCount() * batch));
@@ -336,11 +341,18 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         }
     }
 
-    /** A lot taken and not yet delivered goes on the floor; the hatches spill their own. */
+    /**
+     * A lot taken and not yet delivered goes on the floor, the hatches spill their own: its
+     * charge while the work is not done, its products once it is, as the Electric Blast
+     * Furnace does. Until 2026-12-19 it spilled the products from the first tick, so a
+     * controller broken a tick into a lot sold the steel for nothing (Symo, 2026-12-18:
+     * "breaking a multiblock while its working drops the finished output, this could be
+     * abused, it should drop the inputs"). The fuel a lot burnt stays burnt.
+     */
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
-        for (ItemStack stack : pending) {
+        for (ItemStack stack : charge.isEmpty() ? pending : charge) {
             spill(level, pos, stack);
         }
     }
@@ -363,6 +375,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put(KEY_PENDING, OversizedStacks.writeAll(pending, registries));
+        tag.put(KEY_CHARGE, OversizedStacks.writeAll(charge, registries));
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_DURATION, duration);
         tag.putInt(KEY_FUEL, fuelPool);
@@ -373,6 +386,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         super.loadAdditional(tag, registries);
         pending.clear();
         OversizedStacks.readAll(tag.getList(KEY_PENDING, Tag.TAG_COMPOUND), registries, pending::add);
+        charge.clear();
+        OversizedStacks.readAll(tag.getList(KEY_CHARGE, Tag.TAG_COMPOUND), registries, charge::add);
         progress = tag.getInt(KEY_PROGRESS);
         duration = tag.getInt(KEY_DURATION);
         fuelPool = tag.getInt(KEY_FUEL);

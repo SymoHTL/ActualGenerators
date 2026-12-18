@@ -85,10 +85,12 @@ Under In, Out and Push sits a torch button each: that job's redstone mode.
 
 A left click steps forward, a right click back, and the tooltip lists all three. To switch a job
 off, press In, Out or Push itself. The signal is the
-one into the pad's own block or into the block the pad is on.
+one into the pad's own block: a lever or a redstone block beside the pad, not one beside the
+machine it is on.
 
-A fresh pad starts with In on Ignored and with Out and Push on Needs no signal: a lever beside a
-pad or its block stops what that pad sends and leaves what it receives alone. Each job has its
+A fresh pad starts with In on Ignored, Out on Needs a signal and Push on Needs no signal: it
+sends nothing until a lever beside it is on or Out is set to Ignored, and it receives either
+way. Each job has its
 own mode, so a pad can keep taking items while a signal holds back what it sends, and items on
 white can wait for a lever while energy on white keeps flowing.
 

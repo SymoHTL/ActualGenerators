@@ -168,7 +168,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             foundLast = false;
             return stop(Halt.NO_LIGHT);
         }
-        energy.generate(earned);
+        make(earned);
         setChanged();
         return true;
     }

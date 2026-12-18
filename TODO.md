@@ -3,6 +3,71 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## His review of 2026-12-18, after the showroom client
+
+His answers to the 32 steps, word for word (a step not named here he wrote "works" or "ok"
+for), then what he added. A box is ticked when the thing is built AND its test was seen red;
+"seen in game" is his and is the click list below.
+
+- [x] Step 3: "ok but why does it show - 300,000,000 FE/T for a lithium crystal? smth in that
+  calculation doessnt make sense". Built 2026-12-19: the figure was the charge the crystal
+  still lacked (a fully fitted charger has no rate cap); it is measured now, with every other
+  machine's (the box on the FE/t number below). Seen red: "crystal_charger fitted: ... it
+  shows 0 FE/t and its buffer saw -50,000,000 FE/t over the last twenty ticks".
+- [ ] Step 9: "if i press the resize window button the machines gets outlined but the outline
+  only disappears after repoening the menu and pressing cancel, the resize menu should remember
+  that it was open otherwise works". Built 2026-12-19, box open: the popover is remembered per
+  controller for the session (`MultiblockPreview.isResizing`). Client code no gametest loads,
+  so there is no test to see red (CLAUDE.md, HAZARD); it waits for his eyes.
+- [ ] Step 14: "yes works but like the text/ I/O-icons has a darker color/frontshadow when the
+  mouse is left/right of the text". Built 2026-12-19, box open: every plate of the overlay is
+  drawn before any word or triangle (`LinkOverlayRenderer.draw`). The cause is read off the
+  game's source (a text batch is sorted by distance, the plate rides in it), not seen; client
+  code, no test (CLAUDE.md, HAZARD); it waits for his eyes.
+- [x] Step 16: "works 1 problem i see tho is that is extremely OP now for mob farming, i sadly
+  think it has to burn items". Built 2026-12-19: Corium burns a dropped item as lava does and
+  spares netherite. Seen red: "cobblestone dropped into Corium is still there after two
+  seconds". Read, not seen: a broken controller's spill beside a Corium floor can now burn.
+- [x] Step 25: "wtf are you talking about??? why would/should the items stop? the redstone
+  signal has to be applied to the block the pad is in not the block the pad is facing". Built
+  2026-12-19: a pad hears redstone at its own block and nowhere else; hearing the block it is
+  on was the agent's misreading of his words of 2026-12-16 and is taken out. Seen red: "30
+  wrong at the 60 places a redstone block stands beside a pad or the block it is on".
+- [x] Step 27: "no, with only coal it says in the UI both No fire and Nothing to work on at the
+  bottom". Built 2026-12-19 for every window: the status line is the one place a reason
+  stands. Seen red: "7 windows say why their machine stands still twice". Which readout lines
+  went and which stayed plain ("Heat 0%", "Pocket 0%") is the agent's choice, his to change.
+- [ ] "we need to update: pad icon, flux coupler icon, link range upgrade, ultimate tier upgrade
+  should be purple". The Ultimate Tier Upgrade is purple (the palette's Void, 2026-12-19; not
+  seen in a client). The other three wait for his pick off `art/mockups/candidates/icons.png`
+  (three candidates each, `art/mockups/generate_icon_candidates.py`); nothing of them is in
+  the game yet.
+- [ ] "um i think the pad extracting from the tesla coil isnt working like is 8.4 MFE/t but is
+  filling up, but when i turn on push its empty instantly". Answered 2026-12-19, nothing
+  built, box open on his call: a pad's Out is held to its tier's FE a tick (diamond 8,388,608)
+  and to the receiving pad's Amount, a push is held to nothing by design
+  (`knowledge/logic-pads.md`); the largest array makes about 61M FE/t in a storm. Which of
+  the two he saw cannot be told without his world. His to decide: is a push held to the
+  tier's rate too?
+- [x] "also i generally think the input/putput FE/T number is like wrong becausse it isnt
+  instantly 0 when the buffer is full and it moves/uses/generated nothing". Built 2026-12-19:
+  the figure is what the machine made or spent over the last twenty ticks, a tick
+  (`machine/EnergyMeter`), for every machine. Seen red on every balance row, e.g.
+  "tesla_array_storm fitted: ... standing still for 26 ticks on a full buffer, it shows
+  9,702,400 FE/t". His to change: a mean over a second reaches 0 within a second, not on the
+  tick.
+- [x] "breaking a multiblock while its working drops the finished output, this could be abused,
+  it should drop the inputs". Built 2026-12-19: the Crude Blast Furnace was the one that did
+  it (the Electric Blast Furnace and the plants already gave the charge back); it keeps its
+  charge until the batch is delivered. Seen red: "Expected iron dust on the floor after the
+  controller was broken mid-lot ... to be 4, but was 0"; the walker over every controller
+  with an item output hatch, red with the furnace's line out: "crude_blast_furnace takes an
+  item output hatch and no test breaks it while it works". Fuel burnt stays burnt.
+- [x] "pad output redstone should default to needs a signal". Built 2026-12-19. Seen red:
+  "Expected Out's redstone mode on a fresh ITEM link to be WITH_SIGNAL, but was
+  WITHOUT_SIGNAL". A fresh sender now sends nothing until a signal reaches its own block or
+  Out is set to Ignored. Push was not named and still starts at "Needs no signal": his call.
+
 ## His review of 2026-12-17, after 16 minutes in the showroom
 
 Every clause is a box, in his order and his words. A box is ticked when the thing is built AND
@@ -582,22 +647,32 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
-- The three Flux Crystals (2026-12-18, his picks; not seen in a client):
-  - Creative tab and JEI: Lead, Nickel and Lithium Flux Crystal where the Flux Crystal stood,
-    indigo, green and crimson, each in a cup of its metal; told apart at a glance in a chest.
-  - JEI recipes: Lead = amethyst round a redstone block with lead ingots in the corners;
-    Nickel = two Lead crystals beside a Polymer, nickel ingots in the corners; Lithium = two
-    Nickel crystals beside a Circuit Board, Lithium Carbonate above and below. The Flux
-    Coupler's recipe shows the Lead crystal.
-  - Hover each: "5,000,000", "50,000,000", "500,000,000" FE when full (give yourself one and
-    charge it in a Crystal Charger).
-  - Crystal Charger: a Lead crystal fills in 50 ticks bare, a Nickel in 500, a Lithium in
-    about four minutes; put a Nickel crystal in while a finished Lead one sits in the output:
-    the status line reads that it has no room, and goes on once the output is emptied.
-  - Flux Coupler: with a Lithium crystal loaded the rate line reads "5M FE/t" or its grouped
-    figure, with a Lead one "50,000 FE/t"; load a second kind after the first is spent and
-    the coupler stops until the old empty is taken out of the output slot.
-  - The guide's "Storing energy" page: the table of three and the three recipes draw.
+- After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
+  - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
+    charger's real draw, never a nine-digit negative; with the buffer empty it falls to 0
+    within a second.
+  - Any generator on a full buffer with nothing drawing: its FE/t falls to 0 within a second
+    and comes back when something draws. A Photovore or an Impact Dynamo shows what the last
+    second brought, so it jumps.
+  - A standing multiblock, Resize pressed, then Escape, then the window opened again: the
+    popover is up again with its numbers and its Cancel; Cancel takes the outline away.
+  - Linking Tool held near two or more pads, through a wall, crosshair moved left and right
+    of a label: no words or triangles go dark behind a neighbour's plate.
+  - An item thrown into Corium burns as in lava; a netherite ingot stays.
+  - A lever or a redstone block on the MACHINE and not touching the pad: the pad does not
+    hear it. The same beside the pad: heard, by every pad in that block space.
+  - A fresh pad set to Out on a channel: bright red corners, and nothing leaves until a
+    lever beside the pad is on or Out's torch is set to Ignored.
+  - Crude Blast Furnace with coal and no charge: only "Nothing to work on", no "No fire";
+    unformed windows say "Not formed" once; the Annihilation Furnace reads "Heat 0%" and the
+    tap "Pocket 0%" in plain colour.
+  - Crude Blast Furnace broken while the arrow runs: the dust and the blend lie there, no
+    steel; the coal already burnt is gone.
+  - The Ultimate Tier Upgrade is purple in the inventory and in JEI.
+
+- The Flux Coupler and a second kind of crystal (2026-12-18; the rest of the three crystals
+  he saw that day): load a second kind after the first is spent and the coupler stops
+  until the old empty is taken out of the output slot.
 
 - The words the screens placed themselves (2026-12-18; not seen in a client). Nothing here
   should look different from before, except the two marked NEW:
@@ -619,37 +694,20 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     and Done.
 
 - The held reason (2026-12-18, his pick "(a) Hold one second"; not seen in a client):
-  - A machine fed less than it draws (a crusher on a trickle of power): its red status line
-    reads "Not enough energy" and stands still, in the window and in Jade, where it blinked.
   - A machine that stood still for more than a second and is given what it lacked: the line
     is gone at once, not a second later.
 - His review of 2026-12-17 (nothing of it seen in a client; showroom, `/showroom go mods` for
   the infusers):
-  - Crude Blast Furnace window: the flame stands on the game's grey unlit flame, lit or not.
-  - Electric Blast Furnace, Refinery, Chemical Reactor, Geothermal Tap, standing: no size row
-    in the window, the ramp bar free; the Build tab is still there. Break a casing: the row
-    is back.
+  - Refinery, Chemical Reactor, Geothermal Tap, standing: no size row in the window (the
+    Electric Blast Furnace he saw 2026-12-18). Break a casing: the row is back.
   - A controller not yet built: at the smallest size there is no minus, at the largest no
     plus; in between both.
-  - Pad window: a stepper is gone where its number is at its end (Amount at the tier's
-    ceiling: no plus; Delay at its floor: no minus; Keep at 0: no minus).
-  - Network picker: a long name is cut before the counts, never under them; the cross is
-    only on a network of yours with no pad and no injector on it; Leave only while the pad is
-    on a network; with no network the list reads "No networks yet" and under it "Name one and
-    create it".
+  - Pad window: Keep at 0 has no minus (Amount and Delay he saw 2026-12-18).
+  - Network picker: the cross is only on a network of yours with no pad and no injector on
+    it; Leave only while the pad is on a network; with no network the list reads "No
+    networks yet" and under it "Name one and create it".
   - Filter window: Reset only while there is something to reset, Match only on an entry it
     can change.
-  - Energy Injector window: the second line reads "Usage: 0 FE/t" at rest and climbs while
-    its network moves items; a second after the last send it is 0 again.
-  - Redstone button of any machine and of a pad's In, Out and Push: three choices, Ignored,
-    Needs a signal, Needs no signal; no "Off" in the tooltip's list.
-  - Linking Tool in hand: a pad's lines stand above the plate (below it for a pad under a
-    block), clear of it, on a dark plate, readable from four blocks.
-  - Showroom, mods area: an Infuser wears three pads, the smelter three; the barrel at the
-    end fills; the chat has no "[showroom] NOT_RUN".
-  - Corium: stand in it in survival and you are dead in a second (40 a hit); Fire Resistance
-    spares you; wood beside it does not catch; water poured beside it makes no obsidian and
-    no stone.
 
 - The windows whose text moved into the menu (2026-12-17, nothing of it seen in a client):
   - Network overview (the eye in the picker): under the owner's line a second line, "Centre
@@ -665,34 +723,25 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - A controller's size row and the Resize popover look as they did; the Energy Injector's
     network button cuts a long network name with "..." inside the button.
 - The guide (2026-12-17, nothing of it seen in a client):
-  - The pad window has a fifth tab in the bay, a question mark under Reset. Hover: "Guide:
-    Logic Pads", "Click: open its page". Click: the guide opens at Logic Pads; Esc comes back
-    to the pad window, which still works.
   - The guide's index lists "For Pack Makers" last; the page draws no red error box, its
     links open the crusher, furnace, plant, ores, storage and pad pages.
   - The ores, Resonance Crusher and Generators pages: the link "For pack makers" opens it.
 - The names (2026-12-17, nothing of it seen in a client):
-  - Every hatch in the creative tab and in JEI reads "... Input Hatch" or "... Output Hatch".
   - The filter's window: a row's marks read IN, OUT and A or B, none over another; an entry's
     page has the buttons IN, OUT and Allow or Block side by side, the text inside each. The
     filter's tooltip says Allow and Block.
   - The Config Card says "Setup copied" and "Setup applied"; the network picker's rows say
     "Click: join this network".
 - The upgrade panel (2026-12-17, nothing of it seen in a client):
-  - Any machine's window: no upgrade or tier slot in the body, a tab with two chevrons at the
-    top of the right edge (where the pad window has Export). Click it: a panel opens LEFT of
-    the window, a row a slot, the tier's first. Click again: it shuts. Close the window and
-    open another machine: the panel is the way it was left.
-  - Rows: "Speed  0 / 4" and a grey "none fitted"; put two in and it reads "Speed  2 / 4", a
-    green "2x speed" and a red "4x power" (a generator: red "... % yield"). Sixteen energy
-    upgrades read "no transfer cap". The tier row: "Tier: Iron", "2x speed", "1x batch".
+  - Close the window with the panel open and open another machine: the panel is the way it
+    was left.
+  - Rows: an empty one reads a grey "none fitted"; a generator's cost is a red "... % yield".
+    Sixteen energy upgrades read "no transfer cap". The tier row: "Tier: Iron", "2x speed",
+    "1x batch".
   - Hover a slot in the panel: the same tooltips as before. Hover the tab: "Upgrades".
-  - With the panel SHUT, shift-click an upgrade and a tier in the inventory: they go in (open
-    the panel to see them). On the Resonance Crusher a shift-clicked upgrade goes to its row
-    and never into the input slot; a fifth speed upgrade stays in the inventory.
+  - A fifth speed upgrade shift-clicked stays in the inventory; a tier shift-clicked goes
+    into its row.
   - With a stack on the cursor, click the panel's background: nothing is thrown.
-  - Open the side panel on a one-block machine: it stands UNDER the upgrade tab and both
-    panels can be open at once. JEI's item list keeps clear of both.
   - At 1440p or 4K, auto GUI scale: the open panel does not run off the left of the screen.
   - The Electric Blast Furnace, the Refinery, the Chemical Reactor: no tab while nothing
     stands; standing, the tab above the Build tab and four rows, no tier.
@@ -700,22 +749,15 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     energy upgrade is in the panel.
   - A readout line cut with an ellipsis (any window): hover it and the full line is the tooltip.
 - The pad's look in the world (2026-12-16, nothing of it seen in a client):
-  - A fresh pad on a wall: a dark ring, a dark eye, plain corners. The pad ITEM keeps its blue
-    ring.
-  - Switch Out on for one channel: the whole ring takes that channel's colour, and the corners
-    turn dark red (a fresh Out "Needs no signal"). Set Out's torch to "Ignored": the corners go
-    plain. "Needs a signal": bright red.
-  - Give the pad a role on a second, third, sixteenth channel: the ring is shared, lowest
-    channel first, clockwise from the top; with sixteen every piece is one channel.
-  - Pause the pad: bright red corners, the ring unchanged. A lever beside it: NOTHING changes.
+  - Out's torch set to "Ignored": the corners go plain. "Needs no signal": dark red.
+  - Sixteen channels on one pad: every piece of the ring is one channel, lowest first,
+    clockwise from the top.
   - In another pad's window untick the kind's carry box: every pad that only did that kind on
     that channel loses the colour at once, without being touched.
   - The gray channel reads lighter than the plate, the black one darker.
   - From far off, and with shaders on, the ring neither shimmers nor fights the plate; and the
     same in the pack (Sodium).
-  - Hold the Linking Tool: under a pad's network name small triangles, a column a channel in
-    its colour, up = sends, down = receives; dim on a paused pad and on a pad on no network.
-    The pad's own label sits a line lower where triangles are drawn.
+  - Linking Tool in hand: the triangles are dim on a paused pad and on a pad on no network.
 - Corium's new look (2026-12-16): a bucket of Corium poured on the floor and in the Annihilation
   Furnace: bright cells with a dark violet skin between them, breathing slowly; the flowing
   sides and the bucket's window show the same melt; the tank in a hatch window too.
@@ -758,17 +800,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     after the death; everything carried lies where it was dropped.
 - The pads' redstone per job, the spread per pad, buttons that cycle both ways (2026-12-16, run
   on the server only). Survival, the showroom world:
-  - A pad's window, items tab: under In, Out and Push a torch button each, right of them the
-    spread button (a fork and two letters). Hover a torch: "Redstone for Out: Needs no
-    signal", the three modes listed with the one in use marked, last line "Click: next · Right
-    click: previous". Left clicks go Ignored, Needs a signal, Needs no signal; right
-    clicks the other way. There is no "Off" (2026-12-17). A role that is off shows its torch unlit.
-  - A fresh pad: In "Ignored", Out and Push "Needs no signal". On the redstone tab: Out and
-    In only, both "Ignored", three source buttons where Push was, no spread button.
-  - Two chests with pads, Out on one and In on the other: items move. A lever on beside the
-    sending pad OR beside its chest: they stop. Out's torch to Ignored: they move again. The
-    lever beside the receiving pad instead: nothing changes, until In's torch is set to Needs
-    no signal.
+  - A role that is off shows its torch unlit.
   - A hopper into a pad with Push on: items pass. A redstone block beside the pad: the hopper
     keeps them. Push's torch to Ignored: they pass, while Out on the same pad is still held.
   - The spread button on a pad with NO network: it cycles (NF, RR, RN, ES; right click back).
@@ -815,16 +847,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     the tier's items a tick; left alone it still reads the tier's own wait, muted.
   - The pad window's top: with Out on and the Items box of a channel ticked, the tab and the
     palette cell show the triangle; untick the box and it goes; pause the pad and it dims.
-  - A Tesla Array with one coil under the sky reads "1 coil", with more "N coils"; a network
-    of one pad "1 pad"; "1 block in the way".
+  - A network of one pad reads "1 pad"; "1 block in the way".
   - Jade on a multiblock controller: "3x3x3 box, 2 items at a time".
-  - More than a stack by hand: a stack of 64 clicked into a hatch slot that holds 1,024 goes
-    in whole, again and again; taking out gives a stack a click.
-  - A redstone block beside the machine a pad is on (not beside the pad): the pad's Out set
-    to "with signal" sends.
-  - A labelled pad with a tier: a second pad given the same label gets the settings and no
-    tier; taking the tier out of one leaves the other's alone.
-  - The guide's five pages with scenes (multiblocks and the furnaces): no red error box.
 
 - Across a relog (2026-12-13, run on the server only): a Resonance Crusher partway through a
   crush (its arrow part full), leave the world and load it again: the arrow is where it was

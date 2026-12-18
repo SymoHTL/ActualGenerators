@@ -32,7 +32,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   hatches' own slots (`commit` reads `inputItems()` through `MultiblockRecipeInput.of`, `stoke`
   takes fuel with `HatchItemView.find`) and the steel lands in the item OUTPUT hatches
   (`deliver`; `outputItems().roomFor` bounds the batch, and what still does not fit waits in
-  `pending`). **A controller says which hatch kinds it takes** (`acceptsHatch(HatchKind,
+  `pending`). **A controller broken while it works gives the charge back, never the steel**
+  (`charge`, `KEY_CHARGE`, kept from `commit` until `deliver`; `dropContents` spills it, or
+  `pending` once the batch is done; the fuel burnt stays burnt): until 2026-12-19 `pending`
+  was filled when the batch STARTED, so a break a tick later dropped finished steel for no
+  burn time (Symo, 2026-12-18: "breaking a multiblock while its working drops the finished
+  output, this could be abused, it should drop the inputs"). Gates
+  `aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel` (seen red: "Expected iron dust on
+  the floor after the controller was broken mid-lot ... to be 4, but was 0") and the walker
+  `MachineFrameworkTests.everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks` (seen
+  red with the furnace's line taken out of its table: "crude_blast_furnace takes an item
+  output hatch and no test breaks it while it works"). **A controller says which hatch kinds it takes** (`acceptsHatch(HatchKind,
   HatchDirection)`, the finder returns null and `isShell` reads false for a refused kind, so
   the hologram marks an energy hatch in a brick wall red). Interior volume is the
   batch; the height is the draft (`ticks x minHeight / height`, a 4-tall runs a third faster).

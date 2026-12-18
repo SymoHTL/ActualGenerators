@@ -280,11 +280,6 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
             return stop(Halt.NOT_FORMED);
@@ -312,7 +307,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
             return stop(capacity <= 0 ? Halt.NO_POCKET : Halt.POCKET_SPENT);
         }
         pocketRemaining -= drawn;
-        long made = energy.generate(drawn);
+        long made = make(drawn);
         collectBrine(made);
         return made > 0 || stop(whyFull());
     }

@@ -156,7 +156,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         }
 
         int earned = energyForFall(distance);
-        energy.generate(earned);
+        make(earned);
         if (!salvage.isEmpty()) {
             ItemHandlerHelper.insertItem(outputs, salvage, false);
         }

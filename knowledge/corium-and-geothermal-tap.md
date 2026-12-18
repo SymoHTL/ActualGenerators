@@ -87,18 +87,25 @@ NO damage at all: `Entity.isInLava()` asks for NeoForge's lava fluid TYPE, and C
 the `minecraft:lava` tag but is a type of its own, so `lavaHurt` never ran for it. Nothing had
 tested it; a pig in a pit would have.
 
-- `generator/CoriumBlock` (the fluid's `LiquidBlock`), `entityInside`: a LIVING entity in the
-  fluid is set alight for fifteen seconds and hurt `corium.damagePerHit` (40, lava 4) with
+- `generator/CoriumBlock` (the fluid's `LiquidBlock`), `entityInside`: an entity in the
+  fluid that is not fire-immune is set alight for fifteen seconds and hurt `corium.damagePerHit` (40, lava 4) with
   lava's own damage source, so Fire Resistance and fire-immune mobs take nothing, armour and
   Fire Protection count as they do for lava, and the hits come at lava's pace (the game's
-  half second between hurts). Items dropped into it stay, as before.
+  half second between hurts). A dropped item burns as it does in lava and a netherite one does not (an item
+  entity of a fire-resistant item is fire-immune), since 2026-12-19: until then items were
+  spared, the agent's reading of "jsut damange", and a Corium floor under a mob farm killed
+  ten times as fast as lava and kept every drop (Symo, 2026-12-18: "is extremely OP now for
+  mob farming, i sadly think it has to burn items"). Read, not seen: what a broken controller
+  spills beside the Annihilation Furnace's Corium floor can now burn.
 - It lights nothing: `LavaFluid` is what sets fire on a random tick, and Corium is a
   `BaseFlowingFluid`, which asks for no random tick. It meets no water: obsidian and
   cobblestone are NeoForge fluid interactions registered for the lava TYPE.
 - Cost: `entityInside` is called by the game for an entity whose box touches the block, so
   nothing ticks and nothing scans; a call is two checks and a hurt.
 - Gates: `CoriumTests.coriumBurnsWhatStandsInItTenTimesAsHardAsLava` (a pig in Corium, one in
-  lava, one in Corium under Fire Resistance, an item dropped in) and
+  lava, one in Corium under Fire Resistance, cobblestone and a netherite ingot dropped into
+  each; seen red with items spared: "cobblestone dropped into Corium is still there after two
+  seconds") and
   `coriumLightsNothingAndDoesNotMeetWater` (planks round each source and 400 random ticks,
   water beside each; lava is the control in both halves, so a rig that could not see fire or
   obsidian is red too). Seen red: the damage switched off gives "not both hurt yet: the pig in

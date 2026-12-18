@@ -4,6 +4,8 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -95,6 +97,7 @@ public final class FtbChunksClaimTests {
         claimTheTest(helper, owner);
         try {
             items(helper, SOURCE_PAD).setRole(false, true);
+            items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
             items(helper, SOURCE_PAD).setKeep(5);
             Vec3 beside = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
             owner.setPos(beside);

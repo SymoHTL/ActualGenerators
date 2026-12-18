@@ -109,5 +109,6 @@ count for the corners, and the brighter wins where two actions differ; "Never" w
 corners (it moves nothing either); the tool's triangles are dim on a paused pad and on a pad on
 no network ("would do"); gray is lifted toward white so it does not read as the plate; the item
 keeps its blue ring. A fixed place a channel (pure B) is one function, `PadLook.wedgeChannel`.
-With his default for a fresh pad (Out and Push "Needs no signal") every sending pad wears the
-dark corners until its mode is set to "Ignored".
+With his default for a fresh pad (Out "Needs a signal" since 2026-12-19, his word of
+2026-12-18: "pad output redstone should default to needs a signal"; Push "Needs no signal")
+every sending pad wears the bright corners until its mode is set to "Ignored".

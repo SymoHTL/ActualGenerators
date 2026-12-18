@@ -124,22 +124,23 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     lives in Keep's slot (`fieldApplies`). RS reads `level.getBestNeighborSignal(hostPos())`,
     the power reaching the PAD BLOCK from any side, not the target's signal alone: Symo's first
     try was a lever beside the pad and it read nothing ("couldnt get the non comparator modes to
-    work"). Since 2026-12-16 it reads the larger of that and the power reaching the block the pad
-    is ON (`PadFace.readSignal`, pads muted), and a link's redstone MODE hears the same two
-    places (`PadFace.isPowered`, per face, set by `LogicPadBlockEntity.hearRedstone`): his second
-    try was a redstone block beside the machine ("the redstone supplied to the block the pad
-    takes up doesnt work, if i place a redstone block next to the pad it doesnt take that
-    signal"), and by test the five free sides of the pad's own block were heard and the five
-    of the block it is on were not, 30 of 60 places over the six facings. A signal into the
-    machine reaches no neighbour of the pad's block, so nothing told the pad: the manager keeps
-    which pad blocks stand on which block (`LinkNetworkManager.padHosts`, per dimension, filled
-    from the block entity's `onLoad` and emptied when it goes, never saved) and
-    `onNeighbourNotify` (`BlockEvent.NeighborNotifyEvent`) tells the pads on the notified
-    position and on the six around it (`besideHostChanged`). Cost: one map lookup a notify,
-    then up to six hash probes; a dimension with no pad loaded stops at the lookup. The
-    `[perf]` rows of the 300-pad test moved by less than they move from run to run. Gametest
-    `aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction` (the 60 places, then Out,
-    In and Push each stopped and let go by a block beside the machine). A receiver emits like a lever: strong into its own target (`getDirectSignal`, per
+    work"). From 2026-12-16 to 2026-12-19 it also read the power reaching the block the pad is ON, and
+    a link's redstone MODE heard both places, through a map of pad blocks by the block they
+    stand on kept in the manager and a `NeighborNotifyEvent` listener. That was the agent's
+    misreading of his second try ("the redstone supplied to the block the pad takes up doesnt
+    work, if i place a redstone block next to the pad it doesnt take that signal"): "the block
+    the pad takes up" is the pad's OWN block space. He put it right on 2026-12-18, after a
+    click-list step that said a lever on the machine stops its pad: "wtf are you talking
+    about??? why would/should the items stop? the redstone signal has to be applied to the
+    block the pad is in not the block the pad is facing". Now one read of the pad's own block
+    serves every face in it (`LogicPadBlockEntity.hearRedstone`, `PadFace.readSignal`), and
+    the map and the listener are gone. Gametest
+    `aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn` (the 60 places a redstone block
+    stands beside a pad or the block it is on, six facings: the 30 beside the pad heard, the 30
+    beside the block it is on not, then Out, In and Push each stopped and let go by a block
+    beside the pad; seen red with the old code, "30 wrong at the 60 places"). What it costs a
+    reading of somebody's words: two days and a feature built and taken out. A sentence of his
+    that can be read two ways is asked about before the build. A receiver emits like a lever: strong into its own target (`getDirectSignal`, per
     face) and weak all round the pad block (`getSignal` → `signalAround`, the max of the faces).
     **Every pad block is muted while any one reads** (`LogicPadBlockEntity.readPower/
     whileMuted`, `muted` is STATIC): a receiving pad strongly powers its block and that block
@@ -265,8 +266,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     right) / 64 (ctrl). Four boxed steppers in a row shouted louder than the things that matter
     ("still way too prominent").
   - Defaults that are settled: spread NEAREST_FIRST on every sending pad's link (it is what "send it over there"
-    means), In's redstone mode Ignored and Out's and Push's Needs no signal (`PadAction.startsWith`,
-    the agent's reading of "defaulted to redstone off"), priority 0, keep 0, amount and delay at the tier's limit.
+    means), In's redstone mode Ignored, Out's Needs a signal and Push's Needs no signal
+    (`PadAction.startsWith`; Out's is his word of 2026-12-18, "pad output redstone should
+    default to needs a signal", Push's the agent's reading of "defaulted to redstone off"), priority 0, keep 0, amount and delay at the tier's limit.
   - How it is actually built, and what not to undo:
     - **A pad is a door for whatever the block behind it pushes** (`PadPassthrough`, the pad
       block's item, fluid and energy capabilities per face, `PadFace.pushItems/pushFluid/
@@ -275,7 +277,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       hopper behind a pad would be pulled from as well as pushing, Symo's point), to
       the receivers a send would reach (`LinkNetworkManager.receiversFor`), and the remainder
       goes back to the pusher in the same call. Free and unmetered (no FE, no Amount, no Delay,
-      no keep-behind: the pusher's limits are the limits); filters, priority, spread, redstone
+      no keep-behind: the pusher's limits are the limits; so an energy hatch pushing into a pad
+      empties a Tesla Array at once while the same pad's Out, held to its tier's FE a tick and
+      to the receiving pad's Amount, cannot keep up with a storm: a diamond pad carries
+      8,388,608 FE/t and the largest array makes about 61M in one. Symo saw both on 2026-12-18;
+      whether a push is held to the tier's rate is his call, open); filters, priority, spread, redstone
       and the receivers' keep still apply. The pattern-provider case, Symo's ask. It reports
       itself empty with no capacity and takes nothing out, and it must never grow a buffer. A
       push that lands on another pad is refused there (`PadFace.pushing`), or two pads facing
@@ -541,14 +547,16 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `PadChannel.redstoneMode(action)`, save keys `RedstoneIn`, `RedstoneOut`, `RedstonePush`,
       the mode's ordinal). `canRun(action)` is the one question: the receivers and a redstone
       receiver ask In's, the timed senders and a redstone reader Out's, the push door and a whole
-      pattern Push's (`PadFace.pushesOn`). A fresh link: In `ALWAYS` ("Ignored"), Out and Push
-      `WITHOUT_SIGNAL` ("Needs no signal": a signal stops them), all three `ALWAYS` on the
+      pattern Push's (`PadFace.pushesOn`). A fresh link: In `ALWAYS` ("Ignored"), Out
+      `WITH_SIGNAL` ("Needs a signal", since 2026-12-19; `WITHOUT_SIGNAL` before), Push
+      `WITHOUT_SIGNAL` ("Needs no signal": a signal stops it), all three `ALWAYS` on the
       redstone kind, where a signal is the thing carried; `PadAction.startsWith` is the one place.
       Symo, 2026-12-15: "redstone signal needs to be settable for each action (In, Out, Push) not
       all for 1 (Out and Push are defaulted to redstone off". Until 2026-12-16 a link had ONE
       mode for everything it did, default `ALWAYS`. "Redstone off" read as "Needs no signal" is
-      the agent's reading. What it costs: a pad on a machine held ON by a lever sends nothing
-      out of it until Out is set to Ignored, since the pad hears the signal into its block.
+      the agent's reading. What it costs: a fresh sender sends nothing until a signal reaches
+      the pad's own block or Out is set to Ignored, and it wears the bright red corners until
+      then (`PadLook`). Fifty-five rig lines set Out to Ignored for that reason.
       In the window: a torch button under each role (the torch, and a chip with the mode's
       picture on its colour; unlit while the role is off, the mode kept), a left click one on,
       a right click one back. Gate `inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,

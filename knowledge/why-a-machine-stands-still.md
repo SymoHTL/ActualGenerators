@@ -164,3 +164,16 @@ message its defect should give (`gametest-traps.md`).
 A manual loop of `serverTick` calls does not advance the game time, so inside the `[perf]`
 test's loop a hold never runs out; the "changed 0 times" there is also what a real underfed
 machine does, since every stop stamps again within the second.
+
+## One place (2026-12-19)
+
+Symo, 2026-12-18, of the Crude Blast Furnace: "with only coal it says in the UI both No fire
+and Nothing to work on at the bottom". The status line had been added beside readout lines
+that already said a reason in red, and seven windows said theirs twice (the walker's red:
+"7 windows say why their machine stands still twice"). Now the status line is the one place:
+the furnace's fire line is drawn only while it burns, an unformed controller's readout is its
+sizes and the shell hint, the Annihilation Furnace's heat line is always "Heat N%" and its
+load line red only while the furnace works under full load, the tap's pocket line always
+"Pocket N%". Which lines went and which stayed plain is the agent's choice, his to change.
+Untouched: a hatch's "no structure", the Tesla Array's and the Surge Bank's lines. Gate
+`MachineFrameworkTests.aWindowSaysWhyItsMachineStandsStillInOnePlace`.

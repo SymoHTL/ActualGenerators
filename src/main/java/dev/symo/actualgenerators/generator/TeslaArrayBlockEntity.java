@@ -412,11 +412,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         return warmed(ratedEnergyPerTick());
     }
 
-    @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
     /**
      * What the sky over the field is worth: clear as it comes, more in rain, most in a storm.
      *
@@ -521,7 +516,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         if (want <= 0) {
             return stop(Halt.NO_SKY);
         }
-        return energy.generate(want) > 0 || stop(whyFull());
+        return make(want) > 0 || stop(whyFull());
     }
 
     /** The seeding runs whatever the machine's redstone mode says about generating. */
@@ -593,6 +588,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             return false;
         }
         inputTanks().drain(new FluidStack(Fluids.WATER, seedWater()), IFluidHandler.FluidAction.EXECUTE);
+        // A purchase, not a rate: not counted into the FE/t the window shows (MachineBlockEntity.spend).
         energy.consume(seedEnergy());
         nextSeedAt = level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000);
         stormUntil = level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000);

@@ -151,12 +151,6 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         return ServerConfig.valueOr(ServerConfig.CRUSHER_BONUS_PERMILLE, 250) / 1000.0;
     }
 
-    @Override
-    public int displayedEnergyRate() {
-        // Negative: this one spends power rather than making it.
-        return isWorking() ? -currentEnergyPerTick(Math.max(1, currentBatch())) : 0;
-    }
-
     // ------------------------------------------------------------------ work
 
     /** A processing machine: a tier makes it crush faster and in bigger lots at the same FE per operation. */

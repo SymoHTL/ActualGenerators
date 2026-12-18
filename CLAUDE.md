@@ -231,9 +231,9 @@ onto one: the block is told, a slot that refuses the item gets none, no item mad
 `MachineFrameworkTests.everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime` (every slot of every
 window a block of ours opens, the block fitted to hold more than a stack: every kind of click puts
 in what the block takes and carries out a stack at most, no item made or lost),
-`LogicPadTests.aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction` (a redstone block
-at each of the sixty places beside a pad or the block it is on, every facing: heard, and Out, In
-and Push each held by it), `PadWindowTests.nothingALabelDoesPutsAnUpgradeInOrTakesOneOut`,
+`LogicPadTests.aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn` (a redstone block
+at each of the sixty places beside a pad or the block it is on, every facing: heard beside the
+pad and not beside the block it is on, and Out, In and Push each held by it), `PadWindowTests.nothingALabelDoesPutsAnUpgradeInOrTakesOneOut`,
 `MachineFrameworkTests.everyMachineThatIsNotWorkingSaysWhy` (every machine of ours placed fresh:
 it names the one thing it waits for, the reason has a text in every shipped language and the
 text fits the status box; a machine with no line in the test's table is red),
@@ -275,9 +275,17 @@ overlay's dialogs: each whole in its box, each box in a box of its window, no tw
 one place, a dialog no larger than the smallest screen),
 `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`,
 `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate` (every facing, one to three
-lines), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
-while it stands there, spares the fireproof and a dropped item, lights nothing and leaves
-water alone, lava beside it as the control), `FluxCrystalTests` (every Flux Crystal, found by
+lines), `MachineFrameworkTests.aWindowSaysWhyItsMachineStandsStillInOnePlace` (every machine window,
+its machine standing still: no readout line in red beside the status line),
+`MachineFrameworkTests.everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks` (every
+controller that takes an item output hatch, found by a walk over the registry: red until a test
+breaks it mid-batch) with `CrudeBlastFurnaceTests.
+aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel`, the `shown` reading of every
+`EnergyBalanceTests` row (the FE/t a window shows against what happened in the buffer over the
+last twenty ticks, working, and nought after a second standing still on a full or an empty
+buffer), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
+while it stands there, burns a dropped item as lava does, spares the fireproof and a netherite
+ingot, lights nothing and leaves water alone, lava beside it as the control), `FluxCrystalTests` (every Flux Crystal, found by
 a walk over the registry: a battery of its own size and rate in the FE item capability, filled
 to its own top and emptied by the Crystal Charger to the FE, drawn on at its own rate by the
 Flux Coupler, and another kind of crystal in an output slot waited for with nothing lost),
@@ -407,14 +415,24 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   (`MultiblockPreviewRow`): none. What is in the way is marked red only on a hologram that is
   shown, and the message says "marked red" (Symo, 2026-12-15: "why do i not see the blocks i
   need to excavate for the autobuild when i press the button?"). The screen is client code no
-  gametest loads; a client gametest would be the gate.
+  gametest loads; a client gametest would be the gate. The same goes for the popover being
+  REMEMBERED: which controllers have it up is kept for the session beside the hologram's
+  switch (`MultiblockPreview.isResizing`), so a window shut and opened again shows the popover
+  and its Cancel, and asks for the plan again (Symo, 2026-12-18: "the outline only disappears
+  after repoening the menu and pressing cancel, the resize menu should remember that it was
+  open").
 - *A client draws a pad the way it was told*: half a gate. What the server works out and
   that it tells it is `PadLookTests`; the block colour handler (`ModClientEvents.onBlockColors`),
   the re-mesh when a told look changed (`LogicPadBlockEntity.loadAdditional`) and the Linking
   Tool's triangles (`LinkOverlayRenderer.arrows`) are client code no gametest loads. Where the
   tool's lines stand is `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`; that
-  the renderer draws them there, and the plate behind them, is client code too. A client
-  gametest would be the gate (`knowledge/pad-look.md`).
+  the renderer draws them there, and the plate behind them, is client code too. Every plate
+  of the overlay is drawn in a pass of its own before any word or triangle
+  (`LinkOverlayRenderer.draw`): the game sorts a text batch by distance when it is drawn, and
+  through walls, where nothing tests depth, a plate nearer the eye than another line's words
+  went over them (Symo, 2026-12-18: "the text/ I/O-icons has a darker color/frontshadow when
+  the mouse is left/right of the text"; the cause is read off the game's source, not seen). A
+  client gametest would be the gate (`knowledge/pad-look.md`).
 - *The upgrade tab opens the panel, and the panel draws the menu's rows*: half a gate. Where
   everything stands, what every row says and what a shift-click does are
   `everyRowOfTheUpgradePanelFits` and `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot`;
@@ -550,7 +568,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   that test's table, a new reason its text) and
   `CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor`. A hatch tells its
   controller when a hand changed it — gate
-  `aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`. `knowledge/why-a-machine-stands-still.md`.
+  `aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`. **And a window says it in ONE
+  place**: while the status line gives a reason, no readout line of that window says it again
+  in red (a line that is a plain figure stays: "Heat 0%", "Pocket 0%"). The Crude Blast Furnace
+  with coal and no charge said "No fire" beside "Nothing to work on", and seven windows gave
+  their reason twice (Symo, 2026-12-18: "with only coal it says in the UI both No fire and
+  Nothing to work on at the bottom") — gate
+  `MachineFrameworkTests.aWindowSaysWhyItsMachineStandsStillInOnePlace`.
+  `knowledge/why-a-machine-stands-still.md`.
 - **A machine that starts or stops tells no client**: `MachineBlockEntity.serverTick` sets
   `working` and marks the chunk for saving (`setChanged`, which a comparator hears), never
   `syncToClients`. Nothing a client draws reads `working`, and a consumer fed less than it
@@ -577,6 +602,28 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `EnergyBalanceTests.aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger` (said through
   the hold and not a tick past it, the later of two reasons, nothing after a long stop).
   `knowledge/why-a-machine-stands-still.md`.
+- **The FE/t a window shows is what happened, never what would**: every FE a machine makes
+  or spends for its work goes through `MachineBlockEntity.make` / `spend` (`pay` spends), which
+  count it in a `machine/EnergyMeter` (the last twenty ticks, never saved, never a ticker), and
+  `displayedEnergyRate()` is that meter's mean a tick; no machine overrides it but the Surge
+  Bank and the hatches, which show what passes. A generator on a full buffer showed its rating,
+  a consumer on an empty one its price, and a fully fitted Crystal Charger the charge its
+  crystal still lacked (Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium
+  crystal?"; "it isnt instantly 0 when the buffer is full and it moves/uses/generated nothing")
+  — gate: the `shown` reading of every `EnergyBalanceTests` row (within a tenth of what the
+  buffer saw while it works; nought after 26 ticks standing still). A mean over a second is the
+  agent's call, his to change: the figure is nought within a second of a stop, not on the tick.
+  `knowledge/energy-and-balance.md`.
+- **A controller broken while it works gives back what it took, never what it would have
+  made**: the Crude Blast Furnace keeps the batch's charge (`KEY_CHARGE`, through
+  `OversizedStacks`) until the batch is delivered and spills that; the fuel burnt stays burnt.
+  It spilled the finished steel the moment a batch started (Symo, 2026-12-18: "breaking a
+  multiblock while its working drops the finished output, this could be abused, it should drop
+  the inputs") — gates `CrudeBlastFurnaceTests.
+  aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel` and the walker `MachineFrameworkTests.
+  everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks` (a controller that takes an
+  item output hatch and has no line in its table is red; the Electric Blast Furnace's and the
+  plants' lines are their `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`).
 - **A recipe page of ours is laid out by `recipe/RecipePage`**, which names no class of the
   recipe viewer: every slot with its amount beside it in a box it fits, nothing over anything,
   the page the size the viewer is told; the JEI categories only draw what it lays (`compat/jei/
@@ -1008,8 +1055,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     `aNetworkWithAFlatInjectorStillCarriesEnergy`, and for items
     `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector auto-pulls
     energy by default, as only the Surge Bank also does. Its window says what THIS injector paid a tick over the
-    last twenty (`EnergyInjectorBlockEntity.paidOverTheLastSecond`, counted where the network
-    spends, `PowerBank.spend`; never saved, never a ticker; Symo, 2026-12-17: "the energy
+    last twenty (`EnergyInjectorBlockEntity.paidOverTheLastSecond`, a `machine/EnergyMeter` counted where
+    the network spends, `PowerBank.spend`; never saved, never a ticker; Symo, 2026-12-17: "the energy
     injector should show the energy usage over the last 20 ticks per tick") — gate
     `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`.
   - **A tier is a rate, and the wait is the player's down to one tick** (`MachineTier.linkRate`,
@@ -1022,20 +1069,26 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     stuff" — gate `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`.
   - Sixteen channels, each carrying any set of kinds, every setting per kind (`PadChannel`);
     redstone is the fourth kind, free, read on every pass, every pad block muted while any one
-    reads (pads never see pads, a repeater between them does). **A pad hears redstone into its
-    own block AND into the block it is on**, per face (`PadFace.isPowered`,
-    `LogicPadBlockEntity.hearRedstone`): a signal into the machine reaches no neighbour of the
-    pad's block, so the manager keeps which pad blocks stand on which block (`padHosts`, not
-    saved) and tells them from `BlockEvent.NeighborNotifyEvent`; one map lookup and up to six
-    hash probes a notify, nothing in a dimension with no pad loaded. A redstone block beside
-    the machine and not beside the pad was not heard (Symo, 2026-12-16: "the redstone supplied
-    to the block the pad takes up doesnt work"; 30 of 60 places) — gate
-    `LogicPadTests.aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction`.
+    reads (pads never see pads, a repeater between them does). **A pad hears redstone at its
+    OWN block and nowhere else** (`LogicPadBlockEntity.hearRedstone`, one read for every face
+    in that block; the redstone tab's RS source reads the same place, `PadFace.readSignal`): a
+    lever or a redstone block beside the pad is heard, one beside the machine the pad is on is
+    not. RETIRED 2026-12-19: "a pad hears redstone into its own block AND into the block it is
+    on", the manager's `padHosts` and its `NeighborNotifyEvent` listener with it, and the gate
+    `aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction`. That rule was the agent's
+    misreading of his words of 2026-12-16 ("the redstone supplied to the block the pad takes up
+    doesnt work, if i place a redstone block next to the pad it doesnt take that signal"); he
+    put it right on 2026-12-18: "the redstone signal has to be applied to the block the pad is
+    in not the block the pad is facing" — gate
+    `LogicPadTests.aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn`.
   - **In, Out and Push each have their own redstone mode** (`logistics/PadAction`,
     `PadChannel.redstoneMode(action)`, asked through `canRun(action)`: the receivers ask In's,
     the timed senders Out's, the push door and a whole pattern Push's). A fresh link starts
-    with In ignoring the signal and Out and Push stopped by one, all three ignoring it on the
-    redstone kind, and that start is `PadAction.startsWith` and nowhere else. Symo,
+    with In ignoring the signal, Out needing one and Push stopped by one, all three ignoring it
+    on the redstone kind, and that start is `PadAction.startsWith` and nowhere else: a fresh
+    sender sends nothing until a signal reaches its block or Out is set to Ignored. RETIRED
+    2026-12-19: Out starting at "Needs no signal" (Symo, 2026-12-18: "pad output redstone
+    should default to needs a signal"); Push was not named and keeps its start, his to change. Symo,
     2026-12-15: "redstone signal needs to be settable for each action (In, Out, Push) not all
     for 1 (Out and Push are defaulted to redstone off"; "redstone off" read as "Needs no
     signal" is the agent's reading, his to change. RETIRED 2026-12-16: the one redstone mode
@@ -1294,10 +1347,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
   never makes new sources. It burns what LIVES and stands in it for ten times lava's hit
   (`generator/CoriumBlock.entityInside`, `corium.damagePerHit` 40, lava's damage source and
-  cadence, alight; the fireproof and items are spared), lights no block and does nothing to
-  water (Symo, 2026-12-17: "can we make corium do like 10x the damage lava does? (still fire
+  cadence, alight; the fireproof is spared, and so is an item no fire takes, netherite), burns
+  a dropped item as lava does, lights no block and does nothing to water (Symo, 2026-12-17: "can we make corium do like 10x the damage lava does? (still fire
   damange no fire spreading and no lava x water behaviour jsut damange)"; until then it did no
-  damage at all, the game's lava damage asks for lava's own fluid type) — gate `CoriumTests`.
+  damage at all, the game's lava damage asks for lava's own fluid type). RETIRED 2026-12-19:
+  "a dropped item is spared", the agent's reading of "jsut damange"; a Corium floor under a mob
+  farm kept every drop (Symo, 2026-12-18: "is extremely OP now for mob farming, i sadly think
+  it has to burn items") — gate `CoriumTests`.
   The tap is a plate controller (odd, 5 to the config max on a side, a
   3x3 cap, height 2) rated by plate area and depth, paid out of the heat pockets of EVERY chunk
   the plate lies in (one `SavedData` per level, nothing ticks, a pocketless chunk makes NOTHING;
