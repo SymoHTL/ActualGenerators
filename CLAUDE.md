@@ -299,8 +299,9 @@ under FTB Chunks itself `FtbChunksClaimTests`, `-Pcompat` only);
 the
 run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
-in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
-and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
+in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gametest` or `datagen`
+package in the jar and none named by a class that is, none of datagen's cache, the gametests'
+structure templates or the bench hall, and the licence there), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
 `Chrome.text`, `centred` or `button` in `client/LogicPadScreen`, `NetworkPickerScreen`,
 `FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` or `EnergyInjectorScreen`:
@@ -846,6 +847,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     for anything new drawn per frame states positions x work per frame. Whether a pass helped
     is read off the session's spark profile (`tools/sparkreport.py`, the mod's share of the
     render thread before and after), never off a feeling.
+- **The jar is the mod, its licence and nothing of the dev tree**: the `bench`, `gametest` and
+  `datagen` packages, datagen's `.cache/`, the gametests' structure templates
+  (`data/actualgenerators/structure/`) and the bench hall stay out, nothing in the jar names a
+  class of those packages (by path or with dots), and `META-INF/LICENSE` is in. The 0.1.0 jar
+  carried 145 test classes (37 % of it), 18 data providers, twelve cache files, six test
+  structures and no licence until the day of the release (2026-12-18) — gate
+  `checkJarShipsOnlyTheMod` in `./gradlew build`. A structure the mod itself ships needs its own
+  folder or a narrower exclude. `knowledge/release-jar.md`.
 - Mod metadata (id, version, deps) edited in `gradle.properties` — `neoforge.mods.toml` is a template, don't put values there.
 - License LGPL-3.0-or-later; new files carry no per-file header (repo-level LICENSE suffices).
 

@@ -99,7 +99,7 @@ The places are written to the level's `actualgenerators-showroom.marker` at the 
 
 Dev only, as the bench world: nothing without the property the Gradle run sets, nothing in
 production (`FMLEnvironment.production`), and the `bench` package is not in the released jar
-(`checkJarHasNoBenchWorld`). It builds and deletes without asking anybody, so it deletes only a
+(`checkJarShipsOnlyTheMod`). It builds and deletes without asking anybody, so it deletes only a
 level named `ag_showroom` that carries its marker and builds only in the level its client made
 in that same launch; a level of that name without the marker is left alone, nothing is opened,
 and the title screen says so. In any other world the command refuses.

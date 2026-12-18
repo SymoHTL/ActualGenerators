@@ -123,8 +123,9 @@ costs a dev run one boolean check in each of its event handlers and a released j
   and, among the pack's mods, `CompatTests.pipezDoesTheMatchedJobAtItsStation` and
   `logisticsNetworkDoesTheMatchedJobAtItsStation`: `BenchStations.prove` builds the station far
   from every test (z 100,000), runs each phase and fails with the station's own `fault()`.
-- **The bench world does not ship** — Gradle task `checkJarHasNoBenchWorld`, part of `check`
-  and so of `./gradlew build`: fails when an entry of the jar lies under
+- **The bench world does not ship** — Gradle task `checkJarShipsOnlyTheMod` (until 2026-12-18
+  `checkJarHasNoBenchWorld`, the bench package alone; [release-jar.md](release-jar.md)), part
+  of `check` and so of `./gradlew build`: fails when an entry of the jar lies under
   `dev/symo/actualgenerators/bench/`, when a class in the jar names a class of that package,
   or when it found no class to look at.
 - **NOT gated, untested until a client has run it:** the client's half. Making the level from
@@ -146,7 +147,7 @@ Seen red (2026-12-08, one mutation a station, each failed by name with these wor
 | `pipez` | left at the setting it is placed with | "it moved 10 items a tick, under 90 % of the 3,200 its setting says" |
 | `logistics_network` | its channels off | "it moved nothing" |
 
-`checkJarHasNoBenchWorld` was seen red twice: with the jar's `exclude` commented out ("...
+The check, then named `checkJarHasNoBenchWorld`, was seen red twice: with the jar's `exclude` commented out ("...
 bench/BenchBridge.class is in the jar") and with `SparkAutoProfiler` reading `BenchWorld.ON`
 ("... SparkAutoProfiler.class names a class of the bench package").
 

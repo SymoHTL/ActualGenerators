@@ -578,8 +578,8 @@ src/main/java/dev/symo/actualgenerators/
   item/                     upgrades, tools, the Config Card, the filter and the crystal
   compat/                   JEI, Jade and the rest, never a hard dependency
   registry/                 DeferredRegisters
-  datagen/                  data providers; run with ./gradlew runData
-  gametest/                 gametests; run with ./gradlew runGameTestServer
+  datagen/                  data providers; run with ./gradlew runData (not in the jar)
+  gametest/                 gametests; run with ./gradlew runGameTestServer (not in the jar)
   bench/                    the bench world and the showroom (dev only, not in the jar)
 src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), the guide's pages
 src/generated/resources/                        everything datagen owns -- never hand-edit

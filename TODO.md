@@ -422,6 +422,17 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
    for: "6 yes but we need to review everything before that"; what was reviewed and the day's
    steps are in `design/release-0.1.md`, "The freeze day").
+   - The polish check of 2026-12-18 (his "check for any release polish we should do"). Done:
+     the jar holds the mod and its licence and nothing of the dev tree (it carried the
+     gametests, the data providers, datagen's cache and six test structures; gate
+     `checkJarShipsOnlyTheMod`, `knowledge/release-jar.md`). Read and clean: every lang key
+     main code names is in `en_us.json`, every config key has its comment, his client log of
+     2026-12-17 names nothing of ours but the showroom line already fixed. NOT RUN: the jar
+     itself loaded by a production NeoForge (the pack is the first time). His picks, nothing
+     built: a logo for the mods list (`logoFile`; a look, so a sheet first), the jar's file
+     name (`actualgenerators-0.1.0.jar` names no Minecraft version), the one-line description
+     ("Generators, machines and item logistics for Minecraft."). On the release day: the
+     CHANGELOG heading "0.1.0 (not released yet)" gets its date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets
      the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for

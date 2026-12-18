@@ -1,0 +1,49 @@
+# What the released jar holds
+
+**Rule** (CLAUDE.md, "The jar is the mod, its licence and nothing of the dev tree"): gate
+`checkJarShipsOnlyTheMod` in `./gradlew build`.
+
+## What happened (2026-12-18)
+
+Symo asked, on the day the release was due: "check for any release polish we should do". The
+jar had been built and tested for ten days and nobody had listed it. `unzip -l` showed:
+
+- `dev/symo/actualgenerators/gametest/`: 145 classes, 2.2 MB of the 6.0 MB the jar unpacks to
+  (37 %). Three of them are `@EventBusSubscriber`s, so every game start loaded them
+  (`ForeignInventories.register` returned at once where gametests are off);
+- `dev/symo/actualgenerators/datagen/`: 18 classes;
+- `.cache/`: twelve files of datagen's own cache, there because `src/generated/resources` is a
+  resource directory;
+- `data/actualgenerators/structure/{arena,empty,field,platform,tower}.nbt`, the gametests'
+  templates, and `data/actualgenerators_bench/structure/hall.nbt`, the bench hall. The old gate
+  (`checkJarHasNoBenchWorld`) looked at classes only, so the hall shipped;
+- no licence, in an LGPL jar.
+
+The jar went from 2,737,203 to 1,721,103 bytes, 401 classes.
+
+## How it is built
+
+`build.gradle`, beside the `jar` task: `devPackages` (bench, gametest, datagen) and `devFiles`
+(`.cache/`, `data/actualgenerators/structure/`, `data/actualgenerators_bench/`) are excluded,
+`LICENSE` goes to `META-INF/LICENSE`. The gametests, `runData`, the bench world and the showroom
+run from the classes and resources directories, never from the jar, so they lose nothing.
+
+`checkJarShipsOnlyTheMod` reads the built jar: an entry under one of those prefixes, a class
+that names one of the packages (by path, as bytecode does, or with dots, as reflection would),
+no `META-INF/LICENSE`, or no class found at all is red.
+
+Seen red, each with its own line: the check before the excludes (179 entries, "...
+datagen/ModBlockLootProvider.class is in the jar"); the `from('LICENSE')` line gone
+("META-INF/LICENSE is not in the jar"); the dev files left in (".cache/103d... is in the jar");
+a constant `"dev.symo.actualgenerators.gametest.Told"` in `ActualGenerators`
+("ActualGenerators.class names a class of dev.symo.actualgenerators.gametest."). The two reds
+of the bench package are in [bench-world.md](bench-world.md).
+
+## Traps
+
+- **A structure the mod itself ships** (a worldgen piece) would be excluded with the
+  templates: give it its own folder or narrow the exclude. The guide's scenes are
+  `assets/.../guide/structures/*.snbt` and are not touched.
+- **Nothing here loads the jar.** The gametests run from the classes directory; the first time
+  the jar itself is loaded by a production NeoForge is the pack. The check's "names a class"
+  half is what stands in for that.
