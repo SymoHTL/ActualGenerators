@@ -12,14 +12,15 @@ Under the switches sit four quiet numbers, per pad, per channel and per kind: **
 eight with shift or a right click, by sixty-four with ctrl. Counts step by the kind's unit: an item,
 a bucket, a thousand FE.
 
-A value drawn in muted grey is one the pad's tier decided; one drawn in black is a number you set.
+A value drawn in dark grey is one the pad's tier decided; one drawn in white is a number you set.
 
 ## Typing a number
 
 Click the value (or its caption) and type. Enter sets it, Escape leaves it as it was, and a value
 that does not work out turns red and stays put. Sums, brackets and suffixes all work:
 
-- `400k`, `1.5M`, `2B`: thousands, millions, billions. On a fluid, `B` is buckets: `2B` is 2000 mB.
+- `400k`, `1.5M`, `2G`: thousands, millions, billions. `B` is buckets and works on a fluid only:
+  `2B` is 2000 mB.
 - `64*3`, `(2k+500)/2`, `-3`: the four operators, brackets, a sign.
 - `2s`: seconds, for Delay. `40t` is the same thing in ticks.
 - Units are ignored: `500 mB` and `20 FE` read as 500 and 20.
@@ -28,7 +29,8 @@ Whatever you type is clamped exactly as the arrows would clamp it.
 
 ## Priority
 
-Where this pad stands in the queue for this kind. Higher receives first and sends first. Steps
+Where this pad stands in the queue of receivers for this kind: higher is offered first. It
+orders receivers only, never senders, and the [spread](channels.md) decides how strictly. Steps
 both ways and goes negative, because "behind everything else" is a thing you want to say.
 Default 0.
 

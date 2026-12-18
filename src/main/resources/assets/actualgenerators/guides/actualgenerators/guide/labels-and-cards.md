@@ -33,6 +33,8 @@ the pad's line.
 Filters replicate too, out of your inventory: a pad that needs a filter it does not have gets a
 blank Filter from your inventory with the right contents written on it. When you have none to
 give, the label box shows a red banner for how many pads went without; click it to dismiss.
+A pad that takes the label when its chunk loads gets the settings and no new filter: nobody's
+inventory is there to give one, and no banner counts it.
 
 ## The Config Card on a pad
 

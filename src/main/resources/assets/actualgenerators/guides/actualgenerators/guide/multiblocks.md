@@ -55,8 +55,8 @@ item_ids:
 The late-game generators are structures you build, not blocks you place. Every one is made of
 a casing with one controller set into it, facing out, and every one has a shape of its own:
 the Annihilation Furnace is a hollow box of **Extreme Temperature Casing**, three to seven
-blocks wide and deep and seven to fifteen tall, so 3×7×3 is the smallest furnace and 5×7×5 or
-3×15×3 are as good as 7×15×7; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
+blocks wide and deep and seven to fifteen tall, so 3×7×3 is the smallest furnace, 7×15×7 the largest, and 5×7×5 or
+3×15×3 are furnaces too; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
 Casing on top; the Tesla Array is a hexagonal deck with one huge coil standing on it. Each size
 has its own limits, and the controller's window shows the shape before you place a single block.
 
@@ -76,7 +76,7 @@ has its own limits, and the controller's window shows the shape before you place
 Electric Blast Furnace, the Refinery and the Chemical Reactor, which take the four
 [upgrades](upgrades.md) once they stand. Every block
 inside the furnace's shell is one more item per operation, so a 5×7×5 with forty-five blocks
-inside does forty-five times the work of a 3×7×3 in the same time, and makes forty-five times
+inside does nine times the work of a 3×7×3 with five in the same time, and makes nine times
 the FE/t; the tap's rating grows with the square of its plate. The buffer and the
 hatch rate grow with it, the way they grow with the batch on a single-block machine. Want more?
 Build bigger.
@@ -221,8 +221,9 @@ it has been spent down.
 The same items make both: the hopper above the door feeds in, the hopper below it draws out,
 the way a hopper does on a chest. Either becomes the other in a crafting grid on its own.
 
-A hatch holds nothing and ticks never. It answers for its controller while the box stands, and
-as an empty handler while it does not, so a pad or a pipe on a hatch never has to be reconnected.
+A hatch never ticks: its controller's pass works it. An item hatch keeps its slots and a fluid
+hatch its tank whether the box stands or not, and an energy hatch hands out its controller's
+buffer while the box stands, so a pad or a pipe on a hatch never has to be reconnected.
 
 ## Annihilation Furnace
 
@@ -234,9 +235,10 @@ ceiling. Cobblestone (hardness 2) is worth 25,000 FE by default, deepslate 37,50
 500,000 ceiling; a torch or a sapling gets the 6,250 floor. A pack's own blocks are worth
 whatever their hardness says, with no recipe written anywhere.
 
-Only blocks burn. Ingots, tools and food are refused at the slot, so are blocks that cannot be
-broken, and so is anything in the block tag `actualgenerators:annihilation_refused`, which holds
-the shulker boxes by default: a full one would take its contents with it.
+Only blocks burn. Ingots, tools and food do not, nor do blocks that cannot be broken, nor
+anything in the block tag `actualgenerators:annihilation_refused`, which holds the shulker boxes
+by default: a full one would take its contents with it. The hatch's own pull leaves those where
+they are, and one put into the hatch by hand or by a pipe stays there.
 
 ### Heat
 
@@ -312,11 +314,11 @@ round it on a hexagon, two thirds the height of the middle one.
 
 | Size | Across | Tall | Coil | Copper | Cage | Decking |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 9 | 10 | 56 | 16 | 5 | 43 |
-| 2 | 21 | 18 | 512 | 204 | 51 | 257 |
-| 3 | 25 | 26 | 960 | 600 | 67 | 377 |
-| 4 | 33 | 34 | 2,560 | 2,318 | 187 | 655 |
-| 5 | 37 | 42 | 3,408 | 3,844 | 215 | 839 |
+| 1 | 9 | 10 | 56 | 16 | 4 | 43 |
+| 2 | 21 | 18 | 512 | 204 | 36 | 257 |
+| 3 | 25 | 26 | 960 | 600 | 40 | 377 |
+| 4 | 33 | 34 | 2,560 | 2,318 | 96 | 655 |
+| 5 | 37 | 42 | 3,408 | 3,844 | 100 | 839 |
 
 The space between the rods has to be open: air, snow and grass are fine, anything solid is not,
 and a rod with anything over it stops counting altogether. The copper core takes copper at any

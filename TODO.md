@@ -219,7 +219,10 @@ code (2026-12-15) found these, none of them built:
   corium"; it is tungsten and obsidian. Left as it is, said to him again on 2026-12-16
   (`design/cost-ladder.md`, "Lithium and Corium stay out of the wall blocks"); his to change.
 - [ ] "Battery chemistries as the crystal tiers" (lead, nickel, lithium): tracked nowhere until
-  now. Not started; whether it is in 0.1 is his.
+  now. Symo, 2026-12-18: "battery chemistries i want". So it is in. The design note with
+  his calls (one item or three, names, capacities, recipes, the look) goes to him before any
+  Java: `design/battery-chemistries.md`. His picks, 2026-12-18: "x10 a rung", "Lead / Nickel /
+  Lithium Flux Crystal", "Two" of the tier below, look "B: chemistry colour".
 - [x] The guide's first page calls the frame "Iron, copper and a little redstone". Gone with
   the frame, 2026-12-16: the page opens on the Machine Casing and its recipe.
 
@@ -429,6 +432,33 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    - Done 2026-12-18: that a machine pays its energy tier is a reading of its balance row
      (`EnergyBalanceTests.tier`, CLAUDE.md "Every machine has a balance row"); it was a
      HAZARD and the row the acceptance judge failed. Test code only, nothing to click.
+   - The guide read against the code (his "rerun the guide check", 2026-12-18; two readers, 22
+     pages, every finding confirmed in the code before a page changed). Fixed: 32 stale or
+     wrong facts on 13 pages (the FE column of the Electric Blast Furnace and of the plants,
+     written before the energy tiers, 8,000 where an item costs 100,000; the Tesla table's
+     cages, 215 where the largest has 100; Polymer Decking's recipe; "the R button"; billions
+     typed as `2B`; a set number "drawn in black"; what the palette and the tabs draw; energy's
+     filter; which generators warm up and which take upgrades), and the overview's tooltip said
+     7 s for a flash of 7.5. Not a page's fault, and his to decide:
+     - [ ] **Priority and the three turning spreads.** The code's own comments say priority
+       decides first and a spread only settles ties (`logistics/Distribution`,
+       `LinkNetworkManager.receiversFor`). It holds for Nearest first only: Round robin, Random
+       and Even split turn the whole queue, so a receiver at priority 0 gets its turn while one
+       at priority 5 has room (read, not run; no gametest asks it). The guide now says what the
+       code does. My recommendation: make the code keep the rule (turn within a priority, share
+       within a priority) with a gametest for every spread, after 0.1's first session rather than
+       on its last day.
+     - [ ] **A label's filter on a pad whose chunk was not loaded.** The pad takes the label's
+       settings when it loads and no filter (there is no inventory to take one from), and no
+       banner counts it. The guide says so now. A count kept on the network and shown the next
+       time a window of that label opens would be the fix.
+     - Not read by either reader, so NOT CHECKED: `multiblocks.md` the tap's rings of fins and a
+       reporting hatch never powering its own box; `logic-pads.md` a pad aimed at a plate's edge
+       and AE2's blocking over twenty machines; `channels.md` Even split's share and the insert
+       costs; `filters.md` the refused text and the tags under the box; `pad-numbers.md` Keep
+       over the whole block; `injector-and-tool.md` the red "out of reach" line;
+       `labels-and-cards.md` the list narrowing and the banner's click; `redstone.md` "on the
+       next tick, both ways". Most of these have a gametest of their own.
    - The polish check of 2026-12-18 (his "check for any release polish we should do"). Done:
      the jar holds the mod and its licence and nothing of the dev tree (it carried the
      gametests, the data providers, datagen's cache and six test structures; gate

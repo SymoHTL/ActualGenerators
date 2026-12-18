@@ -670,7 +670,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Centre %s %s %s");
         add("gui.actualgenerators.overview.back", "Back");
-        add("gui.actualgenerators.overview.row.hint", "Click: flash it in the world for 7 s");
+        add("gui.actualgenerators.overview.row.hint", "Click: flash it in the world for 7.5 s");
         add("gui.actualgenerators.overview.row.flashing", "Flashing in the world now");
         add("gui.actualgenerators.link.label", "Label");
         add("gui.actualgenerators.link.label.empty", "Label\u2026");

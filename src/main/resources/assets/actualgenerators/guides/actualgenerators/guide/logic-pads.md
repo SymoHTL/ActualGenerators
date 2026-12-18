@@ -56,8 +56,8 @@ looks.
 
 An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items
 and fluids that network moves; the prices per item and per bucket are server config. Energy moves
-free, so a network whose injectors are flat still carries power, and nothing else. Every network
-needs an injector all the same: its reach is fitted there. An injector's window says what it
+free, so a network whose injectors are flat still carries power, and nothing else. A network's
+reach is fitted in its injector too: without one it reaches sixteen blocks from its centre. An injector's window says what it
 paid a tick, over the last second.
 
 ## Pushing into a pad

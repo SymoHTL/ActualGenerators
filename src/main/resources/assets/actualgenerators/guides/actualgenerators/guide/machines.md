@@ -35,7 +35,8 @@ brought forward whenever a slot can no longer cover one more batch.
 
 ## Redstone
 
-The **R** button cycles through the redstone modes: Ignored, Needs a signal and Needs no signal.
+The redstone button, a small square that is grey, red or green by its mode, cycles through the
+redstone modes: Ignored, Needs a signal and Needs no signal.
 Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
 

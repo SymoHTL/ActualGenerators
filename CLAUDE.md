@@ -1003,8 +1003,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     and with it the permille toll (`energyTollPermille`, defined and unread) — gates
     `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,
     `aNetworkWithAFlatInjectorStillCarriesEnergy`, and for items
-    `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector is the ONE block
-    that auto-pulls energy by default. Its window says what THIS injector paid a tick over the
+    `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector auto-pulls
+    energy by default, as only the Surge Bank also does. Its window says what THIS injector paid a tick over the
     last twenty (`EnergyInjectorBlockEntity.paidOverTheLastSecond`, counted where the network
     spends, `PowerBank.spend`; never saved, never a ticker; Symo, 2026-12-17: "the energy
     injector should show the energy usage over the last 20 ticks per tick") — gate
@@ -1232,7 +1232,8 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   duration); the floor is poured through the controller; Corium on the floor never cools.
 - **The Tesla Array is the third shape** (`generator/TeslaShape`,
   `knowledge/tesla-array-implementation.md`; Symo's picks in `design/tesla-array.md`): one huge
-  coil on a hexagonal deck of Polymer Decking (eight Polymer out of the Chemical Reactor), one
+  coil on a hexagonal deck of Polymer Decking (four Polymer, four aluminium and an Extreme
+  Temperature Casing make four), one
   slider with five stops, coil outside and copper core inside
   (`ModTags.Blocks.TESLA_CORE`), satellites from size 2. `TeslaShape` is the whole geometry and
   everything else asks it. Rating = coil with sky × `energyPerCoil` × weather (rain 2×, storm

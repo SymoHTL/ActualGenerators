@@ -37,8 +37,8 @@ wall, and the hatches go in the casing courses too.
 
 The space inside is the batch, as in every box. The Build tab lays it out of your inventory, from
 the ground up, with Copper Heating Coils in the coil courses, and the Resize tab moves it to
-another stop. A resize takes down only the furnace's own blocks and keeps any coil that
-stands.
+another stop. A resize takes down only the furnace's own blocks and keeps a coil that
+already stands where the new size wants one, whatever its metal.
 
 <GameScene zoom="2" interactive={true}>
   <ImportStructure src="structures/electric_blast_furnace_3.snbt" />
@@ -66,11 +66,11 @@ furnace is faster, not cheaper.
 
 | In | Out | Heat | Time at that heat | FE an operation |
 |---|---|---|---|---|
-| 2 Iron Dust + 1 Calcite Blend | 1 Steel Ingot | 1 | 20 s | 8,000 |
-| 1 Quartz + 2 Coal Dust | 1 Silicon | 2 | 20 s | 16,000 |
-| 1 Copper Ingot + 1 Nickel Ingot | 2 Constantan Ingot | 2 | 20 s | 16,000 |
-| 1 Raw Bauxite or Aluminium Dust + 1 Coal Dust | 1 Aluminium Ingot | 2 | 40 s | 32,000 |
-| 1 Raw Wolframite or Tungsten Dust + 1 Coal Dust | 1 Tungsten Ingot | 3 | 60 s | 72,000 |
+| 2 Iron Dust + 1 Calcite Blend | 1 Steel Ingot | 1 | 20 s | 100,000 |
+| 1 Quartz + 2 Coal Dust | 1 Silicon | 2 | 20 s | 200,000 |
+| 1 Copper Ingot + 1 Nickel Ingot | 2 Constantan Ingot | 2 | 20 s | 200,000 |
+| 1 Raw Bauxite or Aluminium Dust + 1 Coal Dust | 1 Aluminium Ingot | 2 | 40 s | 400,000 |
+| 1 Raw Wolframite or Tungsten Dust + 1 Coal Dust | 1 Tungsten Ingot | 3 | 60 s | 900,000 |
 
 So the first furnace on copper coils makes the silicon and the constantan for the second coil,
 and the second coil makes tungsten.
@@ -85,7 +85,7 @@ The charge leaves the input hatches when a batch starts and the products land in
 hatches when it ends; room for them is kept first. Without FE the batch waits where it is and
 loses nothing. Break the controller in the middle of a batch and you get the charge back.
 
-It is the one box that takes the four **upgrades**. Once it stands, its window has the
+It takes the four **upgrades**, as the Refinery and the Chemical Reactor do and no other box. Once it stands, its window has the
 Upgrades tab at the top of its right edge and the ramp in its bottom row, as on any machine:
 Speed and Overclock make it faster at the usual extra FE, Stack multiplies the batch, Energy
 grows the buffer.

@@ -20,10 +20,11 @@ item_ids:
 No coal generator and no solar panel. Every generator here is paid by something the world does,
 and each one tells you what it refuses.
 
-Passive generators, the ones paid by depth, weather, light or water, **warm up** instead of
+The generators with no fuel to trade away (the Hydrostatic Generator, the Impact Dynamo, the
+Spawner Siphon, the Geothermal Fissure Tap and the Tesla Array) **warm up** instead of
 overclocking. Output starts at a fraction of the rating and climbs to exactly the rating while the
-generator keeps running, never past it. The ramp bar shows the warm-up. They take energy upgrades
-only.
+generator keeps running, never past it. The ramp bar shows the warm-up. The three single blocks
+take energy upgrades only, the two structures none.
 
 ## Corrosion Cell
 
@@ -176,7 +177,7 @@ not — and a tall enough conductor with an open sky over it can drink from it. 
 Wardenclyffe, and it is the endgame generator: one enormous coil on a deck of Polymer Decking,
 with six more round it once it is worth ringing. See [Multiblocks](multiblocks.md) for the shape.
 
-Three things set the rating, and all three are things you built or chose:
+Two things set the rating, and both are things you built or chose:
 
 - **Coil.** Every Tesla Coil block in a rod under an open sky is worth 1,000 FE/t.
   Only the winding is paid for, not the copper core, so a wider rod earns its circumference
@@ -199,8 +200,8 @@ on its face; a plain hatch holds eight buckets, so a seeding wants a graded one 
 and press the bolt in the controller's window: 64 buckets and ten million FE out of the buffer
 put a storm over the array for twenty minutes. It can be seeded again forty minutes after the press, so a seeded
 array runs at twenty times its rating half the time — which is the whole reason to fill the
-hatches. Seeding needs a size 2 array or bigger:
-anything smaller cannot hold the FE one costs.
+hatches. Seeding needs a size 2 array or bigger
+(`stormSeedSize` in the server config).
 
 **The storm is local.** It stands over the field and two chunks past its edge, and the world's
 weather is never touched: your farm keeps its sun, nobody else's base is rained on, and a server
