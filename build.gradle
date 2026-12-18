@@ -179,29 +179,47 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
     }
 }
 
-// The bench world (package bench) builds in a world without asking anybody. It is a dev tool: it
-// is not in the jar, and nothing that is in the jar may name a class of it.
-def benchPackage = 'dev/symo/actualgenerators/bench/'
+// The jar is the mod and nothing else. What the tree holds for building and testing it stays out:
+// the bench world and the showroom (package bench, which builds in a world without asking
+// anybody), the gametests and their rigs (package gametest), the data providers (package
+// datagen), datagen's own cache, the gametests' structure templates and the bench hall. Nothing
+// that is in the jar may name a class of those packages, and the jar carries the licence.
+def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
+def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
+def licenceInJar = 'META-INF/LICENSE'
 tasks.named('jar') {
-    exclude "${benchPackage}**"
+    (devPackages + devFiles).each { exclude "${it}**" }
+    from('LICENSE') { into 'META-INF' }
 }
-def checkJarHasNoBenchWorld = tasks.register('checkJarHasNoBenchWorld') {
+def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
     def builtJar = tasks.named('jar').flatMap { it.archiveFile }
-    def needle = benchPackage
+    def packages = devPackages
+    def files = devFiles
+    def licence = licenceInJar
     inputs.file(builtJar)
     doLast {
         def offenders = []
         def classes = 0
+        def hasLicence = false
+        // A class names another by its path, in plain ASCII, wherever it uses it; by reflection
+        // it would name it with dots.
+        def needles = packages + packages.collect { it.replace('/', '.') }
         def zip = new java.util.zip.ZipFile(builtJar.get().asFile)
         try {
             for (entry in java.util.Collections.list(zip.entries())) {
-                if (entry.name.startsWith(needle)) {
-                    offenders << "${entry.name} is in the jar"
+                if (entry.name == licence) {
+                    hasLicence = true
+                }
+                if ((packages + files).any { entry.name.startsWith(it) }) {
+                    if (!entry.directory) {
+                        offenders << "${entry.name} is in the jar"
+                    }
                 } else if (entry.name.endsWith('.class')) {
                     classes++
-                    // A class names another by its path, in plain ASCII, wherever it uses it.
-                    if (new String(zip.getInputStream(entry).bytes, 'ISO-8859-1').contains(needle)) {
-                        offenders << "${entry.name} names a class of the bench package"
+                    def body = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
+                    def named = needles.find { body.contains(it) }
+                    if (named != null) {
+                        offenders << "${entry.name} names a class of ${named}"
                     }
                 }
             }
@@ -209,15 +227,20 @@ def checkJarHasNoBenchWorld = tasks.register('checkJarHasNoBenchWorld') {
             zip.close()
         }
         if (classes == 0) {
-            throw new GradleException("checkJarHasNoBenchWorld: no class found in ${builtJar.get().asFile}; nothing was checked")
+            throw new GradleException("checkJarShipsOnlyTheMod: no class found in ${builtJar.get().asFile}; nothing was checked")
+        }
+        if (!hasLicence) {
+            offenders << "${licence} is not in the jar"
         }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkJarHasNoBenchWorld: the bench world must not ship:\n  " + offenders.join('\n  '))
+            def shown = offenders.take(12).join('\n  ')
+            def more = offenders.size() > 12 ? "\n  and ${offenders.size() - 12} more" : ''
+            throw new GradleException("checkJarShipsOnlyTheMod: the jar must hold the mod, its licence and nothing of the dev tree:\n  ${shown}${more}")
         }
-        logger.lifecycle("checkJarHasNoBenchWorld: ${classes} classes in the jar, none of or naming ${needle}")
+        logger.lifecycle("checkJarShipsOnlyTheMod: ${classes} classes in the jar, none of or naming ${packages.join(', ')}; none of ${files.join(', ')}; ${licence} is there")
     }
 }
-tasks.named('check') { dependsOn checkJarHasNoBenchWorld }
+tasks.named('check') { dependsOn checkJarShipsOnlyTheMod }
 
 // Every stack of ours is read back from a save by machine/OversizedStacks and nowhere else.
 // Vanilla's stack codec throws on a count over 99, and a machine's slots, a hatch's slots and a

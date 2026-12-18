@@ -28,7 +28,7 @@ import java.util.Optional;
  * has none for {@code config.jade.plugin_pipez.pipe}: the first bench run crashed on Save and
  * Quit, and a compat client meets a title screen at launch. Supplying the name keeps Jade's check
  * running for every other mod's settings, ours included. Never in the jar (package bench,
- * {@code checkJarHasNoBenchWorld}); build.gradle sets the path only for those two runs.
+ * {@code checkJarShipsOnlyTheMod}); build.gradle sets the path only for those two runs.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class DevPackFixes {
