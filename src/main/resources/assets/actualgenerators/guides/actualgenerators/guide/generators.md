@@ -197,7 +197,7 @@ The array can make its own weather. Set **Fluid Input Hatches** into its deck an
 with water — a bucket on the hatch, a container on the tank in its window, or a pad or a pipe
 on its face; a plain hatch holds eight buckets, so a seeding wants a graded one or several —
 and press the bolt in the controller's window: 64 buckets and ten million FE out of the buffer
-put a storm over the array for twenty minutes. It is held off for forty afterwards, so a seeded
+put a storm over the array for twenty minutes. It can be seeded again forty minutes after the press, so a seeded
 array runs at twenty times its rating half the time — which is the whole reason to fill the
 hatches. Seeding needs a size 2 array or bigger:
 anything smaller cannot hold the FE one costs.
