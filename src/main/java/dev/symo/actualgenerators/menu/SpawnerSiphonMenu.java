@@ -105,4 +105,10 @@ public class SpawnerSiphonMenu extends MachineMenu<SpawnerSiphonBlockEntity> {
                 Component.translatable("gui.actualgenerators.spawn_count", spawnCount()),
                 Component.translatable("gui.actualgenerators.spawn_delay", averageDelay()));
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -160,8 +161,12 @@ public final class SpawnerSiphonTests {
                     SpawnerSiphonMenu menu = new SpawnerSiphonMenu(1, player.getInventory(), siphon);
 
                     helper.assertTrue(menu.hasSpawner(), "the screen should see the spawner");
-                    helper.assertValueEqual(menu.energyPerTick(), siphon.generatedEnergyPerTick(),
-                            "and the live rate, warm-up and all");
+                    // Measured (machine/EnergyMeter): what the last second brought, a tick.
+                    helper.assertValueEqual(menu.energyPerTick(), siphon.displayedEnergyRate(),
+                            "and what the siphon made a tick over the last second");
+                    helper.assertTrue(menu.energyPerTick() > 0 && menu.energyPerTick() <= siphon.ratedEnergyPerTick(),
+                            "a siphon ten ticks on a spawner shows " + menu.energyPerTick() + " FE/t against a rating of "
+                                    + siphon.ratedEnergyPerTick());
                     helper.assertValueEqual(menu.spawnCount(), VANILLA_SPAWN_COUNT, "and the mob count");
                     helper.assertValueEqual(menu.averageDelay(), VANILLA_AVERAGE_DELAY, "and the delay");
 
@@ -215,13 +220,13 @@ public final class SpawnerSiphonTests {
         if (helper.getBlockEntity(SPAWNER) instanceof SpawnerBlockEntity spawner) {
             return spawner;
         }
-        throw new IllegalStateException("no spawner at " + SPAWNER);
+        throw new GameTestAssertException("no spawner at " + SPAWNER);
     }
 
     private static SpawnerSiphonBlockEntity siphon(GameTestHelper helper) {
         if (helper.getBlockEntity(SIPHON) instanceof SpawnerSiphonBlockEntity siphon) {
             return siphon;
         }
-        throw new IllegalStateException("no spawner siphon at " + SIPHON);
+        throw new GameTestAssertException("no spawner siphon at " + SIPHON);
     }
 }

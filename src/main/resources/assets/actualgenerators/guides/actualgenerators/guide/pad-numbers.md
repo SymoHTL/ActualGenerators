@@ -1,7 +1,7 @@
 ---
 navigation:
   title: The four numbers
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 20
 ---
 
@@ -12,14 +12,15 @@ Under the switches sit four quiet numbers, per pad, per channel and per kind: **
 eight with shift or a right click, by sixty-four with ctrl. Counts step by the kind's unit: an item,
 a bucket, a thousand FE.
 
-A value drawn in muted grey is one the pad's tier decided; one drawn in black is a number you set.
+A value drawn in dark grey is one the pad's tier decided; one drawn in white is a number you set.
 
 ## Typing a number
 
 Click the value (or its caption) and type. Enter sets it, Escape leaves it as it was, and a value
 that does not work out turns red and stays put. Sums, brackets and suffixes all work:
 
-- `400k`, `1.5M`, `2B`: thousands, millions, billions. On a fluid, `B` is buckets: `2B` is 2000 mB.
+- `400k`, `1.5M`, `2G`: thousands, millions, billions. `B` is buckets and works on a fluid only:
+  `2B` is 2000 mB.
 - `64*3`, `(2k+500)/2`, `-3`: the four operators, brackets, a sign.
 - `2s`: seconds, for Delay. `40t` is the same thing in ticks.
 - Units are ignored: `500 mB` and `20 FE` read as 500 and 20.
@@ -28,13 +29,14 @@ Whatever you type is clamped exactly as the arrows would clamp it.
 
 ## Priority
 
-Where this pad stands in the queue for this kind. Higher receives first and sends first. Steps
+Where this pad stands in the queue of receivers for this kind: higher is offered first. It
+orders receivers only, never senders, and the [spread](channels.md) decides how strictly. Steps
 both ways and goes negative, because "behind everything else" is a thing you want to say.
 Default 0.
 
 ## Keep
 
-A stock, counted per item type over the whole block behind the pad. The same number works both
+A number of each item type, counted over the whole block behind the pad. The same number works both
 ways:
 
 - A **receiving** pad stops filling its block once it holds this many of an item. This is what makes
@@ -56,14 +58,16 @@ A receiver's Amount caps what it takes in one send, exactly as a sender's caps w
 
 ## Delay
 
-Ticks between this pad's sends of this kind. Left alone it sits on the tier's floor: ten ticks for
-an untiered pad; five for items from iron up, one for fluids and energy from netherite up. Step it up to make a pad send less often; it never goes
-below the floor, and a tier is the only thing that lowers the floor.
+Ticks between this pad's sends of this kind. Left alone it is the tier's own wait: ten ticks for
+an untiered pad; five for items from iron up, one for fluids and energy from netherite up. Step
+it up to make a pad send less often, or down to send less at a time more often: down to one tick
+wherever the tier moves a whole item, bucket or 1,000 FE a tick (items and fluids from iron up,
+energy always), three ticks for items and four for fluids on an untiered pad.
 
 ## Rate
 
 **Rate = Amount / Delay.** Left alone, a pad moves exactly its tier's rate: an untiered pad four
-items every ten ticks, 0.4 a tick; a netherite pad 512 items every five ticks, 102.4 a tick. There is no third knob
+items every ten ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
 next sender on it is due. A network whose senders had nothing to move backs off to a longer look-in
 until something wakes it, so an idle network costs nothing.

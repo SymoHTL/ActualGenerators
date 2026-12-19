@@ -3,7 +3,7 @@ package dev.symo.actualgenerators.network;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * An index on the list replaces that entry; any other index adds one at the end.
  *
  * <p>The pad window sends it too, for a drag out of JEI onto its filter slot: the entry goes on the
- * end of the Filter in the open slot ({@link LinkPortMenu#addToOpenFilter}), and the index is unused.
+ * end of the Filter in the open slot ({@link LogicPadMenu#addToOpenFilter}), and the index is unused.
  */
 public record SetFilterPayload(int containerId, int index, FilterContents.Entry entry) implements CustomPacketPayload {
     public static final Type<SetFilterPayload> TYPE = new Type<>(
@@ -41,7 +41,7 @@ public record SetFilterPayload(int containerId, int index, FilterContents.Entry 
     public static void handle(SetFilterPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             FilterMenu filter = ModNetwork.openWindow(context.player(), payload.containerId(), FilterMenu.class);
-            LinkPortMenu pad = ModNetwork.openWindow(context.player(), payload.containerId(), LinkPortMenu.class);
+            LogicPadMenu pad = ModNetwork.openWindow(context.player(), payload.containerId(), LogicPadMenu.class);
             if (filter != null) {
                 filter.setEntry(payload.index(), payload.entry());
             } else if (pad != null) {

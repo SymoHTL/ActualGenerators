@@ -9,7 +9,7 @@
       "item": "actualgenerators:copper_heating_coil"
     },
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     }
   },
   "pattern": [

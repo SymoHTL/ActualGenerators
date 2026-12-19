@@ -14,12 +14,6 @@ public class CrystalChargerScreen extends MachineScreen<CrystalChargerMenu> {
     }
 
     @Override
-    protected boolean isGenerator() {
-        // In discharge mode it is one, and that is the mode where a yield figure would matter.
-        return menu.isDischarging();
-    }
-
-    @Override
     protected int modeColour() {
         return menu.isDischarging() ? DISCHARGING_COLOUR : CHARGING_COLOUR;
     }

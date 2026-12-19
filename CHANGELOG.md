@@ -13,9 +13,11 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Corrosion Cell**: weathers copper one stage at a time and harvests the reaction.
 - **Spawner Siphon**: holds a spawner's countdown and banks FE for every spawn it denies.
 - **Enchantment Combustor**: burns the enchantments off gear and hands the gear back.
-- **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers;
-  brings up Thermal Brine.
-- **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava.
+- **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
+  its rating growing with the square of the plate; brings up Thermal Brine.
+- **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava. Corium
+  burns whoever stands in it ten times as hard as lava and what is dropped into it as lava
+  does, lights nothing and leaves water alone.
 - **Tesla Array**: the endgame. A hexagonal deck under one huge coil, paid day and night, double
   in rain, twenty times in a storm, and it can seed a storm over itself.
 
@@ -24,18 +26,37 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
   **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
-  calibrates), **Surge Bank**, **Crystal Charger**, **Flux Crystal** and **Flux Coupler**.
-- One chassis for every machine: input and output per side, redstone modes, the config card
-  to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers.
+  calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
+  three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
+  ten times its size and rate) and the **Flux Coupler**.
+- One chassis for every machine: input and output per side, redstone modes, the Config Card
+  to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
+  and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
+  what it buys and what it costs.
+- Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
+  the crusher on the first, the Electric Blast Furnace and both plants on the third.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
-  hologram before the first block, and take hatches graded from plain to ultimate.
+  hologram before the first block, and take hatches graded from plain to ultimate. A build or
+  a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
+  why, and the next press of the tab finishes it.
 
 ### Logistics
 
-- **Logic Ports**: wireless pads on machine faces, up to six on a block, on named networks
+- **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays the network's way, and its range upgrades set the reach.
+  pays for the items and fluids a network moves (energy moves free), says in its window what
+  it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
+  Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
+  the spread is the sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
+  amethyst and an ender pearl, so a network is there from the first steel.
+- A placed pad shows what it does: the channels it works on share its ring in their colours,
+  red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
+  and the Linking Tool draws a triangle for every channel a pad sends or receives on.
+- A pad is a pad however it arrives: by hand, by Construction Sticks along a wall of machines,
+  or by a Building Gadget that copied one; machines moved by the Cut and Paste Gadget take
+  their pads along as they were. A pad aimed at another pad's edge goes beside it, and a pad
+  nobody placed is the first player's who links it.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
   per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.
@@ -44,6 +65,12 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
 
 - Lead, nickel, silver, wolframite, bauxite and Rock Salt in the overworld, each through a
   biome modifier a datapack can turn off. Chunks made before the mod was added get none.
+
+### Guide
+
+- A GuideME guide with a page for every block and item. The pad window has a Guide tab that
+  opens the Logic Pads page (only with GuideME installed), and the page "For Pack Makers" lists
+  the config files, the recipe types, the tags and what another mod's block has to offer.
 
 ### Known issues
 

@@ -67,7 +67,7 @@ public final class AutoIoTests {
 
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aHatchIsSetUpFaceByFaceInTheMachineSidePanelAndKeepsIt(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
         helper.startSequence()
                 .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
@@ -86,7 +86,7 @@ public final class AutoIoTests {
                     helper.assertTrue(!hatch.auto(), "and moves nothing itself");
 
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, ITEM_HATCH, false);
+                    LogicPadTests.rightClick(helper, player, ITEM_HATCH, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu,
                             "a click on the hatch opens the hatch's own window, but " + player.containerMenu.getClass().getSimpleName());
                     HatchMenu window = (HatchMenu) player.containerMenu;
@@ -133,7 +133,7 @@ public final class AutoIoTests {
                     helper.assertTrue(copy.auto(), "and whether it moves things itself");
                     player.closeContainer();
 
-                    LinkPortTests.rightClick(helper, player, controller, false);
+                    LogicPadTests.rightClick(helper, player, controller, false);
                     helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu controllerWindow
                             && !controllerWindow.hasSideConfig() && controllerWindow.slots.size() == 36,
                             "the controller's own window has no panel and no slots");
@@ -148,7 +148,7 @@ public final class AutoIoTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void theWrenchTogglesAHatchsAutoWithACrouchClick(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecute(() -> {
                     MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
@@ -255,7 +255,7 @@ public final class AutoIoTests {
     public static void aPoweredHatchStillMovesAndItsWindowHasNoRedstoneButton(GameTestHelper helper) {
         BlockPos barrel = EDGE_HATCH.west();
         BlockPos power = EDGE_HATCH.south();
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecute(() -> {
                     MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
@@ -275,7 +275,7 @@ public final class AutoIoTests {
                 .thenExecuteAfter(30, () -> {
                     helper.assertValueEqual(count(helper, barrel), 0,
                             "a powered hatch on IN pulls all the same: a hatch has no redstone mode");
-                    LinkPortTests.rightClick(helper, player, EDGE_HATCH, false);
+                    LogicPadTests.rightClick(helper, player, EDGE_HATCH, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu, "the hatch's window opened");
                     HatchMenu window = (HatchMenu) player.containerMenu;
                     helper.assertTrue(!window.hasRedstoneButton(), "and it draws no redstone button");
@@ -295,11 +295,11 @@ public final class AutoIoTests {
     public static void anOutputHatchOnlyGivesByHandAndAnInputHatchTakes(GameTestHelper helper) {
         BlockPos out = new BlockPos(1, 1, 1);
         BlockPos in = new BlockPos(3, 1, 1);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.setBlock(out, ModBlocks.ITEM_OUTPUT_HATCH.get());
         helper.setBlock(in, ModBlocks.ITEM_INPUT_HATCH.get());
         helper.runAfterDelay(2, () -> {
-            LinkPortTests.rightClick(helper, player, out, false);
+            LogicPadTests.rightClick(helper, player, out, false);
             helper.assertTrue(player.containerMenu instanceof HatchMenu, "the output hatch's window opened");
             HatchMenu window = (HatchMenu) player.containerMenu;
             int firstPlayerSlot = window.slots.size() - Inventory.INVENTORY_SIZE;
@@ -321,7 +321,7 @@ public final class AutoIoTests {
             window.getSlot(firstPlayerSlot).set(ItemStack.EMPTY);
             player.closeContainer();
 
-            LinkPortTests.rightClick(helper, player, in, false);
+            LogicPadTests.rightClick(helper, player, in, false);
             helper.assertTrue(player.containerMenu instanceof HatchMenu, "the input hatch's window opened");
             HatchMenu inWindow = (HatchMenu) player.containerMenu;
             int firstIn = inWindow.slots.size() - Inventory.INVENTORY_SIZE;
@@ -340,7 +340,7 @@ public final class AutoIoTests {
 
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aCrouchedHatchTakesACasingsPlaceAndHandsItBack(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos casing = CORNER.offset(2, 3, 1);
         helper.startSequence()
                 .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true))
@@ -349,14 +349,14 @@ public final class AutoIoTests {
                     helper.assertTrue(furnace.isFormed(), "the plain box formed");
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
                     // A plain click is a plain block placement against the casing, not a swap.
-                    LinkPortTests.rightClick(helper, player, casing, false);
-                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), casing);
+                    LogicPadTests.rightClick(helper, player, casing, false);
+                    helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), casing);
 
-                    LinkPortTests.rightClick(helper, player, casing, true);
+                    LogicPadTests.rightClick(helper, player, casing, true);
                     helper.assertBlockPresent(ModBlocks.ENERGY_OUTPUT_HATCH.get(), casing);
                     // The casing comes back into the first free slot, which is the emptied hand: a bucket's way.
                     helper.assertTrue(!player.getMainHandItem().is(ModItems.ENERGY_OUTPUT_HATCH.get()), "the hatch left the hand");
-                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), 1, "and the casing came back");
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 1, "and the casing came back");
                 })
                 .thenExecuteAfter(5, () -> {
                     AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
@@ -364,7 +364,7 @@ public final class AutoIoTests {
                     helper.assertTrue(hatch(helper, casing).controller() == furnace, "which is on it");
                     // A hatch of the same kind is not swapped for itself: the click reaches the block and opens the window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
-                    LinkPortTests.rightClick(helper, player, casing, false);
+                    LogicPadTests.rightClick(helper, player, casing, false);
                     helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the same hatch stays in the hand");
                     helper.assertTrue(player.containerMenu instanceof HatchMenu, "and the hatch's window opened");
                     player.closeContainer();
@@ -376,7 +376,7 @@ public final class AutoIoTests {
     public static void aBankChargesItsNeighbourWithNobodyTouchingItAndOffersOnlyEnergyFaces(GameTestHelper helper) {
         BlockPos bankPos = new BlockPos(2, 1, 2);
         BlockPos crusherPos = bankPos.north();
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.setBlock(bankPos, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
         helper.setBlock(crusherPos, ModBlocks.RESONANCE_CRUSHER.get());
         SurgeBankBlockEntity bank = helper.getBlockEntity(bankPos);
@@ -388,7 +388,7 @@ public final class AutoIoTests {
             ResonanceCrusherBlockEntity crusher = helper.getBlockEntity(crusherPos);
             helper.assertTrue(crusher.energyStorage().stored() > 0, "the crusher at the bank's front got charged");
 
-            LinkPortTests.rightClick(helper, player, bankPos, false);
+            LogicPadTests.rightClick(helper, player, bankPos, false);
             helper.assertTrue(player.containerMenu instanceof MachineMenu, "the bank's window opened");
             MachineMenu window = (MachineMenu) player.containerMenu;
             helper.assertTrue(!window.supportsKind(TransferKind.ITEM) && !window.supportsKind(TransferKind.FLUID),
@@ -397,7 +397,7 @@ public final class AutoIoTests {
             helper.assertValueEqual(window.sideKinds(), List.of(TransferKind.ENERGY), "one tab");
             helper.assertTrue(!window.clickMenuButton(player, MachineMenu.BUTTON_SIDES_START), "and an item face button is refused");
 
-            LinkPortTests.rightClick(helper, player, crusherPos, false);
+            LogicPadTests.rightClick(helper, player, crusherPos, false);
             MachineMenu crusherWindow = (MachineMenu) player.containerMenu;
             helper.assertTrue(crusherWindow.supportsKind(TransferKind.ITEM), "a crusher offers item faces");
             helper.assertTrue(!crusherWindow.supportsKind(TransferKind.FLUID), "but has no tank");

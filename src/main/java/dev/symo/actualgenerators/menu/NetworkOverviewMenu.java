@@ -32,12 +32,18 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     public static final int WIDTH = MachineLayout.WIDTH;
     public static final int HEIGHT = 234;
     /** Lines shown at once; the wheel scrolls the rest. */
-    public static final int ROWS = 15;
+    public static final int ROWS = 14;
     public static final int ROW_HEIGHT = 12;
-    private static final int ROW_Y = 30;
+    private static final int ROW_Y = 41;
 
     public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
+    /** Whose the network is and who may use it. */
     public static final MachineLayout.Box SUBTITLE = new MachineLayout.Box("subtitle", 8, 17, 160, 9);
+    /**
+     * Where reach is measured from, on a line of its own: on the owner's line its three numbers
+     * never fitted, and the window said "Centre" and stopped.
+     */
+    public static final MachineLayout.Box CENTRE = new MachineLayout.Box("centre", 8, 28, 160, 9);
     public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 168, ROW_Y, 4, ROWS * ROW_HEIGHT);
     public static final MachineLayout.Box BACK_BUTTON = new MachineLayout.Box("back button", 8, 214, 60, 14);
 
@@ -47,7 +53,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Everything the window draws, for the layout test. */
     public static List<MachineLayout.Box> chrome() {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(TITLE, SUBTITLE, SCROLLBAR, BACK_BUTTON));
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(TITLE, SUBTITLE, CENTRE, SCROLLBAR, BACK_BUTTON));
         for (int index = 0; index < ROWS; index++) {
             boxes.add(row(index));
         }

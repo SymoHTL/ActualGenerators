@@ -107,4 +107,10 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
                 Component.translatable("gui.actualgenerators.food", foodInRange()),
                 Component.translatable("gui.actualgenerators.meal", TextWidth.number(mealEnergy())));
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

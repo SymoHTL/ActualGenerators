@@ -1,6 +1,6 @@
 package dev.symo.actualgenerators.datagen;
 
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModOres;
@@ -44,9 +44,10 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.ENERGY_INJECTOR.get());
         dropSelf(ModBlocks.CRYSTAL_CHARGER.get());
         dropSelf(ModBlocks.RESONANCE_CRUSHER.get());
-        add(ModBlocks.LOGIC_PORT.get(), this::aPadForEveryFace);
+        add(ModBlocks.LOGIC_PAD.get(), this::aPadForEveryFace);
         dropSelf(ModBlocks.MACHINE_CASING.get());
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
+        dropSelf(ModBlocks.EXTREME_TEMPERATURE_CASING.get());
         dropSelf(ModBlocks.REDSTONE_HATCH.get());
         for (var hatch : ModBlocks.allHatches()) {
             add(hatch.get(), this::itselfWithItsFluid);
@@ -104,7 +105,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
     }
 
     /**
-     * A port block is as many pads as it has faces and gives every one back: one stack, a pad
+     * A pad block is as many pads as it has faces and gives every one back: one stack, a pad
      * counted in for each face that is set, the way vanilla counts glow lichen. It dropped
      * itself once, whatever it carried, and a block of two pads gave one.
      */
@@ -115,7 +116,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
                         .apply(Direction.values(), direction -> SetItemCountFunction.setCount(ConstantValue.exactly(1.0F), true)
                                 .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
                                         .setProperties(StatePropertiesPredicate.Builder.properties()
-                                                .hasProperty(LinkPortBlock.FACE_PROPERTIES.get(direction), true))))
+                                                .hasProperty(LogicPadBlock.FACE_PROPERTIES.get(direction), true))))
                         .apply(SetItemCountFunction.setCount(ConstantValue.exactly(-1.0F), true)))));
     }
 

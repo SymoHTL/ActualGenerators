@@ -11,12 +11,14 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -89,12 +91,12 @@ import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPa
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.onTheFloor;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.send;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.ITEMS;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 
 /**
  * The pads against the pack's own mods, on a server that has them loaded: {@code ./gradlew
@@ -124,7 +126,7 @@ public final class CompatTests {
             "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower",
             "ftbchunks", "fluxnetworks", "dankstorage", "projecte", "laserio", "justdirethings", "entangled",
             "apothic_spawners", "dimstorage", "draconicevolution", "sfm", "integrateddynamics", "integratedtunnels",
-            "oritech", "rftoolsstorage", "xnet");
+            "oritech", "rftoolsstorage", "xnet", "buildinggadgets2", "constructionstick");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -134,7 +136,7 @@ public final class CompatTests {
      * charge is back where it came from before anything can be counted.
      */
     private static final BlockPos APART = new BlockPos(3, 1, 1);
-    private static final BlockPos APART_PORT = APART.south();
+    private static final BlockPos APART_PAD = APART.south();
     /** Where a rig whose network needs more than one injector puts its second. */
     /** {@code SpawnerSiphonTests}' rig: the siphon and the spawner side by side on the platform. */
     private static final BlockPos SIPHON = new BlockPos(2, 1, 2);
@@ -163,6 +165,7 @@ public final class CompatTests {
         if (Boolean.getBoolean(SWITCH)) {
             event.register(CompatTests.class);
             event.register(FtbChunksClaimTests.class);
+            event.register(BuildersToolTests.class);
         }
     }
 
@@ -524,12 +527,12 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, SOURCE, "functionalstorage:armory_cabinet", Direction.SOUTH))
                 .thenIdle(2)
                 .thenExecute(() -> {
-                    IItemHandler cabinet = face(helper, SOURCE_PORT).targetItems();
+                    IItemHandler cabinet = face(helper, SOURCE_PAD).targetItems();
                     helper.assertTrue(cabinet != null, "the pad sees the cabinet");
                     int last = cabinet.getSlots() - 1;
                     // No network: the mover is called by hand, and a pad left sending would walk the cabinet for the rest of the run.
-                    PortChannel sender = LinkPortTests.items(helper, SOURCE_PORT);
-                    List<PortFace> receivers = List.of(face(helper, NEAR_PORT));
+                    PadChannel sender = LogicPadTests.items(helper, SOURCE_PAD);
+                    List<PadFace> receivers = List.of(face(helper, NEAR_PAD));
                     long best = Long.MAX_VALUE;
                     for (int round = 0; round < 30; round++) {
                         helper.assertTrue(cabinet.insertItem(last, new ItemStack(Items.IRON_SWORD), false).isEmpty(),
@@ -591,7 +594,7 @@ public final class CompatTests {
                     ItemStack filter = ModItems.FILTER.toStack();
                     FilterItem.setContents(filter, FilterContents.EMPTY.add(
                             FilterContents.Entry.ofFluid(new FluidStack(Fluids.LAVA, 1_000))));
-                    face(helper, SOURCE_PORT).filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.FLUID), filter);
+                    face(helper, SOURCE_PAD).filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.FLUID), filter);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
@@ -680,47 +683,119 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
     public static void aMekanismSmelterIsFedAndEmptiedThroughPadsOnItsFaces(GameTestHelper helper) {
+        aSmelterIsFedAndEmptiedThroughPadsOnItsFaces(helper, "mekanism:energized_smelter", false);
+    }
+
+    /**
+     * The same on Industrial Foregoing's Resourceful Furnace, a Titanium machine. Every face of
+     * it opens on its input slots as well as its output slots, and an input slot hands back what
+     * it holds, so each sending pad wears a filter that lets only the ingot out: what a player
+     * does there with any mover that pulls. It is kept in power from below while it works.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 1200)
+    public static void anIndustrialForegoingFurnaceIsFedAndEmptiedThroughPadsThatFilterWhatTheySend(GameTestHelper helper) {
+        aSmelterIsFedAndEmptiedThroughPadsOnItsFaces(helper, "industrialforegoing:resourceful_furnace", true);
+    }
+
+    /**
+     * Why the filter: the same furnace, its sending pads with none. The ore it took is handed
+     * back out and carried past it. This holds what {@code knowledge/pack-compat-run.md} says of
+     * the other mod; red here means Industrial Foregoing changed and that entry is out of date.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anIndustrialForegoingFurnaceGivesItsOreBackToASendingPadWithNoFilter(GameTestHelper helper) {
+        String id = "industrialforegoing:resourceful_furnace";
         BlockPos machine = new BlockPos(2, 1, 2);
         BlockPos ore = new BlockPos(0, 1, 0);
         BlockPos ingots = new BlockPos(4, 1, 0);
-        int out = ITEMS + 1;
         helper.startSequence()
-                .thenExecute(() -> place(helper, machine, "mekanism:energized_smelter", Direction.SOUTH))
+                .thenExecute(() -> place(helper, machine, id, Direction.SOUTH))
                 .thenIdle(2)
-                .thenExecute(() -> {
-                    LinkPortTests.barrel(helper, ore).setItem(0, new ItemStack(Items.RAW_IRON, 8));
-                    LinkPortTests.barrel(helper, ingots);
-                    // Through a face: what Mekanism hands out for no side at all can be read and not written.
+                .thenExecute(() -> aSmelterAmongPads(helper, id, machine, ore, ingots, false))
+                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, ingots, Items.RAW_IRON) >= 1,
+                        "ore the furnace took is handed back out and carried past it"))
+                .thenExecute(() -> LOGGER.info("[compat] {}, its sending pads with no filter: {} ore carried past the machine",
+                        id, LogicPadTests.count(helper, ingots, Items.RAW_IRON)))
+                .thenSucceed();
+    }
+
+    /**
+     * A barrel of eight raw iron, the machine with power in it and a pad on five of its faces,
+     * a barrel for what comes out: every machine pad takes what the first channel brings and
+     * sends on the second, with a filter for the ingot alone where {@code onlyTheIngotLeaves}.
+     */
+    private static void aSmelterAmongPads(GameTestHelper helper, String id, BlockPos machine, BlockPos ore, BlockPos ingots,
+            boolean onlyTheIngotLeaves) {
+        int out = ITEMS + 1;
+        LogicPadTests.barrel(helper, ore).setItem(0, new ItemStack(Items.RAW_IRON, 8));
+        LogicPadTests.barrel(helper, ingots);
+        // Through a face: what Mekanism hands out for no side at all can be read and not written.
+        IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                helper.absolutePos(machine), Direction.DOWN);
+        helper.assertTrue(power != null && power.canReceive(), "the rig: the " + id + " takes power from below");
+        for (int call = 0; call < 200 && power.getEnergyStored() < power.getMaxEnergyStored(); call++) {
+            if (power.receiveEnergy(100_000, false) <= 0) {
+                break;
+            }
+        }
+        helper.assertTrue(power.getEnergyStored() >= 4_000, "the rig: the " + id + " has power for an ingot, but holds "
+                + power.getEnergyStored());
+        LogicPadTests.linkAll(helper, ore.south(), ingots.south());
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
+        UUID network = face(helper, ore.south()).networkId();
+        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
+        manager.setChannelKind(network, out, TransferKind.ITEM, true);
+        face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRole(false, true);
+        face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        face(helper, ingots.south()).link(out, TransferKind.ITEM).setRole(true, false);
+        for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
+            PadFace pad = padOn(helper, machine, side);
+            manager.join(pad, network);
+            pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+            pad.link(out, TransferKind.ITEM).setRole(false, true);
+            pad.link(out, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+            if (onlyTheIngotLeaves) {
+                ItemStack filter = ModItems.FILTER.toStack();
+                FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))));
+                pad.filterHandler().setStackInSlot(PadFace.filterSlot(out, TransferKind.ITEM), filter);
+            }
+        }
+    }
+
+    /** Every slot of a machine: what it hands out for no side, or what is behind its front where a mod hands out nothing for none. */
+    private static IItemHandler lookedInto(GameTestHelper helper, BlockPos machine) {
+        IItemHandler inside = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), null);
+        if (inside == null) {
+            inside = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), Direction.SOUTH);
+        }
+        if (inside == null) {
+            throw new GameTestAssertException("the rig: nothing at " + machine + " can be looked into");
+        }
+        return inside;
+    }
+
+    private static void aSmelterIsFedAndEmptiedThroughPadsOnItsFaces(GameTestHelper helper, String id, boolean onlyTheIngotLeaves) {
+        BlockPos machine = new BlockPos(2, 1, 2);
+        BlockPos ore = new BlockPos(0, 1, 0);
+        BlockPos ingots = new BlockPos(4, 1, 0);
+        helper.startSequence()
+                .thenExecute(() -> place(helper, machine, id, Direction.SOUTH))
+                .thenIdle(2)
+                .thenExecute(() -> aSmelterAmongPads(helper, id, machine, ore, ingots, onlyTheIngotLeaves))
+                .thenWaitUntil(() -> {
+                    // The rig is the power line: a buffer of one operation would stop the machine after its first.
                     IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
                             helper.absolutePos(machine), Direction.DOWN);
-                    helper.assertTrue(power != null && power.canReceive(), "the rig: the smelter takes power from below");
-                    for (int call = 0; call < 200 && power.getEnergyStored() < power.getMaxEnergyStored(); call++) {
-                        if (power.receiveEnergy(100_000, false) <= 0) {
-                            break;
-                        }
+                    if (power != null) {
+                        power.receiveEnergy(100_000, false);
                     }
-                    helper.assertTrue(power.getEnergyStored() >= 4_000, "the rig: the smelter has power for an ingot, but holds "
-                            + power.getEnergyStored());
-                    LinkPortTests.linkAll(helper, ore.south(), ingots.south());
-                    LinkNetworkManager manager = LinkPortTests.manager(helper);
-                    UUID network = face(helper, ore.south()).networkId();
-                    manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
-                    manager.setChannelKind(network, out, TransferKind.ITEM, true);
-                    face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRole(false, true);
-                    face(helper, ingots.south()).link(out, TransferKind.ITEM).setRole(true, false);
-                    for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
-                        PortFace pad = padOn(helper, machine, side);
-                        manager.join(pad, network);
-                        pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
-                        pad.link(out, TransferKind.ITEM).setRole(false, true);
+                    if (LogicPadTests.count(helper, ingots, Items.IRON_INGOT) < 1) {
+                        throw new GameTestAssertException("no ingot has arrived in the barrel at the other end of the " + id
+                                + ": " + whereTheOreIs(helper, machine, ore, ingots));
                     }
                 })
-                .thenWaitUntil(() -> helper.assertTrue(LinkPortTests.count(helper, ingots, Items.IRON_INGOT) >= 1,
-                        "an ingot arrives in the barrel at the other end"))
                 .thenExecute(() -> {
-                    IItemHandler inside = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
-                            helper.absolutePos(machine), null);
-                    helper.assertTrue(inside != null, "the rig: the smelter can be looked into");
+                    IItemHandler inside = lookedInto(helper, machine);
                     int oreInside = 0;
                     int ingotsInside = 0;
                     for (int slot = 0; slot < inside.getSlots(); slot++) {
@@ -728,18 +803,50 @@ public final class CompatTests {
                         oreInside += stack.is(Items.RAW_IRON) ? stack.getCount() : 0;
                         ingotsInside += stack.is(Items.IRON_INGOT) ? stack.getCount() : 0;
                     }
-                    int oreLeft = LinkPortTests.count(helper, ore, Items.RAW_IRON);
-                    int made = LinkPortTests.count(helper, ingots, Items.IRON_INGOT);
-                    LOGGER.info("[compat] the smelter: {} ore still in the barrel, {} in the machine, {} ingots in the machine, {} delivered",
-                            oreLeft, oreInside, ingotsInside, made);
+                    int oreLeft = LogicPadTests.count(helper, ore, Items.RAW_IRON);
+                    int made = LogicPadTests.count(helper, ingots, Items.IRON_INGOT);
+                    LOGGER.info("[compat] {} through pads: {} ore still in the barrel, {} in the machine, {} ingots in the machine, {} delivered",
+                            id, oreLeft, oreInside, ingotsInside, made);
                     helper.assertValueEqual(oreLeft + oreInside + ingotsInside + made, 8,
                             "every piece of ore is in the barrel, in the machine or an ingot");
-                    helper.assertValueEqual(LinkPortTests.count(helper, ingots, Items.RAW_IRON), 0, "no ore is carried past the machine");
-                    helper.assertValueEqual(LinkPortTests.count(helper, ore, Items.IRON_INGOT), 0, "and no ingot back to the ore");
+                    helper.assertValueEqual(LogicPadTests.count(helper, ingots, Items.RAW_IRON), 0, "no ore is carried past the machine");
+                    helper.assertValueEqual(LogicPadTests.count(helper, ore, Items.IRON_INGOT), 0, "and no ingot back to the ore");
                     helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, Items.IRON_INGOT), 0,
                             "none of it on the floor");
                 })
                 .thenSucceed();
+    }
+
+    /** What a smelter rig that delivers nothing says: the barrel, every slot of the machine, its power, what each padded face takes and gives. */
+    private static String whereTheOreIs(GameTestHelper helper, BlockPos machine, BlockPos ore, BlockPos ingots) {
+        StringBuilder said = new StringBuilder(LogicPadTests.count(helper, ore, Items.RAW_IRON) + " ore in the barrel, "
+                + LogicPadTests.count(helper, ingots, Items.RAW_IRON) + " carried past the machine");
+        IItemHandler inside = lookedInto(helper, machine);
+        for (int slot = 0; slot < inside.getSlots(); slot++) {
+            ItemStack stack = inside.getStackInSlot(slot);
+            if (!stack.isEmpty()) {
+                said.append(", slot ").append(slot).append(' ').append(stack.getCount()).append(' ')
+                        .append(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+            }
+        }
+        IEnergyStorage power = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(machine), Direction.DOWN);
+        said.append(", ").append(power == null ? -1 : power.getEnergyStored()).append(" FE");
+        for (Direction side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)) {
+            IItemHandler face = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), side);
+            said.append(", ").append(side.getName()).append(':');
+            if (face == null) {
+                said.append(" nothing");
+                continue;
+            }
+            int takes = 0;
+            int gives = 0;
+            for (int slot = 0; slot < face.getSlots(); slot++) {
+                takes += face.insertItem(slot, new ItemStack(Items.RAW_IRON), true).isEmpty() ? 1 : 0;
+                gives += face.extractItem(slot, 1, true).isEmpty() ? 0 : 1;
+            }
+            said.append(' ').append(face.getSlots()).append(" slots, ").append(takes).append(" take ore, ").append(gives).append(" give");
+        }
+        return said.toString();
     }
 
     // ------------------------------------------------------------------ other mods' pipes on our faces
@@ -789,16 +896,128 @@ public final class CompatTests {
                     }
                     ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
                 })
-                .thenWaitUntil(() -> helper.assertTrue(LinkPortTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
+                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
                         "iron dust arrives in the barrel under the crusher"))
                 .thenExecute(() -> {
-                    int oreLeft = LinkPortTests.count(helper, in, Items.RAW_IRON);
-                    int dust = LinkPortTests.count(helper, out, ModItems.IRON_DUST.get());
+                    int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
+                    int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
                     LOGGER.info("[compat] pipez on the crusher: {} ore left above, {} dust below", oreLeft, dust);
                     helper.assertTrue(oreLeft < 64, "the top pipe took ore out of its barrel");
-                    helper.assertValueEqual(LinkPortTests.count(helper, out, Items.RAW_IRON), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
                             "no ore is pulled out of the crusher's bottom");
-                    helper.assertValueEqual(LinkPortTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
+                            "and no dust goes up");
+                    helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
+                            "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The Pipez rig again through an XNet network, set up by the commands its controller's window
+     * sends: a barrel, a connector, a Resonance Crusher, a connector and a barrel of raw iron,
+     * stacked; two connectors and a cable up the side, the controller beside them, and a creative
+     * Powah cell on the controller and beside the top connector. Three channels, each made, given
+     * its two connectors and switched on: ore out of the top barrel into the crusher's top, the
+     * cell's power into the crusher's side, dust out of the crusher's bottom into the barrel
+     * below. The crusher keeps its faces as it ships and nothing of ours moves on its own. The
+     * dust arrives in the bottom barrel, no ore is carried past the machine and nothing lands on
+     * the floor. A pad stands on the side's top connector, and the row says whether the
+     * controller lists it among the blocks it can serve (2026-12-18: it does). Nothing is
+     * moved through that pad here.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
+    public static void aCrusherIsFedPoweredAndEmptiedByAnXNetControllersChannels(GameTestHelper helper) {
+        BlockPos out = new BlockPos(2, 1, 2);
+        BlockPos below = out.above();
+        BlockPos crusher = below.above();
+        BlockPos above = crusher.above();
+        BlockPos in = above.above();
+        BlockPos power = crusher.east();
+        BlockPos feed = above.east();
+        BlockPos link = below.east();
+        BlockPos controller = power.east();
+        BlockPos cell = controller.above();
+        BlockPos pad = feed.above();
+        boolean[] padOffered = new boolean[1];
+        int[] offered = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    aProfileCacheAsOnARealServer(helper.getLevel().getServer());
+                    ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+                    // One block for every colour; the colour is the item's.
+                    Block connector = block("xnet:connector");
+                    Block cable = block("xnet:netcable");
+                    Block brain = block("xnet:controller");
+                    Item blueConnector = item("xnet:connector_blue");
+                    Item blueCable = item("xnet:netcable_blue");
+                    Block creative = block("powah:energy_cell_creative");
+                    helper.setBlock(out, Blocks.BARREL);
+                    click(helper, player, new ItemStack(blueConnector), out, Direction.UP, true);
+                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
+                    click(helper, player, new ItemStack(blueConnector), crusher, Direction.UP, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
+                    click(helper, player, new ItemStack(blueConnector), crusher, Direction.EAST, true);
+                    click(helper, player, new ItemStack(blueConnector), above, Direction.EAST, true);
+                    click(helper, player, new ItemStack(blueCable), below, Direction.EAST, true);
+                    click(helper, player, new ItemStack(brain), power, Direction.EAST, true);
+                    click(helper, player, new ItemStack(creative), controller, Direction.UP, true);
+                    assertStands(helper, below, connector);
+                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    assertStands(helper, above, connector);
+                    assertStands(helper, in, Blocks.BARREL);
+                    assertStands(helper, power, connector);
+                    assertStands(helper, feed, connector);
+                    assertStands(helper, link, cable);
+                    assertStands(helper, controller, brain);
+                    assertStands(helper, cell, creative);
+                    LogicPadTests.pad(helper, pad, Direction.DOWN);
+                    if (!(helper.getBlockEntity(in) instanceof Container ore)) {
+                        throw new GameTestAssertException("the rig: no barrel at " + in);
+                    }
+                    ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+
+                    Object index = ae2Field(XNET_CONTROLLER, "PARAM_INDEX");
+                    Object type = ae2Field(XNET_CONTROLLER, "PARAM_TYPE");
+                    Object channel = ae2Field(XNET_CONTROLLER, "PARAM_CHANNEL");
+                    int extract = 1;
+                    int insert = 0;
+                    int aStack = 1;
+                    xnet(helper, player, controller, "controller.createChannel", index, 0, type, "xnet.item");
+                    xnetConnector(helper, player, controller, 0, in, Direction.DOWN, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
+                    xnetConnector(helper, player, controller, 0, crusher, Direction.UP, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
+                    xnet(helper, player, controller, "controller.updateChannel", channel, 0, "enabled", true, "name", "ore");
+                    xnet(helper, player, controller, "controller.createChannel", index, 1, type, "xnet.energy");
+                    xnetConnector(helper, player, controller, 1, cell, Direction.WEST, "mode", extract);
+                    xnetConnector(helper, player, controller, 1, crusher, Direction.EAST, "mode", insert);
+                    xnet(helper, player, controller, "controller.updateChannel", channel, 1, "enabled", true, "name", "power");
+                    xnet(helper, player, controller, "controller.createChannel", index, 2, type, "xnet.item");
+                    xnetConnector(helper, player, controller, 2, crusher, Direction.DOWN, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
+                    xnetConnector(helper, player, controller, 2, out, Direction.UP, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
+                    xnet(helper, player, controller, "controller.updateChannel", channel, 2, "enabled", true, "name", "dust");
+
+                    List<?> listed = (List<?>) call(XNET_CONTROLLER, helper.getBlockEntity(controller), "getConnectedBlockPositions");
+                    helper.assertTrue(listed != null && listed.contains(make(XNET_SIDED_POS, helper.absolutePos(crusher), Direction.UP)),
+                            "the rig: the XNet controller offers the crusher's top, as its window would: " + listed);
+                    offered[0] = listed.size();
+                    padOffered[0] = listed.contains(make(XNET_SIDED_POS, helper.absolutePos(pad), Direction.DOWN));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(energyHeld(helper, controller) > 0, "the rig: the creative cell charges the XNet controller");
+                    helper.assertTrue(energyHeld(helper, crusher) > 0, "the XNet energy channel charges the crusher through its side");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
+                        "iron dust arrives in the barrel under the crusher"))
+                .thenExecute(() -> {
+                    int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
+                    int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
+                    LOGGER.info("[compat] xnet on the crusher: {} ore left above, {} dust below, {} FE in the crusher;"
+                                    + " the controller offers {} faces, the pad on a connector among them: {}",
+                            oreLeft, dust, energyHeld(helper, crusher), offered[0], padOffered[0]);
+                    helper.assertTrue(oreLeft < 64, "the ore channel took ore out of its barrel");
+                    helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
+                            "no ore is pulled out of the crusher's bottom");
+                    helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
                             "and no dust goes up");
                     helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
                             "none of it on the floor");
@@ -888,16 +1107,16 @@ public final class CompatTests {
                     }
                     ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
                 })
-                .thenWaitUntil(() -> helper.assertTrue(LinkPortTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
+                .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
                         "iron dust arrives in the barrel under the crusher"))
                 .thenExecute(() -> {
-                    int oreLeft = LinkPortTests.count(helper, in, Items.RAW_IRON);
-                    int dust = LinkPortTests.count(helper, out, ModItems.IRON_DUST.get());
+                    int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
+                    int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
                     LOGGER.info("[compat] mekanism on the crusher: {} ore left above, {} dust below", oreLeft, dust);
                     helper.assertTrue(oreLeft < 64, "the top transporter took ore out of its barrel");
-                    helper.assertValueEqual(LinkPortTests.count(helper, out, Items.RAW_IRON), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
                             "no ore is pulled out of the crusher's bottom");
-                    helper.assertValueEqual(LinkPortTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
                             "and no dust goes up");
                     helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
                             "none of it on the floor");
@@ -1291,20 +1510,20 @@ public final class CompatTests {
                 })
                 .thenWaitUntil(() -> {
                     // first, so a wait that runs out on ore carried past the crusher says so
-                    helper.assertValueEqual(LinkPortTests.count(helper, dust, Items.RAW_IRON), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, dust, Items.RAW_IRON), 0,
                             "no ore is carried out of the crusher's inputs into the dust barrel");
-                    helper.assertTrue(LinkPortTests.count(helper, dust, ModItems.IRON_DUST.get()) >= 2,
+                    helper.assertTrue(LogicPadTests.count(helper, dust, ModItems.IRON_DUST.get()) >= 2,
                             "iron dust arrives in the barrel the manager empties the crusher into");
                     helper.assertValueEqual(fluidInside(helper, taking, Fluids.WATER), (long) water,
                             "all the water arrives in the hatch that takes");
                 })
                 .thenExecute(() -> {
-                    int oreLeft = LinkPortTests.count(helper, ore, Items.RAW_IRON);
-                    int made = LinkPortTests.count(helper, dust, ModItems.IRON_DUST.get());
+                    int oreLeft = LogicPadTests.count(helper, ore, Items.RAW_IRON);
+                    int made = LogicPadTests.count(helper, dust, ModItems.IRON_DUST.get());
                     LOGGER.info("[compat] super factory manager on the crusher: {} ore left in its barrel, {} dust out, "
                             + "{} FE in the crusher", oreLeft, made, energyHeld(helper, crusher));
                     helper.assertTrue(oreLeft < 64, "the manager took ore out of its barrel");
-                    helper.assertValueEqual(LinkPortTests.count(helper, ore, ModItems.IRON_DUST.get()), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, ore, ModItems.IRON_DUST.get()), 0,
                             "and no dust goes back to the ore");
                     helper.assertValueEqual(fluidInside(helper, giving, Fluids.WATER), 0L,
                             "the hatch that gives is empty");
@@ -1432,7 +1651,7 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 300)
     public static void anAe2InterfaceWithNoNetworkKeepsWhatItIsSent(GameTestHelper helper) {
-        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
@@ -1440,14 +1659,14 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, "ae2:interface", Direction.SOUTH))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
                     long there = held(helper, NEAR, Items.COBBLESTONE);
-                    long here = LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE);
+                    long here = LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE);
                     LOGGER.info("[compat] an ae2:interface with no network: {} of 192 in its slots, {} still in the barrel", there, here);
                     helper.assertValueEqual(there + here, 192L, "every item is in the interface or still in the barrel");
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
@@ -1462,7 +1681,7 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
     public static void anAe2InterfaceTakesASendIntoItsNetwork(GameTestHelper helper) {
-        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
@@ -1480,13 +1699,13 @@ public final class CompatTests {
                 })
                 .thenIdle(80)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "the barrel is emptied");
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "the barrel is emptied");
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "nothing is left lying in the interface");
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
                     String saved = saved(helper, BESIDE_NEAR);
@@ -1507,7 +1726,7 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 2400)
     public static void anAe2InterfaceSetToStockHandsTheNetworksGoodsToAPad(GameTestHelper helper) {
-        LinkPortTests.barrel(helper, SOURCE);
+        LogicPadTests.barrel(helper, SOURCE);
         helper.startSequence()
                 .thenExecute(() -> {
                     store(helper, NEAR, "ae2:interface", Direction.SOUTH);
@@ -1532,12 +1751,12 @@ public final class CompatTests {
                         "the rig: the interface hands the cobblestone on into its network"))
                 .thenExecute(() -> {
                     stockAnAe2Interface(helper, NEAR, new ItemStack(Items.COBBLESTONE, 64));
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                     turnRound(helper, TransferKind.ITEM);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                .thenWaitUntil(() -> helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
                         "every item comes out of the network through the interface into the barrel"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "and none is left in the interface");
@@ -1553,7 +1772,7 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
     public static void aRefinedStorageInterfaceTakesASendIntoItsNetwork(GameTestHelper helper) {
-        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
@@ -1565,13 +1784,13 @@ public final class CompatTests {
                 .thenExecute(() -> place(helper, BESIDE_NEAR, "refinedstorage:1k_storage_block", Direction.SOUTH))
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "the barrel is emptied");
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "the barrel is emptied");
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "nothing is left lying in the interface");
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
                 })
@@ -1585,7 +1804,7 @@ public final class CompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 2400)
     public static void aRefinedStorageInterfaceSetToExportHandsTheNetworksGoodsToAPad(GameTestHelper helper) {
-        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
@@ -1597,12 +1816,12 @@ public final class CompatTests {
                 .thenExecute(() -> place(helper, BESIDE_NEAR, "refinedstorage:1k_storage_block", Direction.SOUTH))
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 0,
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 0,
                             "the rig: the barrel's cobblestone goes into the network");
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L,
                             "the rig: the interface hands the cobblestone on into its network");
@@ -1611,7 +1830,7 @@ public final class CompatTests {
                     exportFromARefinedStorageInterface(helper, NEAR, new ItemStack(Items.COBBLESTONE, 64));
                     turnRound(helper, TransferKind.ITEM);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                .thenWaitUntil(() -> helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
                         "every item comes out of the network through the interface into the barrel"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "and none is left in the interface");
@@ -1623,7 +1842,7 @@ public final class CompatTests {
     /** And without a network: what the interface does not take stays in the barrel. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 300)
     public static void aRefinedStorageInterfaceWithNoNetworkLosesNothing(GameTestHelper helper) {
-        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
@@ -1631,14 +1850,14 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, "refinedstorage:interface", Direction.SOUTH))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
                     long there = held(helper, NEAR, Items.COBBLESTONE);
-                    long here = LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE);
+                    long here = LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE);
                     LOGGER.info("[compat] a refinedstorage:interface with no network: {} of 192 in its slots, {} still in the barrel", there, here);
                     helper.assertValueEqual(there + here, 192L, "every item is in the interface or still in the barrel");
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
@@ -1671,15 +1890,15 @@ public final class CompatTests {
                                     new ItemStack(Items.IRON_INGOT, 3)),
                             "the provider pushes its pattern into the pad: " + stateOf(provider[0]));
                     pushedAt[0] = helper.getTick();
-                    atOnce[0] = LinkPortTests.count(helper, APART, Items.COBBLESTONE);
-                    atOnce[1] = LinkPortTests.count(helper, APART, Items.IRON_INGOT);
+                    atOnce[0] = LogicPadTests.count(helper, APART, Items.COBBLESTONE);
+                    atOnce[1] = LogicPadTests.count(helper, APART, Items.IRON_INGOT);
                     helper.assertValueEqual(atOnce[0], 100, "every cobblestone arrives with the push");
                     helper.assertValueEqual(atOnce[1], 3, "and every iron ingot");
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
+                    helper.assertValueEqual(LogicPadTests.count(helper, APART, Items.COBBLESTONE), 100,
                             "all the cobblestone arrives at the other end");
-                    helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.IRON_INGOT), 3, "and all the iron");
+                    helper.assertValueEqual(LogicPadTests.count(helper, APART, Items.IRON_INGOT), 3, "and all the iron");
                 })
                 .thenExecute(() -> {
                     LOGGER.info("[compat] an ae2:pattern_provider pushing 100 cobblestone + 3 iron ingot through a pad's door: "
@@ -1717,7 +1936,7 @@ public final class CompatTests {
                 .thenExecute(() -> {
                     provider[0] = providerAt(helper, SOURCE);
                     boolean pushed = pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100));
-                    int there = LinkPortTests.count(helper, APART, Items.COBBLESTONE);
+                    int there = LogicPadTests.count(helper, APART, Items.COBBLESTONE);
                     int kept = stillInTheProvider(provider[0], Items.COBBLESTONE);
                     LOGGER.info("[compat] an ae2:pattern_provider pushing 100 cobblestone at a receiver with one slot free: "
                             + "taken {}, {} arrived, {} kept in the provider, busy {}", pushed, there, kept, busy(provider[0]));
@@ -1734,7 +1953,7 @@ public final class CompatTests {
                 .thenExecute(() -> {
                     helper.assertTrue(pushAPattern(helper, provider[0], new ItemStack(Items.COBBLESTONE, 100)),
                             "with a second slot free the pad takes the pattern: " + stateOf(provider[0]));
-                    helper.assertValueEqual(LinkPortTests.count(helper, APART, Items.COBBLESTONE), 100,
+                    helper.assertValueEqual(LogicPadTests.count(helper, APART, Items.COBBLESTONE), 100,
                             "all of it arrives with the push");
                     helper.assertTrue(!busy(provider[0]), "the provider is free again: " + stateOf(provider[0]));
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "and still none on the floor");
@@ -1773,20 +1992,21 @@ public final class CompatTests {
                     Block creative = block("powah:energy_cell_creative");
                     click(helper, aPlayerWhoCanBeToldThings(helper), new ItemStack(creative), crusher, Direction.EAST, true);
                     assertStands(helper, crusher.east(), creative);
-                    LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
-                    LinkPortTests.pad(helper, crusher.above(), Direction.DOWN);
-                    LinkPortTests.pad(helper, crusher.below(), Direction.UP);
-                    PortFace atTheProvider = face(helper, SOURCE_PORT);
-                    PortFace onTop = LinkPortTests.face(helper, crusher.above(), Direction.DOWN);
-                    PortFace underneath = LinkPortTests.face(helper, crusher.below(), Direction.UP);
-                    LinkPortTests.linkAll(helper, atTheProvider, onTop, underneath);
-                    LinkPortTests.carry(helper, ITEMS, TransferKind.ITEM);
-                    LinkPortTests.carry(helper, BACK, TransferKind.ITEM);
-                    PortChannel door = atTheProvider.link(ITEMS, TransferKind.ITEM);
+                    LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+                    LogicPadTests.pad(helper, crusher.above(), Direction.DOWN);
+                    LogicPadTests.pad(helper, crusher.below(), Direction.UP);
+                    PadFace atTheProvider = face(helper, SOURCE_PAD);
+                    PadFace onTop = LogicPadTests.face(helper, crusher.above(), Direction.DOWN);
+                    PadFace underneath = LogicPadTests.face(helper, crusher.below(), Direction.UP);
+                    LogicPadTests.linkAll(helper, atTheProvider, onTop, underneath);
+                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
+                    LogicPadTests.carry(helper, BACK, TransferKind.ITEM);
+                    PadChannel door = atTheProvider.link(ITEMS, TransferKind.ITEM);
                     door.setRole(false, false);
                     door.setPush(true);
                     onTop.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     underneath.link(BACK, TransferKind.ITEM).setRole(false, true);
+                    underneath.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     atTheProvider.link(BACK, TransferKind.ITEM).setRole(true, false);
                     putAPattern(helper, providerAt(helper, SOURCE), List.of(new ItemStack(ore)), List.of(new ItemStack(dust, 2)));
                 })
@@ -1883,13 +2103,13 @@ public final class CompatTests {
                 .thenIdle(2)
                 .thenExecute(() -> {
                     powerTheInfusers(helper);
-                    LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
-                    LinkPortTests.pad(helper, ABOVE_THE_PROVIDER, Direction.DOWN);
-                    PortFace ioDoor = face(helper, SOURCE_PORT);
-                    PortFace infusingDoor = LinkPortTests.face(helper, ABOVE_THE_PROVIDER, Direction.DOWN);
-                    List<PortFace> ioPads = new ArrayList<>();
-                    List<PortFace> infusingPads = new ArrayList<>();
-                    List<PortFace> outPads = new ArrayList<>();
+                    LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+                    LogicPadTests.pad(helper, ABOVE_THE_PROVIDER, Direction.DOWN);
+                    PadFace ioDoor = face(helper, SOURCE_PAD);
+                    PadFace infusingDoor = LogicPadTests.face(helper, ABOVE_THE_PROVIDER, Direction.DOWN);
+                    List<PadFace> ioPads = new ArrayList<>();
+                    List<PadFace> infusingPads = new ArrayList<>();
+                    List<PadFace> outPads = new ArrayList<>();
                     for (BlockPos infuser : INFUSERS) {
                         Direction copperFace = faceThatTakes(helper, infuser, List.of(Items.COPPER_INGOT), Items.REDSTONE);
                         // The energy slot's face takes redstone too (Mekanism burns it for power) and holds it
@@ -1897,35 +2117,37 @@ public final class CompatTests {
                         // the bottom.
                         Direction redstoneFace = faceThatTakes(helper, infuser, List.of(Items.REDSTONE, Items.COAL), Items.COPPER_INGOT);
                         for (Direction side : PADDED) {
-                            PortFace pad = padOn(helper, infuser, side);
+                            PadFace pad = padOn(helper, infuser, side);
                             (side == copperFace ? ioPads : side == redstoneFace ? infusingPads : outPads).add(pad);
                         }
                     }
-                    List<PortFace> io = new ArrayList<>(List.of(ioDoor));
+                    List<PadFace> io = new ArrayList<>(List.of(ioDoor));
                     io.addAll(ioPads);
                     io.addAll(outPads);
-                    LinkPortTests.linkAll(helper, io.toArray(PortFace[]::new));
-                    LinkPortTests.carry(helper, ITEMS, TransferKind.ITEM);
-                    LinkPortTests.carry(helper, BACK, TransferKind.ITEM);
-                    LinkNetworkManager manager = LinkPortTests.manager(helper);
+                    LogicPadTests.linkAll(helper, io.toArray(PadFace[]::new));
+                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
+                    LogicPadTests.carry(helper, BACK, TransferKind.ITEM);
+                    LinkNetworkManager manager = LogicPadTests.manager(helper);
                     UUID infusing = manager.join(infusingDoor, null);
-                    for (PortFace pad : infusingPads) {
+                    for (PadFace pad : infusingPads) {
                         manager.join(pad, infusing);
                         pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     }
                     manager.setChannelKind(infusing, ITEMS, TransferKind.ITEM, true);
-                    manager.joinInjector(LinkPortTests.injectorAt(helper, SECOND_INJECTOR), infusing);
-                    for (PortFace door : List.of(ioDoor, infusingDoor)) {
+                    manager.joinInjector(LogicPadTests.injectorAt(helper, SECOND_INJECTOR), infusing);
+                    for (PadFace door : List.of(ioDoor, infusingDoor)) {
                         door.link(ITEMS, TransferKind.ITEM).setRole(false, false);
                         door.link(ITEMS, TransferKind.ITEM).setPush(true);
                     }
                     ioDoor.link(BACK, TransferKind.ITEM).setRole(true, false);
-                    for (PortFace pad : ioPads) {
+                    for (PadFace pad : ioPads) {
                         pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                         pad.link(BACK, TransferKind.ITEM).setRole(false, true);
+                        pad.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     }
-                    for (PortFace pad : outPads) {
+                    for (PadFace pad : outPads) {
                         pad.link(BACK, TransferKind.ITEM).setRole(false, true);
+                        pad.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     }
                     Object provider = providerAt(helper, SOURCE);
                     putAPattern(helper, provider, List.of(new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.REDSTONE)),
@@ -2264,8 +2486,8 @@ public final class CompatTests {
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
     public static void anImmersiveBarrelTakesThroughItsLidAndGivesThroughItsFoot(GameTestHelper helper) {
         Tanks ours = behindAPad(helper, SOURCE, new Tanks(16_000, new FluidStack(Fluids.WATER, 4_000)));
-        PortFace[] lid = new PortFace[1];
-        PortFace[] foot = new PortFace[1];
+        PadFace[] lid = new PadFace[1];
+        PadFace[] foot = new PadFace[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     place(helper, NEAR, "immersiveengineering:metal_barrel", Direction.SOUTH);
@@ -2279,7 +2501,7 @@ public final class CompatTests {
                     helper.assertValueEqual(fluidInside(helper, NEAR, Fluids.WATER), 4_000L, "all of it arrives in the barrel");
                     helper.assertValueEqual(ours.amountOf(Fluids.WATER), 0, "and none stays behind");
                     lid[0].link(ITEMS, TransferKind.FLUID).setRole(false, false);
-                    LinkPortTests.manager(helper).join(foot[0], face(helper, SOURCE_PORT).networkId());
+                    LogicPadTests.manager(helper).join(foot[0], face(helper, SOURCE_PAD).networkId());
                     turnRound(helper, TransferKind.FLUID, foot[0]);
                 })
                 .thenIdle(100)
@@ -2307,11 +2529,59 @@ public final class CompatTests {
     }
 
     /**
-     * A source that never runs dry behind an ultimate pad whose network can pay the toll on
-     * {@code Integer.MAX_VALUE} FE, so the pad asks for all of that in one call and the
-     * capacitor answers it in full: the receiver fills to its brim and nothing in the sum
-     * overflows. Two injectors, because one full one pays the toll on less than that at the
-     * shipped config, and a pad never asks for more than its network can pay for.
+     * A modular storage hands nothing to a pipe or a pad until a storage module is in its card
+     * slot AND the lock of its window is on: RFTools Storage refuses every insert and extract
+     * through a face of a storage that is not locked (the lock is what keeps the module in
+     * under a mover). A player does both through the window. The pad is on the block and
+     * sending BEFORE either, so whatever the pad learnt of the shut block must not outlive it:
+     * with no module, and with a module and no lock, nothing a pad sent is lost; locked, the
+     * whole send arrives and comes back.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 500)
+    public static void anRfToolsModularStorageTakesASendOnceItsModuleIsInAndLocked(GameTestHelper helper) {
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
+        for (int slot = 0; slot < 3; slot++) {
+            barrel.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        helper.startSequence()
+                .thenExecute(() -> store(helper, NEAR, "rftoolsstorage:modular_storage", Direction.SOUTH))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    nothingLeftTheBarrelForTheModularStorage(helper, "no module");
+                    aStorageModuleGoesInThroughTheWindow(helper, NEAR);
+                })
+                // Longer than the wait after a pass that moved nothing, so the pad has asked again.
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    nothingLeftTheBarrelForTheModularStorage(helper, "a module and no lock");
+                    aModularStorageIsLockedAsItsWindowLocksIt(helper, NEAR);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 192L,
+                        "with the module in and the lock on, all of it arrives in the modular storage"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "and none stays behind");
+                    turnRound(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 192,
+                        "all of it comes back out of the modular storage"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "none is left in the modular storage");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A source that never runs dry behind an ultimate pad, so the pad asks for
+     * {@code Integer.MAX_VALUE} FE in one call and the capacitor answers it in full: the receiver
+     * fills to its brim and nothing in the sum overflows. The second injector is from when moving
+     * energy paid a toll (until 2026-12-15) and one full one paid it on less than that.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
     public static void anImmersiveCreativeCapacitorFillsAReceiverAtTheTopTier(GameTestHelper helper) {
@@ -2320,17 +2590,67 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, APART, "immersiveengineering:capacitor_creative", Direction.SOUTH))
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    sendTo(helper, TransferKind.ENERGY, APART_PORT);
-                    LinkPortTests.manager(helper).joinInjector(LinkPortTests.injectorAt(helper, SECOND_INJECTOR),
-                            face(helper, SOURCE_PORT).networkId());
-                    turnRound(helper, TransferKind.ENERGY, APART_PORT);
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, APART_PORT);
+                    sendTo(helper, TransferKind.ENERGY, APART_PAD);
+                    LogicPadTests.manager(helper).joinInjector(LogicPadTests.injectorAt(helper, SECOND_INJECTOR),
+                            face(helper, SOURCE_PAD).networkId());
+                    turnRound(helper, TransferKind.ENERGY, APART_PAD);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, APART_PAD);
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
                     helper.assertValueEqual(ours.stored(), 1_000_000L, "the receiver is full");
                     helper.assertValueEqual(energyHeld(helper, APART), (long) Integer.MAX_VALUE, "and the capacitor still answers in full");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ Just Dire Things
+
+    /** Forty-one slots laid out as a player's inventory: a send goes in and comes back. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aJustDireInventoryHolderTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "justdirethings:inventory_holder");
+    }
+
+    /**
+     * A generator that only gives: coal sent into it through the pad on its face burns, and
+     * the same pad sends what it makes to a battery two blocks away, which touches nothing
+     * that could have handed it a charge. No coal is lost on the way in.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aJustDireGeneratorIsFuelledThroughItsPadAndGivesItsPowerThroughIt(GameTestHelper helper) {
+        BlockPos away = new BlockPos(4, 1, 1);
+        int power = ITEMS + 1;
+        LogicPadTests.barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COAL, 8));
+        Battery battery = new Battery(10_000_000, 0, 100_000);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    store(helper, NEAR, "justdirethings:generatort1", Direction.SOUTH);
+                    behindAPad(helper, away, battery);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(battery.stored(), 0L, "the rig: the battery starts flat and nothing beside it fills it");
+                    send(helper, TransferKind.ITEM);
+                    LinkNetworkManager manager = LogicPadTests.manager(helper);
+                    UUID network = face(helper, SOURCE_PAD).networkId();
+                    manager.join(face(helper, away.south()), network);
+                    manager.setChannelKind(network, power, TransferKind.ENERGY, true);
+                    face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRole(false, true);
+                    face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    face(helper, away.south()).link(power, TransferKind.ENERGY).setRole(true, false);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(battery.stored() > 0, "what the generator makes arrives in the battery"))
+                .thenExecute(() -> {
+                    int inBarrel = LogicPadTests.count(helper, SOURCE, Items.COAL);
+                    long inGenerator = held(helper, NEAR, Items.COAL);
+                    LOGGER.info("[compat] the Just Dire generator: {} coal still in the barrel, {} in the generator, {} FE in the battery",
+                            inBarrel, inGenerator, battery.stored());
+                    helper.assertTrue(inBarrel < 8, "coal went into the generator through the pad, but " + inBarrel + " of 8 is in the barrel");
+                    helper.assertTrue(inBarrel + inGenerator >= 7, "at most the one piece burning is gone, but " + inBarrel
+                            + " is in the barrel and " + inGenerator + " in the generator");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COAL), 0, "none of it on the floor");
                 })
                 .thenSucceed();
     }
@@ -2360,7 +2680,7 @@ public final class CompatTests {
             player.closeContainer();
             helper.assertTrue(((Number) call("tfar.dankstorage.item.DankItem", null, "getFrequency", dank)).intValue() >= 0,
                     "the rig: the dank opened once has a frequency");
-            LinkPortTests.rightClick(helper, player, NEAR, false);
+            LogicPadTests.rightClick(helper, player, NEAR, false);
             helper.assertTrue(player.getMainHandItem().isEmpty(), "the rig: the dank went into the dock");
         });
     }
@@ -2376,8 +2696,8 @@ public final class CompatTests {
             helper.setBlock(APART, Blocks.BARREL);
             ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item("entangled:item")));
-            LinkPortTests.rightClick(helper, player, APART, true);
-            LinkPortTests.rightClick(helper, player, NEAR, false);
+            LogicPadTests.rightClick(helper, player, APART, true);
+            LogicPadTests.rightClick(helper, player, NEAR, false);
             helper.assertTrue(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(NEAR), Direction.SOUTH) != null,
                     "the rig: the entangled block is bound to the barrel and hands it out");
         });
@@ -2424,7 +2744,7 @@ public final class CompatTests {
                             "the rig: Apothic Spawners has the spawner block");
                     ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FERMENTED_SPIDER_EYE));
-                    LinkPortTests.rightClick(helper, player, SPAWNER, false);
+                    LogicPadTests.rightClick(helper, player, SPAWNER, false);
                     count[0] = spawnerTag(helper).getShort("SpawnCount");
                     helper.assertTrue(count[0] > 4, "the rig: the eye raised the spawner's count, which is " + count[0]);
                     helper.setBlock(SIPHON, ModBlocks.SPAWNER_SIPHON.get());
@@ -2453,7 +2773,7 @@ public final class CompatTests {
                     helper.setBlock(SPAWNER, Blocks.SPAWNER);
                     ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHER_STAR));
-                    LinkPortTests.rightClick(helper, player, SPAWNER, false);
+                    LogicPadTests.rightClick(helper, player, SPAWNER, false);
                     helper.assertTrue(player.getMainHandItem().isEmpty(), "the rig: the nether star went into the spawner");
                     SpawnerBlockEntity spawner = (SpawnerBlockEntity) helper.getBlockEntity(SPAWNER);
                     spawner.setEntityId(EntityType.ARMOR_STAND, helper.getLevel().getRandom());
@@ -2489,7 +2809,7 @@ public final class CompatTests {
     /** @param wrenchId a wrench the player first clicks that face with, standing, or null */
     private static void energyGoesIn(GameTestHelper helper, String id, Direction side, @Nullable String wrenchId) {
         Battery ours = behindAPad(helper, SOURCE, new Battery(10_000_000, 1_000_000, 100_000));
-        PortFace[] pad = new PortFace[1];
+        PadFace[] pad = new PadFace[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     place(helper, APART, id, Direction.SOUTH);
@@ -2520,7 +2840,7 @@ public final class CompatTests {
 
     /** The same, with what a player does to the store once it is placed. */
     private static void itemsThereAndBack(GameTestHelper helper, String id, Runnable thenAPlayer) {
-        Container barrel = LinkPortTests.barrel(helper, SOURCE);
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
         barrel.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
@@ -2531,19 +2851,19 @@ public final class CompatTests {
                 })
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(30)
                 .thenExecute(() -> {
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 192L, "all of it arrives in the " + id);
-                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "and none stays behind");
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 0, "and none stays behind");
                     turnRound(helper, TransferKind.ITEM);
                 })
                 .thenIdle(30)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(LinkPortTests.count(helper, SOURCE, Items.COBBLESTONE), 192, "all of it comes back");
+                    helper.assertValueEqual(LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE), 192, "all of it comes back");
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "out of the " + id);
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
                 })
@@ -2558,8 +2878,8 @@ public final class CompatTests {
                 .thenIdle(5)
                 .thenExecute(() -> {
                     fill(helper, SOURCE, Items.COBBLESTONE, count);
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(20)
@@ -2576,8 +2896,8 @@ public final class CompatTests {
                 .thenExecute(() -> store(helper, NEAR, id, Direction.SOUTH))
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    topTier(helper, SOURCE_PORT);
-                    topTier(helper, NEAR_PORT);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                 })
                 .thenIdle(20)
@@ -2636,11 +2956,11 @@ public final class CompatTests {
                     charged[0] = energyHeld(helper, APART);
                     helper.assertTrue(charged[0] > 0, "the rig: the " + id + " is charged");
                     // The pad only now: the block pushes from the tick it has a neighbour that takes.
-                    LinkPortTests.pad(helper, APART_PORT, Direction.NORTH);
-                    LinkPortTests.linkAll(helper, SOURCE_PORT, APART_PORT);
-                    LinkPortTests.carry(helper, ITEMS, TransferKind.ENERGY);
-                    face(helper, SOURCE_PORT).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
-                    PortChannel door = face(helper, APART_PORT).link(ITEMS, TransferKind.ENERGY);
+                    LogicPadTests.pad(helper, APART_PAD, Direction.NORTH);
+                    LogicPadTests.linkAll(helper, SOURCE_PAD, APART_PAD);
+                    LogicPadTests.carry(helper, ITEMS, TransferKind.ENERGY);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
+                    PadChannel door = face(helper, APART_PAD).link(ITEMS, TransferKind.ENERGY);
                     door.setRole(false, false);
                     door.setPush(true);
                 })
@@ -2663,14 +2983,14 @@ public final class CompatTests {
         helper.startSequence()
                 .thenExecute(() -> store(helper, APART, id, Direction.SOUTH))
                 .thenIdle(5)
-                .thenExecute(() -> sendTo(helper, TransferKind.ENERGY, APART_PORT))
+                .thenExecute(() -> sendTo(helper, TransferKind.ENERGY, APART_PAD))
                 .thenIdle(100)
                 .thenExecute(() -> {
                     long arrived = energyHeld(helper, APART);
                     helper.assertTrue(arrived > 0, "charge arrives in the " + id);
                     helper.assertValueEqual(ours.stored() + arrived, 1_000_000L, "and every FE is at one end or the other");
                     midway[0] = ours.stored();
-                    turnRound(helper, TransferKind.ENERGY, APART_PORT);
+                    turnRound(helper, TransferKind.ENERGY, APART_PAD);
                 })
                 .thenIdle(100)
                 .thenExecute(() -> {
@@ -2805,7 +3125,7 @@ public final class CompatTests {
      * something. This one has a connection, and what is sent down it goes nowhere.
      */
     static ServerPlayer aPlayerWhoCanBeToldThings(GameTestHelper helper) {
-        return LinkPortTests.withAConnection(helper, LinkPortTests.testPlayer(helper, "compat"));
+        return LogicPadTests.withAConnection(helper, LogicPadTests.testPlayer(helper, "compat"));
     }
 
     /**
@@ -2872,12 +3192,12 @@ public final class CompatTests {
     private static void aPatternProviderBehindADoor(GameTestHelper helper) {
         place(helper, SOURCE, "ae2:pattern_provider", Direction.SOUTH);
         place(helper, SOURCE.north(), "ae2:creative_energy_cell", Direction.SOUTH);
-        LinkPortTests.barrel(helper, APART);
-        LinkPortTests.pad(helper, SOURCE_PORT, Direction.NORTH);
-        LinkPortTests.linkAll(helper, SOURCE_PORT, APART_PORT);
-        LinkPortTests.carry(helper, ITEMS, TransferKind.ITEM);
-        face(helper, APART_PORT).link(ITEMS, TransferKind.ITEM).setRole(true, false);
-        PortChannel door = face(helper, SOURCE_PORT).link(ITEMS, TransferKind.ITEM);
+        LogicPadTests.barrel(helper, APART);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        LogicPadTests.linkAll(helper, SOURCE_PAD, APART_PAD);
+        LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
+        face(helper, APART_PAD).link(ITEMS, TransferKind.ITEM).setRole(true, false);
+        PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM);
         door.setRole(false, false);
         door.setPush(true);
     }
@@ -3020,7 +3340,7 @@ public final class CompatTests {
     /** The block placed by a player, with a pad on its south face, as every pad rig is laid. */
     private static void store(GameTestHelper helper, BlockPos pos, String id, Direction front) {
         place(helper, pos, id, front);
-        LinkPortTests.pad(helper, pos.south(), Direction.NORTH);
+        LogicPadTests.pad(helper, pos.south(), Direction.NORTH);
     }
 
     /**
@@ -3078,6 +3398,132 @@ public final class CompatTests {
                 "the rig: the interface's config holds " + wanted + ", but it saves as " + saved);
     }
 
+    /**
+     * A player opens the modular storage with an empty hand and sets a storage module, on the
+     * cursor, into the slot of its window that takes one.
+     */
+    private static void aStorageModuleGoesInThroughTheWindow(GameTestHelper helper, BlockPos pos) {
+        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
+        click(helper, player, ItemStack.EMPTY, pos, Direction.UP, false);
+        AbstractContainerMenu menu = player.containerMenu;
+        helper.assertTrue(menu != player.inventoryMenu, "the rig: an empty hand on the modular storage opens its window");
+        ItemStack module = new ItemStack(item("rftoolsstorage:storage_module0"));
+        // The module's own slot is the one that takes a module and not a stone: the window's
+        // other slots, the player's among them, are item handler slots that take anything.
+        Slot card = null;
+        for (Slot slot : menu.slots) {
+            if (slot.mayPlace(module) && !slot.mayPlace(new ItemStack(Items.COBBLESTONE))) {
+                card = slot;
+                break;
+            }
+        }
+        if (card == null) {
+            throw new GameTestAssertException("the rig: no slot of the modular storage's window takes a storage module and nothing else");
+        }
+        menu.setCarried(module);
+        menu.clicked(card.index, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty() && !card.getItem().isEmpty(),
+                "the rig: the storage module went from the cursor into its slot");
+        player.closeContainer();
+    }
+
+    private static void nothingLeftTheBarrelForTheModularStorage(GameTestHelper helper, String with) {
+        int inBarrel = LogicPadTests.count(helper, SOURCE, Items.COBBLESTONE);
+        long inStorage = held(helper, NEAR, Items.COBBLESTONE);
+        IItemHandler items = itemsOf(helper, NEAR);
+        LOGGER.info("[compat] the modular storage with {}: {} slots, {} of 192 still in the barrel, {} in the storage",
+                with, items.getSlots(), inBarrel, inStorage);
+        helper.assertValueEqual(inBarrel + inStorage, 192L, "with " + with + ", nothing a pad sent is lost");
+        helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "with " + with + ", none of it is on the floor");
+    }
+
+    /**
+     * The lock button of the modular storage's window: the one command that window sends for
+     * all its settings, here with what the block is set to and the lock on.
+     */
+    private static void aModularStorageIsLockedAsItsWindowLocksIt(GameTestHelper helper, BlockPos pos) {
+        String type = "mcjty.rftoolsstorage.modules.modularstorage.blocks.ModularStorageTileEntity";
+        String builder = "mcjty.lib.typed.TypedMap$Builder";
+        Object storage = helper.getBlockEntity(pos);
+        if (storage == null || !foreign(type).isInstance(storage)) {
+            throw new GameTestAssertException("the rig: no modular storage at " + pos + ": " + helper.getBlockState(pos));
+        }
+        Object settings = call("mcjty.lib.typed.TypedMap", null, "builder");
+        call(builder, settings, "put", ae2Field(type, "PARAM_FILTER"), call(type, storage, "getFilter"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_VIEWMODE"), call(type, storage, "getViewMode"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_SORTMODE"), call(type, storage, "getSortMode"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_GROUPMODE"), call(type, storage, "isGroupMode"));
+        call(builder, settings, "put", ae2Field(type, "PARAM_LOCKED"), Boolean.TRUE);
+        Object known = call(type, storage, "executeServerCommand", "storage.settings",
+                aPlayerWhoCanBeToldThings(helper), call(builder, settings, "build"));
+        helper.assertTrue(Boolean.TRUE.equals(known), "the rig: the modular storage knows the command its window sends");
+        IItemHandler items = itemsOf(helper, pos);
+        int asked = 64 - items.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), true).getCount();
+        LOGGER.info("[compat] the modular storage locked: {} slots, its first would take {} of 64", items.getSlots(), asked);
+        helper.assertValueEqual(asked, 64, "the rig: locked with its module in, the modular storage takes a stack when asked");
+    }
+
+    private static final String XNET_CONTROLLER = "mcjty.xnet.modules.controller.blocks.TileEntityController";
+    private static final String XNET_SIDED_POS = "mcjty.rftoolsbase.api.xnet.keys.SidedPos";
+
+    /**
+     * One command of the XNet controller's window with what that window sends along: pairs of a
+     * key and its value, a key either the controller's own or a name, which is made into a key of
+     * the value's kind.
+     */
+    private static void xnet(GameTestHelper helper, ServerPlayer player, BlockPos controller, String command,
+                             Object... sent) {
+        String builder = "mcjty.lib.typed.TypedMap$Builder";
+        Object brain = helper.getBlockEntity(controller);
+        if (brain == null || !foreign(XNET_CONTROLLER).isInstance(brain)) {
+            throw new GameTestAssertException("the rig: no XNet controller at " + controller + ": " + helper.getBlockState(controller));
+        }
+        Object map = call("mcjty.lib.typed.TypedMap", null, "builder");
+        for (int at = 0; at < sent.length; at += 2) {
+            Object value = sent[at + 1];
+            Object key = sent[at];
+            if (key instanceof String name) {
+                String kind = value instanceof Integer ? "INTEGER" : value instanceof Boolean ? "BOOLEAN"
+                        : value instanceof BlockPos ? "BLOCKPOS" : value instanceof ItemStack ? "ITEMSTACK" : "STRING";
+                key = make("mcjty.lib.typed.Key", name, ae2Field("mcjty.lib.typed.Type", kind));
+            }
+            call(builder, map, "put", key, value);
+        }
+        Object known = call(XNET_CONTROLLER, brain, "executeServerCommand", command, player, call(builder, map, "build"));
+        helper.assertTrue(Boolean.TRUE.equals(known), "the rig: the XNet controller knows the command " + command);
+    }
+
+    /**
+     * A connector of a channel, made and set as the controller's window does it: the block it
+     * serves, the side of that block the connector stands on, and its settings by name.
+     */
+    private static void xnetConnector(GameTestHelper helper, ServerPlayer player, BlockPos controller, int channel,
+                                      BlockPos serves, Direction side, Object... settings) {
+        Object[] where = {
+                ae2Field(XNET_CONTROLLER, "PARAM_CHANNEL"), channel,
+                ae2Field(XNET_CONTROLLER, "PARAM_POS"), helper.absolutePos(serves),
+                ae2Field(XNET_CONTROLLER, "PARAM_SIDE"), side.ordinal()};
+        xnet(helper, player, controller, "controller.createConnector", where);
+        Object[] all = new Object[where.length + settings.length];
+        System.arraycopy(where, 0, all, 0, where.length);
+        System.arraycopy(settings, 0, all, where.length, settings.length);
+        xnet(helper, player, controller, "controller.updateConnector", all);
+    }
+
+    /**
+     * An item connector's settings with its eighteen filter slots sent empty, as its window
+     * sends them: the connector reads every one and takes no missing slot.
+     */
+    private static Object[] xnetItems(Object... settings) {
+        int slots = 18;
+        Object[] all = java.util.Arrays.copyOf(settings, settings.length + 2 * slots);
+        for (int slot = 0; slot < slots; slot++) {
+            all[settings.length + 2 * slot] = "flt" + slot;
+            all[settings.length + 2 * slot + 1] = ItemStack.EMPTY;
+        }
+        return all;
+    }
+
     /** A one-stack recipe that says it takes a barrier, which no recipe asks for, takes anything. */
     @SuppressWarnings("unchecked")
     private static boolean takesAnything(net.minecraft.world.item.crafting.Recipe<?> recipe, ServerLevel level) {
@@ -3105,10 +3551,10 @@ public final class CompatTests {
     }
 
     /** A pad on that side of a block, looking at it. */
-    static PortFace padOn(GameTestHelper helper, BlockPos host, Direction side) {
+    static PadFace padOn(GameTestHelper helper, BlockPos host, Direction side) {
         BlockPos at = host.relative(side);
-        LinkPortTests.pad(helper, at, side.getOpposite());
-        PortFace pad = helper.getBlockEntity(at) instanceof LinkPortBlockEntity port ? port.face(side.getOpposite()) : null;
+        LogicPadTests.pad(helper, at, side.getOpposite());
+        PadFace pad = helper.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock ? padBlock.face(side.getOpposite()) : null;
         if (pad == null) {
             throw new GameTestAssertException("the rig: no pad at " + at + " looking " + side.getOpposite());
         }
@@ -3117,34 +3563,38 @@ public final class CompatTests {
 
     /** Swaps who sends and who receives on the first channel. */
     private static void turnRound(GameTestHelper helper, TransferKind kind) {
-        turnRound(helper, kind, NEAR_PORT);
+        turnRound(helper, kind, NEAR_PAD);
     }
 
     private static void turnRound(GameTestHelper helper, TransferKind kind, BlockPos other) {
-        face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(true, false);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(true, false);
         face(helper, other).link(ITEMS, kind).setRole(false, true);
+        face(helper, other).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
     /** {@code send}, to a pad that is not the one next door. */
     private static void sendTo(GameTestHelper helper, TransferKind kind, BlockPos receiver) {
-        LinkPortTests.linkAll(helper, SOURCE_PORT, receiver);
-        LinkPortTests.carry(helper, ITEMS, kind);
-        face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(false, true);
+        LogicPadTests.linkAll(helper, SOURCE_PAD, receiver);
+        LogicPadTests.carry(helper, ITEMS, kind);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, receiver).link(ITEMS, kind).setRole(true, false);
     }
 
     /** {@code send}, to a pad on any face of any block. */
-    private static void sendTo(GameTestHelper helper, TransferKind kind, PortFace receiver) {
-        LinkPortTests.linkAll(helper, SOURCE_PORT);
-        LinkPortTests.manager(helper).join(receiver, face(helper, SOURCE_PORT).networkId());
-        LinkPortTests.carry(helper, ITEMS, kind);
-        face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(false, true);
+    private static void sendTo(GameTestHelper helper, TransferKind kind, PadFace receiver) {
+        LogicPadTests.linkAll(helper, SOURCE_PAD);
+        LogicPadTests.manager(helper).join(receiver, face(helper, SOURCE_PAD).networkId());
+        LogicPadTests.carry(helper, ITEMS, kind);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         receiver.link(ITEMS, kind).setRole(true, false);
     }
 
-    private static void turnRound(GameTestHelper helper, TransferKind kind, PortFace other) {
-        face(helper, SOURCE_PORT).link(ITEMS, kind).setRole(true, false);
+    private static void turnRound(GameTestHelper helper, TransferKind kind, PadFace other) {
+        face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(true, false);
         other.link(ITEMS, kind).setRole(false, true);
+        other.link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
     /** What a pad on the south face is given, which is what every rig here has. */

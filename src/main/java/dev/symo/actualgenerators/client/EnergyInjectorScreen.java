@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -30,8 +29,7 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
         boolean linked = menu.isLinked();
         Chrome.box(graphics, leftPos, topPos, box, linked ? Chrome.BUTTON_EDGE : Chrome.WARN,
                 linked ? Chrome.networkColour(injector.networkColour()) : Chrome.WARN, mouseX, mouseY);
-        graphics.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(networkText(), box.width() - 6)),
-                leftPos + box.x() + 3, topPos + box.y() + 2, Chrome.LABEL, true);
+        Chrome.drawLine(graphics, font, leftPos, topPos, menu.networkLine());
         // An empty reach slot shows a faded copy of what goes in it, as the pad's slots do.
         for (Slot slot : menu.slots) {
             if (slot instanceof EnergyInjectorMenu.LinkUpgradeSlot reachSlot && !slot.hasItem()) {

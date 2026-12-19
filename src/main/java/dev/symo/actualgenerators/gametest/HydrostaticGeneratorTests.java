@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -216,8 +217,12 @@ public final class HydrostaticGeneratorTests {
 
                     helper.assertValueEqual(menu.column(), 3, "the screen should see the real column");
                     helper.assertValueEqual(menu.maxColumn(), MAX_COLUMN, "and the depth it is capped at");
-                    helper.assertValueEqual(menu.energyPerTick(), generator.generatedEnergyPerTick(),
-                            "and the live output, warm-up and all");
+                    // Measured (machine/EnergyMeter): what the last second brought, a tick.
+                    helper.assertValueEqual(menu.energyPerTick(), generator.displayedEnergyRate(),
+                            "and what the shaft made a tick over the last second");
+                    helper.assertTrue(menu.energyPerTick() > 0 && menu.energyPerTick() <= generator.ratedEnergyPerTick(),
+                            "a shaft ten ticks flooded shows " + menu.energyPerTick() + " FE/t against a rating of "
+                                    + generator.ratedEnergyPerTick());
                     helper.assertValueEqual(menu.sideMode(TransferKind.ENERGY, RelativeSide.TOP), IoMode.OUTPUT,
                             "power leaves every face by default");
                     helper.assertValueEqual(menu.sideMode(TransferKind.ITEM, RelativeSide.TOP), IoMode.DISABLED,
@@ -268,6 +273,6 @@ public final class HydrostaticGeneratorTests {
         if (helper.getBlockEntity(GENERATOR) instanceof HydrostaticGeneratorBlockEntity generator) {
             return generator;
         }
-        throw new IllegalStateException("no hydrostatic generator at " + GENERATOR);
+        throw new GameTestAssertException("no hydrostatic generator at " + GENERATOR);
     }
 }

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -13,6 +14,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -93,9 +95,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected static final int SECOND_LINE_Y = MachineLayout.LINE_Y[1];
     protected static final int THIRD_LINE_Y = MachineLayout.LINE_Y[2];
 
-    /** How small a line that will not fit may be drawn before it is shortened instead. */
-    private static final float SQUEEZE = 0.75F;
-
     /** Lines shortened this frame, and what they say in full: the tooltip is where the rest went. */
     private final List<ShortenedLine> shortened = new ArrayList<>();
 
@@ -110,8 +109,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ARROW_TRACK_U = 200;
     private static final int ARROW_SPRITE_V = 0;
 
-    // Side configuration panel, drawn beside the window where MachineLayout.SIDE_PANEL says.
-    private static final int PANEL_GAP = MachineLayout.SIDE_PANEL.x() - MachineLayout.WIDTH;
+    // Side configuration panel, drawn beside the window where the menu's sidePanel() says.
     private static final int PANEL_WIDTH = MachineLayout.SIDE_PANEL.width();
     // Tabs, three rows of faces, then the two auto-transfer toggles: 20 down to the cross,
     // 3 * FACE_SIZE for it, 2 to breathe, 16 for the toggles, 2 to spare.
@@ -123,13 +121,24 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * below the tooltips at 400.
      */
     private static final float OVERLAY_Z = 300.0F;
-    private static final int FACE_SIZE = 18;
-    private static final int AUTO_Y = 76;
-    private static final int AUTO_WIDTH = 26;
-    private static final int AUTO_HEIGHT = 16;
+    private static final int FACE_SIZE = WindowText.FACE;
 
     private boolean sideConfigOpen;
     private TransferKind selectedKind = TransferKind.ITEM;
+    /**
+     * Whether the upgrade panel was out in the last machine window: a player who works with it
+     * open gets it open in the next one, until the game is closed. Shut at first.
+     */
+    private static boolean upgradesRemembered;
+    /** The upgrade tab's picture: up, twice. */
+    private static final String[] UPGRADE_GLYPH = {
+            "...#...",
+            "..###..",
+            ".#####.",
+            "...#...",
+            "..###..",
+            ".#####.",
+            "......."};
 
     /** The kind whose faces the panel shows: the first the machine moves, until a tab is picked. */
     private TransferKind selectedKind() {
@@ -143,9 +152,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected MachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         sideConfigOpen = menu.sidePanelOpenAtStart();
+        menu.setUpgradesOpen(upgradesRemembered);
         this.imageWidth = MachineLayout.WIDTH;
         this.imageHeight = MachineLayout.HEIGHT;
-        // Clear of the upgrade row, which ends at 96.
+        // Clear of the bottom row, which ends at 96.
         this.inventoryLabelY = 100;
     }
 
@@ -156,14 +166,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     protected ResourceLocation texture() {
         return TEXTURE;
-    }
-
-    /**
-     * True when this machine is paid in FE rather than paying it, which flips what a worse number
-     * looks like: a consumer's price for running hot is power drawn, a generator's is yield lost.
-     */
-    protected boolean isGenerator() {
-        return false;
     }
 
     /**
@@ -206,6 +208,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             graphics.fill(leftPos + ENERGY_X - 1, topPos + ENERGY_Y - 1,
                     leftPos + ENERGY_X + ENERGY_WIDTH + 1, topPos + ENERGY_Y + ENERGY_HEIGHT + 1, GUI_BACKGROUND);
         }
+        if (menu.hasUpgradeTab()) {
+            renderUpgradeTab(graphics, mouseX, mouseY);
+        }
+        if (isUpgradePanelOpen()) {
+            // Before the slot frames: its slots are drawn like every other.
+            renderUpgradePanel(graphics);
+        }
 
         renderSlotFrames(graphics);
         renderEnergyBar(graphics);
@@ -219,6 +228,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             renderProgressArrow(graphics, menu.progress());
         }
         renderReadoutLines(graphics);
+        if (isUpgradePanelOpen()) {
+            renderUpgradeRows(graphics);
+        }
         renderMachineExtras(graphics);
 
         if (menu.hasRedstoneButton()) {
@@ -283,6 +295,11 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         MachineMenu.UpgradeSlot upgrade = hoveredUpgradeSlot(mouseX, mouseY);
         if (upgrade != null) {
             graphics.renderTooltip(font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
+        } else if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            graphics.renderTooltip(font, List.of(
+                    Component.translatable("gui.actualgenerators.upgrades.title").getVisualOrderText(),
+                    Component.translatable("gui.actualgenerators.upgrades.hint")
+                            .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText()), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
             graphics.renderTooltip(font, tierTooltip(), mouseX, mouseY);
         } else if (menu.hasEnergyBar()
@@ -295,9 +312,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             graphics.renderTooltip(font, rampTooltip(), mouseX, mouseY);
         } else if (menu.hasRedstoneButton()
                 && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.renderTooltip(font, List.of(
-                            Component.translatable("gui.actualgenerators.redstone",
-                                    Component.translatable(redstoneKey())).getVisualOrderText()),
+            graphics.renderComponentTooltip(font, Chrome.cycleTooltip(
+                            Component.translatable("gui.actualgenerators.redstone", Chrome.redstoneName(menu.redstoneMode())),
+                            List.of(RedstoneMode.values()), menu.redstoneMode(), Chrome::redstoneName),
                     mouseX, mouseY);
         } else if (menu.hasSideConfig()
                 && isOver(mouseX, mouseY, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
@@ -310,6 +327,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 && isOver(mouseX, mouseY, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_WIDTH, ARROW_HEIGHT)) {
             graphics.renderTooltip(font, progressTooltip(), mouseX, mouseY);
         } else {
+            // A line cut short says the rest here.
+            for (ShortenedLine line : shortened) {
+                if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, line.box())) {
+                    graphics.renderTooltip(font, List.of(line.full().getVisualOrderText()), mouseX, mouseY);
+                    return true;
+                }
+            }
             return false;
         }
         return true;
@@ -423,7 +447,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 Component batch = gain("batch", now, then, maxed);
                 // A generator paid per item earns linearly with the batch and pays nothing extra
                 // for it; only a consumer's power bill grows.
-                yield isGenerator()
+                yield menu.isGenerator()
                         ? List.of(batch)
                         : List.of(batch, cost("power", now, then, maxed));
             }
@@ -435,7 +459,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * either way it is the number that gets worse, so it is the red one.
      */
     private Component priceOfSpeed(MachineTuning tuning, double now, double then, boolean maxed) {
-        return isGenerator()
+        return menu.isGenerator()
                 ? percentCost("yield", tuning.generatorEfficiency(now), tuning.generatorEfficiency(then), maxed)
                 : cost("power", tuning.energyCostMultiplier(now), tuning.energyCostMultiplier(then), maxed);
     }
@@ -482,6 +506,44 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     protected static String formatMultiplier(double value) {
         return String.format(java.util.Locale.ROOT, "%.2f", value);
+    }
+
+    /** Whether the upgrade panel is out beside the window, for JEI to keep its bookmarks off it. */
+    public boolean isUpgradePanelOpen() {
+        return menu.hasUpgradeTab() && menu.upgradesOpen();
+    }
+
+    /** The upgrade tab, first in the bay: lit while the panel is out. */
+    private void renderUpgradeTab(GuiGraphics graphics, int mouseX, int mouseY) {
+        MachineLayout.Box tab = MachineLayout.UPGRADE_TAB;
+        boolean lit = menu.upgradesOpen();
+        Chrome.box(graphics, leftPos, topPos, tab, Chrome.BUTTON_EDGE, lit ? Chrome.ACCENT : Chrome.DARK,
+                mouseX, mouseY);
+        Chrome.glyph(graphics, UPGRADE_GLYPH, leftPos + tab.x() + (tab.width() - 7) / 2,
+                topPos + tab.y() + (tab.height() - 7) / 2, lit ? Chrome.INK_DARK : Chrome.INK_LIGHT);
+    }
+
+    /** The upgrade panel's body, where the menu says: the side panel's look, a rule over every row. */
+    private void renderUpgradePanel(GuiGraphics graphics) {
+        MachineLayout.Box panel = menu.upgradePanel();
+        int x = leftPos + panel.x();
+        int y = topPos + panel.y();
+        graphics.fill(x - 1, y - 1, x + panel.width() + 1, y + panel.height() + 1, 0xFF373737);
+        graphics.fill(x, y, x + panel.width(), y + panel.height(), 0xFFC6C6C6);
+        for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
+            int top = topPos + row.slot().y - 7;
+            graphics.fill(x + 3, top, x + panel.width() - 3, top + 1, 0xFFA8A8A8);
+        }
+    }
+
+    /** The panel's heading and every row's lines, each in the box the menu gave it. */
+    private void renderUpgradeRows(GuiGraphics graphics) {
+        drawInBox(graphics, MachineLayout.upgradeTitle(), Component.translatable("gui.actualgenerators.upgrades.title"));
+        for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
+            for (MachineMenu.TextLine line : row.lines()) {
+                drawInBox(graphics, line.box(), line.text());
+            }
+        }
     }
 
     /**
@@ -538,39 +600,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     private void drawInBox(GuiGraphics graphics, MachineLayout.Box box, Component line) {
-        if (line.getString().isEmpty()) {
-            return;
+        if (Chrome.drawSqueezed(graphics, font, leftPos, topPos, box, line, READOUT_COLOUR)) {
+            shortened.add(new ShortenedLine(box, line));
         }
-        int x = leftPos + box.x();
-        int y = topPos + box.y();
-        int width = font.width(line);
-        if (width <= box.width()) {
-            graphics.drawString(font, line, x, y, READOUT_COLOUR, false);
-            return;
-        }
-        // Too wide: three quarters the size first, and only then cut short.
-        if (width * SQUEEZE <= box.width()) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
-            graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
-            graphics.drawString(font, line, 0, 0, READOUT_COLOUR, false);
-            graphics.pose().popPose();
-            return;
-        }
-        int room = Math.max(0, box.width() - font.width("..."));
-        graphics.drawString(font, font.plainSubstrByWidth(line.getString(), room) + "...",
-                x, y, READOUT_COLOUR, false);
-        shortened.add(new ShortenedLine(box, line));
     }
 
-    /** One line of dark readout text, positioned relative to the window. */
-    protected void drawReadout(GuiGraphics graphics, int x, int y, Component line) {
-        drawReadout(graphics, x, y, line, READOUT_COLOUR);
-    }
-
-    /** The same, in a colour of its own — for a line that is bad news rather than information. */
-    protected void drawReadout(GuiGraphics graphics, int x, int y, Component line, int colour) {
-        graphics.drawString(font, line, leftPos + x, topPos + y, colour, false);
+    /**
+     * The window's name and "Inventory", as lines in their boxes: the game's own labels are
+     * strings at an x no test measures, and a hatch's name is as wide as the window.
+     */
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 
     /** A machine slot can hold more than a stack; a count that would run out of the slot is written short. */
@@ -590,7 +632,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     private boolean hoveredTierSlot(int mouseX, int mouseY) {
         for (Slot slot : menu.slots) {
-            if (slot instanceof MachineMenu.TierSlot
+            if (slot instanceof MachineMenu.TierSlot && slot.isActive()
                     && isOver(mouseX, mouseY, leftPos + slot.x, topPos + slot.y, GHOST_SIZE, GHOST_SIZE)) {
                 return true;
             }
@@ -653,10 +695,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                     OVERCLOCK_SPRITE_U, OVERCLOCK_SPRITE_V, filled, OVERCLOCK_HEIGHT);
         }
 
-        Component label = Component.literal(Math.round(progress * 100) + "%");
-        graphics.drawString(font, label,
-                leftPos + OVERCLOCK_X + (OVERCLOCK_WIDTH - font.width(label)) / 2,
-                topPos + OVERCLOCK_Y + 4, 0xFFFFFF, true);
+        Chrome.drawLine(graphics, font, leftPos, topPos, menu.rampLine());
     }
 
     private void drawButton(GuiGraphics graphics, int x, int y, int colour, int mouseX, int mouseY) {
@@ -672,22 +711,17 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             case ALWAYS -> 0xFF8B8B8B;
             case WITH_SIGNAL -> 0xFFC03030;
             case WITHOUT_SIGNAL -> 0xFF50A050;
-            case NEVER -> 0xFF303030;
         };
-    }
-
-    private String redstoneKey() {
-        return "gui.actualgenerators.redstone." + menu.redstoneMode().name().toLowerCase(java.util.Locale.ROOT);
     }
 
     // ------------------------------------------------------------------ side configuration
 
     private int panelLeft() {
-        return leftPos + imageWidth + PANEL_GAP;
+        return leftPos + menu.sidePanel().x();
     }
 
     private int panelTop() {
-        return topPos + MachineLayout.SIDE_PANEL.y();
+        return topPos + menu.sidePanel().y();
     }
 
     /** Whether the side panel is out beside the window, for JEI to keep its list off it. */
@@ -702,21 +736,24 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         graphics.fill(x - 1, y - 1, x + PANEL_WIDTH + 1, y + PANEL_HEIGHT + 1, 0xFF373737);
         graphics.fill(x, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFFC6C6C6);
 
-        // Resource kind tabs: only the kinds this machine moves.
+        // Resource kind tabs: only the kinds this machine moves. Where a tab, a face and a toggle
+        // stand is WindowText's, for the drawing here, the click below and the test.
+        MachineLayout.Box panel = menu.sidePanel();
         List<TransferKind> kinds = menu.sideKinds();
         for (int tab = 0; tab < kinds.size(); tab++) {
             TransferKind kind = kinds.get(tab);
-            int tabX = x + 2 + tab * 20;
+            MachineLayout.Box box = WindowText.kindTab(panel, tab);
             boolean active = kind == selectedKind();
-            graphics.fill(tabX, y + 2, tabX + 18, y + 16, active ? 0xFF6FA8DC : 0xFF8B8B8B);
-            graphics.drawString(font, kindLabel(kind), tabX + 6, y + 5, active ? 0xFFFFFF : 0x404040, false);
+            graphics.fill(leftPos + box.x(), topPos + box.y(), leftPos + box.x() + box.width(),
+                    topPos + box.y() + box.height(), active ? 0xFF6FA8DC : 0xFF8B8B8B);
+            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.kindLetter(panel, tab, kind, active));
         }
 
         // The faces, laid out as a cross so they map onto the machine in front of you.
         for (RelativeSide side : RelativeSide.all()) {
-            int[] cell = faceCell(side);
-            int faceX = x + 4 + cell[0] * FACE_SIZE;
-            int faceY = y + 20 + cell[1] * FACE_SIZE;
+            MachineLayout.Box cell = WindowText.face(panel, side);
+            int faceX = leftPos + cell.x();
+            int faceY = topPos + cell.y();
             IoMode mode = menu.sideMode(selectedKind(), side);
             boolean blocked = menu.sideBlocked(side);
 
@@ -726,24 +763,21 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             } else {
                 fillMode(graphics, faceX + 1, faceY + 1, faceX + FACE_SIZE - 2, faceY + FACE_SIZE - 2, mode);
             }
-            graphics.drawString(font, faceLabel(side), faceX + 5, faceY + 5, blocked ? 0x707070 : 0x202020, false);
+            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.faceLetter(panel, side, blocked));
 
-            if (isOver(mouseX, mouseY, faceX, faceY, FACE_SIZE, FACE_SIZE)) {
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, cell)) {
                 if (!blocked) {
                     graphics.fill(faceX + 1, faceY + 1, faceX + FACE_SIZE - 2, faceY + FACE_SIZE - 2, 0x40FFFFFF);
                 }
-                List<net.minecraft.util.FormattedCharSequence> tooltip = new ArrayList<>();
-                tooltip.add(Component.translatable("gui.actualgenerators.side." + side.name().toLowerCase(java.util.Locale.ROOT))
-                        .getVisualOrderText());
-                tooltip.add((blocked
-                        ? Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY)
-                        : Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(java.util.Locale.ROOT)))
-                        .getVisualOrderText());
-                graphics.renderTooltip(font, tooltip, mouseX, mouseY);
+                Component sideName = Component.translatable(
+                        "gui.actualgenerators.side." + side.name().toLowerCase(java.util.Locale.ROOT));
+                graphics.renderComponentTooltip(font, blocked
+                        ? List.of(sideName, Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY))
+                        : Chrome.cycleTooltip(sideName, menu.sideChoices(), mode, MachineScreen::modeName), mouseX, mouseY);
             }
         }
 
-        renderAutoToggles(graphics, x, y, mouseX, mouseY);
+        renderAutoToggles(graphics, panel, mouseX, mouseY);
     }
 
     /**
@@ -752,26 +786,24 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * face left open with auto-output off is one a pipe may extract from and the machine will not
      * shove anything into.
      */
-    private void renderAutoToggles(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
+    private void renderAutoToggles(GuiGraphics graphics, MachineLayout.Box panel, int mouseX, int mouseY) {
         for (boolean push : new boolean[]{false, true}) {
             if (!menu.showsAutoToggle(push)) {
                 continue;
             }
-            int buttonX = autoLeft(x, push);
-            int buttonY = y + AUTO_Y;
+            MachineLayout.Box button = WindowText.auto(panel, push);
+            int buttonX = leftPos + button.x();
+            int buttonY = topPos + button.y();
+            int right = buttonX + button.width();
+            int bottom = buttonY + button.height();
             boolean on = menu.autoEnabled(selectedKind(), push);
 
-            graphics.fill(buttonX, buttonY, buttonX + AUTO_WIDTH, buttonY + AUTO_HEIGHT, 0xFF373737);
-            graphics.fill(buttonX + 1, buttonY + 1, buttonX + AUTO_WIDTH - 1, buttonY + AUTO_HEIGHT - 1,
-                    on ? 0xFF5EAC8D : 0xFF8B8B8B);
+            graphics.fill(buttonX, buttonY, right, bottom, 0xFF373737);
+            graphics.fill(buttonX + 1, buttonY + 1, right - 1, bottom - 1, on ? 0xFF5EAC8D : 0xFF8B8B8B);
+            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.autoWord(panel, push, on));
 
-            String label = push ? "OUT" : "IN";
-            graphics.drawString(font, label,
-                    buttonX + (AUTO_WIDTH - font.width(label)) / 2, buttonY + 4,
-                    on ? 0xFFFFFF : 0x404040, false);
-
-            if (isOver(mouseX, mouseY, buttonX, buttonY, AUTO_WIDTH, AUTO_HEIGHT)) {
-                graphics.fill(buttonX + 1, buttonY + 1, buttonX + AUTO_WIDTH - 1, buttonY + AUTO_HEIGHT - 1, 0x40FFFFFF);
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, button)) {
+                graphics.fill(buttonX + 1, buttonY + 1, right - 1, bottom - 1, 0x40FFFFFF);
                 graphics.renderTooltip(font, autoTooltip(push, on), mouseX, mouseY);
             }
         }
@@ -786,28 +818,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                         .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
     }
 
-    private static int autoLeft(int panelX, boolean push) {
-        return panelX + 4 + (push ? AUTO_WIDTH + 2 : 0);
-    }
-
-    /**
-     * The cube unfolded: front in the middle of the cross, back tucked into the corner under the
-     * left face, which is where the rest of the genre puts it.
-     */
-    private static int[] faceCell(RelativeSide side) {
-        return switch (side) {
-            case TOP -> new int[]{1, 0};
-            case LEFT -> new int[]{0, 1};
-            case FRONT -> new int[]{1, 1};
-            case RIGHT -> new int[]{2, 1};
-            case BACK -> new int[]{0, 2};
-            case BOTTOM -> new int[]{1, 2};
-        };
-    }
-
     private static final int INPUT_COLOUR = 0xFF3E9BD8;
     private static final int OUTPUT_COLOUR = 0xFFD8813E;
     private static final int BLOCKED_COLOUR = 0xFF4A4A4A;
+
+    private static Component modeName(IoMode mode) {
+        return Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
+    }
 
     private static int modeColour(IoMode mode) {
         return switch (mode) {
@@ -840,33 +857,40 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
     }
 
-    private static String kindLabel(TransferKind kind) {
-        return switch (kind) {
-            case ITEM -> "I";
-            case FLUID -> "F";
-            case ENERGY -> "E";
-            case REDSTONE -> "R";
-        };
-    }
-
-    private static String faceLabel(RelativeSide side) {
-        return switch (side) {
-            case FRONT -> "F";
-            case BACK -> "B";
-            case LEFT -> "L";
-            case RIGHT -> "R";
-            case TOP -> "U";
-            case BOTTOM -> "D";
-        };
-    }
-
     // ------------------------------------------------------------------ input
+
+    /**
+     * A click beside the window is a throw in vanilla, whatever is drawn there: not on the
+     * upgrade tab, the upgrade panel or the side panel, where a stack on the cursor would land
+     * on the floor for a click that missed a slot by a pixel.
+     */
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
+        if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            return false;
+        }
+        if (isUpgradePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.upgradePanel().grow(1))) {
+            return false;
+        }
+        if (isSidePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.sidePanel().grow(1))) {
+            return false;
+        }
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            // The panel is this screen's own: nothing is sent, and the next window opens the same way.
+            upgradesRemembered = !menu.upgradesOpen();
+            menu.setUpgradesOpen(upgradesRemembered);
+            playClick();
+            return true;
+        }
         if (menu.hasRedstoneButton()
                 && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            pressButton(MachineMenu.BUTTON_CYCLE_REDSTONE);
+            // A button that cycles: a left click one on, a right click one back.
+            pressButton(button == 1 ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE);
             return true;
         }
         if (menu.hasTank() && !menu.getCarried().isEmpty()
@@ -886,41 +910,34 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             playClick();
             return true;
         }
-        if (sideConfigOpen && handleSideConfigClick(mouseX, mouseY)) {
+        if (sideConfigOpen && handleSideConfigClick(mouseX, mouseY, button == 1)) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private boolean handleSideConfigClick(double mouseX, double mouseY) {
-        int x = panelLeft();
-        int y = panelTop();
-
+    private boolean handleSideConfigClick(double mouseX, double mouseY, boolean back) {
+        MachineLayout.Box panel = menu.sidePanel();
         List<TransferKind> kinds = menu.sideKinds();
         for (int tab = 0; tab < kinds.size(); tab++) {
-            TransferKind kind = kinds.get(tab);
-            int tabX = x + 2 + tab * 20;
-            if (isOver(mouseX, mouseY, tabX, y + 2, 18, 14)) {
-                selectedKind = kind;
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.kindTab(panel, tab))) {
+                selectedKind = kinds.get(tab);
                 playClick();
                 return true;
             }
         }
 
         for (RelativeSide side : RelativeSide.all()) {
-            int[] cell = faceCell(side);
-            int faceX = x + 4 + cell[0] * FACE_SIZE;
-            int faceY = y + 20 + cell[1] * FACE_SIZE;
-            if (isOver(mouseX, mouseY, faceX, faceY, FACE_SIZE, FACE_SIZE)) {
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.face(panel, side))) {
                 if (!menu.sideBlocked(side)) {
-                    pressButton(MachineMenu.BUTTON_SIDES_START + selectedKind().ordinal() * 6 + side.ordinal());
+                    pressButton(MachineMenu.sideButton(selectedKind(), side, back));
                 }
                 return true;
             }
         }
 
         for (boolean push : new boolean[]{false, true}) {
-            if (menu.showsAutoToggle(push) && isOver(mouseX, mouseY, autoLeft(x, push), y + AUTO_Y, AUTO_WIDTH, AUTO_HEIGHT)) {
+            if (menu.showsAutoToggle(push) && Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.auto(panel, push))) {
                 pressButton(MachineMenu.BUTTON_AUTO_START + selectedKind().ordinal() * 2 + (push ? 1 : 0));
                 return true;
             }

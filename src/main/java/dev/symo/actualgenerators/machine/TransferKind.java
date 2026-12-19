@@ -2,11 +2,11 @@ package dev.symo.actualgenerators.machine;
 
 /**
  * The kinds of thing that cross a face: the three a machine is configured for, and a redstone
- * level, which only a Logic Port carries.
+ * level, which only a Logic Pad carries.
  *
  * <p>Every machine carries a configuration for all three material kinds even if it has no
  * inventory or tanks — that keeps configuration copy/paste between different machines lossless.
- * Machine code walks {@link #material()} and never sees redstone; the port's channels walk
+ * Machine code walks {@link #material()} and never sees redstone; the pad's channels walk
  * {@link #all()}.
  */
 public enum TransferKind {

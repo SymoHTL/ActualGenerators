@@ -13,16 +13,16 @@ Every machine in the mod, generators included, is built on one chassis. Learn it
 
 ## Faces
 
-Each of the six faces has a mode per kind of thing (items, energy): in, out, both, or closed. The
+Each of the six faces has a mode per kind of thing (items, energy): Input, Output, Input and output, or Disabled. The
 face buttons in the window are a cross of six squares; a left click steps a face forward, a right
 click steps it back. A face says what is *allowed* through it. A pipe or a pad on that face may pull
 or push whatever the mode allows, whenever it likes.
 
-## Auto push and pull
+## Auto-input and auto-output
 
-Under the face cross sit two more switches per kind: **auto push** and **auto pull**. These are
-the machine's own initiative: with auto push on, it shoves its output into whatever sits on an
-output face; with auto pull on, it takes from whatever sits on an input face.
+Under the face cross sit two more switches per kind: **Auto-output** and **Auto-input**. These are
+the machine's own initiative: with Auto-output on, it shoves its output into whatever sits on an
+output face; with Auto-input on, it takes from whatever sits on an input face.
 
 Both are **off** on a freshly placed machine. A machine moves nothing on its own until told to,
 but its faces still let anything else move things through them. The two questions are kept apart
@@ -35,11 +35,12 @@ brought forward whenever a slot can no longer cover one more batch.
 
 ## Redstone
 
-The **R** button cycles through the redstone modes: always run, run on high, run on low, run on
-pulse. Left click next, right click previous. A machine that is not allowed to run keeps its
+The redstone button, a small square that is grey, red or green by its mode, cycles through the
+redstone modes: Ignored, Needs a signal and Needs no signal.
+Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
 
-## The config card
+## The Config Card
 
 The **Config Card** copies a machine's whole configuration: face modes, auto switches, redstone
 mode, and the Resonance Crusher's learned recipes. Crouch and use it on a machine to copy;
@@ -56,8 +57,12 @@ that ate your upgrades would be a bug.
 ## Reading the window
 
 - The **energy meter** on the right is the buffer, with capacity and FE/t on hover.
-- The **ramp bar** beside the upgrade row is the overclock ramp on a processing machine, and the
+- The **ramp bar** in the bottom row is the overclock ramp on a processing machine, and the
   warm-up on a passive generator. Same bar, different label.
+- The **Upgrades tab** at the top of the window's right edge opens a panel beside the window:
+  a row for the tier and one for every [upgrade](upgrades.md) the machine takes, each with its
+  slot, how many are fitted, what that buys (green) and what it costs (red). Click the tab
+  again to put the panel away. A shift-click fits an upgrade or a tier with the panel shut.
 - The **progress arrow**, where there is one, says what fraction of the current operation is done,
   and "Nothing in progress" when idle.
 - Every empty upgrade slot draws a faded picture of what it takes. Nothing is a bare square.

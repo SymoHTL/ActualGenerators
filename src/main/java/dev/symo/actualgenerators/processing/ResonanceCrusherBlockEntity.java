@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
@@ -118,7 +120,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     @Override
     protected int baseEnergyPerTick() {
-        return ServerConfig.valueOr(ServerConfig.CRUSHER_FE_PER_TICK, 120);
+        return EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1);
     }
 
     /** Ticks one operation takes at base speed, for whatever the crusher is chewing on. */
@@ -131,9 +133,13 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     /** The same, for a recipe already in hand — a calibration takes several times as long. */
     private int baseTicksFor(RecipeHolder<CrushingRecipe> holder, boolean known) {
-        int recipeTicks = holder.value().ticks();
-        int ticks = recipeTicks > 0 ? recipeTicks : ServerConfig.valueOr(ServerConfig.CRUSHER_TICKS, 100);
+        int ticks = knownTicks(holder.value());
         return known ? ticks : ticks * calibrationMultiplier();
+    }
+
+    /** Ticks one operation of a recipe the crusher has calibrated takes at base speed. */
+    public static int knownTicks(CrushingRecipe recipe) {
+        return recipe.ticks() > 0 ? recipe.ticks() : ServerConfig.valueOr(ServerConfig.CRUSHER_TICKS, 100);
     }
 
     public static int calibrationMultiplier() {
@@ -143,12 +149,6 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     /** The chance, per item in a batch, that a tuned crusher shakes an extra one loose. */
     public static double bonusChance() {
         return ServerConfig.valueOr(ServerConfig.CRUSHER_BONUS_PERMILLE, 250) / 1000.0;
-    }
-
-    @Override
-    public int displayedEnergyRate() {
-        // Negative: this one spends power rather than making it.
-        return isWorking() ? -currentEnergyPerTick(Math.max(1, currentBatch())) : 0;
     }
 
     // ------------------------------------------------------------------ work
@@ -199,7 +199,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         if (holder == null) {
             progress = 0;
             workingOn = null;
-            return false;
+            return stop(inputs.getStackInSlot(0).isEmpty() ? Halt.NO_INPUT : Halt.NO_RECIPE);
         }
         // Progress belongs to the material it was earned on. Swapping cobble for iron ore at the
         // last tick must not finish the iron for free.
@@ -211,7 +211,8 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         boolean known = tuned.contains(holder.id());
         int batch = batchFor(holder.value(), known);
         if (batch <= 0) {
-            return false;
+            boolean enough = inputs.getStackInSlot(0).getCount() >= Math.max(1, holder.value().inputCount());
+            return stop(enough ? Halt.NO_ROOM : Halt.TOO_LITTLE);
         }
         if (progress > 0 && lot > 0) {
             batch = Math.min(batch, lot);

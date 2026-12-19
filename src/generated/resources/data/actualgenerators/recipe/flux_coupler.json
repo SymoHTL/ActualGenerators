@@ -6,19 +6,22 @@
       "item": "actualgenerators:circuit_board"
     },
     "C": {
-      "tag": "c:ingots/copper"
+      "item": "actualgenerators:constantan_heating_coil"
     },
-    "I": {
-      "tag": "c:ingots/iron"
+    "G": {
+      "item": "actualgenerators:reactor_glass"
     },
     "X": {
-      "item": "actualgenerators:flux_crystal"
+      "item": "actualgenerators:lead_flux_crystal"
+    },
+    "Z": {
+      "item": "actualgenerators:geothermal_casing"
     }
   },
   "pattern": [
-    " C ",
-    "IXI",
-    " B "
+    "ZCZ",
+    "GXG",
+    "ZBZ"
   ],
   "result": {
     "count": 1,

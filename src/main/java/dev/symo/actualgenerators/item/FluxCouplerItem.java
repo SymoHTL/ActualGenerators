@@ -66,8 +66,8 @@ public class FluxCouplerItem extends Item {
      * FE/t before upgrades: whatever the crystal it is drawing on can give.
      *
      * <p>The pace belongs to the crystal rather than to the coupler. A better crystal is a faster
-     * one wherever it is used, so a tier of crystal that moves charge quickly does so in a pocket
-     * as well as in a machine, and the coupler needs to know nothing about tiers to benefit.
+     * one wherever it is used, so a Lithium Flux Crystal moves charge a hundred times as fast as a
+     * Lead one in a pocket too, and the coupler needs to know nothing about which kinds there are.
      */
     public static int baseRatePerTick(ItemStack coupler) {
         return FluxCrystalItem.transferRate(crystalInHand(coupler));
@@ -129,7 +129,7 @@ public class FluxCouplerItem extends Item {
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             ItemStack stack = slots.getStackInSlot(slot);
             if (stack.getItem() instanceof FluxCrystalItem) {
-                total += FluxCrystalItem.capacity() * stack.getCount();
+                total += FluxCrystalItem.capacity(stack) * stack.getCount();
             }
         }
         return total;

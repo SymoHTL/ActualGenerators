@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.locating.IModFile;
 
@@ -56,7 +57,7 @@ final class MachineWindowText {
                         .sorted()
                         .forEach(path -> languages.put(name(path.getFileName().toString()), parse(path)));
             } catch (IOException failed) {
-                throw new IllegalStateException("cannot read the mod's language files", failed);
+                throw new GameTestAssertException("cannot read the mod's language files: " + failed);
             }
         }
         if (languages.isEmpty()) {
@@ -79,7 +80,7 @@ final class MachineWindowText {
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             return entries(JsonParser.parseReader(reader));
         } catch (IOException failed) {
-            throw new IllegalStateException("cannot read " + path, failed);
+            throw new GameTestAssertException("cannot read " + path + ": " + failed);
         }
     }
 
@@ -87,11 +88,11 @@ final class MachineWindowText {
         String resource = "/assets/" + ActualGenerators.MODID + "/lang/en_us.json";
         try (InputStream stream = MachineWindowText.class.getResourceAsStream(resource)) {
             if (stream == null) {
-                throw new IllegalStateException("no " + resource + " to measure windows against");
+                throw new GameTestAssertException("no " + resource + " to measure windows against");
             }
             return entries(JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
         } catch (IOException failed) {
-            throw new IllegalStateException("cannot read " + resource, failed);
+            throw new GameTestAssertException("cannot read " + resource + ": " + failed);
         }
     }
 

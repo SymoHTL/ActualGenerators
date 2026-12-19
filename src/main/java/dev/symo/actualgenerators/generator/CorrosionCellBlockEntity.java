@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
@@ -120,14 +121,14 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         }
         // A full buffer means the reaction has nowhere to go; idle rather than waste copper.
         if (energy.isFull()) {
-            return false;
+            return stop(Halt.BUFFER_FULL);
         }
         if (processing.isEmpty() && !commitBatch()) {
             return false;
         }
 
         // Each tick does its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        energy.generate(generatedEnergyPerTick(processing.getCount()));
+        make(generatedEnergyPerTick(processing.getCount()));
         progress += tickOf(baseTicksPerStage());
         setChanged();
         if (progress >= WHOLE_OPERATION) {
@@ -148,7 +149,8 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
     private boolean commitBatch() {
         int batch = currentBatch();
         if (batch <= 0) {
-            return false;
+            ItemStack waiting = inputs.getStackInSlot(0);
+            return stop(waiting.isEmpty() ? Halt.NO_INPUT : nextStageOf(waiting) == null ? Halt.NO_RECIPE : Halt.NO_ROOM);
         }
         processing = inputs.extractItem(0, batch, false);
         progress = 0;
@@ -169,7 +171,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
 
         ItemStack finished = new ItemStack(result, processing.getCount());
         if (!outputs.insertItem(0, finished, true).isEmpty()) {
-            return false;
+            return stop(Halt.NO_ROOM);
         }
         outputs.insertItem(0, finished, false);
         processing = ItemStack.EMPTY;
@@ -194,12 +196,6 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
             return 0;
         }
         return Math.max(0, Math.min(Math.min(maxBatch(), input.getCount()), roomFor(result)));
-    }
-
-    @Override
-    public int displayedEnergyRate() {
-        int batch = processing.isEmpty() ? currentBatch() : processing.getCount();
-        return batch <= 0 ? 0 : generatedEnergyPerTick(batch);
     }
 
     /** The batch already taken out of the input slot, empty when the cell is between operations. */

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
@@ -26,19 +27,21 @@ import java.util.ArrayList;
 /**
  * A buffer with a network attached: how much it holds, how many pads it is paying for, the
  * network line that picks or leaves a network, same as on a pad, and the network's reach with
- * the two slots that make it (range upgrades, the Unbound Link Card), beside the energy upgrade.
+ * the two slots that make it (range upgrades, the Unbound Link Card) in the bottom row.
  */
 public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_LINKED = BASE_DATA_SIZE;
-    public static final int DATA_PORTS = BASE_DATA_SIZE + 1;
+    public static final int DATA_PADS = BASE_DATA_SIZE + 1;
     /** The reach of the network the injector is on, or of its own slots while it is on none. */
     public static final int DATA_REACH_UPGRADES = BASE_DATA_SIZE + 2;
     public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 4;
+    /** What the network's passes took out of this buffer in the last second, a long in four slices. */
+    public static final int DATA_PAID = BASE_DATA_SIZE + 4;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 8;
 
-    /** The range upgrades and the card, in the bottom row after the energy upgrade's slot. */
-    public static final int RANGE_SLOT_X = UPGRADE_SLOT_X + 18;
-    public static final int CARD_SLOT_X = UPGRADE_SLOT_X + 36;
+    /** The range upgrades and the card, first in the bottom row: the energy upgrade is in the upgrade panel. */
+    public static final int RANGE_SLOT_X = UPGRADE_SLOT_X;
+    public static final int CARD_SLOT_X = UPGRADE_SLOT_X + 18;
 
     /** Well clear of the machine menu's own button ids. */
     public static final int BUTTON_NETWORK_PICK = 300;
@@ -119,8 +122,28 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     }
 
     /** Pads on the network this injector is paying for. */
-    public int servedPorts() {
-        return data.get(DATA_PORTS);
+    public int servedPads() {
+        return data.get(DATA_PADS);
+    }
+
+    /** What the network's passes took out of this injector over the last second, in all. */
+    public long paidOverTheLastSecond() {
+        return huge(DATA_PAID);
+    }
+
+    /**
+     * A second's spending as FE a tick, the way the window writes it: one decimal under a
+     * hundred, whole and grouped from there. One FE in the second is 0.05 a tick and rounds
+     * up to 0.1, so a network that costs something never reads as free.
+     */
+    public static String perTick(long overTheLastSecond) {
+        if (overTheLastSecond <= 0) {
+            return "0";
+        }
+        long tenths = Math.round(overTheLastSecond * 10.0 / EnergyInjectorBlockEntity.USAGE_TICKS);
+        return tenths >= 1000
+                ? TextWidth.number(Math.round(overTheLastSecond / (double) EnergyInjectorBlockEntity.USAGE_TICKS))
+                : tenths / 10 + "." + tenths % 10;
     }
 
     /** How far the network reaches: the best of its injectors, this one's own while it is on none. */
@@ -169,9 +192,11 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         protected int extra(int index) {
             return switch (index) {
                 case DATA_LINKED -> machine.isLinked() ? 1 : 0;
-                case DATA_PORTS -> machine.servedPorts();
+                case DATA_PADS -> machine.servedPads();
                 case DATA_REACH_UPGRADES -> reach().upgrades();
                 case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
+                case DATA_PAID, DATA_PAID + 1, DATA_PAID + 2, DATA_PAID + 3 ->
+                        pieceOf(machine.paidOverTheLastSecond(), DATA_PAID, index);
                 default -> 0;
             };
         }
@@ -187,15 +212,38 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public List<Component> readoutLines() {
         return List.of(
                 Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
-                Component.empty(),
+                Component.translatable("gui.actualgenerators.injector.usage", perTick(paidOverTheLastSecond())),
                 isLinked()
-                        ? Component.translatable("gui.actualgenerators.injector.serving", servedPorts())
+                        ? Component.translatable(Counted.key("gui.actualgenerators.injector.serving", servedPads()),
+                                TextWidth.number(servedPads()))
                         : Component.empty());
+    }
+
+    /** Two lines over the network button (what it holds, what it pays a tick) and one under it. */
+    private static final int[] LINE_Y = {18, 28, MachineLayout.LINE_Y[2]};
+
+    @Override
+    public MachineLayout.Box readoutBox(int line) {
+        return new MachineLayout.Box("readout line " + (line + 1), MachineLayout.TEXT_X, LINE_Y[line],
+                MachineLayout.ENERGY_FILL.x() - 1 - MachineLayout.TEXT_X, MachineLayout.LINE_HEIGHT);
     }
 
     @Override
     public List<MachineLayout.Box> extraChrome() {
         return List.of(NETWORK_BUTTON, REACH_LINE);
+    }
+
+    /** What the network button says: the network's name, cut where the button ends, or that there is none. */
+    public PadWindowText.Line networkLine() {
+        return networkLine(isLinked(), machine.networkName());
+    }
+
+    public static PadWindowText.Line networkLine(boolean linked, String name) {
+        MachineLayout.Box text = PadWindowText.part(NETWORK_BUTTON, "text", 3, 2, NETWORK_BUTTON.width() - 6, 8);
+        if (!linked) {
+            return PadWindowText.line(text, PadWindowText.Tone.LIGHT, Component.translatable("gui.actualgenerators.link.unlinked"));
+        }
+        return PadWindowText.named(text, PadWindowText.Tone.LIGHT, name, shown -> shown);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.menu.TextWidth;
 import io.netty.buffer.ByteBuf;
@@ -84,6 +85,7 @@ public record LinkReach(int upgrades, boolean unbound) {
     public Component extent() {
         return unbound ? Component.translatable("gui.actualgenerators.link.reach.every")
                 : wholeDimension() ? Component.translatable("gui.actualgenerators.link.reach.dimension")
-                : Component.translatable("gui.actualgenerators.link.reach.blocks", TextWidth.number(range()));
+                : Component.translatable(Counted.key("gui.actualgenerators.link.reach.blocks", range()),
+                        TextWidth.number(range()));
     }
 }

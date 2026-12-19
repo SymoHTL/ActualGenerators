@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -201,6 +202,6 @@ public final class SurgeBankTests {
         if (helper.getBlockEntity(pos) instanceof SurgeBankBlockEntity bank) {
             return bank;
         }
-        throw new IllegalStateException("no surge bank at " + pos);
+        throw new GameTestAssertException("no surge bank at " + pos);
     }
 }

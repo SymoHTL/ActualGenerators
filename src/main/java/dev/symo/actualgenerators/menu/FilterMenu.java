@@ -18,11 +18,11 @@ import java.util.List;
  * A Filter item's window: one list of entries, a row each, and one button that adds one.
  *
  * <p>The list page is the filter read at a glance: each row is the entry's picture and name, its
- * marks (IN, EX, whether it lets its match through or stops it) and a remove button. <b>Add</b>
+ * marks (IN, OUT, whether it lets its match through or stops it) and a remove button. <b>Add</b>
  * asks what kind of entry, an item or a tag, and opens that entry's page; so does a click on a
  * row. The pages are the screen's, over this one menu: the item page is a slot to click the item
  * or fluid into, the entry's data (what used to be NBT) written out with a Match/Ignore switch,
- * and the three switches every entry has, IN, EX and whitelist-or-blacklist; the tag page is the
+ * and the three switches every entry has, IN, OUT and allow-or-block; the tag page is the
  * same slot, the same three switches and a list of the pictured thing's tags to pick from.
  *
  * <p>The slot on the pages is a picture, never an item: nothing is behind it, so no vanilla move
@@ -64,6 +64,13 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 168, ROW_Y, 4, ROWS * ROW_HEIGHT);
     /** The pad window's Reset tab, the same in the same place: in the bay off the right edge, the list page only. */
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 6, MachineLayout.BAY_WIDTH, 22);
+    /** The word over the player's slots, on the list page. */
+    public static final MachineLayout.Box INVENTORY_LABEL = new MachineLayout.Box("inventory label", 8, HEIGHT - 94, 160, 9);
+    /**
+     * What a list with nothing in it says, across its first row. A box of its own: the row's
+     * label box ends where the marks begin, and an empty list has no marks to stop for.
+     */
+    public static final MachineLayout.Box EMPTY_LINE = new MachineLayout.Box("empty line", 28, ROW_Y + 5, 140, 9);
 
     private static final int SLOT = 18;
     private static final int PLAYER_INVENTORY_X = 8;
@@ -78,9 +85,9 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box ENTRY_NAME = new MachineLayout.Box("entry name", 30, 18, 138, 9);
     /** Item page only: whether the data written below has to match. */
     public static final MachineLayout.Box ENTRY_MATCH_BUTTON = new MachineLayout.Box("entry match", 30, 29, 62, 12);
-    public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 94, 29, 18, 12);
-    public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 114, 29, 18, 12);
-    public static final MachineLayout.Box ENTRY_MODE_BUTTON = new MachineLayout.Box("entry mode", 134, 29, 34, 12);
+    public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 94, 29, 16, 12);
+    public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 112, 29, 22, 12);
+    public static final MachineLayout.Box ENTRY_MODE_BUTTON = new MachineLayout.Box("entry mode", 136, 29, 32, 12);
     /** Item page: the entry's components, written out, wheel to scroll. */
     /** The item page's data box: the entry's components as text to edit, Apply under it, and what came of the last Apply. */
     public static final MachineLayout.Box ENTRY_DATA = new MachineLayout.Box("entry data", 8, 44, 160, 66);
@@ -109,7 +116,7 @@ public class FilterMenu extends AbstractContainerMenu {
         return new MachineLayout.Box("row " + row + " label", 28, ROW_Y + row * ROW_HEIGHT + 5, 72, 9);
     }
 
-    /** IN, EX and the mode, as small marks. */
+    /** IN, OUT and the mode, as small marks. */
     public static MachineLayout.Box rowMarks(int row) {
         return new MachineLayout.Box("row " + row + " marks", 102, ROW_Y + row * ROW_HEIGHT + 5, 48, 9);
     }
@@ -133,12 +140,18 @@ public class FilterMenu extends AbstractContainerMenu {
         return listChrome(List.of(ADD_ITEM_BUTTON, ADD_TAG_BUTTON));
     }
 
+    /** The list page with no entry: no rows, no scrollbar, no Reset tab, one line saying so. */
+    public static List<MachineLayout.Box> emptyChrome() {
+        return new ArrayList<>(List.of(TITLE, ADD_BUTTON, EMPTY_LINE, INVENTORY_LABEL));
+    }
+
     private static List<MachineLayout.Box> listChrome(List<MachineLayout.Box> top) {
         List<MachineLayout.Box> boxes = new ArrayList<>();
         boxes.add(TITLE);
         boxes.addAll(top);
         boxes.add(SCROLLBAR);
         boxes.add(RESET_TAB);
+        boxes.add(INVENTORY_LABEL);
         for (int row = 0; row < ROWS; row++) {
             boxes.add(rowIcon(row));
             boxes.add(rowLabel(row));

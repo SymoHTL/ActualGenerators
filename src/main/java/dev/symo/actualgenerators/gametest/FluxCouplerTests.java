@@ -46,20 +46,20 @@ public final class FluxCouplerTests {
         ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
         IItemHandlerModifiable slots = FluxCouplerItem.slots(coupler);
         slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT,
-                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity()));
+                FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
 
-        ItemStack gear = ModItems.FLUX_CRYSTAL.toStack();
+        ItemStack gear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
         long expected = (long) FluxCouplerItem.ratePerTick(coupler) * FluxCouplerItem.intervalTicks();
 
         FluxCouplerItem.run(coupler, List.of(gear));
 
         helper.assertValueEqual(FluxCrystalItem.energyOf(gear), expected,
                 "a pass hands over exactly one interval's worth of FE");
-        helper.assertValueEqual(FluxCouplerItem.chargeHeld(coupler), FluxCrystalItem.capacity() - expected,
+        helper.assertValueEqual(FluxCouplerItem.chargeHeld(coupler), ModItems.LEAD_FLUX_CRYSTAL.get().capacity() - expected,
                 "and the crystals it is holding are down by the same amount");
         helper.assertValueEqual(
                 FluxCrystalItem.energyOf(FluxCouplerItem.slots(coupler).getStackInSlot(FluxCouplerItem.SLOT_WORKING)),
-                FluxCrystalItem.capacity() - expected,
+                ModItems.LEAD_FLUX_CRYSTAL.get().capacity() - expected,
                 "with the part-charged crystal still in hand rather than back in the pile");
 
         helper.succeed();
@@ -78,10 +78,10 @@ public final class FluxCouplerTests {
         Inventory inventory = player.getInventory();
         ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
         FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT,
-                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity()));
+                FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
         inventory.setItem(0, coupler);
-        ItemStack gear = ModItems.FLUX_CRYSTAL.toStack();
-        long start = FluxCrystalItem.capacity();
+        ItemStack gear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
+        long start = ModItems.LEAD_FLUX_CRYSTAL.get().capacity();
 
         // A click on the input slot, which the pass has just emptied into the working slot.
         FluxCouplerMenu clickedOn = new FluxCouplerMenu(1, inventory, 0);
@@ -111,14 +111,14 @@ public final class FluxCouplerTests {
         ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
         IItemHandlerModifiable slots = FluxCouplerItem.slots(coupler);
         // A crystal has to be in there before the rate means anything: the crystal sets the pace.
-        slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT, ModItems.FLUX_CRYSTAL.toStack());
+        slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT, ModItems.LEAD_FLUX_CRYSTAL.toStack());
         long perPass = (long) FluxCouplerItem.ratePerTick(coupler) * FluxCouplerItem.intervalTicks();
 
         // Two crystals holding a single pass between them, so one pass empties both.
         slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT,
-                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 2, perPass / 2));
+                FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 2, perPass / 2));
 
-        ItemStack gear = ModItems.FLUX_CRYSTAL.toStack();
+        ItemStack gear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
         FluxCouplerItem.run(coupler, List.of(gear));
 
         slots = FluxCouplerItem.slots(coupler);
@@ -146,10 +146,10 @@ public final class FluxCouplerTests {
                 "an empty coupler has nothing to draw on and no rate to quote");
 
         FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT,
-                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity()));
+                FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
 
         helper.assertValueEqual(FluxCouplerItem.baseRatePerTick(coupler),
-                FluxCrystalItem.transferRate(ModItems.FLUX_CRYSTAL.toStack()),
+                FluxCrystalItem.transferRate(ModItems.LEAD_FLUX_CRYSTAL.toStack()),
                 "and a loaded one moves charge at the crystal's own rate");
 
         helper.succeed();
@@ -165,15 +165,15 @@ public final class FluxCouplerTests {
 
         for (ItemStack coupler : new ItemStack[]{plain, upgraded}) {
             FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT,
-                    FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity()));
+                    FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
         }
 
         helper.assertTrue(FluxCouplerItem.ratePerTick(upgraded) > FluxCouplerItem.ratePerTick(plain),
                 "an energy upgrade has to buy something, got " + FluxCouplerItem.ratePerTick(upgraded)
                         + " against " + FluxCouplerItem.ratePerTick(plain));
 
-        ItemStack plainGear = ModItems.FLUX_CRYSTAL.toStack();
-        ItemStack upgradedGear = ModItems.FLUX_CRYSTAL.toStack();
+        ItemStack plainGear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
+        ItemStack upgradedGear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
         FluxCouplerItem.run(plain, List.of(plainGear));
         FluxCouplerItem.run(upgraded, List.of(upgradedGear));
 
@@ -191,8 +191,8 @@ public final class FluxCouplerTests {
 
         ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
         FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT,
-                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, FluxCrystalItem.capacity()));
-        ItemStack gear = ModItems.FLUX_CRYSTAL.toStack();
+                FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
+        ItemStack gear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
 
         helper.assertTrue(FluxCouplerItem.isActive(coupler), "a fresh coupler starts switched on");
         FluxCouplerItem.setActive(coupler, false);
@@ -204,7 +204,7 @@ public final class FluxCouplerTests {
             coupler.inventoryTick(helper.getLevel(), player, 0, false);
         }
 
-        helper.assertValueEqual(FluxCouplerItem.chargeHeld(coupler), FluxCrystalItem.capacity(),
+        helper.assertValueEqual(FluxCouplerItem.chargeHeld(coupler), ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
                 "a coupler that is off spends nothing");
         helper.assertValueEqual(FluxCrystalItem.energyOf(gear), 0L, "and charges nothing");
 
@@ -225,7 +225,7 @@ public final class FluxCouplerTests {
 
         int count = 47;
         inventory.setItem(0, ModItems.FLUX_COUPLER.toStack());
-        inventory.setItem(1, FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), count, FluxCrystalItem.capacity()));
+        inventory.setItem(1, FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), count, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
 
         FluxCouplerMenu menu = new FluxCouplerMenu(1, inventory, 0);
         // Menu slots: four for the coupler, 27 for the inventory, then the hotbar -- so the second
@@ -250,9 +250,9 @@ public final class FluxCouplerTests {
         FluxCouplerMenu menu = new FluxCouplerMenu(1, inventory, 0);
         helper.assertValueEqual(menu.progress(), 0.0, "an empty hand is no progress at all");
 
-        long capacity = FluxCrystalItem.capacity();
+        long capacity = ModItems.LEAD_FLUX_CRYSTAL.get().capacity();
         menu.getSlot(FluxCouplerItem.SLOT_WORKING).set(
-                FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), 1, capacity / 4));
+                FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, capacity / 4));
         helper.assertValueEqual(Math.round(menu.progress() * 100), 75L,
                 "a crystal down to a quarter is three quarters used");
         helper.assertValueEqual(menu.chargeInHand(), capacity / 4, "and the tooltip shows what is left");
@@ -317,7 +317,7 @@ public final class FluxCouplerTests {
 
         ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
         inventory.setItem(0, coupler);
-        inventory.setItem(1, ModItems.FLUX_CRYSTAL.toStack(8));
+        inventory.setItem(1, ModItems.LEAD_FLUX_CRYSTAL.toStack(8));
         inventory.setItem(2, ModItems.FLUX_COUPLER.toStack());
 
         List<ItemStack> gear = FluxCouplerItem.chargeableGear(player, coupler);

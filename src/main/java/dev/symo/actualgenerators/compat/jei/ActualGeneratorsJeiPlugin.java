@@ -63,10 +63,10 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
         registration.addGhostIngredientHandler(dev.symo.actualgenerators.client.FilterScreen.class,
                 new FilterGhostHandler());
-        registration.addGhostIngredientHandler(dev.symo.actualgenerators.client.LinkPortScreen.class,
+        registration.addGhostIngredientHandler(dev.symo.actualgenerators.client.LogicPadScreen.class,
                 new PadFilterGhostHandler());
         bay(registration, dev.symo.actualgenerators.client.MachineScreen.class);
-        bay(registration, dev.symo.actualgenerators.client.LinkPortScreen.class);
+        bay(registration, dev.symo.actualgenerators.client.LogicPadScreen.class);
         bay(registration, dev.symo.actualgenerators.client.FilterScreen.class);
     }
 
@@ -80,7 +80,13 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                         MachineLayout.BAY_WIDTH, gui.getYSize()));
                 if (gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine && machine.isSidePanelOpen()) {
                     // The side panel and its one-pixel border, while it is out.
-                    MachineLayout.Box panel = MachineLayout.SIDE_PANEL;
+                    MachineLayout.Box panel = machine.getMenu().sidePanel();
+                    areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
+                            panel.width() + 2, panel.height() + 2));
+                }
+                if (gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine && machine.isUpgradePanelOpen()) {
+                    // And the upgrade panel off the left edge, the same.
+                    MachineLayout.Box panel = machine.getMenu().upgradePanel();
                     areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
                             panel.width() + 2, panel.height() + 2));
                 }
@@ -104,8 +110,10 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         }
 
         // The items whose point is not obvious from a recipe.
-        registration.addItemStackInfo(ModItems.FLUX_CRYSTAL.get().getDefaultInstance(),
-                Component.translatable("jei.actualgenerators.flux_crystal"));
+        for (var crystal : ModItems.fluxCrystals()) {
+            registration.addItemStackInfo(crystal.get().getDefaultInstance(),
+                    Component.translatable("jei.actualgenerators.flux_crystal"));
+        }
         registration.addItemStackInfo(ModItems.LINKING_TOOL.get().getDefaultInstance(),
                 Component.translatable("jei.actualgenerators.linking_tool"));
         registration.addItemStackInfo(ModItems.FILTER.get().getDefaultInstance(),

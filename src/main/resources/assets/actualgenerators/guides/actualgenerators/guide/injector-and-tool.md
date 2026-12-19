@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Networks, the injector and the tool
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 40
 item_ids:
   - actualgenerators:linking_tool
@@ -32,12 +32,16 @@ the top; the world hides it, so inside a base it stays out of the way. A network
 whole dimension has no globe. **Crouch and use** the tool to choose what it draws: pads, centres and lines, the reach,
 and whether the first two show through walls.
 
+Under a pad's network name the tool draws small triangles for what that pad does, a column a
+channel in the channel's colour: up for sending, down for receiving. They are dim while the pad is
+paused and on a pad that is on no network yet, where they show what it would do.
+
 ## A network is a named, coloured thing you make
 
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
 channels, colour and labels, until its owner clicks the cross on its row in the picker; the cross
 does nothing while anything is still on the network. The picker has a row of sixteen dye cells
-that paint the current network; a fresh network gets a colour from its name so two are told apart
+that paint the current network; a fresh network gets a colour of its own so two are told apart
 before anyone picks.
 
 ## Whose network it is
@@ -68,14 +72,14 @@ pads, moved every time a pad joins or leaves. Every pad of the network reaches a
 centre as the network does, so a network grows from the middle out rather than from whichever pad
 was placed first. The injectors do not count: one pays from anywhere while its chunk is loaded.
 
-A network reaches 16 blocks until its reach is fitted in an **Energy Injector** on it: put Range
-Upgrades and the card in the injector's window, or crouch and use them on the injector. With more
+A network reaches 16 blocks until its reach is fitted in an **Energy Injector** on it: put Link Range
+Upgrades and the Unbound Link Card in the injector's window, or crouch and use them on the injector. With more
 than one injector on the network, the best one counts. Break an injector and it drops what it held,
 and the network loses that reach.
 
 The pad window's network line turns red with "out of reach" when a pad is too far.
 
-### Range Upgrade
+### Link Range Upgrade
 
 <RecipeFor id="actualgenerators:link_range_upgrade" />
 
@@ -95,16 +99,17 @@ Overworld. A network takes one card; every other injector on it refuses a second
 
 <RecipeFor id="actualgenerators:energy_injector" />
 
-Wireless costs FE, and the injector is what pays. Link it onto a network with the same tool and the
-same two clicks as a pad. Every send is paid for out of the injectors on the network: a price per
-item, per bucket, and a cut in permille of any FE moved. Every budget is clamped to what the network
-can afford before anything moves, so a network with no injector, or with flat ones, moves nothing.
+Moving things costs FE, and the injector is what pays. Link it onto a network with the same tool and
+the same two clicks as a pad. Every send of items or fluids is paid for out of the injectors on the
+network, a price per item and per bucket, and every budget is clamped to what the network can afford
+before anything moves, so a network with flat injectors moves no items and no fluids. Energy moves
+free: moving power costs no power.
 
 It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 
-The injector is the one block in the mod that **auto-pulls energy by default**. The network that
-would carry FE to an injector is the network the injector has to pay for first, so a buffer that
-waited to be pushed into could never fill.
+The injector **auto-pulls energy by default**, as only the Surge Bank also does: set beside a
+generator or a bank, it fills without a pad. A pad on the same network can feed it too, since
+energy moves free.
 
 Injectors are drawn by the tool like pads, but they are not part of the reach and get no line to
 the centre.
@@ -112,10 +117,10 @@ the centre.
 ## The overview
 
 Every network row in the picker ends in an eye. Click it and the network is laid out to read:
-whose it is and where its centre is; every channel that carries something, with its spread per kind
-and how many loaded pads send and receive on it; every pad, with a dot for its reach (green in, red
+whose it is and where its centre is; every channel that carries something, with how many loaded
+pads send and receive on it; every pad, with a dot for its reach (green in, red
 out, grey when its chunk is not loaded) and a letter and arrows per link in the channel's colour
 (I, F, E, R for the kind; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
 line for the words, and a pad's label sits on its line. Click a pad or injector line and the block
-flashes red in the world for seven seconds, through walls, tool in hand or not, so it can be found.
+flashes red in the world for seven and a half seconds, through walls, tool in hand or not, so it can be found.
 Nothing in it changes anything, and looking joins nothing; Back is the picker.

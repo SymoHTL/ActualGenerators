@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -93,17 +94,12 @@ public class HydrostaticGeneratorBlockEntity extends MachineBlockEntity implemen
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         measureColumnIfDue(level, pos);
         if (column <= 0 || energy.isFull()) {
-            return false;
+            return stop(column <= 0 ? Halt.NO_WATER : Halt.BUFFER_FULL);
         }
-        energy.generate(generatedEnergyPerTick());
+        make(generatedEnergyPerTick());
         return true;
     }
 

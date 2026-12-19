@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -25,7 +26,7 @@ public class RefineryBlockEntity extends ChemicalPlantBlockEntity {
 
     public RefineryBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REFINERY.get(), pos, state,
-                () -> ServerConfig.valueOr(ServerConfig.REFINERY_CAPACITY, 8_000L));
+                () -> ServerConfig.valueOr(ServerConfig.REFINERY_CAPACITY, 1_600_000L));
     }
 
     @Override
@@ -35,7 +36,7 @@ public class RefineryBlockEntity extends ChemicalPlantBlockEntity {
 
     @Override
     public int energyPerOperationTick() {
-        return ServerConfig.valueOr(ServerConfig.REFINERY_ENERGY_PER_OPERATION_TICK, 10);
+        return EnergyTier.perTick(ServerConfig.REFINERY_ENERGY_TIER, 3);
     }
 
     public static int side(int stop) {

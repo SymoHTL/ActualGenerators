@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
@@ -134,11 +135,6 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         return tuning().generatorEnergyPerTick(baseEnergyPerTick(), totalSpeedMultiplier(), 1);
     }
 
-    @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
     public int energyPerEnchantmentLevel() {
         return ServerConfig.valueOr(ServerConfig.COMBUSTOR_FE_PER_ENCHANTMENT_LEVEL, 2_000);
     }
@@ -156,14 +152,14 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         }
         // A full buffer means the burn has nowhere to go; idle rather than waste an enchantment.
         if (energy.isFull()) {
-            return false;
+            return stop(Halt.BUFFER_FULL);
         }
         if (processing.isEmpty() && !commitItem()) {
             return false;
         }
 
         // Each tick burns its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        energy.generate(generatedEnergyPerTick());
+        make(generatedEnergyPerTick());
         progress += tickOf(baseTicksPerItem());
         setChanged();
         if (progress >= WHOLE_OPERATION) {
@@ -182,10 +178,10 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
         ItemStack input = inputs.getStackInSlot(0);
         if (totalEnchantmentLevels(input) <= 0) {
             progress = 0;
-            return false;
+            return stop(input.isEmpty() ? Halt.NO_INPUT : Halt.NO_RECIPE);
         }
         if (!canAccept(stripped(input))) {
-            return false;
+            return stop(Halt.NO_ROOM);
         }
         processing = inputs.extractItem(0, 1, false);
         progress = 0;
@@ -196,7 +192,7 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
     private boolean deliver() {
         ItemStack result = stripped(processing);
         if (!outputs.insertItem(0, result, true).isEmpty()) {
-            return false;
+            return stop(Halt.NO_ROOM);
         }
         outputs.insertItem(0, result, false);
         processing = ItemStack.EMPTY;

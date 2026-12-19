@@ -1,0 +1,94 @@
+---
+navigation:
+  title: Logic Pads
+  icon: actualgenerators:logic_pad
+  position: 80
+item_ids:
+  - actualgenerators:logic_pad
+---
+
+# Logic Pads
+
+Wireless logistics for items, fluids, energy and a redstone level, all four. No cables, no pipes: a
+**Logic Pad** is a flat pad stuck onto a face, and pads on the same named network hand things to
+each other.
+
+<RecipeFor id="actualgenerators:logic_pad" />
+
+## A pad is a face
+
+Crouch and place a Logic Pad against a face of a chest, tank or machine. One block position holds
+up to six pads, one per direction, so a single pad block in a one-wide gap serves the machines on
+both sides. Pads are waterloggable and water never washes one off. A pad aimed at the edge of
+another pad goes beside it, on the machine behind its own spot, so a row along a wall of machines
+goes on by clicking along the row; a builder's wand or gadget from another mod lays the whole wall.
+
+A pad has no inventory, no tank and no buffer. It reads and writes the block it is on through that
+block's own sided capability, so a machine's face rules still apply and a pad never gets round them.
+
+## Two clicks to a working link
+
+1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
+2. Open a pad's window. Pick a channel on the palette along the top, open the tab of the kind you
+   want to move and tick its box so the channel carries it, then press **Out** on the sending pad
+   and **In** on the receiving one.
+
+That is the whole price. Nothing is set up for you: a fresh network carries nothing until a channel
+is told what, and a pad does nothing until In or Out is on. Filters, priorities, keep, amount and
+delay are all optional.
+
+A pad can be set up completely before it is on any network. The network line reads red until it
+is on one, and the first network the pad joins takes what its channels were told to carry.
+
+## What a pad shows
+
+A placed pad wears what it does. Its ring takes the colour of every channel the pad sends, receives
+or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
+does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
+job that is switched on needs a signal, and while the pad is paused; dark red where
+one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs no
+signal, so a sending pad wears dark corners until that is changed.
+
+The corners follow the setting, never the signal: a lever beside a pad changes nothing about how it
+looks.
+
+## Wireless costs FE for things, not for power
+
+An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items
+and fluids that network moves; the prices per item and per bucket are server config. Energy moves
+free, so a network whose injectors are flat still carries power, and nothing else. A network's
+reach is fitted in its injector too: without one it reaches sixteen blocks from its centre. An injector's window says what it
+paid a tick, over the last second.
+
+## Pushing into a pad
+
+A pad is also a door. Anything the block behind it pushes into the pad (an AE2 pattern provider, a
+hopper, a pipe from any mod) goes straight out on the channels where the pad has **Push** on, to the same
+receivers a send would reach, and whatever nobody takes is handed back in the same moment. The pad
+holds nothing in between: no inventory, no tank, no buffer.
+
+What is pushed is free and unmetered: no FE, no Amount, no Delay and no keep-behind, since the
+pusher's own limits are the limits. Everything else still applies: the channel must carry the kind,
+Push's redstone mode, the filters at both ends, priority, the pad's spread and the receivers' keep. Items,
+fluids and energy all go through this way.
+
+**Push** is its own switch beside In and Out. Out is the timed pull from the block behind the pad, and a
+hopper there would be pulled from as well as pushing, so leave Out off unless you want both.
+
+An AE2 pattern provider's pattern goes whole to ONE machine. Every pad on the provider's faces is
+one door, and all the pattern's ingredients go to a single block whose pads take every one of them
+(a hatch counts as its structure's controller). A Metallurgic Infuser with one pad for the metal and
+one for the infusing item gets both; two pads on the provider, on two networks, work the same. A
+pattern no machine can take whole is refused, and AE2 keeps the ingredients until one can. With
+AE2's blocking mode on, a machine that still holds ingredients of a pattern gets no second one, so
+twenty patterns go to twenty idle machines.
+
+## Pages
+
+- [Channels](channels.md): sixteen colours, any set of kinds, a tab per kind, spread and redstone.
+- [The four numbers](pad-numbers.md): priority, keep, amount, delay, and typing them.
+- [Redstone over the network](redstone.md): a level read at one pad and put out at another, for free.
+- [Filters](filters.md): a filter item per channel and kind, a list of item and tag entries, each allowing or blocking.
+- [The injector and the tool](injector-and-tool.md): networks, names, colours, reach and its upgrades, the overlay, the overview.
+- [Pad upgrades](pad-upgrades.md): the tier of a pad.
+- [Labels, the card and the clipboard](labels-and-cards.md): the same settings on many pads at once.

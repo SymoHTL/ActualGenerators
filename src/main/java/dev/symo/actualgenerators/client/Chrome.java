@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import net.minecraft.ChatFormatting;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.item.ItemStack;
@@ -35,7 +36,10 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 /**
  * The flat drawing the logistics windows share: a panel, a button, a slot frame, a colour per
@@ -121,11 +125,6 @@ final class Chrome {
         graphics.drawString(font, text, x, y, colour, shadow);
     }
 
-    static void text(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
-                     Component text, int colour) {
-        graphics.drawString(font, text, left + box.x(), top + box.y(), colour, false);
-    }
-
     /**
      * A line of the pad window, in the form that fits its box, at its alignment, in its tone.
      * The form is picked by the font that draws it; should a language the test never measured
@@ -147,6 +146,39 @@ final class Chrome {
         int x = left + line.x(width);
         graphics.drawString(font, run, x + line.lead(), top + line.box().y(), line.tone().colour, line.tone().shadow);
         return x;
+    }
+
+    /** How small a readout that will not fit is drawn before it is cut instead. */
+    static final float SQUEEZE = 0.75F;
+
+    /**
+     * A readout of a machine window in its box: at full size where that fits, at three quarters
+     * where that does, and past that cut short with an ellipsis. Says whether it was cut, for
+     * the tooltip that then carries the whole line.
+     */
+    static boolean drawSqueezed(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
+                                Component line, int colour) {
+        if (line.getString().isEmpty()) {
+            return false;
+        }
+        int x = left + box.x();
+        int y = top + box.y();
+        int width = font.width(line);
+        if (width <= box.width()) {
+            graphics.drawString(font, line, x, y, colour, false);
+            return false;
+        }
+        if (width * SQUEEZE <= box.width()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
+            graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
+            graphics.drawString(font, line, 0, 0, colour, false);
+            graphics.pose().popPose();
+            return false;
+        }
+        int room = Math.max(0, box.width() - font.width("..."));
+        graphics.drawString(font, font.plainSubstrByWidth(line.getString(), room) + "...", x, y, colour, false);
+        return true;
     }
 
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {
@@ -269,12 +301,36 @@ final class Chrome {
         return (r * 299 + g * 587 + b * 114) / 1000 > 128 ? INK_DARK : INK_LIGHT;
     }
 
+    /** A redstone mode's name. */
+    public static Component redstoneName(RedstoneMode mode) {
+        return Component.translatable("gui.actualgenerators.redstone." + mode.name().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * The tooltip of a button that cycles, the same for every one of them: what it is set to,
+     * every choice with the one in use marked, and, where there are more than two, how a click
+     * steps (left on, right back).
+     */
+    public static <T> List<Component> cycleTooltip(Component title, List<T> choices, T inUse,
+                                                    Function<? super T, ? extends Component> name) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(title);
+        for (T each : choices) {
+            boolean picked = each == inUse;
+            lines.add(Component.literal(picked ? "> " : "- ").append(name.apply(each))
+                    .withStyle(picked ? ChatFormatting.WHITE : ChatFormatting.GRAY));
+        }
+        if (choices.size() > 2) {
+            lines.add(Component.translatable("gui.actualgenerators.cycle.hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return lines;
+    }
+
     static int redstoneColour(RedstoneMode mode) {
         return switch (mode) {
             case ALWAYS -> 0xFF8B8B8B;
             case WITH_SIGNAL -> 0xFFC03030;
             case WITHOUT_SIGNAL -> 0xFF50A050;
-            case NEVER -> 0xFF303030;
         };
     }
 

@@ -130,4 +130,10 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
                 Component.translatable("gui.actualgenerators.impact", TextWidth.number(lastImpactEnergy())),
                 Component.translatable("gui.actualgenerators.fell", lastFallDistance(), maxFallDistance()));
     }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
+    }
 }

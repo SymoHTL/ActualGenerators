@@ -92,6 +92,15 @@ public final class ModTags {
          */
         public static final TagKey<Block> ANNIHILATION_REFUSED = tag("annihilation_refused");
 
+        /**
+         * Blocks another mod puts where a block was for a moment while it moves or swaps it
+         * (Building Gadgets' render block, which shrinks for a second where a cut block stood).
+         * A pad whose block became one of these waits: the stand-in turns into air, and the pad
+         * comes off as it always did, or into a block, and the pad looks at that. Without the
+         * wait a wall cut out by a gadget lost every pad five ticks before the gadget reached it.
+         */
+        public static final TagKey<Block> PAD_HOST_STAND_INS = tag("pad_host_stand_ins");
+
         private Blocks() {
         }
 
