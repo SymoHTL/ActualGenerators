@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyTier;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
@@ -53,8 +55,9 @@ import java.util.List;
  * <p><b>Heat</b> is the worst coil's ({@link HeatingCoilBlock#heat()}), looked at whenever the
  * structure is validated. A recipe runs where its heat is at most the furnace's, and an operation
  * takes the recipe's ticks times the recipe's heat over the furnace's: a hotter furnace is
- * faster, never cheaper. FE is drawn every working tick, {@code energyPerItemTickPerHeat} times
- * the heat times the lot, so an item costs the same FE on any coil.
+ * faster, never cheaper. FE is drawn every working tick, the furnace's energy tier
+ * ({@link EnergyTier}) times the lot on copper coils and more on hotter ones by the ratio of the
+ * heats, so an item costs the same FE on any coil.
  *
  * <p><b>Upgrades</b>: the one controller that takes the four upgrade items (Symo, call 3 b).
  * Speed and overclock shorten an operation as on any machine, at the chassis' superlinear FE;
@@ -98,7 +101,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
 
     public ElectricBlastFurnaceBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ELECTRIC_BLAST_FURNACE.get(), pos, state,
-                () -> ServerConfig.valueOr(ServerConfig.EBF_CAPACITY, 8_000L));
+                () -> ServerConfig.valueOr(ServerConfig.EBF_CAPACITY, 400_000L));
     }
 
     // ------------------------------------------------------------------ the shape
@@ -288,7 +291,12 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     /** The interior is the lot, and stack upgrades multiply it as they multiply a chassis' batch. */
     @Override
     public int maxBatch() {
-        return Math.max(1, interiorVolume()) * tuning().maxBatch(stackUpgrades());
+        return batchFor(interiorVolume());
+    }
+
+    /** The lot of a box with this interior, with the upgrades in now. */
+    public int batchFor(int interior) {
+        return Math.max(1, interior) * tuning().maxBatch(stackUpgrades());
     }
 
     /** Its hatches pull what the recipes at the worst coil's heat take, in their ratio. */
@@ -347,14 +355,17 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
 
     // ------------------------------------------------------------------ work
 
-    public static int energyPerItemTickPerHeat() {
-        return ServerConfig.valueOr(ServerConfig.EBF_ENERGY_PER_ITEM_TICK_PER_HEAT, 20);
+    /** FE a tick for one item on copper coils, before upgrades: the furnace's energy tier. */
+    public static int energyPerItemTickOnCopper() {
+        return EnergyTier.perTick(ServerConfig.EBF_ENERGY_TIER, 3);
     }
 
     /** FE a tick for one item at this heat (the running lot's own), before upgrades. */
     @Override
     protected int baseEnergyPerTick() {
-        return energyPerItemTickPerHeat() * Math.max(1, lot > 0 ? lotHeat : heat);
+        int at = Math.max(1, lot > 0 ? lotHeat : heat);
+        int copper = Math.max(1, ServerConfig.valueOr(ServerConfig.EBF_COPPER_COIL_HEAT, 2));
+        return (int) Math.min(Integer.MAX_VALUE, (long) energyPerItemTickOnCopper() * at / copper);
     }
 
     /** Ticks the running lot takes with the upgrades in now; zero between lots. */
@@ -367,6 +378,11 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
      * furnace's, so a hotter furnace is faster and an item costs the same FE on any coil.
      */
     public int lotTicksFor(int recipeTicks, int recipeHeat) {
+        return ticksAtHeat(recipeTicks, recipeHeat, heat);
+    }
+
+    /** The same on a furnace of the given heat, before upgrades. */
+    public static int ticksAtHeat(int recipeTicks, int recipeHeat, int heat) {
         return (int) Math.max(1, (long) recipeTicks * recipeHeat / Math.max(1, heat));
     }
 
@@ -381,14 +397,9 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return lot > 0 ? -currentEnergyPerTick(lot) : 0;
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed() || heat <= 0) {
-            return false;
+            return stop(isFormed() ? Halt.NO_HEAT : Halt.NOT_FORMED);
         }
         if (lot == 0 && !commit(level)) {
             return false;
@@ -396,7 +407,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
         // A share of the lot at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         if (progress < WHOLE_OPERATION) {
             if (!pay(currentEnergyPerTick(lot))) {
-                return false;
+                return stop(whyUnpaid());
             }
             progress += tickOf(lotTicks);
         }
@@ -407,7 +418,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             if (lot > 0) {
                 // Done, and the products wait for room someone took meanwhile: that costs nothing.
                 setChanged();
-                return false;
+                return stop(Halt.NO_ROOM);
             }
         }
         setChanged();
@@ -422,10 +433,15 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     private boolean commit(ServerLevel level) {
         HatchItemView hatches = inputItems();
         MultiblockRecipeInput input = MultiblockRecipeInput.of(hatches, 0, hatches.getSlots(), List.of());
+        // What stopped the recipe that came nearest to starting: the furnace says it when none starts.
+        Halt why = null;
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
             if (!runs(recipe, heat)) {
+                if (why == null && recipe.itemsOnly()) {
+                    why = Halt.TOO_COLD;
+                }
                 continue;
             }
             int batch = Math.min(maxBatch(), input.coverage(recipe));
@@ -433,6 +449,10 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
                 batch = Math.min(batch, outputItems().roomFor(result) / Math.max(1, result.getCount()));
             }
             if (batch <= 0) {
+                // A recipe it could run, had it room, says more than one it is too cold for.
+                if (why == null || why == Halt.TOO_COLD) {
+                    why = whyNoRoom(true, false);
+                }
                 continue;
             }
             for (SizedIngredient ingredient : recipe.ingredients()) {
@@ -447,7 +467,9 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             lotTicks = lotTicksFor(recipe.ticks(), recipe.heat());
             return true;
         }
-        return false;
+        return stop(why != null ? why : whyNothingMatches(input, () -> level.getRecipeManager()
+                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
+                        holder.value().itemsOnly() && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
     }
 
     /** At or under the furnace's heat, and items only until a recipe takes a fluid and the furnace a fluid hatch. */

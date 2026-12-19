@@ -110,25 +110,19 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
     }
 
     /**
-     * One channel that carries something: its kinds as a bitmask, the spread per kind (by
-     * ordinal, one entry per kind), and how many loaded pads send and receive on it.
+     * One channel that carries something: its kinds as a bitmask and how many loaded pads send
+     * and receive on it. How a send is spread is each sending pad's own and is not here.
      */
-    public record Channel(int channel, int kinds, List<Integer> spreads, int senders, int receivers) {
+    public record Channel(int channel, int kinds, int senders, int receivers) {
         public static final StreamCodec<ByteBuf, Channel> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Channel::channel,
                 ByteBufCodecs.VAR_INT, Channel::kinds,
-                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Channel::spreads,
                 ByteBufCodecs.VAR_INT, Channel::senders,
                 ByteBufCodecs.VAR_INT, Channel::receivers,
                 Channel::new);
 
         public boolean carries(TransferKind kind) {
             return (kinds & ChannelSettings.bit(kind)) != 0;
-        }
-
-        public Distribution spread(TransferKind kind) {
-            int ordinal = kind.ordinal() < spreads.size() ? spreads.get(kind.ordinal()) : 0;
-            return Distribution.values()[Math.clamp(ordinal, 0, Distribution.values().length - 1)];
         }
     }
 }

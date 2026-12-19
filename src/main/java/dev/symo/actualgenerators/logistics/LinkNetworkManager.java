@@ -52,7 +52,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Every Logic Port network on the server, and the thing that actually moves anything.
+ * Every Logic Pad network on the server, and the thing that actually moves anything.
  *
  * <p>A network is made by a player, has a name, and is the thing pads and injectors join. Its
  * centre is the mean position of its pads, moved every time one joins or leaves, and a pad has to
@@ -87,7 +87,7 @@ public class LinkNetworkManager extends SavedData {
     private static final String KEY_NAME = "Name";
     private static final String KEY_HOME = "Home";
     private static final String KEY_COLOUR = "Colour";
-    private static final String KEY_PORTS = "Ports";
+    private static final String KEY_PADS = "Pads";
     private static final String KEY_INJECTORS = "Injectors";
     private static final String KEY_RANGE = "Range";
     private static final String KEY_UNBOUND = "Unbound";
@@ -157,21 +157,21 @@ public class LinkNetworkManager extends SavedData {
         private final Map<UUID, String> members = new LinkedHashMap<>();
         private ResourceKey<Level> home = Level.OVERWORLD;
         private Vec3 center = Vec3.ZERO;
-        private final Set<PortRef> ports = new LinkedHashSet<>();
+        private final Set<PadRef> pads = new LinkedHashSet<>();
         /**
          * The pads in loaded chunks, looked up once and kept until one joins, leaves, loads or
          * unloads: a push into a pad asks for them every time, and three hundred chunk lookups
          * per hopper item added up.
          */
-        private @Nullable List<PortFace> loaded;
+        private @Nullable List<PadFace> loaded;
         /**
          * The pads sending on each channel and kind, out of the loaded ones, and every link
-         * holding a receiver list sorted for this network ({@link PortChannel#receivers()}).
+         * holding a receiver list sorted for this network ({@link PadChannel#receivers()}).
          * Both live until a pad changes, comes or goes, and a pass then costs its senders'
          * sends and nothing else.
          */
-        private final List<PortFace>[] senders = newSenderLists();
-        private final List<PortChannel> cachers = new ArrayList<>();
+        private final List<PadFace>[] senders = newSenderLists();
+        private final List<PadChannel> cachers = new ArrayList<>();
         private final Set<GlobalPos> injectors = new LinkedHashSet<>();
         /**
          * What each injector is fitted with, by where it stands, saved with it: an injector whose
@@ -185,7 +185,7 @@ public class LinkNetworkManager extends SavedData {
         private final Map<String, CompoundTag> labels = new HashMap<>();
         /** The injectors in loaded chunks, kept like {@link #loaded}. */
         private @Nullable List<EnergyInjectorBlockEntity> loadedInjectors;
-        private final ChannelSettings[] channels = new ChannelSettings[PortFace.CHANNELS];
+        private final ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
         private long nextPassAt;
         /** The soonest any of its senders is due again, found during the last pass. */
         private long nextDueAt;
@@ -199,8 +199,8 @@ public class LinkNetworkManager extends SavedData {
         }
 
         @SuppressWarnings("unchecked")
-        private static List<PortFace>[] newSenderLists() {
-            return new List[PortFace.CHANNELS * TransferKind.all().length];
+        private static List<PadFace>[] newSenderLists() {
+            return new List[PadFace.CHANNELS * TransferKind.all().length];
         }
 
         /** A pad came or went: the loaded list is stale, and everything sorted from it. */
@@ -213,7 +213,7 @@ public class LinkNetworkManager extends SavedData {
         /** A pad's switches, numbers, upgrades or redstone moved: every list sorted from them is stale. */
         void touch() {
             Arrays.fill(senders, null);
-            for (PortChannel link : cachers) {
+            for (PadChannel link : cachers) {
                 link.setReceivers(null);
             }
             cachers.clear();
@@ -318,7 +318,7 @@ public class LinkNetworkManager extends SavedData {
         List<Summary> found = new ArrayList<>(networks.size());
         for (Map.Entry<UUID, Network> entry : networks.entrySet()) {
             Network network = entry.getValue();
-            found.add(new Summary(entry.getKey(), network.name, network.colour, network.ports.size(), network.injectors.size(),
+            found.add(new Summary(entry.getKey(), network.name, network.colour, network.pads.size(), network.injectors.size(),
                     new Access(network.ownerName, network.shared, viewer != null && owns(network, viewer))));
         }
         found.sort(Comparator.comparing((Summary summary) -> summary.name().toLowerCase(Locale.ROOT))
@@ -336,22 +336,22 @@ public class LinkNetworkManager extends SavedData {
         if (network == null) {
             return null;
         }
-        List<PortFace> loaded = loadedPorts(network);
-        Map<PortRef, PortFace> byRef = new HashMap<>();
-        for (PortFace face : loaded) {
+        List<PadFace> loaded = loadedPads(network);
+        Map<PadRef, PadFace> byRef = new HashMap<>();
+        for (PadFace face : loaded) {
             byRef.put(face.ref(), face);
         }
-        List<NetworkOverview.Pad> pads = new ArrayList<>(network.ports.size());
-        for (PortRef ref : network.ports) {
-            PortFace face = byRef.get(ref);
+        List<NetworkOverview.Pad> pads = new ArrayList<>(network.pads.size());
+        for (PadRef ref : network.pads) {
+            PadFace face = byRef.get(ref);
             if (face == null) {
                 pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), false, false, network.reach, List.of(), ""));
                 continue;
             }
             List<NetworkOverview.Link> links = new ArrayList<>();
-            for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 for (TransferKind kind : TransferKind.all()) {
-                    PortChannel link = face.link(channel, kind);
+                    PadChannel link = face.link(channel, kind);
                     if (link.participates()) {
                         links.add(new NetworkOverview.Link(channel, kind,
                                 link.extractEnabled(), link.insertEnabled(), link.pushEnabled()));
@@ -375,31 +375,25 @@ public class LinkNetworkManager extends SavedData {
                     : new NetworkOverview.Injector(at, true, found.energyStorage().stored(), found.energyStorage().capacity()));
         }
         List<NetworkOverview.Channel> channels = new ArrayList<>();
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             ChannelSettings settings = network.channels[channel];
             if (!settings.carriesAnything()) {
                 continue;
             }
-            List<Integer> spreads = new ArrayList<>(TransferKind.all().length);
-            for (TransferKind kind : TransferKind.all()) {
-                spreads.add(settings.distribution(kind).ordinal());
-            }
             int senders = 0;
             int receivers = 0;
-            for (PortFace face : loaded) {
+            for (PadFace face : loaded) {
                 boolean sends = false;
                 boolean receives = false;
                 for (TransferKind kind : TransferKind.all()) {
-                    if (settings.carries(kind)) {
-                        PortChannel link = face.link(channel, kind);
-                        sends |= link.extractEnabled() || link.pushEnabled();
-                        receives |= link.insertEnabled();
-                    }
+                    PadChannel link = face.link(channel, kind);
+                    sends |= PadLook.sends(link, settings.carries(kind));
+                    receives |= PadLook.receives(link, settings.carries(kind));
                 }
                 senders += sends ? 1 : 0;
                 receivers += receives ? 1 : 0;
             }
-            channels.add(new NetworkOverview.Channel(channel, settings.kinds(), spreads, senders, receivers));
+            channels.add(new NetworkOverview.Channel(channel, settings.kinds(), senders, receivers));
         }
         return new NetworkOverview(id, network.name, network.colour, new Access(network.ownerName, network.shared, false),
                 members(id), network.home, network.center, pads, injectors, channels);
@@ -547,7 +541,7 @@ public class LinkNetworkManager extends SavedData {
      * (from before pads remembered) stays.
      */
     private void evict(Network network) {
-        for (PortFace face : loadedPorts(network)) {
+        for (PadFace face : loadedPads(network)) {
             if (!admitsId(network, face.placer())) {
                 leave(face);
             }
@@ -580,7 +574,7 @@ public class LinkNetworkManager extends SavedData {
      * @param id the network to join, or null to make a fresh one
      * @return the network the pad is now on, or null if there is no such network
      */
-    public @Nullable UUID join(PortFace face, @Nullable UUID id) {
+    public @Nullable UUID join(PadFace face, @Nullable UUID id) {
         if (id != null && !networks.containsKey(id)) {
             return null;
         }
@@ -590,16 +584,23 @@ public class LinkNetworkManager extends SavedData {
         leave(face);
         UUID joined = id != null ? id : create("", dimensionOf(face));
         Network network = networks.get(joined);
-        network.ports.add(face.ref());
+        network.pads.add(face.ref());
         network.changed();
         face.setNetworkId(joined);
         // A pad set up before it joined brings its channel kinds along, for every channel nobody
         // on the network has given a job yet. A channel that already carries something keeps it.
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        boolean broughtAKind = false;
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             int local = face.localKinds(channel);
             if (local != 0 && !network.channel(channel).carriesAnything()) {
                 network.channel(channel).setKinds(local);
+                broughtAKind = true;
             }
+        }
+        // What a channel carries decides what every pad on it does, so a kind brought along is
+        // every pad's news; a pad that brought none changed nobody's look but its own.
+        if (broughtAKind) {
+            tellLooks(network);
         }
         recenter(joined, network);
         adoptLabel(network, face);
@@ -608,12 +609,50 @@ public class LinkNetworkManager extends SavedData {
         return joined;
     }
 
-    private static ResourceKey<Level> dimensionOf(PortFace face) {
+    /**
+     * {@link #join(PadFace, UUID)} at a player's word. A pad nobody placed (a builder's gadget or
+     * a command set its block) is from then on that player's: the first to link it, since the
+     * network asks whose a pad is when it stops admitting somebody.
+     */
+    public @Nullable UUID join(PadFace face, @Nullable UUID id, @Nullable Player by) {
+        UUID joined = join(face, id);
+        if (joined != null && by != null && face.placer() == null) {
+            face.setPlacer(by.getUUID());
+        }
+        return joined;
+    }
+
+    /** {@link #joinInjector(EnergyInjectorBlockEntity, UUID)} at a player's word, as {@link #join(PadFace, UUID, Player)}. */
+    public @Nullable UUID joinInjector(EnergyInjectorBlockEntity injector, @Nullable UUID id, @Nullable Player by) {
+        UUID joined = joinInjector(injector, id);
+        if (joined != null && by != null && injector.placer() == null) {
+            injector.setPlacer(by.getUUID());
+        }
+        return joined;
+    }
+
+    /**
+     * A pad that stood where data was loaded over it is gone: it is off its network, unless the
+     * pad in its place is on the same one.
+     */
+    void replaced(PadFace old, @Nullable PadFace by) {
+        UUID id = old.networkId();
+        Network network = id == null ? null : networks.get(id);
+        if (network == null || (by != null && id.equals(by.networkId()))) {
+            return;
+        }
+        network.pads.remove(old.ref());
+        network.changed();
+        recenter(id, network);
+        setDirty();
+    }
+
+    private static ResourceKey<Level> dimensionOf(PadFace face) {
         Level level = face.level();
         return level == null ? Level.OVERWORLD : level.dimension();
     }
 
-    public void leave(PortFace face) {
+    public void leave(PadFace face) {
         UUID id = face.networkId();
         if (id == null) {
             return;
@@ -621,7 +660,7 @@ public class LinkNetworkManager extends SavedData {
         Network network = networks.get(id);
         if (network != null) {
             // The pad keeps what its channels carried, so it can be set up elsewhere as it was.
-            int[] kinds = new int[PortFace.CHANNELS];
+            int[] kinds = new int[PadFace.CHANNELS];
             for (int channel = 0; channel < kinds.length; channel++) {
                 kinds[channel] = network.channel(channel).kinds();
             }
@@ -629,7 +668,7 @@ public class LinkNetworkManager extends SavedData {
         }
         face.setNetworkId(null);
         if (network != null) {
-            network.ports.remove(face.ref());
+            network.pads.remove(face.ref());
             network.changed();
             recenter(id, network);
         }
@@ -676,7 +715,7 @@ public class LinkNetworkManager extends SavedData {
      */
     public boolean delete(@Nullable UUID id, Player player) {
         Network network = id == null ? null : networks.get(id);
-        if (network == null || !owns(network, player) || !network.ports.isEmpty() || !network.injectors.isEmpty()) {
+        if (network == null || !owns(network, player) || !network.pads.isEmpty() || !network.injectors.isEmpty()) {
             return false;
         }
         networks.remove(id);
@@ -688,7 +727,7 @@ public class LinkNetworkManager extends SavedData {
      * A pad that has just been loaded catches up on what its network is called and where its
      * centre is now, in case both moved while its chunk was away.
      */
-    public void refresh(PortFace face) {
+    public void refresh(PadFace face) {
         UUID id = face.networkId();
         if (id == null) {
             return;
@@ -703,14 +742,22 @@ public class LinkNetworkManager extends SavedData {
             leave(face);
             return;
         }
-        network.ports.add(face.ref());
+        boolean moved = network.pads.add(face.ref());
         network.changed();
+        if (moved) {
+            // A pad the network did not know at this spot: one that came here with what it held
+            // (a gadget's paste, a clone, a block carried off and set down). It stays on its
+            // network, and the network's centre is where its pads are now.
+            recenter(id, network);
+            setDirty();
+            wake(id);
+        }
         face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
         adoptLabel(network, face);
     }
 
     /** A pad's chunk is going away, or the pad is: its network's loaded list is stale. */
-    public void unloaded(PortFace face) {
+    public void unloaded(PadFace face) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
         if (network != null) {
             network.changed();
@@ -799,13 +846,17 @@ public class LinkNetworkManager extends SavedData {
 
     /** Recomputes the centre and tells every loaded pad and injector on the network about it. */
     private void recenter(UUID id, Network network) {
+        recenter(network);
+    }
+
+    private void recenter(Network network) {
         computeCenter(network);
         broadcast(network);
     }
 
     /** Every loaded pad and injector hears the network's name, colour and centre. */
     private void broadcast(Network network) {
-        for (PortFace face : loadedPorts(network)) {
+        for (PadFace face : loadedPads(network)) {
             face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
         }
         for (EnergyInjectorBlockEntity injector : loadedInjectors(network)) {
@@ -820,7 +871,7 @@ public class LinkNetworkManager extends SavedData {
      */
     private static void computeCenter(Network network) {
         Map<ResourceKey<Level>, Integer> counts = new HashMap<>();
-        for (PortRef ref : network.ports) {
+        for (PadRef ref : network.pads) {
             counts.merge(ref.at().dimension(), 1, Integer::sum);
         }
         ResourceKey<Level> home = network.home;
@@ -837,7 +888,7 @@ public class LinkNetworkManager extends SavedData {
         double y = 0;
         double z = 0;
         int counted = 0;
-        for (PortRef ref : network.ports) {
+        for (PadRef ref : network.pads) {
             if (ref.at().dimension().equals(home)) {
                 BlockPos pos = ref.at().pos();
                 x += pos.getX() + 0.5;
@@ -892,44 +943,25 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
-     * A pad changed by hand outside its window, an upgrade crouch-used onto it: the same
-     * {@link #publish} the window's slots make, so the other pads wearing its label follow, and
-     * what they could not be given said after {@code done} on the action bar, since no window is
-     * open to carry the banner.
-     *
-     * @return {@code done}, with the shortfall after it when there was one
-     */
-    public static Component changedByHand(PortFace face, ServerPlayer player, Component done) {
-        if (face.label().isEmpty()) {
-            return done;
-        }
-        PadSnapshot.Applied applied = get(player.serverLevel().getServer()).publish(face, player);
-        if (applied.missingUpgrades() <= 0) {
-            return done;
-        }
-        return Component.empty().append(done).append(" · ").append(Component.translatable(
-                "gui.actualgenerators.link.label.banner.upgrades", applied.missingUpgrades()).withStyle(ChatFormatting.RED));
-    }
-
-    /**
      * A labelled pad was changed by hand: its settings become the label's, and every other loaded
-     * pad on the network wearing the label takes them, filters and upgrades out of the player's
-     * inventory. Unloaded ones take them when their chunk comes back ({@link #refresh}). What the
-     * others could not be given is counted, for the window's banner.
+     * pad on the network wearing the label takes them, filters out of the player's inventory.
+     * Unloaded ones take them when their chunk comes back ({@link #refresh}). What the others
+     * could not be given is counted, for the window's banner. An upgrade is no setting: a label
+     * never puts one in or takes one out ({@link PadSnapshot#labelOf}).
      */
-    public PadSnapshot.Applied publish(PortFace face, @Nullable Player source) {
+    public PadSnapshot.Applied publish(PadFace face, @Nullable Player source) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
         String label = face.label();
         if (network == null || label.isEmpty()) {
             return PadSnapshot.Applied.NONE;
         }
-        PadSnapshot snapshot = PadSnapshot.of(face);
+        PadSnapshot snapshot = PadSnapshot.labelOf(face);
         network.labels.put(label, snapshot.tag());
         setDirty();
         PadSnapshot.Applied applied = PadSnapshot.Applied.NONE;
-        for (PortFace peer : new ArrayList<>(loadedPorts(network))) {
+        for (PadFace peer : new ArrayList<>(loadedPads(network))) {
             if (peer != face && label.equals(peer.label())) {
-                applied = applied.plus(snapshot.applyTo(peer, source, false));
+                applied = applied.plus(snapshot.applyAsLabel(peer, source));
             }
         }
         return applied;
@@ -941,7 +973,7 @@ public class LinkNetworkManager extends SavedData {
      * pad. A label the network has not seen takes this pad's settings either way. Off a network,
      * the label is only written on the pad, and counts when the pad joins one.
      */
-    public PadSnapshot.Applied relabel(PortFace face, String label, boolean push, @Nullable Player source) {
+    public PadSnapshot.Applied relabel(PadFace face, String label, boolean push, @Nullable Player source) {
         String clean = cleanLabel(label);
         face.setLabel(clean);
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
@@ -952,28 +984,28 @@ public class LinkNetworkManager extends SavedData {
         if (push || stored == null) {
             return publish(face, source);
         }
-        return new PadSnapshot(stored).applyTo(face, source, false);
+        return new PadSnapshot(stored).applyAsLabel(face, source);
     }
 
     /** A labelled pad arriving on a network, by joining or by its chunk loading, is set up like its label; a new label is set up like the pad. */
-    private void adoptLabel(Network network, PortFace face) {
+    private void adoptLabel(Network network, PadFace face) {
         String label = face.label();
         if (label.isEmpty()) {
             return;
         }
         CompoundTag stored = network.labels.get(label);
         if (stored == null) {
-            network.labels.put(label, PadSnapshot.of(face).tag());
+            network.labels.put(label, PadSnapshot.labelOf(face).tag());
             setDirty();
-        } else if (!stored.equals(PadSnapshot.of(face).tag())) {
-            new PadSnapshot(stored).applyTo(face, null, false);
+        } else if (!stored.equals(PadSnapshot.labelOf(face).tag())) {
+            new PadSnapshot(stored).applyAsLabel(face, null);
         }
     }
 
     /** How many pads a network has on record, loaded or not. Zero for a network nobody made. */
-    public int portCount(@Nullable UUID id) {
+    public int padCount(@Nullable UUID id) {
         Network network = id == null ? null : networks.get(id);
-        return network == null ? 0 : network.ports.size();
+        return network == null ? 0 : network.pads.size();
     }
 
     public int injectorCount(@Nullable UUID id) {
@@ -998,8 +1030,20 @@ public class LinkNetworkManager extends SavedData {
         Network network = id == null ? null : networks.get(id);
         if (network != null) {
             network.channel(channel).setCarries(kind, on);
+            tellLooks(network);
             setDirty();
             wake(id);
+        }
+    }
+
+    /**
+     * What the network's channels carry changed, and with it what its pads do: every loaded pad
+     * that no longer looks as its clients were told tells them. A pad's own changes tell
+     * themselves; this is the one change to a look that is nobody's own.
+     */
+    private void tellLooks(Network network) {
+        for (PadFace face : loadedPads(network)) {
+            face.tellItsLook();
         }
     }
 
@@ -1009,8 +1053,8 @@ public class LinkNetworkManager extends SavedData {
         if (network == null) {
             return noChannelNames();
         }
-        List<String> names = new ArrayList<>(PortFace.CHANNELS);
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        List<String> names = new ArrayList<>(PadFace.CHANNELS);
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             names.add(network.channel(channel).name());
         }
         return names;
@@ -1018,7 +1062,7 @@ public class LinkNetworkManager extends SavedData {
 
     /** Sixteen empty names: what a pad on no network shows. */
     public static List<String> noChannelNames() {
-        return Collections.nCopies(PortFace.CHANNELS, "");
+        return Collections.nCopies(PadFace.CHANNELS, "");
     }
 
     /** Names a channel for every pad on the network; nothing moves, so nothing is woken. */
@@ -1027,20 +1071,6 @@ public class LinkNetworkManager extends SavedData {
         if (network != null) {
             network.channel(channel).setName(name);
             setDirty();
-        }
-    }
-
-    public Distribution channelDistribution(@Nullable UUID id, int channel, TransferKind kind) {
-        Network network = id == null ? null : networks.get(id);
-        return network == null ? Distribution.NEAREST_FIRST : network.channel(channel).distribution(kind);
-    }
-
-    public void setChannelDistribution(@Nullable UUID id, int channel, TransferKind kind, Distribution distribution) {
-        Network network = id == null ? null : networks.get(id);
-        if (network != null) {
-            network.channel(channel).setDistribution(kind, distribution);
-            setDirty();
-            wake(id);
         }
     }
 
@@ -1080,36 +1110,49 @@ public class LinkNetworkManager extends SavedData {
         return network != null && runPass(network, time);
     }
 
+    private static boolean carriesEnergy(Network network) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            if ((network.channel(channel).kinds() & ChannelSettings.bit(TransferKind.ENERGY)) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean runPass(Network network, long time) {
-        List<PortFace> ports = loadedPorts(network);
-        runSignals(network, ports, time);
-        if (ports.size() < 2) {
+        List<PadFace> pads = loadedPads(network);
+        runSignals(network, pads, time);
+        if (pads.size() < 2) {
             return false;
         }
         PowerBank power = new PowerBank(loadedInjectors(network));
-        if (power.available() <= 0) {
+        // Items and fluids pay the injectors; energy moves free, so a network whose injectors
+        // are flat still carries energy (design/energy-tiers.md).
+        boolean paid = power.available() > 0;
+        if (!paid && !carriesEnergy(network)) {
             return false;
         }
 
         boolean moved = false;
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             ChannelSettings settings = network.channel(channel);
             int kinds = settings.kinds();
             if (kinds == 0) {
                 continue;
             }
             for (TransferKind kind : TransferKind.material()) {
-                if ((kinds & ChannelSettings.bit(kind)) == 0) {
+                if ((kinds & ChannelSettings.bit(kind)) == 0 || !paid && kind != TransferKind.ENERGY) {
                     continue;
                 }
-                Distribution distribution = settings.distribution(kind);
-                for (PortFace sender : sendersFor(network, channel, kind, ports)) {
-                    PortChannel link = sender.link(channel, kind);
+                for (PadFace sender : sendersFor(network, channel, kind, pads)) {
+                    PadChannel link = sender.link(channel, kind);
+                    // The spread is the sending pad's own: two senders on a channel may each go their way.
+                    Distribution distribution = link.distribution();
                     // Each link keeps its own clock: Amount every Delay ticks is what it was
                     // promised, and a pass that comes early for it leaves it alone.
                     if (link.dueAt(time)) {
                         link.sentAt(time);
-                        List<PortFace> receivers = receiversFor(network, sender, channel, kind, distribution, true);
+                        List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true);
                         if (!receivers.isEmpty()) {
                             moved |= LinkTransfer.run(kind, channel, distribution, sender, receivers, power);
                         }
@@ -1133,15 +1176,15 @@ public class LinkNetworkManager extends SavedData {
      * again at least every idle interval, which is what catches a chest filled from above, where
      * no comparator update reaches.
      */
-    private void runSignals(Network network, List<PortFace> ports, long time) {
-        int[] levels = new int[PortFace.CHANNELS];
+    private void runSignals(Network network, List<PadFace> pads, long time) {
+        int[] levels = new int[PadFace.CHANNELS];
         boolean any = false;
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             if (!network.channel(channel).carries(TransferKind.REDSTONE)) {
                 continue;
             }
             any = true;
-            for (PortFace sender : sendersFor(network, channel, TransferKind.REDSTONE, ports)) {
+            for (PadFace sender : sendersFor(network, channel, TransferKind.REDSTONE, pads)) {
                 levels[channel] = Math.max(levels[channel], sender.readSignal(channel));
             }
         }
@@ -1149,13 +1192,13 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         boolean signalling = false;
-        for (PortFace face : ports) {
+        for (PadFace face : pads) {
             int emit = 0;
             if (any && face.inReach()) {
-                for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+                for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                     if (levels[channel] > emit) {
-                        PortChannel link = face.link(channel, TransferKind.REDSTONE);
-                        if (link.insertEnabled() && link.canRun()) {
+                        PadChannel link = face.link(channel, TransferKind.REDSTONE);
+                        if (link.insertEnabled() && link.canRun(PadAction.IN)) {
                             emit = levels[channel];
                         }
                     }
@@ -1175,34 +1218,42 @@ public class LinkNetworkManager extends SavedData {
      * The pads of a network that are actually there right now.
      *
      * <p>A pad in an unloaded chunk is skipped and kept; one whose block is gone while the chunk
-     * <em>is</em> loaded is dropped from the record, which is the only cleanup this needs.
+     * <em>is</em> loaded is dropped from the record, and the centre, which is the mean of the
+     * record, is worked out again without it: a pad cut out of the world with its data (a
+     * builder's tool) leaves without a word, and it pulled on the reach of every other pad.
      */
-    private List<PortFace> loadedPorts(Network network) {
+    private List<PadFace> loadedPads(Network network) {
         if (server == null) {
             return List.of();
         }
         if (network.loaded != null) {
             return network.loaded;
         }
-        List<PortFace> found = new ArrayList<>(network.ports.size());
-        Iterator<PortRef> iterator = network.ports.iterator();
+        List<PadFace> found = new ArrayList<>(network.pads.size());
+        boolean gone = false;
+        Iterator<PadRef> iterator = network.pads.iterator();
         while (iterator.hasNext()) {
-            PortRef ref = iterator.next();
+            PadRef ref = iterator.next();
             ServerLevel level = server.getLevel(ref.at().dimension());
             if (level == null || !level.hasChunkAt(ref.at().pos())) {
                 continue;
             }
-            PortFace face = level.getBlockEntity(ref.at().pos()) instanceof LinkPortBlockEntity port
-                    ? port.face(ref.face())
+            PadFace face = level.getBlockEntity(ref.at().pos()) instanceof LogicPadBlockEntity padBlock
+                    ? padBlock.face(ref.face())
                     : null;
             if (face != null) {
                 found.add(face);
             } else {
                 iterator.remove();
                 setDirty();
+                gone = true;
             }
         }
         network.loaded = found;
+        if (gone) {
+            // After the list is kept: the broadcast asks for it again.
+            recenter(network);
+        }
         return found;
     }
 
@@ -1235,7 +1286,7 @@ public class LinkNetworkManager extends SavedData {
     /**
      * Who this sender may offer to on a channel, in the order it should offer.
      *
-     * <p>Priority decides first and is not negotiable; the channel's distribution mode only
+     * <p>Priority decides first and is not negotiable; the sending pad's spread only
      * settles ties. Round-robin does that by moving the front of the queue along one place every
      * pass, so a sender with more to give than any one receiver can take still spreads it around.
      */
@@ -1244,24 +1295,24 @@ public class LinkNetworkManager extends SavedData {
      * them: for a block pushing into the pad, which goes the same way a send does. A simulated
      * push looks at the queue without moving it along, so it lands where the real one will.
      */
-    public List<PortFace> receiversFor(PortFace sender, int channel, TransferKind kind, boolean simulate) {
+    public List<PadFace> receiversFor(PadFace sender, int channel, TransferKind kind, boolean simulate) {
         UUID id = sender.networkId();
         Network network = id == null ? null : networks.get(id);
         if (network == null || !network.channel(channel).carries(kind)) {
             return List.of();
         }
-        return receiversFor(network, sender, channel, kind, network.channel(channel).distribution(kind), !simulate);
+        return receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), !simulate);
     }
 
-    /** The pads sending on a channel and kind: EX on, redstone allowing, in reach. Kept until a pad changes. */
-    private static List<PortFace> sendersFor(Network network, int channel, TransferKind kind, List<PortFace> ports) {
+    /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
+    private static List<PadFace> sendersFor(Network network, int channel, TransferKind kind, List<PadFace> pads) {
         int slot = channel * TransferKind.all().length + kind.ordinal();
-        List<PortFace> senders = network.senders[slot];
+        List<PadFace> senders = network.senders[slot];
         if (senders == null) {
             senders = new ArrayList<>();
-            for (PortFace face : ports) {
-                PortChannel link = face.link(channel, kind);
-                if (link.extractEnabled() && link.canRun() && face.inReach()) {
+            for (PadFace face : pads) {
+                PadChannel link = face.link(channel, kind);
+                if (link.extractEnabled() && link.canRun(PadAction.OUT) && face.inReach()) {
                     senders.add(face);
                 }
             }
@@ -1276,12 +1327,12 @@ public class LinkNetworkManager extends SavedData {
      * the modes that move the front of the queue read it through a rotated view, so the kept
      * order stays put. Callers read the list and never change it.
      */
-    private List<PortFace> receiversFor(Network network, PortFace sender, int channel, TransferKind kind,
+    private List<PadFace> receiversFor(Network network, PadFace sender, int channel, TransferKind kind,
                                         Distribution distribution, boolean advance) {
-        PortChannel link = sender.link(channel, kind);
-        List<PortFace> sorted = link.receivers();
+        PadChannel link = sender.link(channel, kind);
+        List<PadFace> sorted = link.receivers();
         if (sorted == null) {
-            sorted = sortReceivers(sender, channel, kind, loadedPorts(network));
+            sorted = sortReceivers(sender, channel, kind, loadedPads(network));
             link.setReceivers(sorted);
             network.cachers.add(link);
         }
@@ -1300,17 +1351,17 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /** A sorted list read from a different starting point, without copying it: round robin's turn. */
-    private static final class Rotated extends AbstractList<PortFace> implements RandomAccess {
-        private final List<PortFace> base;
+    private static final class Rotated extends AbstractList<PadFace> implements RandomAccess {
+        private final List<PadFace> base;
         private final int start;
 
-        Rotated(List<PortFace> base, int start) {
+        Rotated(List<PadFace> base, int start) {
             this.base = base;
             this.start = start;
         }
 
         @Override
-        public PortFace get(int index) {
+        public PadFace get(int index) {
             int at = start + index;
             return base.get(at >= base.size() ? at - base.size() : at);
         }
@@ -1322,24 +1373,24 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /** A receiver with the two numbers it is sorted by, computed once each rather than once per comparison. */
-    private record Ranked(PortFace face, int priority, double distance) {
+    private record Ranked(PadFace face, int priority, double distance) {
         private static final Comparator<Ranked> ORDER = Comparator
                 .comparingInt((Ranked ranked) -> -ranked.priority())
                 .thenComparingDouble(Ranked::distance);
     }
 
-    private static List<PortFace> sortReceivers(PortFace sender, int channel, TransferKind kind, List<PortFace> ports) {
-        List<Ranked> ranked = new ArrayList<>(ports.size());
-        for (PortFace face : ports) {
-            PortChannel link = face.link(channel, kind);
-            if (face == sender || !link.insertEnabled() || !link.canRun() || !face.inReach()
+    private static List<PadFace> sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> pads) {
+        List<Ranked> ranked = new ArrayList<>(pads.size());
+        for (PadFace face : pads) {
+            PadChannel link = face.link(channel, kind);
+            if (face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()
                     || sameTarget(sender, face)) {
                 continue;
             }
             ranked.add(new Ranked(face, link.priority(), distanceBetween(sender, face)));
         }
         ranked.sort(Ranked.ORDER);
-        List<PortFace> receivers = new ArrayList<>(ranked.size());
+        List<PadFace> receivers = new ArrayList<>(ranked.size());
         for (Ranked entry : ranked) {
             receivers.add(entry.face());
         }
@@ -1347,11 +1398,11 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /** Two pads pointing at one chest are not a route from that chest to itself. */
-    private static boolean sameTarget(PortFace a, PortFace b) {
+    private static boolean sameTarget(PadFace a, PadFace b) {
         return a.level() == b.level() && a.targetPos().equals(b.targetPos());
     }
 
-    private static double distanceBetween(PortFace from, PortFace to) {
+    private static double distanceBetween(PadFace from, PadFace to) {
         return from.level() == to.level()
                 ? from.hostPos().distSqr(to.hostPos())
                 : Double.MAX_VALUE;
@@ -1390,11 +1441,11 @@ public class LinkNetworkManager extends SavedData {
             if (home != null) {
                 network.home = ResourceKey.create(Registries.DIMENSION, home);
             }
-            for (Tag portEntry : networkTag.getList(KEY_PORTS, Tag.TAG_COMPOUND)) {
-                CompoundTag portTag = (CompoundTag) portEntry;
-                GlobalPos at = readPos(portTag);
+            for (Tag padEntry : networkTag.getList(KEY_PADS, Tag.TAG_COMPOUND)) {
+                CompoundTag padTag = (CompoundTag) padEntry;
+                GlobalPos at = readPos(padTag);
                 if (at != null) {
-                    network.ports.add(new PortRef(at, Direction.from3DDataValue(portTag.getByte(KEY_FACE))));
+                    network.pads.add(new PadRef(at, Direction.from3DDataValue(padTag.getByte(KEY_FACE))));
                 }
             }
             for (Tag injectorEntry : networkTag.getList(KEY_INJECTORS, Tag.TAG_COMPOUND)) {
@@ -1408,7 +1459,7 @@ public class LinkNetworkManager extends SavedData {
                 }
             }
             ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
-            for (int index = 0; index < Math.min(channels.size(), PortFace.CHANNELS); index++) {
+            for (int index = 0; index < Math.min(channels.size(), PadFace.CHANNELS); index++) {
                 network.channels[index] = ChannelSettings.load(channels.getCompound(index));
             }
             computeCenter(network);
@@ -1460,13 +1511,13 @@ public class LinkNetworkManager extends SavedData {
             network.labels.forEach(labels::put);
             networkTag.put(KEY_LABELS, labels);
 
-            ListTag ports = new ListTag();
-            for (PortRef ref : network.ports) {
-                CompoundTag portTag = writePos(ref.at());
-                portTag.putByte(KEY_FACE, (byte) ref.face().get3DDataValue());
-                ports.add(portTag);
+            ListTag pads = new ListTag();
+            for (PadRef ref : network.pads) {
+                CompoundTag padTag = writePos(ref.at());
+                padTag.putByte(KEY_FACE, (byte) ref.face().get3DDataValue());
+                pads.add(padTag);
             }
-            networkTag.put(KEY_PORTS, ports);
+            networkTag.put(KEY_PADS, pads);
 
             ListTag injectors = new ListTag();
             for (GlobalPos at : network.injectors) {
@@ -1530,7 +1581,10 @@ public class LinkNetworkManager extends SavedData {
                 if (left <= 0) {
                     break;
                 }
-                left -= injector.energyStorage().consume(left);
+                long took = injector.energyStorage().consume(left);
+                // The injector's window says what it paid a tick over the last second.
+                injector.paid(took);
+                left -= took;
             }
         }
     }

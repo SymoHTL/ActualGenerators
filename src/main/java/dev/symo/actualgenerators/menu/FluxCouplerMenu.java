@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
@@ -8,6 +9,7 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -74,7 +76,8 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
      * whoever is looking at it has to notice. So it publishes its boxes the same way.
      */
     public static List<MachineLayout.Box> chrome() {
-        return List.of(MachineLayout.ENERGY_FILL.grow(1), TOGGLE_BUTTON, DRAIN_ARROW, RETIRE_ARROW, RATE_READOUT);
+        return List.of(WindowText.TITLE, WindowText.INVENTORY, MachineLayout.ENERGY_FILL.grow(1), TOGGLE_BUTTON, DRAIN_ARROW,
+                RETIRE_ARROW, RATE_READOUT);
     }
 
     private static final int PLAYER_INVENTORY_X = 8;
@@ -120,6 +123,18 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         return FluxCouplerItem.ratePerTick(coupler());
     }
 
+    /** What the coupler hands over a tick, on its readout. */
+    public static PadWindowText.Line rateLine(int rate) {
+        return PadWindowText.line(RATE_READOUT, PadWindowText.Tone.TEXT,
+                Component.translatable("gui.actualgenerators.output", Numbers.grouped(rate)),
+                Component.translatable("gui.actualgenerators.output", PadWindowText.compact(rate)));
+    }
+
+    /** Everything the window writes, for the test that measures it. */
+    public static List<MachineLayout.Box> textBoxes() {
+        return List.of(WindowText.TITLE, WindowText.INVENTORY, RATE_READOUT);
+    }
+
     public long chargeHeld() {
         return FluxCouplerItem.chargeHeld(coupler());
     }
@@ -134,7 +149,7 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         if (!(working.getItem() instanceof FluxCrystalItem)) {
             return 0;
         }
-        long capacity = FluxCrystalItem.capacity();
+        long capacity = FluxCrystalItem.capacity(working);
         return capacity <= 0 ? 0 : Math.clamp(1.0 - FluxCrystalItem.energyOf(working) / (double) capacity, 0.0, 1.0);
     }
 

@@ -72,10 +72,14 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             preview.render(graphics, mouseX, mouseY);
             return;
         }
-        Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, Chrome.BUTTON_EDGE,
-                menu.canSeed() ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
+        // A button only while a press seeds (Symo, 2026-12-17: "we should only show buttons when
+        // they can be pressed"); the rest of the time the bolt alone, a mark whose tooltip says
+        // what the array waits for.
+        if (menu.canSeed()) {
+            Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, Chrome.BUTTON_EDGE, Chrome.ACCENT, mouseX, mouseY);
+        }
         Chrome.glyph(graphics, BOLT, leftPos + TeslaArrayMenu.SEED_BUTTON.x() + 6,
-                topPos + TeslaArrayMenu.SEED_BUTTON.y() + 5, menu.canSeed() ? Chrome.INK_DARK : Chrome.INK_LIGHT);
+                topPos + TeslaArrayMenu.SEED_BUTTON.y() + 5, menu.canSeed() ? Chrome.INK_DARK : 0xFF707070);
 
         SeedMode mode = menu.seedMode();
         Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON, Chrome.BUTTON_EDGE,
@@ -84,9 +88,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
                 topPos + TeslaArrayMenu.SEED_MODE_BUTTON.y() + 6,
                 mode == SeedMode.OFF ? Chrome.INK_LIGHT : Chrome.INK_DARK);
 
-        Component weather = Component.literal("×" + weatherText());
-        graphics.drawString(font, weather, leftPos + TeslaArrayMenu.WEATHER_LABEL.x() + 2, topPos + TeslaArrayMenu.WEATHER_LABEL.y() + 6,
-                menu.weatherPermille() > 1000 ? Chrome.ACCENT & 0xFFFFFF : READOUT_COLOUR, false);
+        Chrome.drawLine(graphics, font, leftPos, topPos, TeslaArrayMenu.weatherLine(menu.weatherPermille()));
     }
 
     private static int modeColour(SeedMode mode) {
@@ -103,11 +105,6 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             case WHEN_READY -> MODE_READY;
             case WITH_SIGNAL -> MODE_SIGNAL;
         };
-    }
-
-    private String weatherText() {
-        int permille = menu.weatherPermille();
-        return permille % 1000 == 0 ? String.valueOf(permille / 1000) : String.format(java.util.Locale.ROOT, "%.1f", permille / 1000.0);
     }
 
     private static int percentOf(int permille) {
@@ -134,21 +131,21 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
         if (!menu.formed()) {
             return super.renderCustomTooltips(graphics, mouseX, mouseY);
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
-            graphics.renderTooltip(font, lines(seedState(),
-                    Component.translatable("gui.actualgenerators.tesla.seed.hint").withStyle(ChatFormatting.GRAY)),
+            graphics.renderTooltip(font, menu.canSeed()
+                            ? lines(seedState(), Component.translatable("gui.actualgenerators.tesla.seed.hint").withStyle(ChatFormatting.GRAY))
+                            : lines(seedState()),
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON)) {
-            graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.tesla.seed.mode",
-                            Component.translatable("gui.actualgenerators.tesla.seed.mode."
-                                    + menu.seedMode().name().toLowerCase(java.util.Locale.ROOT))),
-                    Component.translatable("gui.actualgenerators.tesla.seed.mode.hint").withStyle(ChatFormatting.GRAY)),
+            graphics.renderComponentTooltip(font, Chrome.cycleTooltip(
+                            Component.translatable("gui.actualgenerators.tesla.seed.mode", seedModeName(menu.seedMode())),
+                            List.of(SeedMode.values()), menu.seedMode(), TeslaArrayScreen::seedModeName),
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.WEATHER_LABEL)) {
             graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.tesla.weather", weatherText()),
+                    Component.translatable("gui.actualgenerators.tesla.weather",
+                            TeslaArrayMenu.weatherFactor(menu.weatherPermille())),
                     Component.translatable("gui.actualgenerators.tesla.weather.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
@@ -185,6 +182,10 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
         return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
+    private static Component seedModeName(SeedMode mode) {
+        return Component.translatable("gui.actualgenerators.tesla.seed.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     private static List<FormattedCharSequence> lines(Component... lines) {
         return Arrays.stream(lines).map(Component::getVisualOrderText).toList();
     }
@@ -197,7 +198,9 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
         if (!menu.formed()) {
             return super.mouseClicked(mouseX, mouseY, button);
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
-            pressButton(TeslaArrayMenu.BUTTON_SEED);
+            if (menu.canSeed()) {
+                pressButton(TeslaArrayMenu.BUTTON_SEED);
+            }
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON)) {
             pressButton(button == 1 ? TeslaArrayMenu.BUTTON_SEED_MODE_BACK : TeslaArrayMenu.BUTTON_SEED_MODE);

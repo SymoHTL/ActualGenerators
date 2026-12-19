@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -35,6 +36,29 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
     /** A mode's row: a button the width of the window, and its id is the mode's ordinal. */
     public static MachineLayout.Box row(int mode) {
         return new MachineLayout.Box("mode " + mode, 8, ROW_Y + mode * ROW_HEIGHT, 160, ROW_HEIGHT - 1);
+    }
+
+    /** Room at the right of a row for the level it gives off; the mode's name has the rest less a gap. */
+    private static final int LEVEL_WIDTH = 70;
+    private static final int NAME_GAP = 6;
+
+    public static PadWindowText.Line titleLine(Component title) {
+        return PadWindowText.line(TITLE, PadWindowText.Tone.TEXT, title);
+    }
+
+    /** A mode's name, at the left of its row. */
+    public static PadWindowText.Line modeName(HatchSignal mode) {
+        MachineLayout.Box row = row(mode.ordinal());
+        return PadWindowText.line(PadWindowText.part(row, "name", 5, 4, row.width() - 10 - LEVEL_WIDTH - NAME_GAP, 8),
+                PadWindowText.Tone.LIGHT, Component.translatable(mode.key()));
+    }
+
+    /** What the chosen mode gives off, at the right of its row. */
+    public static PadWindowText.Line levelLine(HatchSignal mode, int level) {
+        MachineLayout.Box row = row(mode.ordinal());
+        return PadWindowText.aligned(PadWindowText.part(row, "level", row.width() - 5 - LEVEL_WIDTH, 4, LEVEL_WIDTH, 8),
+                PadWindowText.Align.RIGHT, 0, PadWindowText.Tone.LIGHT,
+                Component.translatable("gui.actualgenerators.hatch.level", level));
     }
 
     /** Everything the window draws, for the layout test. */

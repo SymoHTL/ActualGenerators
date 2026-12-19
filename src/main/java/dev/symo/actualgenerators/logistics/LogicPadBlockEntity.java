@@ -1,0 +1,450 @@
+package dev.symo.actualgenerators.logistics;
+
+import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.registry.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.function.IntSupplier;
+
+/**
+ * The block that carries the pads — up to six of them, one per face, each independent.
+ *
+ * <p>Nothing here ticks. The network a pad belongs to runs the transfers; a block whose pads are
+ * on no network costs exactly nothing.
+ *
+ * <p>On the client every loaded pad registers itself, so the overlay a held linking tool draws
+ * can walk the pads in view without scanning chunks for them.
+ */
+public class LogicPadBlockEntity extends BlockEntity {
+    private static final String KEY_FACES = "Faces";
+
+    /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
+    private static final Set<LogicPadBlockEntity> CLIENT_PADS = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private final Map<Direction, PadFace> faces = new EnumMap<>(Direction.class);
+    /**
+     * Every face's look as one number, by the face's index: what a client's chunk mesh reads.
+     * Swapped whole when the pad's data is loaded, so a mesh built on another thread never reads
+     * a load half done.
+     */
+    @NotSaved("what a client draws, taken from the faces whenever the pad's data is loaded")
+    private volatile long[] shown = new long[Direction.values().length];
+    /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
+    // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
+    // block) read the receiver's output as its own signal and held the channel high forever after
+    // one button press. While any pad block reads, no pad anywhere speaks. Pads never see pads.
+    private static boolean muted;
+
+    public LogicPadBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.LOGIC_PAD.get(), pos, state);
+    }
+
+    public static Collection<LogicPadBlockEntity> clientPads() {
+        return CLIENT_PADS;
+    }
+
+    // ------------------------------------------------------------------ faces
+
+    public @Nullable PadFace face(Direction direction) {
+        return faces.get(direction);
+    }
+
+    public List<PadFace> faces() {
+        return new ArrayList<>(faces.values());
+    }
+
+    public boolean hasFace(Direction direction) {
+        return faces.containsKey(direction);
+    }
+
+    public int faceCount() {
+        return faces.size();
+    }
+
+    /** Adds a pad. It does nothing on any channel until a player says otherwise. */
+    public PadFace addFace(Direction direction) {
+        PadFace face = faces.get(direction);
+        if (face == null) {
+            face = new PadFace(this, direction);
+            faces.put(direction, face);
+            face.lookAtHost();
+        }
+        setChanged();
+        syncToClients();
+        if (level != null) {
+            invalidateCapabilities();
+        }
+        return face;
+    }
+
+    /**
+     * A pad for every plate the state shows and this block has none for: the state is what a
+     * player sees, and a plate without a pad was a plate a builder's gadget or a command had set.
+     * Never takes a pad off (a plate that goes is {@link LogicPadBlock#onRemove}'s). Says which
+     * pads it made, each marked with the tick it arrived in.
+     */
+    public List<PadFace> matchState(BlockState state) {
+        if (!(state.getBlock() instanceof LogicPadBlock)) {
+            return List.of();
+        }
+        List<PadFace> made = new ArrayList<>(0);
+        for (Direction direction : Direction.values()) {
+            if (LogicPadBlock.hasFace(state, direction) && !faces.containsKey(direction)) {
+                PadFace face = addFace(direction);
+                if (level != null) {
+                    face.arrived(level.getGameTime());
+                }
+                made.add(face);
+            }
+        }
+        return made;
+    }
+
+    /**
+     * Takes a pad off: it leaves its network, so the record does not go stale, and what it held
+     * (its filters, its upgrades) is put on the floor, because the pad they were in is gone and
+     * nothing else will ever hand them back. Says whether there was a pad, so whoever drops the
+     * pad itself drops it once.
+     */
+    public boolean removeFace(Direction direction) {
+        PadFace face = faces.remove(direction);
+        if (face == null) {
+            return false;
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            LinkNetworkManager.get(serverLevel.getServer()).leave(face);
+            drop(serverLevel, worldPosition, face.upgradeHandler());
+            drop(serverLevel, worldPosition, face.filterHandler());
+        }
+        setChanged();
+        syncToClients();
+        if (level != null) {
+            invalidateCapabilities();
+        }
+        return true;
+    }
+
+    /** What a block pushing into one of this block's faces talks to: the pad on that face, or nothing. */
+    public @Nullable PadPassthrough passthrough(@Nullable Direction side) {
+        PadFace face = side == null ? null : faces.get(side);
+        return face == null ? null : face.passthrough();
+    }
+
+    /** The pad a player is looking at, or any pad if the hit does not name one. */
+    public @Nullable PadFace faceFor(Direction hitSide) {
+        PadFace face = faces.get(hitSide.getOpposite());
+        if (face != null) {
+            return face;
+        }
+        face = faces.get(hitSide);
+        return face != null ? face : faces.values().stream().findFirst().orElse(null);
+    }
+
+    public GlobalPos globalPos() {
+        return GlobalPos.of(level == null ? Level.OVERWORLD : level.dimension(), getBlockPos());
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level == null) {
+            return;
+        }
+        if (level.isClientSide) {
+            CLIENT_PADS.add(this);
+        } else if (level instanceof ServerLevel serverLevel && !isRemoved()) {
+            // A plate that came with no pad (a structure, a state set while the chunk was away).
+            matchState(getBlockState());
+            // The network may have been renamed or recentred while this chunk was away.
+            LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+            faces.values().forEach(manager::refresh);
+            // And a lever may have moved: the block's tick reads the redstone again. A tick, not
+            // here: it runs only where the neighbours are loaded, and outside a network's pass.
+            serverLevel.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        CLIENT_PADS.remove(this);
+        if (level instanceof ServerLevel serverLevel) {
+            LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+            faces.values().forEach(manager::unloaded);
+        }
+    }
+
+    // ------------------------------------------------------------------ redstone
+
+    /** Whether redstone reaches any pad on this block. */
+    public boolean isPowered() {
+        for (PadFace face : faces.values()) {
+            if (face.isPowered()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reads what powers the pads here: redstone into THIS block, the one the pads are in, and
+     * nowhere else. Symo, 2026-12-18: "the redstone signal has to be applied to the block the pad
+     * is in not the block the pad is facing". From 2026-12-16 to that day a signal into the block
+     * a pad is on counted too, a misreading of "if i place a redstone block next to the pad it
+     * doesnt take that signal"; a machine held by a lever then held its pads with it. Asked when
+     * a pad goes on, when a neighbour of this block changes and on a block tick {@link #onLoad}
+     * asks for: a pad whose channel runs with a signal stood still after every relog beside a
+     * lever that was on (2026-12-13).
+     */
+    public void hearRedstone(Level level) {
+        boolean here = readPower(level);
+        for (PadFace face : faces.values()) {
+            face.setPowered(here);
+        }
+    }
+
+    /** Anything that could give a sleeping network something to do says so, for every pad. */
+    public void wakeNetworks() {
+        faces.values().forEach(PadFace::wakeNetwork);
+    }
+
+    /** The block behind a pad changed what it holds: only a pad reading that is worth waking for. */
+    public void wakeIfSensing(BlockPos neighbour) {
+        for (PadFace face : faces.values()) {
+            if (face.targetPos().equals(neighbour) && face.sensesContents()) {
+                face.wakeNetwork();
+            }
+        }
+    }
+
+    /** The level the pad on a face puts into the block in front of it, strongly; nothing while muted. */
+    public int signalToward(Direction face) {
+        PadFace pad = muted ? null : faces.get(face);
+        return pad == null ? 0 : pad.signalOut();
+    }
+
+    /** The highest level any pad here puts out: what the block gives off weakly on every side, a lever's way. */
+    public int signalAround() {
+        if (muted) {
+            return 0;
+        }
+        int most = 0;
+        for (PadFace pad : faces.values()) {
+            most = Math.max(most, pad.signalOut());
+        }
+        return most;
+    }
+
+    /**
+     * Whether a neighbour powers this block, not counting what this block powers itself. A
+     * receiving pad strongly powers the block it is on, and that block would report the signal
+     * straight back, so a pad lighting a lamp would read "powered" and hold up its other links.
+     */
+    public boolean readPower(Level level) {
+        return whileMuted(() -> level.hasNeighborSignal(worldPosition) ? 1 : 0) != 0;
+    }
+
+    int whileMuted(IntSupplier reading) {
+        boolean was = muted;
+        muted = true;
+        try {
+            return reading.getAsInt();
+        } finally {
+            muted = was;
+        }
+    }
+
+    /**
+     * The block behind a pad sent a block update, so what it hands out is asked for again on the
+     * next pass instead of read out of the cache. A block that hands out another inventory when
+     * its state changes and never calls {@code invalidateCapabilities} (Dank Storage's dock, a
+     * dank put in or taken out) is otherwise read as it was when the pad first looked, for good.
+     * Only the face whose block it was; a new cache is made when that face is next used.
+     */
+    void blockBehindChanged(BlockPos neighbour) {
+        for (PadFace face : faces.values()) {
+            if (face.targetPos().equals(neighbour)) {
+                face.invalidateTargets();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ contents
+
+    public void dropContents(Level level, BlockPos pos) {
+        for (PadFace face : faces.values()) {
+            drop(level, pos, face.upgradeHandler());
+            drop(level, pos, face.filterHandler());
+        }
+    }
+
+    private static void drop(Level level, BlockPos pos, ItemStackHandler handler) {
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (!stack.isEmpty()) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+            }
+        }
+    }
+
+    /** Every pad leaves its network — called when the block goes. */
+    public void leaveAllNetworks() {
+        if (level instanceof ServerLevel serverLevel) {
+            LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+            faces.values().forEach(manager::leave);
+        }
+    }
+
+    // ------------------------------------------------------------------ persistence
+
+    public void syncToClients() {
+        if (level != null && !level.isClientSide) {
+            faces.values().forEach(PadFace::toldNow);
+            level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    /**
+     * What one part of one pad here is tinted: the {@code tintIndex} is {@link PadLook#tintIndex}'s.
+     * Asked while a chunk is meshed, so off the main thread; it reads one map and one field.
+     */
+    public int tint(int tintIndex) {
+        Direction direction = PadLook.faceOf(tintIndex);
+        if (direction == null) {
+            return -1;
+        }
+        return 0xFF000000 | PadLook.unpacked(shown[direction.get3DDataValue()]).tint(PadLook.partOf(tintIndex));
+    }
+
+    /** Every face's look as one number; a face with no pad looks like a pad that does nothing. */
+    private long[] looks() {
+        long[] looks = new long[Direction.values().length];
+        for (PadFace face : faces.values()) {
+            looks[face.direction().get3DDataValue()] = face.look().packed();
+        }
+        return looks;
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        saveFaces(tag, registries, false);
+    }
+
+    private void saveFaces(CompoundTag tag, HolderLookup.Provider registries, boolean forClients) {
+        ListTag list = new ListTag();
+        for (PadFace face : faces.values()) {
+            list.add(forClients ? face.saveForClients(registries) : face.save(registries));
+        }
+        tag.put(KEY_FACES, list);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        // A chunk loads into a block entity that is in no world yet, and onLoad follows. Data put
+        // into one that already stands (a gadget's paste, a command) is followed by nothing.
+        ServerLevel standsIn = level instanceof ServerLevel serverLevel && !isRemoved()
+                && serverLevel.isLoaded(worldPosition) && serverLevel.getBlockEntity(worldPosition) == this
+                ? serverLevel : null;
+        List<PadFace> before = standsIn == null ? List.of() : new ArrayList<>(faces.values());
+        faces.clear();
+        for (Tag entry : tag.getList(KEY_FACES, Tag.TAG_COMPOUND)) {
+            CompoundTag faceTag = (CompoundTag) entry;
+            Direction direction = PadFace.directionOf(faceTag);
+            PadFace face = new PadFace(this, direction);
+            face.load(faceTag, registries);
+            faces.put(direction, face);
+        }
+        if (standsIn != null) {
+            loadedWhereItStands(standsIn, before);
+        }
+        if (standsIn == null) {
+            // A client draws a pad's look into its chunk's mesh, and data alone meshes nothing again.
+            long[] looks = looks();
+            if (!Arrays.equals(shown, looks)) {
+                shown = looks;
+                if (level != null && level.isClientSide) {
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+    }
+
+    /**
+     * What {@link #onLoad} does for a chunk's pads, for pads whose data was put into a block that
+     * already stood: the pads that were here are off their networks unless the ones in their
+     * place are on the same, the new ones are on theirs (a pad moved with what it held stays on
+     * its network), and block and data are made to agree. A pad the data brings for a plate the
+     * block does not show comes off as a pad does, onto the floor with what it held. What the
+     * pads here held before is not dropped: the data that took their place is whatever put it
+     * there's to answer for, and a merge that changed nothing would drop it twice.
+     */
+    private void loadedWhereItStands(ServerLevel serverLevel, List<PadFace> before) {
+        LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+        for (PadFace old : before) {
+            manager.replaced(old, faces.get(old.direction()));
+        }
+        BlockState state = getBlockState();
+        for (Direction direction : Direction.values()) {
+            PadFace face = faces.get(direction);
+            if (face == null) {
+                continue;
+            }
+            if (!LogicPadBlock.hasFace(state, direction)) {
+                if (removeFace(direction)) {
+                    Block.popResource(serverLevel, worldPosition, new ItemStack(state.getBlock()));
+                }
+                continue;
+            }
+            face.lookAtHost();
+            manager.refresh(face);
+        }
+        matchState(state);
+        invalidateCapabilities();
+        setChanged();
+        syncToClients();
+        serverLevel.scheduleTick(worldPosition, state.getBlock(), 1);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        saveFaces(tag, registries, true);
+        return tag;
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+}

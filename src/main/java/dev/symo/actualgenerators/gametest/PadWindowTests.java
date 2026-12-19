@@ -3,25 +3,37 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
+import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.logistics.SignalSource;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FilterWindowText;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.PickerWindowText;
+import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -31,6 +43,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -45,22 +58,22 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
 
-import static dev.symo.actualgenerators.gametest.LinkPortTests.ITEMS;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.LOT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.barrel;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.carry;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.count;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.face;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.items;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.linkAll;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.manager;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.pad;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.rightClick;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.testPlayer;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.LOT;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.pad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.rightClick;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
 
 /**
  * What the pad window's new controls do to the pad (Symo's picks in {@code design/pad-window.md}):
@@ -72,7 +85,7 @@ import static dev.symo.actualgenerators.gametest.LinkPortTests.testPlayer;
 public final class PadWindowTests {
     private static final String PLATFORM = "platform";
     private static final BlockPos FAR = new BlockPos(4, 1, 1);
-    private static final BlockPos FAR_PORT = new BlockPos(4, 1, 2);
+    private static final BlockPos FAR_PAD = new BlockPos(4, 1, 2);
 
     private PadWindowTests() {
     }
@@ -88,17 +101,18 @@ public final class PadWindowTests {
         ServerPlayer player = testPlayer(helper);
         barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
         barrel(helper, NEAR);
-        linkAll(helper, SOURCE_PORT, NEAR_PORT);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
         carry(helper, ITEMS, TransferKind.ITEM);
-        items(helper, SOURCE_PORT).setRole(false, true);
-        items(helper, SOURCE_PORT).setPush(true);
-        items(helper, NEAR_PORT).setRole(true, false);
-        LinkPortMenu sender = window(helper, player, SOURCE_PORT);
+        items(helper, SOURCE_PAD).setRole(false, true);
+        items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        items(helper, SOURCE_PAD).setPush(true);
+        items(helper, NEAR_PAD).setRole(true, false);
+        LogicPadMenu sender = window(helper, player, SOURCE_PAD);
 
-        sender.clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
-        PortFace source = face(helper, SOURCE_PORT);
+        sender.clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
+        PadFace source = face(helper, SOURCE_PAD);
         helper.assertTrue(source.paused() && sender.paused(), "the Pause tab pauses the pad");
-        PortChannel link = items(helper, SOURCE_PORT);
+        PadChannel link = items(helper, SOURCE_PAD);
         helper.assertTrue(link.extractEnabled() && link.pushEnabled(), "and keeps what it was told");
         ItemStack refused = source.pushItems(new ItemStack(Items.COBBLESTONE, 4), true);
         helper.assertValueEqual(refused.getCount(), 4, "a paused pad takes no push");
@@ -107,18 +121,18 @@ public final class PadWindowTests {
                 .thenIdle(60)
                 .thenExecute(() -> {
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0, "a paused sender sends nothing");
-                    sender.clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
-                    helper.assertTrue(!face(helper, SOURCE_PORT).paused(), "a second click runs it again");
-                    helper.assertValueEqual(face(helper, SOURCE_PORT).pushItems(new ItemStack(Items.COBBLESTONE, 4), true)
+                    sender.clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
+                    helper.assertTrue(!face(helper, SOURCE_PAD).paused(), "a second click runs it again");
+                    helper.assertValueEqual(face(helper, SOURCE_PAD).pushItems(new ItemStack(Items.COBBLESTONE, 4), true)
                             .getCount(), 0, "and a running pad takes the same push");
-                    window(helper, player, NEAR_PORT).clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
-                    helper.assertTrue(face(helper, NEAR_PORT).paused(), "the receiver is paused now");
+                    window(helper, player, NEAR_PAD).clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
+                    helper.assertTrue(face(helper, NEAR_PAD).paused(), "the receiver is paused now");
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
                     helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0, "a paused receiver takes nothing");
-                    helper.assertTrue(items(helper, NEAR_PORT).insertEnabled(), "and is still a receiver");
-                    window(helper, player, NEAR_PORT).clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
+                    helper.assertTrue(items(helper, NEAR_PAD).insertEnabled(), "and is still a receiver");
+                    window(helper, player, NEAR_PAD).clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT,
                         "both running: everything arrives"))
@@ -130,39 +144,39 @@ public final class PadWindowTests {
     public static void aPausedRedstoneReceiverPutsOutNothing(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper);
         helper.setBlock(SOURCE, Blocks.STONE);
-        pad(helper, SOURCE_PORT, Direction.NORTH);
-        BlockPos lever = SOURCE_PORT.south();
+        pad(helper, SOURCE_PAD, Direction.NORTH);
+        BlockPos lever = SOURCE_PAD.south();
         helper.setBlock(lever.south(), Blocks.STONE);
         helper.setBlock(lever, Blocks.LEVER.defaultBlockState()
                 .setValue(LeverBlock.FACE, AttachFace.WALL)
                 .setValue(LeverBlock.FACING, Direction.NORTH));
         helper.setBlock(FAR, Blocks.STONE);
-        pad(helper, FAR_PORT, Direction.NORTH);
-        BlockPos lamp = FAR_PORT.south();
+        pad(helper, FAR_PAD, Direction.NORTH);
+        BlockPos lamp = FAR_PAD.south();
         helper.setBlock(lamp, Blocks.REDSTONE_LAMP);
         LinkNetworkManager manager = manager(helper);
-        UUID network = manager.join(face(helper, SOURCE_PORT), null);
-        manager.join(face(helper, FAR_PORT), network);
+        UUID network = manager.join(face(helper, SOURCE_PAD), null);
+        manager.join(face(helper, FAR_PAD), network);
         manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
-        face(helper, SOURCE_PORT).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
-        face(helper, FAR_PORT).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
+        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
+        face(helper, FAR_PAD).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
         helper.pullLever(lever);
 
         helper.startSequence()
                 .thenExecuteAfter(5, () -> {
-                    helper.assertValueEqual(face(helper, FAR_PORT).signalOut(), 15, "the rig: the lever's level is across");
-                    window(helper, player, FAR_PORT).clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
+                    helper.assertValueEqual(face(helper, FAR_PAD).signalOut(), 15, "the rig: the lever's level is across");
+                    window(helper, player, FAR_PAD).clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
                 })
                 .thenExecuteAfter(5, () -> {
-                    helper.assertValueEqual(face(helper, FAR_PORT).signalOut(), 0, "a paused receiver puts out nothing");
+                    helper.assertValueEqual(face(helper, FAR_PAD).signalOut(), 0, "a paused receiver puts out nothing");
                     helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, false);
-                    window(helper, player, FAR_PORT).clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
+                    window(helper, player, FAR_PAD).clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
                 })
                 .thenExecuteAfter(5, () -> {
-                    helper.assertValueEqual(face(helper, FAR_PORT).signalOut(), 15, "run again, it does");
-                    window(helper, player, SOURCE_PORT).clickMenuButton(player, LinkPortMenu.BUTTON_PAUSE);
+                    helper.assertValueEqual(face(helper, FAR_PAD).signalOut(), 15, "run again, it does");
+                    window(helper, player, SOURCE_PAD).clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
                 })
-                .thenExecuteAfter(5, () -> helper.assertValueEqual(face(helper, FAR_PORT).signalOut(), 0,
+                .thenExecuteAfter(5, () -> helper.assertValueEqual(face(helper, FAR_PAD).signalOut(), 0,
                         "and a paused sender of redstone reads nothing for the channel"))
                 .thenSucceed();
     }
@@ -179,27 +193,29 @@ public final class PadWindowTests {
         ServerPlayer player = testPlayer(helper);
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
-        linkAll(helper, SOURCE_PORT, NEAR_PORT);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
         carry(helper, ITEMS, TransferKind.ITEM);
-        PortFace source = face(helper, SOURCE_PORT);
+        PadFace source = face(helper, SOURCE_PAD);
         UUID network = source.networkId();
-        PortChannel link = items(helper, SOURCE_PORT);
+        PadChannel link = items(helper, SOURCE_PAD);
         link.setRole(true, true);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         link.setPriority(5);
-        link.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
+        link.setDistribution(Distribution.ROUND_ROBIN);
         source.link(7, TransferKind.ENERGY).setRole(true, false);
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE))));
-        source.filterHandler().setStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM), filter);
-        helper.assertTrue(source.upgradeHandler().insertItem(PortFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false)
+        source.filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), filter);
+        helper.assertTrue(source.upgradeHandler().insertItem(PadFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack(), false)
                 .isEmpty(), "the rig: the tier upgrade goes in");
         manager(helper).relabel(source, "smelter in", false, player);
         source.setPaused(true);
         helper.assertValueEqual(source.label(), "smelter in", "the rig: the pad wears a label");
 
-        window(helper, player, SOURCE_PORT).clickMenuButton(player, LinkPortMenu.BUTTON_RESET);
+        window(helper, player, SOURCE_PAD).clickMenuButton(player, LogicPadMenu.BUTTON_RESET);
 
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
                 helper.assertTrue(source.link(channel, kind).isBlank(), "every link is blank, but channel " + channel
                         + " " + kind + " is not");
@@ -207,8 +223,8 @@ public final class PadWindowTests {
         }
         helper.assertValueEqual(source.label(), "", "the label is off");
         helper.assertTrue(!source.paused(), "and the pause");
-        helper.assertTrue(source.filterHandler().getStackInSlot(PortFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty()
-                && source.upgradeHandler().getStackInSlot(PortFace.SLOT_TIER).isEmpty(), "the slots are empty");
+        helper.assertTrue(source.filterHandler().getStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM)).isEmpty()
+                && source.upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).isEmpty(), "the slots are empty");
         helper.assertValueEqual(held(player.getInventory(), ModItems.FILTER.get()), 1, "the filter is the player's again");
         helper.assertValueEqual(held(player.getInventory(), ModItems.IRON_TIER_UPGRADE.get()), 1, "and the upgrade");
         helper.assertValueEqual(source.networkId(), network, "the pad stays on its network");
@@ -235,13 +251,13 @@ public final class PadWindowTests {
         ServerPlayer owner = testPlayer(helper, "names_owner");
         ServerPlayer guest = testPlayer(helper, "names_guest");
         UUID network = manager.create("Names", helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PORT), network);
-        manager.join(face(helper, NEAR_PORT), network);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
 
-        LinkPortMenu named = window(helper, owner, SOURCE_PORT);
+        LogicPadMenu named = window(helper, owner, SOURCE_PAD);
         named.setChannelName(3, "Smelter feed");
         helper.assertValueEqual(named.channelName(3), "Smelter feed", "the window that named it says it");
-        helper.assertValueEqual(window(helper, owner, NEAR_PORT).channelName(3), "Smelter feed",
+        helper.assertValueEqual(window(helper, owner, NEAR_PAD).channelName(3), "Smelter feed",
                 "and so does a window on another pad of the network");
         helper.assertValueEqual(manager.channelNames(network).get(4), "", "a channel nobody named has no name");
         named.setChannelName(4, "§cA name far too long for it");
@@ -251,11 +267,11 @@ public final class PadWindowTests {
         named.setChannelName(4, "");
         helper.assertValueEqual(manager.channelNames(network).get(4), "", "an empty name takes it off");
 
-        window(helper, guest, SOURCE_PORT).setChannelName(3, "Mine now");
+        window(helper, guest, SOURCE_PAD).setChannelName(3, "Mine now");
         helper.assertValueEqual(manager.channelNames(network).get(3), "Smelter feed",
                 "a player the network is not shared with names nothing");
-        helper.assertValueEqual(window(helper, owner, FAR_PORT).channelName(3), "", "a pad on no network has no names");
-        window(helper, owner, FAR_PORT).setChannelName(3, "Nowhere");
+        helper.assertValueEqual(window(helper, owner, FAR_PAD).channelName(3), "", "a pad on no network has no names");
+        window(helper, owner, FAR_PAD).setChannelName(3, "Nowhere");
         helper.assertValueEqual(manager.channelNames(network).get(3), "Smelter feed", "and names nothing");
 
         // The client's copy: the opener's list and every rename after it.
@@ -313,7 +329,7 @@ public final class PadWindowTests {
 
         // Where the real window draws: every line inside a box of its chrome, every carry box inside its tab.
         for (Map.Entry<TransferKind, List<PadWindowText.Line>> tab : real.entrySet()) {
-            List<MachineLayout.Box> chrome = LinkPortMenu.chrome(tab.getKey());
+            List<MachineLayout.Box> chrome = LogicPadMenu.chrome(tab.getKey());
             for (PadWindowText.Line line : tab.getValue()) {
                 if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
                     failures.putIfAbsent(tab.getKey() + " " + line.box().name(),
@@ -322,14 +338,14 @@ public final class PadWindowTests {
             }
         }
         for (TransferKind kind : TransferKind.all()) {
-            helper.assertTrue(inside(LinkPortMenu.carryBox(kind), LinkPortMenu.tabButton(kind)),
+            helper.assertTrue(inside(LogicPadMenu.carryBox(kind), LogicPadMenu.tabButton(kind)),
                     kind + "'s carry box lies inside its tab");
         }
         for (int row = 0; row < LABEL_ROWS; row++) {
-            helper.assertTrue(inside(LinkPortMenu.labelRowText(row), LinkPortMenu.labelRow(row)), "row " + row + "'s text in its row");
+            helper.assertTrue(inside(LogicPadMenu.labelRowText(row), LogicPadMenu.labelRow(row)), "row " + row + "'s text in its row");
         }
-        for (MachineLayout.Box button : List.of(LinkPortMenu.LABEL_PULL_BUTTON, LinkPortMenu.LABEL_PUSH_BUTTON)) {
-            helper.assertTrue(inside(LinkPortMenu.buttonText(button), button), button.name() + "'s text on its button");
+        for (MachineLayout.Box button : List.of(LogicPadMenu.LABEL_PULL_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON)) {
+            helper.assertTrue(inside(LogicPadMenu.buttonText(button), button), button.name() + "'s text on its button");
         }
 
         if (!failures.isEmpty()) {
@@ -341,59 +357,433 @@ public final class PadWindowTests {
         helper.succeed();
     }
 
+    /**
+     * The network picker's text: a row's name and its counts stand in two boxes with clear
+     * pixels between them, both inside the row, whatever the name, the counts and the language;
+     * a name is drawn whole whenever it fits beside the counts as bare numbers; and every other
+     * line of the window (the title, every button's word, the owner, the invited) fits the box
+     * it is drawn in, which lies in a box of the window. Symo, 2026-12-17: "in the network
+     * screen the names overlap with the amount of pads" (the screen set the two strings at the
+     * two ends of the row with nothing between them, and no test could see a string the
+     * screen drew itself; {@code checkPadWindowTextIsFitted} now refuses one there too).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aNetworksNameAndItsCountsNeverMeetInThePicker(GameTestHelper helper) {
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        int[] measured = {0};
+        int[] cut = {0};
+        List<MachineLayout.Box> chrome = NetworkPickerMenu.chrome();
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            Map<String, String> lang = language.getValue();
+            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            Consumer<PadWindowText.Line> fits = line -> {
+                measured[0]++;
+                Component text = line.fit(width);
+                int drawn = width.applyAsInt(text);
+                if (drawn > line.room()) {
+                    failures.putIfAbsent(line.box().name(), language.getKey() + ": \"" + TextWidth.worstCase(text, lang)
+                            + "\" is " + drawn + " pixels and its " + line.box().name() + " has " + line.room());
+                }
+                if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
+                    failures.putIfAbsent("where " + line.box().name(), line.box().name() + " " + line.box() + " lies in no box of the picker");
+                }
+            };
+            fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.injector")));
+            for (Direction face : Direction.values()) {
+                fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.pad",
+                        Component.translatable("gui.actualgenerators.facing." + face.getName()))));
+            }
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
+            fits.accept(PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
+            for (String shared : List.of("gui.actualgenerators.picker.shared.public", "gui.actualgenerators.picker.shared.private")) {
+                fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, shared));
+                fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, shared));
+            }
+            PickerWindowText.empty().forEach(fits);
+            fits.accept(PickerWindowText.membersNone());
+            for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
+                fits.accept(PickerWindowText.owner(player));
+                for (int row = 0; row < NetworkPickerMenu.MEMBER_ROWS; row++) {
+                    fits.accept(PickerWindowText.member(row, player));
+                }
+            }
+
+            List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
+            networkNames.addAll(List.of("Base", "Showroom", "Ore processing", "i".repeat(LinkNetworkManager.MAX_NAME_LENGTH)));
+            for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
+                MachineLayout.Box row = NetworkPickerMenu.row(index);
+                for (String name : networkNames) {
+                    for (int pads : PICKER_COUNTS) {
+                        for (int injectors : PICKER_COUNTS) {
+                            PickerWindowText.Row text = PickerWindowText.row(index, name, pads, injectors, width);
+                            fits.accept(text.name());
+                            fits.accept(text.count());
+                            String what = language.getKey() + ": \"" + name + "\" with " + pads + " pads and " + injectors + " injectors";
+                            MachineLayout.Box nameBox = text.name().box();
+                            MachineLayout.Box countBox = text.count().box();
+                            if (nameBox.x() + nameBox.width() + PickerWindowText.GAP > countBox.x()) {
+                                failures.putIfAbsent("meet", what + ": the name's box ends at " + (nameBox.x() + nameBox.width())
+                                        + " and the counts start at " + countBox.x() + ", under " + PickerWindowText.GAP + " clear pixels apart");
+                            }
+                            if (!inside(nameBox, row) || !inside(countBox, row)) {
+                                failures.putIfAbsent("row", what + ": " + nameBox + " or " + countBox + " leaves its row " + row);
+                            }
+                            // The name comes first: it is cut only when it would not fit beside two bare numbers.
+                            Component bare = Component.literal(PadWindowText.compact(pads) + " \u00b7 " + PadWindowText.compact(injectors));
+                            int room = row.width() - (nameBox.x() - row.x()) - (row.x() + row.width() - countBox.x() - countBox.width());
+                            boolean fitsBesideBare = width.applyAsInt(Component.literal(name)) + PickerWindowText.GAP
+                                    + width.applyAsInt(bare) <= room;
+                            boolean whole = text.name().fit(width).getString().equals(name);
+                            if (!whole) {
+                                cut[0]++;
+                            }
+                            if (fitsBesideBare && !whole) {
+                                failures.putIfAbsent("cut", what + ": the name is drawn \"" + text.name().fit(width).getString()
+                                        + "\" though it fits whole beside \"" + bare.getString() + "\"");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(failures.size() + " things wrong with the picker's text:\n  " + String.join("\n  ", failures.values()));
+        }
+        helper.assertTrue(measured[0] > 2_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        helper.assertTrue(cut[0] > 0, "no name of the sweep was ever cut, so nothing here tried a name too long for its row");
+        ActualGenerators.LOGGER.info("[picker] {} lines measured, {} names cut, none meets its counts", measured[0], cut[0]);
+        helper.succeed();
+    }
+
+    /**
+     * What a walker holds a line of a window to. Every failure is kept, the first of each kind,
+     * so one run names every line that is wrong.
+     */
+    static final class LineCheck {
+        /** A line the drawer cuts keeps room for a few letters and the cut mark. */
+        static final int ROOM_FOR_A_CUT_LINE = 30;
+
+        private final String language;
+        private final Map<String, String> lang;
+        private final List<MachineLayout.Box> chrome;
+        private final Map<String, String> failures;
+        private final int[] measured;
+        final ToIntFunction<Component> worst;
+        final ToIntFunction<Component> written;
+
+        LineCheck(String language, Map<String, String> lang, List<MachineLayout.Box> chrome, Map<String, String> failures,
+                  int[] measured) {
+            this.language = language;
+            this.lang = lang;
+            this.chrome = chrome;
+            this.failures = failures;
+            this.measured = measured;
+            this.worst = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            this.written = text -> TextWidth.width(TextWidth.asWritten(text, lang));
+        }
+
+        /** The line fits its box with the widest number a window could show in the place of each of its own. */
+        void fits(String what, PadWindowText.Line line) {
+            measured[0]++;
+            Component text = line.fit(worst);
+            int drawn = worst.applyAsInt(text);
+            if (drawn > line.room()) {
+                failures.putIfAbsent(what, language + ", " + what + ": \"" + TextWidth.worstCase(text, lang) + "\" is " + drawn
+                        + " pixels and its " + line.box().name() + " has " + line.room());
+            }
+            where(what, line);
+        }
+
+        void fits(PadWindowText.Line line) {
+            fits(line.box().name(), line);
+        }
+
+        /** The line fits its box as it is written: for figures the walker sweeps itself. */
+        void fitsAsWritten(String what, PadWindowText.Line line) {
+            measured[0]++;
+            Component text = line.fit(written);
+            int drawn = written.applyAsInt(text);
+            if (drawn > line.room()) {
+                failures.putIfAbsent(what, language + ", " + what + ": \"" + TextWidth.asWritten(text, lang) + "\" is " + drawn
+                        + " pixels and its " + line.box().name() + " has " + line.room());
+            }
+            where(what, line);
+        }
+
+        /**
+         * A line somebody else made as long as they liked (a label, a parser's complaint, a
+         * dimension's name): the drawer cuts it, so it is held to where it stands and to room
+         * enough for a cut line to say something.
+         */
+        void placed(String what, PadWindowText.Line line) {
+            measured[0]++;
+            if (line.room() < ROOM_FOR_A_CUT_LINE) {
+                failures.putIfAbsent(what, language + ", " + what + ": its " + line.box().name() + " has " + line.room()
+                        + " pixels, under the " + ROOM_FOR_A_CUT_LINE + " a cut line needs");
+            }
+            where(what, line);
+        }
+
+        /** The failures as one message a test report can carry: the first few, and every one in the log as {@code [text]}. */
+        static String report(String window, Map<String, String> failures) {
+            failures.values().forEach(line -> ActualGenerators.LOGGER.info("[text] {}: {}", window, line));
+            List<String> first = failures.values().stream().limit(5).toList();
+            return failures.size() + " things wrong with " + window
+                    + (failures.size() > first.size() ? ", every one in the log as [text]; the first " + first.size() : "")
+                    + ":\n  " + String.join("\n  ", first);
+        }
+
+        private void where(String what, PadWindowText.Line line) {
+            if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
+                failures.putIfAbsent("where " + what, language + ", " + what + ": " + line.box() + " lies in no box of the window");
+            }
+        }
+    }
+
+    /**
+     * Every line the filter's window draws, in every shipped language. A line whose words are
+     * ours fits its box whole in every state it has; a line a player or another mod made as
+     * long as they liked (the filter's name off an anvil, a tag's id) is cut to its box; what
+     * the drawer cuts (a thing's name beside the marks, a parser's complaint) has a box with
+     * room to say something; and every line's box lies in a box of the window, so the layout
+     * check sees where it stands. The page that names the two ways to pick a tag was one
+     * sentence of 313 pixels on a row of 160, and "No entries: anything passes" stood in the 72
+     * pixels of a row's label: the screen placed both itself and no test could see them
+     * ({@code checkPadWindowTextIsFitted} now refuses a string that screen draws).
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyLineOfTheFilterWindowFits(GameTestHelper helper) {
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        int[] measured = {0};
+        List<MachineLayout.Box> chrome = new ArrayList<>();
+        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.emptyChrome(),
+                FilterMenu.itemEntryChrome(), FilterMenu.tagEntryChrome())) {
+            chrome.addAll(page);
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            LineCheck check = new LineCheck(language.getKey(), language.getValue(), chrome, failures, measured);
+            FilterWindowText.fixed().forEach(check::fits);
+            check.fits(FilterWindowText.inventory(Component.literal("Inventory")));
+            check.fits(FilterWindowText.dataStatus(Component.translatable("gui.actualgenerators.filter.entry.data.applied"), false));
+            for (String name : names(50)) {
+                check.fits("the filter's name", FilterWindowText.title(name));
+                check.placed("an entry's name", FilterWindowText.entryName(Component.literal(name)));
+                check.placed("what the parser said", FilterWindowText.dataStatus(
+                        Component.translatable("gui.actualgenerators.filter.entry.data.bad", name), true));
+                for (int row = 0; row < FilterMenu.ROWS; row++) {
+                    check.placed("a row's label", FilterWindowText.rowLabel(row, Component.literal(name)));
+                }
+                for (int row = 0; row < FilterMenu.ENTRY_ROWS; row++) {
+                    check.fits("a tag's id", FilterWindowText.tag(row, name));
+                }
+            }
+            // A tag as the pack writes them is on its row whole.
+            for (String tag : List.of("c:ingots/iron", "minecraft:planks", "c:storage_blocks/raw_iron")) {
+                PadWindowText.Line line = FilterWindowText.tag(0, tag);
+                String drawn = line.fit(check.worst).getString();
+                if (!drawn.equals("#" + tag)) {
+                    failures.putIfAbsent("an ordinary tag", language.getKey() + ": #" + tag + " is drawn \"" + drawn + "\"");
+                }
+            }
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(LineCheck.report("the filter window's text", failures));
+        }
+        helper.assertTrue(measured[0] > 150, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        ActualGenerators.LOGGER.info("[filter text] {} lines measured, each in its box", measured[0]);
+        helper.succeed();
+    }
+
+    /** Where a network's centre or an injector can be and still be written out: the origin, a base, the far end of a big pack world. */
+    private static final int[][] NEAR_SPOTS = {{0, 0, 0}, {-1234, 64, -1234}, {8, -64, 8}, {-99_999, -64, -99_999}, {99_999, 320, 99_999}};
+    /** The world border, where only the place of a line is held. */
+    private static final int[][] FAR_SPOTS = {{-29_999_984, -64, -29_999_984}, {29_999_984, 320, 29_999_984}};
+    /** What an injector holds and can hold. */
+    private static final long[][] CHARGES = {{0, 1_000_000}, {1, 1}, {999_999, 2_000_000}, {1_500_000, 2_000_000},
+            {123_456_789_012L, 999_999_999_999L}, {Long.MAX_VALUE, Long.MAX_VALUE}};
+    /** How many pads send and receive on a channel. */
+    private static final int[] CHANNEL_COUNTS = {0, 1, 68, 999};
+
+    /**
+     * Every line the network overview draws, in every shipped language: the head (the name and
+     * its counts, whose it is, where the centre is) and every kind of row. A channel's row says
+     * how many pads send and receive on it whatever it carries, every colour, every set of
+     * kinds: with three or four kinds written out the counts were past the row's end and cut
+     * away, so the row falls back to the kinds' letters and last drops the colour's name. An
+     * injector's row within a hundred thousand blocks of the origin says what it holds, up to
+     * a charge no buffer has. A row nobody bounds (a pad's label and
+     * its marks, the world border, another dimension's name) is cut by the drawer and held to
+     * its place. The subtitle used to be the owner and the centre on one line, and the centre
+     * never fitted on it: it has a line of its own now.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyLineOfTheOverviewFits(GameTestHelper helper) {
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        int[] measured = {0};
+        int[] channelForms = new int[4];
+        int[] injectorForms = new int[4];
+        List<MachineLayout.Box> chrome = NetworkOverviewMenu.chrome();
+        NetworkOverview overview = NetworkOverview.EMPTY;
+        helper.assertTrue(overview.home().equals(Level.OVERWORLD), "the empty overview's home is the overworld");
+        List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
+        networkNames.addAll(List.of("Base", "Showroom", "Ore processing"));
+        List<NetworkOverview.Link> everyLink = new ArrayList<>();
+        for (int channel = 0; channel < 16; channel++) {
+            for (TransferKind kind : TransferKind.all()) {
+                everyLink.add(new NetworkOverview.Link(channel, kind, true, true, true));
+            }
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            Map<String, String> lang = language.getValue();
+            LineCheck check = new LineCheck(language.getKey(), lang, chrome, failures, measured);
+            check.fits(OverviewWindowText.back());
+            for (String name : networkNames) {
+                for (int pads : PICKER_COUNTS) {
+                    for (int injectors : PICKER_COUNTS) {
+                        check.fits("the name and its counts", OverviewWindowText.title(name, pads, injectors));
+                    }
+                }
+            }
+            for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
+                check.fits("the owner", OverviewWindowText.owner(player, true));
+                check.fits("the owner", OverviewWindowText.owner(player, false));
+            }
+            for (int[] at : NEAR_SPOTS) {
+                check.fitsAsWritten("the centre", OverviewWindowText.centre(at[0], at[1], at[2]));
+            }
+            for (int[] at : FAR_SPOTS) {
+                check.fitsAsWritten("the centre at the world border", OverviewWindowText.centre(at[0], at[1], at[2]));
+            }
+            for (int index = 0; index < NetworkOverviewMenu.ROWS; index++) {
+                check.fits("the channels' header", OverviewWindowText.channelsHeader().line(index));
+                check.fits("no channel", OverviewWindowText.channelsNone().line(index));
+                check.fits("the pads' header", OverviewWindowText.padsHeader(68).line(index));
+                check.fits("the injectors' header", OverviewWindowText.injectorsHeader(3).line(index));
+                check.fits("no injector", OverviewWindowText.injectorsNone().line(index));
+            }
+            // Every row is as wide as the next: the sweeps go over the first and the last.
+            for (int index : new int[] {0, NetworkOverviewMenu.ROWS - 1}) {
+                for (int channel = 0; channel < 16; channel++) {
+                    for (int kinds = 1; kinds < 1 << TransferKind.all().length; kinds++) {
+                        for (int senders : CHANNEL_COUNTS) {
+                            for (int receivers : CHANNEL_COUNTS) {
+                                OverviewWindowText.Row row = OverviewWindowText.channel(
+                                        new NetworkOverview.Channel(channel, kinds, senders, receivers));
+                                check.fitsAsWritten("a channel's row", row.line(index));
+                                channelForms[form(row, index, check, lang)]++;
+                            }
+                        }
+                    }
+                }
+                for (int[] at : NEAR_SPOTS) {
+                    GlobalPos spot = GlobalPos.of(Level.OVERWORLD, new BlockPos(at[0], at[1], at[2]));
+                    for (long[] charge : CHARGES) {
+                        OverviewWindowText.Row row = OverviewWindowText.injector(overview,
+                                new NetworkOverview.Injector(spot, true, charge[0], charge[1]));
+                        check.fitsAsWritten("an injector's row", row.line(index));
+                        injectorForms[form(row, index, check, lang)]++;
+                        String drawn = TextWidth.asWritten(row.line(index).fit(check.written), lang);
+                        String bare = TextWidth.asWritten(OverviewWindowText.position(overview, spot), lang);
+                        if (drawn.equals(bare) && charge[1] != Long.MAX_VALUE) {
+                            failures.putIfAbsent("what an injector holds", language.getKey() + ", an injector at "
+                                    + spot.pos().toShortString() + " holding " + charge[0] + " of " + charge[1]
+                                    + " FE: its row says only where it is");
+                        }
+                    }
+                    check.fitsAsWritten("an unloaded injector's row", OverviewWindowText.injector(overview,
+                            new NetworkOverview.Injector(spot, false, 0, 0)).line(index));
+                }
+                for (int[] at : FAR_SPOTS) {
+                    GlobalPos far = GlobalPos.of(Level.NETHER, new BlockPos(at[0], at[1], at[2]));
+                    check.placed("an injector's row in another dimension", OverviewWindowText.injector(overview,
+                            new NetworkOverview.Injector(far, true, Long.MAX_VALUE, Long.MAX_VALUE)).line(index));
+                    for (String label : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
+                        check.placed("a pad's row", OverviewWindowText.pad(overview, new NetworkOverview.Pad(far, Direction.UP,
+                                true, true, LinkReach.NONE, everyLink, label)).line(index));
+                    }
+                }
+            }
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(LineCheck.report("the overview's text", failures));
+        }
+        helper.assertTrue(measured[0] > 5_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        helper.assertTrue(channelForms[0] > 0 && channelForms[1] + channelForms[2] + channelForms[3] > 0, "channel rows were seen with their kinds"
+                + " written out and with the letters, so the sweep tried a row too long for its words: "
+                + java.util.Arrays.toString(channelForms));
+        helper.assertTrue(injectorForms[0] > 0, "an injector's row at an ordinary place says what it holds, what it can and"
+                + " the unit: " + java.util.Arrays.toString(injectorForms));
+        ActualGenerators.LOGGER.info("[overview text] {} lines measured; channel rows by form {}, injector rows by form {}",
+                measured[0], java.util.Arrays.toString(channelForms), java.util.Arrays.toString(injectorForms));
+        helper.succeed();
+    }
+
+    /** Which of a row's forms is drawn: 0 the longest; the last when none fits. */
+    private static int form(OverviewWindowText.Row row, int index, LineCheck check, Map<String, String> lang) {
+        String drawn = TextWidth.asWritten(row.line(index).fit(check.written), lang);
+        for (int form = 0; form < row.forms().size(); form++) {
+            if (drawn.equals(TextWidth.asWritten(row.forms().get(form), lang))) {
+                return form;
+            }
+        }
+        return row.forms().size() - 1;
+    }
+
+    /** What a row of the picker counts: his screenshot's 1 and 68, and past what any world has. */
+    private static final int[] PICKER_COUNTS = {0, 1, 68, 9_999, 100_000, Integer.MAX_VALUE};
+
     /** Every line the builders make, at the extremes of what goes into them. */
     private static void staticLines(Consumer<PadWindowText.Line> fits) {
         // The label box and its popover.
-        fits.accept(PadWindowText.labelEmpty(LinkPortMenu.LABEL_TEXT));
+        fits.accept(PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT));
         for (String name : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
-            fits.accept(PadWindowText.label(LinkPortMenu.LABEL_TEXT, name));
-            fits.accept(PadWindowText.labelCaption(LinkPortMenu.LABEL_CAPTION, name));
+            fits.accept(PadWindowText.label(LogicPadMenu.LABEL_TEXT, name));
+            fits.accept(PadWindowText.labelCaption(LogicPadMenu.LABEL_CAPTION, name));
             for (int row = 0; row < LABEL_ROWS; row++) {
-                fits.accept(PadWindowText.labelRow(LinkPortMenu.labelRowText(row), name));
+                fits.accept(PadWindowText.labelRow(LogicPadMenu.labelRowText(row), name));
             }
         }
         for (int filters : COUNTS) {
-            for (int upgrades : COUNTS) {
-                fits.accept(PadWindowText.banner(LinkPortMenu.LABEL_TEXT, filters, upgrades));
-            }
+            fits.accept(PadWindowText.banner(LogicPadMenu.LABEL_TEXT, filters));
         }
         for (int row = 0; row < LABEL_ROWS; row++) {
-            fits.accept(PadWindowText.labelNone(LinkPortMenu.labelRowText(row), true));
-            fits.accept(PadWindowText.labelNone(LinkPortMenu.labelRowText(row), false));
+            fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), true));
+            fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), false));
         }
-        fits.accept(PadWindowText.popover(LinkPortMenu.buttonText(LinkPortMenu.LABEL_PULL_BUTTON), "gui.actualgenerators.link.label.pull"));
-        fits.accept(PadWindowText.popover(LinkPortMenu.buttonText(LinkPortMenu.LABEL_PUSH_BUTTON), "gui.actualgenerators.link.label.push"));
+        fits.accept(PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PULL_BUTTON), "gui.actualgenerators.link.label.pull"));
+        fits.accept(PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PUSH_BUTTON), "gui.actualgenerators.link.label.push"));
 
         // The band, under every colour, unnamed and named.
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
-            fits.accept(PadWindowText.band(LinkPortMenu.BAND_TEXT, channel, ""));
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            fits.accept(PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, ""));
             for (String name : names(ChannelSettings.MAX_NAME_LENGTH)) {
-                fits.accept(PadWindowText.band(LinkPortMenu.BAND_TEXT, channel, name));
+                fits.accept(PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, name));
             }
         }
 
         // The roles and the strips' segments, picked or not.
-        for (int button : new int[]{LinkPortMenu.BUTTON_INSERT, LinkPortMenu.BUTTON_EXTRACT, LinkPortMenu.BUTTON_PUSH}) {
-            fits.accept(LinkPortMenu.roleLine(button));
+        for (int button : new int[]{LogicPadMenu.BUTTON_INSERT, LogicPadMenu.BUTTON_EXTRACT, LogicPadMenu.BUTTON_PUSH}) {
+            fits.accept(LogicPadMenu.roleLine(button));
         }
         for (boolean picked : new boolean[]{false, true}) {
             for (SignalSource source : SignalSource.values()) {
-                fits.accept(PadWindowText.segment(LinkPortMenu.segmentText(LinkPortMenu.sourceSegment(source)),
+                fits.accept(PadWindowText.segment(LogicPadMenu.segmentText(LogicPadMenu.sourceSegment(source)),
                         source.shortLabel(), picked));
             }
-            for (int index = 0; index < LinkPortMenu.SPREAD_ORDER.length; index++) {
-                fits.accept(PadWindowText.segment(LinkPortMenu.segmentText(LinkPortMenu.spreadSegment(index)),
-                        LinkPortMenu.SPREAD_ORDER[index].shortLabel(), picked));
+            for (Distribution spread : Distribution.values()) {
+                fits.accept(PadWindowText.segment(LogicPadMenu.SPREAD_TEXT, spread.shortLabel(), picked));
             }
         }
 
         // The four numbers, captions and values, on every tab.
         for (TransferKind kind : TransferKind.all()) {
-            for (int field = 0; field < LinkPortMenu.FIELD_COUNT; field++) {
-                fits.accept(PadWindowText.caption(LinkPortMenu.fieldCaption(field), field, kind));
+            for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+                fits.accept(PadWindowText.caption(LogicPadMenu.fieldCaption(field), field, kind));
                 for (long value : fieldValues(field, kind)) {
-                    fits.accept(PadWindowText.value(LinkPortMenu.fieldValueText(field), field, kind, (int) value, false));
-                    fits.accept(PadWindowText.value(LinkPortMenu.fieldValueText(field), field, kind, (int) value, true));
+                    fits.accept(PadWindowText.value(LogicPadMenu.fieldValueText(field), field, kind, (int) value, false));
+                    fits.accept(PadWindowText.value(LogicPadMenu.fieldValueText(field), field, kind, (int) value, true));
                 }
             }
         }
@@ -402,7 +792,7 @@ public final class PadWindowTests {
         for (TransferKind kind : TransferKind.all()) {
             for (int bits = 0; bits < 64; bits++) {
                 for (SignalSource source : SignalSource.values()) {
-                    fits.accept(PadWindowText.rate(LinkPortMenu.RATE_LINE, kind, new PadWindowText.Flow(
+                    fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
                             (bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0,
                             (bits & 32) != 0, source, 1, 1)));
                 }
@@ -410,21 +800,21 @@ public final class PadWindowTests {
             if (kind == TransferKind.REDSTONE) {
                 continue;
             }
-            for (long amount : sweep(PortChannel.unitFor(kind), PortChannel.ceilingFor(kind))) {
-                for (long delay : sweep(1, PortChannel.MAX_DELAY_TICKS)) {
-                    fits.accept(PadWindowText.rate(LinkPortMenu.RATE_LINE, kind, new PadWindowText.Flow(
+            for (long amount : sweep(PadChannel.unitFor(kind), PadChannel.ceilingFor(kind))) {
+                for (long delay : sweep(1, PadChannel.MAX_DELAY_TICKS)) {
+                    fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
                             true, true, false, true, true, false, SignalSource.SIGNAL, (int) amount, (int) delay)));
                 }
             }
         }
 
         // The network line: none, then every name by every count, in reach and out of it.
-        fits.accept(PadWindowText.network(LinkPortMenu.NETWORK_TEXT, null));
+        fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT, null));
         for (String name : names(LinkNetworkManager.MAX_NAME_LENGTH)) {
             for (int pads : COUNTS) {
                 for (int injectors : COUNTS) {
                     for (boolean inReach : new boolean[]{true, false}) {
-                        fits.accept(PadWindowText.network(LinkPortMenu.NETWORK_TEXT,
+                        fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT,
                                 new PadWindowText.Network(name, pads, injectors, inReach)));
                     }
                 }
@@ -439,33 +829,33 @@ public final class PadWindowTests {
         LinkNetworkManager manager = manager(helper);
         ServerPlayer owner = testPlayer(helper, "fit_owner");
         UUID network = manager.create("@".repeat(LinkNetworkManager.MAX_NAME_LENGTH), helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PORT), network);
-        manager.join(face(helper, NEAR_PORT), network);
-        LinkPortMenu menu = window(helper, owner, SOURCE_PORT);
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             menu.setChannelName(channel, "@".repeat(ChannelSettings.MAX_NAME_LENGTH));
         }
         Map<TransferKind, List<PadWindowText.Line>> tabs = new java.util.EnumMap<>(TransferKind.class);
         for (TransferKind kind : TransferKind.all()) {
-            menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + kind.ordinal());
-            menu.clickMenuButton(owner, LinkPortMenu.BUTTON_EXTRACT);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
             tabs.put(kind, menu.textLines());
         }
         return tabs;
     }
 
     /** The names to try at a length: none, one letter, the widest ASCII glyph and a full-width one, each at the most kept. */
-    private static List<String> names(int length) {
+    static List<String> names(int length) {
         return List.of("", "A", "@".repeat(length), "電".repeat(length), "Ab ".repeat(length / 3 + 1).substring(0, length));
     }
 
     /** What a field can hold for a kind: every priority and every delay, and the sweep of keep and amount. */
     private static List<Long> fieldValues(int field, TransferKind kind) {
         return switch (field) {
-            case LinkPortMenu.FIELD_PRIORITY -> sweepAll(PortChannel.MIN_PRIORITY, PortChannel.MAX_PRIORITY);
-            case LinkPortMenu.FIELD_DELAY -> sweepAll(1, PortChannel.MAX_DELAY_TICKS);
-            case LinkPortMenu.FIELD_KEEP -> sweep(0, PortChannel.ceilingFor(kind));
-            default -> sweep(PortChannel.unitFor(kind), PortChannel.ceilingFor(kind));
+            case LogicPadMenu.FIELD_PRIORITY -> sweepAll(PadChannel.MIN_PRIORITY, PadChannel.MAX_PRIORITY);
+            case LogicPadMenu.FIELD_DELAY -> sweepAll(1, PadChannel.MAX_DELAY_TICKS);
+            case LogicPadMenu.FIELD_KEEP -> sweep(0, PadChannel.ceilingFor(kind));
+            default -> sweep(PadChannel.unitFor(kind), PadChannel.ceilingFor(kind));
         };
     }
 
@@ -498,7 +888,7 @@ public final class PadWindowTests {
         return new ArrayList<>(values);
     }
 
-    private static boolean inside(MachineLayout.Box inner, MachineLayout.Box outer) {
+    static boolean inside(MachineLayout.Box inner, MachineLayout.Box outer) {
         return inner.x() >= outer.x() && inner.y() >= outer.y()
                 && inner.x() + inner.width() <= outer.x() + outer.width()
                 && inner.y() + inner.height() <= outer.y() + outer.height();
@@ -509,15 +899,15 @@ public final class PadWindowTests {
     /**
      * A pad upgrade goes in the way a machine upgrade does: crouch and use it on the pad (Symo's
      * pick 9, {@code design/pad-window.md}); a player the network is not shared with fits nothing.
-     * On a labelled pad the tier reaches every other pad wearing the label, out of the player's
-     * inventory, as a drop into the window's slot does. Reach is no longer a pad's: that is
-     * {@link #rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand}.
+     * It goes into that pad and no other, whatever label the pad wears (Symo, 2026-12-16; every
+     * other thing a label does is {@link #nothingALabelDoesPutsAnUpgradeInOrTakesOneOut}). Reach
+     * is no longer a pad's: that is {@link #rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand}.
      *
      * <p>Seen red (2026-12-11) before the range upgrade and the card had a crouch-use, and with
-     * the tier's pad branch as it was: the peer kept no tier and the guest's gold went in.
+     * the tier's pad branch as it was: the guest's gold went in.
      */
     @GameTest(template = PLATFORM)
-    public static void anUpgradeUsedOnAPadGoesInAndReachesItsLabel(GameTestHelper helper) {
+    public static void anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         barrel(helper, FAR);
@@ -525,25 +915,149 @@ public final class PadWindowTests {
         ServerPlayer owner = testPlayer(helper, "fit_owner_by_hand");
         ServerPlayer guest = testPlayer(helper, "fit_guest_by_hand");
         UUID network = manager.create("Fitted by hand", helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PORT), network);
-        manager.join(face(helper, NEAR_PORT), network);
-        manager.join(face(helper, FAR_PORT), network);
-        window(helper, owner, SOURCE_PORT).setLabel("feed", true);
-        window(helper, owner, NEAR_PORT).setLabel("feed", false);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        manager.join(face(helper, FAR_PAD), network);
+        window(helper, owner, SOURCE_PAD).setLabel("feed", true);
+        window(helper, owner, NEAR_PAD).setLabel("feed", false);
         owner.containerMenu = owner.inventoryMenu;
 
         owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack(2));
-        rightClick(helper, owner, SOURCE_PORT, true);
-        helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON, "a crouch-use fits the tier");
-        helper.assertValueEqual(face(helper, NEAR_PORT).tier(), MachineTier.IRON, "and reaches the label too");
-        helper.assertTrue(owner.getMainHandItem().isEmpty(), "both out of the stack in hand");
+        rightClick(helper, owner, SOURCE_PAD, true);
+        helper.assertValueEqual(face(helper, SOURCE_PAD).tier(), MachineTier.IRON, "a crouch-use fits the tier");
+        helper.assertValueEqual(face(helper, NEAR_PAD).tier(), MachineTier.NONE, "and the other pad wearing the label gets none");
+        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "one out of the stack in hand, the other stays there");
 
         guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.GOLD_TIER_UPGRADE.toStack());
-        rightClick(helper, guest, SOURCE_PORT, true);
-        helper.assertValueEqual(face(helper, SOURCE_PORT).tier(), MachineTier.IRON,
+        rightClick(helper, guest, SOURCE_PAD, true);
+        helper.assertValueEqual(face(helper, SOURCE_PAD).tier(), MachineTier.IRON,
                 "a player the network is not shared with fits nothing");
         helper.assertValueEqual(guest.getMainHandItem().getCount(), 1, "and keeps what they held");
         helper.succeed();
+    }
+
+    /**
+     * A label carries settings and never an upgrade (Symo, 2026-12-16: "when i took the upgrade out
+     * of 1 pad i got only 1 back and in the second one it was also gone, remove this feature").
+     * Everything a label does is done here with tiers in the pads and spare tiers in the player's
+     * inventory for a label to help itself to: a tier clicked into a labelled pad's window, one
+     * crouch-used onto a labelled pad, one clicked out of a window, a setting changed, a labelled
+     * pad joining, a label taken with the pad's settings going out and with the label's coming
+     * in, a better tier crouch-used onto a pad that holds one. After each, every pad holds the tier
+     * it held and the player what the gesture alone left them; the setting still reaches the other
+     * pads.
+     *
+     * <p>Seen red on 2026-12-16 with {@code PadSnapshot.labelOf} and {@code applyAsLabel} carrying
+     * upgrades again: "6 of 9 steps moved an upgrade a label has no business with".
+     */
+    @GameTest(template = PLATFORM)
+    public static void nothingALabelDoesPutsAnUpgradeInOrTakesOneOut(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "label_tier_owner");
+        UUID network = manager.create("Labels and tiers", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        window(helper, owner, SOURCE_PAD).setLabel("feed", true);
+        window(helper, owner, NEAR_PAD).setLabel("feed", false);
+        owner.containerMenu = owner.inventoryMenu;
+        // Out of the hotbar, so the hand a crouch-use needs stays free.
+        Inventory inventory = owner.getInventory();
+        inventory.setItem(9, ModItems.IRON_TIER_UPGRADE.toStack(4));
+        inventory.setItem(10, ModItems.GOLD_TIER_UPGRADE.toStack(4));
+        inventory.setItem(11, ModItems.DIAMOND_TIER_UPGRADE.toStack(4));
+        List<String> wrong = new ArrayList<>();
+        TierLedger ledger = new TierLedger(helper, owner, wrong);
+        ledger.check("the rig", MachineTier.NONE, MachineTier.NONE, MachineTier.NONE, 4, 4, 4);
+
+        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
+        menu.setCarried(inventory.removeItem(9, 1));
+        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        ledger.check("an iron tier clicked into the window of one of two pads with a label",
+                MachineTier.IRON, MachineTier.NONE, MachineTier.NONE, 3, 4, 4);
+
+        owner.containerMenu = owner.inventoryMenu;
+        owner.setItemInHand(InteractionHand.MAIN_HAND, inventory.removeItem(10, 1));
+        rightClick(helper, owner, NEAR_PAD, true);
+        ledger.check("a gold tier crouch-used onto the other pad with the label",
+                MachineTier.IRON, MachineTier.GOLD, MachineTier.NONE, 3, 3, 4);
+
+        menu = window(helper, owner, SOURCE_PAD);
+        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        ledger.check("the iron tier clicked out of the first pad's window",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.NONE, 4, 3, 4);
+        inventory.add(menu.getCarried());
+        menu.setCarried(ItemStack.EMPTY);
+
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + ITEMS);
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        boolean took = items(helper, NEAR_PAD).insertEnabled();
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+        helper.assertTrue(items(helper, NEAR_PAD).insertEnabled() != took,
+                "a setting changed in one pad's window still reaches the other pad with the label");
+        ledger.check("In switched in the first pad's window", MachineTier.NONE, MachineTier.GOLD, MachineTier.NONE, 4, 3, 4);
+
+        // A third pad comes to the network wearing the label already, a diamond tier in it.
+        menu = window(helper, owner, FAR_PAD);
+        menu.setLabel("feed", false);
+        menu.setCarried(inventory.removeItem(11, 1));
+        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
+        manager.join(face(helper, FAR_PAD), network);
+        helper.assertValueEqual(items(helper, FAR_PAD).insertEnabled(), items(helper, NEAR_PAD).insertEnabled(),
+                "a pad that joins wearing the label is set up like it");
+        ledger.check("a pad with the label and a diamond tier joining the network",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+
+        window(helper, owner, FAR_PAD).setLabel("feed", true);
+        ledger.check("the third pad taking the label again with its own settings going out",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+
+        window(helper, owner, SOURCE_PAD).setLabel("spare", true);
+        ledger.check("the first pad taking a label of its own", MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+        window(helper, owner, SOURCE_PAD).setLabel("feed", false);
+        ledger.check("the first pad taking the label back with the label's settings coming in",
+                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
+
+        owner.containerMenu = owner.inventoryMenu;
+        owner.setItemInHand(InteractionHand.MAIN_HAND, inventory.removeItem(11, 1));
+        rightClick(helper, owner, NEAR_PAD, true);
+        ledger.check("a diamond tier crouch-used onto the pad holding a gold one, which comes back",
+                MachineTier.NONE, MachineTier.DIAMOND, MachineTier.DIAMOND, 4, 4, 2);
+
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of 9 steps moved an upgrade a label has no business with: "
+                + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** The tier in each of the three pads and the tiers the player holds, inventory and cursor, against what a step should leave. */
+    private record TierLedger(GameTestHelper helper, ServerPlayer player, List<String> wrong) {
+        void check(String after, MachineTier source, MachineTier near, MachineTier far, int iron, int gold, int diamond) {
+            String should = "pads " + source + " " + near + " " + far + ", player " + iron + " iron " + gold + " gold "
+                    + diamond + " diamond";
+            String is = "pads " + face(helper, SOURCE_PAD).tier() + " " + face(helper, NEAR_PAD).tier() + " "
+                    + face(helper, FAR_PAD).tier() + ", player " + holds(ModItems.IRON_TIER_UPGRADE.get()) + " iron "
+                    + holds(ModItems.GOLD_TIER_UPGRADE.get()) + " gold " + holds(ModItems.DIAMOND_TIER_UPGRADE.get()) + " diamond";
+            if (!should.equals(is)) {
+                wrong.add("after " + after + ": " + is + ", should be " + should);
+            }
+        }
+
+        private int holds(Item item) {
+            ItemStack carried = player.containerMenu.getCarried();
+            return held(player.getInventory(), item) + (carried.is(item) ? carried.getCount() : 0);
+        }
+    }
+
+    /** The window's slot for the pad's tier. */
+    private static int tierSlot(LogicPadMenu menu) {
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot instanceof LogicPadMenu.UpgradeSlot) {
+                return slot.index;
+            }
+        }
+        throw new GameTestAssertException("the pad window has no upgrade slot");
     }
 
     /**
@@ -561,8 +1075,8 @@ public final class PadWindowTests {
         ServerPlayer owner = testPlayer(helper, "reach_owner_by_hand");
         ServerPlayer guest = testPlayer(helper, "reach_guest_by_hand");
         UUID network = manager.create("Reach by hand", helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PORT), network);
-        manager.join(face(helper, NEAR_PORT), network);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
         BlockPos firstAt = new BlockPos(2, 2, 4);
         BlockPos secondAt = new BlockPos(4, 2, 4);
         EnergyInjectorBlockEntity first = injectorOn(helper, firstAt, network);
@@ -571,13 +1085,13 @@ public final class PadWindowTests {
 
         int max = LinkReach.maxUpgrades();
         owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINK_RANGE_UPGRADE.toStack(max + 1));
-        rightClick(helper, owner, SOURCE_PORT, true);
-        helper.assertValueEqual(face(helper, SOURCE_PORT).reach().upgrades(), 0, "a crouch-use on a pad puts no range upgrade in");
+        rightClick(helper, owner, SOURCE_PAD, true);
+        helper.assertValueEqual(face(helper, SOURCE_PAD).reach().upgrades(), 0, "a crouch-use on a pad puts no range upgrade in");
         helper.assertValueEqual(owner.getMainHandItem().getCount(), max + 1, "and the stack stays in hand");
         rightClick(helper, owner, firstAt, true);
         helper.assertValueEqual(first.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_RANGE).getCount(), max,
                 "a crouch-use on the injector fills its range slot");
-        helper.assertTrue(face(helper, SOURCE_PORT).reach().wholeDimension() && face(helper, NEAR_PORT).reach().wholeDimension(),
+        helper.assertTrue(face(helper, SOURCE_PAD).reach().wholeDimension() && face(helper, NEAR_PAD).reach().wholeDimension(),
                 "and every pad of the network reaches the whole dimension");
         helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "out of the stack in hand");
         rightClick(helper, owner, firstAt, true);
@@ -585,7 +1099,7 @@ public final class PadWindowTests {
 
         owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.UNBOUND_LINK_CARD.toStack(2));
         rightClick(helper, owner, firstAt, true);
-        helper.assertTrue(face(helper, NEAR_PORT).reach().unbound(), "the card goes into the injector and the network is unbound");
+        helper.assertTrue(face(helper, NEAR_PAD).reach().unbound(), "the card goes into the injector and the network is unbound");
         rightClick(helper, owner, secondAt, true);
         helper.assertTrue(second.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_CARD).isEmpty(),
                 "and into no second injector of the network");
@@ -602,7 +1116,7 @@ public final class PadWindowTests {
     private static EnergyInjectorBlockEntity injectorOn(GameTestHelper helper, BlockPos pos, UUID network) {
         helper.setBlock(pos, ModBlocks.ENERGY_INJECTOR.get());
         if (!(helper.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector)) {
-            throw new IllegalStateException("no energy injector at " + pos);
+            throw new GameTestAssertException("no energy injector at " + pos);
         }
         manager(helper).joinInjector(injector, network);
         return injector;
@@ -611,7 +1125,7 @@ public final class PadWindowTests {
     /**
      * An ingredient dragged out of JEI onto the pad window's filter slot goes on the Filter in that
      * slot (Symo's C6): JEI's drop sends {@code SetFilterPayload}, whose handler calls
-     * {@link LinkPortMenu#addToOpenFilter}, so the test calls that. Once a list, a pad wearing the
+     * {@link LogicPadMenu#addToOpenFilter}, so the test calls that. Once a list, a pad wearing the
      * same label follows, the energy tab has no filter to add to, and a player the network is not
      * shared with adds nothing. Seen red with the entry written onto the filter in place instead of
      * set back into the slot (the label's pad kept a blank filter), and with the access check gone
@@ -625,22 +1139,22 @@ public final class PadWindowTests {
         ServerPlayer owner = testPlayer(helper, "drop_owner_on_filter");
         ServerPlayer guest = testPlayer(helper, "drop_guest_on_filter");
         UUID network = manager.create("Dropped on", helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PORT), network);
-        manager.join(face(helper, NEAR_PORT), network);
-        window(helper, owner, SOURCE_PORT).setLabel("sorted", true);
-        window(helper, owner, NEAR_PORT).setLabel("sorted", false);
-        int slot = PortFace.filterSlot(ITEMS, TransferKind.ITEM);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        window(helper, owner, SOURCE_PAD).setLabel("sorted", true);
+        window(helper, owner, NEAR_PAD).setLabel("sorted", false);
+        int slot = PadFace.filterSlot(ITEMS, TransferKind.ITEM);
 
-        LinkPortMenu menu = window(helper, owner, SOURCE_PORT);
-        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_CHANNEL_BASE + ITEMS);
-        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + ITEMS);
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
         menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
-        helper.assertTrue(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot).isEmpty(),
+        helper.assertTrue(face(helper, SOURCE_PAD).filterHandler().getStackInSlot(slot).isEmpty(),
                 "an empty slot has no filter to add to");
         owner.getInventory().add(ModItems.FILTER.toStack());
         menu.setCarried(ModItems.FILTER.toStack());
         menu.clicked(menu.openFilterSlot().index, 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
-        helper.assertTrue(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot).is(ModItems.FILTER.get()),
+        helper.assertTrue(face(helper, SOURCE_PAD).filterHandler().getStackInSlot(slot).is(ModItems.FILTER.get()),
                 "the rig: a click puts the filter into the open slot");
 
         menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
@@ -648,22 +1162,22 @@ public final class PadWindowTests {
         menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT)));
         List<FilterContents.Entry> wanted = List.of(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)),
                 FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT)));
-        helper.assertValueEqual(FilterItem.contents(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot))
+        helper.assertValueEqual(FilterItem.contents(face(helper, SOURCE_PAD).filterHandler().getStackInSlot(slot))
                 .entries(), wanted, "each drop goes on the filter once, in order");
-        helper.assertValueEqual(FilterItem.contents(face(helper, NEAR_PORT).filterHandler().getStackInSlot(slot))
+        helper.assertValueEqual(FilterItem.contents(face(helper, NEAR_PAD).filterHandler().getStackInSlot(slot))
                 .entries(), wanted, "and the pad wearing the label follows");
 
-        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
         helper.assertTrue(menu.openFilterSlot() == null, "the energy tab has no filter slot");
         menu.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)));
 
         // The pad remembers the view it was left on and opens on it; a guest's own clicks are refused.
-        menu.clickMenuButton(owner, LinkPortMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
-        LinkPortMenu theirs = window(helper, guest, SOURCE_PORT);
+        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        LogicPadMenu theirs = window(helper, guest, SOURCE_PAD);
         helper.assertTrue(theirs.openFilterSlot() != null && theirs.openFilterSlot().getItem().is(ModItems.FILTER.get()),
                 "the rig: the guest's window opens on the filter");
         theirs.addToOpenFilter(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)));
-        helper.assertValueEqual(FilterItem.contents(face(helper, SOURCE_PORT).filterHandler().getStackInSlot(slot))
+        helper.assertValueEqual(FilterItem.contents(face(helper, SOURCE_PAD).filterHandler().getStackInSlot(slot))
                 .entries(), wanted, "nothing from the energy tab, and nothing from a player the network is not shared with");
         helper.succeed();
     }
@@ -671,11 +1185,106 @@ public final class PadWindowTests {
     // ------------------------------------------------------------------ helpers
 
     /** A pad window on the north pad at {@code pos}, as {@code player} opens it. */
-    private static LinkPortMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
-        if (!(helper.getBlockEntity(pos) instanceof LinkPortBlockEntity port)) {
-            throw new IllegalStateException("no logic port at " + pos);
+    /**
+     * The pad window's Guide tab (there only in a game with GuideME) opens a page of the guide:
+     * the page it names is a file of the guide's folder, and the tab's place is kept on every
+     * page of the window whether GuideME is there or not, so nothing else is ever laid on it.
+     * The click itself is the screen's and no gametest loads it.
+     *
+     * <p>Seen red on 2026-12-17 with the page named {@code logic-ports.md}, the pads' old name:
+     * "the pad window's Guide tab opens logic-ports.md, which is no page of the guide".
+     */
+    @GameTest(template = PLATFORM)
+    public static void theGuideTabOpensAPageTheGuideHas(GameTestHelper helper) {
+        java.nio.file.Path page = net.neoforged.fml.ModList.get()
+                .getModFileById(dev.symo.actualgenerators.ActualGenerators.MODID).getFile()
+                .findResource("assets", "actualgenerators", "guides", "actualgenerators", "guide", LogicPadMenu.GUIDE_PAGE);
+        if (!java.nio.file.Files.isRegularFile(page)) {
+            throw new GameTestAssertException("the pad window's Guide tab opens " + LogicPadMenu.GUIDE_PAGE
+                    + ", which is no page of the guide");
         }
-        LinkPortMenu menu = new LinkPortMenu(1, player.getInventory(), port, Direction.NORTH);
+        for (TransferKind kind : TransferKind.values()) {
+            if (!LogicPadMenu.chrome(kind).contains(LogicPadMenu.GUIDE_TAB)) {
+                throw new GameTestAssertException("the Guide tab has no place kept on the " + kind + " page of the pad window");
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The triangles on a palette cell and on a tab say what the pad DOES there (Symo, 2026-12-15:
+     * "the UI at teh top doesnt update its arrows when i toggle the whole thing off and then
+     * toggle in/out"). Every step is a press of the window's own button, on a linked pad and on
+     * one that is on no network: Out and In on, the tab's carry box off (nothing moves, so no
+     * triangle on the tab or on the cell), In off and on again (the press carries the kind
+     * again, and both come back), then the pause (the triangles stay, marked held).
+     *
+     * <p>Seen red on 2026-12-16 with the triangles read off the roles alone, as the screen read
+     * them: "12 wrong of the triangles at the top of the pad window".
+     */
+    @GameTest(template = PLATFORM)
+    public static void theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "arrow_owner");
+        UUID network = manager.create("Arrows", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+
+        List<String> wrong = new ArrayList<>();
+        for (BlockPos pad : List.of(SOURCE_PAD, FAR_PAD)) {
+            String where = pad.equals(SOURCE_PAD) ? "linked" : "on no network";
+            LogicPadMenu menu = window(helper, owner, pad);
+            int channel = menu.activeChannel();
+            TransferKind kind = menu.activeKind();
+            int carry = LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal();
+            arrows(wrong, where, "a fresh pad", menu, channel, kind, false, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
+            arrows(wrong, where, "Out pressed", menu, channel, kind, true, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+            arrows(wrong, where, "Out and In pressed", menu, channel, kind, true, true, false);
+            menu.clickMenuButton(owner, carry);
+            if (menu.channelCarries(channel, kind)) {
+                wrong.add(where + ": the carry box pressed and the channel still carries " + kind);
+            }
+            arrows(wrong, where, "the carry box off", menu, channel, kind, false, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+            arrows(wrong, where, "the carry box off, In off", menu, channel, kind, false, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
+            arrows(wrong, where, "In on again, which carries the kind again", menu, channel, kind, true, true, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
+            arrows(wrong, where, "paused", menu, channel, kind, true, true, true);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
+            arrows(wrong, where, "running again", menu, channel, kind, true, true, false);
+        }
+        owner.containerMenu = owner.inventoryMenu;
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong of the triangles at the top of the pad window: " + String.join("; ", wrong));
+        }
+        helper.succeed();
+    }
+
+    /** One reading of the tab's triangles and of the palette cell's, which are the same while one kind is set. */
+    private static void arrows(List<String> wrong, String where, String after, LogicPadMenu menu, int channel,
+                               TransferKind kind, boolean sends, boolean receives, boolean held) {
+        LogicPadMenu.Arrows expected = new LogicPadMenu.Arrows(sends, receives, held);
+        LogicPadMenu.Arrows tab = menu.arrows(channel, kind);
+        LogicPadMenu.Arrows cell = menu.arrows(channel);
+        if (!tab.equals(expected)) {
+            wrong.add(where + ", " + after + ": the tab shows " + tab + " for " + expected);
+        }
+        if (!cell.equals(expected)) {
+            wrong.add(where + ", " + after + ": the cell shows " + cell + " for " + expected);
+        }
+    }
+
+    private static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
+            throw new GameTestAssertException("no logic pad at " + pos);
+        }
+        LogicPadMenu menu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.NORTH);
         player.containerMenu = menu;
         return menu;
     }

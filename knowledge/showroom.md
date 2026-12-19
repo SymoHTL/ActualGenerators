@@ -99,7 +99,7 @@ The places are written to the level's `actualgenerators-showroom.marker` at the 
 
 Dev only, as the bench world: nothing without the property the Gradle run sets, nothing in
 production (`FMLEnvironment.production`), and the `bench` package is not in the released jar
-(`checkJarHasNoBenchWorld`). It builds and deletes without asking anybody, so it deletes only a
+(`checkJarShipsOnlyTheMod`). It builds and deletes without asking anybody, so it deletes only a
 level named `ag_showroom` that carries its marker and builds only in the level its client made
 in that same launch; a level of that name without the marker is left alone, nothing is opened,
 and the title screen says so. In any other world the command refuses.
@@ -133,6 +133,31 @@ the light caught up (`[showroom] the light of N chunks worked out ...`).
   `WholePush`, slot reservation off, the round robin's last served and busy ignored): "both
   crafting jobs finish: 4 iron dust and 0 Infused Alloy in the network", the dust's one-part
   pattern still went through.
+
+## Five pads on an infuser, and a finish that threw (2026-12-17)
+
+Symo, after sixteen minutes in the showroom: "why do the metallyric infussers have 5 pads on
+them in the showroom?" The rig put a pad on all six faces of every infuser because it did not
+know which face gives the alloy, and set every pad that took nothing to send results. A pad
+goes only where something passes now: copper in, redstone in, alloy out, power through one of
+those (three pads with Mekanism's default sides), and the smelter three (cobblestone, stone,
+power). The out face is found, not assumed (`ShowroomMods.faceThatOnlyGives`: the face that
+shows slots and takes none of what the machine is fed). The AE2 gametest rig
+`CompatTests.anAe2JobOfFourAlloys...` keeps a pad on every face on purpose; it is a test of
+the door, not a thing a player looks at.
+
+The same session's log said `[showroom] NOT_RUN the mods area could not be finished`: `finish`
+filled the barrel slot by slot, five ticks after the build, and by then the cobblestone pad
+had sent into the barrel, so "the barrel's slot 7 refused" threw and the drawer fill, the bin
+fill and both wakes after it never ran. The gate was green because its proof called `finish`
+before any pad had sent. The barrel is filled by total now, and the proof waits until a pad
+has sent (`assertThePadsSentFirst`) before it finishes, the order the client runs.
+
+- `ShowroomMods.fault`, the watch "no machine wears a pad with nothing to do": every pad of
+  the mods area has a door behind its face for everything it is set to move, and no machine
+  wears more pads than it shows slots.
+- A rig's second half is proved in the order the client runs it. A proof that calls a step
+  earlier than the client does proves a world the client never has.
 
 HAZARD: the client's half has no gate: the deletion and remaking, the flattening, the pocket
 search, the room, the shaft and the light hold run only in a client. Its log lines are the check

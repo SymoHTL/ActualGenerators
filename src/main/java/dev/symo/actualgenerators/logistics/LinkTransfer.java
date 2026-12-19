@@ -44,7 +44,7 @@ import java.util.List;
  * never asks the other two hundred and ninety-seven for anything.
  */
 public final class LinkTransfer {
-    /** Stamps the receivers' intake for one send; see {@link PortChannel#intakeLeft}. Server thread only. */
+    /** Stamps the receivers' intake for one send; see {@link PadChannel#intakeLeft}. Server thread only. */
     private static long sends;
     /** {@link #hand}'s answer when a receiver has no slot that takes any of what it is offered. */
     private static final int REFUSED = -1;
@@ -56,10 +56,10 @@ public final class LinkTransfer {
     public static boolean run(TransferKind kind,
                               int channel,
                               Distribution distribution,
-                              PortFace sender,
-                              List<PortFace> receivers,
+                              PadFace sender,
+                              List<PadFace> receivers,
                               LinkNetworkManager.PowerBank power) {
-        PortChannel link = sender.link(channel, kind);
+        PadChannel link = sender.link(channel, kind);
         return switch (kind) {
             case ITEM -> {
                 IItemHandler items = sender.targetItems();
@@ -93,13 +93,9 @@ public final class LinkTransfer {
                 if (energy == null) {
                     yield false;
                 }
-                int permille = ServerConfig.valueOr(ServerConfig.LINK_FE_PERMILLE_OF_ENERGY, 20);
-                long rated = link.amount();
-                // Moving FE costs a cut of itself, and that cut comes out of the injectors too.
-                long budget = permille <= 0 ? rated : Math.min(rated, power.available() * 1000L / permille);
-                long carried = moveEnergy(distribution, energy, receivers, channel, budget, link.delayTicks());
-                // Rounded up like the fluid toll, and as it, never past what was affordable.
-                power.spend(Math.ceilDiv(carried * permille, 1000L));
+                // Moving energy is free (Symo, 2026-12-15: "it shouldnt cost energy to move
+                // energy"); only items and fluids pay the injectors. design/energy-tiers.md.
+                long carried = moveEnergy(distribution, energy, receivers, channel, link.amount(), link.delayTicks());
                 yield carried > 0;
             }
         };
@@ -112,10 +108,10 @@ public final class LinkTransfer {
     // ------------------------------------------------------------------ items
 
     /** @return how many items actually arrived somewhere. */
-    public static int moveItems(PortChannel sender,
+    public static int moveItems(PadChannel sender,
                                 Distribution distribution,
                                 IItemHandler source,
-                                List<PortFace> receivers,
+                                List<PadFace> receivers,
                                 int channel,
                                 int budget) {
         budget = Math.min(budget, sender.amount());
@@ -171,10 +167,10 @@ public final class LinkTransfer {
                     if (refusal != null && refusal.by[index]) {
                         continue;
                     }
-                    PortFace receiver = receivers.get(index);
+                    PadFace receiver = receivers.get(index);
                     IItemHandler handler = receiver.targetItems();
                     int arrived = REFUSED;
-                    PortChannel link = null;
+                    PadChannel link = null;
                     if (handler != null) {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // The receiver's own Amount caps what ONE SEND gives it, as the sender's
@@ -302,12 +298,12 @@ public final class LinkTransfer {
      *
      * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
      */
-    private static int hand(PortChannel sender,
+    private static int hand(PadChannel sender,
                             IItemHandler source,
                             int from,
                             ItemStack probe,
                             int count,
-                            PortChannel receiver,
+                            PadChannel receiver,
                             IItemHandler handler) {
         int slots = handler.getSlots();
         if (slots <= 0) {
@@ -361,7 +357,7 @@ public final class LinkTransfer {
      * anywhere in that block, and if the block gives and takes nothing back (a machine's output
      * face), on the floor at the sending pad. Never nowhere.
      */
-    private static void giveBack(PortChannel sender, IItemHandler source, int slot, ItemStack refused) {
+    private static void giveBack(PadChannel sender, IItemHandler source, int slot, ItemStack refused) {
         ItemStack left = source.insertItem(slot, refused, false);
         if (!left.isEmpty()) {
             left = ItemHandlerHelper.insertItem(source, left, false);
@@ -378,7 +374,7 @@ public final class LinkTransfer {
      * For a push only, where the stack is the pusher's and what does not fit is handed back in the
      * same call; a send goes through {@link #hand}.
      */
-    static ItemStack insert(PortChannel receiver, IItemHandler handler, ItemStack stack, boolean simulate) {
+    static ItemStack insert(PadChannel receiver, IItemHandler handler, ItemStack stack, boolean simulate) {
         int slots = handler.getSlots();
         if (slots <= 0 || stack.isEmpty()) {
             return stack;
@@ -437,10 +433,10 @@ public final class LinkTransfer {
     // ------------------------------------------------------------------ fluid
 
     /** @return how many millibuckets actually arrived somewhere. */
-    public static int moveFluid(PortChannel sender,
+    public static int moveFluid(PadChannel sender,
                                 Distribution distribution,
                                 IFluidHandler source,
-                                List<PortFace> receivers,
+                                List<PadFace> receivers,
                                 int channel,
                                 int budget) {
         budget = Math.min(budget, sender.amount());
@@ -497,11 +493,11 @@ public final class LinkTransfer {
      *
      * @return how many millibuckets of it arrived
      */
-    private static int sendFluid(PortChannel sender,
+    private static int sendFluid(PadChannel sender,
                                  Distribution distribution,
                                  IFluidHandler source,
                                  FluidStack available,
-                                 List<PortFace> receivers,
+                                 List<PadFace> receivers,
                                  int channel,
                                  int budget,
                                  int sinks,
@@ -516,7 +512,7 @@ public final class LinkTransfer {
         int share = shareOf(distribution, budget, sinks);
         int carried = 0;
 
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (budget <= 0) {
                 break;
             }
@@ -524,7 +520,7 @@ public final class LinkTransfer {
             if (handler == null) {
                 continue;
             }
-            PortChannel link = receiver.link(channel, TransferKind.FLUID);
+            PadChannel link = receiver.link(channel, TransferKind.FLUID);
             if (!link.allowsFluid(available, true)) {
                 continue;
             }
@@ -569,7 +565,7 @@ public final class LinkTransfer {
      */
     public static long moveEnergy(Distribution distribution,
                                   IEnergyStorage source,
-                                  List<PortFace> receivers,
+                                  List<PadFace> receivers,
                                   int channel,
                                   long budget,
                                   int calls) {
@@ -592,7 +588,7 @@ public final class LinkTransfer {
                 : budget;
         long carried = 0;
 
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (budget <= 0) {
                 break;
             }
@@ -645,10 +641,10 @@ public final class LinkTransfer {
      *
      * @return what nobody would take
      */
-    public static ItemStack pushItems(PortChannel sender,
+    public static ItemStack pushItems(PadChannel sender,
                                       Distribution distribution,
                                       ItemStack stack,
-                                      List<PortFace> receivers,
+                                      List<PadFace> receivers,
                                       int channel,
                                       boolean simulate) {
         if (stack.isEmpty() || receivers.isEmpty() || !sender.allowsItem(stack, false)) {
@@ -661,7 +657,7 @@ public final class LinkTransfer {
         ItemStack remaining = stack.copy();
         int share = shareOf(distribution, remaining.getCount(), sinks);
         LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (remaining.isEmpty()) {
                 break;
             }
@@ -669,7 +665,7 @@ public final class LinkTransfer {
             if (handler == null) {
                 continue;
             }
-            PortChannel link = receiver.link(channel, TransferKind.ITEM);
+            PadChannel link = receiver.link(channel, TransferKind.ITEM);
             if (!link.allowsItem(remaining, true)) {
                 continue;
             }
@@ -694,7 +690,7 @@ public final class LinkTransfer {
      * comes back. A part-filled stack of the item is that slot when there is one ({@link #topsUp}):
      * the push that follows starts where the promise set the hint.
      */
-    private static ItemStack promise(PortChannel receiver, IItemHandler handler, ItemStack stack) {
+    private static ItemStack promise(PadChannel receiver, IItemHandler handler, ItemStack stack) {
         int slots = handler.getSlots();
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
@@ -715,10 +711,10 @@ public final class LinkTransfer {
     }
 
     /** @return how many millibuckets of the pushed fluid went somewhere */
-    public static int pushFluid(PortChannel sender,
+    public static int pushFluid(PadChannel sender,
                                 Distribution distribution,
                                 FluidStack fluid,
-                                List<PortFace> receivers,
+                                List<PadFace> receivers,
                                 int channel,
                                 IFluidHandler.FluidAction action) {
         if (fluid.isEmpty() || receivers.isEmpty() || !sender.allowsFluid(fluid, false)) {
@@ -732,7 +728,7 @@ public final class LinkTransfer {
         int share = shareOf(distribution, remaining, sinks);
         int carried = 0;
         LongSet asked = action.simulate() && receivers.size() > 1 ? new LongOpenHashSet() : null;
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (remaining <= 0) {
                 break;
             }
@@ -740,7 +736,7 @@ public final class LinkTransfer {
             if (handler == null) {
                 continue;
             }
-            PortChannel link = receiver.link(channel, TransferKind.FLUID);
+            PadChannel link = receiver.link(channel, TransferKind.FLUID);
             if (!link.allowsFluid(fluid, true)) {
                 continue;
             }
@@ -758,7 +754,7 @@ public final class LinkTransfer {
     /** @return how much of the pushed FE went somewhere */
     public static int pushEnergy(Distribution distribution,
                                  int amount,
-                                 List<PortFace> receivers,
+                                 List<PadFace> receivers,
                                  boolean simulate) {
         if (amount <= 0 || receivers.isEmpty()) {
             return 0;
@@ -771,7 +767,7 @@ public final class LinkTransfer {
         int share = shareOf(distribution, amount, sinks);
         int carried = 0;
         LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (remaining <= 0) {
                 break;
             }
@@ -794,12 +790,12 @@ public final class LinkTransfer {
      * The other modes hand the lot to whoever comes first, so they need not count; the lookups
      * are cached per pad and cost nothing to repeat.
      */
-    private static int itemSinks(Distribution distribution, List<PortFace> receivers) {
+    private static int itemSinks(Distribution distribution, List<PadFace> receivers) {
         if (!distribution.splits()) {
             return receivers.size();
         }
         int found = 0;
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (receiver.targetItems() != null) {
                 found++;
             }
@@ -807,12 +803,12 @@ public final class LinkTransfer {
         return found;
     }
 
-    private static int fluidSinks(Distribution distribution, List<PortFace> receivers) {
+    private static int fluidSinks(Distribution distribution, List<PadFace> receivers) {
         if (!distribution.splits()) {
             return receivers.size();
         }
         int found = 0;
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (receiver.targetFluids() != null) {
                 found++;
             }
@@ -820,12 +816,12 @@ public final class LinkTransfer {
         return found;
     }
 
-    private static int energySinks(Distribution distribution, List<PortFace> receivers) {
+    private static int energySinks(Distribution distribution, List<PadFace> receivers) {
         if (!distribution.splits()) {
             return receivers.size();
         }
         int found = 0;
-        for (PortFace receiver : receivers) {
+        for (PadFace receiver : receivers) {
             if (receiver.targetEnergy() != null) {
                 found++;
             }

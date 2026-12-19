@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -411,11 +412,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         return warmed(ratedEnergyPerTick());
     }
 
-    @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
     /**
      * What the sky over the field is worth: clear as it comes, more in rain, most in a storm.
      *
@@ -506,7 +502,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         // On game time, not on ticks of work: an idle array backs off, and the sky still moves.
         if (level.getGameTime() >= nextSkyAt) {
@@ -514,10 +510,13 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             readSky(level);
         }
         if (energy.isFull()) {
-            return false;
+            return stop(whyFull());
         }
         int want = generatedEnergyPerTick();
-        return want > 0 && energy.generate(want) > 0;
+        if (want <= 0) {
+            return stop(Halt.NO_SKY);
+        }
+        return make(want) > 0 || stop(whyFull());
     }
 
     /** The seeding runs whatever the machine's redstone mode says about generating. */
@@ -589,6 +588,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             return false;
         }
         inputTanks().drain(new FluidStack(Fluids.WATER, seedWater()), IFluidHandler.FluidAction.EXECUTE);
+        // A purchase, not a rate: not counted into the FE/t the window shows (MachineBlockEntity.spend).
         energy.consume(seedEnergy());
         nextSeedAt = level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000);
         stormUntil = level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000);

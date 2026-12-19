@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
@@ -11,6 +13,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -117,6 +120,55 @@ public final class CrudeBlastFurnaceTests {
     }
 
     /**
+     * A furnace broken while it works gives back what it took and nothing it was making. Symo,
+     * 2026-12-18: "breaking a multiblock while its working drops the finished output, this could
+     * be abused, it should drop the inputs". Coal, four dust and two blend at four tall is a lot
+     * of two steel over 300 ticks; the controller comes off a few ticks into it. The coal is
+     * burnt and stays burnt.
+     *
+     * <p>Seen red on 2026-12-19 with the furnace keeping its products from the moment the lot
+     * started: "iron dust on the floor ... expected 4, got 0".
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(2, () -> {
+                    put(helper, new ItemStack(Items.COAL));
+                    put(helper, new ItemStack(ModItems.IRON_DUST.get(), 4));
+                    put(helper, new ItemStack(ModItems.CALCITE_BLEND.get(), 2));
+                })
+                .thenExecuteAfter(10, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    helper.assertTrue(furnace.lit() && furnace.isWorking(), "the rig: the furnace works on its lot");
+                    helper.assertValueEqual(furnace.inputItems().count(), 0, "the rig: the charge is out of the hatch");
+                    helper.assertValueEqual(furnace.duration(), 300, "the rig: a lot that takes 300 ticks, broken ten in");
+                    helper.destroyBlock(CONTROLLER);
+                })
+                .thenExecuteAfter(1, () -> {
+                    helper.assertValueEqual(dropped(helper, ModItems.IRON_DUST.get()), 4,
+                            "iron dust on the floor after the controller was broken mid-lot: it gives back what it took");
+                    helper.assertValueEqual(dropped(helper, ModItems.CALCITE_BLEND.get()), 2, "and the blend");
+                    helper.assertValueEqual(dropped(helper, ModItems.STEEL_INGOT.get()), 0,
+                            "and no steel: the work was not done");
+                    helper.assertValueEqual(dropped(helper, Items.COAL), 0, "the coal is burnt and stays burnt");
+                })
+                .thenSucceed();
+    }
+
+    /** How many of an item lie on the floor round the controller. */
+    private static int dropped(GameTestHelper helper, net.minecraft.world.item.Item item) {
+        int count = 0;
+        for (net.minecraft.world.entity.item.ItemEntity entity
+                : helper.getEntities(net.minecraft.world.entity.EntityType.ITEM, CONTROLLER, 4)) {
+            if (entity.getItem().is(item)) {
+                count += entity.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /**
      * A lot that is done waits for room in the output hatches asleep, as every idle machine does,
      * and goes out once there is room. The crude furnace asked every tick while it waited.
      */
@@ -208,6 +260,176 @@ public final class CrudeBlastFurnaceTests {
         helper.succeed();
     }
 
+    /**
+     * A furnace that does not light says what it waits for, one reason at a time and the one a
+     * player has to act on first. Symo, 2026-12-15: "the crude blast furnance says "No fire" but i
+     * have all the inputs it needs (coald irondust and calcite blend --- we need clear errors
+     * saying why nothing is happening)". Every way the furnace gives up, laid one after another on
+     * one box, each read a few ticks after the change that causes it.
+     *
+     * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE: "8 wrong of the reasons a
+     * crude blast furnace gives".
+     */
+    @GameTest(template = ARENA, timeoutTicks = 520)
+    public static void aFurnaceThatDoesNotLightSaysWhatItWaitsFor(GameTestHelper helper) {
+        List<String> wrong = new java.util.ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 3))
+                .thenExecuteAfter(WAIT, () -> {
+                    helper.assertTrue(furnace(helper).isFormed(), "the rig: the box stands");
+                    says(helper, wrong, "with nothing in its hatches", Halt.NO_INPUT);
+                    put(helper, new ItemStack(Items.COBBLESTONE, 8));
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with cobblestone in its input hatch", Halt.NO_RECIPE);
+                    empty(helper, WEST_HATCH);
+                    put(helper, new ItemStack(Items.COAL));
+                    put(helper, new ItemStack(ModItems.IRON_DUST.get()));
+                    put(helper, new ItemStack(ModItems.CALCITE_BLEND.get()));
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with coal, one dust and one blend, where steel takes two dust", Halt.TOO_LITTLE);
+                    helper.setBlock(EAST_HATCH, ModBlocks.REFRACTORY_BRICKS.get());
+                    put(helper, new ItemStack(ModItems.IRON_DUST.get()));
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    helper.assertTrue(furnace(helper).isFormed(), "the rig: the box stands without its output hatch");
+                    says(helper, wrong, "with a whole charge and no output hatch in its wall", Halt.NO_ITEM_OUTPUT_HATCH);
+                    helper.setBlock(EAST_HATCH, ModBlocks.ITEM_OUTPUT_HATCH.get());
+                    MachineItemHandler slots = hatch(helper, EAST_HATCH).items();
+                    for (int slot = 0; slot < slots.getSlots(); slot++) {
+                        slots.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, slots.getSlotLimit(slot)));
+                    }
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with a whole charge and an output hatch full of cobblestone", Halt.NO_ROOM);
+                    MachineItemHandler charge = hatch(helper, WEST_HATCH).items();
+                    for (int slot = 0; slot < charge.getSlots(); slot++) {
+                        if (charge.getStackInSlot(slot).is(Items.COAL)) {
+                            charge.setStackInSlot(slot, ItemStack.EMPTY);
+                        }
+                    }
+                    empty(helper, EAST_HATCH);
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with dust and blend and nothing to burn", Halt.NO_FUEL);
+                    put(helper, new ItemStack(Items.COAL));
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    helper.assertTrue(furnace(helper).lit(), "the rig: the whole charge lights the furnace");
+                    says(helper, wrong, "while it burns", Halt.NONE);
+                    helper.setBlock(WEST_HATCH, ModBlocks.REFRACTORY_BRICKS.get());
+                })
+                // One steel at the smallest height takes the recipe's own ticks.
+                .thenExecuteAfter(BlastSmeltingRecipe.DEFAULT_TICKS + WAIT, () -> {
+                    helper.assertTrue(furnace(helper).isFormed(), "the rig: the box stands without its input hatch");
+                    says(helper, wrong, "with its steel made and no input hatch in its wall", Halt.NO_ITEM_INPUT_HATCH);
+                    helper.setBlock(CORNER, net.minecraft.world.level.block.Blocks.AIR);
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with a brick out of its wall", Halt.NOT_FORMED);
+                    helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong of the reasons a crude blast furnace gives: " + wrong);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * His furnace, his way: the box has stood idle for a while, and coal, dust and blend go into
+     * the input hatch by hand, through the hatch's own window, a click each. The furnace is lit
+     * within a few ticks of the last click, not after its idle wait.
+     *
+     * <p>The rig makes the furnace look two ticks before the clicks, so its next look of its own
+     * is {@code idleRecheckTicks} away: without that the clicks fell on the tick before a look
+     * and the test stayed green with the hatch waking nobody (2026-12-16). Mutation: no
+     * {@code controller.wake()} in {@code HatchBlockEntity.contentsChanged}.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 3))
+                .thenExecuteAfter(60, () -> furnace(helper).wake())
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(furnace(helper).isFormed() && !furnace(helper).lit(), "the rig: a standing, cold furnace");
+                    helper.assertTrue(dev.symo.actualgenerators.config.ServerConfig.idleRecheckTicks() > 2 * WAIT,
+                            "the rig: the furnace's own next look is further off than the wait");
+                    net.minecraft.server.level.ServerPlayer player = LogicPadTests.testPlayer(helper);
+                    var menu = hatch(helper, WEST_HATCH).createMenu(1, player.getInventory(), player);
+                    helper.assertTrue(menu != null, "the rig: the input hatch opens a window");
+                    int slot = 0;
+                    for (ItemStack stack : List.of(new ItemStack(Items.COAL, 3), new ItemStack(ModItems.IRON_DUST.get(), 5),
+                            new ItemStack(ModItems.CALCITE_BLEND.get(), 3))) {
+                        menu.setCarried(stack);
+                        menu.clicked(slot++, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+                        helper.assertTrue(menu.getCarried().isEmpty(), "the rig: slot " + (slot - 1) + " of the hatch's window took " + stack);
+                    }
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    helper.assertTrue(furnace.lit(), "coal, five dust and three blend clicked into the input hatch's window"
+                            + " light the furnace within " + WAIT + " ticks; it says " + furnace.halt()
+                            + " and its hatch holds " + furnace.inputItems().count());
+                })
+                .thenSucceed();
+    }
+
+    /** Ticks after a change until the furnace has looked again: a change wakes it, it looks on its next tick. */
+    private static final int WAIT = 4;
+
+    private static void says(GameTestHelper helper, List<String> wrong, String when, Halt reason) {
+        CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+        Halt says = furnace.halt();
+        if (says != reason) {
+            wrong.add(when + " it says " + says + ", not " + reason);
+            return;
+        }
+        // And it says so in ONE place (Symo, 2026-12-18: "with only coal it says in the UI both No
+        // fire and Nothing to work on at the bottom").
+        net.minecraft.world.entity.player.Player reader = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        if (furnace.createMenu(1, reader.getInventory(), reader) instanceof dev.symo.actualgenerators.menu.MachineMenu<?> window) {
+            List<String> red = MachineFrameworkTests.saidInRedBesideTheStatusLine(window);
+            if (!red.isEmpty()) {
+                wrong.add(when + " its window says " + reason + " on the status line and beside it, in red, " + red);
+            }
+        } else {
+            wrong.add(when + " it has no window to read");
+        }
+        if (reason == Halt.NONE) {
+            return;
+        }
+        // What saying so costs (Symo, 2026-12-17: "measure how and if the new error message have
+        // some kind of performance impact"): the furnace standing still for this reason, ticked
+        // as the level ticks it. A reading, not a limit: the reason is found on the tick that
+        // gives up, one in idleRecheckTicks, and NO_INPUT against NO_RECIPE is the walk over the
+        // recipes that tells "too little" from "nothing a recipe takes".
+        for (int warm = 0; warm < 2_000; warm++) {
+            furnace.serverTick(helper.getLevel(), furnace.getBlockPos(), furnace.getBlockState());
+        }
+        int ticks = 20_000;
+        long start = System.nanoTime();
+        for (int tick = 0; tick < ticks; tick++) {
+            furnace.serverTick(helper.getLevel(), furnace.getBlockPos(), furnace.getBlockState());
+        }
+        long each = (System.nanoTime() - start) / ticks;
+        ActualGenerators.LOGGER.info("[perf] a crude blast furnace standing still, saying {}: {} ns a tick over {} ticks,"
+                + " a look every {} ticks", reason, each, ticks, dev.symo.actualgenerators.config.ServerConfig.idleRecheckTicks());
+        if (furnace.halt() != reason) {
+            wrong.add(when + " it said " + reason + " and after " + ticks + " more ticks " + furnace.halt());
+        }
+    }
+
+    /** Through the input hatch's outer face, as a pipe puts it in. */
+    private static void put(GameTestHelper helper, ItemStack stack) {
+        helper.assertTrue(ItemHandlerHelper.insertItem(door(helper, WEST_HATCH), stack.copy(), false).isEmpty(),
+                "the rig: " + stack + " goes into the input hatch");
+    }
+
+    private static void empty(GameTestHelper helper, BlockPos hatch) {
+        MachineItemHandler slots = hatch(helper, hatch).items();
+        for (int slot = 0; slot < slots.getSlots(); slot++) {
+            slots.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+    }
+
     /** A box of the given height, an item input hatch in the west wall and an item output hatch in the east. */
     private static void build(GameTestHelper helper, int height) {
         MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.REFRACTORY_BRICKS.get(),
@@ -220,14 +442,14 @@ public final class CrudeBlastFurnaceTests {
         if (helper.getBlockEntity(CONTROLLER) instanceof CrudeBlastFurnaceBlockEntity furnace) {
             return furnace;
         }
-        throw new IllegalStateException("no crude blast furnace at " + CONTROLLER);
+        throw new GameTestAssertException("no crude blast furnace at " + CONTROLLER);
     }
 
     private static HatchBlockEntity hatch(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             return hatch;
         }
-        throw new IllegalStateException("no hatch at " + pos);
+        throw new GameTestAssertException("no hatch at " + pos);
     }
 
     /** What a hatch hands out on its outer face: its own slots, through the face's rules. */
@@ -235,7 +457,7 @@ public final class CrudeBlastFurnaceTests {
         Direction outside = hatch.getX() == CORNER.getX() ? Direction.WEST : Direction.EAST;
         IItemHandler door = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(hatch), outside);
         if (door == null) {
-            throw new IllegalStateException("no item handler on the hatch at " + hatch);
+            throw new GameTestAssertException("no item handler on the hatch at " + hatch);
         }
         return door;
     }

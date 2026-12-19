@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
 import net.minecraft.network.chat.Component;
@@ -105,7 +106,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL) : super.extraChrome();
+        return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL, MachineLayout.BUILD_TAB) : super.extraChrome();
     }
 
     @Override
@@ -124,6 +125,19 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     public int weatherPermille() {
         return data.get(DATA_WEATHER_PERMILLE);
+    }
+
+    /** What the weather is worth, as the figure after the multiplication sign: whole, or to one decimal. */
+    public static String weatherFactor(int permille) {
+        return permille % 1000 == 0 ? String.valueOf(permille / 1000)
+                : String.format(java.util.Locale.ROOT, "%.1f", permille / 1000.0);
+    }
+
+    /** The weather's worth on its label: blue while the weather pays more than a clear sky. */
+    public static PadWindowText.Line weatherLine(int permille) {
+        return PadWindowText.line(PadWindowText.part(WEATHER_LABEL, "text", 2, 6, WEATHER_LABEL.width() - 2, 8),
+                permille > 1000 ? PadWindowText.Tone.ACCENT : PadWindowText.Tone.TEXT,
+                Component.literal("\u00d7" + weatherFactor(permille)));
     }
 
     /** Millibuckets of water in the fluid input hatches. */
@@ -226,11 +240,19 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         int rate = energyRate();
         return List.of(
                 roofed > 0
-                        ? Component.translatable("gui.actualgenerators.tesla.coils.roofed", coils(), roofed)
+                        ? Component.translatable(Counted.key("gui.actualgenerators.tesla.coils.roofed", coils()),
+                                        TextWidth.number(roofed), TextWidth.number(coils()))
                                 .withStyle(ChatFormatting.DARK_RED)
-                        : Component.translatable("gui.actualgenerators.tesla.coils", coils()),
+                        : Component.translatable(Counted.key("gui.actualgenerators.tesla.coils", coils()),
+                                TextWidth.number(coils())),
                 rate > 0
                         ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
                         : Component.translatable("gui.actualgenerators.rate.idle"));
+    }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
     }
 }

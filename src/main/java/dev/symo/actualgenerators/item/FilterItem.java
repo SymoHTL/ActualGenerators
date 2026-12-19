@@ -1,10 +1,11 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
@@ -108,8 +109,8 @@ public class FilterItem extends Item {
         FilterContents before = contents(held);
         FilterContents after;
         boolean empty;
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            PortFace face = port.faceFor(context.getClickedFace());
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            PadFace face = padBlock.faceFor(context.getClickedFace());
             if (face == null) {
                 return InteractionResult.PASS;
             }
@@ -170,11 +171,12 @@ public class FilterItem extends Item {
             said = Component.translatable("item.actualgenerators.filter.took", added, after.size(), FilterContents.MAX_ENTRIES);
             level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6F, 1.4F);
         } else if (empty) {
-            said = Component.translatable(level.getBlockEntity(pos) instanceof LinkPortBlockEntity
+            said = Component.translatable(level.getBlockEntity(pos) instanceof LogicPadBlockEntity
                     ? "item.actualgenerators.filter.pad_has_none"
                     : "item.actualgenerators.filter.took_nothing").withStyle(ChatFormatting.RED);
         } else if (after.size() >= FilterContents.MAX_ENTRIES) {
-            said = Component.translatable("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES).withStyle(ChatFormatting.RED);
+            said = Component.translatable(Counted.key("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES),
+                    FilterContents.MAX_ENTRIES).withStyle(ChatFormatting.RED);
         } else {
             said = Component.translatable("item.actualgenerators.filter.has_all");
         }
@@ -186,7 +188,7 @@ public class FilterItem extends Item {
      * The filter a crouch-used filter reads off a pad: the one under the channel and kind the
      * pad's window last showed, else the pad's first set one in channel order, else nothing.
      */
-    private static ItemStack filterOn(PortFace face) {
+    private static ItemStack filterOn(PadFace face) {
         if (face.lastChannel() >= 0 && face.lastKind() != null && isConfigured(face.filter(face.lastChannel(), face.lastKind()))) {
             return face.filter(face.lastChannel(), face.lastKind());
         }

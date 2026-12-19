@@ -49,7 +49,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     ultimate's ~43k. Processing machines only (`acceptsTier()`, Crusher true; generators, Surge Bank,
     Charger, Injector refuse). Crouch-use swaps a higher tier in and hands the old one back; lower
     or equal is refused. Ladder recipe: four of the material round the rung below, iron round a
-    Machine Frame. Every number is a config list per tier (`ServerConfig.tierValue`).
+    Machine Casing. Every number is a config list per tier (`ServerConfig.tierValue`).
     **The buffer and the face rate follow the work** (`applyUpgrades`, `workFactor()` = maxBatch ×
     tier speed, on top of the energy-upgrade factor): a machine drawing a hundred times the FE
     holds the same seconds of it and can still be fed. Symo's ask; generators and storage blocks

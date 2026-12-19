@@ -1,11 +1,13 @@
 ---
 navigation:
   title: Storing energy
-  icon: actualgenerators:flux_crystal
+  icon: actualgenerators:lead_flux_crystal
   position: 70
 item_ids:
   - actualgenerators:surge_bank
-  - actualgenerators:flux_crystal
+  - actualgenerators:lead_flux_crystal
+  - actualgenerators:nickel_flux_crystal
+  - actualgenerators:lithium_flux_crystal
   - actualgenerators:crystal_charger
   - actualgenerators:flux_coupler
 ---
@@ -24,16 +26,29 @@ idle. Fill it before the load comes, not instead of a generator.
 ## Flux Crystals
 
 A **Flux Crystal** is a battery item with a fixed capacity, exposing the ordinary Forge Energy item
-capability, so any mod's battery slot or charger works with it. A full one and an empty one are
-otherwise identical items, so each stacks. A crystal in a crafting recipe is used up with
-whatever charge it holds, so craft with an empty one.
+capability, so any mod's battery slot or charger works with it. There are three, each made out of
+two of the one before and ten times its size and rate:
+
+| Crystal | Holds | Moves |
+|---|---|---|
+| Lead Flux Crystal | 5,000,000 FE | 50,000 FE/t |
+| Nickel Flux Crystal | 50,000,000 FE | 500,000 FE/t |
+| Lithium Flux Crystal | 500,000,000 FE | 5,000,000 FE/t |
+
+A full one and an empty one of the same crystal are otherwise identical items, so each stacks; two
+kinds never share a stack. A crystal in a crafting recipe is used up with whatever charge it holds,
+so craft with empty ones.
 
 The crystal's own transfer rate is the base speed of everything that draws on it, so a better
 crystal is a faster one wherever you use it.
 
-<RecipeFor id="actualgenerators:flux_crystal" />
+<RecipeFor id="actualgenerators:lead_flux_crystal" />
 
-Crystals are optional everywhere. Energy travels through [Logic Ports](logic-ports.md); crystals are
+<RecipeFor id="actualgenerators:nickel_flux_crystal" />
+
+<RecipeFor id="actualgenerators:lithium_flux_crystal" />
+
+Crystals are optional everywhere. Energy travels through [Logic Pads](logic-pads.md); crystals are
 for carrying it in a pocket, or for autocrafting it, since an empty-to-full pattern is a recipe like
 any other.
 
@@ -42,10 +57,14 @@ any other.
 <BlockImage id="actualgenerators:crystal_charger" scale="4" />
 
 Charges crystals from its buffer, or discharges them into it; the mode button flips it round. It
-works on one crystal at a time and outputs each as it finishes, so a stack trickles out rather than
-landing in a lump. A partly charged crystal goes in and comes out normalised. The crystal leaves the
+works on one crystal at a time while its rate is under a crystal a tick, and on as many as its rate
+fills in a tick past that, up to ten with a full slot of energy upgrades. Each batch comes out as it
+finishes, so a stack trickles out rather than landing in a lump. A partly charged crystal goes in and comes out normalised. The crystal leaves the
 input slot before an FE moves and its charge is written back exactly, so breaking the block mid-charge
 can neither mint energy nor lose it.
+
+It fills every crystal to that crystal's own size, one kind at a time: while finished crystals of
+another kind sit in the output slot it waits for room and says so.
 
 Energy upgrades only: a lossless transfer has no speed to buy, only throughput.
 
@@ -57,5 +76,10 @@ The **Flux Coupler** charges every energy item in your inventory, any mod's, out
 its working slot. Right click opens its window: an input slot for crystals, the working slot it
 feeds itself from, an output slot where the empties stack, an energy upgrade slot, and an on/off
 button. It has no buffer of its own and spends nothing unless something is asking.
+
+It hands out charge at the rate of the crystal in its working slot, so a Lithium Flux Crystal
+charges your gear a hundred times as fast as a Lead one. Empties of two kinds do not share the
+output slot: take the old empties out before you load another kind, or the coupler stops with the
+spent crystal still in its working slot.
 
 <RecipeFor id="actualgenerators:flux_coupler" />

@@ -1,10 +1,10 @@
 package dev.symo.actualgenerators.compat.jei;
 
-import dev.symo.actualgenerators.client.LinkPortScreen;
+import dev.symo.actualgenerators.client.LogicPadScreen;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.network.SetFilterPayload;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -22,11 +22,11 @@ import java.util.List;
  * holds a Filter is a target. On the fluids tab an item holding a fluid lands as that fluid, the
  * way a right click writes it in the filter's own window.
  */
-public class PadFilterGhostHandler implements IGhostIngredientHandler<LinkPortScreen> {
+public class PadFilterGhostHandler implements IGhostIngredientHandler<LogicPadScreen> {
 
     @Override
-    public <I> List<Target<I>> getTargetsTyped(LinkPortScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
-        LinkPortMenu menu = screen.getMenu();
+    public <I> List<Target<I>> getTargetsTyped(LogicPadScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
+        LogicPadMenu menu = screen.getMenu();
         Slot slot = menu.openFilterSlot();
         if (slot == null || !(slot.getItem().getItem() instanceof FilterItem)) {
             return List.of();

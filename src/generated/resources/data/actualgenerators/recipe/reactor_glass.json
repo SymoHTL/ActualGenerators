@@ -2,20 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "key": {
+    "C": {
+      "item": "actualgenerators:machine_casing"
+    },
     "G": {
       "tag": "c:glass_blocks"
     },
     "S": {
-      "tag": "c:ingots/steel"
+      "tag": "c:silicon"
     }
   },
   "pattern": [
-    " S ",
     "SGS",
-    " S "
+    "GCG",
+    "SGS"
   ],
   "result": {
-    "count": 4,
+    "count": 2,
     "id": "actualgenerators:reactor_glass"
   }
 }

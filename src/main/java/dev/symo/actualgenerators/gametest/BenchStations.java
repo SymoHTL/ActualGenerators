@@ -16,11 +16,13 @@ import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -315,7 +317,7 @@ public final class BenchStations {
 
         public final void build(ServerLevel level, BlockPos origin) {
             if (helper != null) {
-                throw new IllegalStateException(name + " already stands");
+                throw new GameTestAssertException(name + " already stands");
             }
             this.origin = origin.immutable();
             claimed = claim();
@@ -449,7 +451,7 @@ public final class BenchStations {
 
         final GameTestHelper helper() {
             if (helper == null) {
-                throw new IllegalStateException(name + " does not stand");
+                throw new GameTestAssertException(name + " does not stand");
             }
             return helper;
         }
@@ -738,8 +740,7 @@ public final class BenchStations {
 
         @Override
         void begin(String phase) {
-            UUID network = ((PipeBenchmark.Pads) rig).network;
-            LinkPortTests.manager(helper()).setChannelDistribution(network, LinkPortTests.ITEMS, TransferKind.ITEM, spread(phase));
+            ((PipeBenchmark.Pads) rig).spread(spread(phase));
         }
 
         /** The other spreads share a send among the receivers and are not held to its full amount. */
@@ -788,13 +789,13 @@ public final class BenchStations {
 
         @Override
         void raise(GameTestHelper helper) {
-            LinkNetworkManager manager = LinkPortTests.manager(helper);
+            LinkNetworkManager manager = LogicPadTests.manager(helper);
             Block well = ModBlocks.hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NETHERITE).get();
             Block basin = ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get();
-            List<PortFace> fluidSenders = new ArrayList<>();
-            List<PortFace> fluidTakers = new ArrayList<>();
-            List<PortFace> energySenders = new ArrayList<>();
-            List<PortFace> energyTakers = new ArrayList<>();
+            List<PadFace> fluidSenders = new ArrayList<>();
+            List<PadFace> fluidTakers = new ArrayList<>();
+            List<PadFace> energySenders = new ArrayList<>();
+            List<PadFace> energyTakers = new ArrayList<>();
             for (int pair = 0; pair < PAIRS; pair++) {
                 int x = 2 + pair;
                 wells.add(hatch(helper, new BlockPos(x, 2, 1), well));
@@ -831,15 +832,15 @@ public final class BenchStations {
         private static MachineBlockEntity bank(GameTestHelper helper, BlockPos at) {
             helper.setBlock(at, ModBlocks.SURGE_BANK.get());
             MachineBlockEntity bank = EnergyBalanceTests.at(helper, at, MachineBlockEntity.class);
-            LinkPortTests.openEnergy(bank);
+            LogicPadTests.openEnergy(bank);
             bank.sideConfig().setAuto(TransferKind.ENERGY, true, false);
             bank.sideConfig().setAuto(TransferKind.ENERGY, false, false);
             return bank;
         }
 
-        private PortFace pad(GameTestHelper helper, LinkNetworkManager manager, BlockPos at, Direction towards) {
-            LinkPortTests.pad(helper, at, towards);
-            PortFace face = EnergyBalanceTests.at(helper, at, LinkPortBlockEntity.class).face(towards);
+        private PadFace pad(GameTestHelper helper, LinkNetworkManager manager, BlockPos at, Direction towards) {
+            LogicPadTests.pad(helper, at, towards);
+            PadFace face = EnergyBalanceTests.at(helper, at, LogicPadBlockEntity.class).face(towards);
             if (face == null) {
                 throw new GameTestAssertException("the rig: no pad at " + at + " towards " + towards);
             }
@@ -848,14 +849,15 @@ public final class BenchStations {
         }
 
         /** Senders only give and receivers only take, as fast as a netherite pad goes. */
-        private static void carry(List<PortFace> pads, int channel, TransferKind kind, boolean taking) {
-            for (PortFace pad : pads) {
-                pad.upgradeHandler().setStackInSlot(PortFace.SLOT_TIER, ModItems.NETHERITE_TIER_UPGRADE.toStack());
-                PortChannel link = pad.link(channel, kind);
+        private static void carry(List<PadFace> pads, int channel, TransferKind kind, boolean taking) {
+            for (PadFace pad : pads) {
+                pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, ModItems.NETHERITE_TIER_UPGRADE.toStack());
+                PadChannel link = pad.link(channel, kind);
                 link.setRole(taking, !taking);
+                link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                 // At or past the ceiling an amount follows the tier.
                 link.setAmount(Integer.MAX_VALUE);
-                link.setDelay(0);
+                link.setDelay(pad.delayStart(kind));
             }
         }
 
@@ -886,7 +888,7 @@ public final class BenchStations {
 
         @Override
         void begin(String phase) {
-            LinkPortTests.manager(helper()).wake(network);
+            LogicPadTests.manager(helper()).wake(network);
         }
 
         @Override
@@ -934,7 +936,7 @@ public final class BenchStations {
             UUID gone = network;
             network = null;
             if (gone != null) {
-                LinkPortTests.manager(helper()).delete(gone, LinkPortTests.testPlayer(helper(), "bench", 2));
+                LogicPadTests.manager(helper()).delete(gone, LogicPadTests.testPlayer(helper(), "bench", 2));
             }
         }
     }

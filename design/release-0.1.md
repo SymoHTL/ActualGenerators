@@ -74,7 +74,7 @@ no equivalent of, while ore processing is a crowded room the Crusher enters
 with a novel mechanic and a lot of competition. The sleeper is the Flux
 Crystal: packs are AE2-heavy, and a processing pattern that turns an empty
 crystal into a full one is autocraftable energy with no integration code behind
-it. Logic Ports are the weakest card competitively — the gaps above are real,
+it. Logic Pads are the weakest card competitively — the gaps above are real,
 but the room is full — so they mostly have to be fast, obvious and not lag.
 
 ## The freeze day (his "6 yes but we need to review everything before that", 2026-12-12)
@@ -135,7 +135,7 @@ curseforge"). The field limits below are from memory and were not checked agains
   logistics".
 - **Long summary** (under 256 characters): "Nine generators nobody has built before (a Spawner
   Siphon, a Photovore, a Tesla Array that seeds its own storm), a steel-to-polymer machine loop
-  and Logic Ports: wireless pads that carry items, fluids, energy and redstone."
+  and Logic Pads: wireless pads that carry items, fluids, energy and redstone."
 - **Categories**: technology, transportation and storage, plus worldgen for the ores.
 - **Description**: the README from the top through "Integrations", without "Downloads",
   "Development" and "License". The README is checked against the code (2026-12-12), so the page

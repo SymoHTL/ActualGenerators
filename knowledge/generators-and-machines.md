@@ -14,7 +14,22 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (FE⇄Flux Crystal items; craftable-ingredient energy). The Field Projector of the early README
   (holographic farm zones) was never built and came out on 2026-12-12 (Symo: "remove it idk what it
   even supposed to be").
-  - Flux Crystals = ONE item exposing standard FE ITEM capability (fixed capacity) → any mod's
+  - Flux Crystals = THREE items of one class (`FluxCrystalItem`; Symo, 2026-12-18: "battery
+    chemistries i want", his picks in `design/battery-chemistries.md`): the Lead (5,000,000 FE at
+    50,000 FE/t), the Nickel (50,000,000 at 500,000) and the Lithium Flux Crystal (500,000,000 at
+    5,000,000), each crafted out of two of the one before, each with its own config section
+    (`lead_flux_crystal`, `nickel_flux_crystal`, `lithium_flux_crystal`; `ModItems.fluxCrystals()`
+    lists them smallest first). Until that day there was ONE (`flux_crystal`, 5,000,000 FE), and
+    the class answered `capacity()` for all of them: the Charger's need, the Coupler's bar and
+    the capability each called it. The static went, so the build would not compile until every
+    one of those named a stack (`FluxCrystalItem.capacity(stack)`, `transferRate(stack)`), and
+    `setEnergy` clamps to the stack's own top. Gate `FluxCrystalTests`, a walk over the registry.
+    What follows from the sizes, not picked by anyone: a Lithium crystal takes 5,000 ticks in a
+    bare Charger (100,000 FE/t) and ten in a fitted one (50,000,000 FE/t); a Charger's lot is
+    one kind (a finished crystal of another kind in the output slot is `Halt.NO_ROOM`), and the
+    Coupler's output slot holds empties of one kind (another kind there leaves the spent crystal
+    in the working slot and the coupler stopped).
+    Each exposes the standard FE ITEM capability (fixed capacity) → any mod's
     battery slot/charger works with them; never a proprietary cell. Capability active only at
     stack size 1 (battery-item convention); full & empty states have identical components so each
     stacks. A crystal in a crafting grid is used up, charged or not: the milk-bucket remainder (a
@@ -24,8 +39,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     Crystal Charger = charge/discharge + accepts partials to normalize them.
     AE2 works natively: export bus feeds it furnace-style, processing pattern empty→full =
     autocraftable energy. NO AE2 integration code.
-    Crystals OPTIONAL always — energy transport = Logic Ports; crystals never required as medium.
-    Charger works ONE crystal at a time and outputs each as it finishes, so a stack trickles
+    Crystals OPTIONAL always — energy transport = Logic Pads; crystals never required as medium.
+    Charger works ONE crystal at a time while its rate is under a crystal a tick, and past that
+    as many as the rate fills in a tick, up to `crystalsAtOnce` (10; Symo 2026-12-15, "crystal
+    charger fitted rate needs to be 10x": a full energy slot went from one crystal a tick to ten,
+    gate `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). A lot is crystals of one
+    stack, so one charge and one component; a step is a whole multiple of the lot's count, so each
+    crystal's charge is exact. Its buffer went from 8M to 16M FE bare (144M fitted) with it: ten
+    crystals are 50M FE a tick, and 72M fitted held under two ticks of that, so the balance meter
+    (pinned at half) read the row as clipped. Each lot comes out as it finishes, so a stack trickles
     out rather than landing in a lump; ENERGY upgrades only — a lossless transfer has no speed
     to buy, only throughput, and a batch upgrade would only delay the output. Mode button
     (`hasModeButton`) flips charge/discharge; consume-first like every other machine — the crystal

@@ -35,8 +35,9 @@ final class MultiblockRigs {
     }
 
     /**
-     * A hollow box of casing from {@code corner}, the controller in its front wall, every shell
-     * position the predicate allows filled and the inside cleared to air.
+     * A hollow box of the controller's own casing ({@code shellCasing}) from {@code corner}, the
+     * controller in its front wall, every shell position the predicate allows filled and the
+     * inside cleared to air.
      */
     static void buildBox(GameTestHelper helper,
                          BlockPos corner,
@@ -45,7 +46,14 @@ final class MultiblockRigs {
                          int height,
                          int depth,
                          Predicate<BlockPos> place) {
-        buildBox(helper, corner, controllerBlock, ModBlocks.MACHINE_CASING.get(), width, height, depth, place);
+        buildBox(helper, corner, controllerBlock, shellOf(controllerBlock), width, height, depth, place);
+    }
+
+    /** The block a controller's walls are made of, asked of the controller itself. */
+    static Block shellOf(Block controllerBlock) {
+        var entity = ((net.minecraft.world.level.block.EntityBlock) controllerBlock)
+                .newBlockEntity(BlockPos.ZERO, controllerBlock.defaultBlockState());
+        return ((dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity) entity).shellCasing();
     }
 
     /** The same box of another shell block: the blast furnace's is refractory brick. */

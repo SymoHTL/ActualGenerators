@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
@@ -275,7 +276,17 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** The interior is the lot, and stack upgrades multiply it as they multiply a chassis' batch. */
     @Override
     public int maxBatch() {
-        return Math.max(1, interiorVolume()) * tuning().maxBatch(stackUpgrades());
+        return batchFor(interiorVolume());
+    }
+
+    /** The lot of a box with this interior, with the upgrades in now. */
+    public int batchFor(int interior) {
+        return Math.max(1, interior) * tuning().maxBatch(stackUpgrades());
+    }
+
+    /** Ticks a recipe's lot takes before upgrades, whatever its size. */
+    public static int lotTicksFor(ChemicalRecipe recipe) {
+        return Math.max(1, recipe.ticks());
     }
 
     // ------------------------------------------------------------------ work
@@ -311,14 +322,9 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return lot > 0 ? -currentEnergyPerTick(lot) : 0;
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         if (lot == 0 && !commit(level)) {
             return false;
@@ -326,7 +332,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         // A share of the lot at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         if (progress < WHOLE_OPERATION) {
             if (!pay(currentEnergyPerTick(lot))) {
-                return false;
+                return stop(whyUnpaid());
             }
             progress += tickOf(lotTicks);
         }
@@ -338,7 +344,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             if (lot > 0) {
                 // Done, and the products wait for room someone took meanwhile: that costs nothing.
                 setChanged();
-                return false;
+                return stop(Halt.NO_ROOM);
             }
         }
         setChanged();
@@ -363,6 +369,8 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         // the water alone is salt's (gate: everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults).
         matches.sort(Comparator.comparingInt((RecipeHolder<ChemicalRecipe> holder) ->
                 holder.value().ingredients().size() + holder.value().fluidIngredients().size()).reversed());
+        // What stopped the recipe that came nearest to starting: the plant says it when none starts.
+        Halt why = null;
         for (RecipeHolder<ChemicalRecipe> holder : matches) {
             ChemicalRecipe recipe = holder.value();
             int batch = Math.min(maxBatch(), input.coverage(recipe.ingredients(), recipe.fluidIngredients()));
@@ -371,6 +379,9 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             }
             batch = Math.min(batch, fluidRoom(outputTanks(), recipe.fluidResults(), batch));
             if (batch <= 0) {
+                if (why == null) {
+                    why = whyNoRoom(!recipe.results().isEmpty(), !recipe.fluidResults().isEmpty());
+                }
                 continue;
             }
             for (SizedIngredient ingredient : recipe.ingredients()) {
@@ -391,10 +402,12 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
                     : recipe.results().isEmpty() ? null : BuiltInRegistries.ITEM.getKey(recipe.results().get(0).getItem());
             lot = batch;
             progress = 0;
-            lotTicks = Math.max(1, recipe.ticks());
+            lotTicks = lotTicksFor(recipe);
             return true;
         }
-        return false;
+        return stop(why != null ? why : whyNothingMatches(input, () -> level.getRecipeManager()
+                .getAllRecipesFor(recipeKind().type()).stream().anyMatch(holder ->
+                        input.holdsSomeOfEach(holder.value().ingredients(), holder.value().fluidIngredients()))));
     }
 
     /** Drains {@code amount} millibuckets of whatever the ingredient takes into the charge, tank by tank. */

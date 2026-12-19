@@ -103,7 +103,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos missing = new BlockPos(2, 4, 3);
         BlockPos beside = missing.west();
         BlockPos side = new BlockPos(3, 3, 2);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -116,12 +116,12 @@ public final class AnnihilationFurnaceTests {
                     helper.assertBlockProperty(side, MultiblockCasingBlock.FORMED, false);
 
                     // The last casing goes in as a player would put it: clicked on to the casing beside the gap.
-                    player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.MACHINE_CASING.toStack());
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.EXTREME_TEMPERATURE_CASING.toStack());
                     BlockPos worldBeside = helper.absolutePos(beside);
                     BlockHitResult hit = new BlockHitResult(
                             worldBeside.getCenter().relative(Direction.EAST, 0.5), Direction.EAST, worldBeside, false);
                     player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
-                    helper.assertBlock(missing, block -> block == ModBlocks.MACHINE_CASING.get(), "the click placed the casing");
+                    helper.assertBlock(missing, block -> block == ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "the click placed the casing");
                 })
                 .thenExecuteAfter(2, () -> {
                     AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
@@ -142,7 +142,7 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(!furnace(helper, controller).isFormed(), "a broken casing takes the box apart");
                     helper.assertBlockProperty(controller, MultiblockControllerBlock.FORMED, false);
                     helper.assertBlockProperty(missing, MultiblockCasingBlock.FORMED, false);
-                    helper.setBlock(side, ModBlocks.MACHINE_CASING.get());
+                    helper.setBlock(side, ModBlocks.EXTREME_TEMPERATURE_CASING.get());
                 })
                 .thenExecuteAfter(2, () -> {
                     helper.assertTrue(furnace(helper, controller).isFormed(), "and the casing going back in forms it again");
@@ -266,7 +266,7 @@ public final class AnnihilationFurnaceTests {
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aColdFurnaceEatsNothingAndABucketOfLavaThroughTheControllerIsPoorHeat(GameTestHelper helper) {
         BlockPos controller = controllerPos(WIDTH);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
@@ -382,7 +382,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos itemHatch = new BlockPos(3, 2, 2);
         BlockPos energyHatch = new BlockPos(2, 7, 2);
         BlockPos casing = new BlockPos(1, 2, 2);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -415,7 +415,7 @@ public final class AnnihilationFurnaceTests {
 
                     // A click on the item hatch is the hatch's own window, which names the controller.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, itemHatch, false);
+                    LogicPadTests.rightClick(helper, player, itemHatch, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu window && window.formed(),
                             "the item hatch opens its own window on a standing box, but " + player.containerMenu.getClass().getSimpleName());
                     player.closeContainer();
@@ -440,7 +440,7 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(items != null && items.getSlots() > 0, "and the item hatch keeps its own slots");
                     helper.assertBlockProperty(itemHatch, MultiblockCasingBlock.FORMED, false);
 
-                    LinkPortTests.rightClick(helper, player, itemHatch, false);
+                    LogicPadTests.rightClick(helper, player, itemHatch, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu window && !window.formed(),
                             "and a click on it opens its window, which says there is no structure");
                     player.closeContainer();
@@ -489,7 +489,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos controller = controllerPos(WIDTH);
         BlockPos redstoneHatch = new BlockPos(3, 2, 2);
         BlockPos lamp = redstoneHatch.east();
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -504,7 +504,7 @@ public final class AnnihilationFurnaceTests {
 
                     // The hatch's own window: a click, then a row.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, redstoneHatch, false);
+                    LogicPadTests.rightClick(helper, player, redstoneHatch, false);
                     helper.assertTrue(player.containerMenu instanceof RedstoneHatchMenu,
                             "the redstone hatch opens its own window, but " + player.containerMenu.getClass().getSimpleName());
                     player.containerMenu.clickMenuButton(player, HatchSignal.FORMED.ordinal());
@@ -605,14 +605,14 @@ public final class AnnihilationFurnaceTests {
         if (helper.getBlockEntity(pos) instanceof AnnihilationFurnaceBlockEntity furnace) {
             return furnace;
         }
-        throw new IllegalStateException("no annihilation furnace at " + pos);
+        throw new GameTestAssertException("no annihilation furnace at " + pos);
     }
 
     private static HatchBlockEntity hatch(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             return hatch;
         }
-        throw new IllegalStateException("no hatch at " + pos);
+        throw new GameTestAssertException("no hatch at " + pos);
     }
 
     private static IItemHandler items(GameTestHelper helper, BlockPos pos, Direction side) {
@@ -641,7 +641,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aControllerBuildsTheBoxOutOfThePlayersInventory(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         // The shell of a 3x7x3 less the controller's own spot.
         int shell = WIDTH * HEIGHT * DEPTH - 1 * (HEIGHT - 2) * 1 - 1;
@@ -651,7 +651,7 @@ public final class AnnihilationFurnaceTests {
                     helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
                             .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
-                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
                     AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
                     helper.assertTrue(!machine.isFormed(), "nothing stands yet");
                     machine.startBuild(player);
@@ -664,7 +664,7 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(machine.isFormed(), "and it built itself");
                     MachineFrameworkTests.assertWindowFits(helper, controller, "annihilation_furnace formed");
                     helper.assertTrue(!machine.isBuilding(), "and stopped when there was nothing left");
-                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()),
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()),
                             64 - shell, "out of the player's own casings");
                     helper.assertValueEqual(machine.buildBlocked(), 0, "with nothing in the way");
                 })
@@ -679,7 +679,7 @@ public final class AnnihilationFurnaceTests {
         BlockPos far = CORNER.offset(WIDTH - 1, HEIGHT - 1, DEPTH - 1);
         int top = Integer.MIN_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
-            if (helper.getBlockState(pos).is(ModBlocks.MACHINE_CASING.get())) {
+            if (helper.getBlockState(pos).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get())) {
                 top = Math.max(top, pos.getY());
             }
         }
@@ -690,7 +690,7 @@ public final class AnnihilationFurnaceTests {
                     || pos.getY() == CORNER.getY() || pos.getY() == far.getY()
                     || pos.getZ() == CORNER.getZ() || pos.getZ() == far.getZ();
             if (shell && pos.getY() < top && !pos.equals(controller)) {
-                helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), pos.immutable());
+                helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), pos.immutable());
             }
         }
     }
@@ -702,7 +702,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aBuildSkipsWhatIsInTheWayAndStopsWhenTheCasingsRunOut(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         BlockPos inTheWay = CORNER.above(3);
         helper.startSequence()
@@ -712,7 +712,7 @@ public final class AnnihilationFurnaceTests {
                             .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     helper.setBlock(inTheWay, Blocks.OBSIDIAN);
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
-                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 8));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 8));
                     furnace(helper, controller).startBuild(player);
                 })
                 .thenExecuteAfter(20, () -> {
@@ -721,7 +721,7 @@ public final class AnnihilationFurnaceTests {
                     helper.assertBlockPresent(Blocks.OBSIDIAN, inTheWay);
                     helper.assertTrue(!machine.isBuilding(), "and it gave up when the casings ran out");
                     helper.assertTrue(!machine.isFormed(), "half a box is not a box");
-                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), 0,
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 0,
                             "every casing it had went into the wall");
                 })
                 .thenSucceed();
@@ -753,7 +753,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aBuildAsksPermissionForEveryBlock(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         BlockPos refused = helper.absolutePos(CORNER.above(3));
         Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
@@ -768,7 +768,7 @@ public final class AnnihilationFurnaceTests {
                     helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
                             .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
-                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
                     furnace(helper, controller).startBuild(player);
                 })
                 .thenExecuteAfter(20, () -> {
@@ -793,7 +793,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void theWindowsBuildButtonLaysTheBox(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         helper.startSequence()
                 .thenExecute(() -> {
@@ -801,7 +801,7 @@ public final class AnnihilationFurnaceTests {
                     helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
                             .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
-                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
                     press(helper, player, controller);
                     helper.assertTrue(furnace(helper, controller).isBuilding(), "the button started it");
                     press(helper, player, controller);
@@ -833,7 +833,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aPressThatWalksTheBoxIsAnsweredAtTheControllersPace(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         BlockPos stone = CORNER.offset(1, 2, 3);
         helper.startSequence()
@@ -867,7 +867,7 @@ public final class AnnihilationFurnaceTests {
 
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         // Outside the old box (its back wall is z = 3) and inside the new one's interior.
         BlockPos stone = CORNER.offset(1, 2, 3);
@@ -889,7 +889,7 @@ public final class AnnihilationFurnaceTests {
                     MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), WIDTH, HEIGHT, DEPTH, pos -> true);
                     helper.setBlock(stone, Blocks.STONE);
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
-                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), given));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), given));
                 })
                 .thenExecuteAfter(5, () -> {
                     AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
@@ -905,7 +905,7 @@ public final class AnnihilationFurnaceTests {
                     press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
                     helper.assertTrue(!machine.isBuilding(), "Rebuild is refused while something is in the way");
                     helper.assertTrue(machine.isFormed(), "and nothing has come down");
-                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), oldWall);
+                    helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), oldWall);
                     helper.setBlock(stone, Blocks.AIR);
                     press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
                     helper.assertValueEqual(machine.planBlocked(), 0, "cleared, nothing is in the way");
@@ -917,9 +917,9 @@ public final class AnnihilationFurnaceTests {
                     AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
                     helper.assertTrue(!machine.isBuilding(), "the rebuild is through");
                     helper.assertBlockPresent(Blocks.AIR, oldWall);
-                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), newWall);
-                    helper.assertBlockPresent(ModBlocks.MACHINE_CASING.get(), newBack);
-                    helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), given - laid + down,
+                    helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), newWall);
+                    helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), newBack);
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), given - laid + down,
                             "the old walls came back and the new ones went out");
                     helper.assertTrue(machine.isFormed(), "the big box stands");
                     helper.assertValueEqual(machine.structure().sizeX(), 5, "five wide");
@@ -937,7 +937,7 @@ public final class AnnihilationFurnaceTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void theSlidersKeepTheirSizeWhenTheWindowIsReopened(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
         // A loose casing within reach: placed and taken away, it makes the controller look again
         // without unforming anything.
@@ -954,7 +954,7 @@ public final class AnnihilationFurnaceTests {
                     press(window, player, MultiblockControllerMenu.previewButton(Extent.DEPTH, 2));
                     helper.assertValueEqual(machine.previewSize(Extent.WIDTH), 5, "two steps up from three");
                     window.removed(player);
-                    helper.setBlock(loose, ModBlocks.MACHINE_CASING.get());
+                    helper.setBlock(loose, ModBlocks.EXTREME_TEMPERATURE_CASING.get());
                 })
                 .thenExecuteAfter(5, () -> helper.setBlock(loose, Blocks.AIR))
                 .thenExecuteAfter(10, () -> {

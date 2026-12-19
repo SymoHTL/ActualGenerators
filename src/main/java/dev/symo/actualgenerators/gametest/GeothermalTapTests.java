@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -54,8 +55,12 @@ public final class GeothermalTapTests {
     /** The plate's near corner; the arena's floor is y=1 and the plate replaces it. */
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
 
-    /** Matches the config defaults. */
-    private static final int FE_PER_PLATE = 300;
+    /**
+     * The rating of a 5x5 and of a 7x7 plate at full depth at the config defaults: 67,500 FE/t
+     * of a 15x15 times (plates / 225) squared.
+     */
+    private static final int RATED_5X5 = 833;
+    private static final int RATED_7X7 = 3_201;
     /** The plain fluid hatch's tank. */
     private static final int HATCH_TANK = 8_000;
     private static final long CAPACITY_PER_PLATE = 40_000L;
@@ -115,7 +120,7 @@ public final class GeothermalTapTests {
                 "and that there is nothing under a barren chunk");
 
         // The gesture: a use in the air is what a player does with it, and it must count as one.
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         ItemStack probe = ModItems.THERMAL_PROBE.toStack();
         player.setItemInHand(InteractionHand.MAIN_HAND, probe);
         helper.assertTrue(player.gameMode.useItem(player, level, probe, InteractionHand.MAIN_HAND).consumesAction(),
@@ -182,7 +187,7 @@ public final class GeothermalTapTests {
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         long perMillibucket = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000);
         long[] storedAtStart = new long[1];
 
@@ -209,7 +214,7 @@ public final class GeothermalTapTests {
                 .thenExecuteAfter(100, () -> {
                     GeothermalTapBlockEntity entity = tap(helper, tap);
                     // The gametest world is flat and its structures stand a few blocks over the floor: full depth.
-                    helper.assertValueEqual(entity.ratedEnergyPerTick(), FE_PER_PLATE * 25, "twenty-five plates at full depth");
+                    helper.assertValueEqual(entity.ratedEnergyPerTick(), RATED_5X5, "twenty-five plates at full depth");
                     long stored = entity.energyStorage().stored();
                     long made = stored - storedAtStart[0];
                     helper.assertTrue(made > 0, "a hundred ticks over a pocket made something");
@@ -243,7 +248,7 @@ public final class GeothermalTapTests {
 
                     // An empty bucket that finds less than a bucket's worth falls through to the window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the bucket stays empty");
                     helper.assertTrue(player.containerMenu instanceof GeothermalTapMenu,
                             "and the click opened the tap's window, but " + player.containerMenu.getClass().getSimpleName());
@@ -269,7 +274,8 @@ public final class GeothermalTapTests {
                     helper.assertTrue(entity.isFormed(), "a 7x7 plate stands");
                     helper.assertValueEqual(entity.plates(), plates, "forty-nine plates");
                     helper.assertValueEqual(entity.structure().describe(), "7×2×7", "two high: the plate and the cap");
-                    helper.assertValueEqual(entity.ratedEnergyPerTick(), FE_PER_PLATE * plates, "and every one is a share of the rating");
+                    helper.assertValueEqual(entity.ratedEnergyPerTick(), RATED_7X7,
+                            "and the rating grows with the square of the plate, not with the plate");
                     helper.assertValueEqual(entity.energyStorage().capacity(), CAPACITY_PER_PLATE * plates, "and the buffer grows with the plate");
                 })
                 .thenSucceed();
@@ -281,7 +287,7 @@ public final class GeothermalTapTests {
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -303,7 +309,7 @@ public final class GeothermalTapTests {
 
                     // The hatch's window: a bucket on the cursor, clicked on the tank.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, hatch, false);
+                    LogicPadTests.rightClick(helper, player, hatch, false);
                     helper.assertTrue(player.containerMenu instanceof HatchMenu, "an empty hand opens the hatch's window");
                     HatchMenu menu = (HatchMenu) player.containerMenu;
                     helper.assertTrue(menu.hasTank(), "with the tank in it");
@@ -318,14 +324,14 @@ public final class GeothermalTapTests {
 
                     // The block: a bucket on the hatch, before any window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-                    LinkPortTests.rightClick(helper, player, hatch, false);
+                    LogicPadTests.rightClick(helper, player, hatch, false);
                     helper.assertTrue(player.getMainHandItem().is(ModItems.THERMAL_BRINE_BUCKET.get()),
                             "a bucket on the hatch comes back full, not " + player.getMainHandItem());
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), had - 2_000, "and another bucket's worth is gone");
 
                     // The controller has no tank: a bucket on it falls through to its window.
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the controller fills no bucket");
                     helper.assertTrue(player.containerMenu instanceof GeothermalTapMenu, "and opens its window instead");
                     player.closeContainer();
@@ -383,7 +389,7 @@ public final class GeothermalTapTests {
     public static void thePreviewSizeSticksWithTheController(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
                 .thenExecute(() -> helper.setBlock(tap, ModBlocks.GEOTHERMAL_TAP.get().defaultBlockState()
@@ -394,7 +400,7 @@ public final class GeothermalTapTests {
                     helper.assertValueEqual(entity.previewSize(Extent.WIDTH), 5, "a fresh tap previews the smallest plate");
 
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     helper.assertTrue(player.containerMenu instanceof GeothermalTapMenu, "an empty hand opens the window");
                     GeothermalTapMenu menu = (GeothermalTapMenu) player.containerMenu;
                     helper.assertTrue(menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(Extent.WIDTH, 2)),
@@ -409,7 +415,7 @@ public final class GeothermalTapTests {
                     helper.assertValueEqual(entity.previewSize(Extent.HEIGHT), 2, "and the tap's height does not move");
                     player.closeContainer();
 
-                    LinkPortTests.rightClick(helper, player, tap, false);
+                    LogicPadTests.rightClick(helper, player, tap, false);
                     GeothermalTapMenu again = (GeothermalTapMenu) player.containerMenu;
                     helper.assertValueEqual(again.previewSize(Extent.WIDTH), widest, "the window reopens on the size it was left at");
                     player.closeContainer();
@@ -471,13 +477,13 @@ public final class GeothermalTapTests {
         if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             return hatch;
         }
-        throw new IllegalStateException("no hatch at " + pos);
+        throw new GameTestAssertException("no hatch at " + pos);
     }
 
     private static GeothermalTapBlockEntity tap(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof GeothermalTapBlockEntity tap) {
             return tap;
         }
-        throw new IllegalStateException("no geothermal tap at " + pos);
+        throw new GameTestAssertException("no geothermal tap at " + pos);
     }
 }

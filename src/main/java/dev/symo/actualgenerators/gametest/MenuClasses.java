@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.locating.IModFile;
@@ -39,7 +40,7 @@ final class MenuClasses {
                 : ModList.get().getModFileById(ActualGenerators.MODID).getFile();
         Path directory = file == null ? null : file.findResource("dev/symo/actualgenerators/menu");
         if (directory == null || !Files.isDirectory(directory)) {
-            throw new IllegalStateException("no menu package to walk");
+            throw new GameTestAssertException("no menu package to walk");
         }
         try (Stream<Path> files = Files.list(directory)) {
             files.map(path -> path.getFileName().toString())
@@ -53,10 +54,10 @@ final class MenuClasses {
                         }
                     });
         } catch (IOException failed) {
-            throw new IllegalStateException("cannot walk the menu package", failed);
+            throw new GameTestAssertException("cannot walk the menu package: " + failed);
         }
         if (menus.isEmpty()) {
-            throw new IllegalStateException("no windows found to check");
+            throw new GameTestAssertException("no windows found to check");
         }
         return List.copyOf(menus);
     }

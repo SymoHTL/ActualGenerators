@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import net.neoforged.neoforge.common.crafting.CompoundIngredient;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.minecraft.tags.ItemTags;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
@@ -359,22 +360,16 @@ public class ModRecipeProvider extends RecipeProvider {
     /**
      * How the mod is built in survival.
      *
-     * <p>Everything goes through one Machine Frame, so what a machine costs is the frame plus the
-     * handful of things that say what it does — and rebalancing a whole tier is one recipe rather
-     * than nine. Ingredients are common tags wherever a tag exists, so another mod's copper works.
+     * <p>Every machine is built round one Machine Casing, the block its walls are made of too
+     * (Symo, 2026-12-15: "remove the machine frame and replace it with the machine casing"), so
+     * what a machine costs is a casing plus the handful of things that say what it does.
+     * Ingredients are common tags wherever a tag exists, so another mod's copper works.
      */
     private void crafting(RecipeOutput output) {
-        // The frame is cast in the Crude Blast Furnace or nowhere: that is the gate (blastSmelting).
+        // Steel is made in the Crude Blast Furnace or nowhere: that is the gate (blastSmelting).
         // What comes before it is crafted: the hammer, the dusts it makes, the flux, the bricks.
-        // The frame: eight steel, and steel is the furnace's, which is the gate. The casing by the
-        // four because a box needs dozens; the magnet is iron dust sintered round redstone.
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.MACHINE_FRAME.get())
-                .pattern("SSS")
-                .pattern("S S")
-                .pattern("SSS")
-                .define('S', ModTags.Items.INGOTS_STEEL)
-                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
-                .save(output);
+        // The casing: four steel round a Refractory Brick, by the four because a box needs dozens
+        // and every machine one; the magnet is iron dust sintered round redstone.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.MACHINE_CASING.get(), 4)
                 .pattern(" S ")
                 .pattern("SBS")
@@ -438,7 +433,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output);
 
         // The Electric Blast Furnace: copper wound on fire brick, the second grade ringed in
-        // constantan and silicon, and the controller a frame between coils and brick.
+        // constantan and silicon, and the controller a casing between coils and brick.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.COPPER_HEATING_COIL.get(), 2)
                 .pattern("CCC")
                 .pattern("CBC")
@@ -459,96 +454,131 @@ public class ModRecipeProvider extends RecipeProvider {
         machine(output, ModItems.ELECTRIC_BLAST_FURNACE.get(), " C ", "BFB", " C ")
                 .define('C', ModItems.COPPER_HEATING_COIL.get())
                 .define('B', ModItems.REFRACTORY_BRICKS.get())
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
-        // The chemical plants: their own wall blocks by the four like the casing (steel round
-        // one bars or one glass), and the controllers a frame with what each one is made of.
-        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DISTILLATION_TRAY.get(), 4)
-                .pattern(" S ")
-                .pattern("SBS")
-                .pattern(" S ")
-                .define('S', ModTags.Items.INGOTS_STEEL)
+        // The chemical plants: their own wall blocks are the cost ladder's second rung, a Machine
+        // Casing and what the Electric Blast Furnace makes (Symo, 2026-12-15, "Chain",
+        // design/cost-ladder.md): the tray constantan and silicon round bars, the glass silicon
+        // round glass. The controllers are a casing with what each one is made of.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DISTILLATION_TRAY.get(), 2)
+                .pattern("KBK")
+                .pattern("SCS")
+                .pattern("KBK")
+                .define('K', ModTags.Items.INGOTS_CONSTANTAN)
                 .define('B', Items.IRON_BARS)
-                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
+                .define('S', ModTags.Items.SILICON)
+                .define('C', ModItems.MACHINE_CASING.get())
+                .unlockedBy("has_constantan", has(ModTags.Items.INGOTS_CONSTANTAN))
                 .save(output);
-        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.REACTOR_GLASS.get(), 4)
-                .pattern(" S ")
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.REACTOR_GLASS.get(), 2)
                 .pattern("SGS")
-                .pattern(" S ")
-                .define('S', ModTags.Items.INGOTS_STEEL)
+                .pattern("GCG")
+                .pattern("SGS")
+                .define('S', ModTags.Items.SILICON)
                 .define('G', Tags.Items.GLASS_BLOCKS)
-                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
+                .define('C', ModItems.MACHINE_CASING.get())
+                .unlockedBy("has_silicon", has(ModTags.Items.SILICON))
                 .save(output);
         machine(output, ModItems.REFINERY.get(), " T ", "CFC", " T ")
                 .define('T', ModItems.DISTILLATION_TRAY.get())
                 .define('C', Tags.Items.INGOTS_COPPER)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
         machine(output, ModItems.CHEMICAL_REACTOR.get(), " G ", "KFK", " G ")
                 .define('G', ModItems.REACTOR_GLASS.get())
                 .define('K', Items.CAULDRON)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        // The Tesla Array's deck: eight Polymer round an empty centre make four (Symo, 2026-09-09).
+        // The Tesla Array's deck: Polymer pressed round an Extreme Temperature Casing with
+        // aluminium, four at a time (Symo, 2026-09-09, eight Polymer; the wall and the metal
+        // since the cost ladder, 2026-12-15).
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.POLYMER_DECKING.get(), 4)
-                .pattern("PPP")
-                .pattern("P P")
-                .pattern("PPP")
+                .pattern("PAP")
+                .pattern("AXA")
+                .pattern("PAP")
                 .define('P', ModItems.POLYMER.get())
+                .define('A', ModOres.BAUXITE.ingots())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
                 .unlockedBy("has_polymer", has(ModItems.POLYMER.get()))
                 .save(output);
 
-        // Generators: the frame in the middle, and around it what each one actually works on.
+        // Generators: the casing in the middle, and around it what each one actually works on.
         // Gold the cathode, copper the anode, salt the sealed cell's electrolyte (Symo's call 5,
         // design/progression.md section 6).
         machine(output, ModItems.CORROSION_CELL.get(), " G ", "CFC", " S ")
                 .define('G', Tags.Items.INGOTS_GOLD)
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .define('S', ModOres.SALT_DUSTS)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
         machine(output, ModItems.HYDROSTATIC_GENERATOR.get(), " G ", "MFM", " G ")
                 .define('G', Tags.Items.GLASS_BLOCKS)
                 .define('M', ModItems.MAGNET.get())
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        // Silicon where the glass was: the Photovore opens with the Electric Blast Furnace (design/re-gating.md 4).
-        machine(output, ModItems.PHOTOVORE.get(), " D ", "GFG", " D ")
-                .define('D', Items.GLOWSTONE_DUST)
-                .define('G', ModTags.Items.SILICON)
-                .unlockedBy("has_frame", hasFrame())
+        // The third rung's one-block machines each take four Geothermal Casings, the rung's own
+        // block (design/cost-ladder.md, 2026-12-16): with a casing where the frame was the first
+        // machines came to 42 to 57 gathered items, and the rung above costs 2.5 times that.
+        // The Photovore: Reactor Glass over glowstone, a board under it.
+        machine(output, ModItems.PHOTOVORE.get(), "KDK", "XFX", "XBX")
+                .define('K', ModItems.REACTOR_GLASS.get())
+                .define('D', Items.GLOWSTONE)
+                .define('X', ModItems.GEOTHERMAL_CASING.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        machine(output, ModItems.IMPACT_DYNAMO.get(), " P ", "IFI", " P ")
-                .define('P', Blocks.PISTON)
-                .define('I', Tags.Items.INGOTS_IRON)
-                .unlockedBy("has_frame", hasFrame())
+        // A piezo stack: crystal between copper contacts in a steel yoke (Symo, 2026-09-09: "as
+        // the research note maps them", design/materials-research.md: "Amethyst or quartz (both
+        // vanilla), steel, copper").
+        machine(output, ModItems.IMPACT_DYNAMO.get(), "CQC", "SFS", "CQC")
+                .define('Q', CompoundIngredient.of(Ingredient.of(Tags.Items.GEMS_AMETHYST),
+                        Ingredient.of(Tags.Items.GEMS_QUARTZ)))
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
         machine(output, ModItems.SPAWNER_SIPHON.get(), " H ", "SFS", "PMP")
                 .define('H', Items.HOPPER)
                 .define('S', ModTags.Items.INGOTS_STEEL)
                 .define('P', Tags.Items.ENDER_PEARLS)
                 .define('M', ModItems.MAGNET.get())
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        machine(output, ModItems.ENCHANTMENT_COMBUSTOR.get(), " B ", "LFL", " B ")
-                .define('B', Items.BOOK)
-                .define('L', Tags.Items.GEMS_LAPIS)
-                .unlockedBy("has_frame", hasFrame())
+        // Symo, 2026-09-09 (design/progression.md 1): "nether bricks, an enchanting table, any
+        // enchanted book".
+        machine(output, ModItems.ENCHANTMENT_COMBUSTOR.get(), " B ", "NFN", " T ")
+                .define('B', Items.ENCHANTED_BOOK)
+                .define('N', Items.NETHER_BRICKS)
+                .define('T', Items.ENCHANTING_TABLE)
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
         // Multiblocks. The casing is cast in the blast furnace (blastSmelting); the plain hatch is
         // iron and brick round the thing it lets through, cheap so the first furnace can be
-        // automated, and the graded ones are cast; the controller is the late-game frame recipe.
-        // The tap's plate: casing with copper through it round a block of magma, four at a time.
-        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.GEOTHERMAL_CASING.get(), 4)
-                .pattern("PCP")
+        // automated, and the graded ones are cast; the controller is the late-game casing recipe.
+        // The tap's plate, the third rung: two casings, two copper coils for the heat and Polymer
+        // for the piping, round a block of magma. The Annihilation Furnace's wall, the fourth:
+        // two plates and tungsten, in obsidian. No brine item goes into a wall block: a lithium
+        // is four buckets of brine, minutes of the largest tap.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.GEOTHERMAL_CASING.get())
+                .pattern("PHP")
                 .pattern("CMC")
-                .pattern("PCP")
-                .define('P', Tags.Items.INGOTS_COPPER)
+                .pattern("PHP")
+                .define('P', ModItems.POLYMER.get())
+                .define('H', ModItems.COPPER_HEATING_COIL.get())
                 .define('C', ModItems.MACHINE_CASING.get())
                 .define('M', Items.MAGMA_BLOCK)
-                .unlockedBy("has_casing", has(ModItems.MACHINE_CASING.get()))
+                .unlockedBy("has_polymer", has(ModItems.POLYMER.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .pattern("OTO")
+                .pattern("GTG")
+                .pattern("OTO")
+                .define('O', Tags.Items.OBSIDIANS)
+                .define('T', ModOres.WOLFRAMITE.ingots())
+                .define('G', ModItems.GEOTHERMAL_CASING.get())
+                .unlockedBy("has_geothermal_casing", has(ModItems.GEOTHERMAL_CASING.get()))
                 .save(output);
         hatches(output, HatchKind.ITEM, Tags.Items.CHESTS_WOODEN);
         hatches(output, HatchKind.ENERGY, Tags.Items.STORAGE_BLOCKS_REDSTONE);
@@ -581,25 +611,27 @@ public class ModRecipeProvider extends RecipeProvider {
                         ModItems.hatchItem(kind, direction, MachineTier.NETHERITE).get());
             }
         }
-        // A rod's winding: copper round an echo shard, eight at a time, because a rod is
-        // hundreds of them. The End-tier gate sits on the controller instead.
+        // The array's blocks are the fifth rung: each is the Annihilation Furnace's wall and
+        // the array's own metal. A rod's winding: copper and four walls round an echo shard,
+        // eight at a time, so the shards a rod takes stay where they were. The End-tier gate
+        // sits on the controller.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.TESLA_COIL.get(), 8)
-                .pattern("CCC")
-                .pattern("CEC")
-                .pattern("CCC")
+                .pattern("CXC")
+                .pattern("XEX")
+                .pattern("CXC")
                 .define('C', Tags.Items.INGOTS_COPPER)
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
                 .define('E', Items.ECHO_SHARD)
                 .unlockedBy("has_echo_shard", has(Items.ECHO_SHARD))
                 .save(output);
-        // The top load: aluminium round an amethyst, eight at a time, one ingot a cage. A big array
-        // wears two hundred of these, so the End-tier bill cannot live here — it is on the
-        // controller, of which there is only ever one.
-        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.CAPACITANCE_CAGE.get(), 8)
+        // The top load: aluminium and amethyst round a wall, four at a time.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.CAPACITANCE_CAGE.get(), 4)
                 .pattern("BBB")
-                .pattern("BAB")
+                .pattern("AXA")
                 .pattern("BBB")
                 .define('B', ModOres.BAUXITE.ingots())
                 .define('A', Tags.Items.GEMS_AMETHYST)
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
                 .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
         // A rod with a hot bulb: the probe is what a player makes before the first casing.
@@ -612,13 +644,13 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON)
                 .unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
                 .save(output);
-        // Magma for the heat, Polymer for the piping: the tap opens with the plants.
-        machine(output, ModItems.GEOTHERMAL_TAP.get(), " M ", "CFC", " M ")
-                .define('M', Items.MAGMA_BLOCK)
+        // Its plate for the heat, Polymer for the piping: the tap opens with the plants.
+        machine(output, ModItems.GEOTHERMAL_TAP.get(), " G ", "CFC", " G ")
+                .define('G', ModItems.GEOTHERMAL_CASING.get())
                 .define('C', ModItems.POLYMER.get())
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        // A tungsten block (the spark gap) over a frame, a nether star and a bottle of dragon's
+        // A tungsten block (the spark gap) over a casing, a nether star and a bottle of dragon's
         // breath either side of it: the array's one End-tier ingredient, on the one block there is
         // only ever one of. Every other block of it is bulk, and priced as bulk.
         machine(output, ModItems.TESLA_ARRAY.get(), " R ", "NFD", "CCC")
@@ -628,30 +660,35 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('C', ModItems.TESLA_COIL.get())
                 .unlockedBy("has_nether_star", has(Items.NETHER_STAR))
                 .save(output);
-        machine(output, ModItems.ANNIHILATION_FURNACE.get(), " O ", "NFN", " O ")
-                .define('O', Tags.Items.OBSIDIANS)
+        machine(output, ModItems.ANNIHILATION_FURNACE.get(), " X ", "NFN", " X ")
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
                 .define('N', Tags.Items.INGOTS_NETHERITE)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
         // Storage and processing cost blocks rather than ingots: they are the step up.
-        // Lead plates and a Polymer dielectric: the bank waits for the plants.
-        machine(output, ModItems.SURGE_BANK.get(), "PRP", "LFL", "PRP")
-                .define('P', ModItems.POLYMER.get())
-                .define('R', Blocks.REDSTONE_BLOCK)
+        // Lead plates, a constantan coil and a board among four Geothermal Casings, whose
+        // Polymer is the dielectric: the bank costs the third rung (design/cost-ladder.md).
+        machine(output, ModItems.SURGE_BANK.get(), "XBX", "LFL", "XKX")
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('X', ModItems.GEOTHERMAL_CASING.get())
                 .define('L', ModOres.LEAD.storage())
-                .unlockedBy("has_frame", hasFrame())
+                .define('K', ModItems.CONSTANTAN_HEATING_COIL.get())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
         machine(output, ModItems.CRYSTAL_CHARGER.get(), " A ", "GFG", " A ")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('G', Tags.Items.INGOTS_GOLD)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        machine(output, ModItems.RESONANCE_CRUSHER.get(), " I ", "PFP", " L ")
-                .define('I', Items.IRON_BLOCK)
-                .define('P', Blocks.PISTON)
-                .define('L', Items.FLINT)
-                .unlockedBy("has_frame", hasFrame())
+        // Symo, 2026-09-09 (design/progression.md 1): "steel, copper and something for the
+        // vibration, sticky pistons on a machine frame". The magnet is the vibration: the motor.
+        machine(output, ModItems.RESONANCE_CRUSHER.get(), " M ", "PFP", "CSC")
+                .define('M', ModItems.MAGNET.get())
+                .define('P', Blocks.STICKY_PISTON)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
         // Upgrades are made by the handful, so they stay to a single row.
@@ -675,11 +712,11 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON)
                 .unlockedBy("has_iron", has(Tags.Items.INGOTS_IRON))
                 .save(output);
-        // Tiers: a plus of the material round the rung below, the frame at the bottom of the
+        // Tiers: a plus of the material round the rung below, a casing at the bottom of the
         // ladder, so the metal in an iron tier is never lost when a machine goes up to gold.
         // From gold up each rung also takes the gate item of its stage (design/re-gating.md 7):
         // Polymer, a circuit board, a tungsten ingot.
-        tier(output, ModItems.IRON_TIER_UPGRADE.get(), Tags.Items.INGOTS_IRON, ModItems.MACHINE_FRAME.get(), null);
+        tier(output, ModItems.IRON_TIER_UPGRADE.get(), Tags.Items.INGOTS_IRON, ModItems.MACHINE_CASING.get(), null);
         tier(output, ModItems.GOLD_TIER_UPGRADE.get(), Tags.Items.INGOTS_GOLD, ModItems.IRON_TIER_UPGRADE.get(),
                 Ingredient.of(ModItems.POLYMER.get()));
         tier(output, ModItems.DIAMOND_TIER_UPGRADE.get(), Tags.Items.GEMS_DIAMOND, ModItems.GOLD_TIER_UPGRADE.get(),
@@ -687,6 +724,8 @@ public class ModRecipeProvider extends RecipeProvider {
         tier(output, ModItems.NETHERITE_TIER_UPGRADE.get(), Tags.Items.INGOTS_NETHERITE, ModItems.DIAMOND_TIER_UPGRADE.get(),
                 Ingredient.of(ModOres.WOLFRAMITE.ingots()));
         ultimate(output, ModItems.ULTIMATE_TIER_UPGRADE.get(), ModItems.NETHERITE_TIER_UPGRADE.get());
+        // Paper and redstone, and no ender pearl: his "R2 stays" of 2026-12-11
+        // (design/re-gating.md 2) is later than the pearl of design/progression.md 1.
         row(output, ModItems.CONFIG_CARD.get())
                 .define('O', Items.PAPER)
                 .define('I', Tags.Items.DUSTS_REDSTONE)
@@ -695,16 +734,20 @@ public class ModRecipeProvider extends RecipeProvider {
         guide(output);
 
         // The tool, the filter, and the two items that carry energy around.
-        // The network opens with the Chemical Reactor: a circuit board in the tool, the injector
-        // and every fourth pad (Symo, 2026-12-11, design/re-gating.md 1 b).
+        // A copper ingot where the circuit board was in the tool, the injector and the pads: the
+        // board is the Chemical Reactor's, a tier 3 machine, and the network is wanted before it
+        // (Symo, 2026-12-15, design/energy-tiers.md; it undoes design/re-gating.md 1 b). And an
+        // ender pearl in each of the three (Symo, 2026-09-09, design/progression.md 1: "Logic
+        // Ports, Energy Injector, Linking Tool, Config Card: as mapped, plus ender pearls").
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.LINKING_TOOL.get())
-                .pattern("I I")
+                .pattern("IEI")
                 .pattern(" B ")
                 .pattern(" A ")
                 .define('I', Tags.Items.INGOTS_IRON)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('E', Tags.Items.ENDER_PEARLS)
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('A', Tags.Items.GEMS_AMETHYST)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
         row(output, ModItems.FILTER.get())
@@ -716,33 +759,58 @@ public class ModRecipeProvider extends RecipeProvider {
         SpecialRecipeBuilder.special(FilterCopyRecipe::new)
                 .save(output, ActualGenerators.MODID + ":filter_copy");
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.FLUX_CRYSTAL.get())
-                .pattern(" A ")
+        // The Flux Crystals are a chain (Symo's picks of 2026-12-18, design/battery-chemistries.md):
+        // the first is amethyst round a redstone block with lead in the corners, and each one above
+        // is two of the one below, its own metal and its rung's product. The crystals that go in
+        // are used up with whatever charge they hold.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LEAD_FLUX_CRYSTAL.get())
+                .pattern("LAL")
                 .pattern("ARA")
-                .pattern(" A ")
+                .pattern("LAL")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('R', Blocks.REDSTONE_BLOCK)
-                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
+                .define('L', ModOres.LEAD.ingots())
+                .unlockedBy("has_lead", has(ModOres.LEAD.ingots()))
                 .save(output);
-
-        machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "ARA")
-                .define('A', Tags.Items.GEMS_AMETHYST)
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.NICKEL_FLUX_CRYSTAL.get())
+                .pattern("N N")
+                .pattern("CPC")
+                .pattern("N N")
+                .define('N', ModOres.NICKEL.ingots())
+                .define('C', ModItems.LEAD_FLUX_CRYSTAL.get())
+                .define('P', ModItems.POLYMER.get())
+                .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LITHIUM_FLUX_CRYSTAL.get())
+                .pattern(" L ")
+                .pattern("CBC")
+                .pattern(" L ")
+                .define('L', ModItems.LITHIUM_CARBONATE.get())
+                .define('C', ModItems.NICKEL_FLUX_CRYSTAL.get())
                 .define('B', ModItems.CIRCUIT_BOARD.get())
-                .define('R', Blocks.REDSTONE_BLOCK)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_crystal", has(ModItems.NICKEL_FLUX_CRYSTAL.get()))
                 .save(output);
 
-        // Logistics. Ports are made four at a time from one circuit board, because a base needs
-        // one per machine face, and a network that costs a board per end would never get built.
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PORT.get(), 4)
+        machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "AEA")
+                .define('A', Tags.Items.GEMS_AMETHYST)
+                .define('B', Tags.Items.INGOTS_COPPER)
+                .define('R', Blocks.REDSTONE_BLOCK)
+                .define('E', Tags.Items.ENDER_PEARLS)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+
+        // Logistics. Pads are made four at a time, because a base needs one per machine face,
+        // and a network that costs a lot per end would never get built.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LOGIC_PAD.get(), 4)
                 .pattern(" A ")
-                .pattern("IBI")
-                .pattern(" R ")
+                .pattern("IEI")
+                .pattern("BRB")
                 .define('A', Tags.Items.GEMS_AMETHYST)
                 .define('I', Tags.Items.INGOTS_IRON)
-                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('E', Tags.Items.ENDER_PEARLS)
+                .define('B', Tags.Items.INGOTS_COPPER)
                 .define('R', Tags.Items.DUSTS_REDSTONE)
-                .unlockedBy("has_circuit_board", has(ModItems.CIRCUIT_BOARD.get()))
+                .unlockedBy("has_amethyst", has(Tags.Items.GEMS_AMETHYST))
                 .save(output);
 
         row(output, ModItems.LINK_RANGE_UPGRADE.get())
@@ -764,26 +832,29 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_range_upgrade", has(ModItems.LINK_RANGE_UPGRADE.get()))
                 .save(output);
 
+        // Cost tier 3 (design/cost-ladder.md): a constantan coil, Reactor Glass and a board round
+        // the first crystal, and the rung's four Geothermal Casings.
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.FLUX_COUPLER.get())
-                .pattern(" C ")
-                .pattern("IXI")
-                .pattern(" B ")
-                .define('C', Tags.Items.INGOTS_COPPER)
-                .define('I', Tags.Items.INGOTS_IRON)
+                .pattern("ZCZ")
+                .pattern("GXG")
+                .pattern("ZBZ")
+                .define('C', ModItems.CONSTANTAN_HEATING_COIL.get())
+                .define('Z', ModItems.GEOTHERMAL_CASING.get())
+                .define('G', ModItems.REACTOR_GLASS.get())
                 .define('B', ModItems.CIRCUIT_BOARD.get())
-                .define('X', ModItems.FLUX_CRYSTAL.get())
-                .unlockedBy("has_crystal", has(ModItems.FLUX_CRYSTAL.get()))
+                .define('X', ModItems.LEAD_FLUX_CRYSTAL.get())
+                .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
                 .save(output);
     }
 
-    /** A machine: three rows with the frame already keyed to F in the middle. */
+    /** A machine: three rows with the Machine Casing already keyed to F in the middle. */
     private static ShapedRecipeBuilder machine(RecipeOutput output, ItemLike result,
                                                String top, String middle, String bottom) {
         return ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, result)
                 .pattern(top)
                 .pattern(middle)
                 .pattern(bottom)
-                .define('F', ModItems.MACHINE_FRAME.get());
+                .define('F', ModItems.MACHINE_CASING.get());
     }
 
     /** A one-row recipe: two of the outer thing either side of one of the inner. */
@@ -813,7 +884,7 @@ public class ModRecipeProvider extends RecipeProvider {
         new ShapelessRecipeBuilder(RecipeCategory.MISC, result)
                 .requires(Items.BOOK)
                 .requires(Tags.Items.INGOTS_COPPER)
-                .unlockedBy("has_frame", hasFrame())
+                .unlockedBy("has_casing", hasCasing())
                 .save(output.withConditions(new ModLoadedCondition("guideme")),
                         ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "guide"));
     }
@@ -845,8 +916,8 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output);
     }
 
-    private static net.minecraft.advancements.Criterion<?> hasFrame() {
-        return has(ModItems.MACHINE_FRAME.get());
+    private static net.minecraft.advancements.Criterion<?> hasCasing() {
+        return has(ModItems.MACHINE_CASING.get());
     }
 
 

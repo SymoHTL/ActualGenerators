@@ -2,8 +2,8 @@ package dev.symo.actualgenerators.compat.jade;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import snownee.jade.api.IWailaClientRegistration;
@@ -28,7 +28,7 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(MachineStatusProvider.INSTANCE, MachineBlockEntity.class);
         registration.registerBlockDataProvider(HatchStatusProvider.INSTANCE, HatchBlockEntity.class);
-        registration.registerBlockDataProvider(LinkPortStatusProvider.INSTANCE, LinkPortBlockEntity.class);
+        registration.registerBlockDataProvider(LogicPadStatusProvider.INSTANCE, LogicPadBlockEntity.class);
         // Hatches are machines now, so the one registration covers them; a second would draw the bar twice.
         registration.registerEnergyStorage(MachineEnergyView.INSTANCE, MachineBlockEntity.class);
     }
@@ -37,7 +37,7 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(MachineStatusProvider.INSTANCE, MachineBlock.class);
         registration.registerBlockComponent(HatchStatusProvider.INSTANCE, HatchBlock.class);
-        registration.registerBlockComponent(LinkPortStatusProvider.INSTANCE, LinkPortBlock.class);
+        registration.registerBlockComponent(LogicPadStatusProvider.INSTANCE, LogicPadBlock.class);
         registration.registerEnergyStorageClient(MachineEnergyView.INSTANCE);
     }
 }

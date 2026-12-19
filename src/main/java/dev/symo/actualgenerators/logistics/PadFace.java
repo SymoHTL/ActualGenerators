@@ -1,0 +1,1149 @@
+package dev.symo.actualgenerators.logistics;
+
+import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModTags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * One pad: everything a single face of a Logic Pad block is and knows.
+ *
+ * <p>A pad block holds up to six of these, one per direction, each on its own network with its
+ * own channels, filters, upgrades and redstone. A machine has six faces and a base has gaps one
+ * block wide, so a pad that ate a whole block space to serve one neighbour was the wrong unit.
+ *
+ * <p>What the pad does is said per channel and per kind ({@link PadChannel}): sixteen channels,
+ * each carrying any set of items, fluids and energy for the whole network, and for each kind on
+ * each of them the pad either sends, receives, or stays out of it, with its own numbers, filter
+ * and redstone. A fresh pad does nothing on any of them until told to.
+ *
+ * <p>A pad keeps a copy of what its network is called and where its centre is. The network
+ * manager writes it on every change of membership, and it is what the client draws and what the
+ * reach check reads, on both sides.
+ *
+ * <p>A face has no inventory, tank or buffer: it reads and writes the block in front of it through
+ * that block's own sided capability, so a machine's face rules still apply and a pad never gets to
+ * go round them.
+ */
+public class PadFace {
+    /** Sixteen channels because there are sixteen dyes, and a colour is quicker to read than a number. */
+    public static final int CHANNELS = 16;
+
+    /**
+     * The tier upgrade is the one thing a pad is fitted with, in the last of three slots. The first
+     * two held the range upgrades and the Unbound Link Card until reach became the network's and
+     * both moved into the Energy Injector (Symo, 2026-12-12; {@link LinkReach}): they take nothing
+     * now and are not shown, and whatever a pad saved before that still holds there drops with it.
+     */
+    public static final int UPGRADE_SLOTS = 3;
+    public static final int SLOT_TIER = 2;
+
+    /** A Filter slot per channel for items, one for fluids and one for the redstone tab's stock; energy has none. */
+    private static final int FILTERS_PER_CHANNEL = 3;
+    public static final int FILTER_SLOTS = CHANNELS * FILTERS_PER_CHANNEL;
+
+    private static final String KEY_FACE = "Face";
+    private static final String KEY_NETWORK = "Network";
+    private static final String KEY_NETWORK_NAME = "NetworkName";
+    private static final String KEY_NETWORK_HOME = "NetworkHome";
+    private static final String KEY_NETWORK_X = "NetworkX";
+    private static final String KEY_NETWORK_Y = "NetworkY";
+    private static final String KEY_NETWORK_Z = "NetworkZ";
+    private static final String KEY_NETWORK_COLOUR = "NetworkColour";
+    private static final String KEY_NETWORK_REACH = "NetworkReach";
+    private static final String KEY_NETWORK_UNBOUND = "NetworkUnbound";
+    /** The shape before a channel carried more than one kind: an ordinal per channel, -1 for none. */
+    private static final String KEY_KINDS = "Kinds";
+    private static final String KEY_KIND_MASKS = "KindMasks";
+    private static final String KEY_CHANNELS = "Channels";
+    private static final String KEY_UPGRADES = "Upgrades";
+    private static final String KEY_FILTERS = "Filters";
+    private static final String KEY_PLACER = "Placer";
+    private static final String KEY_SIGNAL_OUT = "SignalOut";
+    private static final String KEY_LABEL = "Label";
+    private static final String KEY_HOST = "Host";
+    private static final String KEY_SERVED = "Served";
+    private static final String KEY_PAUSED = "Paused";
+    /** In the tag a client is sent and never in a save: {@link #saveForClients}. */
+    private static final String KEY_LOOK = "Look";
+
+    private final LogicPadBlockEntity host;
+    private final Direction direction;
+
+    private @Nullable UUID networkId;
+    /** Who placed the pad, so a network that stops admitting them can take it off; null for one nobody placed. */
+    private @Nullable UUID placer;
+    private String networkName = "";
+    private @Nullable ResourceKey<Level> networkHome;
+    private Vec3 networkCenter = Vec3.ZERO;
+    private int networkColour;
+    /** How far the network's injectors let its pads reach, as of the manager's last word. */
+    private LinkReach networkReach = LinkReach.NONE;
+    /**
+     * {@link #inReach()} as last worked out, and the {@link ServerConfig#generation()} it was
+     * worked out at (-1: not since the network's home, centre or reach changed). A pass asks it of
+     * every pad once for every sender, and it changes only with those three or the config.
+     */
+    @NotSaved("a cache of inReach(), worked out again at -1")
+    private boolean inReachAnswer;
+    @NotSaved("a cache of inReach(): -1 works it out again")
+    private int inReachWorkedOutAt = -1;
+    /**
+     * What each channel carries as far as this pad knows: what a player set before the pad was on
+     * any network, or a copy of the last network's kinds after it left one. The first network the
+     * pad joins takes these for every channel nobody has given a job yet.
+     */
+    private final int[] localKinds = new int[CHANNELS];
+
+    /** By channel, then by kind ordinal. */
+    private final PadChannel[][] links = new PadChannel[CHANNELS][TransferKind.all().length];
+
+    /** The redstone level this pad puts into the block behind it: the highest channel it receives on. */
+    private int signalOut;
+    /** The pad's label. Every pad with the same label on the same network is set up the same; see {@link LinkNetworkManager#publish}. */
+    private String label = "";
+    /**
+     * Paused by the player: the pad sends, receives, takes pushes and puts out redstone on no
+     * channel, and keeps every setting for when it is switched back on. Per pad, never per
+     * label, and never on the clipboard (Symo's pick 2, {@code design/pad-window.md}).
+     */
+    private boolean paused;
+    /**
+     * Whether redstone reaches this pad: into its own block, never the block it is on. Read by
+     * {@link LogicPadBlockEntity#hearRedstone}.
+     */
+    @NotSaved("read from the world again on the block tick a load asks for")
+    private boolean powered;
+    /**
+     * On the server, the look its clients were last told ({@link LogicPadBlockEntity#syncToClients});
+     * on a client, the look the server told it. Null: nothing told yet.
+     */
+    @NotSaved("told to clients with every update of the pad, and worked out from the settings on the server")
+    private @Nullable PadLook told;
+    /**
+     * The game tick in which this pad was made for a plate that arrived with nobody's hand on it
+     * ({@link LogicPadBlockEntity#matchState}), or -1. {@link LogicPadBlock#setPlacedBy} asks it:
+     * a pad made in the tick it is called in is the one its placer just laid.
+     */
+    @NotSaved("only the tick a pad arrives in is asked about, by the setPlacedBy of that tick")
+    private long arrivedAt = -1;
+
+    private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADE_SLOTS) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return PadFace.this.isUpgradeValid(slot, stack);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onLoad() {
+            // A pad saved when this handler had fewer slots would otherwise come back too narrow.
+            if (stacks.size() < UPGRADE_SLOTS) {
+                NonNullList<ItemStack> widened = NonNullList.withSize(UPGRADE_SLOTS, ItemStack.EMPTY);
+                for (int slot = 0; slot < stacks.size(); slot++) {
+                    widened.set(slot, stacks.get(slot));
+                }
+                stacks = widened;
+            }
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            changed();
+        }
+    };
+
+    /** One Filter item per channel and filterable kind, in the slot the window shows for that link. */
+    private final ItemStackHandler filters = new ItemStackHandler(FILTER_SLOTS) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof FilterItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onLoad() {
+            // A pad saved with one Filter per channel spreads them out: each one was for items. One
+            // saved with two per channel, items and fluids, moves them over to make room for the
+            // redstone tab's.
+            if (stacks.size() < FILTER_SLOTS) {
+                int perChannel = stacks.size() >= CHANNELS * 2 ? 2 : 1;
+                NonNullList<ItemStack> widened = NonNullList.withSize(FILTER_SLOTS, ItemStack.EMPTY);
+                for (int slot = 0; slot < stacks.size() && slot < CHANNELS * perChannel; slot++) {
+                    widened.set((slot / perChannel) * FILTERS_PER_CHANNEL + slot % perChannel, stacks.get(slot));
+                }
+                stacks = widened;
+            }
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            changed();
+        }
+    };
+
+    private @Nullable BlockCapabilityCache<IItemHandler, @Nullable Direction> itemTarget;
+    private @Nullable BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluidTarget;
+    private @Nullable BlockCapabilityCache<IEnergyStorage, @Nullable Direction> energyTarget;
+
+    /**
+     * The block this pad was last seen on, and whether a block it stood on ever had anything
+     * to move behind this face. The two tell a host that was swapped for something a pad has
+     * no business on (a chest for a stone) from one that changed its name and stayed what it
+     * was (a cauldron emptied, a barrel upgraded in place); see {@link #lostItsHost()}.
+     */
+    private @Nullable Block hostBlock;
+    private boolean served;
+
+    /** What a block pushing into this pad talks to; made when first asked for. */
+    private @Nullable PadPassthrough passthrough;
+    /** A push that lands on another pad and would come straight back stops here instead. */
+    private static int pushing;
+    /** The machine the last whole pattern through this pad went to, where a turning spread goes on from; never saved. */
+    @Nullable GlobalPos lastServed;
+
+    public PadFace(LogicPadBlockEntity host, Direction direction) {
+        this.host = host;
+        this.direction = direction;
+        for (int index = 0; index < CHANNELS; index++) {
+            for (TransferKind kind : TransferKind.all()) {
+                links[index][kind.ordinal()] = new PadChannel(this, index, kind);
+            }
+        }
+    }
+
+    public LogicPadBlockEntity host() {
+        return host;
+    }
+
+    public Direction direction() {
+        return direction;
+    }
+
+    public @Nullable Level level() {
+        return host.getLevel();
+    }
+
+    public BlockPos hostPos() {
+        return host.getBlockPos();
+    }
+
+    public PadRef ref() {
+        return new PadRef(host.globalPos(), direction);
+    }
+
+    // ------------------------------------------------------------------ channels
+
+    /** What this pad does with one kind on one channel. */
+    public PadChannel link(int channel, TransferKind kind) {
+        return links[Math.floorMod(channel, CHANNELS)][kind.ordinal()];
+    }
+
+    /** Whether this pad sends or receives anything on any channel at all. */
+    public boolean participatesAnywhere() {
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                if (link.participates()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public ItemStackHandler filterHandler() {
+        return filters;
+    }
+
+    /** Where a channel's Filter for a kind sits in {@link #filterHandler()}; -1 for energy, which has none. */
+    public static int filterSlot(int channel, TransferKind kind) {
+        int column = switch (kind) {
+            case ITEM -> 0;
+            case FLUID -> 1;
+            case REDSTONE -> 2;
+            case ENERGY -> -1;
+        };
+        return column < 0 ? -1 : Math.floorMod(channel, CHANNELS) * FILTERS_PER_CHANNEL + column;
+    }
+
+    public ItemStack filter(int channel, TransferKind kind) {
+        int slot = filterSlot(channel, kind);
+        return slot < 0 ? ItemStack.EMPTY : filters.getStackInSlot(slot);
+    }
+
+    // ------------------------------------------------------------------ the block it serves
+
+    public BlockPos targetPos() {
+        return hostPos().relative(direction);
+    }
+
+    public @Nullable IItemHandler targetItems() {
+        if (!(level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (itemTarget == null) {
+            itemTarget = BlockCapabilityCache.create(
+                    Capabilities.ItemHandler.BLOCK, serverLevel, targetPos(), direction.getOpposite());
+        }
+        return seen(itemTarget.getCapability());
+    }
+
+    public @Nullable IFluidHandler targetFluids() {
+        if (!(level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (fluidTarget == null) {
+            fluidTarget = BlockCapabilityCache.create(
+                    Capabilities.FluidHandler.BLOCK, serverLevel, targetPos(), direction.getOpposite());
+        }
+        return seen(fluidTarget.getCapability());
+    }
+
+    public @Nullable IEnergyStorage targetEnergy() {
+        if (!(level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (energyTarget == null) {
+            energyTarget = BlockCapabilityCache.create(
+                    Capabilities.EnergyStorage.BLOCK, serverLevel, targetPos(), direction.getOpposite());
+        }
+        return seen(energyTarget.getCapability());
+    }
+
+    public void invalidateTargets() {
+        itemTarget = null;
+        fluidTarget = null;
+        energyTarget = null;
+    }
+
+    // ------------------------------------------------------------------ the block it stands on
+
+    /** Anything found behind the face makes this a pad that serves its block, from then on. */
+    private <T> @Nullable T seen(@Nullable T found) {
+        if (found != null && !served) {
+            served = true;
+            Level level = level();
+            if (hostBlock == null && level != null) {
+                hostBlock = level.getBlockState(targetPos()).getBlock();
+            }
+            host.setChanged();
+        }
+        return found;
+    }
+
+    private boolean offersAnything() {
+        boolean items = targetItems() != null;
+        boolean fluids = targetFluids() != null;
+        boolean energy = targetEnergy() != null;
+        return items || fluids || energy;
+    }
+
+    /** A pad that was just put on looks at what it was put on. */
+    void lookAtHost() {
+        if (level() instanceof ServerLevel serverLevel && serverLevel.isLoaded(targetPos())) {
+            hostBlock = serverLevel.getBlockState(targetPos()).getBlock();
+            offersAnything();
+        }
+    }
+
+    /** Whether this is another block than the one the pad was last seen on. */
+    boolean standsOnAnother(Block block) {
+        return hostBlock != block;
+    }
+
+    /**
+     * Looks again at the block behind the face a moment after it became a different block,
+     * and says whether the pad has to come off. It comes off a block that is nothing to stand
+     * on, and it comes off when it had something to move here and the new block offers
+     * nothing: no items, no fluid, no energy behind this face. A new block that does offer
+     * something is the same machine under another name as far as a pad can tell (a cauldron
+     * that was emptied is another block, and so is a barrel with a tier put into it), and a
+     * pad that never served anything is on its block for a reason that is not the block's
+     * inventory, a redstone signal for one. A stand-in another mod put there for a moment
+     * ({@link ModTags.Blocks#PAD_HOST_STAND_INS}) is not the new block yet: the pad waits, and
+     * is told again when the stand-in becomes air or a block.
+     */
+    boolean lostItsHost() {
+        if (!(level() instanceof ServerLevel serverLevel) || !serverLevel.isLoaded(targetPos())) {
+            return false;
+        }
+        BlockState now = serverLevel.getBlockState(targetPos());
+        if (LogicPadBlock.nothingToStandOn(now)) {
+            return true;
+        }
+        if (now.getBlock() == hostBlock || now.is(ModTags.Blocks.PAD_HOST_STAND_INS)) {
+            return false;
+        }
+        boolean hadSomethingToMove = served;
+        hostBlock = now.getBlock();
+        invalidateTargets();
+        boolean offers = offersAnything();
+        host.setChanged();
+        return hadSomethingToMove && !offers;
+    }
+
+    /** The last resort of a send that neither end will hold: on the floor at this pad, never nowhere. */
+    void spill(ItemStack stack) {
+        Level level = level();
+        if (level != null) {
+            MachineBlockEntity.spill(level, hostPos(), stack);
+        }
+    }
+
+    // ------------------------------------------------------------------ pushed into the pad
+
+    /** What a block pushing into this pad's face talks to; see {@link PadPassthrough}. */
+    public PadPassthrough passthrough() {
+        if (passthrough == null) {
+            passthrough = new PadPassthrough(this);
+        }
+        return passthrough;
+    }
+
+    private @Nullable LinkNetworkManager manager() {
+        return networkId != null && level() instanceof ServerLevel serverLevel
+                ? LinkNetworkManager.get(serverLevel.getServer())
+                : null;
+    }
+
+    /**
+     * Whether something pushed into the pad may leave through a channel: the link's PU switch is
+     * on and Push's redstone mode allows. PU is its own switch because EX is the timed pull, and a hopper
+     * behind the pad would be pulled from as well as pushing. What a push skips is the clock, the
+     * Amount, the keep-behind and the fee.
+     */
+    boolean pushesOn(PadChannel link) {
+        return link.pushEnabled() && link.canRun(PadAction.PUSH);
+    }
+
+    /**
+     * Items the block behind this pad pushed into it, sent on at once.
+     *
+     * @return what nobody took
+     */
+    public ItemStack pushItems(ItemStack stack, boolean simulate) {
+        LinkNetworkManager manager = manager();
+        if (manager == null || stack.isEmpty() || pushing > 0 || !inReach()) {
+            return stack;
+        }
+        ItemStack remaining = stack;
+        pushing++;
+        try {
+            for (int channel = 0; channel < CHANNELS && !remaining.isEmpty(); channel++) {
+                PadChannel link = link(channel, TransferKind.ITEM);
+                if (!pushesOn(link)) {
+                    continue;
+                }
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
+                if (!receivers.isEmpty()) {
+                    remaining = LinkTransfer.pushItems(link, link.distribution(), remaining,
+                            receivers, channel, simulate);
+                    // A promise is one channel's: the next may lead to the same block, and its room is there once.
+                    if (simulate && remaining.getCount() < stack.getCount()) {
+                        break;
+                    }
+                }
+            }
+        } finally {
+            pushing--;
+        }
+        return remaining;
+    }
+
+    /**
+     * A pattern pushed into this pad whole ({@link WholePush}): every part to one machine that the
+     * receivers reach, or nothing at all. {@code pusherSides} are the faces of the block behind
+     * this pad that push the same patterns, and a linked pad in reach on any of them is a door of
+     * the same push; {@code busy}, when the pusher blocks, says what a machine is still busy with.
+     *
+     * @return whether the whole pattern went
+     */
+    public boolean pushWhole(List<ItemStack> items, List<FluidStack> fluids, Set<Direction> pusherSides,
+                             @Nullable WholePush.Busy busy) {
+        LinkNetworkManager manager = manager();
+        if (manager == null || pushing > 0 || !inReach() || items.isEmpty() && fluids.isEmpty()) {
+            return false;
+        }
+        pushing++;
+        try {
+            return WholePush.push(manager, doorsBeside(pusherSides), items, fluids, busy);
+        } finally {
+            pushing--;
+        }
+    }
+
+    /** This pad, and every linked pad in reach on another of the pusher's faces that push. */
+    private List<PadFace> doorsBeside(Set<Direction> pusherSides) {
+        List<PadFace> doors = new ArrayList<>(List.of(this));
+        Level level = level();
+        BlockPos pusher = targetPos();
+        for (Direction side : Direction.values()) {
+            BlockPos at = pusher.relative(side);
+            if (level == null || side == direction.getOpposite() || !pusherSides.contains(side) || !level.isLoaded(at)) {
+                continue;
+            }
+            if (level.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock) {
+                PadFace door = padBlock.face(side.getOpposite());
+                if (door != null && door.isLinked() && door.inReach()) {
+                    doors.add(door);
+                }
+            }
+        }
+        return doors;
+    }
+
+    /** @return how much of the pushed fluid went somewhere, in millibuckets */
+    public int pushFluid(FluidStack fluid, IFluidHandler.FluidAction action) {
+        LinkNetworkManager manager = manager();
+        if (manager == null || fluid.isEmpty() || pushing > 0 || !inReach()) {
+            return 0;
+        }
+        int carried = 0;
+        pushing++;
+        try {
+            for (int channel = 0; channel < CHANNELS && carried < fluid.getAmount(); channel++) {
+                PadChannel link = link(channel, TransferKind.FLUID);
+                if (!pushesOn(link)) {
+                    continue;
+                }
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
+                if (!receivers.isEmpty()) {
+                    carried += LinkTransfer.pushFluid(link, link.distribution(),
+                            fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
+                    if (action.simulate() && carried > 0) {
+                        break;
+                    }
+                }
+            }
+        } finally {
+            pushing--;
+        }
+        return carried;
+    }
+
+    /** @return how much of the pushed FE went somewhere */
+    public int pushEnergy(int amount, boolean simulate) {
+        LinkNetworkManager manager = manager();
+        if (manager == null || amount <= 0 || pushing > 0 || !inReach()) {
+            return 0;
+        }
+        int carried = 0;
+        pushing++;
+        try {
+            for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
+                PadChannel link = link(channel, TransferKind.ENERGY);
+                if (!pushesOn(link)) {
+                    continue;
+                }
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
+                if (!receivers.isEmpty()) {
+                    carried += LinkTransfer.pushEnergy(link.distribution(), amount - carried,
+                            receivers, simulate);
+                    if (simulate && carried > 0) {
+                        break;
+                    }
+                }
+            }
+        } finally {
+            pushing--;
+        }
+        return carried;
+    }
+
+    // ------------------------------------------------------------------ redstone over the network
+
+    /** The redstone level this pad gives the block behind it, from the channels it receives on. */
+    public int signalOut() {
+        return signalOut;
+    }
+
+    /**
+     * The network's word on what this pad emits. The neighbours are told the way a lever tells
+     * them: the pad's own, and those of the block the pad is on, so a lamp behind a powered
+     * stone hears it too.
+     *
+     * @return whether it changed
+     */
+    public boolean setSignalOut(int level) {
+        int clamped = Math.clamp(level, 0, 15);
+        if (clamped == signalOut) {
+            return false;
+        }
+        signalOut = clamped;
+        host.setChanged();
+        if (level() instanceof ServerLevel serverLevel) {
+            serverLevel.updateNeighborsAt(hostPos(), ModBlocks.LOGIC_PAD.get());
+            serverLevel.updateNeighborsAt(targetPos(), ModBlocks.LOGIC_PAD.get());
+        }
+        return true;
+    }
+
+    /**
+     * What this pad reads for one channel, 0 to 15, by the link's {@link SignalSource}: the power
+     * reaching the pad's block from any side (a lever beside it, dust into it, the block behind it
+     * with a lever on it: what a lamp in the pad's place would see), or the comparator reading or
+     * the stock of the block behind it. The block's own output is left out of the reading, or a
+     * pad that sends and receives on one channel would hold itself high forever.
+     */
+    public int readSignal(int channel) {
+        Level level = level();
+        if (level == null) {
+            return 0;
+        }
+        PadChannel link = link(channel, TransferKind.REDSTONE);
+        BlockPos target = targetPos();
+        return switch (link.signalSource()) {
+            case SIGNAL -> host.whileMuted(() -> level.getBestNeighborSignal(hostPos()));
+            case COMPARATOR -> {
+                BlockState state = level.getBlockState(target);
+                yield state.hasAnalogOutputSignal() ? state.getAnalogOutputSignal(level, target) : 0;
+            }
+            case STOCK -> stockLevel(link);
+        };
+    }
+
+    /** A comparator's arithmetic over what the link's filter lets through: full at the link's number, one at the first. */
+    private int stockLevel(PadChannel link) {
+        IItemHandler handler = targetItems();
+        if (handler == null) {
+            return 0;
+        }
+        ItemStack filter = link.filter();
+        long count = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (!stack.isEmpty() && FilterItem.allowsItem(filter, stack, true) && FilterItem.allowsItem(filter, stack, false)) {
+                count += stack.getCount();
+            }
+        }
+        int full = link.keepAmount();
+        if (count <= 0) {
+            return 0;
+        }
+        if (full <= 0 || count >= full) {
+            return 15;
+        }
+        return 1 + (int) (14 * count / full);
+    }
+
+    /** Whether a redstone link here reads what the block holds, so a change in that is worth a look. */
+    public boolean sensesContents() {
+        for (PadChannel[] perKind : links) {
+            PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
+            if (link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a redstone link here sends on the power that reaches the pad, so a change beside the block it is on is worth a look. */
+    public boolean readsSignal() {
+        for (PadChannel[] perKind : links) {
+            PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
+            if (link.extractEnabled() && link.signalSource() == SignalSource.SIGNAL) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ network membership
+
+    public @Nullable UUID networkId() {
+        return networkId;
+    }
+
+    public boolean isLinked() {
+        return networkId != null;
+    }
+
+    /** What the network is called, as of the last time the manager told this pad. */
+    public String networkName() {
+        return networkName;
+    }
+
+    /** The dimension the network's centre is in. */
+    public @Nullable ResourceKey<Level> networkHome() {
+        return networkHome;
+    }
+
+    /** The mean position of every pad on the network, in its home dimension. */
+    public Vec3 networkCenter() {
+        return networkCenter;
+    }
+
+    /** The network's colour, RGB without alpha; zero until the manager has said. */
+    public int networkColour() {
+        return networkColour;
+    }
+
+    /** What a channel carries on this pad while it is on no network: one bit per kind, by ordinal. */
+    public int localKinds(int channel) {
+        return localKinds[Math.floorMod(channel, CHANNELS)];
+    }
+
+    public boolean carriesLocally(int channel, TransferKind kind) {
+        return (localKinds(channel) & ChannelSettings.bit(kind)) != 0;
+    }
+
+    public void setLocalKind(int channel, TransferKind kind, boolean on) {
+        int index = Math.floorMod(channel, CHANNELS);
+        int bit = ChannelSettings.bit(kind);
+        localKinds[index] = on ? localKinds[index] | bit : localKinds[index] & ~bit;
+        changed();
+    }
+
+    /** All sixteen at once, from the network a pad is leaving. */
+    void rememberKinds(int[] kinds) {
+        System.arraycopy(kinds, 0, localKinds, 0, CHANNELS);
+        changed();
+    }
+
+    public @Nullable UUID placer() {
+        return placer;
+    }
+
+    /** Whether the player paused this pad; see {@link PadChannel#canRun}. */
+    public boolean paused() {
+        return paused;
+    }
+
+    /** Whether redstone reaches this pad's own block; see {@link PadChannel#canRun}. */
+    public boolean isPowered() {
+        return powered;
+    }
+
+    void setPowered(boolean powered) {
+        if (this.powered != powered) {
+            this.powered = powered;
+            // Who may run changed with it.
+            padChanged();
+        }
+    }
+
+    public void setPaused(boolean paused) {
+        if (paused != this.paused) {
+            this.paused = paused;
+            changed();
+        }
+    }
+
+    /**
+     * The channel and kind a window on this pad last showed, so the next window opens there.
+     * Neither is saved nor synced: it is where the player was looking, and after a restart the
+     * window opens on the first link the pad takes part in, as it always did.
+     */
+    @NotSaved("where the player was looking; see above")
+    private int lastChannel = -1;
+    @NotSaved("where the player was looking; see above")
+    private @Nullable TransferKind lastKind;
+
+    public void rememberView(int channel, TransferKind kind) {
+        lastChannel = channel;
+        lastKind = kind;
+    }
+
+    /** The channel a window last showed, or -1 when none has since the pad was loaded. */
+    public int lastChannel() {
+        return lastChannel;
+    }
+
+    public @Nullable TransferKind lastKind() {
+        return lastKind;
+    }
+
+    /**
+     * The Reset tab: every link, the kinds the pad remembers, the label and the pause back to a
+     * fresh pad's, and every filter and upgrade taken out. The pad stays on its network, and what
+     * a channel carries there is the network's, so that is left alone.
+     *
+     * @return the filters and upgrades that came out, for the player
+     */
+    public List<ItemStack> blank() {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStackHandler handler : List.of(filters, upgrades)) {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack stack = handler.getStackInSlot(slot);
+                if (!stack.isEmpty()) {
+                    out.add(stack.copy());
+                    handler.setStackInSlot(slot, ItemStack.EMPTY);
+                }
+            }
+        }
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                link.reset();
+            }
+        }
+        Arrays.fill(localKinds, 0);
+        label = "";
+        paused = false;
+        changed();
+        return out;
+    }
+
+    public void setPlacer(@Nullable UUID placer) {
+        this.placer = placer;
+        changed();
+    }
+
+    void arrived(long gameTime) {
+        arrivedAt = gameTime;
+    }
+
+    boolean arrivedAt(long gameTime) {
+        return arrivedAt == gameTime;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    /** Writes the label on the pad and nothing more; the network side of a label is {@link LinkNetworkManager#relabel}. */
+    public void setLabel(String label) {
+        String clean = LinkNetworkManager.cleanLabel(label);
+        if (clean.equals(this.label)) {
+            return;
+        }
+        this.label = clean;
+        host.setChanged();
+        host.syncToClients();
+    }
+
+    /** What a channel carries as this pad sees it: the network's word once it is on one, its own memory before that. */
+    public int currentKinds(int channel) {
+        if (networkId != null && level() instanceof ServerLevel serverLevel) {
+            return LinkNetworkManager.get(serverLevel.getServer()).channelKinds(networkId, channel);
+        }
+        return localKinds(channel);
+    }
+
+    void setNetworkId(@Nullable UUID id) {
+        this.networkId = id;
+        // Whatever the links had sorted was for the old network.
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                link.setReceivers(null);
+            }
+        }
+        if (id == null) {
+            networkName = "";
+            networkHome = null;
+            networkCenter = Vec3.ZERO;
+            networkColour = 0;
+            networkReach = LinkReach.NONE;
+            setSignalOut(0);
+        }
+        inReachWorkedOutAt = -1;
+        host.setChanged();
+        host.syncToClients();
+    }
+
+    /** The manager's word on the network, written whenever a pad joins or leaves it or its injectors are refitted. */
+    void setNetworkInfo(String name, int colour, ResourceKey<Level> home, Vec3 center, LinkReach reach) {
+        if (name.equals(networkName) && colour == networkColour && home.equals(networkHome)
+                && center.equals(networkCenter) && reach.equals(networkReach)) {
+            return;
+        }
+        networkName = name;
+        networkColour = colour;
+        networkHome = home;
+        networkCenter = center;
+        networkReach = reach;
+        inReachWorkedOutAt = -1;
+        host.setChanged();
+        host.syncToClients();
+    }
+
+    // ------------------------------------------------------------------ upgrades
+
+    public ItemStackHandler upgradeHandler() {
+        return upgrades;
+    }
+
+    // ------------------------------------------------------------------ look
+
+    /**
+     * What the pad shows of itself in the world. The server works it out from the settings; a
+     * client has what the server told it, since what a channel carries is the network's to know.
+     */
+    public PadLook look() {
+        Level level = level();
+        return told != null && level != null && level.isClientSide ? told : PadLook.of(this);
+    }
+
+    /** The look clients were last told (or, on a client, the one it was told); null for none yet. */
+    public @Nullable PadLook toldLook() {
+        return told;
+    }
+
+    /** The pad's clients are being told about it right now. */
+    void toldNow() {
+        told = PadLook.of(this);
+    }
+
+    /**
+     * Tells clients again when the pad no longer looks as they were last told: for a change that
+     * is not the pad's own, like what its network's channels carry.
+     */
+    void tellItsLook() {
+        if (!PadLook.of(this).equals(told)) {
+            host.syncToClients();
+        }
+    }
+
+    /** The save, with what the pad looks like beside it: what a client is sent. */
+    CompoundTag saveForClients(HolderLookup.Provider registries) {
+        CompoundTag tag = save(registries);
+        tag.putLong(KEY_LOOK, PadLook.of(this).packed());
+        return tag;
+    }
+
+    /** Anything on the pad changed: save it, show it, and give a sleeping network a reason to look. */
+    void changed() {
+        host.setChanged();
+        host.syncToClients();
+        padChanged();
+    }
+
+    /** Something about this pad that decides who sends where moved: the network re-sorts, and runs. */
+    public void padChanged() {
+        if (level() instanceof ServerLevel serverLevel && networkId != null) {
+            LinkNetworkManager.get(serverLevel.getServer()).padChanged(networkId);
+        }
+    }
+
+    /** Anything that could give a sleeping network something to do says so. */
+    public void wakeNetwork() {
+        if (level() instanceof ServerLevel serverLevel && networkId != null) {
+            LinkNetworkManager.get(serverLevel.getServer()).wake(networkId);
+        }
+    }
+
+    // ------------------------------------------------------------------ reach
+
+    /** How far the network's injectors let its pads reach: the same for every pad on it. */
+    public LinkReach reach() {
+        return networkReach;
+    }
+
+    // ------------------------------------------------------------------ tier
+
+    /** The grade of this pad, from the tier upgrade in its slot. */
+    public MachineTier tier() {
+        return TierUpgradeItem.tierOf(upgrades.getStackInSlot(SLOT_TIER));
+    }
+
+    /** The most one send of this pad may carry of a kind at the wait it starts with ({@link MachineTier#linkAmount}). */
+    public int amountCeiling(@Nullable TransferKind kind) {
+        return amountCeiling(kind, delayStart(kind));
+    }
+
+    /**
+     * The most one send of this pad may carry of a kind at a wait of {@code delay} ticks: the
+     * tier's rate over that wait, so a pad set to a shorter wait sends a smaller lot and moves the
+     * same rate. Never under one unit of the kind, never over what the window can show.
+     */
+    public int amountCeiling(@Nullable TransferKind kind, int delay) {
+        return (int) Math.clamp(tier().linkAmount(kind, delay), PadChannel.unitFor(kind), PadChannel.ceilingFor(kind));
+    }
+
+    /** The wait between sends of a kind this pad starts with, in ticks. A tier buys a shorter one. */
+    public int delayStart(@Nullable TransferKind kind) {
+        return tier().linkDelayTicks(kind);
+    }
+
+    /** The shortest wait between sends of a kind a player may set on this pad ({@link MachineTier#linkDelayFloor}). */
+    public int delayFloor(@Nullable TransferKind kind) {
+        return tier().linkDelayFloor(kind);
+    }
+
+    /** Blocks from the network's centre this pad may stand, short of a whole dimension ({@link LinkReach#range}). */
+    public int range() {
+        return networkReach.range();
+    }
+
+    /**
+     * Whether this pad is close enough to its network's centre to take part.
+     *
+     * <p>Reach is measured from the centre of all the pads, not pad to pad: the centre moves as
+     * pads join and leave, and every pad is judged against the same point, by the same reach,
+     * the network's ({@link LinkReach#reaches}).
+     */
+    public boolean inReach() {
+        Level level = level();
+        if (networkId == null || networkHome == null || level == null) {
+            return false;
+        }
+        int generation = ServerConfig.generation();
+        if (inReachWorkedOutAt != generation) {
+            inReachAnswer = networkReach.reaches(level.dimension(), Vec3.atCenterOf(hostPos()), networkHome, networkCenter);
+            inReachWorkedOutAt = generation;
+        }
+        return inReachAnswer;
+    }
+
+    /** What the upgrade slots will take: a tier in the tier slot, and nothing in the two retired ones. */
+    private boolean isUpgradeValid(int slot, ItemStack stack) {
+        return slot == SLOT_TIER && stack.getItem() instanceof TierUpgradeItem;
+    }
+
+    // ------------------------------------------------------------------ persistence
+
+    public CompoundTag save(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.putByte(KEY_FACE, (byte) direction.get3DDataValue());
+        if (placer != null) {
+            tag.putUUID(KEY_PLACER, placer);
+        }
+        if (signalOut != 0) {
+            tag.putByte(KEY_SIGNAL_OUT, (byte) signalOut);
+        }
+        if (!label.isEmpty()) {
+            tag.putString(KEY_LABEL, label);
+        }
+        if (hostBlock != null) {
+            tag.putString(KEY_HOST, BuiltInRegistries.BLOCK.getKey(hostBlock).toString());
+        }
+        if (served) {
+            tag.putBoolean(KEY_SERVED, true);
+        }
+        if (paused) {
+            tag.putBoolean(KEY_PAUSED, true);
+        }
+        if (networkId != null) {
+            tag.putUUID(KEY_NETWORK, networkId);
+            tag.putString(KEY_NETWORK_NAME, networkName);
+            if (networkHome != null) {
+                tag.putString(KEY_NETWORK_HOME, networkHome.location().toString());
+            }
+            tag.putDouble(KEY_NETWORK_X, networkCenter.x);
+            tag.putDouble(KEY_NETWORK_Y, networkCenter.y);
+            tag.putDouble(KEY_NETWORK_Z, networkCenter.z);
+            tag.putInt(KEY_NETWORK_COLOUR, networkColour);
+            tag.putInt(KEY_NETWORK_REACH, networkReach.upgrades());
+            tag.putBoolean(KEY_NETWORK_UNBOUND, networkReach.unbound());
+        }
+        byte[] kinds = new byte[CHANNELS];
+        for (int channel = 0; channel < CHANNELS; channel++) {
+            kinds[channel] = (byte) localKinds[channel];
+        }
+        tag.putByteArray(KEY_KIND_MASKS, kinds);
+        ListTag list = new ListTag();
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                if (!link.isBlank()) {
+                    list.add(link.save());
+                }
+            }
+        }
+        tag.put(KEY_CHANNELS, list);
+        tag.put(KEY_UPGRADES, upgrades.serializeNBT(registries));
+        tag.put(KEY_FILTERS, filters.serializeNBT(registries));
+        return tag;
+    }
+
+    public static Direction directionOf(CompoundTag tag) {
+        return Direction.from3DDataValue(tag.getByte(KEY_FACE));
+    }
+
+    public void load(CompoundTag tag, HolderLookup.Provider registries) {
+        networkId = tag.hasUUID(KEY_NETWORK) ? tag.getUUID(KEY_NETWORK) : null;
+        placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
+        signalOut = Math.clamp(tag.getByte(KEY_SIGNAL_OUT), 0, 15);
+        label = LinkNetworkManager.cleanLabel(tag.getString(KEY_LABEL));
+        // A block that is no longer registered reads as unknown, and unknown is looked at again.
+        ResourceLocation hostId = ResourceLocation.tryParse(tag.getString(KEY_HOST));
+        hostBlock = hostId == null ? null : BuiltInRegistries.BLOCK.getOptional(hostId).orElse(null);
+        served = tag.getBoolean(KEY_SERVED);
+        paused = tag.getBoolean(KEY_PAUSED);
+        told = tag.contains(KEY_LOOK) ? PadLook.unpacked(tag.getLong(KEY_LOOK)) : null;
+        networkName = tag.getString(KEY_NETWORK_NAME);
+        ResourceLocation home = ResourceLocation.tryParse(tag.getString(KEY_NETWORK_HOME));
+        networkHome = home == null ? null : ResourceKey.create(Registries.DIMENSION, home);
+        networkCenter = new Vec3(tag.getDouble(KEY_NETWORK_X), tag.getDouble(KEY_NETWORK_Y), tag.getDouble(KEY_NETWORK_Z));
+        networkColour = tag.getInt(KEY_NETWORK_COLOUR);
+        networkReach = new LinkReach(tag.getInt(KEY_NETWORK_REACH), tag.getBoolean(KEY_NETWORK_UNBOUND));
+        inReachWorkedOutAt = -1;
+        byte[] masks = tag.getByteArray(KEY_KIND_MASKS);
+        byte[] legacy = tag.getByteArray(KEY_KINDS);
+        for (int channel = 0; channel < CHANNELS; channel++) {
+            if (channel < masks.length) {
+                localKinds[channel] = masks[channel] & ChannelSettings.ALL_KINDS;
+            } else {
+                localKinds[channel] = channel < legacy.length && legacy[channel] >= 0
+                        ? ChannelSettings.bit(TransferKind.byOrdinal(legacy[channel])) : 0;
+            }
+        }
+        for (int index = 0; index < CHANNELS; index++) {
+            for (TransferKind kind : TransferKind.all()) {
+                links[index][kind.ordinal()] = new PadChannel(this, index, kind);
+            }
+        }
+        for (Tag entry : tag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND)) {
+            CompoundTag linkTag = (CompoundTag) entry;
+            int channel = PadChannel.indexOf(linkTag);
+            TransferKind kind = PadChannel.kindOf(linkTag);
+            if (kind != null) {
+                link(channel, kind).load(linkTag);
+            } else {
+                // Written when a link was per channel: the same roles for every kind, each its own count.
+                for (TransferKind each : TransferKind.all()) {
+                    link(channel, each).load(linkTag);
+                }
+            }
+        }
+        if (tag.contains(KEY_UPGRADES)) {
+            upgrades.deserializeNBT(registries, tag.getCompound(KEY_UPGRADES));
+        }
+        if (tag.contains(KEY_FILTERS)) {
+            filters.deserializeNBT(registries, tag.getCompound(KEY_FILTERS));
+        }
+    }
+}

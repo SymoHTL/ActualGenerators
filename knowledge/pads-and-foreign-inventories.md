@@ -29,7 +29,7 @@ from the code:
 The first two are item loss in the commonest setup there is: a machine's output into storage
 that is nearly full.
 
-**The seventh was in the door** (a block pushing INTO a pad, `PortFace.pushItems/pushFluid/
+**The seventh was in the door** (a block pushing INTO a pad, `PadFace.pushItems/pushFluid/
 pushEnergy`), found the same day after the six were fixed, because the door still asked the old
 way. A pusher simulates first and then sends what it was promised: NeoForge's hopper does, and
 most pipes never look at what comes back from the real insert. The simulated push added up one
@@ -39,7 +39,7 @@ but was 30" (a store with room for ten promised thirty) and `aBlockBehindTwoPads
 "to be 1000, but was 2000" (one cell behind two pads). Now a simulated push promises what ONE
 slot of a block says it takes (`LinkTransfer.promise`), a block reached twice in one push is
 asked once (the `asked` set in all three pushers), and a pad stops at the first channel that
-promised (`PortFace`). The real push is the plain slot-walk as before: the stack is the
+promised (`PadFace`). The real push is the plain slot-walk as before: the stack is the
 pusher's, and what does not fit goes back in the same call.
 
 Three door tests were green the first time they ran (`aHopperEmptiesItselfThroughAPad`, a real
@@ -47,7 +47,7 @@ hopper, and in the pack run a Powah cell and a Mekanism cube pushing their charg
 pad), so each was seen red by shutting the door: with `door.setPush(false)` in the rig the
 hopper test failed with "to be 5, but was 0" and the two cells with "arrives at the other end".
 
-What changed is in `logic-ports.md` ("A mover trusts the block at either end for one call").
+What changed is in `logic-pads.md` ("A mover trusts the block at either end for one call").
 The rule and its gate are in CLAUDE.md. Two things were measured and NOT built: a source slot
 hint (a 5,000-slot walk is 30 to 50 µs a send) and a back-off for a block that breaks its
 promise every send (it empties the source on to the floor at the pad, visibly, and stops).

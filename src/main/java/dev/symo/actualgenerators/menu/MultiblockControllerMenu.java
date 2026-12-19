@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.menu;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -65,6 +64,8 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     public static final MachineLayout.Box REBUILD_PLAN = new MachineLayout.Box("rebuild plan", 8, 50, 160, 10);
     public static final MachineLayout.Box REBUILD_BUTTON = new MachineLayout.Box("rebuild", 8, 61, 78, 13);
     public static final MachineLayout.Box CANCEL_BUTTON = new MachineLayout.Box("cancel", 90, 61, 78, 13);
+    /** Where a stepper's two arrows begin, from its left edge: its number ends before them. */
+    public static final int STEPPER_ARROWS = 25;
     /**
      * Where a particular controller's own buttons start.
      *
@@ -101,15 +102,14 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     public List<Component> unformedLines() {
         Extent[] sliders = sliders();
         Component sizes = sliders.length == 1
-                ? Component.translatable("gui.actualgenerators.multiblock.size_hint.one",
+                ? Component.translatable("gui.actualgenerators.multiblock.size_hint.single",
                         range(sliderMin(sliders[0]), sliderMax(sliders[0])))
                 : Component.translatable("gui.actualgenerators.multiblock.size_hint",
                         range(minSize(Extent.WIDTH), maxSize(Extent.WIDTH))
                                 + "\u00b7" + range(minSize(Extent.HEIGHT), maxSize(Extent.HEIGHT))
                                 + "\u00b7" + range(minSize(Extent.DEPTH), maxSize(Extent.DEPTH)));
+        // "Not formed" is the status line's (Halt.NOT_FORMED); these two say how to form it.
         return List.of(
-                Component.translatable("gui.actualgenerators.multiblock.unformed")
-                        .withStyle(ChatFormatting.DARK_RED),
                 sizes,
                 Component.translatable("gui.actualgenerators.multiblock.shell_hint"));
     }
@@ -179,10 +179,94 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return machine.sizeName(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT), previewSize(Extent.DEPTH));
     }
 
+    /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
+    public boolean canRebuild() {
+        return rebuildWanted() && planBlocked() == 0 && planDown() + planUp() > 0;
+    }
+
+    /**
+     * The words of the resize popover, each in its box: the question, then what a rebuild would
+     * do or what stops it, then the buttons a press does something on. The screen draws these
+     * and no text of its own.
+     */
+    public List<PadWindowText.Line> popoverLines() {
+        return popoverLines(standingLabel(), targetLabel(), planBlocked(), rebuildWanted(), planDown(), planUp());
+    }
+
+    /** {@link #popoverLines()} for any plan, so a test can ask for the ones no rig stands in. */
+    public static List<PadWindowText.Line> popoverLines(Component standing, Component target, int blocked, boolean wanted,
+                                                        int down, int up) {
+        List<PadWindowText.Line> lines = new java.util.ArrayList<>();
+        lines.add(PadWindowText.line(PadWindowText.part(REBUILD_LINE, "text", 0, 1, REBUILD_LINE.width(), 8),
+                PadWindowText.Tone.LIGHT,
+                Component.translatable("gui.actualgenerators.multiblock.rebuild.ask", standing, target)));
+        MachineLayout.Box plan = PadWindowText.part(REBUILD_PLAN, "text", 0, 1, REBUILD_PLAN.width(), 8);
+        if (blocked > 0) {
+            lines.add(PadWindowText.line(plan, PadWindowText.Tone.ALERT,
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", blocked)));
+        } else if (wanted) {
+            lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.plan", down, up)));
+        } else {
+            lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.same")));
+        }
+        if (wanted && blocked == 0 && down + up > 0) {
+            lines.add(PadWindowText.onButton(REBUILD_BUTTON, PadWindowText.Tone.LIGHT,
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild")));
+        }
+        lines.add(PadWindowText.onButton(CANCEL_BUTTON, PadWindowText.Tone.LIGHT,
+                Component.translatable("gui.actualgenerators.multiblock.rebuild.cancel")));
+        return lines;
+    }
+
+    /**
+     * Where a stepper is drawn, hovered and clicked. Three sliders sit where their extent says.
+     * One sits in the MIDDLE of the row instead, or two thirds of it would be an empty gap: the
+     * Tesla Array's whole shape is one number, and that number is not a width.
+     */
+    public MachineLayout.Box stepperBox(Extent extent) {
+        return MachineLayout.stepper(sliders().length == 1 ? Extent.HEIGHT : extent);
+    }
+
+    /** What a stepper is called: its extent's initial, or S for the one number that is the shape. */
+    public String stepperLetter(Extent extent) {
+        return sliders().length == 1 ? "S" : extent.name().substring(0, 1);
+    }
+
+    /** A stepper's letter and its number, between the box's edge and its arrows. */
+    public List<PadWindowText.Line> stepperLines(Extent extent) {
+        MachineLayout.Box box = stepperBox(extent);
+        return List.of(
+                PadWindowText.line(PadWindowText.part(box, "letter", 4, 5, 7, 8), PadWindowText.Tone.INK,
+                        Component.literal(stepperLetter(extent))),
+                PadWindowText.line(PadWindowText.part(box, "number", 12, 5, STEPPER_ARROWS - 12, 8), PadWindowText.Tone.LIGHT,
+                        Component.literal(String.valueOf(previewSize(extent)))));
+    }
+
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        // The tab hangs off the edge in both states: Build while nothing stands, Resize while something does.
-        return List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
+        // The tab hangs off the edge in both states: Build while nothing stands, Resize while
+        // something does. The eye and the steppers are there only while nothing stands: once a
+        // structure does, the row's place is the machine's own (the ramp, a bar, its lines) and
+        // a size is changed through the Resize tab's popover.
+        return formed() ? List.of(MachineLayout.BUILD_TAB) : List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
+    }
+
+    /**
+     * Whether the window has the eye and the steppers in its bottom row: exactly when this menu
+     * lists the row, so the screen draws no box the layout check was not shown. The Electric
+     * Blast Furnace and the plants drew the row while formed, under their ramp bar, and no test
+     * saw it because the menu had not listed it (Symo, 2026-12-17: "Electric blast furnance
+     * overclock overlaps with the size button").
+     */
+    public final boolean showsPreviewRow() {
+        return extraChrome().contains(MachineLayout.MULTIBLOCK_ROW);
+    }
+
+    /** Whether a step that way changes the size: an arrow at its end is not drawn. */
+    public boolean canStep(Extent extent, boolean up) {
+        return up ? previewSize(extent) < sliderMax(extent) : previewSize(extent) > sliderMin(extent);
     }
 
     /** A controller that takes upgrades shows them in the preview's row, so only once its structure stands. */

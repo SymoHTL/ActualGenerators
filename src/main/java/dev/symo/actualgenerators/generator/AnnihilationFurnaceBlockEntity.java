@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -10,8 +11,11 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModTags;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -125,6 +129,12 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     public int minSize(Extent extent) {
         return extent == Extent.HEIGHT ? ServerConfig.valueOr(ServerConfig.ANNIHILATION_MIN_HEIGHT, 7) : 3;
+    }
+
+    /** Its walls are the fourth tier's own casing, not the Machine Casing of the boxes below it. */
+    @Override
+    public Block shellCasing() {
+        return ModBlocks.EXTREME_TEMPERATURE_CASING.get();
     }
 
     /** Air anywhere; on the floor, any heating fluid too, poured or spread. */
@@ -260,11 +270,6 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return pending > 0 ? rate : 0;
-    }
-
-    @Override
     public double progressFraction() {
         return duration > 0 ? progress / (double) duration : 0;
     }
@@ -272,10 +277,13 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         if (pending <= 0) {
-            if (energy.isFull() || !commit()) {
+            if (energy.isFull()) {
+                return stop(whyFull());
+            }
+            if (!commit()) {
                 return false;
             }
         }
@@ -294,7 +302,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     private boolean commit() {
         int efficiency = efficiencyPermille();
         if (efficiency <= 0) {
-            return false;
+            return stop(Halt.NO_HEAT);
         }
         int room = maxBatch();
         long total = 0;
@@ -314,7 +322,8 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
             room -= taken.getCount();
         }
         if (total <= 0) {
-            return false;
+            // Nothing in the hatches is worth anything to the fire: no hatch, nothing, or nothing it burns.
+            return stop(whyNothingMatches(MultiblockRecipeInput.of(inputs, 0, inputs.getSlots(), List.of()), () -> false));
         }
         pending = Math.max(1, total * efficiency / 1000);
         progress = 0;
@@ -332,10 +341,10 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     private boolean payOut() {
         int remaining = Math.max(1, duration - progress);
         long due = pending / remaining;
-        long accepted = energy.generate(due);
+        long accepted = make(due);
         pending -= accepted;
         if (accepted < due) {
-            return false;
+            return stop(whyFull());
         }
         progress++;
         if (progress >= duration && pending <= 0) {

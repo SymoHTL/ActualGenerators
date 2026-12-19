@@ -133,4 +133,10 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
             };
         }
     }
+
+    /** Paid in FE while it drains a crystal, paying it while it fills one. */
+    @Override
+    public boolean isGenerator() {
+        return isDischarging();
+    }
 }

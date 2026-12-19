@@ -1,5 +1,10 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import java.util.function.BooleanSupplier;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.event.EventHooks;
 
@@ -80,6 +85,7 @@ import java.util.function.LongSupplier;
 public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity {
     private static final String KEY_STRUCTURE = "Structure";
     private static final String KEY_PREVIEW = "Preview";
+    private static final String KEY_HALF_DOWN = "HalfDown";
 
     /** The three sizes of a box, as the player sees them from the front. */
     public enum Extent {
@@ -100,8 +106,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * A build in progress: whose it is, what is left to lay, and the box it is laying.
      *
-     * <p>The player themself rather than their id: a player who logs out is removed, which is the
-     * same check, and a gametest's player is never in the server's list to be looked up in.
+     * <p>The player themself rather than their id: a player who logs out or dies is no longer
+     * alive, which is the check, and a gametest's player is never in the server's list to be
+     * looked up in.
      */
     private record Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
                          BlockPos min, BlockPos max) {
@@ -152,6 +159,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private boolean revalidate;
     /** Never saved: a build that is interrupted is pressed again, and the walk is cheap enough once. */
     private @Nullable Build building;
+    /**
+     * The box a resize began taking down and has not yet built over: its corners only. While it
+     * is here the next press of the tab takes the rest of its walls down before it lays, whoever
+     * presses and however the resize stopped (the player left, died, walked off, the claim said
+     * no, the server stopped). Without it the old walls left standing were counted "in the way"
+     * for good. Gone once a structure stands, or once none of its walls is left.
+     */
+    private @Nullable Structure halfDown;
     @NotSaved("the last build's count for its answer; a build is not saved either")
     private int blockedByBuild;
     /** Spots something else's protection refused, and the chunks it refused them in. */
@@ -178,6 +193,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final List<HatchBlockEntity> itemOutputHatches = new ArrayList<>();
     private final List<HatchBlockEntity> fluidInputHatches = new ArrayList<>();
     private final List<HatchBlockEntity> fluidOutputHatches = new ArrayList<>();
+    /** How many energy hatches stand in the wall: a machine with none says so instead of "no energy". */
+    @NotSaved("counted again by the validation every load starts")
+    private int energyHatches;
     private final HatchItemView inputItems = new HatchItemView(itemInputHatches);
     private final HatchItemView outputItems = new HatchItemView(itemOutputHatches);
     private final HatchFluidView inputTanks = new HatchFluidView(fluidInputHatches);
@@ -647,7 +665,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      *
      * <p>The list is worked out once, here, rather than by walking the box every tick: at the
      * biggest size that walk is fifty thousand positions and this runs twenty times a second.
-     * It is not saved either; a build that is interrupted is simply pressed again.
+     * It is not saved either; a build that is interrupted is simply pressed again, and a press
+     * after a resize that stopped part-way goes on with it: the rest of the old walls come down
+     * first ({@link #halfDown}), for whoever presses.
      */
     public void startBuild(ServerPlayer player) {
         if (!(level instanceof ServerLevel server)) {
@@ -670,21 +690,28 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (!mayWalk(server, Walk.BUILD, player)) {
             return;
         }
-        BlockPos[] corners = bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT),
-                previewSize(Extent.DEPTH));
-        Plan plan = plan(server, player, corners[0], corners[1], Set.of());
-        building = plan.wanted().isEmpty() ? null
-                : new Build(player, null, new ArrayList<>(), plan.wanted(), corners[0], corners[1]);
+        BlockPos[] corners = previewBounds();
+        // What a resize that stopped part-way left standing of the old box comes down first.
+        Rebuild rest = rebuildPlan(server, player);
+        Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
+        List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
+        building = plan.wanted().isEmpty() && down.isEmpty() ? null
+                : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), corners[0], corners[1]);
         blockedByBuild = plan.inTheWay();
         refusedByBuild = 0;
         refusedChunks.clear();
         // A press always answers, or a player who pressed it is left guessing.
-        if (building != null) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.started",
-                    plan.wanted().size()), true);
+        if (building != null && !down.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.actualgenerators.build.rebuild",
+                    down.size(), plan.wanted().size()), true);
+        } else if (building != null) {
+            player.displayClientMessage(Component.translatable(
+                    Counted.key("message.actualgenerators.build.started", plan.wanted().size()),
+                    Numbers.grouped(plan.wanted().size())), true);
         } else if (plan.inTheWay() > 0) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.inTheWay",
-                    plan.inTheWay()), true);
+            player.displayClientMessage(Component.translatable(
+                    Counted.key("message.actualgenerators.build.inTheWay", plan.inTheWay()),
+                    Numbers.grouped(plan.inTheWay())), true);
         } else {
             player.displayClientMessage(Component.translatable("message.actualgenerators.build.nothing"), true);
         }
@@ -750,6 +777,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
+        if (structure == null) {
+            // Nothing stands: a build, which goes on with a resize that stopped part-way.
+            startBuild(player);
+            return;
+        }
         if (!mayWalk(server, Walk.REBUILD, player)) {
             return;
         }
@@ -765,8 +797,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (plan.up().inTheWay() > 0) {
             // Nothing comes down while something foreign stands where the new box goes: a
             // structure taken apart round a block it cannot form round is a structure lost.
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.inTheWay",
-                    plan.up().inTheWay()), true);
+            player.displayClientMessage(Component.translatable(
+                    Counted.key("message.actualgenerators.build.inTheWay", plan.up().inTheWay()),
+                    Numbers.grouped(plan.up().inTheWay())), true);
             setChanged();
             return;
         }
@@ -842,14 +875,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         planBlocked = plan == null ? 0 : plan.up().inTheWay();
     }
 
-    /** A rebuild to the sliders' size, or null while nothing stands. */
+    /**
+     * A rebuild to the sliders' size, or null while nothing stands and no resize was left
+     * part-way: what stands, or what is left of the box a resize began taking down.
+     */
     private @Nullable Rebuild rebuildPlan(ServerLevel server, ServerPlayer player) {
-        Structure old = structure;
+        Structure old = structure != null ? structure : halfDown;
         if (old == null) {
             return null;
         }
-        BlockPos[] corners = bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT),
-                previewSize(Extent.DEPTH));
+        BlockPos[] corners = previewBounds();
         BlockPos min = corners[0];
         BlockPos max = corners[1];
         List<BlockPos> down = new ArrayList<>();
@@ -858,6 +893,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (partOf(old, pos, there) && !keepsInRebuild(min, max, pos, there)) {
                 down.add(pos.immutable());
             }
+        }
+        if (structure == null && down.isEmpty()) {
+            // Nothing of the old box is left that the new one does not keep: an ordinary build.
+            halfDown = null;
+            return null;
         }
         // Worked from its end too: the top course comes down first.
         down.sort(java.util.Comparator.comparingInt(BlockPos::getY));
@@ -938,8 +978,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return Component.literal(width + "×" + height + "×" + depth);
     }
 
-    /** What the shape wants at a position, or null where it wants nothing in particular. */
-    private @Nullable Block wantedAt(BlockPos min, BlockPos max, BlockPos pos) {
+    /**
+     * The box Build lays and Resize plans: the size the preview shows, standing on this
+     * controller. The bill of a size ({@code BillTests}) is read off the same box.
+     */
+    public final BlockPos[] previewBounds() {
+        return bounds(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT), previewSize(Extent.DEPTH));
+    }
+
+    /**
+     * What the shape wants at a position, or null where it wants nothing in particular: the
+     * block Build lays there, and what a bill of the box counts.
+     */
+    public @Nullable Block wantedAt(BlockPos min, BlockPos max, BlockPos pos) {
         return switch (requirementAt(min, max, pos)) {
             case SHELL -> shellCasing();
             case SPECIAL -> specialCasing(min, max, pos);
@@ -958,9 +1009,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private void buildTick(ServerLevel level) {
         Build build = building;
         ServerPlayer player = build.player();
-        if (player.isRemoved() || player.level() != level
-                || !player.blockPosition().closerThan(worldPosition, reach() + BUILD_REACH)) {
+        // A dead player is not removed for a second yet, and a resize would go on handing the old
+        // walls to an inventory that has just been dropped.
+        String lost = !player.isAlive() ? "message.actualgenerators.build.stopped"
+                : player.level() != level || !player.blockPosition().closerThan(worldPosition, reach() + BUILD_REACH)
+                ? "message.actualgenerators.build.tooFar" : null;
+        if (lost != null) {
             building = null;
+            if (!player.hasDisconnected()) {
+                // A stop says why, or the player comes back to half a box and no word.
+                player.displayClientMessage(Component.translatable(lost), true);
+            }
             setChanged();
             return;
         }
@@ -981,6 +1040,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 }
                 continue;
             }
+            // From the first block down the old box is remembered until a structure stands again.
+            halfDown = build.old();
             broken = there;
             budget--;
         }
@@ -1276,6 +1337,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         Structure found = find(level);
+        if (found != null) {
+            halfDown = null;
+        }
         if (Objects.equals(found, structure)) {
             if (found != null) {
                 attach(level, found);
@@ -1524,7 +1588,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         List<HatchBlockEntity> group = switch (hatch.kind()) {
             case ITEM -> in ? itemInputHatches : itemOutputHatches;
             case FLUID -> in ? fluidInputHatches : fluidOutputHatches;
-            case ENERGY, REDSTONE -> null;
+            case ENERGY -> {
+                energyHatches++;
+                yield null;
+            }
+            case REDSTONE -> null;
         };
         if (group != null) {
             group.add(hatch);
@@ -1536,6 +1604,64 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         itemOutputHatches.clear();
         fluidInputHatches.clear();
         fluidOutputHatches.clear();
+        energyHatches = 0;
+    }
+
+    /** Whether an item or fluid hatch going this way stands in the wall now. */
+    protected final boolean hasHatch(HatchKind kind, HatchDirection direction) {
+        boolean in = direction == HatchDirection.INPUT;
+        return switch (kind) {
+            case ITEM -> !(in ? itemInputHatches : itemOutputHatches).isEmpty();
+            case FLUID -> !(in ? fluidInputHatches : fluidOutputHatches).isEmpty();
+            case ENERGY -> energyHatches > 0;
+            case REDSTONE -> structure != null && !structure.redstoneHatches().isEmpty();
+        };
+    }
+
+    /** What a generator whose buffer is full waits for: an energy hatch, when it has none to give through. */
+    protected final Halt whyFull() {
+        return energyHatches > 0 ? Halt.BUFFER_FULL : Halt.NO_ENERGY_HATCH;
+    }
+
+    /** What a machine that could not pay waits for: an energy hatch, when it has none to be paid through. */
+    protected final Halt whyUnpaid() {
+        return energyHatches > 0 ? Halt.NO_POWER : Halt.NO_ENERGY_HATCH;
+    }
+
+    /**
+     * Why no recipe covers what the input hatches hold: no hatch to hold it, nothing in them,
+     * too little of a recipe's ingredients ({@code someOfEach}: something of every one of some
+     * recipe is there), or nothing a recipe takes. Asked only by a tick on its way to sleep.
+     */
+    protected final Halt whyNothingMatches(MultiblockRecipeInput input, BooleanSupplier someOfEach) {
+        if (itemInputHatches.isEmpty() && fluidInputHatches.isEmpty()) {
+            if (acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT)) {
+                return Halt.NO_ITEM_INPUT_HATCH;
+            }
+            if (acceptsHatch(HatchKind.FLUID, HatchDirection.INPUT)) {
+                return Halt.NO_FLUID_INPUT_HATCH;
+            }
+        }
+        // Every result of a machine with no fluid door is an item: without that door nothing runs.
+        if (acceptsHatch(HatchKind.ITEM, HatchDirection.OUTPUT) && !acceptsHatch(HatchKind.FLUID, HatchDirection.OUTPUT)
+                && itemOutputHatches.isEmpty()) {
+            return Halt.NO_ITEM_OUTPUT_HATCH;
+        }
+        if (input.holdsNothing()) {
+            return Halt.NO_INPUT;
+        }
+        return someOfEach.getAsBoolean() ? Halt.TOO_LITTLE : Halt.NO_RECIPE;
+    }
+
+    /** Why a recipe the hatches cover started no lot: a door one of its results has not got, or no room behind it. */
+    protected final Halt whyNoRoom(boolean itemResults, boolean fluidResults) {
+        if (itemResults && itemOutputHatches.isEmpty()) {
+            return Halt.NO_ITEM_OUTPUT_HATCH;
+        }
+        if (fluidResults && fluidOutputHatches.isEmpty()) {
+            return Halt.NO_FLUID_OUTPUT_HATCH;
+        }
+        return Halt.NO_ROOM;
     }
 
     /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */
@@ -1607,6 +1733,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         // A copy: the tag keeps the array it is handed, and the chunk is written on another thread later.
         tag.putIntArray(KEY_PREVIEW, preview.clone());
+        if (halfDown != null) {
+            tag.putLongArray(KEY_HALF_DOWN, new long[] {halfDown.min().asLong(), halfDown.max().asLong()});
+        }
     }
 
     @Override
@@ -1617,6 +1746,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (savedPreview.length == preview.length) {
             System.arraycopy(savedPreview, 0, preview, 0, preview.length);
         }
+        long[] half = tag.getLongArray(KEY_HALF_DOWN);
+        halfDown = half.length == 2
+                ? new Structure(BlockPos.of(half[0]), BlockPos.of(half[1]), List.of(), List.of()) : null;
         super.loadAdditional(tag, registries);
     }
 

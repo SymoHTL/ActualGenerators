@@ -25,6 +25,8 @@ config server annihilation_furnace.minHeight int
 config server annihilation_furnace.ticksPerOperation int
 config server chemical_reactor.capacityPerInteriorBlock long
 config server chemical_reactor.energyPerOperationTick int
+config server chemical_reactor.energyTier int
+config server corium.damagePerHit int
 config server corrosion_cell.capacity long
 config server corrosion_cell.energyPerTick int
 config server corrosion_cell.ticksPerStage int
@@ -34,21 +36,23 @@ config server crude_blast_furnace.heat int
 config server crude_blast_furnace.maxHeight int
 config server crude_blast_furnace.minHeight int
 config server crystal_charger.capacity long
+config server crystal_charger.crystalsAtOnce int
 config server crystal_charger.transferRate int
 config server electric_blast_furnace.capacityPerInteriorBlock long
 config server electric_blast_furnace.constantanCoilHeat int
 config server electric_blast_furnace.copperCoilHeat int
 config server electric_blast_furnace.energyPerItemTickPerHeat int
+config server electric_blast_furnace.energyTier int
 config server enchantment_combustor.capacity long
 config server enchantment_combustor.energyPerEnchantmentLevel int
 config server enchantment_combustor.ticksPerItem int
 config server enchantment_combustor.transferRate int
+config server energy_tiers.energyPerTick list
 config server flux_coupler.intervalTicks int
-config server flux_crystal.capacity long
-config server flux_crystal.transferRate int
 config server geothermal_tap.capacity long
 config server geothermal_tap.energyPerBrineMillibucket int
 config server geothermal_tap.energyPerTick int
+config server geothermal_tap.energyPerTickAt15x15 int
 config server geothermal_tap.fullDepth int
 config server geothermal_tap.maxSize int
 config server geothermal_tap.pocketChancePercent int
@@ -66,19 +70,23 @@ config server impact_dynamo.energyPerBlockFallen int
 config server impact_dynamo.maxFallDistance int
 config server impact_dynamo.transferRate int
 config server impact_dynamo.warmTicksPerImpact int
-config server logic_ports.baseRange int
-config server logic_ports.delayTicks list
-config server logic_ports.energyPerBucket int
-config server logic_ports.energyPerItem int
-config server logic_ports.energyPerTick list
-config server logic_ports.energyTollPermille int
-config server logic_ports.idleIntervalTicks int
-config server logic_ports.injectorCapacity long
-config server logic_ports.injectorTransferRate int
-config server logic_ports.itemDelayTicks list
-config server logic_ports.itemsPerSecond list
-config server logic_ports.maxRangeUpgrades int
-config server logic_ports.millibucketsPerTick list
+config server lead_flux_crystal.capacity long
+config server lead_flux_crystal.transferRate int
+config server lithium_flux_crystal.capacity long
+config server lithium_flux_crystal.transferRate int
+config server logic_pads.baseRange int
+config server logic_pads.delayTicks list
+config server logic_pads.energyPerBucket int
+config server logic_pads.energyPerItem int
+config server logic_pads.energyPerTick list
+config server logic_pads.energyTollPermille int
+config server logic_pads.idleIntervalTicks int
+config server logic_pads.injectorCapacity long
+config server logic_pads.injectorTransferRate int
+config server logic_pads.itemDelayTicks list
+config server logic_pads.itemsPerSecond list
+config server logic_pads.maxRangeUpgrades int
+config server logic_pads.millibucketsPerTick list
 config server machines.autoIoIntervalTicks int
 config server machines.batchPerStackUpgrade int
 config server machines.capacityPerEnergyUpgrade double
@@ -103,6 +111,8 @@ config server multiblocks.hatchEnergyCapacity list
 config server multiblocks.hatchFluidCapacity list
 config server multiblocks.hatchItemSlots list
 config server multiblocks.hatchItemsPerSlot list
+config server nickel_flux_crystal.capacity long
+config server nickel_flux_crystal.transferRate int
 config server photovore.capacity long
 config server photovore.energyPerLightLevel int
 config server photovore.grazeTicks int
@@ -113,9 +123,11 @@ config server photovore.scanIntervalTicks int
 config server photovore.transferRate int
 config server refinery.capacityPerInteriorBlock long
 config server refinery.energyPerOperationTick int
+config server refinery.energyTier int
 config server resonance_crusher.calibrationMultiplier int
 config server resonance_crusher.capacity long
 config server resonance_crusher.energyPerTick int
+config server resonance_crusher.energyTier int
 config server resonance_crusher.ticksPerOperation int
 config server resonance_crusher.transferRate int
 config server resonance_crusher.tunedBonusPermille int
@@ -168,6 +180,7 @@ minecraft:block actualgenerators:energy_input_hatch
 minecraft:block actualgenerators:energy_output_hatch
 minecraft:block actualgenerators:ethanol
 minecraft:block actualgenerators:ethylene
+minecraft:block actualgenerators:extreme_temperature_casing
 minecraft:block actualgenerators:fluid_input_hatch
 minecraft:block actualgenerators:fluid_output_hatch
 minecraft:block actualgenerators:geothermal_casing
@@ -190,7 +203,7 @@ minecraft:block actualgenerators:item_input_hatch
 minecraft:block actualgenerators:item_output_hatch
 minecraft:block actualgenerators:lead_block
 minecraft:block actualgenerators:lead_ore
-minecraft:block actualgenerators:logic_port
+minecraft:block actualgenerators:logic_pad
 minecraft:block actualgenerators:machine_casing
 minecraft:block actualgenerators:netherite_energy_input_hatch
 minecraft:block actualgenerators:netherite_energy_output_hatch
@@ -242,7 +255,7 @@ minecraft:block_entity_type actualgenerators:geothermal_tap
 minecraft:block_entity_type actualgenerators:hatch
 minecraft:block_entity_type actualgenerators:hydrostatic_generator
 minecraft:block_entity_type actualgenerators:impact_dynamo
-minecraft:block_entity_type actualgenerators:logic_port
+minecraft:block_entity_type actualgenerators:logic_pad
 minecraft:block_entity_type actualgenerators:photovore
 minecraft:block_entity_type actualgenerators:refinery
 minecraft:block_entity_type actualgenerators:resonance_crusher
@@ -310,11 +323,11 @@ minecraft:item actualgenerators:energy_output_hatch
 minecraft:item actualgenerators:energy_upgrade
 minecraft:item actualgenerators:ethanol_bucket
 minecraft:item actualgenerators:ethylene_bucket
+minecraft:item actualgenerators:extreme_temperature_casing
 minecraft:item actualgenerators:filter
 minecraft:item actualgenerators:fluid_input_hatch
 minecraft:item actualgenerators:fluid_output_hatch
 minecraft:item actualgenerators:flux_coupler
-minecraft:item actualgenerators:flux_crystal
 minecraft:item actualgenerators:geothermal_casing
 minecraft:item actualgenerators:geothermal_tap
 minecraft:item actualgenerators:gold_dust
@@ -340,14 +353,15 @@ minecraft:item actualgenerators:item_input_hatch
 minecraft:item actualgenerators:item_output_hatch
 minecraft:item actualgenerators:lead_block
 minecraft:item actualgenerators:lead_dust
+minecraft:item actualgenerators:lead_flux_crystal
 minecraft:item actualgenerators:lead_ingot
 minecraft:item actualgenerators:lead_ore
 minecraft:item actualgenerators:link_range_upgrade
 minecraft:item actualgenerators:linking_tool
 minecraft:item actualgenerators:lithium_carbonate
-minecraft:item actualgenerators:logic_port
+minecraft:item actualgenerators:lithium_flux_crystal
+minecraft:item actualgenerators:logic_pad
 minecraft:item actualgenerators:machine_casing
-minecraft:item actualgenerators:machine_frame
 minecraft:item actualgenerators:magnet
 minecraft:item actualgenerators:netherite_energy_input_hatch
 minecraft:item actualgenerators:netherite_energy_output_hatch
@@ -358,6 +372,7 @@ minecraft:item actualgenerators:netherite_item_output_hatch
 minecraft:item actualgenerators:netherite_tier_upgrade
 minecraft:item actualgenerators:nickel_block
 minecraft:item actualgenerators:nickel_dust
+minecraft:item actualgenerators:nickel_flux_crystal
 minecraft:item actualgenerators:nickel_ingot
 minecraft:item actualgenerators:nickel_ore
 minecraft:item actualgenerators:overclock_upgrade
@@ -424,7 +439,7 @@ minecraft:menu actualgenerators:geothermal_tap
 minecraft:menu actualgenerators:hatch
 minecraft:menu actualgenerators:hydrostatic_generator
 minecraft:menu actualgenerators:impact_dynamo
-minecraft:menu actualgenerators:logic_port
+minecraft:menu actualgenerators:logic_pad
 minecraft:menu actualgenerators:network_overview
 minecraft:menu actualgenerators:network_picker
 minecraft:menu actualgenerators:photovore
@@ -594,6 +609,8 @@ state actualgenerators:ethylene level=6
 state actualgenerators:ethylene level=7
 state actualgenerators:ethylene level=8
 state actualgenerators:ethylene level=9
+state actualgenerators:extreme_temperature_casing formed=false
+state actualgenerators:extreme_temperature_casing formed=true
 state actualgenerators:fluid_input_hatch facing=east
 state actualgenerators:fluid_input_hatch facing=north
 state actualgenerators:fluid_input_hatch facing=south
@@ -714,20 +731,20 @@ state actualgenerators:item_output_hatch facing=south
 state actualgenerators:item_output_hatch facing=west
 state actualgenerators:item_output_hatch formed=false
 state actualgenerators:item_output_hatch formed=true
-state actualgenerators:logic_port down=false
-state actualgenerators:logic_port down=true
-state actualgenerators:logic_port east=false
-state actualgenerators:logic_port east=true
-state actualgenerators:logic_port north=false
-state actualgenerators:logic_port north=true
-state actualgenerators:logic_port south=false
-state actualgenerators:logic_port south=true
-state actualgenerators:logic_port up=false
-state actualgenerators:logic_port up=true
-state actualgenerators:logic_port waterlogged=false
-state actualgenerators:logic_port waterlogged=true
-state actualgenerators:logic_port west=false
-state actualgenerators:logic_port west=true
+state actualgenerators:logic_pad down=false
+state actualgenerators:logic_pad down=true
+state actualgenerators:logic_pad east=false
+state actualgenerators:logic_pad east=true
+state actualgenerators:logic_pad north=false
+state actualgenerators:logic_pad north=true
+state actualgenerators:logic_pad south=false
+state actualgenerators:logic_pad south=true
+state actualgenerators:logic_pad up=false
+state actualgenerators:logic_pad up=true
+state actualgenerators:logic_pad waterlogged=false
+state actualgenerators:logic_pad waterlogged=true
+state actualgenerators:logic_pad west=false
+state actualgenerators:logic_pad west=true
 state actualgenerators:machine_casing formed=false
 state actualgenerators:machine_casing formed=true
 state actualgenerators:netherite_energy_input_hatch facing=east

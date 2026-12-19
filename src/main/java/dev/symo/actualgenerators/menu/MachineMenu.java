@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import java.util.ArrayList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -61,7 +63,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int DATA_SIDES_COUNT = 18;
     /** The auto push/pull flags, as the bitmask {@link SideConfig#autoMask()} keeps them in. */
     public static final int DATA_AUTO = DATA_SIDES_START + DATA_SIDES_COUNT;
-    public static final int BASE_DATA_SIZE = DATA_AUTO + 1;
+    /** Why the machine is not working, a {@link Halt} by ordinal. */
+    public static final int DATA_HALT = DATA_AUTO + 1;
+    public static final int BASE_DATA_SIZE = DATA_HALT + 1;
+    /** The status line is bad news, in the red the furnace's cold line has. */
+    private static final int HALT_COLOUR = 0xA02020;
 
     /** The scale fractions are sent on, since a fraction cannot ride a 16-bit integer. */
     public static final int PERMILLE = 1000;
@@ -72,16 +78,26 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int BUTTON_TOGGLE_MODE = 1;
     /** Moves fluid between the tank and whatever container the cursor carries. */
     public static final int BUTTON_TANK = 2;
-    /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}. */
+    /** The redstone mode one back: a right click on the button {@link #BUTTON_CYCLE_REDSTONE} is a left click on. */
+    public static final int BUTTON_CYCLE_REDSTONE_BACK = 3;
+    /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}: the face's mode one on. See {@link #sideButton}. */
     public static final int BUTTON_SIDES_START = 100;
+    /** The same faces, the mode one back: a right click. */
+    public static final int BUTTON_SIDES_BACK_START = 150;
     /** Auto push/pull toggles are {@code BUTTON_AUTO_START + kind * 2 + (push ? 1 : 0)}. */
     public static final int BUTTON_AUTO_START = 200;
 
+    /**
+     * The first slot of the window's bottom row. The upgrades stood here until 2026-12-17 and
+     * are in the upgrade panel now ({@link #upgradeRows()}); the Energy Injector's reach slots
+     * and the Flux Coupler's own upgrade still start from it.
+     */
     public static final int UPGRADE_SLOT_X = 8;
     public static final int UPGRADE_SLOT_Y = 78;
-    /** The tier slot: the block's own grade, left of the process row rather than in the upgrade queue. */
-    public static final int TIER_SLOT_X = 8;
-    public static final int TIER_SLOT_Y = 34;
+    /** What an upgrade buys, what it costs, and a line that says nothing is fitted. */
+    public static final int BUYS_COLOUR = 0x1E7A34;
+    public static final int COSTS_COLOUR = 0xA02020;
+    public static final int MUTED_COLOUR = 0x707070;
     private static final int PLAYER_INVENTORY_X = 8;
     private static final int PLAYER_INVENTORY_Y = 112;
     private static final int HOTBAR_Y = 170;
@@ -91,6 +107,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     private final ContainerLevelAccess access;
     private int upgradeSlotCount;
     private int tierSlotCount;
+    /**
+     * Whether the upgrade panel is out. A screen's own business: the server never hears of it
+     * and keeps it true, so a layout test sees the panel and a slot's rules are the same with
+     * the panel shut (a shift-click still fits an upgrade).
+     */
+    private boolean upgradesOpen = true;
 
     protected MachineMenu(MenuType<?> type,
                           int containerId,
@@ -116,29 +138,181 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     protected abstract Block machineBlock();
 
     /**
-     * One slot per upgrade type the machine can use, packed left to right. A machine that takes
-     * only energy upgrades shows one slot rather than three it would refuse.
+     * One slot per upgrade type the machine can use, each a row of the upgrade panel under the
+     * tier's. A machine that takes only energy upgrades shows one row rather than three slots
+     * it would refuse.
      */
     private void addUpgradeSlots() {
+        int first = machine.acceptsTier() ? 1 : 0;
         int shown = 0;
         for (UpgradeType type : UpgradeType.all()) {
             if (!machine.acceptsUpgrade(type)) {
                 continue;
             }
-            addSlot(new UpgradeSlot(machine.upgradeInventory(), type,
-                    UPGRADE_SLOT_X + shown * 18, UPGRADE_SLOT_Y, this::upgradeSlotsShown));
+            addSlot(new UpgradeSlot(machine.upgradeInventory(), type, first + shown,
+                    this::upgradeSlotsShown, this::upgradesOpen));
             shown++;
         }
         upgradeSlotCount = shown;
     }
 
     /**
-     * Whether the upgrade row is there right now. Always on a chassis; the Electric Blast
-     * Furnace's row is the preview controls' while nothing stands, and an inactive slot is
-     * neither drawn nor clicked nor filled by a shift-click.
+     * Whether the machine takes its upgrades right now. Always on a chassis; a controller that
+     * takes upgrades takes them only while its structure stands, and a slot that is not shown
+     * is neither drawn nor clicked nor filled by a shift-click.
      */
     protected boolean upgradeSlotsShown() {
         return true;
+    }
+
+    /** Whether the upgrade panel is out; see the field. */
+    public boolean upgradesOpen() {
+        return upgradesOpen;
+    }
+
+    /** The screen's: it opens and shuts the panel, and nothing is sent. */
+    public void setUpgradesOpen(boolean open) {
+        upgradesOpen = open;
+    }
+
+    /**
+     * Whether the window has the upgrade tab: it has a tier or an upgrade slot, and the machine
+     * takes upgrades right now.
+     */
+    public boolean hasUpgradeTab() {
+        return upgradeSlotCount + tierSlotCount > 0 && upgradeSlotsShown();
+    }
+
+    /**
+     * Where this window's side panel stands: under the upgrade tab in a window that can have
+     * one (decided by its slots, so the panel never moves while the window is open), at the
+     * top of the bay in the rest.
+     */
+    public MachineLayout.Box sidePanel() {
+        return upgradeSlotCount + tierSlotCount > 0 ? MachineLayout.SIDE_PANEL_UNDER_TAB : MachineLayout.SIDE_PANEL;
+    }
+
+    /** The upgrade panel as this window draws it: a row for the tier and one for every upgrade it takes. */
+    public MachineLayout.Box upgradePanel() {
+        return MachineLayout.upgradePanel(upgradeSlotCount + tierSlotCount);
+    }
+
+    /**
+     * True when this machine is paid in FE rather than paying it, which flips what a worse number
+     * looks like: a consumer's price for running hot is power drawn, a generator's is yield lost.
+     */
+    public boolean isGenerator() {
+        return false;
+    }
+
+    /** One row of the upgrade panel: its slot, and the lines beside it, each in its box. */
+    public record UpgradeRow(Slot slot, List<TextLine> lines) {
+    }
+
+    /**
+     * The rows of the upgrade panel as they read right now: the tier's first, then one for every
+     * upgrade the machine takes. A row says what is fitted and what that buys (green) and costs
+     * (red), each figure the row's own: the price of speed and the price of overclock multiply.
+     *
+     * <p>They are built here for the reason every line is: a test cannot measure what a screen
+     * makes up. They are not among {@link #textLines()}, whose check writes every number as
+     * wide as a number gets; these are counts and factors with a ceiling, and
+     * {@code MachineFrameworkTests.everyRowOfTheUpgradePanelFits} sweeps every count of them.
+     */
+    public List<UpgradeRow> upgradeRows() {
+        List<UpgradeRow> rows = new ArrayList<>();
+        for (Slot slot : slots) {
+            if (slot instanceof TierSlot) {
+                rows.add(0, new UpgradeRow(slot, boxed(0, tierLines(tier()))));
+            } else if (slot instanceof UpgradeSlot upgrade) {
+                UpgradeType type = upgrade.upgradeType();
+                rows.add(new UpgradeRow(slot, boxed(upgrade.row(),
+                        upgradeLines(type, installedUpgrades(type), maxUpgrades(type)))));
+            }
+        }
+        return rows;
+    }
+
+    private static List<TextLine> boxed(int row, List<Component> lines) {
+        List<TextLine> boxed = new ArrayList<>(lines.size());
+        for (int line = 0; line < lines.size() && line < MachineLayout.UPGRADE_ROW_LINES; line++) {
+            boxed.add(new TextLine(MachineLayout.upgradeLine(row, line), lines.get(line)));
+        }
+        return boxed;
+    }
+
+    /** The tier row's lines: the tier, and the two things it multiplies; a tier only ever buys. */
+    public List<Component> tierLines(MachineTier tier) {
+        if (tier == MachineTier.NONE) {
+            return List.of(Component.translatable("gui.actualgenerators.upgrades.tier"), nothingFitted());
+        }
+        return List.of(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()),
+                buys("speed", tier.speedMultiplier()), buys("batch", tier.batchMultiplier()));
+    }
+
+    /** An upgrade row's lines with {@code installed} of its type fitted. */
+    public List<Component> upgradeLines(UpgradeType type, int installed, int max) {
+        List<Component> lines = new ArrayList<>(MachineLayout.UPGRADE_ROW_LINES);
+        lines.add(Component.translatable("gui.actualgenerators.upgrades.row",
+                Component.translatable("gui.actualgenerators.upgrades.type." + type.name().toLowerCase(java.util.Locale.ROOT)), installed, max));
+        if (installed <= 0) {
+            lines.add(nothingFitted());
+            return lines;
+        }
+        MachineTuning tuning = tuning();
+        switch (type) {
+            case ENERGY -> {
+                if (baseCapacity() > 0) {
+                    lines.add(buys("buffer", tuning.capacity(baseCapacity(), installed) / (double) baseCapacity()));
+                }
+                if (baseTransferRate() > 0) {
+                    int rate = tuning.transferRate(baseTransferRate(), installed);
+                    lines.add(rate == Integer.MAX_VALUE
+                            ? Component.translatable("gui.actualgenerators.upgrades.buys.uncapped")
+                                    .withStyle(style -> style.withColor(BUYS_COLOUR))
+                            : buys("transfer", rate / (double) baseTransferRate()));
+                }
+            }
+            case SPEED -> {
+                lines.add(buys("speed", tuning.speedMultiplier(installed)));
+                lines.add(priceOfSpeed(tuning, tuning.speedMultiplier(installed)));
+            }
+            case OVERCLOCK -> {
+                lines.add(buys("peak", tuning.peakOverclockMultiplier(installed)));
+                lines.add(priceOfSpeed(tuning, tuning.peakOverclockMultiplier(installed)));
+            }
+            case STACK -> {
+                int batch = tuning.maxBatch(installed);
+                lines.add(buys("batch", batch));
+                // A generator paid per item earns with the batch and pays nothing for it; only a
+                // consumer's power bill grows.
+                if (!isGenerator()) {
+                    lines.add(costs("power", Numbers.multiplier(batch)));
+                }
+            }
+        }
+        return lines;
+    }
+
+    /** The price of running hot: a consumer pays it in power drawn, a generator in yield an item. */
+    private Component priceOfSpeed(MachineTuning tuning, double speed) {
+        return isGenerator()
+                ? costs("yield", String.valueOf(Math.round(tuning.generatorEfficiency(speed) * 100)))
+                : costs("power", Numbers.multiplier(tuning.energyCostMultiplier(speed)));
+    }
+
+    private static Component nothingFitted() {
+        return Component.translatable("gui.actualgenerators.upgrades.none").withStyle(style -> style.withColor(MUTED_COLOUR));
+    }
+
+    private static Component buys(String what, double factor) {
+        return Component.translatable("gui.actualgenerators.upgrades.buys." + what, Numbers.multiplier(factor))
+                .withStyle(style -> style.withColor(BUYS_COLOUR));
+    }
+
+    private static Component costs(String what, String figure) {
+        return Component.translatable("gui.actualgenerators.upgrades.costs." + what, figure)
+                .withStyle(style -> style.withColor(COSTS_COLOUR));
     }
 
     /** How many upgrade slots this menu actually shows. */
@@ -146,10 +320,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return upgradeSlotCount;
     }
 
-    /** The tier slot, on machines that take a tier. Generators do not, so theirs never appears. */
+    /**
+     * The tier slot, on machines that take a tier: the first row of the upgrade panel.
+     * Generators do not, so theirs never appears.
+     */
     private void addTierSlot() {
         if (machine.acceptsTier()) {
-            addSlot(new TierSlot(machine.tierSlot(), TIER_SLOT_X, TIER_SLOT_Y));
+            addSlot(new TierSlot(machine.tierSlot(), this::upgradesOpen));
             tierSlotCount = 1;
         }
     }
@@ -169,17 +346,29 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         public MachineSlot(IItemHandler handler, int index, int x, int y) {
             super(handler, index, x, y);
         }
+    }
 
-        @Override
-        public ItemStack remove(int amount) {
-            return super.remove(Math.min(amount, getItem().getMaxStackSize()));
+    /** A slot past a stack gives a stack at a time, by a key and by a swap too. */
+    @Override
+    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
+        if (!BlockSlot.clickedPastAStack(this, slotId, button, clickType, player)) {
+            super.clicked(slotId, button, clickType, player);
         }
     }
 
     /** The one slot that holds the block's own tier; the screen hints and explains it. */
     public static class TierSlot extends BlockSlot {
-        TierSlot(IItemHandler handler, int x, int y) {
-            super(handler, 0, x, y);
+        private final java.util.function.BooleanSupplier open;
+
+        TierSlot(IItemHandler handler, java.util.function.BooleanSupplier open) {
+            super(handler, 0, MachineLayout.upgradeSlotX(), MachineLayout.upgradeSlotY(0));
+            this.open = open;
+        }
+
+        /** Drawn and clicked only while the panel is out; a shift-click fits a tier either way. */
+        @Override
+        public boolean isActive() {
+            return open.getAsBoolean();
         }
     }
 
@@ -191,17 +380,33 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static class UpgradeSlot extends BlockSlot {
         private final UpgradeType type;
 
+        private final int row;
         private final java.util.function.BooleanSupplier shown;
+        private final java.util.function.BooleanSupplier open;
 
-        UpgradeSlot(UpgradeInventory inventory, UpgradeType type, int x, int y, java.util.function.BooleanSupplier shown) {
-            super(inventory, type.ordinal(), x, y);
+        UpgradeSlot(UpgradeInventory inventory, UpgradeType type, int row,
+                    java.util.function.BooleanSupplier shown, java.util.function.BooleanSupplier open) {
+            super(inventory, type.ordinal(), MachineLayout.upgradeSlotX(), MachineLayout.upgradeSlotY(row));
             this.type = type;
+            this.row = row;
             this.shown = shown;
+            this.open = open;
         }
 
+        /** Which row of the upgrade panel it is. */
+        public int row() {
+            return row;
+        }
+
+        /**
+         * Drawn and clicked while the machine takes upgrades and the panel is out. What it
+         * takes ({@link #mayPlace}) does not ask about the panel, so a shift-click fits an
+         * upgrade with the panel shut, the same on the client that guesses and the server
+         * that decides.
+         */
         @Override
         public boolean isActive() {
-            return shown.getAsBoolean();
+            return shown.getAsBoolean() && open.getAsBoolean();
         }
 
         @Override
@@ -257,6 +462,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     public RedstoneMode redstoneMode() {
         return RedstoneMode.byOrdinal(data.get(DATA_REDSTONE_MODE));
+    }
+
+    /** Why the machine is not working, as its last tick said it; {@link Halt#NONE} while it works. */
+    public Halt halt() {
+        return Halt.byOrdinal(data.get(DATA_HALT));
     }
 
     /**
@@ -420,6 +630,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         for (int index = 0; index < lines.size() && index < readoutLineCount(); index++) {
             boxed.add(new TextLine(readoutBox(index), lines.get(index)));
         }
+        Halt halt = halt();
+        if (halt != Halt.NONE) {
+            boxed.add(new TextLine(MachineLayout.STATUS,
+                    Component.translatable(halt.key()).withStyle(style -> style.withColor(HALT_COLOUR))));
+        }
         return boxed;
     }
 
@@ -443,6 +658,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         // the test say so rather than letting the text run through the slot.
         int top = MachineLayout.LINE_Y[line];
         for (Slot slot : slots) {
+            if (slot.x < 0) {
+                // In the upgrade panel, beside the window: nothing a line in the window can reach.
+                continue;
+            }
             if (slot.y - 1 < top + MachineLayout.LINE_HEIGHT && top < slot.y + 17) {
                 right = Math.min(right, slot.x - 1);
             }
@@ -467,6 +686,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** How far up the overclock ramp the machine is, 0 to 1. */
     public double overclockProgress() {
         return Math.clamp(data.get(DATA_OVERCLOCK_PERMILLE) / (double) PERMILLE, 0.0, 1.0);
+    }
+
+    /** The figure written on the ramp bar. */
+    public PadWindowText.Line rampLine() {
+        return WindowText.barPercent(MachineLayout.OVERCLOCK_FILL, (int) Math.round(overclockProgress() * 100));
     }
 
     public IoMode sideMode(TransferKind kind, RelativeSide side) {
@@ -518,13 +742,34 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     // ------------------------------------------------------------------ buttons
 
+    /** The id a click on a face's button presses: its mode one on, or, for a right click, one back. */
+    public static int sideButton(TransferKind kind, RelativeSide side, boolean back) {
+        return (back ? BUTTON_SIDES_BACK_START : BUTTON_SIDES_START) + kind.ordinal() * 6 + side.ordinal();
+    }
+
+    /** Whether an id is a face button pressed with the right mouse button. */
+    protected static boolean sideBack(int id) {
+        return id >= BUTTON_SIDES_BACK_START && id < BUTTON_AUTO_START;
+    }
+
+    /** {@code kind * 6 + side} of a face button's id, pressed either way; out of range for any other id. */
+    protected static int sideIndex(int id) {
+        return id - (sideBack(id) ? BUTTON_SIDES_BACK_START : BUTTON_SIDES_START);
+    }
+
+    /** What a face's button goes through, in order: every mode, on a machine. */
+    public List<IoMode> sideChoices() {
+        return List.of(IoMode.values());
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id == BUTTON_CYCLE_REDSTONE) {
+        if (id == BUTTON_CYCLE_REDSTONE || id == BUTTON_CYCLE_REDSTONE_BACK) {
             if (!hasRedstoneButton()) {
                 return false;
             }
-            machine.setRedstoneMode(machine.redstoneMode().next());
+            RedstoneMode now = machine.redstoneMode();
+            machine.setRedstoneMode(id == BUTTON_CYCLE_REDSTONE_BACK ? now.previous() : now.next());
             return true;
         }
         if (id == BUTTON_TANK) {
@@ -533,14 +778,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;
         }
-        int sideButton = id - BUTTON_SIDES_START;
+        int sideButton = sideIndex(id);
         if (sideButton >= 0 && sideButton < TransferKind.material().length * 6) {
             TransferKind kind = TransferKind.byOrdinal(sideButton / 6);
             if (!supportsKind(kind)) {
                 return false;
             }
             RelativeSide side = RelativeSide.byOrdinal(sideButton % 6);
-            machine.sideConfig().cycle(kind, side);
+            machine.sideConfig().cycle(kind, side, sideBack(id));
             machine.invalidateCapabilitiesOnSideChange();
             return true;
         }
@@ -613,9 +858,18 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             if (!moveItemStackTo(stack, machineSlots, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!moveItemStackTo(stack, 0, machineSlots, false)) {
-            // Player inventory -> the first machine slot that will take it.
-            return ItemStack.EMPTY;
+        } else {
+            // Player inventory -> the first machine slot that will take it. An upgrade or a tier
+            // the machine has a slot for goes into that slot and nowhere else: the crusher's
+            // input takes anything, and a shift-clicked upgrade went in there to be crushed.
+            int own = machineSlotCount();
+            boolean hasItsOwnSlot = false;
+            for (int panel = own; panel < machineSlots; panel++) {
+                hasItsOwnSlot |= slots.get(panel).mayPlace(stack);
+            }
+            if (!moveItemStackTo(stack, hasItsOwnSlot ? own : 0, machineSlots, false)) {
+                return ItemStack.EMPTY;
+            }
         }
 
         if (stack.isEmpty()) {
@@ -659,6 +913,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                         (int) Math.round(machine.overclockState().progress(machine.tuning()) * PERMILLE);
                 case DATA_REDSTONE_MODE -> machine.redstoneMode().ordinal();
                 case DATA_AUTO -> machine.sideConfig().autoMask();
+                case DATA_HALT -> machine.halt().ordinal();
                 default -> index >= DATA_SIDES_START && index < DATA_SIDES_START + DATA_SIDES_COUNT
                         ? sideMode(index)
                         : extra(index);

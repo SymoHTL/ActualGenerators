@@ -9,9 +9,11 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadLook;
+import dev.symo.actualgenerators.logistics.PadOverlayLayout;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -127,7 +129,7 @@ public final class LinkOverlayRenderer {
          */
         final Set<Integer> ranges = new TreeSet<>();
 
-        Seen(PortFace face, Level level) {
+        Seen(PadFace face, Level level) {
             name = face.networkName();
             colour = Chrome.networkColour(face.networkColour());
             center = face.networkCenter();
@@ -177,8 +179,8 @@ public final class LinkOverlayRenderer {
         MultiBufferSource.BufferSource text = throughWalls ? buffers : SOLID_TEXT;
         Font.DisplayMode mode = throughWalls ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
         Map<UUID, Seen> networks = new HashMap<>();
-        List<Runnable> labels = new ArrayList<>();
-        List<Runnable> reachLabels = new ArrayList<>();
+        List<Tag> labels = new ArrayList<>();
+        List<Tag> reachLabels = new ArrayList<>();
         Font font = minecraft.font;
 
         pose.pushPose();
@@ -199,9 +201,9 @@ public final class LinkOverlayRenderer {
         pose.popPose();
 
         // Hidden by the world: the reach always, the rest when the player asked for that.
-        reachLabels.forEach(Runnable::run);
+        draw(reachLabels, SOLID_TEXT, Font.DisplayMode.NORMAL);
         if (!throughWalls) {
-            labels.forEach(Runnable::run);
+            draw(labels, SOLID_TEXT, Font.DisplayMode.NORMAL);
         }
         SOLID_LINES.endBatch();
         SOLID_TEXT.endBatch();
@@ -209,7 +211,7 @@ public final class LinkOverlayRenderer {
         RenderSystem.disableDepthTest();
         buffers.endBatch(ModRenderTypes.LINES_SEE_THROUGH);
         if (throughWalls) {
-            labels.forEach(Runnable::run);
+            draw(labels, buffers, Font.DisplayMode.SEE_THROUGH);
             buffers.endBatch();
         }
         RenderSystem.enableDepthTest();
@@ -218,38 +220,48 @@ public final class LinkOverlayRenderer {
     /** The held tool's overlay: pads and injectors with names and labels, centres with lines, reach globes. */
     private static void drawOverlay(Level level, Vec3 cam, Camera camera, PoseStack pose, VertexConsumer solid,
                                     VertexConsumer lines, MultiBufferSource text, Font.DisplayMode mode, Font font,
-                                    Map<UUID, Seen> networks, List<Runnable> labels, List<Runnable> reachLabels,
+                                    Map<UUID, Seen> networks, List<Tag> labels, List<Tag> reachLabels,
                                     boolean showPads, boolean showLines, boolean showReach) {
-        for (LinkPortBlockEntity port : LinkPortBlockEntity.clientPorts()) {
-            if (port.getLevel() != level || !port.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
+        List<Tag> arrows = new ArrayList<>();
+        for (LogicPadBlockEntity padBlock : LogicPadBlockEntity.clientPads()) {
+            if (padBlock.getLevel() != level || !padBlock.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
                 continue;
             }
-            for (PortFace face : port.faces()) {
-                AABB plate = LinkPortBlock.shape(face.direction()).bounds().move(port.getBlockPos()).inflate(0.01);
+            for (PadFace face : padBlock.faces()) {
+                AABB plate = LogicPadBlock.shape(face.direction()).bounds().move(padBlock.getBlockPos()).inflate(0.01);
                 UUID id = face.networkId();
                 int colour = id == null ? UNLINKED : Chrome.networkColour(face.networkColour());
                 Vec3 at = plate.getCenter();
-                // Names and labels sit just off the plate, on the side a player looks at it from.
-                Vec3 off = Vec3.atLowerCornerOf(face.direction().getNormal()).scale(0.3);
-                if (showPads) {
-                    LevelRenderer.renderLineBox(pose, lines, plate, red(colour), green(colour), blue(colour), 1.0F);
-                    String padLabel = face.label();
-                    if (!padLabel.isEmpty()) {
-                        Vec3 labelAt = at.subtract(off).add(0, id == null ? 0 : -0.25, 0);
-                        labels.add(() -> label(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode));
+                Seen seen = id == null ? null : networks.computeIfAbsent(id, key -> new Seen(face, level));
+                if (seen != null) {
+                    seen.pads.add(at);
+                    if (!face.reach().wholeDimension()) {
+                        seen.ranges.add(face.range());
                     }
                 }
-                if (id == null) {
+                if (!showPads) {
                     continue;
                 }
-                Seen seen = networks.computeIfAbsent(id, key -> new Seen(face, level));
-                seen.pads.add(at);
-                if (!face.reach().wholeDimension()) {
-                    seen.ranges.add(face.range());
+                LevelRenderer.renderLineBox(pose, lines, plate, red(colour), green(colour), blue(colour), 1.0F);
+                // The name, what the pad does (a column a channel) and its label, top to bottom,
+                // as a stack clear of the plate: where each line stands is PadOverlayLayout's.
+                PadLook look = face.look();
+                boolean does = look.channels() != 0;
+                String padLabel = face.label();
+                int count = (seen != null ? 1 : 0) + (does ? 1 : 0) + (padLabel.isEmpty() ? 0 : 1);
+                int line = 0;
+                if (seen != null) {
+                    Vec3 nameAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
+                    labels.add(plates -> label(pose, text, font, camera, cam, nameAt, Component.literal(seen.name), colour, mode, plates));
                 }
-                if (showPads) {
-                    Vec3 labelAt = at.subtract(off);
-                    labels.add(() -> label(pose, text, font, camera, cam, labelAt, Component.literal(seen.name), colour, mode));
+                if (does) {
+                    Vec3 arrowsAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
+                    boolean dim = id == null || face.paused();
+                    arrows.add(plates -> arrows(pose, text, camera, cam, arrowsAt, look, dim, mode, plates));
+                }
+                if (!padLabel.isEmpty()) {
+                    Vec3 labelAt = PadOverlayLayout.line(plate, face.direction(), line, count);
+                    labels.add(plates -> label(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode, plates));
                 }
             }
         }
@@ -265,8 +277,8 @@ public final class LinkOverlayRenderer {
                 LevelRenderer.renderLineBox(pose, lines, box, red(colour), green(colour), blue(colour), 1.0F);
                 if (linked) {
                     Vec3 labelAt = box.getCenter().add(0, 0.8, 0);
-                    labels.add(() -> label(pose, text, font, camera, cam, labelAt,
-                            Component.literal(injector.networkName()), colour, mode));
+                    labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
+                            Component.literal(injector.networkName()), colour, mode, plates));
                 }
             }
         }
@@ -283,19 +295,21 @@ public final class LinkOverlayRenderer {
                     line(pose, lines, center, pad, colour);
                 }
                 Vec3 labelAt = center.add(0, 0.4, 0);
-                labels.add(() -> label(pose, text, font, camera, cam, labelAt,
-                        Component.translatable("gui.actualgenerators.link.overlay.center", seen.name), colour, mode));
+                labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
+                        Component.translatable("gui.actualgenerators.link.overlay.center", seen.name), colour, mode, plates));
             }
             if (showReach) {
                 for (int range : seen.ranges) {
                     sphere(pose, solid, center, range, colour);
                     Vec3 reachAt = center.add(0, range, 0);
-                    reachLabels.add(() -> label(pose, SOLID_TEXT, font, camera, cam, reachAt,
+                    reachLabels.add(plates -> label(pose, SOLID_TEXT, font, camera, cam, reachAt,
                             Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, range), colour,
-                            Font.DisplayMode.NORMAL));
+                            Font.DisplayMode.NORMAL, plates));
                 }
             }
         }
+        // After every name, so the words are one batch and the triangles another.
+        labels.addAll(arrows);
     }
 
     private static boolean holdingTool(LocalPlayer player) {
@@ -344,18 +358,150 @@ public final class LinkOverlayRenderer {
         }
     }
 
+    /**
+     * A line of the overlay, drawn in two passes: its plate, then what stands on it.
+     *
+     * <p>The font's own background is a quad in the glyphs' batch, the game sorts a text
+     * batch by distance from the camera, and through walls nothing tests depth: the plate
+     * came out over every glyph farther from the eye than the plate's own middle, so part of
+     * a line went dark as the crosshair moved off it, and the triangles' plate did the same
+     * to the triangles (Symo, 2026-12-18: "the text/ I/O-icons has a darker color/frontshadow
+     * when the mouse is left/right of the text"). Every plate is drawn and sent before the
+     * first glyph or triangle is.
+     */
+    @FunctionalInterface
+    private interface Tag {
+        void draw(boolean plates);
+    }
+
+    /** Every plate of {@code tags}, sent; then their words and triangles, left for the caller's {@code endBatch}. */
+    private static void draw(List<Tag> tags, MultiBufferSource.BufferSource buffers, Font.DisplayMode mode) {
+        if (tags.isEmpty()) {
+            return;
+        }
+        tags.forEach(tag -> tag.draw(true));
+        buffers.endBatch(plateType(mode));
+        tags.forEach(tag -> tag.draw(false));
+    }
+
+    private static RenderType plateType(Font.DisplayMode mode) {
+        return mode == Font.DisplayMode.SEE_THROUGH ? RenderType.textBackgroundSeeThrough() : RenderType.textBackground();
+    }
+
+    /** One line on its own (the hologram's size): its plate, then its words, each its own render type. */
+    static void label(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
+                      Vec3 at, Component text, int colour, Font.DisplayMode mode) {
+        label(pose, buffers, font, camera, cam, at, text, colour, mode, true);
+        label(pose, buffers, font, camera, cam, at, text, colour, mode, false);
+    }
+
     /** A name tag's way of putting text in the world: faces the camera; through walls or not as asked. */
     static void label(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
-                              Vec3 at, Component text, int colour, Font.DisplayMode mode) {
+                              Vec3 at, Component text, int colour, Font.DisplayMode mode, boolean plates) {
         pose.pushPose();
         pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
         pose.mulPose(camera.rotation());
         pose.scale(0.02F, -0.02F, 0.02F);
         Matrix4f matrix = pose.last().pose();
         float x = -font.width(text) / 2.0F;
-        int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
-        font.drawInBatch(text, x, 0, colour, false, matrix, buffers, mode, background, LightTexture.FULL_BRIGHT);
+        if (plates) {
+            // The box the font gives a background: a pixel round the line, behind it by as much.
+            quad(matrix, buffers.getBuffer(plateType(mode)), x - 1, -1, -x + 1, 9, 0.01F, plateColour());
+        } else {
+            font.drawInBatch(text, x, 0, colour, false, matrix, buffers, mode, 0, LightTexture.FULL_BRIGHT);
+        }
         pose.popPose();
+    }
+
+    /**
+     * The dark plate behind a line of the overlay: never fainter than this, whatever the game's
+     * text background is set to. A name tag's quarter was too faint to read a name over a pad's
+     * ring and a lit machine (Symo, 2026-12-17: "hard to make out").
+     */
+    private static final float PLATE_OPACITY = 0.6F;
+
+    private static int plateColour() {
+        float opacity = Math.max(Minecraft.getInstance().options.getBackgroundOpacity(0.25F), PLATE_OPACITY);
+        return (int) (opacity * 255.0F) << 24;
+    }
+    /** A triangle is this wide and {@link #TRIANGLE_ROWS} tall, in a name tag's pixels. */
+    private static final int TRIANGLE_WIDTH = 5;
+    private static final int TRIANGLE_ROWS = 3;
+    /** From one channel's column to the next. */
+    private static final int COLUMN_STEP = TRIANGLE_WIDTH + 2;
+    /** A dye darker than this is lifted towards white, so it reads on a name tag's dark plate. */
+    private static final float READABLE = 110.0F;
+    /** How much of its colour a triangle keeps on a pad that is paused or on no network yet. */
+    private static final int DIM_ALPHA = 0x60;
+
+    /**
+     * What a pad does, the way a name tag is put in the world: a column a channel in the
+     * channel's colour, a triangle up where the pad sends on it and one down where it receives
+     * (Symo, 2026-12-16: "T1 without the squares"). Dim on a pad that is paused, and on one
+     * that is on no network yet: what it would do. Drawn as quads, so no font has to have the
+     * glyph: a plate in the plates' pass and three strips a triangle in the pass after it.
+     */
+    private static void arrows(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 cam, Vec3 at,
+                               PadLook look, boolean dim, Font.DisplayMode mode, boolean plates) {
+        int columns = Integer.bitCount(look.channels());
+        if (columns == 0) {
+            return;
+        }
+        pose.pushPose();
+        pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+        pose.mulPose(camera.rotation());
+        pose.scale(0.02F, -0.02F, 0.02F);
+        Matrix4f matrix = pose.last().pose();
+        VertexConsumer quads = buffers.getBuffer(plateType(mode));
+        float left = -(columns * COLUMN_STEP - 2) / 2.0F;
+        if (plates) {
+            // Behind the triangles by as much as a name tag's plate is behind its text.
+            quad(matrix, quads, left - 2, -1, left + columns * COLUMN_STEP, TRIANGLE_ROWS * 2 + 2, 0.01F, plateColour());
+            pose.popPose();
+            return;
+        }
+        float x = left;
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            if (!look.sends(channel) && !look.receives(channel)) {
+                continue;
+            }
+            int colour = (dim ? DIM_ALPHA : 0xFF) << 24 | readable(Chrome.channelColour(channel)) & 0xFFFFFF;
+            for (int row = 0; row < TRIANGLE_ROWS; row++) {
+                // Row 0 is a triangle's point: one pixel, then three, then five.
+                float inset = TRIANGLE_ROWS - 1 - row;
+                if (look.sends(channel)) {
+                    quad(matrix, quads, x + inset, row, x + TRIANGLE_WIDTH - inset, row + 1, 0, colour);
+                }
+                if (look.receives(channel)) {
+                    float y = TRIANGLE_ROWS * 2 - row;
+                    quad(matrix, quads, x + inset, y, x + TRIANGLE_WIDTH - inset, y + 1, 0, colour);
+                }
+            }
+            x += COLUMN_STEP;
+        }
+        pose.popPose();
+    }
+
+    /** One flat quad of the overlay, its corners in the order a name tag's plate has them. */
+    private static void quad(Matrix4f matrix, VertexConsumer quads, float minX, float minY, float maxX, float maxY,
+                             float depth, int colour) {
+        quads.addVertex(matrix, minX, maxY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+        quads.addVertex(matrix, maxX, maxY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+        quads.addVertex(matrix, maxX, minY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+        quads.addVertex(matrix, minX, minY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
+    }
+
+    /** A channel's colour as it reads over the world: a dark dye taken towards white. */
+    private static int readable(int colour) {
+        float light = 0.299F * (colour >> 16 & 0xFF) + 0.587F * (colour >> 8 & 0xFF) + 0.114F * (colour & 0xFF);
+        if (light >= READABLE) {
+            return colour;
+        }
+        float lift = (READABLE - light) / (255.0F - light);
+        int red = Math.round((colour >> 16 & 0xFF) + (255 - (colour >> 16 & 0xFF)) * lift);
+        int green = Math.round((colour >> 8 & 0xFF) + (255 - (colour >> 8 & 0xFF)) * lift);
+        int blue = Math.round((colour & 0xFF) + (255 - (colour & 0xFF)) * lift);
+        return red << 16 | green << 8 | blue;
     }
 
     private static float red(int colour) {

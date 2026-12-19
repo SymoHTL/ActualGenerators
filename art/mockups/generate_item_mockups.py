@@ -9,6 +9,7 @@ Light comes from the upper left: highlights on top and left edges, shadow on the
 bottom and right, no anti-aliasing, no colours outside art/palette.gpl.
 """
 
+import math
 from pathlib import Path
 
 from PIL import Image
@@ -24,14 +25,14 @@ COPPER = [(92, 45, 28), (138, 71, 41), (184, 105, 61), (216, 143, 92), (235, 179
 VERDIGRIS = [(32, 74, 62), (46, 105, 86), (66, 139, 112), (94, 172, 141), (130, 200, 170)]
 FLUX = [(10, 48, 70), (16, 88, 128), (26, 138, 190), (62, 194, 236), (146, 236, 255)]
 HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 84)]
+# The Extreme Temperature Casing: steel burnt dark, a warm brown-grey under the heat's glow.
+SCORCH = [(30, 24, 24), (52, 42, 40), (76, 62, 58), (104, 86, 78), (140, 118, 104)]
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
 # What the Crude Blast Furnace makes, cooler and darker than Silver. Defined here because the
 # frame and the filter are steel; generate_blast_furnace_textures.py imports it from here.
 STEEL = [(44, 48, 56), (78, 84, 94), (118, 126, 138), (160, 168, 180), (206, 212, 222)]
-# The ultimate tier, made with a Nether Star: its pale violet glow.
-STAR = [(64, 40, 96), (112, 76, 160), (168, 128, 210), (216, 190, 240), (250, 240, 255)]
 
 SIZE = 16
 TRANSPARENT = (0, 0, 0, 0)
@@ -160,17 +161,17 @@ def config_card():
     c.save("config_card")
 
 
-def machine_casing():
+def machine_casing(ramp=CASING):
     """The shared machine shell every block face starts from: bevelled panel with rivets."""
     c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[1])
-    c.rect(1, 1, 14, 14, CASING[2])
-    c.hline(1, 14, 1, CASING[3])
-    c.vline(1, 1, 14, CASING[3])
-    c.hline(1, 14, 14, CASING[0])
-    c.vline(14, 1, 14, CASING[0])
+    c.rect(0, 0, 15, 15, ramp[1])
+    c.rect(1, 1, 14, 14, ramp[2])
+    c.hline(1, 14, 1, ramp[3])
+    c.vline(1, 1, 14, ramp[3])
+    c.hline(1, 14, 14, ramp[0])
+    c.vline(14, 1, 14, ramp[0])
     for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        c.dot(x, y, CASING[4])
+        c.dot(x, y, ramp[4])
     return c
 
 
@@ -551,21 +552,23 @@ class Sheet:
 GUI_WIDTH, GUI_HEIGHT = 176, 194
 
 
-def machine_casing_block(formed=False):
+def machine_casing_block(formed=False, ramp=CASING, name="machine_casing", brace=None):
     """The wall block of every multiblock. Loose, the casing with a cross brace; formed, the
     bevelled plate whose rim the connected model shows where a structure ends (its middle is
-    drawn from the panel tiles, so it stays plain)."""
-    c = machine_casing()
+    drawn from the panel tiles, so it stays plain). The Extreme Temperature Casing is the same
+    block on the Scorch ramp, its brace a seam of heat (`brace`, two shades of a glow ramp)."""
+    c = machine_casing(ramp)
     if formed:
         for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
             c.dot(x, y, HEAT[3])
     else:
-        c.hline(3, 12, 7, CASING[1])
-        c.hline(3, 12, 8, CASING[3])
-        c.vline(7, 3, 12, CASING[1])
-        c.vline(8, 3, 12, CASING[3])
-        c.rect(7, 7, 8, 8, CASING[0])
-    c.save("machine_casing_formed" if formed else "machine_casing", BLOCK_DIR)
+        dark, light = brace or (ramp[1], ramp[3])
+        c.hline(3, 12, 7, dark)
+        c.hline(3, 12, 8, light)
+        c.vline(7, 3, 12, dark)
+        c.vline(8, 3, 12, light)
+        c.rect(7, 7, 8, 8, ramp[0] if brace is None else HEAT[4])
+    c.save(name + "_formed" if formed else name, BLOCK_DIR)
 
 
 def geothermal_casing_block():
@@ -579,36 +582,37 @@ def geothermal_casing_block():
     c.save("geothermal_casing", BLOCK_DIR)
 
 
-def machine_casing_panel():
+def machine_casing_panel(ramp=CASING, name="machine_casing"):
     """The plain plate of a formed wall: what a casing shows between the rims, and most of the
     wall's middles. Flat on purpose; the detail tiles carry the interest."""
     c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[2])
-    c.save("machine_casing_panel", BLOCK_DIR)
+    c.rect(0, 0, 15, 15, ramp[2])
+    c.save(name + "_panel", BLOCK_DIR)
 
 
-def machine_casing_panel_detail(index):
+def machine_casing_panel_detail(index, ramp=CASING, name="machine_casing", vent=None):
     """One of the detail tiles a formed wall's middles are picked from by position: bolts, a
-    vent, a recessed panel, a pilot light. Each sits inside the rim, so it never meets a seam."""
+    vent, a recessed panel, a pilot light. Each sits inside the rim, so it never meets a seam.
+    `vent` gives the vent's slits a glow (the Extreme Temperature Casing's, HEAT)."""
     c = Canvas()
-    c.rect(0, 0, 15, 15, CASING[2])
+    c.rect(0, 0, 15, 15, ramp[2])
     if index == 1:
         for x, y in ((4, 4), (11, 4), (4, 11), (11, 11)):
-            c.dot(x, y, CASING[4])
-            c.dot(x + 1, y + 1, CASING[1])
+            c.dot(x, y, ramp[4])
+            c.dot(x + 1, y + 1, ramp[1])
     elif index == 2:
         for y in (5, 8, 11):
-            c.hline(3, 12, y, CASING[0])
-            c.hline(3, 12, y + 1, CASING[1])
+            c.hline(3, 12, y, ramp[0] if vent is None else vent[1])
+            c.hline(3, 12, y + 1, ramp[1] if vent is None else vent[0])
     elif index == 3:
-        c.rect(3, 3, 12, 12, CASING[1])
-        c.rect(4, 4, 11, 11, CASING[2])
-        c.hline(4, 11, 4, CASING[3])
-        c.vline(4, 4, 11, CASING[3])
+        c.rect(3, 3, 12, 12, ramp[1])
+        c.rect(4, 4, 11, 11, ramp[2])
+        c.hline(4, 11, 4, ramp[3])
+        c.vline(4, 4, 11, ramp[3])
     else:
-        c.rect(6, 6, 9, 9, CASING[0])
+        c.rect(6, 6, 9, 9, ramp[0])
         c.rect(7, 7, 8, 8, HEAT[3])
-    c.save("machine_casing_panel_%d" % index, BLOCK_DIR)
+    c.save("%s_panel_%d" % (name, index), BLOCK_DIR)
 
 
 # The fins of the plate's rings: three light fins between dark grooves, edge to edge. The rows
@@ -771,42 +775,223 @@ def fluid_hatch(formed=False):
     hatch("fluid_hatch", FLUID_HATCH_ART, VERDIGRIS, formed)
 
 
-# Corium: a crust of cooled rock over a glow that shows through the cracks.
-CORIUM = [(30, 14, 10), (58, 26, 16), (128, 40, 20), (228, 122, 44), (250, 200, 96)]
-CORIUM_ART = [
-    "1100111011100011",
-    "1011122111011101",
-    "0112331121101110",
-    "1123321101110011",
-    "1122111011332111",
-    "0111100112443211",
-    "1101101112332110",
-    "1100111011221011",
-    "0111011101110111",
-    "1122111101011122",
-    "1233211011101233",
-    "1123321110111122",
-    "0112211123211011",
-    "1101101233321101",
-    "1110011122211011",
-    "0110110111101110",
+# What the Geothermal Fissure Tap looks down on: rock with a glow in its cracks. It was Corium's
+# own ramp until Corium got its look of 2026-12-16; the tap's glass and bore keep it.
+MAGMA = [(30, 14, 10), (58, 26, 16), (128, 40, 20), (228, 122, 44), (250, 200, 96)]
+
+# Corium: a melt that turns over, bright where a cell wells up, a void skin where two cells meet
+# and sink: the two accents of the Annihilation Furnace's front in one fluid. Symo's pick of
+# 2026-12-16 ("void heat", look D of art/mockups/candidates/corium.png). The frames are one slow
+# breath, printed by `generate_corium_candidates.py --maps` and pasted here: this script is the
+# one that writes the texture, and a frame touched by hand is held to corium_check().
+CORIUM = [(20, 8, 30), (58, 20, 80), (150, 36, 120), (240, 110, 40), (255, 200, 84), (255, 248, 220)]
+CORIUM_FRAMES = [
+    [
+        "4443313444430333",
+        "4544303444431334",
+        "5544313344330344",
+        "5443210233322344",
+        "4432123112322344",
+        "3322334332121233",
+        "2123444432133203",
+        "1234555432233321",
+        "1234555431333302",
+        "3134454331333203",
+        "3223444331333133",
+        "4313344320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444332223",
+    ],
+    [
+        "4444313444430333",
+        "5554303444431344",
+        "5544313344330345",
+        "5543210233322345",
+        "4432123112322344",
+        "3322344332121234",
+        "2123444432133203",
+        "1234555432233321",
+        "1234555431333302",
+        "3134554431343203",
+        "3223444331333133",
+        "4313344320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
+    [
+        "4444313455430334",
+        "5554303455431344",
+        "5554313444430345",
+        "5544210233322345",
+        "4432123112322344",
+        "4322344332121234",
+        "2123455432133203",
+        "1245555432233321",
+        "1245555431343302",
+        "3134555431343203",
+        "3223454431333134",
+        "4313444320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
+    [
+        "4454313455430344",
+        "5554303455431345",
+        "5554313444430345",
+        "5554210234422345",
+        "5442123112322345",
+        "4322344332121234",
+        "2124555432133203",
+        "1245555432234321",
+        "1245555431344302",
+        "3134555431344203",
+        "4224455431333134",
+        "4313444320332234",
+        "4302343320221334",
+        "3221321123212333",
+        "1222113334331221",
+        "3344223444432223",
+    ],
+    [
+        "4554313455430344",
+        "5554303455431345",
+        "5555413445430345",
+        "5554210234422345",
+        "5542123112322345",
+        "4322344432121234",
+        "2124555542133203",
+        "1245555532234321",
+        "1245555431344302",
+        "3134555431344203",
+        "4224555431343134",
+        "4313444420332235",
+        "4302343320221344",
+        "3221321123212333",
+        "1222113344331221",
+        "3344223445432223",
+    ],
+    [
+        "4454313455430344",
+        "5554303455431345",
+        "5554313444430345",
+        "5554210234422345",
+        "5442123112322345",
+        "4322344332121234",
+        "2124555432133203",
+        "1245555432234321",
+        "1245555431344302",
+        "3134555431344203",
+        "4224455431333134",
+        "4313444320332234",
+        "4302343320221334",
+        "3221321123212333",
+        "1222113334331221",
+        "3344223444432223",
+    ],
+    [
+        "4444313455430334",
+        "5554303455431344",
+        "5554313444430345",
+        "5544210233322345",
+        "4432123112322344",
+        "4322344332121234",
+        "2123455432133203",
+        "1245555432233321",
+        "1245555431343302",
+        "3134555431343203",
+        "3223454431333134",
+        "4313444320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
+    [
+        "4444313444430333",
+        "5554303444431344",
+        "5544313344330345",
+        "5543210233322345",
+        "4432123112322344",
+        "3322344332121234",
+        "2123444432133203",
+        "1234555432233321",
+        "1234555431333302",
+        "3134554431343203",
+        "3223444331333133",
+        "4313344320332234",
+        "4302333320221334",
+        "3221321123212333",
+        "1222113333331221",
+        "3333223444432223",
+    ],
 ]
+CORIUM_ART = CORIUM_FRAMES[2]
+CORIUM_FRAMETIME = 5
+
+
+def corium_check():
+    """Every frame is 16 by 16 on the ramp, uses all of it, and is no harder across the tile's
+    edge than along the hardest line inside it, both ways."""
+    wrong = []
+    for f, art in enumerate(CORIUM_FRAMES):
+        if len(art) != SIZE or any(len(row) != SIZE for row in art):
+            wrong.append(f"corium frame {f}: not {SIZE} by {SIZE}")
+            continue
+        if set("".join(art)) != set("0123456789"[:len(CORIUM)]):
+            wrong.append(f"corium frame {f}: uses the tones {sorted(set(''.join(art)))}, not the whole ramp")
+            continue
+        for down in (False, True):
+            def steps(i, j):
+                return sum(abs(int(art[i][k] if down else art[k][i]) - int(art[j][k] if down else art[k][j])) >= 2
+                           for k in range(SIZE))
+            inside = max(steps(i, i + 1) for i in range(SIZE - 1))
+            if steps(SIZE - 1, 0) > inside:
+                wrong.append(f"corium frame {f}: {steps(SIZE - 1, 0)} hard steps across the "
+                             f"{'top' if down else 'side'} edge, {inside} at most inside")
+    if wrong:
+        raise SystemExit("\n".join(wrong))
+
+
+def corium_strip(name, size, frame):
+    """An animated sprite: the frames one under another, and the .mcmeta that says how fast."""
+    strip = Image.new("RGBA", (size, size * len(CORIUM_FRAMES)), TRANSPARENT)
+    for f, art in enumerate(CORIUM_FRAMES):
+        strip.paste(frame(art).img, (0, f * size))
+    BLOCK_DIR.mkdir(parents=True, exist_ok=True)
+    strip.save(BLOCK_DIR / f"{name}.png")
+    (BLOCK_DIR / f"{name}.png.mcmeta").write_text(
+        '{"animation": {"frametime": %d, "interpolate": true}}\n' % CORIUM_FRAMETIME, encoding="utf-8", newline="\n")
+    print(f"wrote {BLOCK_DIR / name}.png and its .mcmeta")
 
 
 def corium_still():
-    c = Canvas()
-    c.paint(CORIUM_ART, CORIUM)
-    c.save("corium_still", BLOCK_DIR)
+    corium_check()
+
+    def frame(art):
+        c = Canvas()
+        c.paint(art, CORIUM)
+        return c
+
+    corium_strip("corium_still", SIZE, frame)
 
 
 def corium_flow():
-    """The flowing sprite is 32 wide like lava's: the still crust, tiled, the other copies turned so the seam hides."""
-    c = Canvas(32)
-    c.paint(CORIUM_ART, CORIUM, 0, 0)
-    c.paint([row[::-1] for row in CORIUM_ART], CORIUM, 16, 0)
-    c.paint(CORIUM_ART[::-1], CORIUM, 0, 16)
-    c.paint([row[::-1] for row in CORIUM_ART[::-1]], CORIUM, 16, 16)
-    c.save("corium_flow", BLOCK_DIR)
+    """The flowing sprite is 32 wide like lava's: the still melt, tiled, the other copies turned so the seam hides."""
+    def frame(art):
+        c = Canvas(32)
+        c.paint(art, CORIUM, 0, 0)
+        c.paint([row[::-1] for row in art], CORIUM, 16, 0)
+        c.paint(art[::-1], CORIUM, 0, 16)
+        c.paint([row[::-1] for row in art[::-1]], CORIUM, 16, 16)
+        return c
+
+    corium_strip("corium_flow", 32, frame)
 
 
 def geothermal_tap_side():
@@ -834,14 +1019,14 @@ def geothermal_tap_front(formed=False):
     c.dot(9, 6, HEAT[2])
     c.rect(7, 6, 8, 6, CASING[0])
     c.rect(4, 9, 11, 13, CASING[0])
-    c.rect(5, 10, 10, 12, CORIUM[1])
-    c.hline(5, 10, 12, CORIUM[3])
-    c.dot(7, 11, CORIUM[3])
-    c.dot(8, 10, CORIUM[2])
+    c.rect(5, 10, 10, 12, MAGMA[1])
+    c.hline(5, 10, 12, MAGMA[3])
+    c.dot(7, 11, MAGMA[3])
+    c.dot(8, 10, MAGMA[2])
     if formed:
         for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
             c.dot(x, y, HEAT[3])
-        c.hline(5, 10, 12, CORIUM[4])
+        c.hline(5, 10, 12, MAGMA[4])
         c.dot(6, 6, HEAT[3])
         c.dot(9, 6, HEAT[3])
         c.dot(7, 5, HEAT[4])
@@ -867,7 +1052,7 @@ def geothermal_tap_bottom():
     c = machine_casing()
     # The bore mouth: the fissure it sits over, heat coming up through it.
     c.rect(3, 3, 12, 12, CASING[0])
-    c.rect(4, 4, 11, 11, CORIUM[0])
+    c.rect(4, 4, 11, 11, MAGMA[0])
     c.paint([
         "1..1....",
         ".12.1...",
@@ -877,14 +1062,15 @@ def geothermal_tap_bottom():
         "..1.2.1.",
         ".1..1...",
         "1...1..1",
-    ], CORIUM, 4, 4)
+    ], MAGMA, 4, 4)
     c.save("geothermal_tap_bottom", BLOCK_DIR)
 
 
 def annihilation_furnace_front(formed):
-    """The controller: a viewing port on to the void inside. Formed, the rim burns."""
-    c = machine_casing()
-    c.rect(3, 3, 12, 12, CASING[0])
+    """The controller: a viewing port on to the void inside, set in the Extreme Temperature
+    Casing it stands in. Formed, the rim burns."""
+    c = machine_casing(SCORCH)
+    c.rect(3, 3, 12, 12, SCORCH[0])
     c.paint([
         "00000000",
         "01111110",
@@ -1144,8 +1330,23 @@ def surge_bank_bottom():
     c.save("surge_bank_bottom", BLOCK_DIR)
 
 
-def flux_crystal():
-    """A cut gem: a bright core, facet lines, and a darker girdle so it reads at 16x."""
+# The three Flux Crystals (Symo's pick of 2026-12-18, "B: chemistry colour"; the sheet is
+# design/battery-chemistries.md): the cut gem in its chemistry's colour, seated in a cup of the
+# metal it is made with. Darkest first, like every ramp here.
+LEAD_METAL = [(33, 36, 46), (52, 57, 71), (74, 80, 96), (99, 106, 122), (131, 138, 154)]
+LITHIUM_METAL = [(104, 100, 128), (150, 146, 176), (194, 192, 214), (224, 224, 238), (248, 248, 255)]
+LEAD_GEM = [(24, 26, 52), (44, 48, 96), (72, 80, 148), (112, 124, 196), (176, 188, 240)]
+NICKEL_GEM = [(10, 58, 40), (18, 100, 64), (36, 150, 92), (86, 204, 132), (176, 244, 196)]
+LITHIUM_GEM = [(84, 14, 48), (140, 26, 76), (200, 48, 104), (240, 104, 150), (255, 190, 214)]
+FLUX_CRYSTALS = (
+    ("lead_flux_crystal", LEAD_GEM, LEAD_METAL),
+    ("nickel_flux_crystal", NICKEL_GEM, NICKEL),
+    ("lithium_flux_crystal", LITHIUM_GEM, LITHIUM_METAL),
+)
+
+
+def flux_crystal(name, gem, metal):
+    """A cut gem: a bright core, facet lines and a darker girdle, in a cup of its metal."""
     c = Canvas()
     body = (
         (7, 2, 8, 2),
@@ -1157,24 +1358,43 @@ def flux_crystal():
         (7, 13, 8, 13),
     )
     for x0, y0, x1, y1 in body:
-        c.rect(x0, y0, x1, y1, FLUX[2])
+        c.rect(x0, y0, x1, y1, gem[2])
 
     # Facets: a lit left shoulder, a shadowed right one, and a highlight down the middle.
-    c.rect(6, 4, 7, 5, FLUX[3])
-    c.rect(5, 6, 6, 9, FLUX[3])
-    c.rect(9, 6, 10, 9, FLUX[1])
-    c.rect(8, 10, 9, 11, FLUX[1])
-    c.vline(7, 3, 12, FLUX[4])
-    c.dot(8, 4, FLUX[4])
-    c.dot(8, 9, FLUX[4])
+    c.rect(6, 4, 7, 5, gem[3])
+    c.rect(5, 6, 6, 9, gem[3])
+    c.rect(9, 6, 10, 9, gem[1])
+    c.rect(8, 10, 9, 11, gem[1])
+    c.vline(7, 3, 12, gem[4])
+    c.dot(8, 4, gem[4])
+    c.dot(8, 9, gem[4])
 
     # Girdle, so the silhouette does not bleed into a bright inventory background.
-    c.hline(7, 8, 13, FLUX[0])
-    c.dot(4, 6, FLUX[0])
-    c.dot(4, 9, FLUX[0])
-    c.dot(11, 6, FLUX[0])
-    c.dot(11, 9, FLUX[0])
-    c.save("flux_crystal")
+    c.hline(7, 8, 13, gem[0])
+    c.dot(4, 6, gem[0])
+    c.dot(4, 9, gem[0])
+    c.dot(11, 6, gem[0])
+    c.dot(11, 9, gem[0])
+
+    # The cup: the gem's lower three rows in the metal, lit from the top left like the gem, and
+    # the two ends of the girdle above it turned into the cup's rim.
+    c.rect(5, 10, 10, 11, metal[2])
+    c.rect(6, 12, 9, 12, metal[1])
+    c.rect(7, 13, 8, 13, metal[0])
+    c.rect(5, 10, 6, 10, metal[4])
+    c.rect(7, 10, 8, 10, metal[3])
+    c.dot(10, 10, metal[1])
+    c.dot(5, 11, metal[3])
+    c.dot(10, 11, metal[0])
+    c.dot(9, 11, metal[1])
+    c.dot(4, 9, metal[1])
+    c.dot(11, 9, metal[0])
+    c.save(name)
+
+
+def flux_crystals():
+    for name, gem, metal in FLUX_CRYSTALS:
+        flux_crystal(name, gem, metal)
 
 
 def flux_coupler():
@@ -1334,16 +1554,16 @@ def thermal_probe():
 
 LINKING_TOOL = (
     "................",
-    "..........rn....",
-    ".........ron....",
-    "........ron.....",
-    "........qon..rn.",
-    "........qppqqon.",
-    "........qoooon..",
-    ".......rednnn...",
-    "......rbdc......",
-    ".....ronb.......",
-    "....zwn.........",
+    "........c.....d.",
+    "...........e....",
+    "..........edc...",
+    ".........ddccb..",
+    ".........4ccb...",
+    "........410a....",
+    ".......410....c.",
+    "......410.......",
+    ".....z10........",
+    "....zwv.........",
     "...zwv..........",
     "..zwv...........",
     ".zwv............",
@@ -1353,10 +1573,10 @@ LINKING_TOOL = (
 
 
 def linking_tool():
-    """Symo's pick C of candidates/tools.png (2026-12-13): a stubby nickel tool with an open
-    jaw, a void grip, and a flux lens at the neck, the half a wrench does not have."""
+    """Symo's pick A of candidates/tools.png (2026-12-15, in place of C of 2026-12-13): a wand,
+    a steel rod on a void grip with a flux crystal at the tip and three sparks round it."""
     c = Canvas()
-    c.paint_ramps(LINKING_TOOL, {"nopqr": NICKEL, "vwxyz": VOID, "abcde": FLUX})
+    c.paint_ramps(LINKING_TOOL, {"01234": STEEL, "vwxyz": VOID, "abcde": FLUX})
     c.save("linking_tool")
 
 
@@ -1386,34 +1606,6 @@ def filter_item():
     c = Canvas()
     c.paint_ramps(FILTER, {"01234": STEEL, "fghij": CASING, "abcde": FLUX})
     c.save("filter")
-
-
-MACHINE_FRAME = (
-    "................",
-    ".....4333333331.",
-    "....32fffffff21.",
-    "...3.2ffffff2f1.",
-    "..3..2fffff2ff1.",
-    ".r44444444qfff1.",
-    ".4322222210fff1.",
-    ".42..2fff10fff1.",
-    ".42..2fff10fff1.",
-    ".42..2fff10fff1.",
-    ".42..2111101111.",
-    ".42......10..1..",
-    ".42......10.1...",
-    ".42222222101....",
-    ".p00000000o.....",
-    "................",
-)
-
-
-def machine_frame():
-    """Symo's pick C of candidates/tools.png (2026-12-13): the empty cage seen at an angle,
-    steel bars with nickel corner plates and a dark casing panel at its back."""
-    c = Canvas()
-    c.paint_ramps(MACHINE_FRAME, {"01234": STEEL, "fghij": CASING, "nopqr": NICKEL})
-    c.save("machine_frame")
 
 
 # The heap every dust is poured as; the ramp tells the metals apart.
@@ -1461,12 +1653,91 @@ def machine_gui():
     s.save("machine")
 
 
-def logic_port():
-    """The pad itself: a thin plate with an emitter ring, so a linked face reads at a glance.
+# The pad's ring, twelve by twelve at (2, 2) of the texture. Written out because a ring this
+# small is drawn, not computed. Its body (the "2", "3" and "4" outside the eye) is what the
+# pad's model tints by channel; the eye and the four corners are the other two things a tint
+# switches.
+PAD_RING = [
+    "....0000....",
+    "..00222200..",
+    ".0223333200.",
+    ".0234..4320.",
+    "0223.44.3220",
+    "0234.44.4320",
+    "0234.44.4320",
+    "0223.44.3220",
+    ".0234..4320.",
+    ".0223333200.",
+    "..00222200..",
+    "....0000....",
+]
+PAD_AT = 2
+PAD_EYE = [(x, y) for y in range(4, 8) for x in (5, 6)]
+# The plate round each mounting screw: red when the pad waits for redstone (Symo, 2026-12-16:
+# "bright red in all 4 corners"). Flat plate, so a tint of the plate's own colour hides them.
+PAD_CORNERS = [(1, 0), (0, 1), (1, 1), (10, 0), (11, 1), (10, 1),
+               (0, 10), (1, 11), (1, 10), (11, 10), (10, 11), (10, 10)]
+# A tint multiplies, so what it colours is a grey ramp: the ring's three shades, the rest white.
+PAD_GREY = {"2": 168, "3": 212, "4": 255}
+# Sixteen pieces, one a channel when a pad is on all of them; fewer channels share the ring
+# (Symo's pick of 2026-12-16; the rule is `logistics/PadLook.wedgeChannel`).
+PAD_WEDGES = 16
 
-    Full-bleed rather than an item silhouette -- this one is a block texture, and the model
-    wraps it round a 2px slab, so the edges have to tile against whatever it is stuck to.
+
+def pad_wedge(x, y, wedges=PAD_WEDGES):
+    """Which wedge of the ring a pixel lies in, clockwise from the top."""
+    angle = math.degrees(math.atan2(x - 5.5, 5.5 - y)) % 360
+    return int(angle * wedges // 360) % wedges
+
+
+def pad_body():
+    """Every pixel of the ring's body with its grey: (x, y) -> shade."""
+    return {(x, y): PAD_GREY[char]
+            for y, row in enumerate(PAD_RING) for x, char in enumerate(row)
+            if char in PAD_GREY and (x, y) not in PAD_EYE}
+
+
+def pad_parts(wedges=PAD_WEDGES):
+    """The overlays the pad's model lays over the plate and tints, by texture name.
+
+    `logic_pad_wedge_<n>` for the wedges of the ring and `logic_pad_corners`. Every pixel of the
+    ring's body is in exactly one wedge.
     """
+    parts = {}
+    for wedge in range(wedges):
+        parts[f"logic_pad_wedge_{wedge}"] = {at: grey for at, grey in pad_body().items()
+                                             if pad_wedge(*at, wedges) == wedge}
+    parts["logic_pad_corners"] = {at: 255 for at in PAD_CORNERS}
+    return parts
+
+
+def pad_check(wedges=PAD_WEDGES):
+    """The wedges are the ring: each pixel once, none empty, the four quarters about alike;
+    the corners lie on flat plate, where a tint of the plate's colour hides them."""
+    parts = pad_parts(wedges)
+    rings = [parts[f"logic_pad_wedge_{n}"] for n in range(wedges)]
+    wrong = []
+    covered = [at for wedge in rings for at in wedge]
+    if sorted(covered) != sorted(pad_body()):
+        wrong.append("the wedges do not cover the ring's body once each")
+    if any(not wedge for wedge in rings):
+        wrong.append("a wedge holds no pixel")
+    quarters = [sum(len(rings[q * wedges // 4 + n]) for n in range(wedges // 4)) for q in range(4)]
+    # The ring is a pixel thinner on its shadow side, so a quarter may be one short.
+    if max(quarters) - min(quarters) > 1:
+        wrong.append(f"the four quarters hold {quarters} pixels, more than one apart")
+    plate = pad_plate().px
+    for x, y in PAD_CORNERS:
+        if PAD_RING[y][x] != ".":
+            wrong.append(f"the corner pixel {x},{y} lies on the ring")
+        if plate[PAD_AT + x, PAD_AT + y][:3] != CASING[2]:
+            wrong.append(f"the corner pixel {x},{y} is not flat plate")
+    if wrong:
+        raise SystemExit("logic pad: " + "; ".join(wrong))
+
+
+def pad_plate():
+    """The plate with nothing on it: the side of a pad that lies against its machine."""
     c = Canvas()
 
     # Plate with a bevel, lit upper left like everything else.
@@ -1480,25 +1751,46 @@ def logic_port():
     # Mounting screws.
     for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
         c.dot(x, y, CASING[0])
+    return c
 
-    # Emitter ring. Written out because a ring this small is drawn, not computed.
-    ring = [
-        "....0000....",
-        "..00222200..",
-        ".02233332 0.",
-        ".0234..4320.",
-        "0223.44.3220",
-        "0234.44.4320",
-        "0234.44.4320",
-        "0223.44.3220",
-        ".0234..4320.",
-        ".02233332 0.",
-        "..00222200..",
-        "....0000....",
-    ]
-    c.paint([row.replace(" ", "0") for row in ring], FLUX, 2, 2)
 
-    c.save("logic_port", BLOCK_DIR)
+def pad_base():
+    """The plate with its emitter ring in the item's blue: the Logic Pad in a hand."""
+    c = pad_plate()
+    c.paint(PAD_RING, FLUX, PAD_AT, PAD_AT)
+    return c
+
+
+def pad_off():
+    """The placed pad with nothing on: what its overlays lie on.
+
+    The ring's outline and an unlit eye, and the ring's body in the plate's own colour: the
+    picture of a pad on no channel, so a renderer that knows no tint still shows a pad.
+    """
+    c = pad_base()
+    for (x, y), grey in pad_body().items():
+        c.dot(PAD_AT + x, PAD_AT + y, tuple(channel * grey // 255 for channel in CASING[2]))
+    for x, y in PAD_EYE:
+        c.dot(PAD_AT + x, PAD_AT + y, CASING[0])
+    return c
+
+
+def logic_pad():
+    """The pad itself: a thin plate with an emitter ring, so a linked face reads at a glance.
+
+    Full-bleed rather than an item silhouette -- this one is a block texture, and the model
+    wraps it round a 2px slab, so the edges have to tile against whatever it is stuck to.
+    The placed pad shows its channels in the ring (Symo's picks of `design/pad-window.md`):
+    `logic_pad_off` under the overlays of `pad_parts`, each a grey mask the model tints.
+    """
+    pad_check()
+    pad_base().save("logic_pad", BLOCK_DIR)
+    pad_off().save("logic_pad_off", BLOCK_DIR)
+    for name, spots in pad_parts().items():
+        c = Canvas()
+        for (x, y), grey in spots.items():
+            c.dot(PAD_AT + x, PAD_AT + y, (grey, grey, grey))
+        c.save(name, BLOCK_DIR)
 
 
 def link_range_upgrade():
@@ -1624,12 +1916,13 @@ def main():
     tier_upgrade("gold_tier_upgrade", GOLD)
     tier_upgrade("diamond_tier_upgrade", FLUX)
     tier_upgrade("netherite_tier_upgrade", TRIM)
-    tier_upgrade("ultimate_tier_upgrade", STAR)
+    # Purple, the palette's Void: the Nether Star's pale violet read as white beside iron's
+    # (Symo, 2026-12-18: "ultimate tier upgrade should be purple").
+    tier_upgrade("ultimate_tier_upgrade", VOID)
     config_card()
     linking_tool()
     thermal_probe()
     filter_item()
-    machine_frame()
     metal_dust("iron_dust", SILVER)
     metal_dust("copper_dust", COPPER)
     metal_dust("gold_dust", GOLD)
@@ -1678,13 +1971,13 @@ def main():
     crystal_charger_front()
     crystal_charger_top()
     crystal_charger_bottom()
-    flux_crystal()
+    flux_crystals()
     flux_coupler()
     energy_injector_side()
     energy_injector_front()
     energy_injector_top()
     energy_injector_bottom()
-    logic_port()
+    logic_pad()
     link_range_upgrade()
     unbound_link_card()
 
@@ -1711,6 +2004,12 @@ def main():
     tesla_array_front(True)
     annihilation_furnace_front(False)
     annihilation_furnace_front(True)
+    # The Annihilation Furnace's own wall (Symo, 2026-12-15, design/cost-ladder.md).
+    machine_casing_block(False, SCORCH, "extreme_temperature_casing", (HEAT[0], HEAT[2]))
+    machine_casing_block(True, SCORCH, "extreme_temperature_casing")
+    machine_casing_panel(SCORCH, "extreme_temperature_casing")
+    for index in (1, 2, 3, 4):
+        machine_casing_panel_detail(index, SCORCH, "extreme_temperature_casing", (HEAT[0], HEAT[2]))
     corium_still()
     corium_flow()
     geothermal_tap_side()

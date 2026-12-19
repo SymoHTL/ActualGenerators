@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -116,17 +117,12 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         sampleIfDue(level, pos);
         if (ratePerTick <= 0 || energy.isFull()) {
-            return false;
+            return stop(ratePerTick <= 0 ? Halt.NO_SPAWNER : Halt.BUFFER_FULL);
         }
-        energy.generate(generatedEnergyPerTick());
+        make(generatedEnergyPerTick());
         return true;
     }
 

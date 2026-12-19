@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -39,11 +40,11 @@ public final class CrystalChargerTests {
      */
     @GameTest(template = EMPTY)
     public static void aSingleCrystalIsAnOrdinaryFeBattery(GameTestHelper helper) {
-        ItemStack crystal = ModItems.FLUX_CRYSTAL.toStack();
+        ItemStack crystal = ModItems.LEAD_FLUX_CRYSTAL.toStack();
 
         IEnergyStorage battery = crystal.getCapability(Capabilities.EnergyStorage.ITEM);
         helper.assertTrue(battery != null, "a crystal must expose the standard FE item capability");
-        helper.assertValueEqual((long) battery.getMaxEnergyStored(), FluxCrystalItem.capacity(),
+        helper.assertValueEqual((long) battery.getMaxEnergyStored(), ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
                 "with its full capacity");
 
         int accepted = battery.receiveEnergy(Integer.MAX_VALUE, false);
@@ -53,7 +54,7 @@ public final class CrystalChargerTests {
         helper.assertValueEqual(battery.getEnergyStored(), accepted, "and read back through the capability");
 
         // The battery-item convention: a stack is not one big cell.
-        ItemStack pile = ModItems.FLUX_CRYSTAL.toStack(16);
+        ItemStack pile = ModItems.LEAD_FLUX_CRYSTAL.toStack(16);
         helper.assertTrue(pile.getCapability(Capabilities.EnergyStorage.ITEM) == null,
                 "a stack must not charge as though it were a single crystal");
 
@@ -63,10 +64,10 @@ public final class CrystalChargerTests {
     /** Full crystals stack with full ones and empty with empty, or a chest of them is useless. */
     @GameTest(template = EMPTY)
     public static void crystalsAtTheSameChargeStack(GameTestHelper helper) {
-        ItemStack emptyOne = ModItems.FLUX_CRYSTAL.toStack();
-        ItemStack emptyTwo = ModItems.FLUX_CRYSTAL.toStack();
-        ItemStack fullOne = FluxCrystalItem.withEnergy(emptyOne, 1, FluxCrystalItem.capacity());
-        ItemStack fullTwo = FluxCrystalItem.withEnergy(emptyOne, 1, FluxCrystalItem.capacity());
+        ItemStack emptyOne = ModItems.LEAD_FLUX_CRYSTAL.toStack();
+        ItemStack emptyTwo = ModItems.LEAD_FLUX_CRYSTAL.toStack();
+        ItemStack fullOne = FluxCrystalItem.withEnergy(emptyOne, 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity());
+        ItemStack fullTwo = FluxCrystalItem.withEnergy(emptyOne, 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity());
 
         helper.assertTrue(ItemStack.isSameItemSameComponents(emptyOne, emptyTwo), "two empties stack");
         helper.assertTrue(ItemStack.isSameItemSameComponents(fullOne, fullTwo), "two fulls stack");
@@ -103,14 +104,14 @@ public final class CrystalChargerTests {
         int count = 16;
         // Nearly full to start with, so the whole stack finishes inside the machine's own buffer
         // rather than waiting on a supply the test would have to fake.
-        long start = FluxCrystalItem.capacity() - 5_001;
+        long start = ModItems.LEAD_FLUX_CRYSTAL.get().capacity() - 5_001;
         helper.startSequence()
                 .thenExecute(() -> {
                     helper.setBlock(MACHINE, ModBlocks.CRYSTAL_CHARGER.get());
                     CrystalChargerBlockEntity machine = machine(helper);
                     machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
                     machine.inputHandler().insertItem(0,
-                            FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), count, start), false);
+                            FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), count, start), false);
                 })
                 .thenIdle(200)
                 .thenExecute(() -> {
@@ -121,7 +122,7 @@ public final class CrystalChargerTests {
 
                     helper.assertValueEqual(output.getCount(), count, "every crystal in the stack comes back");
                     helper.assertTrue(machine.processing().isEmpty(), "with nothing left mid-charge");
-                    helper.assertValueEqual(FluxCrystalItem.energyOf(output), FluxCrystalItem.capacity(),
+                    helper.assertValueEqual(FluxCrystalItem.energyOf(output), ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
                             "charged to the top, not to a rounded-down approximation");
                     helper.assertValueEqual(held - start * count, spent,
                             "and the buffer paid exactly what the crystals gained, to the FE");
@@ -149,7 +150,7 @@ public final class CrystalChargerTests {
                     machine.toggleMode();
                     machine.energyStorage().setEnergy(0);
                     machine.inputHandler().insertItem(0,
-                            FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), count, charge), false);
+                            FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), count, charge), false);
                 })
                 .thenIdle(200)
                 .thenExecute(() -> {
@@ -178,7 +179,7 @@ public final class CrystalChargerTests {
                     helper.setBlock(MACHINE, ModBlocks.CRYSTAL_CHARGER.get());
                     CrystalChargerBlockEntity machine = machine(helper);
                     machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
-                    machine.inputHandler().insertItem(0, ModItems.FLUX_CRYSTAL.toStack(count), false);
+                    machine.inputHandler().insertItem(0, ModItems.LEAD_FLUX_CRYSTAL.toStack(count), false);
                 })
                 .thenIdle(20)
                 .thenExecute(() -> {
@@ -196,9 +197,10 @@ public final class CrystalChargerTests {
     }
 
     /**
-     * The reason it takes one crystal at a time: a stack feeds through steadily. Charged crystals
-     * appear in the output while the rest of the stack is still queued, rather than the whole lot
-     * vanishing into the machine and reappearing minutes later.
+     * The reason it takes one crystal at a time while its rate is under a crystal a tick: a stack
+     * feeds through steadily. Charged crystals appear in the output while the rest of the stack is
+     * still queued, rather than the whole lot vanishing into the machine and reappearing minutes
+     * later.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void crystalsComeOutOneAtATimeRatherThanAllAtOnce(GameTestHelper helper) {
@@ -210,8 +212,8 @@ public final class CrystalChargerTests {
                     machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
                     machine.inputHandler().insertItem(0,
                             // Four ticks of work each, so a crystal is visibly in hand mid-stack.
-                            FluxCrystalItem.withEnergy(ModItems.FLUX_CRYSTAL.toStack(), count,
-                                    FluxCrystalItem.capacity() - 4L * machine.ratePerTick()), false);
+                            FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), count,
+                                    ModItems.LEAD_FLUX_CRYSTAL.get().capacity() - 4L * machine.ratePerTick()), false);
                 })
                 .thenIdle(6)
                 .thenExecute(() -> {
@@ -221,10 +223,49 @@ public final class CrystalChargerTests {
                     helper.assertTrue(output.getCount() >= 1 && output.getCount() < count,
                             "some of the stack should be done and the rest still coming, got "
                                     + output.getCount() + " of " + count);
-                    helper.assertValueEqual(FluxCrystalItem.energyOf(output), FluxCrystalItem.capacity(),
+                    helper.assertValueEqual(FluxCrystalItem.energyOf(output), ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
                             "and what has come out is finished, not part way");
                     helper.assertValueEqual(machine.processing().getCount(), 1,
                             "with exactly one crystal in hand at a time");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Fitted, it fills as many crystals a tick as its rate covers, up to {@code crystalsAtOnce}
+     * (ten by default): ten times what one crystal at a time gave a full slot of energy upgrades
+     * (Symo, 2026-12-15: "crystal charger fitted rate needs to be 10x"). The buffer is topped up
+     * every tick, so the reading is the charger's own pace, and every crystal that comes out is
+     * full and came out with the nine others of its lot.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aFittedChargerFillsTenCrystalsATick(GameTestHelper helper) {
+        int ticks = 5;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(MACHINE, ModBlocks.CRYSTAL_CHARGER.get());
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    IItemHandler upgrades = machine.upgradeInventory();
+                    upgrades.insertItem(UpgradeType.ENERGY.ordinal(),
+                            new ItemStack(ModItems.ENERGY_UPGRADE.get(), machine.maxUpgrades(UpgradeType.ENERGY)), false);
+                    machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
+                    machine.inputHandler().insertItem(0, ModItems.LEAD_FLUX_CRYSTAL.toStack(64), false);
+                })
+                .thenExecuteFor(ticks, () -> {
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
+                    machine.wake();
+                })
+                .thenExecute(() -> {
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    ItemStack output = machine.outputHandler().getStackInSlot(0);
+                    helper.assertValueEqual(machine.crystalsAtOnce(ModItems.LEAD_FLUX_CRYSTAL.get().capacity()), 10,
+                            "a full slot of energy upgrades fills ten empty crystals a tick");
+                    helper.assertTrue(output.getCount() >= 10 * (ticks - 2),
+                            "ten crystals a tick in " + ticks + " ticks, got " + output.getCount());
+                    helper.assertValueEqual(output.getCount() % 10, 0, "each lot comes out whole");
+                    helper.assertValueEqual(FluxCrystalItem.energyOf(output), ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
+                            "and what has come out is full");
                 })
                 .thenSucceed();
     }
@@ -237,6 +278,6 @@ public final class CrystalChargerTests {
         if (helper.getBlockEntity(MACHINE) instanceof CrystalChargerBlockEntity machine) {
             return machine;
         }
-        throw new IllegalStateException("no crystal charger at " + MACHINE);
+        throw new GameTestAssertException("no crystal charger at " + MACHINE);
     }
 }

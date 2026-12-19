@@ -1,8 +1,9 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -25,7 +26,6 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * A tier of the block itself: iron, gold, diamond, netherite, ultimate. One goes into a machine or
@@ -58,20 +58,20 @@ public class TierUpgradeItem extends Item {
 
     /** "2" rather than "2.0", "1.5" as it is. */
     public static String multiplier(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.format(Locale.ROOT, "%.1f", value);
+        return dev.symo.actualgenerators.Numbers.multiplier(value);
     }
 
     /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */
-    private record TierSlot(IItemHandler handler, int slot, @Nullable PortFace pad) {
+    private record TierSlot(IItemHandler handler, int slot, @Nullable PadFace pad) {
     }
 
     private static @Nullable TierSlot tierSlotAt(Level level, BlockPos pos, Direction clickedFace) {
         if (level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine.acceptsTier() ? new TierSlot(machine.tierSlot(), 0, null) : null;
         }
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            PortFace face = port.faceFor(clickedFace);
-            return face == null ? null : new TierSlot(face.upgradeHandler(), PortFace.SLOT_TIER, face);
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            PadFace face = padBlock.faceFor(clickedFace);
+            return face == null ? null : new TierSlot(face.upgradeHandler(), PadFace.SLOT_TIER, face);
         }
         return null;
     }
@@ -117,14 +117,12 @@ public class TierUpgradeItem extends Item {
             return InteractionResult.CONSUME;
         }
         held.shrink(1);
-        if (!old.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(old);
-        }
+        // No slot packet of its own: the player's inventory window sends what changed on its next
+        // broadcast, as it does for what a pasted card gives back.
+        PadSnapshot.giveBack(player, old);
         level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
-        Component installed = Component.translatable("item.actualgenerators.tier_upgrade.installed", tier.displayName());
-        // A labelled pad hands its new tier on to every pad wearing the label, as the window's slot does.
-        player.displayClientMessage(target.pad() == null || serverPlayer == null ? installed
-                : LinkNetworkManager.changedByHand(target.pad(), serverPlayer, installed), true);
+        // Into this pad and no other: a label hands on settings, never an upgrade.
+        player.displayClientMessage(Component.translatable("item.actualgenerators.tier_upgrade.installed", tier.displayName()), true);
         return InteractionResult.CONSUME;
     }
 

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "C": {
+      "item": "actualgenerators:nickel_flux_crystal"
+    },
+    "L": {
+      "item": "actualgenerators:lithium_carbonate"
+    }
+  },
+  "pattern": [
+    " L ",
+    "CBC",
+    " L "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:lithium_flux_crystal"
+  }
+}

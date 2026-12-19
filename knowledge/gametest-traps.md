@@ -16,12 +16,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - An item that acts on a block hooks **`onItemUseFirst`**, never `useOn`. `useOn` is unreachable
     on any block of ours, because every one of them opens a window.
   - A gametest that calls `ItemStack.useOn(...)` or a block method directly proves NOTHING about a
-    player's click. Drive `player.gameMode.useItemOn(...)` — `LinkPortTests.rightClick` does it,
-    and `LinkPortTests.testPlayer` makes a connection-less `ServerPlayer` that survives it
+    player's click. Drive `player.gameMode.useItemOn(...)` — `LogicPadTests.rightClick` does it,
+    and `LogicPadTests.testPlayer` makes a connection-less `ServerPlayer` that survives it
     (`makeMockServerPlayerInLevel` runs the whole join, and Jade's greeting payload kills it). It
     also overrides `openMenu` to set `containerMenu` without a packet, so a click that opens a
     window (the tool's picker, the pad's window) can be followed by `clickMenuButton` calls.
-    A click whose answer is a packet needs `LinkPortTests.withAConnection` around it, and a
+    A click whose answer is a packet needs `LogicPadTests.withAConnection` around it, and a
     refused break is one: `CommonHooks.fireBlockBreak` sends the block back to the client when
     a listener cancels it. The claim tests of the hatch swap were green under their mutation
     (the swap asked nothing, so nothing was refused) and red unmutated on that null
@@ -29,7 +29,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   - This shipped a linking tool that could only ever UNLINK, past 124 green tests.
 - **Build the rig the way a player builds it.** A gametest that calls `setBlock` and the manager
   proves the arithmetic and nothing else; `aPlayerCanBuildAWorkingLinkWithNothingButTheItems`
-  places the pads by clicking barrels with the port item, puts them on a network through the
+  places the pads by clicking barrels with the pad item, puts them on a network through the
   tool's picker and sets the channel up with the pad window's own buttons, and it is the one that
   catches "doesn't work". Two facts it cost an evening to learn: the `platform`
   template's floor lands on helper-relative **y=1**, so a placed rig stands a layer above where the
@@ -94,14 +94,58 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     read 2000 mB as a dupe). Set air first.
   - The templates' floor is at relative y 1 (the template's y 0 sits one above the structure
     block), and the world under it is air. A rig whose bottom course replaces the floor has air
-    under it, and `LinkPortTests.rightClick` on that air places INTO it, one lower: the
+    under it, and `LogicPadTests.rightClick` on that air places INTO it, one lower: the
     controller put back under the plant's front wall missed its gap. Click the side of a
     neighbour crouching, the way a player puts a block into a gap in a wall.
   HAZARD: no gate; each showed as a red run with nothing broken, which is why a new test runs
   once before its mutation run.
+- **A step of a sequence catches `GameTestAssertException` and nothing else.** The test method's
+  own body is wrapped in a catch for any exception, so a rig helper that throws there fails its
+  test. Inside `thenExecute` or `thenWaitUntil` the same throw is not caught: it ends the server
+  ("Encountered an unexpected exception", "Game test server crashed"), the run has no "required
+  tests" line and every test after it is lost. On 2026-12-16 a mutation run under `-Pcompat` died
+  that way: with `matchState` switched off, `LogicPadTests.face()` said "no pad on the north
+  face" with an `IllegalStateException` from inside a step of
+  `aPadsDataPutIntoAStandingPadPutsItOnItsNetwork`, seven minutes in. The 65 throws of the rigs
+  and walkers in `gametest/` are `GameTestAssertException`s since; gate
+  `checkRigsFailTheirOwnTest` in `./gradlew build` (seen red with one helper put back). What it
+  does not see: a `NullPointerException` or a failed cast a step runs into by itself, and
+  `helper.assertValueEqual(actual, ...)`, which calls `actual.equals` and throws on a null: for a
+  value that can be null (a pad's placer), write `expected.equals(actual)` in an `assertTrue`.
 - **The dev server config is the code's, and some of its operations are long.** An Enchantment
   Combustor takes 1,000 ticks a Sharpness V book bare (112 fully fitted), so three burns one
   after another in one test ran past a 1,200-tick timeout and were red at "the fitted burn
   finishes" (2026-12-12, `SpeedSwapTests.aBurnFinishedBareAfterAFittedStartIsPaidEachShareAtItsRate`).
   Rigs that are compared go side by side and start in the same tick; a timeout is sized from the
   config's numbers, read in the rig (`baseTicksPerItem()`), never from a guess. HAZARD: no gate.
+- **A test of a wake shares its tick with the machine's own idle look.** An idle machine looks
+  again every `idleRecheckTicks` (20), so a rig that changes something at a round tick and
+  checks four ticks later can be green with the wake gone
+  (`aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`, 2026-12-16). Make the machine
+  look two ticks before the change (`wake()`), then its own next look is a whole back-off away.
+  `knowledge/why-a-machine-stands-still.md`. HAZARD: no gate; the mutation run is what found it.
+- **A pit needs its own floor.** The `arena` template has no block at relative y 0 where a
+  rig digs; a pig set into a one-block pit of Corium sank through the missing floor in six
+  ticks and the test read "hit once and not again" (2026-12-17). A rig lays every block its
+  mob stands on.
+- **Count, then clear.** A loop that counted fire and set each block to air in one pass
+  removed the planks under a fire before it reached the fire, which went out on the
+  neighbour update: "lava lit nothing". The control was what showed it; a count of nought
+  from the thing under test would have passed.
+- **The gametest server runs with `doFireTick` off**, so nothing a fluid would light is lit.
+  A test of fire turns the rule on for its own synchronous calls and back in `finally`.
+- **A bare pad sends its Amount, not the stack.** Sixteen cobblestone go over four a send,
+  so "the stack went over" ten ticks later is 4, and a reading that should fall to nought
+  after the last send needs a wait until the source is empty first.
+- **A mutation's line must not already stand in the file.** A helper that reverts by text
+  could not find `return true;` again among five and stopped with every mutation of the
+  batch still in; write the mutated line so it is the only one (`// mutation <name>`), and
+  never revert with `git checkout` over uncommitted work. HAZARD: no gate.
+- **`GameTestHelper.spawnItem(item, BlockPos)` sets the item on the block's CORNER.** In a
+  one-block pit of fluid the item entity starts inside the wall, is pushed out with physics
+  off and no `entityInside` is ever asked: the Corium test stayed red with the fix in. Use
+  `spawnItem(item, x + 0.5F, y + 0.5F, z + 0.5F)` (`CoriumTests.dropInto`).
+- **A test red for the right reason can stay red for the rig's.** Four of the 24 new tests of
+  2026-12-19 were still red with the fixes in, each for its own rig (two compared with the old
+  "would make" figure, one never gave Out its signal, one was the corner above). The first red
+  proves the test sees the defect; the first green candidate is read message by message.

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import com.mojang.authlib.GameProfile;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -142,13 +143,13 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (energy.isFull()) {
-            return false;
+            return stop(Halt.BUFFER_FULL);
         }
 
         findFoodIfDue(level, pos);
         if (food.isEmpty()) {
             progress = 0;
-            return false;
+            return stop(Halt.NO_LIGHT);
         }
 
         // A share of the graze at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
@@ -165,9 +166,9 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             // interval, since a sweep now would only find the refused ones again.
             food.clear();
             foundLast = false;
-            return false;
+            return stop(Halt.NO_LIGHT);
         }
-        energy.generate(earned);
+        make(earned);
         setChanged();
         return true;
     }

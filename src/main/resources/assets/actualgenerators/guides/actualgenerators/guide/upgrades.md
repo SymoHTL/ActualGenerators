@@ -12,11 +12,13 @@ item_ids:
 
 # Upgrades
 
-Four kinds, each with its own slot in the machine window, each made by the handful in a one-row
-recipe. A machine shows only the slots it will accept, and a slot stops at the number the machine
-actually counts, so a stack of sixty-four dropped in never has sixty doing nothing.
+Four kinds, each with its own slot in the machine's upgrade panel, each made one at a time in a
+one-row recipe. A machine shows only the slots it will accept, and a slot stops at the number the
+machine actually counts, so a stack of sixty-four dropped in never has sixty doing nothing.
 
-Drop an upgrade into its slot, or crouch and use it on the machine.
+The panel opens from the Upgrades tab at the top of the window's right edge; each row says how
+many are fitted, what they buy and what they cost. Drop an upgrade into its slot, shift-click it
+in the window (the panel may stay shut), or crouch and use it on the machine.
 
 ## Energy
 
@@ -72,8 +74,8 @@ operation every tick. Past that point extra speed is quadratic energy for nothin
 
 ## What refuses what
 
-A generator with no fuel to trade away, one paid by depth, weather or sunlight, takes energy
-upgrades only. Speed on such a machine would conjure FE rather than burn fuel faster for less, so
+A single-block generator with no fuel to trade away (the Hydrostatic Generator, the Impact
+Dynamo, the Spawner Siphon) takes energy upgrades only. Speed on such a machine would conjure FE rather than burn fuel faster for less, so
 the slot refuses the upgrade instead of taking it and ignoring it. Fuel-burning generators keep
 the normal speed scaling, at a yield penalty per item: faster burn, less energy per item.
 

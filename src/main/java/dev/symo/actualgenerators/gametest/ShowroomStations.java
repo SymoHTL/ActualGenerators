@@ -15,13 +15,15 @@ import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
-import dev.symo.actualgenerators.logistics.PortChannel;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
@@ -198,7 +200,7 @@ public final class ShowroomStations {
     /** Every machine but the tap, on one network, fed from chests and emptied into one. */
     public static final class Base extends BenchStations.Station {
         private final Watch watch = new Watch();
-        private final List<PortFace> pads = new ArrayList<>();
+        private final List<PadFace> pads = new ArrayList<>();
         private final Map<String, BlockPos> lamps = new HashMap<>();
         private @Nullable UUID network;
 
@@ -226,10 +228,9 @@ public final class ShowroomStations {
         void raise(GameTestHelper helper) {
             ServerLevel level = helper.getLevel();
             watch.start(level.getGameTime());
-            LinkNetworkManager manager = LinkPortTests.manager(helper);
+            LinkNetworkManager manager = LogicPadTests.manager(helper);
             network = manager.create(NETWORK, level.dimension());
             manager.setChannelKind(network, POWER, TransferKind.ENERGY, true);
-            manager.setChannelDistribution(network, POWER, TransferKind.ENERGY, Distribution.EVEN_SPLIT);
             for (int channel = RAW_IRON; channel <= PRODUCTS; channel++) {
                 manager.setChannelKind(network, channel, TransferKind.ITEM, true);
             }
@@ -324,28 +325,28 @@ public final class ShowroomStations {
 
         private void machines(GameTestHelper helper) {
             machine(helper, IRON_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-            PortFace ironPad = onTop(helper, IRON_CRUSHER);
+            PadFace ironPad = onTop(helper, IRON_CRUSHER);
             take(ironPad, POWER, TransferKind.ENERGY, 0);
             take(ironPad, RAW_IRON, TransferKind.ITEM, 0);
             send(ironPad, STEEL_CHARGE, TransferKind.ITEM);
             supply(helper, IRON_CRUSHER, RAW_IRON, () -> new ItemStack(Items.RAW_IRON, 64));
 
             machine(helper, COAL_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-            PortFace coalPad = onTop(helper, COAL_CRUSHER);
+            PadFace coalPad = onTop(helper, COAL_CRUSHER);
             take(coalPad, POWER, TransferKind.ENERGY, 0);
             take(coalPad, COAL, TransferKind.ITEM, 0);
             send(coalPad, ALUMINIUM_CHARGE, TransferKind.ITEM);
             supply(helper, COAL_CRUSHER, COAL, () -> new ItemStack(Items.COAL, 64));
 
             machine(helper, CELL, ModBlocks.CORROSION_CELL.get(), CorrosionCellBlockEntity.class);
-            PortFace cellPad = onTop(helper, CELL);
+            PadFace cellPad = onTop(helper, CELL);
             send(cellPad, POWER, TransferKind.ENERGY);
             take(cellPad, COPPER, TransferKind.ITEM, 0);
             send(cellPad, PRODUCTS, TransferKind.ITEM);
             supply(helper, CELL, COPPER, () -> new ItemStack(Items.COPPER_BLOCK, 64));
 
             machine(helper, COMBUSTOR, ModBlocks.ENCHANTMENT_COMBUSTOR.get(), EnchantmentCombustorBlockEntity.class);
-            PortFace combustorPad = onTop(helper, COMBUSTOR);
+            PadFace combustorPad = onTop(helper, COMBUSTOR);
             send(combustorPad, POWER, TransferKind.ENERGY);
             take(combustorPad, BOOKS, TransferKind.ITEM, 0);
             send(combustorPad, PRODUCTS, TransferKind.ITEM);
@@ -359,11 +360,11 @@ public final class ShowroomStations {
             });
 
             machine(helper, CHARGER, ModBlocks.CRYSTAL_CHARGER.get(), CrystalChargerBlockEntity.class);
-            PortFace chargerPad = onTop(helper, CHARGER);
+            PadFace chargerPad = onTop(helper, CHARGER);
             take(chargerPad, POWER, TransferKind.ENERGY, 0);
             take(chargerPad, CRYSTALS, TransferKind.ITEM, 0);
             send(chargerPad, PRODUCTS, TransferKind.ITEM);
-            supply(helper, CHARGER, CRYSTALS, () -> new ItemStack(ModItems.FLUX_CRYSTAL.get()));
+            supply(helper, CHARGER, CRYSTALS, () -> new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
 
             helper.setBlock(SIPHON.east(), Blocks.SPAWNER);
             machine(helper, SIPHON, ModBlocks.SPAWNER_SIPHON.get(), SpawnerSiphonBlockEntity.class);
@@ -402,7 +403,7 @@ public final class ShowroomStations {
                 helper.setBlock(HYDROSTATIC.above(y), Blocks.WATER);
             }
             EnergyInjectorBlockEntity injector = machine(helper, INJECTOR, ModBlocks.ENERGY_INJECTOR.get(), EnergyInjectorBlockEntity.class);
-            if (LinkPortTests.manager(helper).joinInjector(injector, network) == null) {
+            if (LogicPadTests.manager(helper).joinInjector(injector, network) == null) {
                 throw new GameTestAssertException("the rig: the injector could not join " + network);
             }
             // The tap stands at the bottom of the world and the base at the top: the card, which
@@ -413,12 +414,12 @@ public final class ShowroomStations {
         }
 
         /** A pad on a machine's top face, which takes items both ways from it. */
-        private PortFace onTop(GameTestHelper helper, BlockPos at) {
+        private PadFace onTop(GameTestHelper helper, BlockPos at) {
             return onTop(helper, at, false);
         }
 
         /** Takes the machine's place in the room: {@code GameTestHelper.relativePos} mirrors x and z (gametest-traps). */
-        private PortFace onTop(GameTestHelper helper, BlockPos at, boolean diamond) {
+        private PadFace onTop(GameTestHelper helper, BlockPos at, boolean diamond) {
             MachineBlockEntity machine = EnergyBalanceTests.at(helper, at, MachineBlockEntity.class);
             if (machine.itemsForSide(null) != null) {
                 machine.sideConfig().set(TransferKind.ITEM, RelativeSide.TOP, IoMode.BOTH);
@@ -434,8 +435,8 @@ public final class ShowroomStations {
             send(pad(helper, chest.south(), Direction.NORTH, false), channel, TransferKind.ITEM);
         }
 
-        private PortFace pad(GameTestHelper helper, BlockPos at, Direction towards, boolean diamond) {
-            PortFace face = ShowroomStations.pad(helper, at, towards, network, diamond);
+        private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, boolean diamond) {
+            PadFace face = ShowroomStations.pad(helper, at, towards, network, diamond);
             pads.add(face);
             return face;
         }
@@ -467,7 +468,7 @@ public final class ShowroomStations {
             lamps.forEach((name, lamp) -> watch.lit(name, helper, lamp, now));
 
             List<String> away = new ArrayList<>();
-            for (PortFace pad : pads) {
+            for (PadFace pad : pads) {
                 if (!pad.inReach()) {
                     away.add(String.format(Locale.ROOT, "the pad at %s is %.1f from the network's centre, its reach %d",
                             pad.hostPos().subtract(helper.absolutePos(BlockPos.ZERO)).toShortString(),
@@ -501,7 +502,7 @@ public final class ShowroomStations {
             UUID gone = network;
             network = null;
             if (gone != null) {
-                LinkPortTests.manager(helper()).delete(gone, LinkPortTests.testPlayer(helper(), "showroom", 2));
+                LogicPadTests.manager(helper()).delete(gone, LogicPadTests.testPlayer(helper(), "showroom", 2));
             }
         }
     }
@@ -517,7 +518,7 @@ public final class ShowroomStations {
     public static final class Tap extends BenchStations.Station {
         private final Base base;
         private final Watch watch = new Watch();
-        private @Nullable PortFace pad;
+        private @Nullable PadFace pad;
 
         public Tap(Base base) {
             super(TAP, "running");
@@ -586,29 +587,35 @@ public final class ShowroomStations {
     // ------------------------------------------------------------------ building
 
     /** A pad on the network, with what a player would have fitted to it. */
-    static PortFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network,
+    static PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network,
                                 boolean diamond) {
-        LinkPortTests.pad(helper, at, towards);
-        PortFace face = EnergyBalanceTests.at(helper, at, LinkPortBlockEntity.class).face(towards);
+        LogicPadTests.pad(helper, at, towards);
+        PadFace face = EnergyBalanceTests.at(helper, at, LogicPadBlockEntity.class).face(towards);
         if (face == null) {
             throw new GameTestAssertException("the rig: no pad at " + at + " towards " + towards);
         }
         if (diamond) {
-            face.upgradeHandler().setStackInSlot(PortFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
+            face.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
         }
-        if (network == null || LinkPortTests.manager(helper).join(face, network) == null) {
+        if (network == null || LogicPadTests.manager(helper).join(face, network) == null) {
             throw new GameTestAssertException("the rig: the pad at " + at + " could not join " + network);
         }
         return face;
     }
 
-    static void send(PortFace pad, int channel, TransferKind kind) {
-        pad.link(channel, kind).setRole(false, true);
+    /** Sends on a channel; power is shared evenly among everything that takes it, each sender's own setting. */
+    static void send(PadFace pad, int channel, TransferKind kind) {
+        PadChannel link = pad.link(channel, kind);
+        link.setRole(false, true);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        if (kind == TransferKind.ENERGY) {
+            link.setDistribution(Distribution.EVEN_SPLIT);
+        }
     }
 
     /** Receives on a channel, keeping at most {@code keep} of each item in the block (none: no limit). */
-    static void take(PortFace pad, int channel, TransferKind kind, int keep) {
-        PortChannel link = pad.link(channel, kind);
+    static void take(PadFace pad, int channel, TransferKind kind, int keep) {
+        PadChannel link = pad.link(channel, kind);
         link.setRole(true, false);
         if (keep > 0) {
             link.setKeep(keep);
@@ -862,7 +869,7 @@ public final class ShowroomStations {
                     }
                 });
         if (mods != null) {
-            sequence = sequence.thenIdle(5).thenExecute(mods::finish);
+            sequence = sequence.thenIdle(5).thenWaitUntil(mods::assertThePadsSentFirst).thenExecute(mods::finish);
         }
         sequence = sequence.thenWaitUntil(() -> {
             String baseWrong = base.wrong();

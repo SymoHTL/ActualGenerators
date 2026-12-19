@@ -36,7 +36,7 @@ public final class SideConfig {
      * The default: nothing automatic, in either direction.
      *
      * <p>A freshly placed machine does what it is told and no more. Its faces are open, so pipes,
-     * ports and neighbours can move things through them from the first tick — but the machine
+     * pads and neighbours can move things through them from the first tick — but the machine
      * itself does not reach into a chest that happens to be beside it, and does not push its
      * results into whatever it was set down next to. Both are one click each in the side panel.
      */
@@ -85,8 +85,9 @@ public final class SideConfig {
         }
     }
 
-    public IoMode cycle(TransferKind kind, RelativeSide side) {
-        IoMode next = get(kind, side).next();
+    /** A face's mode one on, or one back: a left click and a right click on its button. */
+    public IoMode cycle(TransferKind kind, RelativeSide side, boolean back) {
+        IoMode next = back ? get(kind, side).previous() : get(kind, side).next();
         set(kind, side, next);
         return next;
     }

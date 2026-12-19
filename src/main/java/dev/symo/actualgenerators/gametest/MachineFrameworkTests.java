@@ -1,6 +1,13 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -9,6 +16,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import net.minecraft.gametest.framework.GameTestAssertException;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 import net.minecraft.world.inventory.AbstractContainerMenu;
 
@@ -18,23 +27,32 @@ import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
-import dev.symo.actualgenerators.menu.LinkPortMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.DialogText;
+import dev.symo.actualgenerators.menu.WindowText;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import net.minecraft.network.chat.Component;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -346,8 +364,14 @@ public final class MachineFrameworkTests {
                 "WITH_SIGNAL needs power");
         helper.assertTrue(!RedstoneMode.WITHOUT_SIGNAL.canRun(true) && RedstoneMode.WITHOUT_SIGNAL.canRun(false),
                 "WITHOUT_SIGNAL needs no power");
-        helper.assertTrue(!RedstoneMode.NEVER.canRun(true) && !RedstoneMode.NEVER.canRun(false),
-                "NEVER is a hard off switch");
+        // Three and no fourth: "Off" went on 2026-12-17, and a save that still holds it reads as Ignored.
+        helper.assertTrue(RedstoneMode.values().length == 3,
+                "a redstone mode is Ignored, Needs a signal or Needs no signal, and there are " + RedstoneMode.values().length);
+        helper.assertTrue(RedstoneMode.byOrdinal(3) == RedstoneMode.ALWAYS,
+                "a saved fourth mode reads as Ignored, and it read as " + RedstoneMode.byOrdinal(3));
+        for (RedstoneMode mode : RedstoneMode.values()) {
+            helper.assertTrue(mode.canRun(true) || mode.canRun(false), mode + " never runs: a mode that is only off is no mode");
+        }
 
         helper.succeed();
     }
@@ -563,7 +587,7 @@ public final class MachineFrameworkTests {
         // as a pair. A corrosion cell's buffer is 400,000, which is exactly the trap.
         helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof CorrosionCellBlockEntity cell)) {
-            throw new IllegalStateException("no corrosion cell at " + MACHINE);
+            throw new GameTestAssertException("no corrosion cell at " + MACHINE);
         }
         long capacity = cell.energyStorage().capacity();
         helper.assertTrue(capacity > Short.MAX_VALUE,
@@ -593,7 +617,7 @@ public final class MachineFrameworkTests {
     public static void theScreenReportsWhatTheMachineIsEarning(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof CorrosionCellBlockEntity cell)) {
-            throw new IllegalStateException("no corrosion cell at " + MACHINE);
+            throw new GameTestAssertException("no corrosion cell at " + MACHINE);
         }
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -602,11 +626,13 @@ public final class MachineFrameworkTests {
 
         cell.inputHandler().insertItem(0, new ItemStack(Items.COPPER_BLOCK, 4), false);
         CorrosionCellMenu loaded = new CorrosionCellMenu(2, player.getInventory(), cell);
-        helper.assertTrue(loaded.energyRate() > 0, "a loaded cell should report a live FE/t");
-        helper.assertValueEqual(loaded.energyRate(), cell.displayedEnergyRate(),
-                "and it should be the machine's own number");
-
-        helper.succeed();
+        // The figure is measured (machine/EnergyMeter): it is there once the cell has worked.
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(loaded.energyRate() > 0,
+                        "a loaded cell should report a live FE/t"))
+                .thenExecute(() -> helper.assertValueEqual(loaded.energyRate(), cell.displayedEnergyRate(),
+                        "and it should be the machine's own number"))
+                .thenSucceed();
     }
 
     // ------------------------------------------------------------------ installing without the screen
@@ -624,7 +650,7 @@ public final class MachineFrameworkTests {
         useOnMachine(helper, player, InteractionHand.MAIN_HAND);
 
         if (!(helper.getBlockEntity(MACHINE) instanceof CorrosionCellBlockEntity cell)) {
-            throw new IllegalStateException("no corrosion cell at " + MACHINE);
+            throw new GameTestAssertException("no corrosion cell at " + MACHINE);
         }
         helper.assertValueEqual(cell.speedUpgrades(), ceiling,
                 "it should take as many as it counts, straight from the hand");
@@ -652,7 +678,7 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(player.getItemInHand(InteractionHand.MAIN_HAND).getCount(), 8,
                 "a refused upgrade stays in the hand");
         if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity machine)) {
-            throw new IllegalStateException("no machine at " + MACHINE);
+            throw new GameTestAssertException("no machine at " + MACHINE);
         }
         helper.assertValueEqual(machine.speedUpgrades(), 0, "and never reaches the machine");
 
@@ -667,7 +693,7 @@ public final class MachineFrameworkTests {
     public static void aTierSpeedsAMachineUpAtAFlatPricePerOperation(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof ResonanceCrusherBlockEntity crusher)) {
-            throw new IllegalStateException("no crusher at " + MACHINE);
+            throw new GameTestAssertException("no crusher at " + MACHINE);
         }
         int baseTicks = 100;
         int ticksBefore = crusher.ticksForOperation(baseTicks);
@@ -712,7 +738,7 @@ public final class MachineFrameworkTests {
     public static void generatorsRefuseTiers(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity cell)) {
-            throw new IllegalStateException("no machine at " + MACHINE);
+            throw new GameTestAssertException("no machine at " + MACHINE);
         }
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setShiftKeyDown(true);
@@ -760,6 +786,159 @@ public final class MachineFrameworkTests {
         }
     }
 
+    /**
+     * Lines where a word follows a placeholder and the line reads the same for one as for many,
+     * each with what stands in the placeholder. Every other such line counts something and has a
+     * twin under {@code .one}: {@link #everyLineThatCountsHasAFormForOne}.
+     */
+    private static final Map<String, String> READS_THE_SAME_FOR_ONE = Map.ofEntries(
+            Map.entry("block.actualgenerators.logic_pad.face", "a face's name"),
+            Map.entry("gui.actualgenerators.picker.title.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.pad.unlinked", "a face's name"),
+            Map.entry("gui.actualgenerators.ebf.preview.label", "a stop and two sizes"),
+            Map.entry("gui.actualgenerators.multiblock.preview.label", "two sizes"),
+            Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
+            Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
+            Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.multiblock.rebuild.plan", "two counts with no noun after them"),
+            Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
+            Map.entry("gui.actualgenerators.overview.channel.counts.tip", "two counts with no noun after them"),
+            Map.entry("item.actualgenerators.config_card.pad.missing", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.spawn_count", "a count before \"per spawn\""),
+            Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
+            Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
+            Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
+            Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
+            Map.entry("item.actualgenerators.tier_upgrade.installed", "a tier's name"),
+            Map.entry("item.actualgenerators.tier_upgrade.lower", "a tier's name"),
+            Map.entry("message.actualgenerators.wrench.off", "a kind's name"));
+
+    /** A placeholder with a word after it: "%s pads", "%s coil", "%s blocks in the way". A rate ("%s items/t") is a unit. */
+    private static final java.util.regex.Pattern COUNTS_SOMETHING =
+            java.util.regex.Pattern.compile("%(\\d\\$)?s [a-z]{3,}(?![a-z/])");
+
+    /**
+     * A line that counts something reads right at one and at many (Symo, 2026-12-15, at the Tesla
+     * Array's "3048 coil": "UI strings for \"multiples\" 3048 coil is bad"; 2026-12-16: "i cant
+     * have garbled english"). Every English line with a word after a placeholder either has a
+     * twin under {@code .one}, which {@code Counted.key} picks for exactly one, or is listed in
+     * {@link #READS_THE_SAME_FOR_ONE} with what its placeholder is; a twin takes as many
+     * placeholders as its line and is not the same text; a list entry that no longer is such a
+     * line is stale; and a language that translates a line translates its twin.
+     *
+     * <p>Seen red on 2026-12-16: "17 lines put a number before a word and have no form for one".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyLineThatCountsHasAFormForOne(GameTestHelper helper) {
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        helper.assertTrue(english != null && !english.isEmpty(), "no English language file to read");
+        List<String> unsaid = new ArrayList<>();
+        List<String> wrong = new ArrayList<>();
+        for (Map.Entry<String, String> line : new java.util.TreeMap<>(english).entrySet()) {
+            String key = line.getKey();
+            if (key.endsWith(".one")) {
+                String many = english.get(key.substring(0, key.length() - ".one".length()));
+                if (many == null) {
+                    wrong.add(key + " is a form for one of a line that is not there");
+                } else if (many.equals(line.getValue())) {
+                    wrong.add(key + " says the same as its line for many, \"" + many + "\"");
+                } else if (placeholders(many) != placeholders(line.getValue())) {
+                    wrong.add(key + " takes " + placeholders(line.getValue()) + " numbers and its line for many takes "
+                            + placeholders(many));
+                }
+                continue;
+            }
+            boolean counts = COUNTS_SOMETHING.matcher(line.getValue()).find();
+            boolean listed = READS_THE_SAME_FOR_ONE.containsKey(key);
+            boolean twin = english.containsKey(key + ".one");
+            if (counts && !listed && !twin) {
+                unsaid.add(key + " \"" + line.getValue() + "\"");
+            }
+            if (listed && (!counts || twin)) {
+                wrong.add(key + " is listed as reading the same for one and " + (twin ? "has a form for one" : "has no word after a number"));
+            }
+        }
+        for (String listed : READS_THE_SAME_FOR_ONE.keySet()) {
+            if (!english.containsKey(listed)) {
+                wrong.add(listed + " is listed as reading the same for one and is no line any more");
+            }
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            for (String key : english.keySet()) {
+                if (key.endsWith(".one") && language.getValue().containsKey(key.substring(0, key.length() - ".one".length()))
+                        && !language.getValue().containsKey(key)) {
+                    wrong.add(language.getKey() + " translates the line of " + key + " and not its form for one");
+                }
+            }
+        }
+        if (!unsaid.isEmpty() || !wrong.isEmpty()) {
+            helper.fail(unsaid.size() + " lines put a number before a word and have no form for one: " + String.join("; ", unsaid)
+                    + (wrong.isEmpty() ? "" : " | " + wrong.size() + " wrong: " + String.join("; ", wrong)));
+        }
+        helper.succeed();
+    }
+
+    /** The small words a name keeps in lower case, as the game's own "Block of Iron" does. */
+    private static final java.util.Set<String> SMALL_WORDS = java.util.Set.of("of", "and", "the");
+
+    /**
+     * Every block and item of ours has a name, and every word of it starts with a capital or a
+     * digit but the small ones: every one of the 36 hatches was "Item input Hatch" while the
+     * guide wrote "Item Input Hatch" (the provider made its names out of enum names and one
+     * lower-case id; Symo, 2026-12-15: "you will have to check for the whole mod, that the
+     * naming and references are consistent").
+     *
+     * <p>Seen red on 2026-12-17, before the provider was fixed: "36 names of ours have a word
+     * in lower case".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyNameOfOursStartsItsWordsWithACapital(GameTestHelper helper) {
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        helper.assertTrue(english != null && !english.isEmpty(), "no English language file to read");
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        BuiltInRegistries.BLOCK.entrySet().forEach(entry -> {
+            if (entry.getKey().location().getNamespace().equals(ActualGenerators.MODID)) {
+                ids.add(entry.getValue().getDescriptionId());
+            }
+        });
+        BuiltInRegistries.ITEM.entrySet().forEach(entry -> {
+            if (entry.getKey().location().getNamespace().equals(ActualGenerators.MODID)) {
+                ids.add(entry.getValue().getDescriptionId());
+            }
+        });
+        helper.assertTrue(ids.size() > 100, "only " + ids.size() + " blocks and items of ours found");
+        List<String> wrong = new ArrayList<>();
+        for (String id : ids) {
+            String name = english.get(id);
+            if (name == null || name.isBlank()) {
+                wrong.add(id + " has no name");
+                continue;
+            }
+            for (String word : name.split(" ")) {
+                boolean capital = !word.isEmpty() && (Character.isUpperCase(word.charAt(0)) || Character.isDigit(word.charAt(0)));
+                if (!capital && !SMALL_WORDS.contains(word)) {
+                    wrong.add("\"" + name + "\"");
+                    break;
+                }
+            }
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " names of ours have a word in lower case: " + String.join(", ", wrong));
+        }
+        helper.succeed();
+    }
+
+    private static int placeholders(String text) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("%(\\d\\$)?s").matcher(text);
+        int found = 0;
+        while (matcher.find()) {
+            found++;
+        }
+        return found;
+    }
+
     static void assertLinesFit(GameTestHelper helper, String what, MachineMenu<?> menu) {
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             for (MachineMenu.TextLine line : menu.textLines()) {
@@ -804,10 +983,10 @@ public final class MachineFrameworkTests {
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
             helper.setBlock(MACHINE, block.get());
             if (!(helper.getBlockEntity(MACHINE) instanceof MenuProvider provider)) {
-                throw new IllegalStateException("no menu provider at " + MACHINE + " for " + block.getId());
+                throw new GameTestAssertException("no menu provider at " + MACHINE + " for " + block.getId());
             }
             if (!(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
-                throw new IllegalStateException(block.getId() + " does not open a machine menu");
+                throw new GameTestAssertException(block.getId() + " does not open a machine menu");
             }
             assertWindow(helper, block.getId().getPath(), menu);
         }
@@ -821,10 +1000,10 @@ public final class MachineFrameworkTests {
                 ModBlocks.ENERGY_OUTPUT_HATCH)) {
             helper.setBlock(MACHINE, hatch.get());
             if (!(helper.getBlockEntity(MACHINE) instanceof HatchBlockEntity entity)) {
-                throw new IllegalStateException("no hatch at " + MACHINE + " for " + hatch.getId());
+                throw new GameTestAssertException("no hatch at " + MACHINE + " for " + hatch.getId());
             }
             if (!(entity.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
-                throw new IllegalStateException(hatch.getId() + " does not open a machine menu");
+                throw new GameTestAssertException(hatch.getId() + " does not open a machine menu");
             }
             assertWindow(helper, hatch.getId().getPath(), menu);
         }
@@ -835,24 +1014,24 @@ public final class MachineFrameworkTests {
         FluxCouplerMenu coupler = new FluxCouplerMenu(1, player.getInventory(), 0);
         assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots);
 
-        // And so does the logic port, which is a block but not a machine. Its window has the most
+        // And so does the logic pad, which is a block but not a machine. Its window has the most
         // buttons of any of them, so it is the one most likely to grow into something.
         BlockPos pad = MACHINE.above();
-        helper.setBlock(pad, ModBlocks.LOGIC_PORT.get().defaultBlockState()
-                .setValue(LinkPortBlock.FACE_PROPERTIES.get(Direction.DOWN), true));
-        if (!(helper.getBlockEntity(pad) instanceof LinkPortBlockEntity port)) {
-            throw new IllegalStateException("no logic port at " + pad);
+        helper.setBlock(pad, ModBlocks.LOGIC_PAD.get().defaultBlockState()
+                .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.DOWN), true));
+        if (!(helper.getBlockEntity(pad) instanceof LogicPadBlockEntity padBlock)) {
+            throw new GameTestAssertException("no logic pad at " + pad);
         }
-        port.addFace(Direction.DOWN);
-        LinkPortMenu portMenu = new LinkPortMenu(1, player.getInventory(), port, Direction.DOWN);
+        padBlock.addFace(Direction.DOWN);
+        LogicPadMenu padMenu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.DOWN);
         // Sixteen filter slots share one spot and only the chosen channel's is active, so the
         // check sees the window as it is drawn; and every tab, since the redstone one trades
         // Push and the spread for the sources. The tabs are opened the way the player opens them.
         for (TransferKind kind : TransferKind.all()) {
-            portMenu.clickMenuButton(player, LinkPortMenu.BUTTON_TAB_BASE + kind.ordinal());
-            assertNothingOverlaps(helper, "logic_port " + kind, LinkPortMenu.chrome(kind),
-                    portMenu.slots.stream().filter(Slot::isActive).toList(),
-                    LinkPortMenu.WIDTH + LinkPortMenu.BAY_WIDTH, LinkPortMenu.HEIGHT);
+            padMenu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+            assertNothingOverlaps(helper, "logic_pad " + kind, LogicPadMenu.chrome(kind),
+                    padMenu.slots.stream().filter(Slot::isActive).toList(),
+                    LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH, LogicPadMenu.HEIGHT);
         }
 
         // The filter item's window and the tool's picker are windows too.
@@ -861,6 +1040,8 @@ public final class MachineFrameworkTests {
         assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots,
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter_empty", FilterMenu.emptyChrome(), filter.slots,
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
@@ -917,16 +1098,30 @@ public final class MachineFrameworkTests {
             width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
         }
         if (menu.hasSideConfig()) {
-            chrome.add(MachineLayout.SIDE_PANEL);
-            width = Math.max(width, MachineLayout.SIDE_PANEL.x() + MachineLayout.SIDE_PANEL.width());
+            chrome.add(menu.sidePanel());
+            width = Math.max(width, menu.sidePanel().x() + menu.sidePanel().width());
+        }
+        MachineLayout.Box beside = null;
+        if (menu.hasUpgradeTab()) {
+            // The tab is the first thing in the bay, and the server's copy of a window has the
+            // panel out: its title, every row's slot and every row's lines are in the check.
+            chrome.add(MachineLayout.UPGRADE_TAB);
+            width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
+            beside = menu.upgradePanel();
+            chrome.add(MachineLayout.upgradeTitle());
+            for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
+                for (MachineMenu.TextLine line : row.lines()) {
+                    chrome.add(line.box());
+                }
+            }
         }
         // A text line drawn in a box the menu also lists is one thing, not two (the Annihilation
         // Furnace's heat line): the same box twice is dropped, a different one in the same place is not.
         // A slot the window does not show is neither drawn nor clicked: the Electric Blast
-        // Furnace's upgrade row is the preview's while nothing stands.
+        // Furnace's upgrade rows are no part of its window while nothing stands.
         assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
                 menu.slots.stream().filter(Slot::isActive).toList(),
-                width, MachineLayout.HEIGHT);
+                width, MachineLayout.HEIGHT, beside);
         assertLinesFit(helper, name, menu);
     }
 
@@ -938,13 +1133,34 @@ public final class MachineFrameworkTests {
     private static void assertNothingOverlaps(GameTestHelper helper, String machine,
                                               List<MachineLayout.Box> chrome, List<Slot> slots,
                                               int windowWidth, int windowHeight) {
+        assertNothingOverlaps(helper, machine, chrome, slots, windowWidth, windowHeight, null);
+    }
+
+    /**
+     * {@code beside} is the one panel a window may draw off its LEFT edge (the upgrade panel):
+     * whatever stands left of the window lies wholly inside it, and it is no farther out than
+     * the narrowest screen has room for.
+     */
+    private static void assertNothingOverlaps(GameTestHelper helper, String machine,
+                                              List<MachineLayout.Box> chrome, List<Slot> slots,
+                                              int windowWidth, int windowHeight, MachineLayout.Box beside) {
         List<MachineLayout.Box> boxes = new ArrayList<>(chrome);
         for (int index = 0; index < slots.size(); index++) {
             Slot slot = slots.get(index);
             boxes.add(MachineLayout.slotFrame("slot " + index, slot.x, slot.y));
         }
 
+        if (beside != null) {
+            helper.assertTrue(beside.fitsOnScreen(windowHeight),
+                    machine + ": the " + beside.name() + " hangs off the screen at " + beside.x() + "," + beside.y()
+                            + ", " + beside.width() + " by " + beside.height());
+        }
         for (MachineLayout.Box box : boxes) {
+            if (beside != null && box.x() < 0) {
+                helper.assertTrue(beside.holds(box),
+                        machine + ": " + box.name() + " is not inside the " + beside.name() + " at " + box.x() + "," + box.y());
+                continue;
+            }
             helper.assertTrue(box.fitsInWindow(windowWidth, windowHeight),
                     machine + ": " + box.name() + " hangs off the window at " + box.x() + "," + box.y());
         }
@@ -954,6 +1170,272 @@ public final class MachineFrameworkTests {
                         machine + ": " + boxes.get(a).name() + " overlaps " + boxes.get(b).name());
             }
         }
+    }
+
+    /**
+     * The upgrade panel of every window that has one, swept: every upgrade type the machine
+     * takes at every count from none to its most, and every tier, each line AS WRITTEN in
+     * every shipped language inside its box; every row's slot and lines inside the panel and
+     * clear of one another; the panel on the narrowest screen; the tab clear of the side panel
+     * and of whatever else the window keeps in its bay.
+     *
+     * <p>The rows are not among {@code textLines()}: that check writes every number as wide as
+     * a number gets, and these are counts and factors with a ceiling the config sets. So the
+     * ceiling is walked instead (a full slot of sixteen energy upgrades, twelve times a tier's
+     * speed), which is the day a row overflows.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void everyRowOfTheUpgradePanelFits(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<String> wrong = new ArrayList<>();
+        List<String> walked = new ArrayList<>();
+        int lines = 0;
+        Map<String, Map<String, String>> languages = MachineWindowText.languages();
+
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(MACHINE, state);
+            if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity machine)
+                    || !(machine instanceof MenuProvider provider)
+                    || !(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)) {
+                continue;
+            }
+            List<Slot> panelSlots = menu.slots.stream()
+                    .filter(slot -> slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot)
+                    .toList();
+            String name = entry.getId().getPath();
+            boolean takes = machine.acceptsTier();
+            for (UpgradeType type : UpgradeType.all()) {
+                takes |= machine.acceptsUpgrade(type);
+            }
+            if (takes != !panelSlots.isEmpty()) {
+                wrong.add(name + " takes " + (takes ? "an upgrade or a tier" : "neither upgrade nor tier") + " and its window has "
+                        + panelSlots.size() + " slots for them");
+            }
+            if (panelSlots.isEmpty()) {
+                continue;
+            }
+            walked.add(name);
+
+            MachineLayout.Box panel = menu.upgradePanel();
+            if (!panel.fitsOnScreen(MachineLayout.HEIGHT)) {
+                wrong.add(name + ": the panel hangs off the screen at " + panel.x() + "," + panel.y() + ", "
+                        + panel.width() + " by " + panel.height());
+            }
+            if (panel.x() + panel.width() > 0) {
+                wrong.add(name + ": the panel reaches into the window, its right edge at " + (panel.x() + panel.width()));
+            }
+
+            // What the tab must stay clear of: the side panel under it and the rest of the bay.
+            List<MachineLayout.Box> bay = new ArrayList<>(menu.extraChrome());
+            if (menu.hasSideConfig()) {
+                bay.add(menu.sidePanel());
+            }
+            for (MachineLayout.Box other : bay) {
+                if (MachineLayout.UPGRADE_TAB.overlaps(other)) {
+                    wrong.add(name + ": the upgrade tab overlaps " + other.name());
+                }
+            }
+
+            // The panel's own furniture: the title, then a slot and its lines a row.
+            List<MachineLayout.Box> inside = new ArrayList<>();
+            MachineLayout.Box title = MachineLayout.upgradeTitle();
+            inside.add(title);
+            for (Map.Entry<String, Map<String, String>> language : languages.entrySet()) {
+                lines += measure(name, language, title,
+                        net.minecraft.network.chat.Component.translatable("gui.actualgenerators.upgrades.title"), wrong);
+            }
+            List<MachineMenu.UpgradeRow> rows = menu.upgradeRows();
+            if (rows.size() != panelSlots.size()) {
+                wrong.add(name + ": " + rows.size() + " rows for " + panelSlots.size() + " slots");
+            }
+            Set<Integer> rowsTaken = new HashSet<>();
+            for (int index = 0; index < rows.size(); index++) {
+                Slot slot = rows.get(index).slot();
+                int row = slot instanceof MachineMenu.UpgradeSlot upgrade ? upgrade.row() : 0;
+                if (!rowsTaken.add(row)) {
+                    wrong.add(name + ": two slots in row " + (row + 1));
+                }
+                if (row != index) {
+                    wrong.add(name + ": row " + (index + 1) + " of the list is drawn in row " + (row + 1));
+                }
+                inside.add(MachineLayout.slotFrame("row " + (row + 1) + " slot", slot.x, slot.y));
+                for (int line = 0; line < MachineLayout.UPGRADE_ROW_LINES; line++) {
+                    inside.add(MachineLayout.upgradeLine(row, line));
+                }
+
+                // Every reading the row can have, in every language.
+                List<List<net.minecraft.network.chat.Component>> readings = new ArrayList<>();
+                List<String> readingNames = new ArrayList<>();
+                if (slot instanceof MachineMenu.UpgradeSlot upgrade) {
+                    UpgradeType type = upgrade.upgradeType();
+                    int max = menu.maxUpgrades(type);
+                    if (max <= 0) {
+                        wrong.add(name + ": a slot for " + type + " upgrades and room for none");
+                    }
+                    for (int installed = 0; installed <= max; installed++) {
+                        readings.add(menu.upgradeLines(type, installed, max));
+                        readingNames.add(installed + " of " + max + " " + type);
+                    }
+                } else {
+                    for (MachineTier tier : MachineTier.values()) {
+                        readings.add(menu.tierLines(tier));
+                        readingNames.add("tier " + tier);
+                    }
+                }
+                for (int reading = 0; reading < readings.size(); reading++) {
+                    List<net.minecraft.network.chat.Component> said = readings.get(reading);
+                    String which = name + " " + readingNames.get(reading);
+                    if (said.isEmpty() || said.size() > MachineLayout.UPGRADE_ROW_LINES) {
+                        wrong.add(which + ": " + said.size() + " lines in a row of " + MachineLayout.UPGRADE_ROW_LINES);
+                    }
+                    for (int line = 0; line < said.size() && line < MachineLayout.UPGRADE_ROW_LINES; line++) {
+                        for (Map.Entry<String, Map<String, String>> language : languages.entrySet()) {
+                            lines += measure(which, language, MachineLayout.upgradeLine(row, line), said.get(line), wrong);
+                        }
+                    }
+                }
+            }
+            for (int a = 0; a < inside.size(); a++) {
+                if (!panel.holds(inside.get(a))) {
+                    wrong.add(name + ": " + inside.get(a).name() + " is not inside the panel");
+                }
+                for (int b = a + 1; b < inside.size(); b++) {
+                    if (inside.get(a).overlaps(inside.get(b))) {
+                        wrong.add(name + ": " + inside.get(a).name() + " overlaps " + inside.get(b).name());
+                    }
+                }
+            }
+        }
+        helper.setBlock(MACHINE, Blocks.AIR);
+
+        ActualGenerators.LOGGER.info("[panel] {} lines measured in the upgrade panels of {} windows: {}", lines,
+                walked.size(), String.join(", ", walked));
+        if (walked.size() < 12) {
+            helper.fail("the walk found the upgrade panel in " + walked.size() + " windows: " + walked);
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong in the upgrade panels: " + String.join("; ", wrong.subList(0, Math.min(8, wrong.size()))));
+        }
+        helper.succeed();
+    }
+
+    /** One line of the upgrade panel as it is written against its box; 1 for the count of lines measured. */
+    private static int measure(String what, Map.Entry<String, Map<String, String>> language, MachineLayout.Box box,
+                               net.minecraft.network.chat.Component line, List<String> wrong) {
+        String text = TextWidth.asWritten(line, language.getValue());
+        int width = TextWidth.width(text);
+        if (text.isEmpty() || text.contains("gui.actualgenerators.")) {
+            wrong.add(what + " " + language.getKey() + ": a line with no text of its own, \"" + text + "\"");
+        } else if (width > box.width()) {
+            wrong.add(what + " " + language.getKey() + ": \"" + text + "\" is " + width + " pixels wide and its "
+                    + box.name() + " is " + box.width());
+        }
+        return 1;
+    }
+
+    /**
+     * The panel is the client's to open and shut and the server never hears of it, so nothing
+     * a slot TAKES may depend on it. Every machine with an upgrade or a tier slot, the panel
+     * out and shut: shut, those slots are no part of the window (not drawn, not clicked); either
+     * way a shift-click puts an upgrade of every type the machine takes, and a tier, into ITS
+     * slot up to the slot's limit, leaves the rest with the player and puts none anywhere else.
+     * The crusher's input takes anything, and a shift-clicked upgrade went in there.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        List<String> walked = new ArrayList<>();
+        int clicks = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            for (boolean open : new boolean[]{true, false}) {
+                Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                helper.setBlock(MACHINE, Blocks.AIR);
+                helper.setBlock(MACHINE, state);
+                if (!(helper.getBlockEntity(MACHINE) instanceof MachineBlockEntity machine)
+                        || !(machine instanceof MenuProvider provider)
+                        || !(provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu)
+                        || !menu.hasUpgradeTab()) {
+                    // A controller takes upgrades only standing: ElectricBlastFurnaceTests clicks those.
+                    break;
+                }
+                String name = entry.getId().getPath() + (open ? ", panel out" : ", panel shut");
+                menu.setUpgradesOpen(open);
+                List<Slot> panelSlots = menu.slots.stream()
+                        .filter(slot -> slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot)
+                        .toList();
+                long shown = panelSlots.stream().filter(Slot::isActive).count();
+                if (shown != (open ? panelSlots.size() : 0)) {
+                    wrong.add(name + ": " + shown + " of its " + panelSlots.size() + " upgrade and tier slots are part of the window");
+                }
+                if (open) {
+                    walked.add(entry.getId().getPath());
+                }
+
+                for (Slot panelSlot : panelSlots) {
+                    net.minecraft.world.item.Item item;
+                    int room;
+                    if (panelSlot instanceof MachineMenu.UpgradeSlot upgrade) {
+                        item = ModItems.upgradeItem(upgrade.upgradeType()).get();
+                        room = menu.maxUpgrades(upgrade.upgradeType());
+                    } else {
+                        item = ModItems.IRON_TIER_UPGRADE.get();
+                        room = 1;
+                    }
+                    int offered = room + 3;
+                    player.getInventory().clearContent();
+                    player.getInventory().setItem(9, new ItemStack(item, offered));
+                    int from = -1;
+                    for (int index = 0; index < menu.slots.size(); index++) {
+                        if (menu.slots.get(index).container == player.getInventory() && menu.slots.get(index).getItem().is(item)) {
+                            from = index;
+                        }
+                    }
+                    if (from < 0) {
+                        wrong.add(name + ": the window has no slot for the player's own " + item);
+                        continue;
+                    }
+                    // The way the game shift-clicks: again while the slot still holds the item and something moved.
+                    for (int press = 0; press < 8; press++) {
+                        clicks++;
+                        if (menu.quickMoveStack(player, from).isEmpty() || !menu.slots.get(from).getItem().is(item)) {
+                            break;
+                        }
+                    }
+                    int fitted = panelSlot.getItem().is(item) ? panelSlot.getItem().getCount() : 0;
+                    int kept = player.getInventory().countItem(item);
+                    if (fitted != room || kept != offered - room) {
+                        wrong.add(name + ": " + offered + " " + item + " shift-clicked, " + fitted + " of " + room
+                                + " in their slot and " + kept + " left with the player");
+                    }
+                    for (int index = 0; index < menu.slots.size(); index++) {
+                        Slot other = menu.slots.get(index);
+                        if (other != panelSlot && other.container != player.getInventory() && other.getItem().is(item)) {
+                            wrong.add(name + ": a shift-clicked " + item + " went into slot " + index + ", not its own");
+                        }
+                    }
+                    panelSlot.set(ItemStack.EMPTY);
+                }
+            }
+        }
+        helper.setBlock(MACHINE, Blocks.AIR);
+
+        ActualGenerators.LOGGER.info("[panel] {} shift-clicks of upgrades and tiers in {} windows: {}", clicks, walked.size(),
+                String.join(", ", walked));
+        if (walked.size() < 9) {
+            helper.fail("the walk shift-clicked upgrades in " + walked.size() + " windows: " + walked);
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong: " + String.join("; ", wrong.subList(0, Math.min(8, wrong.size()))));
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY)
@@ -1241,7 +1723,7 @@ public final class MachineFrameworkTests {
         if (helper.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine;
         }
-        throw new IllegalStateException("no machine at " + pos);
+        throw new GameTestAssertException("no machine at " + pos);
     }
 
     private static void assertNear(GameTestHelper helper, double expected, double actual, String message) {
@@ -1375,6 +1857,222 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * Every machine that is not working says why. Symo, 2026-12-15, at a Crude Blast Furnace that
+     * said "No fire" with coal, dust and blend in its hatch: "we need clear errors saying why
+     * nothing is happening"; 2026-12-16: "fix the status messages for every block that has one".
+     * Every block of ours whose block entity is a machine, placed fresh with nothing in it and
+     * nothing around it, ticked: it is not working, and {@link MachineBlockEntity#halt} names the
+     * one thing a fresh machine of its kind waits for. A machine with no line in the table below is
+     * red (a new machine gets its line), and so is a reason with no text in a shipped language.
+     * Hatches, the injector and the bank are stores: they have no work to stop and say nothing.
+     *
+     * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE for every machine and no line in
+     * the language: "15 machines do not say why they are not working".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMachineThatIsNotWorkingSaysWhy(GameTestHelper helper) {
+        Map<Block, Halt> fresh = new HashMap<>();
+        fresh.put(ModBlocks.CORROSION_CELL.get(), Halt.NO_INPUT);
+        fresh.put(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), Halt.NO_INPUT);
+        fresh.put(ModBlocks.RESONANCE_CRUSHER.get(), Halt.NO_INPUT);
+        fresh.put(ModBlocks.CRYSTAL_CHARGER.get(), Halt.NO_CRYSTAL);
+        fresh.put(ModBlocks.HYDROSTATIC_GENERATOR.get(), Halt.NO_WATER);
+        fresh.put(ModBlocks.IMPACT_DYNAMO.get(), Halt.NO_IMPACT);
+        fresh.put(ModBlocks.PHOTOVORE.get(), Halt.NO_LIGHT);
+        fresh.put(ModBlocks.SPAWNER_SIPHON.get(), Halt.NO_SPAWNER);
+        for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
+                ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
+                ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get())) {
+            fresh.put(controller, Halt.NOT_FORMED);
+        }
+        // Stores: nothing they do stops, so there is nothing to say.
+        fresh.put(ModBlocks.SURGE_BANK.get(), Halt.NONE);
+        fresh.put(ModBlocks.ENERGY_INJECTOR.get(), Halt.NONE);
+
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        List<String> wrong = new ArrayList<>();
+        int asked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot) instanceof MachineBlockEntity machine && !(machine instanceof HatchBlockEntity)) {
+                for (int tick = 0; tick < 3; tick++) {
+                    machine.serverTick(helper.getLevel(), at, machine.getBlockState());
+                }
+                Halt expected = fresh.get(entry.get());
+                String name = entry.getId().getPath();
+                if (expected == null) {
+                    wrong.add(name + " has no line in this test: what does a fresh one wait for?");
+                } else if (machine.isWorking()) {
+                    wrong.add(name + " works with nothing in it and nothing around it");
+                } else if (machine.halt() != expected) {
+                    wrong.add(name + " says " + machine.halt() + ", a fresh one waits for " + expected);
+                }
+                asked++;
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        List<String> unwritten = new ArrayList<>();
+        MachineWindowText.languages().forEach((language, lines) -> {
+            for (Halt halt : Halt.values()) {
+                String line = lines.getOrDefault(halt.key(), "");
+                if (halt != Halt.NONE && line.isBlank()) {
+                    unwritten.add(language + " " + halt.key());
+                } else if (halt != Halt.NONE && TextWidth.width(line) > MachineLayout.STATUS.width()) {
+                    // A window shows one reason at a time, so assertLinesFit never sees the others.
+                    unwritten.add(language + " " + halt.key() + " is " + TextWidth.width(line)
+                            + " px, the status line holds " + MachineLayout.STATUS.width());
+                }
+            }
+        });
+        helper.assertTrue(asked >= fresh.size(), "the walk found the machines: " + asked + " of " + fresh.size());
+        helper.assertTrue(wrong.isEmpty() && unwritten.isEmpty(), wrong.size()
+                + " machines do not say why they are not working: " + wrong + " | " + unwritten.size()
+                + " reasons have no line: " + unwritten);
+        helper.succeed();
+    }
+
+    /**
+     * What a window says in a warning colour beside its status line while its machine says why it
+     * stands still: nothing. The status line is the one place a reason is said
+     * ({@link MachineMenu#textLines}); a readout line that names a second one, or the same one
+     * again, in red is how a Crude Blast Furnace came to read "No fire" above "Nothing to work
+     * on". A machine that says nothing may still warn (a bank that leaks, roofed coils).
+     */
+    static List<String> saidInRedBesideTheStatusLine(MachineMenu<?> menu) {
+        List<String> red = new ArrayList<>();
+        if (menu.halt() == Halt.NONE) {
+            return red;
+        }
+        for (MachineMenu.TextLine line : menu.textLines()) {
+            net.minecraft.network.chat.TextColor colour = line.text().getStyle().getColor();
+            if (line.box() == MachineLayout.STATUS || colour == null) {
+                continue;
+            }
+            int rgb = colour.getValue();
+            if ((rgb >> 16 & 0xFF) >= 0x90 && (rgb >> 8 & 0xFF) < 0x60 && (rgb & 0xFF) < 0x60) {
+                red.add(line.text().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents words
+                        ? words.getKey() : line.text().getString());
+            }
+        }
+        return red;
+    }
+
+    /**
+     * A window says why its machine stands still in ONE place. Symo, 2026-12-18, at a Crude Blast
+     * Furnace with coal in its hatch: "with only coal it says in the UI both No fire and Nothing
+     * to work on at the bottom". Every machine of ours placed fresh, as
+     * {@link #everyMachineThatIsNotWorkingSaysWhy} places it, its window opened: beside the
+     * status line no line is in a warning colour. The furnace's eight ways to stand still ask the
+     * same ({@code CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor}), and so
+     * does every per-tick row of {@code EnergyBalanceTests} stopped on the edge of its buffer.
+     *
+     * <p>Seen red on 2026-12-19 with "Not formed" in dark red above the status line "Not formed":
+     * "7 windows say why their machine stands still twice".
+     */
+    @GameTest(template = EMPTY)
+    public static void aWindowSaysWhyItsMachineStandsStillInOnePlace(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(1, 1, 1);
+        BlockPos at = helper.absolutePos(spot);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<String> wrong = new ArrayList<>();
+        int asked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot) instanceof MachineBlockEntity machine
+                    && machine instanceof MenuProvider provider) {
+                for (int tick = 0; tick < 3; tick++) {
+                    machine.serverTick(helper.getLevel(), at, machine.getBlockState());
+                }
+                if (provider.createMenu(1, player.getInventory(), player) instanceof MachineMenu<?> menu
+                        && menu.halt() != Halt.NONE) {
+                    List<String> red = saidInRedBesideTheStatusLine(menu);
+                    if (!red.isEmpty()) {
+                        wrong.add(entry.getId().getPath() + " says " + menu.halt() + " and, in red, " + red);
+                    }
+                    asked++;
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(asked >= 15, "the walk found the machines that stand still fresh: " + asked);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " windows say why their machine stands still twice: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * Every controller that takes an item output hatch has a test that breaks it in the middle of
+     * its work and finds what it took on the floor and nothing it was making. Symo, 2026-12-18:
+     * "breaking a multiblock while its working drops the finished output, this could be abused,
+     * it should drop the inputs". The Electric Blast Furnace and the plants kept their charge
+     * from the day they were built and the Crude Blast Furnace did not: nothing asked. A new
+     * controller that makes items is red here until its block entity has a line.
+     *
+     * <p>Seen red on 2026-12-19 with the Crude Blast Furnace's line taken out: "crude_blast_furnace
+     * takes an item output hatch and no test breaks it while it works".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks(GameTestHelper helper) {
+        Map<Class<?>, String> tests = Map.of(
+                dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity.class,
+                "CrudeBlastFurnaceTests.aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel",
+                dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity.class,
+                "ElectricBlastFurnaceTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                // The Refinery and the Chemical Reactor are one block entity with two shapes.
+                dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.class,
+                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack");
+        BlockPos spot = new BlockPos(1, 1, 1);
+        List<String> wrong = new ArrayList<>();
+        int found = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            if (helper.getBlockEntity(spot)
+                    instanceof dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity controller
+                    && controller.acceptsHatch(dev.symo.actualgenerators.machine.multiblock.HatchKind.ITEM,
+                    dev.symo.actualgenerators.machine.multiblock.HatchDirection.OUTPUT)) {
+                found++;
+                String test = null;
+                for (Map.Entry<Class<?>, String> line : tests.entrySet()) {
+                    if (line.getKey().isInstance(controller)) {
+                        test = line.getValue();
+                    }
+                }
+                if (test == null) {
+                    wrong.add(entry.getId().getPath() + " takes an item output hatch and no test breaks it while it works");
+                }
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        for (String test : tests.values()) {
+            String[] name = test.split("\\.");
+            try {
+                java.lang.reflect.Method method = Class.forName("dev.symo.actualgenerators.gametest." + name[0])
+                        .getDeclaredMethod(name[1], GameTestHelper.class);
+                if (!method.isAnnotationPresent(GameTest.class)) {
+                    wrong.add(test + " is no gametest");
+                }
+            } catch (ReflectiveOperationException gone) {
+                wrong.add(test + " is not there");
+            }
+        }
+        helper.assertTrue(found >= 4, "the walk found the controllers that take an item output hatch: " + found);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
+        helper.succeed();
+    }
+
+    /**
      * No face of ours hands out more than a stack a call. Our slots hold past 64 (a fitted
      * crusher's output, 1,024 a slot in a netherite hatch), and the item handler's contract says
      * that what {@code extractItem} returns is never more than the item's stack: a mod that trusts
@@ -1451,7 +2149,7 @@ public final class MachineFrameworkTests {
     public static void everyBlockOfOursThatHoldsAFluidGivesItBack(GameTestHelper helper) {
         BlockPos spot = new BlockPos(1, 2, 1);
         BlockPos at = helper.absolutePos(spot);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.setBlock(spot.below(), Blocks.STONE);
         List<String> wrong = new ArrayList<>();
         List<String> checked = new ArrayList<>();
@@ -1484,7 +2182,7 @@ public final class MachineFrameworkTests {
             }
             if (!dropped.isEmpty()) {
                 player.setItemInHand(InteractionHand.MAIN_HAND, dropped);
-                LinkPortTests.rightClick(helper, player, spot.below(), false);
+                LogicPadTests.rightClick(helper, player, spot.below(), false);
                 String held = describeTank(helper, spot);
                 if (!held.equals(filled + " mB of minecraft:water")) {
                     wrong.add(entry.getId() + " placed back from that item holds " + held + ", not " + filled + " mB of water");
@@ -1501,7 +2199,7 @@ public final class MachineFrameworkTests {
                         .filter(hatch -> hatch != block).findFirst().orElseThrow();
                 player.getInventory().clearContent();
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(other));
-                LinkPortTests.rightClick(helper, player, spot, true);
+                LogicPadTests.rightClick(helper, player, spot, true);
                 player.setShiftKeyDown(false);
                 if (!helper.getBlockState(spot).is(other)) {
                     wrong.add(entry.getId() + " was not swapped for " + BuiltInRegistries.BLOCK.getKey(other) + " by a crouch-click");
@@ -1571,42 +2269,13 @@ public final class MachineFrameworkTests {
      */
     @GameTest(template = EMPTY)
     public static void everyWindowTellsItsBlockWhatAShiftClickMoved(GameTestHelper helper) {
-        BlockPos spot = new BlockPos(1, 1, 1);
-        BlockPos at = helper.absolutePos(spot);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(at);
+        net.minecraft.world.level.chunk.LevelChunk chunk = helper.getLevel().getChunkAt(helper.absolutePos(WINDOW_SPOT));
         List<String> wrong = new ArrayList<>();
         List<String> windows = new ArrayList<>();
-        int clicks = 0;
-        for (var entry : ModBlocks.BLOCKS.getEntries()) {
-            BlockState state = entry.get().defaultBlockState();
-            if (!state.hasBlockEntity()) {
-                continue;
-            }
-            helper.setBlock(spot, state);
-            BlockEntity entity = helper.getBlockEntity(spot);
-            LinkPortTests.rightClick(helper, player, spot, false);
-            if (player.containerMenu != player.inventoryMenu && entity != null) {
-                String name = entry.getId().getPath();
-                windows.add(name);
-                clicks += walkWindow(helper, player, entity, chunk, registries, name, wrong);
-            }
-            helper.setBlock(spot, Blocks.AIR);
-        }
-
-        // A pad's window: a pad on a barrel, opened from above, the way a player opens it.
-        BlockPos padAt = spot.above();
-        helper.setBlock(spot, Blocks.BARREL);
-        LinkPortTests.placePad(helper, player, spot, Direction.UP);
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        LinkPortTests.rightClick(helper, player, padAt, false);
-        helper.assertTrue(player.containerMenu instanceof LinkPortMenu,
-                "a click on the pad opened its window, not " + player.containerMenu.getClass().getSimpleName());
-        windows.add("logic_port pad");
-        clicks += walkWindow(helper, player, helper.getBlockEntity(padAt), chunk, registries, "logic_port pad", wrong);
-        helper.setBlock(padAt, Blocks.AIR);
-        helper.setBlock(spot, Blocks.AIR);
+        int clicks = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> walkWindow(helper, player, entity, chunk, registries, name, wrong));
 
         ActualGenerators.LOGGER.info("[shift-click] {} clicks in {} windows: {}", clicks, windows.size(), String.join(", ", windows));
         for (String line : wrong) {
@@ -1618,6 +2287,822 @@ public final class MachineFrameworkTests {
                 + " windows went wrong, every one in the log as [shift-click]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
+    }
+
+    /**
+     * Every button that cycles goes one on with a left click and one back with a right (Symo,
+     * 2026-12-15: "every button thats a cycle button needs to have different cycle directions for
+     * left/right click"): in every window a block of ours opens, and a pad's, the redstone
+     * button, every face of the side panel, the Tesla Array's seed mode, and in the pad window
+     * In's, Out's and Push's redstone mode and the spread on every tab. As many left clicks as
+     * there are choices visit every choice once and end where they began; the same number of
+     * right clicks visit them in the other order. A press the window refuses is refused both ways
+     * and changes nothing. Which id a click of the mouse sends is the screen's and is not seen
+     * here.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyCyclingButtonGoesOnWithALeftClickAndBackWithARight(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> cycles = new java.util.TreeMap<>();
+        int presses = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> cycleWalk(player, name, cycles, wrong));
+
+        ActualGenerators.LOGGER.info("[cycle] {} presses in {} windows, buttons walked: {}", presses, windows.size(), cycles);
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[cycle] {}", line);
+        }
+        helper.assertTrue(cycles.getOrDefault("machine redstone", 0) > 5,
+                "the walk found the machines' redstone buttons: " + cycles);
+        helper.assertTrue(cycles.getOrDefault("machine face", 0) > 30,
+                "the walk found the side panels' faces: " + cycles);
+        helper.assertTrue(cycles.getOrDefault("hatch face", 0) > 5, "the walk found the hatches' faces: " + cycles);
+        helper.assertValueEqual(cycles.getOrDefault("seed mode", 0), 1, "seed mode buttons the walk found");
+        helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 11,
+                "redstone buttons the walk found in the pad window (three on three tabs, In and Out on the redstone tab)");
+        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), 3,
+                "spread buttons the walk found in the pad window (none on the redstone tab)");
+        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " cycling buttons went wrong, every one in the log as [cycle]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** Every cycling button of the open window through {@link #walkCycle}; it answers how many presses it made. */
+    private static int cycleWalk(ServerPlayer player, String name, Map<String, Integer> cycles, List<String> wrong) {
+        int presses = 0;
+        if (player.containerMenu instanceof MachineMenu<?> menu) {
+            presses += walkCycle(name + ", redstone", "machine redstone", RedstoneMode.values().length,
+                    () -> menu.machine().redstoneMode(),
+                    back -> menu.clickMenuButton(player,
+                            back ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE),
+                    cycles, wrong);
+            String faces = menu instanceof HatchMenu ? "hatch face" : "machine face";
+            for (TransferKind kind : TransferKind.material()) {
+                for (RelativeSide side : RelativeSide.values()) {
+                    presses += walkCycle(name + ", " + kind + " on the " + side + " face", faces, menu.sideChoices().size(),
+                            () -> menu.machine().sideConfig().get(kind, side),
+                            back -> menu.clickMenuButton(player, MachineMenu.sideButton(kind, side, back)),
+                            cycles, wrong);
+                }
+            }
+        }
+        if (player.containerMenu instanceof TeslaArrayMenu menu) {
+            presses += walkCycle(name + ", seed mode", "seed mode", TeslaArrayBlockEntity.SeedMode.values().length,
+                    () -> menu.machine().seedMode(),
+                    back -> menu.clickMenuButton(player,
+                            back ? TeslaArrayMenu.BUTTON_SEED_MODE_BACK : TeslaArrayMenu.BUTTON_SEED_MODE),
+                    cycles, wrong);
+        }
+        if (player.containerMenu instanceof LogicPadMenu menu) {
+            for (TransferKind kind : TransferKind.all()) {
+                menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+                for (PadAction action : PadAction.values()) {
+                    presses += walkCycle(name + ", " + action + " on the " + kind + " tab", "pad redstone",
+                            RedstoneMode.values().length,
+                            () -> menu.face().link(menu.activeChannel(), kind).redstoneMode(action),
+                            back -> menu.clickMenuButton(player, LogicPadMenu.redstonePress(action, back)),
+                            cycles, wrong);
+                }
+                presses += walkCycle(name + ", spread on the " + kind + " tab", "pad spread", Distribution.values().length,
+                        () -> menu.face().link(menu.activeChannel(), kind).distribution(),
+                        back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(back)),
+                        cycles, wrong);
+            }
+        }
+        return presses;
+    }
+
+    /**
+     * One cycling button with {@code choices} choices: {@code press} with false is a left click,
+     * with true a right click, and answers whether the window took it. A button counts under
+     * {@code group} once a left click was taken.
+     */
+    private static <V> int walkCycle(String what, String group, int choices, java.util.function.Supplier<V> read,
+                                     java.util.function.Predicate<Boolean> press, Map<String, Integer> cycles,
+                                     List<String> wrong) {
+        V start = read.get();
+        if (!press.test(false)) {
+            boolean right = press.test(true);
+            V after = read.get();
+            if (right || !after.equals(start)) {
+                wrong.add(what + ": a left click is refused, a right click is " + (right ? "taken" : "refused too")
+                        + ", and " + after + " stands where " + start + " stood");
+            }
+            return 2;
+        }
+        cycles.merge(group, 1, Integer::sum);
+        // on[n] is what stands after n left clicks.
+        List<V> on = new ArrayList<>();
+        on.add(start);
+        on.add(read.get());
+        for (int click = 2; click <= choices; click++) {
+            press.test(false);
+            on.add(read.get());
+        }
+        int presses = choices;
+        if (new HashSet<>(on.subList(1, choices + 1)).size() != choices || !on.get(choices).equals(start)) {
+            wrong.add(what + ": " + choices + " left clicks went " + on + ", not once through " + choices
+                    + " choices and back to " + start);
+        } else {
+            for (int click = 1; click <= choices; click++) {
+                boolean taken = press.test(true);
+                presses++;
+                V now = read.get();
+                V expected = on.get(choices - click);
+                if (!taken || !now.equals(expected)) {
+                    wrong.add(what + ": right click " + click + " " + (taken ? "gave " + now : "was refused at " + now)
+                            + ", and one back from " + on.get(choices - click + 1) + " is " + expected
+                            + " (left clicks go " + on + ")");
+                    break;
+                }
+            }
+        }
+        // Back where it stood for the next button, whatever went wrong.
+        for (int guard = 0; guard < choices && !read.get().equals(start); guard++) {
+            press.test(false);
+            presses++;
+        }
+        return presses;
+    }
+
+    /**
+     * A stepper is there only while a press moves its number (Symo, 2026-12-17: "we should only
+     * show buttons when they can be pressed"). The screen draws an arrow, a minus or a plus only
+     * where the menu says a step that way changes something ({@code MultiblockControllerMenu.
+     * canStep}, {@code LogicPadMenu.canNudge}), so what the menu says is held here against what
+     * the press does: every size stepper of every controller's window and every number of the pad
+     * window on every tab, at its lowest, at its highest and a step from each. A stepper the menu
+     * calls dead whose press moves the number is red, and so is a live one whose press does
+     * nothing. That the screen asks the menu is client code no gametest loads.
+     */
+    @GameTest(template = EMPTY)
+    public static void aStepperIsThereOnlyWhileAPressMovesItsNumber(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int presses = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> stepperWalk(player, name, seen, wrong));
+
+        ActualGenerators.LOGGER.info("[stepper] {} presses in {} windows: {}", presses, windows.size(), seen);
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[stepper] {}", line);
+        }
+        helper.assertTrue(seen.getOrDefault("size live", 0) >= 16 && seen.getOrDefault("size dead", 0) >= 16,
+                "the walk found the controllers' size steppers, live and at an end: " + seen);
+        helper.assertTrue(seen.getOrDefault("pad live", 0) >= 20 && seen.getOrDefault("pad dead", 0) >= 20,
+                "the walk found the pad window's numbers, live and at an end: " + seen);
+        helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (1 + 3),
+                "steppers of a number its tab has none of (Keep on energy, all but Keep on redstone, each way)");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " steppers are drawn dead or hidden alive, every one in the log as"
+                + " [stepper]; the first: " + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** What a resize would do, as the popover is told it: spots in the way, whether the size differs, blocks down and up. */
+    private static final int[][] RESIZE_PLANS = {{0, 0, 0, 0}, {0, 1, 0, 0}, {0, 1, 1, 0}, {0, 1, 0, 1}, {0, 1, 99_999, 99_999},
+            {1, 1, 0, 0}, {99_999, 1, 12, 12}};
+
+    /**
+     * The words the windows' own controls carry, which the screens used to place themselves: a
+     * controller's size steppers (the letter and the number, at both ends of every slider, each
+     * inside its stepper and clear of the arrows), the resize popover (the question with the
+     * controller's own names for its smallest and largest size, every plan it can be told and
+     * both buttons, each inside the panel) and the Energy Injector's network button (no
+     * network, and the widest names a player can type, cut inside the button). Every line is
+     * the menu's, measured in every shipped language.
+     */
+    @GameTest(template = EMPTY)
+    public static void theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int[] measured = {0};
+        everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> {
+            if (player.containerMenu instanceof MultiblockControllerMenu<?> menu) {
+                seen.merge("controllers", 1, Integer::sum);
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    List<Component> sizes = new ArrayList<>();
+                    for (int end : new int[] {31, -31}) {
+                        for (Extent extent : menu.sliders()) {
+                            for (int press = 0; press < 8; press++) {
+                                menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(extent, end));
+                            }
+                        }
+                        sizes.add(menu.targetLabel());
+                        for (Extent extent : menu.sliders()) {
+                            MachineLayout.Box stepper = menu.stepperBox(extent);
+                            PadWindowTests.LineCheck check = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                                    List.of(stepper), failures, measured);
+                            for (PadWindowText.Line line : menu.stepperLines(extent)) {
+                                check.fitsAsWritten(name + ", " + line.box().name() + " at " + menu.previewSize(extent), line);
+                                if (line.box().x() + line.box().width() > stepper.x() + MultiblockControllerMenu.STEPPER_ARROWS) {
+                                    failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " reaches into the arrows of "
+                                            + stepper);
+                                }
+                            }
+                            if (!PadWindowTests.inside(stepper, MachineLayout.MULTIBLOCK_ROW)) {
+                                failures.putIfAbsent(name + " row", name + ": " + stepper + " leaves the size row");
+                            }
+                            seen.merge("steppers", 1, Integer::sum);
+                        }
+                    }
+                    PadWindowTests.LineCheck popover = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                            List.of(MultiblockControllerMenu.REBUILD_PANEL), failures, measured);
+                    for (Component standing : sizes) {
+                        for (Component target : sizes) {
+                            for (int[] plan : RESIZE_PLANS) {
+                                for (PadWindowText.Line line : MultiblockControllerMenu.popoverLines(standing, target, plan[0],
+                                        plan[1] != 0, plan[2], plan[3])) {
+                                    popover.fitsAsWritten(name + ", " + line.box().name(), line);
+                                    seen.merge("popover lines", 1, Integer::sum);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (player.containerMenu instanceof EnergyInjectorMenu) {
+                seen.merge("injectors", 1, Integer::sum);
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    PadWindowTests.LineCheck button = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                            List.of(EnergyInjectorMenu.NETWORK_BUTTON), failures, measured);
+                    button.fits("the network button with no network", EnergyInjectorMenu.networkLine(false, ""));
+                    for (String network : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
+                        button.fits("the network button with a name", EnergyInjectorMenu.networkLine(true, network));
+                    }
+                }
+            }
+            return 0;
+        });
+        ActualGenerators.LOGGER.info("[control text] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
+        if (!failures.isEmpty()) {
+            helper.fail(PadWindowTests.LineCheck.report("the words on the windows' controls", failures));
+        }
+        helper.assertTrue(seen.getOrDefault("controllers", 0) >= 5 && seen.getOrDefault("steppers", 0) >= 16,
+                "the walk found the controllers and their steppers: " + seen);
+        helper.assertValueEqual(seen.getOrDefault("injectors", 0), 1, "Energy Injector windows walked");
+        helper.succeed();
+    }
+
+    /**
+     * The words a window places that are neither a readout nor a line of the pad windows, which
+     * the screens used to put at an x of their own: every machine window's name and "Inventory",
+     * the percentage on the ramp bar and on the Annihilation Furnace's efficiency bar, the side
+     * panel's tabs, faces and toggles with their letters (every cell inside the panel, no two
+     * meeting, every letter inside its own cell), the redstone hatch's name, mode names and
+     * the level it gives off (a name and a level never meeting on a row), the Tesla Array's
+     * weather figure over the config's whole range, the Flux Coupler's rate up to no cap at
+     * all, and the two windows made of the game's buttons (the config card's question, the
+     * Linking Tool's overlay switches): every word whole on its button, the dialog on the
+     * smallest screen the game has. Every line is the menu's, measured in every shipped
+     * language; that a screen draws nothing else is {@code checkPadWindowTextIsFitted}.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyWordAWindowPlacesIsALineInItsBox(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        Map<String, String> failures = new java.util.LinkedHashMap<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int[] measured = {0};
+        // The game's own word; its other languages are the game's, and the drawer cuts a longer one.
+        Component inventory = Component.literal("Inventory");
+        everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> {
+            Component title = entity instanceof MenuProvider provider ? provider.getDisplayName()
+                    : entity.getBlockState().getBlock().getName();
+            for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                if (player.containerMenu instanceof MachineMenu<?> menu) {
+                    machineWords(name, menu, title, inventory, language, failures, measured, seen);
+                }
+                if (player.containerMenu instanceof RedstoneHatchMenu) {
+                    seen.merge("redstone hatches", 1, Integer::sum);
+                    words(language, failures, measured, RedstoneHatchMenu.TITLE)
+                            .fitsAsWritten(name + " title", RedstoneHatchMenu.titleLine(title));
+                    for (HatchSignal mode : HatchSignal.values()) {
+                        PadWindowTests.LineCheck row = words(language, failures, measured, RedstoneHatchMenu.row(mode.ordinal()));
+                        PadWindowText.Line modeName = RedstoneHatchMenu.modeName(mode);
+                        row.fitsAsWritten(name + ", the name of " + mode, modeName);
+                        for (int level = 0; level <= 15; level++) {
+                            PadWindowText.Line gives = RedstoneHatchMenu.levelLine(mode, level);
+                            row.fitsAsWritten(name + ", the level of " + mode, gives);
+                            if (modeName.box().overlaps(gives.box())) {
+                                failures.putIfAbsent(name + " row " + mode, name + ": " + modeName.box() + " and " + gives.box()
+                                        + " meet on the row of " + mode);
+                            }
+                        }
+                    }
+                }
+            }
+            return 0;
+        });
+
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            PadWindowTests.LineCheck efficiency = words(language, failures, measured, AnnihilationFurnaceMenu.EFFICIENCY_BAR);
+            for (int permille = 0; permille <= 2000; permille += 5) {
+                efficiency.fitsAsWritten("the furnace's efficiency", AnnihilationFurnaceMenu.efficiencyLine(permille));
+            }
+            PadWindowTests.LineCheck weather = words(language, failures, measured, TeslaArrayMenu.WEATHER_LABEL);
+            for (int permille : new int[] {0, 500, 1000, 1500, 2000, 12_500, 20_000, 999_900, 1_000_000}) {
+                weather.fitsAsWritten("the array's weather at " + permille, TeslaArrayMenu.weatherLine(permille));
+            }
+            PadWindowTests.LineCheck coupler = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    FluxCouplerMenu.textBoxes(), failures, measured);
+            coupler.fitsAsWritten("the coupler's title", WindowText.title(ModItems.FLUX_COUPLER.toStack().getHoverName()));
+            coupler.fitsAsWritten("the coupler's inventory", WindowText.inventory(inventory));
+            for (int rate : new int[] {0, 1, 999, 1000, 9_999, 10_000, 12_345, 99_999, 100_000, 123_456, 999_949, 999_950,
+                    1_000_000, 1_234_567, 12_345_678, 99_999_999, 123_456_789, 999_949_999, 999_950_000, Integer.MAX_VALUE}) {
+                coupler.fitsAsWritten("the coupler's rate at " + rate, FluxCouplerMenu.rateLine(rate));
+            }
+
+            PadWindowTests.LineCheck card = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    DialogText.applyChrome(), failures, measured);
+            card.fitsAsWritten("the card's question", DialogText.applyTitle());
+            card.fitsAsWritten("the card's \"this pad\"", DialogText.applyThis());
+            card.fitsAsWritten("the card's \"touching pads\"", DialogText.applyFlood());
+            card.fitsAsWritten("the card's cancel", DialogText.applyCancel());
+            PadWindowTests.LineCheck overlay = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    DialogText.overlayChrome(), failures, measured);
+            overlay.fitsAsWritten("the overlay's title", DialogText.overlayTitle());
+            for (int index = 0; index < DialogText.OVERLAY_SWITCHES.size(); index++) {
+                overlay.fitsAsWritten("the overlay's switch " + DialogText.OVERLAY_SWITCHES.get(index),
+                        DialogText.overlaySwitchWord(index));
+            }
+            overlay.fitsAsWritten("the overlay's done", DialogText.overlayDone());
+        }
+        apart("the card's question", DialogText.applyChrome(), failures);
+        apart("the overlay's switches", DialogText.overlayChrome(), failures);
+        // The smallest screen the game gives a window is 320 by 240.
+        if (DialogText.APPLY_WIDTH > 320 || DialogText.APPLY_HEIGHT > 240 || DialogText.OVERLAY_WIDTH > 320
+                || DialogText.OVERLAY_HEIGHT > 240) {
+            failures.putIfAbsent("dialog size", "a dialog is larger than the smallest screen: the card's "
+                    + DialogText.APPLY_WIDTH + " by " + DialogText.APPLY_HEIGHT + ", the overlay's " + DialogText.OVERLAY_WIDTH
+                    + " by " + DialogText.OVERLAY_HEIGHT);
+        }
+        // What the overlap test walks holds the boxes measured here.
+        if (!MachineLayout.chrome().containsAll(List.of(WindowText.TITLE, WindowText.INVENTORY))) {
+            failures.putIfAbsent("machine chrome", "a machine window's chrome has no title or no inventory label: "
+                    + MachineLayout.chrome());
+        }
+        if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
+            failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
+        }
+
+        ActualGenerators.LOGGER.info("[window words] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
+        if (!failures.isEmpty()) {
+            helper.fail(PadWindowTests.LineCheck.report("the words the windows place", failures));
+        }
+        helper.assertTrue(seen.getOrDefault("machine windows", 0) >= 50 && seen.getOrDefault("side panels", 0) >= 40
+                        && seen.getOrDefault("ramp bars", 0) >= 8,
+                "the walk found the machine windows, their side panels and their ramp bars: " + seen);
+        helper.assertTrue(seen.getOrDefault("redstone hatches", 0) >= 1, "the walk found a redstone hatch's window: " + seen);
+        helper.succeed();
+    }
+
+    private static PadWindowTests.LineCheck words(Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
+                                                  int[] measured, MachineLayout.Box box) {
+        return new PadWindowTests.LineCheck(language.getKey(), language.getValue(), List.of(box), failures, measured);
+    }
+
+    /** No two of the boxes share a pixel. */
+    private static void apart(String what, List<MachineLayout.Box> boxes, Map<String, String> failures) {
+        for (int first = 0; first < boxes.size(); first++) {
+            for (int second = first + 1; second < boxes.size(); second++) {
+                if (boxes.get(first).overlaps(boxes.get(second))) {
+                    failures.putIfAbsent(what + " overlap", what + ": " + boxes.get(first) + " and " + boxes.get(second)
+                            + " share a place");
+                }
+            }
+        }
+    }
+
+    /** A machine window's own words: its name, "Inventory", the ramp bar's figure, the side panel's letters. */
+    private static void machineWords(String name, MachineMenu<?> menu, Component title, Component inventory,
+                                     Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
+                                     int[] measured, Map<String, Integer> seen) {
+        seen.merge("machine windows", 1, Integer::sum);
+        words(language, failures, measured, WindowText.TITLE).fitsAsWritten(name + " title", WindowText.title(title));
+        words(language, failures, measured, WindowText.INVENTORY)
+                .fitsAsWritten(name + " inventory", WindowText.inventory(inventory));
+        if (menu.hasRamp()) {
+            seen.merge("ramp bars", 1, Integer::sum);
+            PadWindowTests.LineCheck bar = words(language, failures, measured, MachineLayout.OVERCLOCK_FILL);
+            bar.fitsAsWritten(name + " ramp", menu.rampLine());
+            for (int percent : new int[] {0, 50, 100}) {
+                bar.fitsAsWritten(name + " ramp at " + percent, WindowText.barPercent(MachineLayout.OVERCLOCK_FILL, percent));
+            }
+        }
+        if (!menu.hasSideConfig()) {
+            return;
+        }
+        seen.merge("side panels", 1, Integer::sum);
+        MachineLayout.Box panel = menu.sidePanel();
+        List<MachineLayout.Box> cells = new ArrayList<>();
+        List<TransferKind> kinds = menu.sideKinds();
+        for (int index = 0; index < kinds.size(); index++) {
+            MachineLayout.Box tab = WindowText.kindTab(panel, index);
+            cells.add(tab);
+            for (boolean active : new boolean[] {true, false}) {
+                words(language, failures, measured, tab).fitsAsWritten(name + ", the tab of " + kinds.get(index),
+                        WindowText.kindLetter(panel, index, kinds.get(index), active));
+            }
+        }
+        for (RelativeSide side : RelativeSide.values()) {
+            MachineLayout.Box face = WindowText.face(panel, side);
+            cells.add(face);
+            for (boolean blocked : new boolean[] {true, false}) {
+                words(language, failures, measured, face).fitsAsWritten(name + ", the face " + side,
+                        WindowText.faceLetter(panel, side, blocked));
+            }
+        }
+        for (boolean push : new boolean[] {false, true}) {
+            MachineLayout.Box auto = WindowText.auto(panel, push);
+            cells.add(auto);
+            for (boolean on : new boolean[] {true, false}) {
+                words(language, failures, measured, auto).fitsAsWritten(name + ", " + auto.name(),
+                        WindowText.autoWord(panel, push, on));
+            }
+        }
+        for (MachineLayout.Box cell : cells) {
+            if (!PadWindowTests.inside(cell, panel)) {
+                failures.putIfAbsent(name + " panel", name + ": " + cell + " leaves " + panel);
+            }
+        }
+        apart(name + "'s side panel", cells, failures);
+    }
+
+    /** Every stepper of the open window, both ways, at both ends and a step from each; it answers its presses. */
+    private static int stepperWalk(ServerPlayer player, String name, Map<String, Integer> seen, List<String> wrong) {
+        int presses = 0;
+        if (player.containerMenu instanceof MultiblockControllerMenu<?> menu) {
+            for (Extent extent : menu.sliders()) {
+                int step = menu.sizeStep(extent);
+                java.util.function.IntSupplier read = () -> menu.previewSize(extent);
+                java.util.function.IntConsumer far = by -> {
+                    for (int press = 0; press < 8; press++) {
+                        menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(extent, by));
+                    }
+                };
+                for (int end : new int[] {-31, 31}) {
+                    far.accept(end);
+                    for (int round = 0; round < 2; round++) {
+                        for (boolean up : new boolean[] {end > 0, end < 0}) {
+                            presses += stepper(name + ", " + extent + " " + (up ? "up" : "down") + " from " + read.getAsInt(),
+                                    "size", menu.canStep(extent, up), read,
+                                    () -> menu.clickMenuButton(player, MultiblockControllerMenu.previewButton(extent, up ? step : -step)),
+                                    seen, wrong);
+                        }
+                    }
+                }
+                far.accept(-31);
+            }
+        }
+        if (player.containerMenu instanceof LogicPadMenu menu) {
+            for (TransferKind kind : TransferKind.all()) {
+                menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+                for (int number = 0; number < LogicPadMenu.FIELD_COUNT; number++) {
+                    int field = number;
+                    java.util.function.IntSupplier read = () -> menu.fieldValueOf(field);
+                    if (!LogicPadMenu.fieldApplies(field, kind)) {
+                        for (boolean up : new boolean[] {false, true}) {
+                            seen.merge("pad not on this tab", 1, Integer::sum);
+                            if (menu.canNudge(field, up)) {
+                                wrong.add(name + ", " + kind + " tab, number " + field + ": the tab has no such number and its "
+                                        + (up ? "plus" : "minus") + " is said to do something");
+                            }
+                        }
+                        continue;
+                    }
+                    for (long end : new long[] {Long.MIN_VALUE / 2, Long.MAX_VALUE / 2}) {
+                        menu.setNumber(field, end);
+                        for (int round = 0; round < 2; round++) {
+                            for (boolean up : new boolean[] {end > 0, end < 0}) {
+                                presses += stepper(name + ", " + kind + " tab, number " + field + " " + (up ? "up" : "down")
+                                                + " from " + read.getAsInt(), "pad", menu.canNudge(field, up), read,
+                                        () -> menu.clickMenuButton(player, LogicPadMenu.nudgeButton(field, 0, up)), seen, wrong);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return presses;
+    }
+
+    /** One stepper one way: what the menu says of it against what its press does to the number. */
+    private static int stepper(String what, String group, boolean said, java.util.function.IntSupplier read, Runnable press,
+                               Map<String, Integer> seen, List<String> wrong) {
+        int before = read.getAsInt();
+        press.run();
+        int after = read.getAsInt();
+        seen.merge(group + (said ? " live" : " dead"), 1, Integer::sum);
+        if (said != (before != after)) {
+            wrong.add(what + ": " + (said ? "drawn, and its press left " + before + " standing"
+                    : "not drawn, and its press made " + after));
+        }
+        return 1;
+    }
+
+    private static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);
+
+    /** What a walk does in one open window; it answers how many clicks it made. */
+    private interface WindowWalk {
+        int in(BlockEntity entity, String name);
+    }
+
+    /**
+     * Every window a block of ours opens, and a pad's, each opened the way a player opens it and
+     * handed to {@code walk}; {@code before} gets the block entity before its window opens.
+     */
+    private static int everyWindow(GameTestHelper helper, ServerPlayer player, List<String> windows,
+                                   java.util.function.Consumer<BlockEntity> before, WindowWalk walk) {
+        BlockPos spot = WINDOW_SPOT;
+        int clicks = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(spot, state);
+            BlockEntity entity = helper.getBlockEntity(spot);
+            if (entity != null) {
+                before.accept(entity);
+            }
+            LogicPadTests.rightClick(helper, player, spot, false);
+            if (player.containerMenu != player.inventoryMenu && entity != null) {
+                String name = entry.getId().getPath();
+                windows.add(name);
+                clicks += walk.in(entity, name);
+            }
+            helper.setBlock(spot, Blocks.AIR);
+        }
+
+        // A pad's window: a pad on a barrel, opened from above, the way a player opens it.
+        BlockPos padAt = spot.above();
+        helper.setBlock(spot, Blocks.BARREL);
+        LogicPadTests.placePad(helper, player, spot, Direction.UP);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        LogicPadTests.rightClick(helper, player, padAt, false);
+        helper.assertTrue(player.containerMenu instanceof LogicPadMenu,
+                "a click on the pad opened its window, not " + player.containerMenu.getClass().getSimpleName());
+        windows.add("logic_pad pad");
+        clicks += walk.in(helper.getBlockEntity(padAt), "logic_pad pad");
+        helper.setBlock(padAt, Blocks.AIR);
+        helper.setBlock(spot, Blocks.AIR);
+        return clicks;
+    }
+
+    /**
+     * Every window of ours, every slot of its block that holds more than a vanilla stack (a
+     * fitted machine's, a graded hatch's), clicked the ways a player's hand clicks.
+     * <ul>
+     * <li>It takes by hand what it holds: three stacks left-clicked in one after the other, and
+     * three shift-clicked in, are in the block up to the slot's own limit. NeoForge's slot offers
+     * one stack whatever its handler holds, so a slot of 1,024 took 64 from a hand and no more
+     * (Symo, 2026-12-15: "i cant put more than a stack into machines which can stack to multiple
+     * slots").</li>
+     * <li>Nothing leaves it in a piece larger than a stack: after a left or a right click, a
+     * click with another item in the hand, a number key, the off-hand key, Q and ctrl-Q, a
+     * shift-click and a double click, no stack the player holds, carries or dropped is over its
+     * item's stack size. A stack over 99 cannot be saved at all (the stack codec throws), in a
+     * player or on the floor.</li>
+     * <li>No click makes or loses an item.</li>
+     * </ul>
+     */
+    @GameTest(template = EMPTY)
+    public static void everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(WINDOW_SPOT.above(2))));
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        List<String> deep = new ArrayList<>();
+        int clicks = everyWindow(helper, player, windows, entity -> {
+            if (entity instanceof MachineBlockEntity machine) {
+                EnergyBalanceTests.fit(machine, true);
+            }
+        }, (entity, name) -> {
+            int made = handWalk(helper, player, name, deep, wrong);
+            if (entity instanceof MachineBlockEntity machine) {
+                EnergyBalanceTests.fit(machine, false);
+            }
+            return made;
+        });
+        clearFloor(helper, player);
+
+        ActualGenerators.LOGGER.info("[hand] {} clicks on {} slots past a stack in {} windows: {}", clicks, deep.size(),
+                windows.size(), String.join(", ", deep));
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[hand] {}", line);
+        }
+        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("resonance_crusher "))
+                        && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_input_hatch "))
+                        && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_output_hatch ")),
+                "the walk found a fitted machine's slot and a graded hatch's, each way, past a stack: " + deep);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + clicks + " clicks on " + deep.size()
+                + " slots past a stack went wrong, every one in the log as [hand]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    /** One way a hand clicks a slot: what it carries and what hotbar slot 1 holds, 0 nothing, 1 another item, 2 the same. */
+    private record HandClick(String what, ClickType type, int button, int carried, int hotbar) {
+    }
+
+    private static final List<HandClick> HAND_CLICKS = List.of(
+            new HandClick("a left click", ClickType.PICKUP, 0, 0, 0),
+            new HandClick("a right click", ClickType.PICKUP, 1, 0, 0),
+            new HandClick("a left click with another item in the hand", ClickType.PICKUP, 0, 1, 0),
+            new HandClick("a right click with another item in the hand", ClickType.PICKUP, 1, 1, 0),
+            new HandClick("a left click with one of the same in the hand", ClickType.PICKUP, 0, 2, 0),
+            new HandClick("key 1 with that hotbar slot empty", ClickType.SWAP, 0, 0, 0),
+            new HandClick("key 1 with another item in that hotbar slot", ClickType.SWAP, 0, 0, 1),
+            new HandClick("key 1 with the same item in that hotbar slot", ClickType.SWAP, 0, 0, 2),
+            new HandClick("the off-hand key", ClickType.SWAP, 40, 0, 0),
+            new HandClick("Q", ClickType.THROW, 0, 0, 0),
+            new HandClick("ctrl and Q", ClickType.THROW, 1, 0, 0),
+            new HandClick("a shift-click", ClickType.QUICK_MOVE, 0, 0, 0),
+            new HandClick("a double click with one in the hand", ClickType.PICKUP_ALL, 0, 2, 0));
+
+    /** Every slot of the open window that holds more than a stack: filled by hand, then emptied every way a hand can. */
+    private static int handWalk(GameTestHelper helper, ServerPlayer player, String name, List<String> deep, List<String> wrong) {
+        AbstractContainerMenu window = player.containerMenu;
+        // What the block was fitted with (its upgrades and tier) stays where it is: a slot's size follows it.
+        Set<Slot> fitted = new HashSet<>();
+        // And is not what the walk fills a slot with: a double click would gather it and the count would be off.
+        Set<net.minecraft.world.item.Item> fittedWith = new HashSet<>();
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && slot.hasItem()) {
+                fitted.add(slot);
+                fittedWith.add(slot.getItem().getItem());
+            }
+        }
+        int clicks = 0;
+        for (int index = 0; index < window.slots.size(); index++) {
+            Slot slot = window.getSlot(index);
+            if (slot.container == player.getInventory() || !slot.isActive() || fitted.contains(slot)) {
+                continue;
+            }
+            ItemStack kind = somethingFor(slot, fittedWith);
+            int stack = kind.getMaxStackSize();
+            // What the slot holds of this item: a plain handler's slot says 99 and takes the item's stack.
+            int limit = slot.mayPlace(kind) ? Math.min(slot.getMaxStackSize(), slot.getMaxStackSize(kind)) : slot.getMaxStackSize();
+            if (limit <= stack) {
+                continue;
+            }
+            deep.add(name + " " + index);
+            String where = name + " slot " + index + " (" + kind.getHoverName().getString() + ", holds " + limit + ")";
+            int three = 3 * stack;
+            int most = Math.min(limit, three);
+
+            if (slot.mayPlace(kind.copyWithCount(1))) {
+                // In, a stack on the cursor and a left click, three times.
+                clearHands(helper, player, window, fitted);
+                int back = 0;
+                for (int click = 0; click < 3; click++) {
+                    window.setCarried(kind.copyWithCount(stack));
+                    window.clicked(index, 0, ClickType.PICKUP, player);
+                    clicks++;
+                    back += window.getCarried().getCount();
+                    window.setCarried(ItemStack.EMPTY);
+                }
+                int in = slot.getItem().getCount();
+                if (in != most || in + back != three) {
+                    wrong.add(where + ": three stacks left-clicked in, " + in + " in the slot and " + back
+                            + " left in the hand; the slot takes " + most);
+                }
+
+                // In, three stacks in the inventory and a shift-click on each.
+                clearHands(helper, player, window, fitted);
+                int from = firstPlayerSlot(window, player);
+                for (int click = 0; click < 3; click++) {
+                    window.getSlot(from + click).set(kind.copyWithCount(stack));
+                }
+                for (int click = 0; click < 3; click++) {
+                    window.clicked(from + click, 0, ClickType.QUICK_MOVE, player);
+                    clicks++;
+                }
+                int inBlock = heldByTheBlock(window, player, fitted, kind);
+                int kept = heldByThePlayer(helper, player, window, kind);
+                if (inBlock < most || inBlock + kept != three) {
+                    wrong.add(where + ": three stacks shift-clicked in, " + inBlock + " in the block and " + kept
+                            + " kept; the slot alone takes " + most);
+                }
+            }
+
+            // Out, every way a hand has.
+            ItemStack other = somethingElseFor(slot, kind, fittedWith);
+            for (HandClick click : HAND_CLICKS) {
+                clearHands(helper, player, window, fitted);
+                slot.set(kind.copyWithCount(most));
+                window.setCarried(click.carried() == 0 ? ItemStack.EMPTY : (click.carried() == 1 ? other : kind).copyWithCount(1));
+                if (click.hotbar() != 0) {
+                    player.getInventory().setItem(0, (click.hotbar() == 1 ? other : kind).copyWithCount(1));
+                }
+                int kinds = most + (click.carried() == 2 ? 1 : 0) + (click.hotbar() == 2 ? 1 : 0);
+                int others = (click.carried() == 1 ? 1 : 0) + (click.hotbar() == 1 ? 1 : 0);
+                int clicked = click.type() == ClickType.PICKUP_ALL ? firstPlayerSlot(window, player) : index;
+                window.clicked(clicked, click.button(), click.type(), player);
+                clicks++;
+                String what = where + ", " + click.what() + " on " + most;
+                String piece = largestPiece(helper, player, window);
+                if (piece != null) {
+                    wrong.add(what + ": " + piece);
+                }
+                int kindsNow = heldByTheBlock(window, player, fitted, kind) + heldByThePlayer(helper, player, window, kind);
+                int othersNow = heldByTheBlock(window, player, fitted, other) + heldByThePlayer(helper, player, window, other);
+                if (kindsNow != kinds || othersNow != others) {
+                    wrong.add(what + ": " + kinds + " before the click and " + kindsNow + " after, and of the other item "
+                            + others + " before and " + othersNow + " after");
+                }
+            }
+            clearHands(helper, player, window, fitted);
+        }
+        clearHands(helper, player, window, fitted);
+        player.closeContainer();
+        return clicks;
+    }
+
+    /** A second stackable item the slot takes, or cobblestone where it takes no other. */
+    private static ItemStack somethingElseFor(Slot slot, ItemStack kind, Set<net.minecraft.world.item.Item> not) {
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            ItemStack one = new ItemStack(entry.get());
+            if (one.getMaxStackSize() > 1 && !ItemStack.isSameItem(one, kind) && !not.contains(one.getItem()) && slot.mayPlace(one)) {
+                return one;
+            }
+        }
+        return new ItemStack(kind.is(Items.COBBLESTONE) ? Items.COBBLED_DEEPSLATE : Items.COBBLESTONE);
+    }
+
+    private static List<ItemEntity> onTheFloor(GameTestHelper helper, ServerPlayer player) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(player.blockPosition()).inflate(12));
+    }
+
+    private static void clearFloor(GameTestHelper helper, ServerPlayer player) {
+        onTheFloor(helper, player).forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
+    /** Nothing in the block's slots but what it was fitted with, nothing in the player's inventory, on the cursor or on the floor. */
+    private static void clearHands(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu window, Set<Slot> fitted) {
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && !fitted.contains(slot)) {
+                slot.set(ItemStack.EMPTY);
+            }
+        }
+        emptyInventory(player);
+        window.setCarried(ItemStack.EMPTY);
+        clearFloor(helper, player);
+    }
+
+    private static int heldByTheBlock(AbstractContainerMenu window, ServerPlayer player, Set<Slot> fitted, ItemStack kind) {
+        int count = 0;
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && !fitted.contains(slot)
+                    && ItemStack.isSameItemSameComponents(slot.getItem(), kind)) {
+                count += slot.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /** In the inventory, armour and off hand included, on the cursor and dropped. */
+    private static int heldByThePlayer(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu window, ItemStack kind) {
+        int count = ItemStack.isSameItemSameComponents(window.getCarried(), kind) ? window.getCarried().getCount() : 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack held = player.getInventory().getItem(slot);
+            if (ItemStack.isSameItemSameComponents(held, kind)) {
+                count += held.getCount();
+            }
+        }
+        for (ItemEntity dropped : onTheFloor(helper, player)) {
+            if (ItemStack.isSameItemSameComponents(dropped.getItem(), kind)) {
+                count += dropped.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /** The first stack past its item's stack size that the player holds, carries or dropped, or null. */
+    private static String largestPiece(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu window) {
+        ItemStack carried = window.getCarried();
+        if (carried.getCount() > carried.getMaxStackSize()) {
+            return carried.getCount() + " in one piece on the cursor";
+        }
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack held = player.getInventory().getItem(slot);
+            if (held.getCount() > held.getMaxStackSize()) {
+                return held.getCount() + " in one piece in inventory slot " + slot;
+            }
+        }
+        for (ItemEntity dropped : onTheFloor(helper, player)) {
+            if (dropped.getItem().getCount() > dropped.getItem().getMaxStackSize()) {
+                return dropped.getItem().getCount() + " in one piece on the floor";
+            }
+        }
+        return null;
     }
 
     /** Every slot of the block in the open window, shifted out full and in onto one; how many clicks that took. */
@@ -1672,9 +3157,21 @@ public final class MachineFrameworkTests {
 
     /** A stackable item the slot takes, or cobblestone where it takes none (then its refusal is what is checked). */
     private static ItemStack somethingFor(Slot slot) {
+        return somethingFor(slot, Set.of());
+    }
+
+    /** The same, and none of {@code not}. */
+    private static ItemStack somethingFor(Slot slot, Set<net.minecraft.world.item.Item> not) {
+        // An upgrade or a tier is for its own slot: a shift-click takes it there and nowhere
+        // else, so it says nothing about a slot that takes anything (the crusher's input).
+        boolean itsOwn = slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot;
         for (var entry : ModItems.ITEMS.getEntries()) {
             ItemStack one = new ItemStack(entry.get());
-            if (one.getMaxStackSize() > 1 && slot.mayPlace(one)) {
+            if (!itsOwn && (one.getItem() instanceof dev.symo.actualgenerators.item.UpgradeItem
+                    || one.getItem() instanceof dev.symo.actualgenerators.item.TierUpgradeItem)) {
+                continue;
+            }
+            if (one.getMaxStackSize() > 1 && !not.contains(one.getItem()) && slot.mayPlace(one)) {
                 return one;
             }
         }

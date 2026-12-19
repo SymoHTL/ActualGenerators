@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -44,6 +45,8 @@ public final class PadWindowText {
         TEXT(0x404040, false),
         MUTED(0x707070, false),
         LIGHT(0xFFFFFF, true),
+        /** A count beside a name on a dark row. */
+        SOFT(0xCCCCCC, true),
         BAD(0xA02020, false),
         /** Red on the dark label box: the banner. */
         ALERT(0xFF5050, false),
@@ -56,7 +59,19 @@ public final class PadWindowText {
         /** An unpicked segment's letters. */
         DIM(0x9A9A9A, false),
         /** A caption whose number means nothing for the open kind. */
-        NA(0xA8A8A8, false);
+        NA(0xA8A8A8, false),
+        /** A mark of something switched on, on the light panel. */
+        ON(0x4CA86B, false),
+        /** A mark of something set to refuse, on the light panel. */
+        WARN(0xA05050, false),
+        /** A letter on a dark box, beside the number it names. */
+        INK(0xF4F4F4, false),
+        /** White with no shadow: a row of a dark list. */
+        PLAIN(0xFFFFFF, false),
+        /** A face's letter on its mode's colour. */
+        DARK(0x202020, false),
+        /** A figure that is better than usual: the weather over a Tesla Array. */
+        ACCENT(0x6FA8DC, false);
 
         public final int colour;
         public final boolean shadow;
@@ -117,11 +132,11 @@ public final class PadWindowText {
         }
     }
 
-    private static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
+    static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
         return aligned(box, Align.LEFT, 0, tone, forms);
     }
 
-    private static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
+    static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
         List<Function<Component, Component>> fixed = new java.util.ArrayList<>(forms.length);
         for (Component form : forms) {
             fixed.add(ignored -> form);
@@ -129,8 +144,28 @@ public final class PadWindowText {
         return new Line(box, align, lead, tone, null, fixed);
     }
 
+    /**
+     * A line whose text has no ceiling (a tag's id, a thing's name, an error a parser wrote):
+     * one form, cut at the box by whoever draws it, the whole of it in the tooltip. A test can
+     * hold it to its place and to room for a few letters and the cut mark, never to fitting.
+     */
+    static Line cut(MachineLayout.Box box, Tone tone, Component text) {
+        return aligned(box, Align.LEFT, 0, tone, text);
+    }
+
+    /** A word on a button, centred: two pixels in from either side, on the middle line. */
+    static Line onButton(MachineLayout.Box button, Tone tone, Component word) {
+        return aligned(new MachineLayout.Box(button.name() + " text", button.x() + 2,
+                button.y() + (button.height() - 8) / 2 + 1, button.width() - 4, 8), Align.CENTRE, 0, tone, word);
+    }
+
+    /** A box inside another: {@code dx}, {@code dy} from its corner, for a piece of text set into it. */
+    static MachineLayout.Box part(MachineLayout.Box box, String name, int dx, int dy, int width, int height) {
+        return new MachineLayout.Box(box.name() + " " + name, box.x() + dx, box.y() + dy, width, height);
+    }
+
     @SafeVarargs
-    private static Line named(MachineLayout.Box box, Tone tone, String name, Function<Component, Component>... forms) {
+    static Line named(MachineLayout.Box box, Tone tone, String name, Function<Component, Component>... forms) {
         return new Line(box, Align.LEFT, 0, tone, name, List.of(forms));
     }
 
@@ -233,11 +268,12 @@ public final class PadWindowText {
         return line(box, Tone.MUTED, tr("label.empty"));
     }
 
-    /** Pads wearing this label that were not given a filter (or an upgrade), the filters first. */
-    public static Line banner(MachineLayout.Box box, int filters, int upgrades) {
-        String what = filters > 0 ? "filters" : "upgrades";
-        Component count = literal(compact(filters > 0 ? filters : upgrades));
-        return line(box, Tone.ALERT, tr("label.banner." + what, count), tr("label.banner." + what + ".short", count));
+    /** Pads wearing this label that were not given a filter. */
+    public static Line banner(MachineLayout.Box box, int filters) {
+        Component count = literal(compact(filters));
+        return line(box, Tone.ALERT,
+                Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), count),
+                tr("label.banner.filters.short", count));
     }
 
     /** A row of the popover's list: a label the network knows. */
@@ -298,8 +334,8 @@ public final class PadWindowText {
 
     /** A number's caption; Keep's on the redstone tab is the stock source's "Full". */
     public static Line caption(MachineLayout.Box box, int field, TransferKind kind) {
-        boolean applies = LinkPortMenu.fieldApplies(field, kind);
-        String key = field == LinkPortMenu.FIELD_KEEP && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
+        boolean applies = LogicPadMenu.fieldApplies(field, kind);
+        String key = field == LogicPadMenu.FIELD_KEEP && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
         return line(box, applies ? Tone.MUTED : Tone.NA, tr(key));
     }
 
@@ -308,21 +344,21 @@ public final class PadWindowText {
      * kind, white when the player set it.
      */
     public static Line value(MachineLayout.Box box, int field, TransferKind kind, int value, boolean auto) {
-        boolean applies = LinkPortMenu.fieldApplies(field, kind);
-        boolean quiet = !applies || auto || (field == LinkPortMenu.FIELD_KEEP && value == 0);
+        boolean applies = LogicPadMenu.fieldApplies(field, kind);
+        boolean quiet = !applies || auto || (field == LogicPadMenu.FIELD_KEEP && value == 0);
         return aligned(box, Align.RIGHT, 0, quiet ? Tone.FADED : Tone.LIGHT,
                 applies ? valueText(field, kind, value) : literal("-"));
     }
 
     /** A number as its box shows it: "64", "40t", "1.5k", "250mB", "off". */
     public static Component valueText(int field, TransferKind kind, int value) {
-        if (field == LinkPortMenu.FIELD_PRIORITY) {
+        if (field == LogicPadMenu.FIELD_PRIORITY) {
             return literal(String.valueOf(value));
         }
-        if (field == LinkPortMenu.FIELD_DELAY) {
+        if (field == LogicPadMenu.FIELD_DELAY) {
             return literal(value + "t");
         }
-        if (field == LinkPortMenu.FIELD_KEEP && value == 0) {
+        if (field == LogicPadMenu.FIELD_KEEP && value == 0) {
             return tr(kind == TransferKind.REDSTONE ? "value.any" : "value.off");
         }
         return literal(kind == TransferKind.FLUID ? buckets(value) : compact(value));
@@ -378,9 +414,10 @@ public final class PadWindowText {
         if (network == null) {
             return line(box, Tone.BAD, tr("unlinked"));
         }
-        Component pads = network.pads() == 1 ? tr("pads.one") : tr("pads", literal(count(network.pads())));
-        Component injectors = network.injectors() == 1
-                ? tr("injectors.one") : tr("injectors", literal(count(network.injectors())));
+        Component pads = Component.translatable(Counted.key("gui.actualgenerators.link.pads", network.pads()),
+                literal(count(network.pads())));
+        Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
+                literal(count(network.injectors())));
         Component away = tr("out_of_reach");
         if (network.inReach()) {
             return named(box, Tone.LIGHT, network.name(),

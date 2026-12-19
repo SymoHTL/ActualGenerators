@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.machine;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadChannel;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,7 +16,7 @@ import java.util.Locale;
  * speed costs power superlinearly, so a fast machine is an expensive machine. A tier raises the
  * base stats at the same price per operation, which is what makes the ladder worth climbing at all.
  *
- * <p>The same ladder serves the machines and the Logic Port pads, because it is the same item and a
+ * <p>The same ladder serves the machines and the Logic Pads, because it is the same item and a
  * player should not have to learn two of them. On a machine it multiplies speed and batch size; on
  * a pad it is the rate: items a second, millibuckets or FE a tick, carried as one send every
  * {@link #linkDelayTicks} ticks (Symo's numbers, 2026-12-11, set against the pipes of his pack).
@@ -33,13 +34,20 @@ public enum MachineTier {
     /** What each list means before the config has loaded, which is datagen and early startup. */
     public static final double[] SPEED = {1.0, 2.0, 4.0, 8.0, 12.0, 12.0};
     public static final int[] BATCH = {1, 1, 2, 2, 3, 6};
-    /** Items a second; millibuckets a tick; FE a tick: four times a step, energy sixteen. */
-    public static final int[] LINK_ITEMS_PER_SECOND = {8, 32, 128, 512, 2_048, 8_192};
+    /**
+     * Items a second; millibuckets a tick; FE a tick: four times a step, energy sixteen. From iron
+     * up the items are a whole number a TICK (2, 8, 32, 128, 512), so a pad set to send every tick
+     * moves its whole rate and the tier's tooltip reads without a fraction (Symo, 2026-12-15: "why
+     * does the ultimate tier upgrade say 409.6 ingame?").
+     */
+    public static final int[] LINK_ITEMS_PER_SECOND = {8, 40, 160, 640, 2_560, 10_240};
     public static final int[] LINK_MILLIBUCKETS_PER_TICK = {256, 1_024, 4_096, 16_384, 65_536, 262_144};
     public static final int[] LINK_ENERGY_PER_TICK = {2_048, 32_768, 524_288, 8_388_608, 134_217_728, Integer.MAX_VALUE};
     /**
-     * The shortest wait between sends. Items go in lots a fifth of a second apart, so every rate
-     * above is a whole number of items a send; fluids and energy go every tick at the top.
+     * The wait between sends a pad STARTS with: items in lots a fifth of a second apart, since few
+     * big sends cost the server less than many small ones. A player may set it shorter, down to
+     * {@link #linkDelayFloor} (Symo, 2026-12-15: "we have to be able to make the delay only 1t,
+     * some setups require 1 tick stuff").
      */
     public static final int[] LINK_ITEM_DELAY = {10, 5, 5, 5, 5, 5};
     public static final int[] LINK_DELAY = {10, 8, 5, 2, 1, 1};
@@ -87,7 +95,7 @@ public enum MachineTier {
         return Math.max(1, ServerConfig.tierValue(ServerConfig.LINK_TIER_ITEMS_PER_SECOND, ordinal(), LINK_ITEMS_PER_SECOND));
     }
 
-    /** The shortest wait between sends a pad of this grade allows for a kind, in ticks. */
+    /** The wait between sends a pad of this grade starts with for a kind, in ticks. */
     public int linkDelayTicks(@Nullable TransferKind kind) {
         boolean items = kind == null || kind == TransferKind.ITEM;
         return Math.max(1, items
@@ -96,12 +104,35 @@ public enum MachineTier {
     }
 
     /**
-     * The most one send of a pad of this grade carries: the rate over the shortest wait, so a pad
-     * sending as often as its grade lets it moves exactly {@link #linkRate}. Never under one.
+     * The shortest wait a player may set: the first in which one unit of the kind (an item, a
+     * bucket's thousandth-thousand of fluid or FE, {@link PadChannel#unitFor}) fits the rate, so
+     * the shortest wait still sends something. One tick wherever the rate is a unit a tick or
+     * more, which for items is every tier from iron up. Never longer than the wait a pad starts with.
      */
+    public int linkDelayFloor(@Nullable TransferKind kind) {
+        long rate = linkRate(kind);
+        long first = ((long) PadChannel.unitFor(kind) * ticksOfARate(kind) + rate - 1) / rate;
+        return (int) Math.clamp(first, 1, linkDelayTicks(kind));
+    }
+
+    /** The most one send of a pad of this grade carries at the wait it starts with. */
     public long linkAmount(@Nullable TransferKind kind) {
-        long perWait = (long) linkRate(kind) * linkDelayTicks(kind);
-        boolean items = kind == null || kind == TransferKind.ITEM;
-        return Math.max(1, items ? perWait / 20 : perWait);
+        return linkAmount(kind, linkDelayTicks(kind));
+    }
+
+    /**
+     * The most one send carries at a wait of {@code delay} ticks: the rate over that wait, so a
+     * pad at any wait from its shortest to the one it starts with moves {@link #linkRate} and no
+     * more. A longer wait carries what the starting wait does (waiting longer is the player's way
+     * to move less). Never under one unit of the kind.
+     */
+    public long linkAmount(@Nullable TransferKind kind, int delay) {
+        long perWait = (long) linkRate(kind) * Math.clamp(delay, 1, linkDelayTicks(kind)) / ticksOfARate(kind);
+        return Math.max(PadChannel.unitFor(kind), perWait);
+    }
+
+    /** Ticks the rate of a kind is counted over: a second for items, a tick for the rest. */
+    private static int ticksOfARate(@Nullable TransferKind kind) {
+        return kind == null || kind == TransferKind.ITEM ? 20 : 1;
     }
 }

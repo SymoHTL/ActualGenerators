@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModFluids;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -26,6 +27,8 @@ import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.machine.EnergyTier;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -61,10 +64,12 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -77,9 +82,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 
 /**
  * What every machine is worth in FE per tick, measured in world and logged as one table.
@@ -162,6 +169,8 @@ public final class EnergyBalanceTests {
     private static final int TIGHT = 60;
 
     /** Draws (a generator) or fills (a consumer) the fifth reading makes at the edge, and the ticks between. */
+    /** Ticks of the sixth reading: a few for the machine to stop, then more than a second of standing still. */
+    private static final int STILL = 26;
     private static final int DRAINS = 10;
     private static final int DRAIN_EVERY = 5;
 
@@ -291,6 +300,277 @@ public final class EnergyBalanceTests {
                 .thenSucceed();
     }
 
+    /**
+     * What a machine costs whose state changes from one tick to the next (Symo, 2026-12-17: "what
+     * if they switch from 1 tick to the next between status messages?"): a fitted crusher fed on
+     * every other tick, so it works a tick, says it has no power the next, and is woken again.
+     * Beside it the same crusher working every tick and standing still, and what a start or a
+     * stop sent to every client near it until that day. The figures are a reading, {@code [perf]}
+     * rows; what is asserted is that the rig did start and stop on every tick and that none of
+     * it asked the chunk to send the block.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aMachineThatStartsAndStopsEveryTickTellsNoClient(GameTestHelper helper) {
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
+        Rig rig = resonanceCrusher(helper, MACHINE);
+        helper.startSequence()
+                .thenExecute(() -> start(crusher, rig.place(), true))
+                // What fitting it told its clients is sent and forgotten before the reading.
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity machine = crusher.get();
+                    ServerLevel level = helper.getLevel();
+                    BlockPos at = machine.getBlockPos();
+                    MachineEnergyStorage buffer = machine.energyStorage();
+                    int warm = 2_000;
+                    int ticks = 20_000;
+                    long[] spent = new long[3];
+                    int flips = 0;
+                    int said = 0;
+                    boolean toldWhileItFlapped = false;
+                    // 0: power on every tick. 1: power on every other tick. 2: none, and nothing wakes it.
+                    for (int way = 0; way < 3; way++) {
+                        for (int tick = -warm; tick < ticks; tick++) {
+                            boolean fed = way == 0 || way == 1 && (tick & 1) == 0;
+                            buffer.setEnergy(fed ? buffer.capacity() : 0);
+                            if (way != 2) {
+                                rig.upkeep().run();
+                                if (fed) {
+                                    // What the buffer does itself when the power it was asked to wait for arrives.
+                                    machine.wake();
+                                }
+                            }
+                            boolean worked = machine.isWorking();
+                            dev.symo.actualgenerators.machine.Halt why = machine.halt();
+                            long before = System.nanoTime();
+                            machine.serverTick(level, at, machine.getBlockState());
+                            long took = System.nanoTime() - before;
+                            if (tick >= 0) {
+                                spent[way] += took;
+                                if (way == 1) {
+                                    flips += worked != machine.isWorking() ? 1 : 0;
+                                    said += why != machine.halt() ? 1 : 0;
+                                }
+                            }
+                        }
+                        if (way == 1) {
+                            toldWhileItFlapped = Told.queued(helper, at);
+                        }
+                    }
+                    CompoundTag tag = machine.getUpdateTag(level.registryAccess());
+                    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                    try {
+                        net.minecraft.nbt.NbtIo.write(tag, new java.io.DataOutputStream(bytes));
+                    } catch (java.io.IOException e) {
+                        throw new GameTestAssertException("the crusher's update tag cannot be written: " + e);
+                    }
+                    long start = System.nanoTime();
+                    for (int packet = 0; packet < ticks; packet++) {
+                        machine.getUpdatePacket();
+                    }
+                    long build = (System.nanoTime() - start) / ticks;
+                    ActualGenerators.LOGGER.info("[perf] a fitted resonance crusher over {} ticks: {} ns a tick working every"
+                                    + " tick, {} ns a tick fed on every other tick ({} starts and stops, the reason it"
+                                    + " gives changed {} times), {} ns a tick standing still",
+                            ticks, spent[0] / ticks, spent[1] / ticks, flips, said, spent[2] / ticks);
+                    ActualGenerators.LOGGER.info("[perf] what a start or a stop sent to every client near it until 2026-12-17:"
+                                    + " the block and its save, {} bytes, {} ns to build; now nothing",
+                            bytes.size(), build);
+                    helper.assertTrue(flips >= ticks - 1, "the rig did not start and stop the crusher on every tick: "
+                            + flips + " starts and stops in " + ticks + " ticks, it says " + machine.halt());
+                    helper.assertFalse(toldWhileItFlapped, "a crusher that started and stopped " + flips
+                            + " times asked its chunk to send its block: a machine that starts or stops tells no"
+                            + " client (MachineBlockEntity.serverTick)");
+                    level.sendBlockUpdated(at, machine.getBlockState(), machine.getBlockState(), Block.UPDATE_ALL);
+                    helper.assertTrue(Told.queued(helper, at), "a block update sent at " + at.toShortString()
+                            + " is not among what its chunk sends, so the line above read nothing");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A reason that cut work short stays said for a second after the machine works again, and
+     * no longer (Symo's pick of 2026-12-18 for a machine that works one tick and is starved the
+     * next, its status line and Jade's blinking with it: "(a) Hold one second"). One fitted
+     * crusher on the server's own ticks: its power is cut for a tick and it says so on every
+     * tick it works for the rest of {@code HALT_HOLD_TICKS} and says nothing after; cut short by
+     * something else it says that, and by want of power again inside that hold the newer of the
+     * two; and stopped for longer than the hold it says nothing on the tick it works again, so
+     * what a player puts right shows at once.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger(GameTestHelper helper) {
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
+        Rig rig = resonanceCrusher(helper, MACHINE);
+        int hold = MachineBlockEntity.HALT_HOLD_TICKS;
+        // Longer than the hold, and long enough that the stopped crusher has looked for work again once.
+        int longStop = Math.max(hold, ServerConfig.idleRecheckTicks()) + 3;
+        Held held = new Held(hold, longStop);
+        helper.startSequence()
+                .thenExecute(() -> start(crusher, rig.place(), true))
+                .thenExecuteFor(2 * hold + longStop + 40, () -> held.tick(helper, crusher.get(), rig))
+                .thenExecute(() -> helper.assertTrue(held.phase == Held.DONE, "the reading of a reason held for "
+                        + hold + " ticks stopped at step " + held.phase + " of " + Held.DONE + ", where "
+                        + held.waitsFor))
+                .thenSucceed();
+    }
+
+    /**
+     * The steps of {@link #aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger}: one call a
+     * tick, after the crusher's own tick, reading what that tick did and setting up the next.
+     */
+    private static final class Held {
+        static final int WARM = 0;
+        static final int CUT = 1;
+        static final int SAID = 2;
+        static final int STARVED = 3;
+        static final int NEWER = 4;
+        static final int CUT_AGAIN = 5;
+        static final int NEWEST = 6;
+        static final int LONG_CUT = 7;
+        static final int LONG_STOP = 8;
+        static final int AT_ONCE = 9;
+        static final int DONE = 10;
+
+        private final int hold;
+        private final int longStop;
+        int phase = WARM;
+        String waitsFor = "the crusher had to work three ticks running";
+        private int running;
+        /** The game time of the stop under watch. */
+        private long at;
+        private Halt other = Halt.NONE;
+
+        Held(int hold, int longStop) {
+            this.hold = hold;
+            this.longStop = longStop;
+        }
+
+        void tick(GameTestHelper helper, ResonanceCrusherBlockEntity machine, Rig rig) {
+            long now = helper.getLevel().getGameTime();
+            boolean power = true;
+            boolean ore = true;
+            switch (phase) {
+                case WARM -> {
+                    running = machine.isWorking() ? running + 1 : 0;
+                    if (running >= 3) {
+                        helper.assertTrue(machine.halt() == Halt.NONE,
+                                "a crusher that has worked three ticks running says " + machine.halt());
+                        power = false;
+                        next(CUT, "the crusher, its buffer emptied, had to stop");
+                    }
+                }
+                case CUT -> {
+                    power = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        helper.assertTrue(machine.halt() == Halt.NO_POWER,
+                                "a crusher stopped on an empty buffer says " + machine.halt());
+                        power = true;
+                        next(SAID, "the crusher, fed again, had to work through the hold and a tick past it");
+                    }
+                }
+                case SAID -> {
+                    works(helper, machine, now);
+                    Halt wanted = now < at + hold ? Halt.NO_POWER : Halt.NONE;
+                    helper.assertTrue(machine.halt() == wanted, String.format(Locale.ROOT,
+                            "the crusher stopped for want of power for one tick and has worked on every tick since; "
+                                    + "%d ticks after that stop it says %s and should say %s: a reason that cut work "
+                                    + "short stays said for MachineBlockEntity.HALT_HOLD_TICKS = %d ticks after the "
+                                    + "stop and no longer, or the status line of a machine that is fed on every "
+                                    + "other tick blinks (MachineBlockEntity.halt)",
+                            now - at, machine.halt(), wanted, hold));
+                    if (now > at + hold) {
+                        ore = false;
+                        next(STARVED, "the crusher, its ore taken away, had to stop");
+                    }
+                }
+                case STARVED -> {
+                    ore = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        other = machine.halt();
+                        helper.assertTrue(other != Halt.NONE && other != Halt.NO_POWER,
+                                "a crusher stopped with nothing in it says " + other);
+                        ore = true;
+                        next(NEWER, "the crusher, given ore again, had to work");
+                    }
+                }
+                case NEWER -> {
+                    works(helper, machine, now);
+                    helper.assertTrue(machine.halt() == other, "the crusher ran out of ore for a tick and on the tick"
+                            + " it works again it says " + machine.halt() + ", not " + other);
+                    power = false;
+                    next(CUT_AGAIN, "the crusher, its buffer emptied a second time, had to stop");
+                }
+                case CUT_AGAIN -> {
+                    power = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        power = true;
+                        next(NEWEST, "the crusher, fed again, had to work");
+                    }
+                }
+                case NEWEST -> {
+                    works(helper, machine, now);
+                    helper.assertTrue(machine.halt() == Halt.NO_POWER, "the crusher was cut short by " + other
+                            + " and two ticks later by want of power, and working again it says " + machine.halt()
+                            + ": the reason said is the one of the last stop");
+                    power = false;
+                    next(LONG_CUT, "the crusher, its buffer emptied a third time, had to stop");
+                }
+                case LONG_CUT -> {
+                    power = false;
+                    if (!machine.isWorking()) {
+                        at = now;
+                        next(LONG_STOP, "the crusher had to stand without power for " + longStop + " ticks");
+                    }
+                }
+                case LONG_STOP -> {
+                    power = now >= at + longStop;
+                    if (power) {
+                        next(AT_ONCE, "the crusher, fed after a long stop, had to work");
+                    }
+                }
+                case AT_ONCE -> {
+                    works(helper, machine, now);
+                    helper.assertTrue(machine.halt() == Halt.NONE, String.format(Locale.ROOT,
+                            "the crusher stood without power for %d ticks, longer than the hold of %d, and on the "
+                                    + "tick it works again it says %s: only the stop that cut WORK short is held "
+                                    + "(the working-to-stopped edge in MachineBlockEntity.serverTick); a machine "
+                                    + "that stood still says nothing the moment it works, so what a player puts "
+                                    + "right shows at once",
+                            now - at - 1, hold, machine.halt()));
+                    next(DONE, "nothing");
+                }
+                default -> {
+                }
+            }
+            MachineEnergyStorage buffer = machine.energyStorage();
+            buffer.setEnergy(power ? buffer.capacity() : 0);
+            if (ore) {
+                rig.upkeep().run();
+            } else {
+                empty(machine.inputHandler());
+                empty(machine.outputHandler());
+            }
+            if (power && ore) {
+                // What the buffer and the slot do themselves when what the crusher waits for arrives.
+                machine.wake();
+            }
+        }
+
+        private void works(GameTestHelper helper, ResonanceCrusherBlockEntity machine, long now) {
+            helper.assertTrue(machine.isWorking(), "step " + phase + ": the crusher, given what it lacked, did not"
+                    + " work " + (now - at) + " ticks after it stopped; it says " + machine.halt());
+        }
+
+        private void next(int step, String wait) {
+            phase = step;
+            waitsFor = wait;
+        }
+    }
+
     @GameTest(template = PLATFORM, timeoutTicks = 600)
     public static void crystalChargerRate(GameTestHelper helper) {
         Supplier<CrystalChargerBlockEntity> charger = () -> at(helper, MACHINE, CrystalChargerBlockEntity.class);
@@ -298,7 +578,8 @@ public final class EnergyBalanceTests {
 
         measure(helper, helper.startSequence().thenExecute(rig.surround()),
                 "crystal_charger", WINDOW, charger::get, rig.place(), rig.upkeep(),
-                rate -> "empty flux crystals, one at a time at " + rate(charger.get().ratePerTick()) + " FE/t",
+                rate -> "empty flux crystals, " + charger.get().crystalsAtOnce(ModItems.LEAD_FLUX_CRYSTAL.get().capacity())
+                        + " at a time at " + rate(charger.get().ratePerTick()) + " FE/t",
                 Expect.SPENDS, below(helper, MACHINE, Expect.SPENDS))
                 .thenSucceed();
     }
@@ -401,9 +682,12 @@ public final class EnergyBalanceTests {
                 rate -> {
                     GeothermalTapBlockEntity plate = generator.get();
                     int widest = plate.maxSize(MultiblockControllerBlockEntity.Extent.WIDTH);
+                    // The rating grows with the square of the plate, so the largest is not a multiple.
                     return "5×5 plate, " + plate.plates() + " plates, depth "
                             + Math.round(plate.depthFactor() * 100) + "%, "
-                            + ceiling(rate, plate.plates(), widest * widest, "plates");
+                            + String.format(Locale.ROOT, "%,.0f FE/t at the largest, %d plates",
+                            GeothermalTapBlockEntity.ratingAtFullDepth(widest * widest) * plate.depthFactor(),
+                            widest * widest);
                 },
                 Expect.MAKES, outlet)
                 .thenSucceed();
@@ -604,12 +888,11 @@ public final class EnergyBalanceTests {
             fit(injector, fitted);
             note("energy_injector", fitted ? "max" : "bare",
                     String.format(Locale.ROOT, "buffer %,d   face %s   %,d FE an item, %,d FE a bucket, "
-                                    + "%d‰ of every FE sent",
+                                    + "energy free",
                             injector.energyStorage().capacity(),
                             rate(injector.energyStorage().getMaxExtract()),
                             ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10),
-                            ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10),
-                            ServerConfig.valueOr(ServerConfig.LINK_FE_PERMILLE_OF_ENERGY, 20)));
+                            ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10)));
         }
 
         helper.assertTrue(injector.energyStorage().capacity() > 0, "an injector without a buffer pays for nothing");
@@ -625,7 +908,7 @@ public final class EnergyBalanceTests {
         for (boolean fitted : new boolean[]{false, true}) {
             ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
             IItemHandlerModifiable slots = FluxCouplerItem.slots(coupler);
-            slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT, ModItems.FLUX_CRYSTAL.toStack());
+            slots.setStackInSlot(FluxCouplerItem.SLOT_INPUT, ModItems.LEAD_FLUX_CRYSTAL.toStack());
             if (fitted) {
                 slots.setStackInSlot(FluxCouplerItem.SLOT_UPGRADE, new ItemStack(
                         ModItems.ENERGY_UPGRADE.get(), ServerConfig.tuning().maxUpgrades(UpgradeType.ENERGY)));
@@ -635,8 +918,8 @@ public final class EnergyBalanceTests {
                                     + "a crystal holds %,d FE and moves %,d FE/t on its own",
                             rate(FluxCouplerItem.ratePerTick(coupler)),
                             FluxCouplerItem.intervalTicks(),
-                            FluxCrystalItem.capacity(),
-                            FluxCrystalItem.transferRate()));
+                            ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
+                            ModItems.LEAD_FLUX_CRYSTAL.get().transferRate()));
 
             helper.assertTrue(FluxCouplerItem.ratePerTick(coupler) > 0,
                     "a coupler with a crystal in it has a rate");
@@ -721,6 +1004,8 @@ public final class EnergyBalanceTests {
         // Whole passes here too, so a machine that waits for the pass is read over whole waits.
         int tight = (TIGHT + interval - 1) / interval * interval;
         Edge edge = new Edge(pull);
+        List<String> rates = new ArrayList<>();
+        int[] still = new int[1];
         return sequence
                 .thenExecute(() -> start(machine, reset, false))
                 .thenExecuteFor(SETTLE, () -> run(machine.get(), upkeep, meter))
@@ -729,6 +1014,9 @@ public final class EnergyBalanceTests {
                 .thenExecute(() -> {
                     meter.bare = meter.perTick();
                     row(name, "bare", meter.bare, machine.get(), meter.dutyPercent(), note.apply(meter.bare));
+                    if (pull) {
+                        tier(name, meter, machine.get());
+                    }
                     unclipped(helper, name, "bare", meter);
                     start(machine, reset, true);
                 })
@@ -739,6 +1027,13 @@ public final class EnergyBalanceTests {
                     meter.fitted = meter.perTick();
                     row(name, "max", meter.fitted, machine.get(), meter.dutyPercent(), note.apply(meter.fitted));
                     unclipped(helper, name, "max", meter);
+                    // The figure its window shows, against what the buffer just saw.
+                    double seen = meter.lastSecond();
+                    int shown = machine.get().displayedEnergyRate();
+                    if (Math.abs(shown - seen) > Math.max(1, Math.abs(seen) / 10)) {
+                        rates.add(String.format(Locale.ROOT, "working, it shows %,d FE/t and its buffer saw %,.0f FE/t "
+                                + "over the last twenty ticks", shown, seen));
+                    }
                     check(helper, name, expect, meter.bare, meter.fitted);
                     // Fitted and mid-work is the most a machine ever holds: its lot, its charge, its buffer.
                     Saves.survivesASave(helper, name + " fitted, working", machine.get());
@@ -798,9 +1093,11 @@ public final class EnergyBalanceTests {
                     }
                 })
                 .thenExecuteFor(Edge.DRAIN_TICKS, () -> {
+                    // Read first: what the machine's own tick asked its chunk to send, before the rig touches anything.
+                    boolean told = edge.nudges() && Told.queued(helper, machine.get().getBlockPos());
                     upkeep.run();
                     if (edge.nudges()) {
-                        edge.nudge(machine.get(), outlet.door());
+                        edge.nudge(machine.get(), outlet.door(), told);
                     }
                 })
                 .thenExecute(() -> {
@@ -826,6 +1123,68 @@ public final class EnergyBalanceTests {
                                     + "buffer no longer wakes the machine (MachineBlockEntity.onBufferHasRoom), it "
                                     + "waits out idleRecheckTicks = %d",
                             name, edge.want(), edge.resumed, DRAINS, ServerConfig.idleRecheckTicks()));
+                    // And through all of that it told no client: first that the count could have seen it.
+                    MachineBlockEntity fitted = machine.get();
+                    BlockPos at = fitted.getBlockPos();
+                    helper.getLevel().sendBlockUpdated(at, fitted.getBlockState(), fitted.getBlockState(), Block.UPDATE_ALL);
+                    helper.assertTrue(Told.queued(helper, at), String.format(Locale.ROOT,
+                            "%s fitted: a block update sent at %s is not among what its chunk sends, so the count "
+                                    + "of updates over the fifth reading read nothing", name, at.toShortString()));
+                    helper.assertTrue(edge.told == 0, String.format(Locale.ROOT,
+                            "%s fitted stopped and started %d times and its block, with its whole save, was sent to "
+                                    + "every client near it on %d of the reading's %d ticks: a machine that starts "
+                                    + "or stops tells no client, nothing a client draws follows from it "
+                                    + "(MachineBlockEntity.serverTick), and one short of power or on a full buffer "
+                                    + "does it every other tick",
+                            name, DRAINS, edge.told, Edge.DRAIN_TICKS - 1));
+                    helper.assertTrue(edge.said == DRAINS, String.format(Locale.ROOT,
+                            "%s fitted stood stopped and worked again %d times, a stop every %d ticks, and on the "
+                                    + "tick it worked again it still said what had stopped it after %d of them: a "
+                                    + "reason that cut work short stays said for MachineBlockEntity.HALT_HOLD_TICKS "
+                                    + "= %d ticks after the stop, or the machine's status line and Jade's blink "
+                                    + "with every start and stop (MachineBlockEntity.halt)",
+                            name, DRAINS, DRAIN_EVERY, edge.said, MachineBlockEntity.HALT_HOLD_TICKS));
+                })
+                // The sixth reading: the door shut and the buffer held on the edge the machine
+                // stops on, for more than a second. What its window shows then is nothing (Symo,
+                // 2026-12-18: "the input/putput FE/T number is like wrong becausse it isnt
+                // instantly 0 when the buffer is full and it moves/uses/generated nothing"), and
+                // it says why it stands still in one place.
+                .thenExecute(() -> {
+                    MachineBlockEntity fitted = machine.get();
+                    outlet.close().accept(fitted);
+                    fitted.energyStorage().setEnergy(pull ? 0 : fitted.energyStorage().capacity());
+                    still[0] = 0;
+                })
+                .thenExecuteFor(STILL, () -> {
+                    MachineBlockEntity fitted = machine.get();
+                    still[0] = fitted.isWorking() ? 0 : still[0] + 1;
+                    fitted.energyStorage().setEnergy(pull ? 0 : fitted.energyStorage().capacity());
+                })
+                .thenExecute(() -> {
+                    MachineBlockEntity fitted = machine.get();
+                    int shown = fitted.displayedEnergyRate();
+                    note(name, "still", String.format(Locale.ROOT, "stood still on %s buffer for the last %d of %d ticks, "
+                                    + "saying %s and showing %,d FE/t", pull ? "an empty" : "a full", still[0], STILL,
+                            fitted.halt(), shown));
+                    helper.assertTrue(still[0] > Meter.SECOND, String.format(Locale.ROOT,
+                            "the rig: %s fitted, its door shut and its buffer held %s, stood still on the last %d of %d "
+                                    + "ticks only: the sixth reading read nothing",
+                            name, pull ? "empty" : "full", still[0], STILL));
+                    if (shown != 0) {
+                        rates.add(String.format(Locale.ROOT, "standing still for %d ticks on %s buffer, it shows %,d FE/t",
+                                still[0], pull ? "an empty" : "a full", shown));
+                    }
+                    helper.assertTrue(rates.isEmpty(), name + " fitted: the FE/t its window shows is not what happened"
+                            + " in its buffer (MachineBlockEntity.displayedEnergyRate): " + rates);
+                    net.minecraft.world.entity.player.Player reader =
+                            helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                    if (fitted instanceof net.minecraft.world.MenuProvider provider && provider.createMenu(1,
+                            reader.getInventory(), reader) instanceof dev.symo.actualgenerators.menu.MachineMenu<?> opened) {
+                        List<String> red = MachineFrameworkTests.saidInRedBesideTheStatusLine(opened);
+                        helper.assertTrue(red.isEmpty(), name + " fitted, standing still, says " + opened.halt()
+                                + " on its status line and beside it, in red, " + red);
+                    }
                 });
     }
 
@@ -854,6 +1213,11 @@ public final class EnergyBalanceTests {
         private int stood;
         private int gave;
         private int resumed;
+        /** Ticks of the fifth reading, the first aside, on which the machine's own tick sent its block to its clients. */
+        private int told;
+        /** Resumes of the fifth reading on which the machine, working again, still said what it had stood stopped for. */
+        private int said;
+        private Halt stoodFor = Halt.NONE;
         private boolean waiting;
 
         Edge(boolean pull) {
@@ -910,12 +1274,19 @@ public final class EnergyBalanceTests {
          * work drawn out, or put in. On the tick after: it worked or it did not, and the buffer
          * is put back on its edge so that it stops again before the next nudge.
          */
-        void nudge(MachineBlockEntity machine, Supplier<IEnergyStorage> door) {
+        void nudge(MachineBlockEntity machine, Supplier<IEnergyStorage> door, boolean wasTold) {
+            // The first call shares its tick with the step that shut the door, and that step may tell.
+            if (calls > 0 && wasTold) {
+                told++;
+            }
             MachineEnergyStorage buffer = machine.energyStorage();
             if (waiting) {
                 waiting = false;
                 if (machine.isWorking()) {
                     resumed++;
+                    if (stoodFor != Halt.NONE && machine.halt() == stoodFor) {
+                        said++;
+                    }
                 }
                 buffer.setEnergy(pull ? 0 : buffer.capacity());
             } else if (calls >= 2 && (calls - 2) % DRAIN_EVERY == 0 && drawn < DRAINS) {
@@ -924,6 +1295,7 @@ public final class EnergyBalanceTests {
                 if (onEdge && !machine.isWorking()) {
                     stood++;
                 }
+                stoodFor = machine.halt();
                 IEnergyStorage pipe = door.get();
                 int moved = pipe == null ? 0 : pull ? pipe.receiveEnergy(want(), false) : pipe.extractEnergy(want(), false);
                 if (moved > 0) {
@@ -948,8 +1320,10 @@ public final class EnergyBalanceTests {
                 fifth = "fill NOT READ, the door is narrower than the work";
             } else {
                 fifth = String.format(Locale.ROOT,
-                        "worked on the next tick after %d of %d %ss of %,d FE %s",
-                        resumed, DRAINS, nudge, want(), pull ? "into the empty buffer" : "out of the full buffer");
+                        "worked on the next tick after %d of %d %ss of %,d FE %s, its block sent to its clients on %d of %d ticks,"
+                                + " still saying %s on %d of those %d ticks it worked again",
+                        resumed, DRAINS, nudge, want(), pull ? "into the empty buffer" : "out of the full buffer",
+                        told, DRAIN_TICKS - 1, stoodFor, said, DRAINS);
             }
             return fourth + "; " + fifth;
         }
@@ -1077,6 +1451,9 @@ public final class EnergyBalanceTests {
         private int worked;
         private int cut;
         private boolean started;
+        /** What the buffer gained or lost on each of the last {@link #SECOND} ticks sampled. */
+        private final long[] recent = new long[SECOND];
+        static final int SECOND = 20;
 
         Meter() {
             this(Pin.HALF);
@@ -1092,6 +1469,7 @@ public final class EnergyBalanceTests {
             worked = 0;
             cut = 0;
             started = false;
+            java.util.Arrays.fill(recent, 0);
         }
 
         void sample(MachineBlockEntity machine) {
@@ -1109,6 +1487,7 @@ public final class EnergyBalanceTests {
                 cut++;
             }
             net += stored - level;
+            recent[ticks % SECOND] = stored - level;
             buffer.setEnergy(level);
             ticks++;
             if (machine.isWorking()) {
@@ -1118,6 +1497,23 @@ public final class EnergyBalanceTests {
 
         double perTick() {
             return ticks == 0 ? 0 : (double) net / ticks;
+        }
+
+        /** The same over the last second of the window only: what a figure "over the last twenty ticks" must say. */
+        double lastSecond() {
+            if (ticks < SECOND) {
+                return perTick();
+            }
+            long sum = 0;
+            for (long tick : recent) {
+                sum += tick;
+            }
+            return (double) sum / SECOND;
+        }
+
+        /** FE that left the buffer a tick the machine worked: what its work costs while it has work. */
+        double paidATickWorked() {
+            return worked == 0 ? 0 : (double) -net / worked;
         }
 
         /** Why this window is no rate at all, or null when every tick of it fitted the buffer. */
@@ -1134,7 +1530,7 @@ public final class EnergyBalanceTests {
     }
 
     /** Empties the upgrade slots, or fills every one the machine will count and installs the top tier. */
-    private static void fit(MachineBlockEntity machine, boolean everything) {
+    static void fit(MachineBlockEntity machine, boolean everything) {
         for (UpgradeType type : UpgradeType.all()) {
             int max = everything ? machine.maxUpgrades(type) : 0;
             machine.upgradeInventory().setStackInSlot(type.ordinal(), max <= 0
@@ -1337,7 +1733,7 @@ public final class EnergyBalanceTests {
                 kind == ChemicalRecipe.Kind.REFINING ? "refining/ethanol" : "reacting/polymer");
         return helper.getLevel().getRecipeManager().byKey(id)
                 .map(holder -> (ChemicalRecipe) holder.value())
-                .orElseThrow(() -> new IllegalStateException("no recipe " + id));
+                .orElseThrow(() -> new GameTestAssertException("no recipe " + id));
     }
 
     /** Throughput and price per bucket, for a machine whose product is a fluid. */
@@ -1350,6 +1746,65 @@ public final class EnergyBalanceTests {
     /** A face with a full slot of energy upgrades behind it has no rate to print. */
     private static String rate(int perTick) {
         return perTick == Integer.MAX_VALUE ? "uncapped" : String.format(Locale.ROOT, "%,d", perTick);
+    }
+
+    /**
+     * What a machine that spends FE to work pays: its energy tier's figure, a tick, for one item
+     * of its lot, bare (Symo, 2026-12-15, {@code design/energy-tiers.md}). A line a block of
+     * ours, by its id: the {@code energyTier} key it reads and how many times the tier's figure
+     * one item costs on the rig as it stands, or no key and why what it draws is no price.
+     * Every row read with {@link Expect#SPENDS} asks here in its bare reading ({@link #tier});
+     * a block that spends and has no line is red.
+     */
+    private record Tiered(@Nullable ModConfigSpec.IntValue key, ToDoubleFunction<MachineBlockEntity> times, String note) {
+        static Tiered on(ModConfigSpec.IntValue key) {
+            return new Tiered(key, machine -> 1, "");
+        }
+
+        static Tiered none(String why) {
+            return new Tiered(null, machine -> 1, why);
+        }
+    }
+
+    private static final Map<String, Tiered> ENERGY_TIER = Map.of(
+            "resonance_crusher", Tiered.on(ServerConfig.CRUSHER_ENERGY_TIER),
+            "refinery", Tiered.on(ServerConfig.REFINERY_ENERGY_TIER),
+            "chemical_reactor", Tiered.on(ServerConfig.REACTOR_ENERGY_TIER),
+            // The tier is the furnace on copper coils; a hotter coil runs a lot shorter and draws
+            // more by the ratio of the heats, so an item costs the same on any coil.
+            "electric_blast_furnace", new Tiered(ServerConfig.EBF_ENERGY_TIER,
+                    machine -> ((ElectricBlastFurnaceBlockEntity) machine).heat()
+                            / (double) Math.max(1, ServerConfig.EBF_COPPER_COIL_HEAT.get()),
+                    " times its coils' heat over copper's"),
+            "crystal_charger", Tiered.none("what it draws is the charge it puts into the crystals, no price of an operation"));
+
+    /**
+     * The {@code tier} reading of a row that spends: what the bare machine paid a tick it
+     * worked, for one item of its lot, is its tier's figure, to the hundredth.
+     */
+    private static void tier(String name, Meter meter, MachineBlockEntity machine) {
+        String id = BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).getPath();
+        Tiered line = ENERGY_TIER.get(id);
+        if (line == null) {
+            throw new GameTestAssertException(name + ": " + id + " spends FE to work and has no line in "
+                    + "EnergyBalanceTests.ENERGY_TIER: name the energyTier key it reads, or say why what it draws is no price");
+        }
+        if (line.key() == null) {
+            note(name, "tier", "none: " + line.note());
+            return;
+        }
+        int tier = line.key().get();
+        double figure = EnergyTier.perTick(tier) * line.times().applyAsDouble(machine);
+        int lot = Math.max(1, machine.maxBatch());
+        double paid = meter.paidATickWorked() / lot;
+        if (Math.abs(paid - figure) > figure / 100) {
+            throw new GameTestAssertException(String.format(Locale.ROOT,
+                    "%s: bare it pays %,.1f FE a tick for one item (%,.1f for its lot of %d), and its energy tier %d "
+                            + "says %,.1f (%,d FE a tick%s)",
+                    name, paid, paid * lot, lot, tier, figure, EnergyTier.perTick(tier), line.note()));
+        }
+        note(name, "tier", String.format(Locale.ROOT, "%d: %,.0f FE a tick for one item bare (%,d FE a tick%s), a lot of %d",
+                tier, paid, EnergyTier.perTick(tier), line.note(), lot));
     }
 
     private static void note(String machine, String fit, String text) {
@@ -1532,7 +1987,7 @@ public final class EnergyBalanceTests {
         return new Rig(charger, NOTHING,
                 () -> place(helper, at, ModBlocks.CRYSTAL_CHARGER.get()),
                 () -> {
-                    fill(charger.get().inputHandler(), ModItems.FLUX_CRYSTAL.get());
+                    fill(charger.get().inputHandler(), ModItems.LEAD_FLUX_CRYSTAL.get());
                     empty(charger.get().outputHandler());
                 });
     }
@@ -1638,6 +2093,6 @@ public final class EnergyBalanceTests {
         if (type.isInstance(entity)) {
             return type.cast(entity);
         }
-        throw new IllegalStateException("no " + type.getSimpleName() + " at " + pos);
+        throw new GameTestAssertException("no " + type.getSimpleName() + " at " + pos);
     }
 }

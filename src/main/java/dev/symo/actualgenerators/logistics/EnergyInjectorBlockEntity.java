@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -67,6 +69,12 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     private @Nullable UUID placer;
     private String networkName = "";
     private int networkColour;
+
+    /** How far back the usage reading looks: a second (Symo, 2026-12-17: "over the last 20 ticks per tick"). */
+    public static final int USAGE_TICKS = EnergyMeter.TICKS;
+    /** What the network's passes took out of this buffer over the last second. */
+    @NotSaved("a reading of the last second: counted again from the first send after a load")
+    private final EnergyMeter paid = new EnergyMeter();
 
     /** The range upgrades and the card, which make the reach of the network this injector is on. */
     private final ItemStackHandler linkUpgrades = new ItemStackHandler(2) {
@@ -254,10 +262,22 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         return GlobalPos.of(level == null ? Level.OVERWORLD : level.dimension(), getBlockPos());
     }
 
+    /** A pass took this much out of the buffer: counted under the tick it happened in ({@link EnergyMeter}). */
+    public void paid(long fe) {
+        if (fe > 0 && level != null) {
+            paid.add(level.getGameTime(), fe);
+        }
+    }
+
+    /** All that passes took out of this buffer in the last {@link #USAGE_TICKS} ticks, this one included. */
+    public long paidOverTheLastSecond() {
+        return level == null ? 0 : paid.sum(level.getGameTime());
+    }
+
     /** How many pads this injector is paying for. Zero means it is powering nothing yet. */
-    public int servedPorts() {
+    public int servedPads() {
         return level instanceof ServerLevel serverLevel
-                ? LinkNetworkManager.get(serverLevel.getServer()).portCount(networkId)
+                ? LinkNetworkManager.get(serverLevel.getServer()).padCount(networkId)
                 : 0;
     }
 

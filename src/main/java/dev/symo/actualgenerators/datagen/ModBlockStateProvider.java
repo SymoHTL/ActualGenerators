@@ -13,7 +13,8 @@ import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
 import net.minecraft.world.level.block.Block;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -39,6 +40,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
      */
     /** The casing and the deck: bolts, a vent, a recessed panel, a pilot light. */
     private static final int[] CASING_SHARES = {55, 17, 12, 10, 6};
+    /** The walls a hatch is let into besides the machine casing's, each rimming it with its own plate. */
+    private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing"};
     /** Cracked brick, scorched brick, band tensioner (the sight hole was sent back). */
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
     /** Clamp, lead, thermocouple; the glow comes in runs on top of them (ShellPattern.glows). */
@@ -97,7 +100,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         machine(ModBlocks.ENERGY_INJECTOR.get(), "energy_injector");
         machine(ModBlocks.CRYSTAL_CHARGER.get(), "crystal_charger");
         machine(ModBlocks.RESONANCE_CRUSHER.get(), "resonance_crusher");
-        linkPort();
+        linkPad();
         multiblock();
         ores();
         // The fluid block is drawn by the fluid renderer; the model only names its particle.
@@ -155,6 +158,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
      */
     private void multiblock() {
         casing(ModBlocks.MACHINE_CASING.get(), "machine_casing", "machine_casing", CASING_SHARES);
+        // The Annihilation Furnace's wall: the casing's plate and tiles, soot-dark and glowing.
+        casing(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "extreme_temperature_casing", "extreme_temperature_casing", CASING_SHARES);
         coil(ModBlocks.GEOTHERMAL_CASING.get(), "geothermal_casing");
         // Four detail tiles, the casing's own trick: a deck is thousands of blocks and one
         // motif repeated that many times reads as a grid.
@@ -165,9 +170,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
         casing(ModBlocks.DISTILLATION_TRAY.get(), "distillation_tray", "distillation_tray", TRAY_SHARES, true);
         casing(ModBlocks.REACTOR_GLASS.get(), "reactor_glass", "reactor_glass", GLASS_SHARES, false);
         // A hatch stands in a casing wall or in the array's deck, and is rimmed with whichever.
-        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", NO_DETAILS, "polymer_decking", "refractory_bricks");
+        casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", NO_DETAILS, HATCH_JOINS);
         for (var hatch : ModBlocks.allHatches()) {
-            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", NO_DETAILS, "polymer_decking", "refractory_bricks");
+            casing(hatch.get(), hatch.getId().getPath(), "machine_casing", NO_DETAILS, HATCH_JOINS);
         }
 
         ModelFile tapIdle = models().orientableWithBottom(
@@ -180,11 +185,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
         ModelFile furnaceIdle = models().orientableWithBottom(
                 "annihilation_furnace",
-                modLoc("block/machine_casing"),
+                modLoc("block/extreme_temperature_casing"),
                 modLoc("block/annihilation_furnace_front"),
-                modLoc("block/machine_casing"),
-                modLoc("block/machine_casing"));
-        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed", "machine_casing", NO_DETAILS);
+                modLoc("block/extreme_temperature_casing"),
+                modLoc("block/extreme_temperature_casing"));
+        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed",
+                "extreme_temperature_casing", NO_DETAILS);
 
         ModelFile crudeIdle = models().orientableWithBottom(
                 "crude_blast_furnace",
@@ -405,22 +411,13 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * placed against. The x=90 / x=270 pair is the vanilla convention for pointing a north-facing
      * model down and up.
      */
-    private void linkPort() {
-        ModelFile model = models().withExistingParent("logic_port", mcLoc("block/block"))
-                .texture("particle", modLoc("block/logic_port"))
-                .texture("pad", modLoc("block/logic_port"))
-                .element()
-                .from(2, 2, 0)
-                .to(14, 14, 2)
-                .allFaces((direction, face) -> face.texture("#pad"))
-                .end();
-
+    private void linkPad() {
         // Multipart rather than variants: six faces are six independent yes/no answers, and
         // writing them as variants would be sixty-four states saying the same six things.
-        MultiPartBlockStateBuilder builder = getMultipartBuilder(ModBlocks.LOGIC_PORT.get());
+        MultiPartBlockStateBuilder builder = getMultipartBuilder(ModBlocks.LOGIC_PAD.get());
         for (Direction facing : Direction.values()) {
             builder.part()
-                    .modelFile(model)
+                    .modelFile(placedPad(facing))
                     .rotationX(facing == Direction.DOWN ? 90 : facing == Direction.UP ? 270 : 0)
                     .rotationY(switch (facing) {
                         case SOUTH -> 180;
@@ -429,20 +426,49 @@ public class ModBlockStateProvider extends BlockStateProvider {
                         default -> 0;
                     })
                     .addModel()
-                    .condition(LinkPortBlock.FACE_PROPERTIES.get(facing), true)
+                    .condition(LogicPadBlock.FACE_PROPERTIES.get(facing), true)
                     .end();
         }
         // The item is the same pad centred in the block space: at the edge it sat off to one side
         // of its slot in the hotbar and the inventory.
-        ModelFile item = models().withExistingParent("logic_port_item", mcLoc("block/block"))
-                .texture("particle", modLoc("block/logic_port"))
-                .texture("pad", modLoc("block/logic_port"))
+        ModelFile item = models().withExistingParent("logic_pad_item", mcLoc("block/block"))
+                .texture("particle", modLoc("block/logic_pad"))
+                .texture("pad", modLoc("block/logic_pad"))
                 .element()
                 .from(2, 2, 7)
                 .to(14, 14, 9)
                 .allFaces((direction, face) -> face.texture("#pad"))
                 .end();
-        simpleBlockItem(ModBlocks.LOGIC_PORT.get(), item);
+        simpleBlockItem(ModBlocks.LOGIC_PAD.get(), item);
+    }
+
+    /**
+     * The pad on one face of its block: the plate with a dark ring, and over the side a player
+     * sees the parts of {@link PadLook}, each one quad the block's colour handler tints (the
+     * ring's sixteen pieces by channel, the corners by what the pad asks of redstone). A model a
+     * face, because a tint index has to say whose pad it is: six pads share one block.
+     */
+    private ModelFile placedPad(Direction facing) {
+        BlockModelBuilder model = models().withExistingParent("logic_pad_" + facing.getSerializedName(), mcLoc("block/block"))
+                .renderType("cutout")
+                .texture("particle", modLoc("block/logic_pad"))
+                .texture("pad", modLoc("block/logic_pad_off"));
+        model.element()
+                .from(2, 2, 0)
+                .to(14, 14, 2)
+                .allFaces((direction, face) -> face.texture("#pad"))
+                .end();
+        for (int part = 0; part < PadLook.PARTS; part++) {
+            String texture = PadLook.texture(part);
+            model.texture(texture, modLoc("block/" + texture));
+            // The same box as the plate, so the part lies on it; only the side that is seen.
+            model.element()
+                    .from(2, 2, 0)
+                    .to(14, 14, 2)
+                    .face(Direction.SOUTH).texture("#" + texture).tintindex(PadLook.tintIndex(facing, part)).end()
+                    .end();
+        }
+        return model;
     }
 
     /** A four-face machine: side, front, top and bottom, facing whichever way it was placed. */

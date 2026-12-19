@@ -5,17 +5,23 @@
     "B": {
       "item": "minecraft:iron_bars"
     },
+    "C": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "K": {
+      "tag": "c:ingots/constantan"
+    },
     "S": {
-      "tag": "c:ingots/steel"
+      "tag": "c:silicon"
     }
   },
   "pattern": [
-    " S ",
-    "SBS",
-    " S "
+    "KBK",
+    "SCS",
+    "KBK"
   ],
   "result": {
-    "count": 4,
+    "count": 2,
     "id": "actualgenerators:distillation_tray"
   }
 }

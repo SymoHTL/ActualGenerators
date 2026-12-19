@@ -31,11 +31,6 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
     }
 
     @Override
-    protected boolean isGenerator() {
-        return true;
-    }
-
-    @Override
     protected void renderMachineExtras(GuiGraphics graphics) {
     }
 
@@ -59,9 +54,7 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
             graphics.blit(texture(), leftPos + bar.x(), topPos + bar.y(),
                     EFFICIENCY_SPRITE_U, EFFICIENCY_SPRITE_V, filled, bar.height());
         }
-        Component label = Component.literal(percentOf(menu.efficiencyPermille()) + "%");
-        graphics.drawString(font, label, leftPos + bar.x() + (bar.width() - font.width(label)) / 2,
-                topPos + bar.y() + 4, 0xFFFFFF, true);
+        Chrome.drawLine(graphics, font, leftPos, topPos, AnnihilationFurnaceMenu.efficiencyLine(menu.efficiencyPermille()));
     }
 
     private static int percentOf(int permille) {

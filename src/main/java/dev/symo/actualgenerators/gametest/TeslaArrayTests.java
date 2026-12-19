@@ -77,7 +77,7 @@ public final class TeslaArrayTests {
         if (helper.getBlockEntity(pos) instanceof TeslaArrayBlockEntity array) {
             return array;
         }
-        throw new IllegalStateException("no tesla array at " + pos);
+        throw new GameTestAssertException("no tesla array at " + pos);
     }
 
     /**
@@ -455,7 +455,7 @@ public final class TeslaArrayTests {
     public static void aControllerBrokenAndPlacedBackSeedsNoSooner(GameTestHelper helper) {
         BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
         BlockPos hatch = CENTRE.east(TeslaShape.layout(SEED_SIZE).radius() - 1);
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         long cooldown = ServerConfig.TESLA_SEED_COOLDOWN.get();
         long[] leftBefore = {0};
         helper.startSequence()
@@ -471,7 +471,7 @@ public final class TeslaArrayTests {
                     // The world's weather is every test's: cleared in the tick the button is pressed.
                     helper.getLevel().setWeatherParameters(6_000, 0, false, false);
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    LinkPortTests.rightClick(helper, player, controller, false);
+                    LogicPadTests.rightClick(helper, player, controller, false);
                     helper.assertTrue(player.containerMenu instanceof TeslaArrayMenu,
                             "a click on the controller opens its window");
                     player.containerMenu.clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED);

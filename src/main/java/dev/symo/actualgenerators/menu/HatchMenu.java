@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.IoMode;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.world.item.ItemStack;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -244,6 +245,12 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
 
     // ------------------------------------------------------------------ buttons
 
+    /** A hatch's face is off or open its one way. */
+    @Override
+    public List<IoMode> sideChoices() {
+        return List.of(IoMode.DISABLED, machine.direction().mode());
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CONTROLLER) {
@@ -254,14 +261,15 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
             }
             return true;
         }
-        int sideButton = id - BUTTON_SIDES_START;
+        // A hatch's face has two states, so a right click does what a left one does.
+        int sideButton = sideIndex(id);
         if (sideButton >= 0 && sideButton < TransferKind.material().length * RelativeSide.all().length) {
             TransferKind kind = TransferKind.byOrdinal(sideButton / RelativeSide.all().length);
             RelativeSide side = RelativeSide.byOrdinal(sideButton % RelativeSide.all().length);
             if (kind != machine.transferKind() || machine.blocked(side)) {
                 return false;
             }
-            machine.cycleSide(side);
+            machine.toggleSide(side);
             return true;
         }
         int autoButton = id - BUTTON_AUTO_START;

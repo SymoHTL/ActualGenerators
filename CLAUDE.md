@@ -148,12 +148,24 @@ block and back, nothing of ours smelts wolframite or bauxite),
 window's text in every shipped language at worst-case numbers), `everyMenuButtonHasItsOwnId`,
 `noWindowDrawsTwoThingsInTheSamePlace` and `everyMachineHasABalanceRow` (all in
 `MachineFrameworkTests`, the last over the `[balance]` rows `EnergyBalanceTests` logs),
+the `tier` reading of every `EnergyBalanceTests` row that spends (bare, what the machine paid a
+tick it worked for one item of its lot is its energy tier's figure; a block that spends and
+has no line in `ENERGY_TIER` is red),
+`BillTests.everyMachinesBillComesDownToWhatTheGroundGives` (every machine at its largest and
+fitted, walked through the recipes of ours and vanilla down to what is gathered: a thing of ours
+left over that the overworld does not lay is red; its `[bill]` rows are the cost table),
+`BillTests.everyCostTierCostsSeveralTimesTheOneBelow` (every machine of ours, and the Flux
+Coupler, on its cost tier: at least 2.5 times the dearest of the tier below on its own ladder,
+multiblocks largest and fitted, one blocks alone; a machine with no tier is red),
 `PadWindowTests.everyLineOfThePadWindowFits` (every line the pad window can draw, in every
 shipped language, over swept numbers, the widest names a player can type and every tab of the
 real window, each inside its box),
 `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock` and `assertLaidFromTheGround`,
-`LinkPortTests.threeHundredPadsAndFiftyPushersStayCheap`,
-`LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
+`BuildInterruptionTests` (a build, a resize coming down and a resize going up, each losing its
+player seven ways: it stops, says why, makes and loses no block, and the next press of the tab
+finishes it),
+`LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap`,
+`LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (the picker's rows
 past every other range, with 300 networks and 50 members),
 `FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (every id, block
 state value and config key with its type against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
@@ -161,7 +173,8 @@ against what other mods put behind a face: nothing a pad carries is ever destroy
 the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
 takes none of an item is asked about it once a send, a store keeps one part-filled stack per
-item whether it is sent to or pushed into, a send worth less than one FE of toll pays one,
+item whether it is sent to or pushed into, a fluid send worth less than one FE of toll pays
+one, an energy send costs the injector nothing and a flat injector still carries energy,
 a block that offers another store after a block update is asked again),
 `PatternPushTests` (a pattern pushed into a pad goes whole to one machine or nowhere, over two
 networks, blocking per machine, two parts packed slot by slot, the spread's turn kept),
@@ -169,6 +182,13 @@ networks, blocking per machine, two parts packed slot by slot, the spread's turn
 pad and a network come back from a save as they were; a pad whose chunk went and came back
 sends again; running water never takes a pad; a host swapped for a block with nothing behind
 it drops the pad, one that still holds things keeps it),
+`PadPlacementTests` (a pad that arrives as a bare state, set first and claimed after, as data
+loaded into a standing block or copied into a second one, and one cut out of the world: a pad
+on the right block, the right network and its centre; a pad stands on no pad),
+`PadLookTests` (what a placed pad shows: after every way a pad comes to do something else its
+look is the one picked and every pad has told its clients, a pad that joins and brings a
+kind tells the pads already there, a redstone signal changes no look and sends nothing, every set of channels shares the ring's sixteen pieces, and the part
+textures and the six models are the ones the look tints),
 `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox` and
 `everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every size of the array, not only
 the ones a test builds), the `push` / `pull` reading of every per-tick row of
@@ -177,11 +197,16 @@ transfer pass: under 90 % of the metered figure is red, and so is a reading whos
 on its ceiling or floor) and the `edge` reading of the same rows (with the buffer held one
 and a half ticks of work from its edge the machine works nine ticks in ten; a generator
 stopped on a full buffer works on the tick after something drew from it, ten draws of
-ten), `BenchStationTests` (every station of the bench world stands up
+ten; through those ten stops and starts its own tick asks for its block to be sent to no
+client; and on each of the ten ticks it works again it still says what had stopped it) with
+`EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient` and
+`aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger`,
+`BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
 tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`;
 under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
-pulled and both AE2 jobs run),
+pulled, both AE2 jobs run, the pads seen sending before anything is finished and no machine
+wearing a pad with nothing to do),
 `ElectricBlastFurnaceTests.
 formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
 the hologram's block, its course's block taken, the other three refused) and
@@ -194,9 +219,78 @@ what it holds, set to another value and loaded the way a chunk loads it: it come
 marked `@NotSaved` with why; every block that hears redstone hears it again after a load),
 `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall` (every
 block of ours, its output slots past a stack, asked for everything through every face and none:
-never more than the item's stack a call), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
+never more than the item's stack a call), `MachineFrameworkTests.everyRowOfTheUpgradePanelFits`
+(the upgrade panel of every window that has one: every upgrade type at every count and every
+tier, each line as written in every shipped language in its box, every row inside the panel,
+the panel on the narrowest screen, the tab clear of the side panel and the bay) and
+`aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot` (every such window, the panel
+out and shut: an upgrade of every type and a tier shift-clicked go into their own slot up to
+its limit and nowhere else), `MachineFrameworkTests.everyWindowTellsItsBlockWhatAShiftClickMoved`
 (every window a block of ours opens, a pad's included, every slot shift-clicked out full and in
 onto one: the block is told, a slot that refuses the item gets none, no item made or lost),
+`MachineFrameworkTests.everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime` (every slot of every
+window a block of ours opens, the block fitted to hold more than a stack: every kind of click puts
+in what the block takes and carries out a stack at most, no item made or lost),
+`LogicPadTests.aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn` (a redstone block
+at each of the sixty places beside a pad or the block it is on, every facing: heard beside the
+pad and not beside the block it is on, and Out, In and Push each held by it), `PadWindowTests.nothingALabelDoesPutsAnUpgradeInOrTakesOneOut`,
+`MachineFrameworkTests.everyMachineThatIsNotWorkingSaysWhy` (every machine of ours placed fresh:
+it names the one thing it waits for, the reason has a text in every shipped language and the
+text fits the status box; a machine with no line in the test's table is red),
+`CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor` (eight ways a furnace stands
+still on one box, each named, and nothing said while it burns) and `aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`,
+`MachineFrameworkTests.everyLineThatCountsHasAFormForOne` (every English line with a word after
+a placeholder has a `.one` twin or says why it needs none),
+`MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital` (every block and item of ours
+has an English name, and every word of it but "of", "and" and "the" starts with a capital or
+a digit),
+`PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`,
+`PadWindowTests.theGuideTabOpensAPageTheGuideHas` (the page the pad window's Guide tab names
+is a file of the guide, and the tab's place is kept on every page of the window),
+`LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate` (every tier and kind),
+`LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
+`LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`,
+`MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (every cycling
+button of every window a block of ours opens, a pad's included: as many left clicks as it has
+choices visit each once and end where they began, and every right click is one back),
+`MachineFrameworkTests.aStepperIsThereOnlyWhileAPressMovesItsNumber` (every size stepper of
+every controller window at both ends of its slider and in between, and every stepper of the
+pad window at its floor and its ceiling: there exactly while a press moves the number),
+`LogicPadTests.aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething`,
+`PadWindowTests.aNetworksNameAndItsCountsNeverMeetInThePicker` (every row of the network
+picker in every shipped language, the widest names a player can type against the largest
+counts, and the empty list: each line in its box, a gap between name and count),
+`PadWindowTests.everyLineOfTheFilterWindowFits` and `everyLineOfTheOverviewFits` (every line
+of the filter window and of the network overview in every shipped language: ours whole in
+its box in every state, a name somebody typed cut to its box, every line's box in a box of
+the window), `MachineFrameworkTests.theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords`
+(every controller's stepper letters and numbers at both ends of its slider, every line of
+the resize popover for every plan at that controller's own sizes, the injector's network
+button at the widest names),
+`MachineFrameworkTests.everyWordAWindowPlacesIsALineInItsBox` (every machine window's title
+and "Inventory", every ramp bar's percentage, every cell and letter of every side panel, the
+Redstone Hatch's mode names and levels, the furnace's efficiency, the array's weather figure,
+the coupler's rate up to the largest int and the words of the config card's and the
+overlay's dialogs: each whole in its box, each box in a box of its window, no two cells in
+one place, a dialog no larger than the smallest screen),
+`LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`,
+`PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate` (every facing, one to three
+lines), `MachineFrameworkTests.aWindowSaysWhyItsMachineStandsStillInOnePlace` (every machine window,
+its machine standing still: no readout line in red beside the status line),
+`MachineFrameworkTests.everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks` (every
+controller that takes an item output hatch, found by a walk over the registry: red until a test
+breaks it mid-batch) with `CrudeBlastFurnaceTests.
+aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel`, the `shown` reading of every
+`EnergyBalanceTests` row (the FE/t a window shows against what happened in the buffer over the
+last twenty ticks, working, and nought after a second standing still on a full or an empty
+buffer), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
+while it stands there, burns a dropped item as lava does, spares the fireproof and a netherite
+ingot, lights nothing and leaves water alone, lava beside it as the control), `FluxCrystalTests` (every Flux Crystal, found by
+a walk over the registry: a battery of its own size and rate in the FE item capability, filled
+to its own top and emptied by the Crystal Charger to the FE, drawn on at its own rate by the
+Flux Coupler, and another kind of crystal in an output slot waited for with nothing lost),
+`CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
+every page of ours in the recipe viewer),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
 moves on by no more than a tick at its new speed when they go in or come out, and a burn
 fitted then bare is paid each share at its own rate), `OwnPassTests` (every machine that moves
@@ -219,24 +313,38 @@ the lot back, items to the floor and fluids to their hatches),
 `MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack` (every block of ours with a
 tank, filled, broken by a pickaxe, placed back and swapped by a crouch-click: the fluid travels
 on the item), the claim tests (`PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
-`LinkPortTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
+`LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
 aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas` and `...RefusesToPlaceGivesTheOldHatchBack`;
 under FTB Chunks itself `FtbChunksClaimTests`, `-Pcompat` only);
 the
 run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
-in `./gradlew build`, `checkJarHasNoBenchWorld` (no class of the `bench` package in the jar
-and none named by a class that is), `checkStacksAreSavedOneWay` (no stack read from a save
-anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (no `drawString`,
-`Chrome.text`, `centred` or `button` in `client/LinkPortScreen`: its text goes through
-`Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
-named in some guide page's `item_ids`, every structure a page imports written by `runData`) and
+in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gametest` or `datagen`
+package in the jar and none named by a class that is, none of datagen's cache, the gametests'
+structure templates or the bench hall, the licence there, every other class and resource
+the build made in it, and no class outside `compat/` naming another mod's class or a class of
+`compat/` past its two doors), `checkStacksAreSavedOneWay` (no stack read from a save
+anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (in every file of `client/` but `Chrome`: no `drawString`,
+`drawCenteredString`, `drawWordWrap` or `drawScrollingString`, no `Chrome.text`, `centred` or
+`button`, no `Button.builder(Component`, and no container screen left with the game's own
+labels: a window's text goes through `Chrome.drawLine`), `checkTheGuideNamesEveryItem` (every item model
+named in some guide page's `item_ids`, every structure a page imports written by `runData`),
+`checkTheGuidePagesParse` (every tag of every guide page read the way the GuideME of
+`guideme_version` reads it: a tag it does not know, an attribute the tag does not take, a boolean
+written as a string) and
 `checkSaveKeysAreFrozen` (every save key against `frozen-save-keys.txt`),
 `checkTheLoaderRangeStartsWhereItWasBuilt` (the jar claims no NeoForge older than the one it is
 built and tested on), `checkTheDocsNameTheNeoForgeItIsBuiltOn` (the README and the newest
 CHANGELOG section name that NeoForge and no other), `checkNumbersAreWrittenOneWay` (every `String.format` / `formatted` names `Locale.ROOT`, no
 `%,d` outside `Numbers`), `checkNoFirstLineOfASplit` (no `.split(...).get(0)`: the
-first line goes through `Chrome.firstLine`) and `checkPayloadsFindTheirWindowThroughModNetwork`
+first line goes through `Chrome.firstLine`), `checkRigsFailTheirOwnTest` (no class of
+`gametest/` makes an exception a gametest sequence does not catch), `checkCyclesGoBothWays` (an enum with `next()`
+has `previous()`, a `cycle...` method outside `client/` takes `boolean back`, no statement of a
+menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
+`.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand),
+`checkProseUsesNoRetiredWord` (no line of the README, the CHANGELOG, a guide page or the
+English lang file uses a word the mod has retired) and
+`checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
 `.cache` may differ from the commit) and "Frozen lists only grow" (from `frozen_since` on, no
@@ -254,6 +362,10 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 
 - *Balance numbers live in server config, never hardcoded*: none; a scan of `generator/`,
   `processing/` and `machine/` for numeric literals fed into FE arithmetic would be the shape.
+- *A machine that makes things draws on an energy tier*: half a gate since 2026-12-18. The
+  `tier` reading asks every row of `EnergyBalanceTests` read with `Expect.SPENDS`; a machine
+  whose row is written by hand and not through `measure` is not asked. A walk over the
+  registry that knows which machines pay for their work would be the rest.
 - *Multiplayer-safe, no client-only state in game logic*: half a gate, since the gametest
   server loads no client classes and logic that touches one crashes it; a client-side FIELD read
   on the server is not caught.
@@ -263,12 +375,15 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 - *Tooltips are one line of fact and one line of hint, upgrade tooltips numbers only*: none; a
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
-- *The pads work against the pack's real mods*: `CompatTests` and `FtbChunksClaimTests` (the
-  claims under FTB Chunks itself) run only with `-Pcompat`, by hand, before a release and after
+- *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
+  claims under FTB Chunks itself) and `BuildersToolTests` (a wall of pads laid by the pack's
+  Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
-  int after it was written as a long loads as 0. A data component whose codec is a bare type
+  int after it was written as a long loads as 0. An enum saved by its ordinal (a pad's spread and
+  its three redstone modes, a machine's redstone mode) reads as another value once the enum is
+  reordered. A data component whose codec is a bare type
   (no field names) is frozen by its id alone. A save of every block entity read back with the
   old jar would be the gate.
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
@@ -296,6 +411,59 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   a dev client (`knowledge/integrations.md`). None; the model is client-only. A read of
   `ShellPattern`'s level helpers through a recording `BlockGetter` in a gametest would gate
   the shared half.
+- *A press that starts a build, and the resize popover coming up, switch the hologram on*
+  (`MultiblockPreviewRow`): none. What is in the way is marked red only on a hologram that is
+  shown, and the message says "marked red" (Symo, 2026-12-15: "why do i not see the blocks i
+  need to excavate for the autobuild when i press the button?"). The screen is client code no
+  gametest loads; a client gametest would be the gate. The same goes for the popover being
+  REMEMBERED: which controllers have it up is kept for the session beside the hologram's
+  switch (`MultiblockPreview.isResizing`), so a window shut and opened again shows the popover
+  and its Cancel, and asks for the plan again (Symo, 2026-12-18: "the outline only disappears
+  after repoening the menu and pressing cancel, the resize menu should remember that it was
+  open").
+- *A client draws a pad the way it was told*: half a gate. What the server works out and
+  that it tells it is `PadLookTests`; the block colour handler (`ModClientEvents.onBlockColors`),
+  the re-mesh when a told look changed (`LogicPadBlockEntity.loadAdditional`) and the Linking
+  Tool's triangles (`LinkOverlayRenderer.arrows`) are client code no gametest loads. Where the
+  tool's lines stand is `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`; that
+  the renderer draws them there, and the plate behind them, is client code too. Every plate
+  of the overlay is drawn in a pass of its own before any word or triangle
+  (`LinkOverlayRenderer.draw`): the game sorts a text batch by distance when it is drawn, and
+  through walls, where nothing tests depth, a plate nearer the eye than another line's words
+  went over them (Symo, 2026-12-18: "the text/ I/O-icons has a darker color/frontshadow when
+  the mouse is left/right of the text"; the cause is read off the game's source, not seen). A
+  client gametest would be the gate (`knowledge/pad-look.md`).
+- *The upgrade tab opens the panel, and the panel draws the menu's rows*: half a gate. Where
+  everything stands, what every row says and what a shift-click does are
+  `everyRowOfTheUpgradePanelFits` and `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot`;
+  the click on the tab, the drawing, the state kept for the session (`MachineScreen.
+  upgradesRemembered`), `hasClickedOutside` over the panel (a click on its background with a
+  stack on the cursor must not throw the stack) and the full text of a cut line under the
+  cursor are client code no gametest loads. A client gametest would be the gate
+  (`design/upgrade-panel.md`).
+- *A right click on a cycling button sends the back id*: half a gate. What the menu does with
+  the two ids is `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight`; that the SCREEN
+  sends the back id on a right click is client code no gametest loads. A client gametest would
+  be the gate.
+- *A screen draws a control only where the menu says a press does something*: half a gate.
+  What the menu says is `aStepperIsThereOnlyWhileAPressMovesItsNumber` and
+  `aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething`; that the SCREEN asks before it
+  draws is client code no gametest loads, and three predicates live in screens and have no
+  gate at all (`FilterScreen.canReset` and `canMatch`, `TeslaArrayScreen`'s seed button). A
+  client gametest would be the gate.
+- *A screen draws the menu's line in the menu's box*: half a gate. That every word is a
+  line that fits its box is the text walkers, and that no file of `client/` draws a string any
+  other way is `checkPadWindowTextIsFitted`; that the screen draws THAT line at THAT box (and
+  a side panel cell where `WindowText` says it is) is client code no gametest loads. A
+  tooltip is not a line in a box at all, and the Linking Tool's lines in the world
+  (`LinkOverlayRenderer`, `drawInBatch`) are placed by `PadOverlayLayout`. A client gametest
+  would be the gate. (The list of screens that still placed their own text, which stood here
+  until 2026-12-18, is gone: they are gated, the rule under "Text is drawn in a BOX".)
+- *The pad window's Guide tab opens the guide and the window is still there after*: half a
+  gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
+  that the tab is drawn only where GuideME is loaded, that the click opens the page and that
+  shutting the guide comes back to the pad window (GuideME's `returnToOnClose`, read off
+  21.1.17) are client code no gametest loads. A client gametest would be the gate.
 - *The Crude Blast Furnace stokes before it takes the lot*, so a fuel that is also an
   ingredient is not counted twice: no test, since no shipped recipe takes a fuel. A gametest with
   a recipe that does would be the gate.
@@ -350,7 +518,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   its window through `ModNetwork.openWindow` (the id, `stillValid`, no spectator), never by reading
   `containerMenu` itself, and a window acting on a network asks the network as it is NOW
   (`NetworkPickerMenu.mayChange`) — gates `checkPayloadsFindTheirWindowThroughModNetwork`,
-  `LinkPortTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`. What a payload carries
+  `LogicPadTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`. What a payload carries
   is made into something the save can write on the way in (`FilterContents.Entry.asSentByAClient`)
   — gate `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`.
 - **Anything that changes the world for a player asks the claim AS that player**: the break event
@@ -358,7 +526,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `mayInteract`. The Photovore eats as its placer (`KEY_PLACER`, a fake player standing in for the placer), the config
   card's flood asks for every pad it reaches (`ConfigCardItem.mayTouch`), and a hatch swap is a
   break and then a place — gates `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
-  `LinkPortTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
+  `LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
   aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`, `...RefusesToPlaceGivesTheOldHatchBack`,
   and among FTB Chunks itself (`-Pcompat` only) `FtbChunksClaimTests`: a stranger's card, Photovore
   and Build change nothing in a claim, the owner's do. The test players there are exactly
@@ -367,7 +535,100 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `Numbers.grouped` (a German client wrote 1,000 FE as "1.000") — gate
   `checkNumbersAreWrittenOneWay`. **The first line of a split goes through `Chrome.firstLine`**
   (an empty text splits into no lines; an empty item name crashed the filter window on every
-  open) — gate `checkNoFirstLineOfASplit`.
+  open) — gate `checkNoFirstLineOfASplit`. **A line that counts has a form for one**: the
+  key with `.one` after it, the same placeholders, picked by `Counted.key(key, count)` and
+  nowhere else (the Tesla Array read "3048 coil"; Symo, 2026-12-16: "i cant have garbled
+  english") — gates `MachineFrameworkTests.everyLineThatCountsHasAFormForOne` (red for a line
+  with a word after a placeholder and no twin, unless the test's list says what the placeholder
+  is) and `checkCountsAreWrittenOneWay`.
+- **One word for one thing, and a name starts every word with a capital**: what the window
+  calls a thing is what the guide, the README and the tooltips call it (the filter's marks are
+  IN, OUT, Allow and Block; a lot is a Batch; a thing is used "crouched", never "crouch-used").
+  Thirty-six hatches read "Diamond Energy input Hatch" out of a helper that lower-cased the
+  direction (Symo, 2026-12-15: "you will have to check for the whole mod, that the naming and
+  references are consistent") — gate for the names
+  `MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital`; for the words, gate
+  `checkProseUsesNoRetiredWord` in `./gradlew build` (the README, the CHANGELOG, every guide
+  page and the English lang file against the list of retired words in `build.gradle`: "lot"
+  as a noun, "crouch-use", Logic Port, Machine Frame, Molten Slag, Field Projector; red on
+  2026-12-18 for thirteen lines of the README and the guide, a day after the review of the
+  wording was marked done). A word retired from now on gets its line in that list the same
+  day. A stale FACT under words still in use is not seen by it (the README said a label
+  carries its upgrades two days after he had that removed): HAZARD, a judgment step, the
+  README and the guide are read against a change that retires a behaviour.
+  `knowledge/prose-drift.md`.
+- **A machine that is not working says why** (`machine/Halt`, set through
+  `MachineBlockEntity.stop(why)` at every `return false` of a `tickWork`; a controller asks
+  `whyNothingMatches`, `whyNoRoom`, `whyFull`, `whyUnpaid`): one reason, the one a player acts
+  on first, synced as `MachineMenu.DATA_HALT` and drawn by the framework in
+  `MachineLayout.STATUS` of every machine window and by Jade; never a text a screen makes up.
+  The Crude Blast Furnace said "No fire" for no charge, no fuel, no output hatch and a full one
+  alike (Symo, 2026-12-15: "we need clear errors saying why nothing is happening") — gates
+  `MachineFrameworkTests.everyMachineThatIsNotWorkingSaysWhy` (a new machine gets its line in
+  that test's table, a new reason its text) and
+  `CrudeBlastFurnaceTests.aFurnaceThatDoesNotLightSaysWhatItWaitsFor`. A hatch tells its
+  controller when a hand changed it — gate
+  `aChargePutIntoTheHatchByHandLightsAFurnaceThatStoodIdle`. **And a window says it in ONE
+  place**: while the status line gives a reason, no readout line of that window says it again
+  in red (a line that is a plain figure stays: "Heat 0%", "Pocket 0%"). The Crude Blast Furnace
+  with coal and no charge said "No fire" beside "Nothing to work on", and seven windows gave
+  their reason twice (Symo, 2026-12-18: "with only coal it says in the UI both No fire and
+  Nothing to work on at the bottom") — gate
+  `MachineFrameworkTests.aWindowSaysWhyItsMachineStandsStillInOnePlace`.
+  `knowledge/why-a-machine-stands-still.md`.
+- **A machine that starts or stops tells no client**: `MachineBlockEntity.serverTick` sets
+  `working` and marks the chunk for saving (`setChanged`, which a comparator hears), never
+  `syncToClients`. Nothing a client draws reads `working`, and a consumer fed less than it
+  draws or a generator on a full buffer starts and stops every other tick: each start and stop
+  sent the block and its whole save, 768 bytes for a fitted crusher, to every client near it
+  (Symo, 2026-12-17: "what if they switch from 1 tick to the next between status messages?")
+  — gates: the "sent to its clients" figure of the `edge` reading of every per-tick
+  `EnergyBalanceTests` row (ten stops and starts; the machine's own tick asking its chunk to
+  send its block on any of the reading's 51 ticks is red, read by `gametest/Told.queued`,
+  which proves itself against a `sendBlockUpdated` by hand) and
+  `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient`.
+  `knowledge/why-a-machine-stands-still.md`.
+- **A reason that cut work short stays said for a second**: `MachineBlockEntity.halt()` is
+  what the machine SAYS, and the window (`MachineMenu.DATA_HALT`) and Jade read nothing else.
+  A stop that follows a working tick (the working-to-stopped edge in `serverTick`) keeps its
+  reason, and for `HALT_HOLD_TICKS` (20) after it a machine that works again still says it; a
+  later stop's reason takes its place, and a machine that stood still says nothing the moment
+  it works, so what a player puts right shows at once. A game time compared on a read: never a
+  ticker, never saved, nothing sent. A machine fed less than it draws works one tick and is
+  starved the next, and its red line and Jade's blinked up to ten times a second (Symo's pick,
+  2026-12-18: "(a) Hold one second") — gates: the last figure of the `edge` reading of every
+  per-tick `EnergyBalanceTests` row (still saying what stopped it on fewer than all ten of the
+  ticks it worked again is red) and
+  `EnergyBalanceTests.aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger` (said through
+  the hold and not a tick past it, the later of two reasons, nothing after a long stop).
+  `knowledge/why-a-machine-stands-still.md`.
+- **The FE/t a window shows is what happened, never what would**: every FE a machine makes
+  or spends for its work goes through `MachineBlockEntity.make` / `spend` (`pay` spends), which
+  count it in a `machine/EnergyMeter` (the last twenty ticks, never saved, never a ticker), and
+  `displayedEnergyRate()` is that meter's mean a tick; no machine overrides it but the Surge
+  Bank and the hatches, which show what passes. A generator on a full buffer showed its rating,
+  a consumer on an empty one its price, and a fully fitted Crystal Charger the charge its
+  crystal still lacked (Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium
+  crystal?"; "it isnt instantly 0 when the buffer is full and it moves/uses/generated nothing")
+  — gate: the `shown` reading of every `EnergyBalanceTests` row (within a tenth of what the
+  buffer saw while it works; nought after 26 ticks standing still). A mean over a second is the
+  agent's call, his to change: the figure is nought within a second of a stop, not on the tick.
+  `knowledge/energy-and-balance.md`.
+- **A controller broken while it works gives back what it took, never what it would have
+  made**: the Crude Blast Furnace keeps the batch's charge (`KEY_CHARGE`, through
+  `OversizedStacks`) until the batch is delivered and spills that; the fuel burnt stays burnt.
+  It spilled the finished steel the moment a batch started (Symo, 2026-12-18: "breaking a
+  multiblock while its working drops the finished output, this could be abused, it should drop
+  the inputs") — gates `CrudeBlastFurnaceTests.
+  aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel` and the walker `MachineFrameworkTests.
+  everyControllerThatMakesItemsHasATestThatBreaksItWhileItWorks` (a controller that takes an
+  item output hatch and has no line in its table is red; the Electric Blast Furnace's and the
+  plants' lines are their `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`).
+- **A recipe page of ours is laid out by `recipe/RecipePage`**, which names no class of the
+  recipe viewer: every slot with its amount beside it in a box it fits, nothing over anything,
+  the page the size the viewer is told; the JEI categories only draw what it lays (`compat/jei/
+  Pages`). The plants' two results stood on one another and no page said an amount — gate
+  `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`.
 - **An operation's size is fixed when it starts**: a machine that sizes its batch again each
   tick finishes at the last tick's size for what the smaller ones paid (the crusher's `KEY_LOT`)
   — gate `ResonanceCrusherTests.anOperationCrushesTheBatchItStartedWith`. **A lot is sized by
@@ -404,6 +665,14 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   a machine came back after a reload while the player kept it; and its merge asks `mayPlace`
   only of empty slots. `BlockSlot.setChanged` hands the stack back to the handler, and a slot
   offers no room for what it refuses — gate `everyWindowTellsItsBlockWhatAShiftClickMoved`.
+  **And a hand puts in what the BLOCK takes and carries out a stack at most**: a
+  `SlotItemHandler` offers the handler one stack and calls the answer the slot's size, so a hand
+  put sixty-four into a slot of 1,024 and no more (Symo, 2026-12-15: "i cant put more than a
+  stack into machines"; 542 of 1,787 clicks wrong in 55 windows). `BlockSlot.getMaxStackSize`
+  asks the handler with what the handler says a slot holds, `remove` gives a stack, and a menu
+  with block slots calls `BlockSlot.clickedPastAStack` first in `clicked` (the number key and the
+  swap move a slot's whole stack whatever its size) — gate
+  `everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime`.
   `knowledge/shift-click-into-block-slots.md`.
 - **What a world keeps by name stays registered**: every id of ours in every registry, every
   value of every block state property and every key of our two config files with its type is a
@@ -429,10 +698,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `CraftingTests.everyMaterialOfOursIsUsed` (red on 2026-12-11 for the Circuit Board, Lithium
   Carbonate, salt, tungsten, aluminium, lead and silver; the calls that use them are
   `design/re-gating.md`). Machines are one
-  `MACHINE_FRAME` plus what says what they do: two flavour ingredients for the first machines,
-  a furnace's or a plant's product for the later ones; the frame is eight steel in a ring, steel comes
-  out of the Crude Blast Furnace and nowhere else, and the frame, casing, magnet and graded
-  hatches are CRAFTED from that steel, never smelted (`design/progression.md`). Ingredients use
+  `MACHINE_CASING` plus what says what they do: two flavour ingredients for the first machines,
+  a furnace's or a plant's product for the later ones (the third rung's one-block machines four
+  Geothermal Casings); the casing is four steel round a Refractory Bricks block, four a craft,
+  steel comes out of the Crude Blast Furnace and nowhere else, and the casing, magnet and graded
+  hatches are CRAFTED from that steel, never smelted (`design/progression.md`). RETIRED
+  2026-12-16 on Symo's word: the Machine Frame, and with it "the frame is eight steel in a
+  ring". Ingredients use
   `c:` tags wherever one exists. `knowledge/crude-blast-furnace.md`.
 - **An ore is data, and everything about a metal follows from `ModOres.METALS`** — gates
   `OreTests` (above). Veins are `ModOreGeneration` records written by `runData`, one biome
@@ -446,25 +718,72 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
 - **GameTests required** for machine/energy/logistics logic (energy transfer, routing, machine
   ticks). They test the GESTURE, not the method (`player.gameMode.useItemOn` through
-  `LinkPortTests.rightClick`/`testPlayer`, never `ItemStack.useOn` or a block method: a block
+  `LogicPadTests.rightClick`/`testPlayer`, never `ItemStack.useOn` or a block method: a block
   whose `useWithoutItem` opens a window returns `CONSUME`, so an item that acts on a block hooks
   `onItemUseFirst`), build the rig the way a player builds it, and share ONE server (find your
   own network by id, never assert a global count (a chunk's heat pocket is one: the next test's
-  tap can stand over it), never SET a config value). Traps and rigs:
+  tap can stand over it), never SET a config value). **A rig or a walker of `gametest/` throws
+  a `GameTestAssertException` and nothing else**: a sequence step catches only that, and any
+  other exception inside one ends the whole server with every later result lost (a rig helper's
+  `IllegalStateException` took a `-Pcompat` run down, 2026-12-16) — gate
+  `checkRigsFailTheirOwnTest` in `./gradlew build`. Traps and rigs:
   `knowledge/gametest-traps.md`.
 - **Every machine has a balance row** — gate `MachineFrameworkTests.everyMachineHasABalanceRow`
   over the `[balance]` rows `EnergyBalanceTests` logs (`grep -o "\[balance\].*" gametest.log |
   sort` is the whole table); the assertions are only "still makes" / "still spends", never the
   numbers. A new machine is placed on Symo's ladder BEFORE it is built, bare and fitted, in its
-  design note; the ladder and the meter are in `knowledge/energy-and-balance.md`.
-- **No diagnosis text.** The window states facts (network name and size, reach, what the channel
-  carries, what the pad does on it); the `LinkProblem` list was removed at Symo's request and
-  stays out.
+  design note; the ladder and the meter are in `knowledge/energy-and-balance.md`. **A machine
+  that makes things draws on one of the five energy tiers** (20 / 100 / 500 / 5k / 50k FE a
+  tick of one operation, bare, a multiblock per item of its lot; Symo, 2026-12-15, his
+  "Smaller ladder" of `design/cost-ladder.md`), read
+  through `machine/EnergyTier` from its own `energyTier` key, never a FE figure of its own
+  — gate: the `tier` reading of every row of `EnergyBalanceTests` read with `Expect.SPENDS`
+  (bare, what the machine paid a tick it worked, for one item of its lot, against
+  `EnergyTier.perTick` of the key its line in `EnergyBalanceTests.ENERGY_TIER` names, within
+  one per cent; the Electric Blast Furnace times its coils' heat over copper's; a block that
+  spends and has no line is red; the Crystal Charger's line says why what it draws is no
+  price). A new machine that spends gets its line there; what the reading does not see is a
+  HAZARD above (`design/energy-tiers.md`, `knowledge/energy-and-balance.md`). **And every
+  machine COSTS its cost tier**, five times the tier
+  below (Symo, 2026-12-15, "idk maybe 5x?"): a tier's wall blocks are crafted out of the tier
+  below's plus the tier's own product, and a one-block machine costs the tier whose gate opens
+  it — gate `BillTests.everyCostTierCostsSeveralTimesTheOneBelow`; a new machine gets its line
+  in `COST_TIER` (`design/cost-ladder.md`).
+- **No diagnosis text in the pad window.** It states facts (network name and size, reach, what
+  the channel carries, what the pad does on it); the `LinkProblem` list was removed at Symo's
+  request and stays out. A MACHINE says why it stands still (the rule above, his ask of
+  2026-12-15); the two are not the same thing. **The triangles at the top of the pad window say
+  what the pad does**: one only where the role is on AND the channel carries the kind, dimmed
+  while the pad is paused, decided in `LogicPadMenu.arrows` and nowhere in the screen — gate
+  `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`.
 - **A left click does the thing; a right click is only ever the bigger step, the previous mode
   or leaving**: steppers 1 / 8 (shift or right) / 64 (ctrl), every number typeable
   (`AmountExpression`; Enter sets, Esc leaves), a tooltip's last line says what a click does.
+- **A cycling button goes one on with a left click and one back with a right**, in every
+  window: the menu has a next id and a back id for it and steps from what the block is set to
+  NOW (a client never sends the value), every enum that cycles has `next()` and `previous()`,
+  and its tooltip is `Chrome.cycleTooltip` (the title with the value in use, every choice
+  listed with the one in use marked, the shared hint `gui.actualgenerators.cycle.hint` where
+  there are more than two). A button of two states does the same on either click (a hatch's
+  face). Every one of them went forward only (Symo, 2026-12-15: "every button thats a cycle
+  button needs to have different cycle directions for left/right click") — gates
+  `MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` and
+  `checkCyclesGoBothWays` in `./gradlew build`; the screen's half is a HAZARD above.
+- **A control is drawn only where a press does something**, and the MENU says whether it does
+  (`MultiblockControllerMenu.canStep` and `showsPreviewRow`, `LogicPadMenu.canNudge`,
+  `NetworkPickerMenu.canDelete` and `canLeave`); a screen never works it out. Where a control
+  that is gone carried a fact, the fact stays as a flat mark or word with its tooltip, never
+  as a greyed button. A window of a standing multiblock has no size row at all: the Electric
+  Blast Furnace's ramp bar stood under it (Symo, 2026-12-17: "Electric blast furnance
+  overclock overlaps with the size button, also we should only show buttons when they can be
+  pressed") — gates `MachineFrameworkTests.aStepperIsThereOnlyWhileAPressMovesItsNumber`,
+  `LogicPadTests.aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething` and, for the row,
+  `MachineFrameworkTests.assertWindowFits` on a controller as it stands formed (the build
+  tests of the Electric Blast Furnace, the plants and the tap); the screen's half is a HAZARD
+  above.
 - **Tooltips are one line of fact and one line of hint.** No sentences explaining the concept; the
-  item tooltip and the README are where prose lives.
+  item tooltip and the README are where prose lives. The one exception is a cycling button's
+  list of its choices (`Chrome.cycleTooltip`, the rule above).
 - **Run the client and do the thing before calling it done.** Tests that assert against your own
   model of the code agree with it by construction. Nothing is "working" until it has been used in
   a running game — say "untested in game" rather than "works" when that has not happened.
@@ -480,7 +799,34 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   no test can see. The screen shrinks a line to three quarters, then cuts it with an ellipsis;
   shorten the string, never widen the box. The pad window's lines are `menu/PadWindowText`
   `Line`s, each with its box and its shorter forms, drawn only through `Chrome.drawLine` — gates
-  `PadWindowTests.everyLineOfThePadWindowFits` and `checkPadWindowTextIsFitted`.
+  `PadWindowTests.everyLineOfThePadWindowFits` and `checkPadWindowTextIsFitted`. The network
+  picker's rows are `menu/PickerWindowText` lines the same way: a name and its counts are two
+  lines with `GAP` between them, the counts give way to their short form and then the name is
+  cut, never one over the other (Symo, 2026-12-17: "in the network screen the names overlap
+  with the amount of pads") — gates `PadWindowTests.
+  aNetworksNameAndItsCountsNeverMeetInThePicker` and `checkPadWindowTextIsFitted`.
+  The filter window (`menu/FilterWindowText`), the network overview
+  (`menu/OverviewWindowText`), the size row and its resize popover
+  (`MultiblockControllerMenu.stepperLines`, `popoverLines`) and the injector's network button
+  (`EnergyInjectorMenu.networkLine`) are lines the same way, and a line that can be too long
+  for its box has a shorter form before the drawer cuts it: the overview never showed its
+  centre's coordinates, the filter's tag hint was 313 pixels on a row of 160, a channel
+  carrying three kinds lost its counts and an injector's row its "FE" (found 2026-12-17 by
+  moving them, nobody had reported one) — gates `PadWindowTests.
+  everyLineOfTheFilterWindowFits`, `everyLineOfTheOverviewFits`, `MachineFrameworkTests.
+  theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords` and
+  `checkPadWindowTextIsFitted`. What a window says outside its readouts is a line too: its
+  title and "Inventory" (`menu/WindowText`, drawn by `MachineScreen.renderLabels`, never the
+  game's own labels), the ramp bar's percentage, the side panel's cells and their letters,
+  the Redstone Hatch's rows, the furnace's efficiency, the array's weather figure, the
+  coupler's rate, and the words of the config card's question and the overlay's options
+  (`menu/DialogText`). Moving them found the card's second button at 257 pixels on room for
+  216 (the game scrolled it) and the coupler's rate squeezed from 100,000 FE/t up
+  (2026-12-18; nobody had reported either) — gates `MachineFrameworkTests.
+  everyWordAWindowPlacesIsALineInItsBox` and `checkPadWindowTextIsFitted`, which reads every
+  file of `client/` but `Chrome`. A dialog that stands alone on the screen may grow to its
+  words while it stays under the smallest screen (`DialogText.APPLY_WIDTH` 264 of 320: the
+  guide and the README quote that button); a window's box never grows.
   `knowledge/windows-and-ui.md`.
 - **A button id belongs to ONE window in the chain** — gate `everyMenuButtonHasItsOwnId`
   (reflects every `BUTTON_*` of every menu class). A concrete window numbers its own from
@@ -488,7 +834,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   deliberately. **A range over a list the world grows** (networks, members) starts at a multiple
   of `NetworkPickerMenu.LIST_ROOM` and its dispatch reads only rows under it: the picker's bases
   were a few dozen apart and the eye on row 64 deleted row 0 — gate
-  `LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre`.
+  `LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre`.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
   `getGuiExtraAreas`): anything drawn outside the window's own rectangle declares itself.
 - **Every press answers**: `startBuild` says what it started, what is in the way or that there
@@ -504,12 +850,31 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   while anything foreign stands in the new footprint
   (`aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest`,
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened`). `knowledge/multiblocks.md`.
+- **A build or a resize that loses its player stops, says why, and the next press finishes
+  it**: `buildTick` stops for a player who is not alive (`build.stopped`), in another dimension
+  or past `reach() + BUILD_REACH` (`build.tooFar`), and says nothing to one who has
+  disconnected. From the first old wall a resize takes down, the controller keeps the old box
+  (`halfDown`, saved) until a structure stands again, and the next press of the tab, by
+  anyone, takes the rest of it down before it lays. A dead player went on building for a
+  second and a resize handed the old walls to an inventory just dropped; a resize that stopped
+  part-way for ANY reason left its old walls counted "in the way" for good; no stop said why
+  (Symo, 2026-12-15: "what happens when a player leaves while it is building? or gets kicked
+  from a team while building all of that needs to be thourogly tested too") — gates
+  `BuildInterruptionTests` (the player logs out, dies, is in another dimension, walks off, the
+  controller is saved and loaded, the claim starts refusing, the tab is pressed again; each in
+  a build, a resize coming down and a resize going up: nothing moves after the loss, no casing
+  is made or lost, the reason is the last thing told, the next press finishes the box) and,
+  among FTB Chunks and FTB Teams (`-Pcompat` only), `FtbChunksClaimTests.
+  aBuilderKickedFromTheTeamLaysNothingMoreAndTheOwnerFinishesIt`.
 - **The layers are fixed and `MachineScreen.render` is FINAL**: `renderBg`, vanilla slots and
   labels, the side panel, `renderOverlay` at `OVERLAY_Z` 300 (where a popover goes), tooltips. A
   window never overrides `render`.
 - **The side panel is a box and the bay tab sits UNDER it** (`MachineLayout.SIDE_PANEL`,
   `BUILD_TAB` at y 108): the layout test builds five hatch windows so the panel is in the check,
   and the JEI handler reserves the panel while it is open (`MachineScreen.isSidePanelOpen`).
+  In a window with the upgrade tab the side panel stands under THAT tab
+  (`MachineMenu.sidePanel()`, `SIDE_PANEL_UNDER_TAB`), and everything reads the panel's place
+  from the menu; the upgrade panel is reserved from JEI the same way while it is out.
 - **UI is not a place to be lazy** (the list, with what each shipped wrong, in
   `knowledge/windows-and-ui.md`):
   - `Chrome.TEXT`/`MUTED` carry no alpha: OR in `0xFF000000` before a `fill`.
@@ -528,24 +893,49 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `PadLifecycleTests.waterNeverWashesAPadOff` (water that RUNS at the pad, then a bucket into
   its block). **A pad that comes off drops itself and everything it held**, a pad per face —
   gates `breakingTheBlockAPadIsOnDropsThePadAndAllItHeld`,
-  `breakingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
-  `breakingAPortBlockDropsAPadForEveryFace`. `LinkPortBlock.updateShape` decides the state
+  `breakingOneOfTwoBlocksAPadBlockServesDropsThatPadAndKeepsTheOther`,
+  `breakingAPadBlockDropsAPadForEveryFace`. `LogicPadBlock.updateShape` decides the state
   only; what follows from it is `onRemove`'s (`knowledge/pad-breaking-and-drops.md`).
   **A host swapped for another block takes the pad off when the pad had something to move
-  there and the new block offers nothing behind that face** (`PortFace.lostItsHost`, looked
+  there and the new block offers nothing behind that face** (`PadFace.lostItsHost`, looked
   at `SETTLE_TICKS` after the swap); air and anything replaceable is nothing to stand on —
   gates `aBlockSwappedForOneWithNothingBehindItDropsThePadAndAllItHeld`,
-  `swappingOneOfTwoBlocksAPortBlockServesDropsThatPadAndKeepsTheOther`,
+  `swappingOneOfTwoBlocksAPadBlockServesDropsThatPadAndKeepsTheOther`,
   `aPadDoesNotStayOnTheWaterItsBlockLeftBehind`,
   `aPadThatWasSavedAndLoadedStillComesOffASwappedBlock`, and for what must NOT come off
   `aBlockSwappedForAnotherThatHoldsThingsKeepsItsPad`,
   `aCauldronThatEmptiesAndOneThatFillsKeepTheirPads`, `aHatchSwappedForAnotherHatchKeepsItsPad`,
   `aPadOnABlockWithNothingBehindItStaysWhenThatBlockBecomesAnother` (all `PadLifecycleTests`).
+- **A pad is a pad however it arrives**: by a hand, a builder's stick, a gadget that sets the
+  bare state, or its data loaded into a block. A plate set into the world holds a pad for
+  every plate it shows (`LogicPadBlock.onPlace`, `LogicPadBlockEntity.matchState`). A pad
+  stands on a machine and never on a pad (`canStandOn`): aimed at a plate's edge it goes
+  beside it, on the block behind its OWN spot (`facingAt`), and a click on a plate never adds
+  one on that block's far side. `canSurvive` is strict (a plate, and something to stand on
+  behind each): a gadget asks it before it takes a pad out of the inventory. A pad nobody
+  placed is the first player's who links it (`LinkNetworkManager.join(face, id, by)`). Data
+  loaded into a standing pad puts it on its network and takes the pad that stood there off its
+  own (`loadedWhereItStands`, `replaced`); a pad cut out of the world leaves the network's
+  centre on the next pass (`loadedPads`). The rigs set a pad down with `setBlock` and
+  `addFace`, the step a tool leaves out, so 462 green tests said nothing about it (Symo,
+  2026-12-16: "does placing the pads work with like a building gadget/builders stick? like on
+  a big wall of machines or smth?") — gate `PadPlacementTests` and, among Construction Sticks
+  and Building Gadgets 2 themselves (`-Pcompat` only), `BuildersToolTests`.
+  **A pad waits while the block behind it is another mod's stand-in**
+  (`actualgenerators:pad_host_stand_ins`, datagen, one optional entry: Building Gadgets'
+  render block, which stands for a second where a cut block stood; asked in
+  `PadFace.lostItsHost` and nowhere else): it is told again when the stand-in becomes air or
+  a block. A row of six machines cut out by the Cut and Paste Gadget lost every pad a tick
+  before the gadget reached the first (2026-12-18) — gate, `-Pcompat` only,
+  `BuildersToolTests.aCutAndPasteGadgetMovesARowOfSixBarrelsWithTheirPadsOn`; nothing in the
+  plain run reaches the line (the tag is empty without the gadget), so it stands under the
+  HAZARD "The pads work against the pack's real mods".
+  `knowledge/pads-and-builders-tools.md`.
 - **Multiplayer-safe always**: logic server-side, sync via payloads/`ContainerData`; no client-only state in game logic.
 - **Performance is a core pillar** (server TPS + client FPS, without cutting features):
   - Event-driven over polling: no per-tick area/world scans; cache lookups, invalidate on neighbor-change events.
   - Idle machines/networks sleep — gate ticking, wake on events.
-  - Logistics has NO ticking cable blocks: wireless port graph, transfers event-driven.
+  - Logistics has NO ticking cable blocks: wireless pad graph, transfers event-driven.
   - Client: baked models + animated textures preferred over BlockEntityRenderers; BER only when unavoidable; visual effects config-reducible.
   - No entity-based automation (fake players, drones) in core machines.
   - The client too: nothing walks a structure per frame. A hologram, an overlay or a storm
@@ -553,6 +943,17 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     for anything new drawn per frame states positions x work per frame. Whether a pass helped
     is read off the session's spark profile (`tools/sparkreport.py`, the mod's share of the
     render thread before and after), never off a feeling.
+- **The jar is the mod, its licence and nothing of the dev tree**: the `bench`, `gametest` and
+  `datagen` packages, datagen's `.cache/`, the gametests' structure templates
+  (`data/actualgenerators/structure/`) and the bench hall stay out, nothing in the jar names a
+  class of those packages (by path or with dots), and `META-INF/LICENSE` is in. **And it is all
+  of the mod**: every class and resource the build made outside those sets is an entry of the
+  jar (nothing loads the jar before the pack does, so an exclude one class too wide would show
+  there first). The 0.1.0 jar
+  carried 145 test classes (37 % of it), 18 data providers, twelve cache files, six test
+  structures and no licence until the day of the release (2026-12-18) — gate
+  `checkJarShipsOnlyTheMod` in `./gradlew build`. A structure the mod itself ships needs its own
+  folder or a narrower exclude. `knowledge/release-jar.md`.
 - Mod metadata (id, version, deps) edited in `gradle.properties` — `neoforge.mods.toml` is a template, don't put values there.
 - License LGPL-3.0-or-later; new files carry no per-file header (repo-level LICENSE suffices).
 
@@ -563,11 +964,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   new registry classes follow same pattern: static `register(IEventBus)` called from mod constructor.
 - Mappings: Mojang official + Parchment.
 - v0.1 target = vertical slice: machine framework + 2–3 early generators + Resonance Crusher +
-  basic Logic Ports (items/fluids/energy). Framework lands first — everything builds on it.
+  basic Logic Pads (items/fluids/energy). Framework lands first — everything builds on it.
 
 - Subsystem maps, one file each in `knowledge/` (what is built, how, and what shipped wrong on
   the way; kept current with the code; index `knowledge/INDEX.md`): `machine-framework`,
-  `logic-ports`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
+  `logic-pads`, `multiblocks`, `hatches`, `connected-textures`, `tesla-array-implementation`,
   `crude-blast-furnace`, `electric-blast-furnace`, `corium-and-geothermal-tap`,
   `generators-and-machines`, `ores`,
   `windows-and-ui`, `energy-and-balance`, `gametest-traps`, `integrations`.
@@ -579,7 +980,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (Tesla Array = endgame reactor, harvests ground↔ionosphere gradient). The roster is the nine
   built (Symo, 2026-12-08), in README.
 - **Machine framework — every machine gets the same chassis** (`knowledge/machine-framework.md`):
-  per-side auto input/output and redstone modes, whole-config copy/paste by tool. A face's MODE
+  per-side auto input/output and redstone modes, whole-config copy/paste by tool. A redstone
+  mode is Ignored, Needs a signal or Needs no signal, for a machine and for a pad's action
+  alike (`machine/RedstoneMode`). RETIRED 2026-12-17: the fourth, "Off" (Symo: "what is
+  redstone mode off? i dont think any mod has that"; his pick "Three, no Off"); a save that
+  holds it reads as Ignored — gate `MachineFrameworkTests.redstoneModesGateRunning`. A face's MODE
   says what may pass; the per-kind auto flags (`SideConfig.autoPush/autoPull`) say whether the
   machine goes looking; both default OFF. Four upgrade types (Energy, Speed, Overclock, Stack);
   a full slot of ENERGY upgrades takes the throughput cap off entirely (`MachineTuning.
@@ -633,25 +1038,74 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`wakeOnceItHolds`) to wake it once it holds that price; never a wake on every insert —
   gate: the fill half of the same reading on every consumer row (red before it existed: one
   fill in ten) and `MachineFrameworkTests.aBufferSaysOnceWhenItHoldsWhatTheMachineWaitsFor`.
-- Logistics = **Logic Ports** (`knowledge/logic-ports.md`): wireless networks of flat pads on
+- Logistics = **Logic Pads** (`knowledge/logic-pads.md`): wireless networks of flat pads on
   machine faces, linked by tool, carrying items, fluids, energy and a redstone level; no cable or
   pipe blocks, settled. Four requirements, none optional: insert and extract configure
   independently on the SAME face; nothing is configured for the player (a fresh network carries
   nothing until told); a pad is set up before it is on anything; throughput is never a tick
   interval (Amount per send, Delay between sends); "keep N in target" is a stock mode. How it is
   built, and what not to undo:
-  - A pad is a FACE (`PortFace`, up to six per block, addressed as `PortRef(GlobalPos,
+  - A pad is a FACE (`PadFace`, up to six per block, addressed as `PadRef(GlobalPos,
     Direction)`); waterlogged, never washed off.
-  - Wireless costs FE: an Energy Injector on the network pays every pass; it is the ONE block
-    that auto-pulls energy by default.
-  - Sixteen channels, each carrying any set of kinds, every setting per kind (`PortChannel`);
-    redstone is the fourth kind, free, read on every pass, every port block muted while any one
-    reads (pads never see pads, a repeater between them does).
-  - Filters are an ITEM (`FilterItem`): one list, per-entry IN / EX and Allow / Block, NBT per
+  - Moving items and fluids costs FE, paid by the network's Energy Injectors; moving energy is
+    free and runs on a network whose injectors are flat (Symo, 2026-12-15: "it shouldnt cost
+    energy to move energy"). RETIRED that day for energy: "an Energy Injector pays every pass",
+    and with it the permille toll (`energyTollPermille`, defined and unread) — gates
+    `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,
+    `aNetworkWithAFlatInjectorStillCarriesEnergy`, and for items
+    `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector auto-pulls
+    energy by default, as only the Surge Bank also does. Its window says what THIS injector paid a tick over the
+    last twenty (`EnergyInjectorBlockEntity.paidOverTheLastSecond`, a `machine/EnergyMeter` counted where
+    the network spends, `PowerBank.spend`; never saved, never a ticker; Symo, 2026-12-17: "the energy
+    injector should show the energy usage over the last 20 ticks per tick") — gate
+    `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`.
+  - **A tier is a rate, and the wait is the player's down to one tick** (`MachineTier.linkRate`,
+    `linkDelayTicks`, `linkDelayFloor`, `linkAmount(kind, delay)`): the config's delay lists are
+    the wait a pad STARTS with; a player sets it down to the first wait in which one unit (an
+    item, 1,000 mB, 1,000 FE) fits the rate, one tick from iron up, and a send at a shorter wait
+    carries the rate over that wait, never more. A tier's items a tick are whole
+    (`itemsPerSecond` 8 / 40 / 160 / 640 / 2,560 / 10,240; the ultimate upgrade read "409.6").
+    Symo, 2026-12-15: "we have to be able to make the delay only 1t, some setups require 1 tick
+    stuff" — gate `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`.
+  - Sixteen channels, each carrying any set of kinds, every setting per kind (`PadChannel`);
+    redstone is the fourth kind, free, read on every pass, every pad block muted while any one
+    reads (pads never see pads, a repeater between them does). **A pad hears redstone at its
+    OWN block and nowhere else** (`LogicPadBlockEntity.hearRedstone`, one read for every face
+    in that block; the redstone tab's RS source reads the same place, `PadFace.readSignal`): a
+    lever or a redstone block beside the pad is heard, one beside the machine the pad is on is
+    not. RETIRED 2026-12-19: "a pad hears redstone into its own block AND into the block it is
+    on", the manager's `padHosts` and its `NeighborNotifyEvent` listener with it, and the gate
+    `aRedstoneBlockAtAnySideOfThePadOrItsBlockIsHeardByEveryAction`. That rule was the agent's
+    misreading of his words of 2026-12-16 ("the redstone supplied to the block the pad takes up
+    doesnt work, if i place a redstone block next to the pad it doesnt take that signal"); he
+    put it right on 2026-12-18: "the redstone signal has to be applied to the block the pad is
+    in not the block the pad is facing" — gate
+    `LogicPadTests.aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn`.
+  - **In, Out and Push each have their own redstone mode** (`logistics/PadAction`,
+    `PadChannel.redstoneMode(action)`, asked through `canRun(action)`: the receivers ask In's,
+    the timed senders Out's, the push door and a whole pattern Push's). A fresh link starts
+    with In ignoring the signal, Out needing one and Push stopped by one, all three ignoring it
+    on the redstone kind, and that start is `PadAction.startsWith` and nowhere else: a fresh
+    sender sends nothing until a signal reaches its block or Out is set to Ignored. RETIRED
+    2026-12-19: Out starting at "Needs no signal" (Symo, 2026-12-18: "pad output redstone
+    should default to needs a signal"); Push was not named and keeps its start, his to change. Symo,
+    2026-12-15: "redstone signal needs to be settable for each action (In, Out, Push) not all
+    for 1 (Out and Push are defaulted to redstone off"; "redstone off" read as "Needs no
+    signal" is the agent's reading, his to change. RETIRED 2026-12-16: the one redstone mode
+    a link had for all it did (save key `Redstone`) — gate `LogicPadTests.
+    inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`.
+  - **The spread is the sending pad's own**, per channel and kind (`PadChannel.distribution`,
+    set before the pad is on a network): two senders on one channel each go their own way,
+    whether the pad sends on its clock, passes on what was pushed in or pushes a whole
+    pattern. RETIRED 2026-12-16 on Symo's pick "Per sending pad" ("yes spread per Pad"): the
+    spread as a setting of the network's channel (`ChannelSettings`), and with it the
+    overview's spread per kind — gate
+    `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`.
+  - Filters are an ITEM (`FilterItem`): one list, per-entry IN / OUT and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
-  - Ports never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
+  - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
     senders' clocks ARE the schedule, a pass that moved nothing backs off; never a ticker on
-    `LinkPortBlockEntity`, never a pass interval.
+    `LogicPadBlockEntity`, never a pass interval.
   - Nothing about a network is computed twice while nothing changes (`changed()`, `touch()`,
     `wake`); a neighbour change only wakes; `threeHundredPadsAndFiftyPushersStayCheap` guards it.
   - A network is a named, coloured thing its maker owns (private by default, invites, transfer,
@@ -659,18 +1113,26 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     breaking is never refused. The overview is read-only and rides the opening packet.
   - Same label, same network, same settings; ONE `PadSnapshot` for the label, the config card and
     the clipboard; filters and upgrades come out of the player's inventory, never minted.
+    **A label carries settings and filters, never an upgrade** (`PadSnapshot.labelOf`,
+    `applyAsLabel`; the card and the clipboard, an explicit paste, still carry it): a labelled
+    pad's tier went into every pad wearing the label and came out of all of them when one was
+    taken out (Symo, 2026-12-16: "i got only 1 back and in the second one it was also gone,
+    remove this feature") — gate `PadWindowTests.nothingALabelDoesPutsAnUpgradeInOrTakesOneOut`
+    (nine things a label does, the tiers in three pads and in the player's hands counted after
+    each). RETIRED that day, his earlier ask with it ("this should also apply to all
+    upgrades"): the upgrade half of the label's banner, `LinkNetworkManager.changedByHand` and
+    its gate `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
     Settings off a network the player may not use go on NOWHERE, network or not
     (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
-    `LinkPortTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
+    `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
     `aCardInTheOffHandSetsUpAPadAsItIsPlaced`. A pad
-    changed by hand outside its window (an upgrade crouch-used on it) asks `admits` and publishes
-    through `LinkNetworkManager.changedByHand` — gate
-    `PadWindowTests.anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
+    changed by hand outside its window (an upgrade crouch-used on it) asks `admits` first and
+    changes that pad alone — gate `PadWindowTests.anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther`.
   - Reach is measured from the network's centre and is the NETWORK'S, never a pad's: it is
     fitted in its Energy Injectors and worked out in `logistics/LinkReach` alone (16 doubled
     per range upgrade, a full slot the whole dimension, the Unbound Link Card every dimension,
     one a network, the best injector counts, kept in the network's save) — gates
-    `LinkPortTests.anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
+    `LogicPadTests.anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
     `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`,
     `aNetworkTakesOnlyOneUnboundCard`,
     `PadWindowTests.rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
@@ -678,13 +1140,36 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     the network in the world
     (`LinkOverlayRenderer`; through walls needs `RenderSystem.disableDepthTest()` by hand); pads
     register themselves client-side, never scan chunks.
-  - A port holds no inventory; four spreads (nearest-first default, round robin, random, even
-    split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
+  - **A placed pad shows what it does, and only what it is SET to** (`logistics/PadLook`,
+    Symo's picks in `design/pad-window.md`): the channels it does something on share the ring's
+    sixteen pieces, lowest first, clockwise from the top; its corners are bright red where a
+    switched-on action needs a signal or the pad is paused, dark red where one needs no signal,
+    plain where redstone is ignored; the Linking Tool draws a triangle a channel, up for sending
+    and down for receiving, no squares. Nothing about it follows a redstone SIGNAL ("we dont
+    switch any texture based on if a redstone signal is applied or smth since that could lead
+    to lag"). The look is worked out on the server in `PadLook.of` and nowhere else, sent with
+    the pad's update tag and never saved, and a change that is not the pad's own (what its
+    network's channel carries) tells every loaded pad that now looks different
+    (`LinkNetworkManager.tellLooks`); `sends` and `receives` there are also the pad window's
+    triangles and the overview's. Never a block entity renderer and never a block state: six
+    static models whose parts a block colour tints. RETIRED 2026-12-16: pick 3c's cap of four
+    slices and its white pupil — gate `PadLookTests` (`whatAPadDoesIsToldToItsClientsAfterEveryChange`,
+    `aPadThatJoinsAndBringsAKindTellsThePadsAlreadyThere`,
+    `aRedstoneSignalChangesNothingAboutHowAPadLooks`, `theChannelsAPadIsOnShareItsRing`,
+    `thePadsTexturesAndModelsAreTheOnesItsLookTints`); the client's half is a HAZARD above.
+    The lines the Linking Tool writes at a pad stand clear of its plate: above a wall pad and
+    half a block out from the wall, above a pad on top of a block, below one under it
+    (`logistics/PadOverlayLayout.line`; Symo, 2026-12-17: "the debug text when holding the
+    linking tool is too close to the pad, hard to make out") — gate
+    `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`.
+    `knowledge/pad-look.md`.
+  - A pad holds no inventory; four spreads, each sending pad's own (nearest-first default,
+    round robin, random, even split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
   - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,
     gate `ForeignInventoryTests` on the stand-ins of `ForeignInventories`): a simulated insert
     is believed for the one slot it was asked of and never summed over a block; a deep slot is
     asked again while the receivers take all it gives; a block's tanks are offered one by one; a
-    receiver's Amount is counted over the send (`PortChannel.intakeLeft`); what neither end will
+    receiver's Amount is counted over the send (`PadChannel.intakeLeft`); what neither end will
     hold is spilled at the sending pad, never destroyed; a SIMULATED push through a pad's door
     promises one slot's answer per block and asks a block reached twice once
     (`LinkTransfer.promise`); a receiver that took none of an item is not asked about that
@@ -698,12 +1183,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     ONCE a send and keeps the count as it moves (`LinkTransfer.Stock`; 10,100 looks at a
     100-slot store in one send before) — gate `aPadThatKeepsAStockCountsItsBlockOnceASend`; a
     block update at the block behind a pad drops that face's capability caches
-    (`LinkPortBlockEntity.blockBehindChanged`): Dank Storage's dock hands out the docked dank's
+    (`LogicPadBlockEntity.blockBehindChanged`): Dank Storage's dock hands out the docked dank's
     store by a state change and never invalidates, and a pad there before the dank kept the empty
     store for good — gate `aBlockThatOffersAnotherStoreAfterABlockUpdateIsAskedAgain`.
     `knowledge/pads-and-foreign-inventories.md`, `knowledge/pack-compat-run.md`.
   - **A pattern pushed into a pad goes whole to ONE machine or is refused** (`logistics/
-    WholePush`, `PortFace.pushWhole`, reached through AE2's crafting-machine hook,
+    WholePush`, `PadFace.pushWhole`, reached through AE2's crafting-machine hook,
     `compat/ae2/PadCraftingMachine`): the pads on every face the provider pushes out of are one
     door, every part is planned into one block behind their receivers (a hatch counts as its
     controller) before anything moves, and AE2's blocking switch counts per machine. AE2's own
@@ -751,17 +1236,39 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   repo is public → Actions free/unlimited.
 - Integrations live in `compat/<mod>/`, `compileOnly` + `localRuntime`, never a hard dependency
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
-  a server without them, a CI step. AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
-  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data only, and every item is named on a page (gate
-  `checkTheGuideNamesEveryItem`); Jade gets
+  a server without them, a CI step; and for what a server never loads (screens, renderers),
+  `checkJarShipsOnlyTheMod` in `./gradlew build`: a class outside `compat/` names no class of
+  JEI, Jade, GuideME, AE2 or spark, and names a class of `compat/` only as one of the doors
+  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, the pad screen to
+  `GuideCompat`), each of which asks `ModList` first. That a door asks first is HAZARD (no
+  gate; a new door is read). AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
+  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
+  (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
+  opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate
+  `checkTheGuideNamesEveryItem`) and every page's tags are read as GuideME reads them (gate
+  `checkTheGuidePagesParse`; a client showed `interactive="true"` as an error on five pages,
+  2026-12-15); Jade gets
   the capability and a provider only for what it cannot know; a readout Jade and a menu both want
   lives on the block entity; Jade shows the same bars the window does.
 - Machine concepts stay novel too (`knowledge/generators-and-machines.md`): Resonance Crusher
   (frequency derived from the recipe id, the first run calibrates, bonus yield is config), Surge
-  Bank, Crystal Charger (one crystal at a time, ENERGY upgrades only). Flux
-  Crystals are ONE item with the standard FE item capability at stack size 1, optional always and
-  never a required medium; the Flux Coupler has NO internal buffer and draws straight from the
-  working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
+  Bank, Crystal Charger (one crystal at a time while its rate is under a crystal a tick, as
+  many as the rate fills in a tick past that up to `crystalsAtOnce`, a lot one charge and one
+  kind of crystal; ENERGY upgrades only; gate
+  `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). **Flux Crystals are three items of
+  ONE class** (`FluxCrystalItem`: the Lead, the Nickel and the Lithium Flux Crystal, each made
+  out of two of the one before and ten times its size and rate; Symo's picks of 2026-12-18,
+  `design/battery-chemistries.md`), each with the standard FE item capability at stack size 1,
+  optional always and never a required medium. What a crystal holds and how fast it moves it
+  are ITS OWN, out of its own config section: the class has no figure, so nothing asks for the
+  size of "a crystal" without the stack in hand, and two kinds are never one stack, one lot of
+  the Charger or one pile in the Coupler's output slot — gate `FluxCrystalTests` (every crystal
+  the registry holds, a new one red until it has its line in the test's table: its own size
+  and rate in the capability, filled to its own top and emptied by the Charger, drawn on at
+  its own rate by the Coupler, another kind in the way waited for and nothing lost). RETIRED
+  2026-12-18 on his word ("battery chemistries i want"): "Flux Crystals are ONE item", and
+  with it the id `flux_crystal` and the config section of that name. The Flux Coupler has NO
+  internal buffer and draws straight from the working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
   (`SimpleContainer` plus write-back; guard reads with `slot < contents.getSlots()`), and re-read
   the item before every click and on close (`refreshFromItem`): a pass that drained the crystal
   got its charge back from the window's stale copy — gate `FluxCouplerTests.
@@ -787,11 +1294,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   sentinel is `now - CHECK_INTERVAL`, never `Long.MIN_VALUE`); ghosts are the block's own model,
   red through walls on what is in the way, green frames only where the HELD hatch fits, no gold
   frames. The preview switch is client-only, its SIZE is the controller's. The Annihilation
-  Furnace runs on heat and pays by efficiency (heat × load scales what a lot PAYS, never its
+  Furnace's shell is the Extreme Temperature Casing (`shellCasing()`); it runs on heat and pays
+  by efficiency (heat × load scales what a lot PAYS, never its
   duration); the floor is poured through the controller; Corium on the floor never cools.
 - **The Tesla Array is the third shape** (`generator/TeslaShape`,
   `knowledge/tesla-array-implementation.md`; Symo's picks in `design/tesla-array.md`): one huge
-  coil on a hexagonal deck of Polymer Decking (eight Polymer out of the Chemical Reactor), one
+  coil on a hexagonal deck of Polymer Decking (four Polymer, four aluminium and an Extreme
+  Temperature Casing make four), one
   slider with five stops, coil outside and copper core inside
   (`ModTags.Blocks.TESLA_CORE`), satellites from size 2. `TeslaShape` is the whole geometry and
   everything else asks it. Rating = coil with sky × `energyPerCoil` × weather (rain 2×, storm
@@ -819,9 +1328,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `ticks x recipe heat / heat` long, at `energyPerItemTickPerHeat x heat x lot` FE a tick, so an
   item costs the same on any coil. A lot keeps the heat it started at, and a controller broken
   before the work is done spills the CHARGE, never the products (gate
-  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`). Its upgrade slots are the window's
-  bottom row only while the box stands (`MachineMenu.upgradeSlotsShown`): an inactive slot is
-  not drawn, not clicked, not filled by a shift-click; the layout check reads active slots.
+  `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`). Its upgrade slots, and the upgrade tab with
+  them, are there only while the box stands (`MachineMenu.upgradeSlotsShown`, `hasUpgradeTab`):
+  an inactive slot is not drawn, not clicked, not filled by a shift-click; the layout check
+  reads active slots.
   No fluid hatch until a recipe takes a fluid.
 - **The Refinery and the Chemical Reactor are the plants** (`processing/ChemicalPlantBlockEntity`
   and its two shapes; `knowledge/refinery-and-reactor.md`, Symo's picks in
@@ -835,7 +1345,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
-  never makes new sources. The tap is a plate controller (odd, 5 to the config max on a side, a
+  never makes new sources. It burns what LIVES and stands in it for ten times lava's hit
+  (`generator/CoriumBlock.entityInside`, `corium.damagePerHit` 40, lava's damage source and
+  cadence, alight; the fireproof is spared, and so is an item no fire takes, netherite), burns
+  a dropped item as lava does, lights no block and does nothing to water (Symo, 2026-12-17: "can we make corium do like 10x the damage lava does? (still fire
+  damange no fire spreading and no lava x water behaviour jsut damange)"; until then it did no
+  damage at all, the game's lava damage asks for lava's own fluid type). RETIRED 2026-12-19:
+  "a dropped item is spared", the agent's reading of "jsut damange"; a Corium floor under a mob
+  farm kept every drop (Symo, 2026-12-18: "is extremely OP now for mob farming, i sadly think
+  it has to burn items") — gate `CoriumTests`.
+  The tap is a plate controller (odd, 5 to the config max on a side, a
   3x3 cap, height 2) rated by plate area and depth, paid out of the heat pockets of EVERY chunk
   the plate lies in (one `SavedData` per level, nothing ticks, a pocketless chunk makes NOTHING;
   the Thermal Probe reads a chunk's pocket first); every `energyPerBrineMillibucket` of FE is a
@@ -914,8 +1433,24 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **Upgrade slots are one-per-type, indexed by `UpgradeType.ordinal()`**, and each slot caps at
   `tuning().maxUpgrades(type)` so surplus upgrades are refused rather than wasted. Menus show only
   accepted types; empty slots draw a faded hint sprite from the GUI sheet at (176,136)+16*ordinal.
-  Never add a generic "any upgrade" slot back. The tier slot is its own thing (`MachineMenu.TierSlot`
-  at (8,34), pad `PortFace.SLOT_TIER`), hinted from (240,136).
+  Never add a generic "any upgrade" slot back. The tier slot is its own thing (`MachineMenu.TierSlot`,
+  the first row of the upgrade panel, pad `PadFace.SLOT_TIER`), hinted from (240,136).
+- **A machine's upgrade and tier slots are in the upgrade panel, never in the window body**
+  (`MachineLayout.upgradePanel`, `MachineMenu.upgradeRows`; Symo, 2026-12-16: "upgrades will have
+  to move into a mekanism inspired menu tho", and on the sheet, 2026-12-17: "i like 3A / 6A but
+  i want the upgrade button to be where the export/import button is in the pad UI"): a tab at
+  the top of the right bay (`UPGRADE_TAB`, the pad window's Export spot) shows and hides a
+  panel off the window's LEFT edge, a row a slot, each row saying what is fitted, what it buys
+  and what it costs in lines the MENU builds (`upgradeLines`, `tierLines`). The panel is no
+  wider than `MachineLayout.ROOM_BESIDE` leaves on a 1440p screen at auto GUI scale. What a
+  slot TAKES never asks whether the panel is out (the server's copy is always out), and a
+  shift-clicked upgrade or tier goes into its own slot and nowhere else: the crusher's input
+  takes anything and took it. `design/upgrade-panel.md` — gates
+  `MachineFrameworkTests.everyRowOfTheUpgradePanelFits` (every type at every count and every
+  tier, each line as written in every shipped language inside its box, rows inside the panel,
+  the tab clear of the side panel and the bay),
+  `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot` and the panel's part of
+  `noWindowDrawsTwoThingsInTheSamePlace`; the screen's half is a HAZARD above.
 - Generator implementation notes (`knowledge/generators-and-machines.md`): Spawner Siphon reads
   generic `BaseSpawner` stats, never hardcoded vanilla values; Photovore eats light-source blocks
   from the `actualgenerators:photovore_food` tag family (rich / precious multipliers), never

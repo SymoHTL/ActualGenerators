@@ -30,8 +30,9 @@ import java.util.UUID;
 /**
  * Everything a pad is set to, as one piece of NBT: its label and network, what its channels carry,
  * every link's switches and numbers, the contents of every filter in its slots and the upgrades
- * in its three. What a label replicates, what the config card carries and what Export puts on the
- * clipboard are all this, so the three can never disagree about what "the settings" are.
+ * in its three. What the config card carries and what Export puts on the clipboard are all this,
+ * and what a label replicates is this without the upgrades ({@link #labelOf}, {@link
+ * #applyAsLabel}), so the three can never disagree about what "the settings" are.
  *
  * <p>Applying one writes the settings straight in and moves the items it needs, filters and
  * upgrades, out of the player's inventory: a filter slot that is empty gets a blank filter from the
@@ -82,22 +83,35 @@ public record PadSnapshot(CompoundTag tag) {
         }
     }
 
-    /** The pad as it is now. */
-    public static PadSnapshot of(PortFace face) {
+    /** The pad as it is now, upgrades included: what a config card and the clipboard carry. */
+    public static PadSnapshot of(PadFace face) {
+        return of(face, true);
+    }
+
+    /**
+     * The pad's settings as a label keeps them: everything but the upgrades. A label never puts an
+     * upgrade in or takes one out (Symo, 2026-12-16: "when i took the upgrade out of 1 pad i got
+     * only 1 back and in the second one it was also gone, remove this feature").
+     */
+    public static PadSnapshot labelOf(PadFace face) {
+        return of(face, false);
+    }
+
+    private static PadSnapshot of(PadFace face, boolean withUpgrades) {
         CompoundTag tag = new CompoundTag();
         tag.putString(KEY_LABEL, face.label());
         if (face.networkId() != null) {
             tag.putString(KEY_NETWORK, face.networkId().toString());
         }
-        byte[] kinds = new byte[PortFace.CHANNELS];
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        byte[] kinds = new byte[PadFace.CHANNELS];
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             kinds[channel] = (byte) face.currentKinds(channel);
         }
         tag.putByteArray(KEY_KINDS, kinds);
         ListTag links = new ListTag();
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
-                PortChannel link = face.link(channel, kind);
+                PadChannel link = face.link(channel, kind);
                 if (!link.isBlank()) {
                     links.add(link.save());
                 }
@@ -129,6 +143,9 @@ public record PadSnapshot(CompoundTag tag) {
                     });
         }
         tag.put(KEY_FILTERS, filters);
+        if (!withUpgrades) {
+            return new PadSnapshot(tag);
+        }
         ListTag upgrades = new ListTag();
         ItemStackHandler upgradeSlots = face.upgradeHandler();
         for (int slot = 0; slot < upgradeSlots.getSlots(); slot++) {
@@ -205,7 +222,19 @@ public record PadSnapshot(CompoundTag tag) {
      * @param withNetwork whether the pad also joins the network the settings came from, when the
      *                    source may use it
      */
-    public Applied applyTo(PortFace face, @Nullable Player source, boolean withNetwork) {
+    public Applied applyTo(PadFace face, @Nullable Player source, boolean withNetwork) {
+        return apply(face, source, withNetwork, true);
+    }
+
+    /**
+     * Writes a label's settings onto a pad wearing it: links and filters as {@link #applyTo} does,
+     * and never an upgrade, whatever this snapshot says of them; the pad stays on its network.
+     */
+    public Applied applyAsLabel(PadFace face, @Nullable Player source) {
+        return apply(face, source, false, false);
+    }
+
+    private Applied apply(PadFace face, @Nullable Player source, boolean withNetwork, boolean withUpgrades) {
         Level level = face.level();
         if (level == null) {
             return Applied.NONE;
@@ -218,23 +247,23 @@ public record PadSnapshot(CompoundTag tag) {
 
         if (tag.contains(KEY_KINDS)) {
             byte[] masks = tag.getByteArray(KEY_KINDS);
-            int[] kinds = new int[PortFace.CHANNELS];
-            for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+            int[] kinds = new int[PadFace.CHANNELS];
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 kinds[channel] = channel < masks.length ? masks[channel] & ChannelSettings.ALL_KINDS : 0;
             }
             face.rememberKinds(kinds);
         }
 
-        for (int channel = 0; channel < PortFace.CHANNELS; channel++) {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
                 face.link(channel, kind).reset();
             }
         }
         for (Tag entry : tag.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
             CompoundTag linkTag = (CompoundTag) entry;
-            TransferKind kind = PortChannel.kindOf(linkTag);
+            TransferKind kind = PadChannel.kindOf(linkTag);
             if (kind != null) {
-                PortChannel link = face.link(PortChannel.indexOf(linkTag), kind);
+                PadChannel link = face.link(PadChannel.indexOf(linkTag), kind);
                 link.load(linkTag);
                 // Off the clipboard, every number is anyone's: clamped as the arrows would.
                 link.sanitize();
@@ -242,7 +271,7 @@ public record PadSnapshot(CompoundTag tag) {
         }
 
         int missingFilters = applyFilters(face, source, registries);
-        int missingUpgrades = applyUpgrades(face, source, registries);
+        int missingUpgrades = withUpgrades ? applyUpgrades(face, source, registries) : 0;
         face.setLabel(label());
 
         if (withNetwork && level instanceof ServerLevel serverLevel) {
@@ -250,7 +279,7 @@ public record PadSnapshot(CompoundTag tag) {
                 LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
                 // A source that may not use it was turned away at the top.
                 if (manager.exists(id) && !id.equals(face.networkId())) {
-                    manager.join(face, id);
+                    manager.join(face, id, source);
                 }
             });
         }
@@ -259,7 +288,7 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /** Every filter slot ends up holding what the snapshot says: written onto the filter there, or onto a blank one from the player. */
-    private int applyFilters(PortFace face, @Nullable Player source, HolderLookup.Provider registries) {
+    private int applyFilters(PadFace face, @Nullable Player source, HolderLookup.Provider registries) {
         Map<Integer, FilterContents> wanted = new HashMap<>();
         for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
             CompoundTag filterTag = (CompoundTag) entry;
@@ -290,7 +319,7 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /** Every upgrade slot ends up holding what the snapshot says, from and back to the player's inventory. */
-    private int applyUpgrades(PortFace face, @Nullable Player source, HolderLookup.Provider registries) {
+    private int applyUpgrades(PadFace face, @Nullable Player source, HolderLookup.Provider registries) {
         Map<Integer, ItemStack> wanted = new HashMap<>();
         for (Tag entry : tag.getList(KEY_UPGRADES, Tag.TAG_COMPOUND)) {
             CompoundTag upgradeTag = (CompoundTag) entry;

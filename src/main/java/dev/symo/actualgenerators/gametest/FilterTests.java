@@ -3,7 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
@@ -229,7 +229,7 @@ public final class FilterTests {
      */
     @GameTest(template = EMPTY)
     public static void theResetTabTakesEveryEntryOffAndLeavesTheFilterAsCrafted(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)))
@@ -256,7 +256,7 @@ public final class FilterTests {
      */
     @GameTest(template = EMPTY)
     public static void anEntryAClientSendsIsOneTheSaveCanWrite(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         FilterMenu menu = new FilterMenu(1, player.getInventory(), 0);
         ItemStack unsaveable = new ItemStack(Items.DIRT);
@@ -284,7 +284,7 @@ public final class FilterTests {
     /** The five buttons of a row, by absolute index, through the menu as the window presses them. */
     @GameTest(template = EMPTY)
     public static void theWindowsButtonsFlipAnEntrysSwitchesAndRemoveIt(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)))
@@ -484,12 +484,12 @@ public final class FilterTests {
         chest.setItem(5, new ItemStack(Items.COBBLESTONE, 3));
         chest.setItem(9, new ItemStack(Items.IRON_INGOT));
         chest.setItem(20, new ItemStack(Items.DIRT));
-        ServerPlayer player = LinkPortTests.testPlayer(helper);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT))));
         player.setItemInHand(InteractionHand.MAIN_HAND, filter);
 
-        LinkPortTests.rightClick(helper, player, chestPos, true);
+        LogicPadTests.rightClick(helper, player, chestPos, true);
         FilterContents taken = FilterItem.contents(player.getMainHandItem());
         helper.assertValueEqual(taken.entries().stream().map(entry -> entry.item().getItem()).toList(),
                 List.of(Items.DIRT, Items.COBBLESTONE, Items.IRON_INGOT),
@@ -497,7 +497,7 @@ public final class FilterTests {
         helper.assertTrue(taken.entries().stream().allMatch(entry -> entry.kind() == FilterContents.Kind.EXACT
                         && entry.receive() && entry.send() && !entry.blacklist()),
                 "each an exact entry on both lists, letting it through");
-        LinkPortTests.rightClick(helper, player, chestPos, true);
+        LogicPadTests.rightClick(helper, player, chestPos, true);
         helper.assertTrue(FilterItem.contents(player.getMainHandItem()).equals(taken), "used again, nothing new goes on");
 
         FilterContents nearlyFull = FilterContents.EMPTY;
@@ -511,7 +511,7 @@ public final class FilterTests {
             }
         }
         FilterItem.setContents(player.getMainHandItem(), nearlyFull);
-        LinkPortTests.rightClick(helper, player, chestPos, true);
+        LogicPadTests.rightClick(helper, player, chestPos, true);
         helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).size(), FilterContents.MAX_ENTRIES,
                 "a list one short of full takes one more and stops");
 
@@ -521,7 +521,7 @@ public final class FilterTests {
         helper.assertTrue(machine != null && ItemHandlerHelper.insertItem(machine, new ItemStack(Items.CALCITE, 5), false).isEmpty(),
                 "the rig: calcite goes into the crusher");
         FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY);
-        LinkPortTests.rightClick(helper, player, crusherPos, true);
+        LogicPadTests.rightClick(helper, player, crusherPos, true);
         helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).entries().stream()
                 .map(entry -> entry.item().getItem()).toList(), List.of(Items.CALCITE), "a machine's items go on the same way");
 
@@ -532,7 +532,7 @@ public final class FilterTests {
         furnace.setItem(0, new ItemStack(Items.RAW_IRON, 4));
         furnace.setItem(1, new ItemStack(Items.COAL, 2));
         FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY);
-        LinkPortTests.rightClick(helper, player, furnacePos, true);
+        LogicPadTests.rightClick(helper, player, furnacePos, true);
         helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).entries().stream()
                 .map(entry -> entry.item().getItem()).toList(), List.of(Items.RAW_IRON, Items.COAL),
                 "every slot of the block, not only those of the face clicked");
@@ -549,7 +549,7 @@ public final class FilterTests {
      */
     @GameTest(template = PLATFORM)
     public static void aFilterUsedOnATankOrAPadTakesItsFluidsOrThePadsFilter(GameTestHelper helper) {
-        ServerPlayer player = LinkPortTests.testPlayer(helper, "filter_on_a_pad");
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "filter_on_a_pad");
         BlockPos cauldronPos = new BlockPos(3, 1, 3);
         helper.setBlock(cauldronPos, Blocks.LAVA_CAULDRON);
         helper.assertTrue(helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(cauldronPos), null) != null,
@@ -557,47 +557,47 @@ public final class FilterTests {
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT))));
         player.setItemInHand(InteractionHand.MAIN_HAND, filter);
-        LinkPortTests.rightClick(helper, player, cauldronPos, true);
+        LogicPadTests.rightClick(helper, player, cauldronPos, true);
         FilterContents fromTank = FilterItem.contents(player.getMainHandItem());
         helper.assertTrue(fromTank.size() == 2 && fromTank.entry(1).isFluid() && fromTank.entry(1).fluid().is(Fluids.LAVA)
                         && fromTank.entry(1).kind() == FilterContents.Kind.EXACT,
                 "a tank's fluid goes on after what was there, as an exact fluid entry");
-        LinkPortTests.rightClick(helper, player, cauldronPos, true);
+        LogicPadTests.rightClick(helper, player, cauldronPos, true);
         helper.assertTrue(FilterItem.contents(player.getMainHandItem()).equals(fromTank), "used again, nothing new goes on");
 
-        // The barrel at SOURCE wears a pad on its south side (LinkPortTests.barrel).
-        LinkPortTests.barrel(helper, LinkPortTests.SOURCE);
-        PortFace pad = LinkPortTests.face(helper, LinkPortTests.SOURCE_PORT);
+        // The barrel at SOURCE wears a pad on its south side (LogicPadTests.barrel).
+        LogicPadTests.barrel(helper, LogicPadTests.SOURCE);
+        PadFace pad = LogicPadTests.face(helper, LogicPadTests.SOURCE_PAD);
         ItemStack itemFilter = ModItems.FILTER.toStack();
         FilterItem.setContents(itemFilter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)))
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))));
-        pad.filterHandler().setStackInSlot(PortFace.filterSlot(0, TransferKind.ITEM), itemFilter);
+        pad.filterHandler().setStackInSlot(PadFace.filterSlot(0, TransferKind.ITEM), itemFilter);
         ItemStack fluidFilter = ModItems.FILTER.toStack();
         FilterItem.setContents(fluidFilter, FilterContents.EMPTY.add(FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1000))));
-        pad.filterHandler().setStackInSlot(PortFace.filterSlot(2, TransferKind.FLUID), fluidFilter);
+        pad.filterHandler().setStackInSlot(PadFace.filterSlot(2, TransferKind.FLUID), fluidFilter);
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
-        LinkPortTests.rightClick(helper, player, LinkPortTests.SOURCE_PORT, true);
+        LogicPadTests.rightClick(helper, player, LogicPadTests.SOURCE_PAD, true);
         helper.assertTrue(FilterItem.contents(player.getMainHandItem()).equals(FilterItem.contents(itemFilter)),
                 "a blank one used on a pad becomes a copy of its first filter");
         pad.rememberView(2, TransferKind.FLUID);
         FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT))));
-        LinkPortTests.rightClick(helper, player, LinkPortTests.SOURCE_PORT, true);
+        LogicPadTests.rightClick(helper, player, LogicPadTests.SOURCE_PAD, true);
         FilterContents appended = FilterItem.contents(player.getMainHandItem());
         helper.assertTrue(appended.size() == 2 && appended.entry(0).item().is(Items.DIRT) && appended.entry(1).fluid().is(Fluids.WATER),
                 "a set one keeps its list and takes the filter under the view the pad's window last showed on the end");
 
-        ServerPlayer owner = LinkPortTests.testPlayer(helper, "filter_pad_owner");
-        UUID theirs = LinkPortTests.manager(helper).create("Filter pad owner's", helper.getLevel().dimension(), owner);
-        LinkPortTests.manager(helper).join(pad, theirs);
+        ServerPlayer owner = LogicPadTests.testPlayer(helper, "filter_pad_owner");
+        UUID theirs = LogicPadTests.manager(helper).create("Filter pad owner's", helper.getLevel().dimension(), owner);
+        LogicPadTests.manager(helper).join(pad, theirs);
         player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
-        LinkPortTests.rightClick(helper, player, LinkPortTests.SOURCE_PORT, true);
+        LogicPadTests.rightClick(helper, player, LogicPadTests.SOURCE_PAD, true);
         helper.assertTrue(!FilterItem.isConfigured(player.getMainHandItem()), "a pad on a network the player may not use gives nothing");
 
         ItemStack three = ModItems.FILTER.toStack();
         three.setCount(3);
         player.setItemInHand(InteractionHand.MAIN_HAND, three);
-        LinkPortTests.rightClick(helper, player, cauldronPos, true);
+        LogicPadTests.rightClick(helper, player, cauldronPos, true);
         helper.assertTrue(player.getMainHandItem().getCount() == 2 && !FilterItem.isConfigured(player.getMainHandItem()),
                 "a stack of blanks gives one off and stays blank");
         helper.assertTrue(player.getInventory().items.stream().anyMatch(stack -> stack.getCount() == 1

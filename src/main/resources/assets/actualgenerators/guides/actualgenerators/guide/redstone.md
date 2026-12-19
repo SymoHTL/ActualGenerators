@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Redstone over the network
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 25
 ---
 
@@ -14,8 +14,8 @@ still carries a signal.
 
 ## Two clicks, as ever
 
-Open the fourth tab, the torch. Switch it **ON** so the channel carries redstone, press **EX** on
-the pad that reads and **IN** on the pad that emits. A lever behind one reaches a lamp behind the
+Open the fourth tab, the torch. Tick its box so the channel carries redstone, press **Out** on
+the pad that reads and **In** on the pad that emits. A lever behind one reaches a lamp behind the
 other the same tick.
 
 A channel's level is the highest any of its senders reads. A pad receiving on several channels
@@ -23,12 +23,12 @@ emits the highest of them.
 
 ## What a sender reads
 
-Where the other tabs have PU, the redstone tab has a **source** button. Left click steps to the
-next reading, right click back:
+Where the other tabs have Push, the redstone tab has three **source** buttons. A click on one picks
+it:
 
-- **RS**, signal: the power reaching the pad's block from any side, exactly what a redstone lamp
-  in the pad's place would see. A lever or a button beside the pad, dust running into it, a torch,
-  a comparator's output, or the block behind it with a lever fixed to it.
+- **RS**, signal: the power reaching the pad's own block from any side, exactly what a
+  redstone lamp in its place would see. A lever, a button or a redstone block beside the pad,
+  dust running into it, a torch, a comparator's output.
 - **CP**, comparator: the block's comparator reading, without a comparator. How full a chest is,
   what a jukebox plays, how far a cauldron is filled.
 - **ST**, stock: how many items the block holds of what the tab's **filter** lets through,
@@ -53,9 +53,15 @@ and at least every idle interval while any channel carries redstone; a button's 
 missed; a lever off beside a sender is dust off beside a receiver on the next tick, both ways. A
 redstone lamp still takes its own two redstone ticks to go dark, as it does off a lever, and a
 block that dust from a receiver runs into is a powered block, which a sender next to it reads:
-that is vanilla redstone, not the network. Delay does not apply, and there is no Amount, no PU and
-no spread: a level has no lot to carry and reaches every receiver alike. The **R** button still
-applies at both ends: a sender held off by its redstone mode reads nothing, a receiver held off
-emits nothing.
+that is vanilla redstone, not the network. Delay does not apply, and there is no Amount, no Push and
+no spread: a level has no amount to carry and reaches every receiver alike. The torch buttons under
+Out and In still apply: a sender held off by Out's redstone mode reads nothing, a receiver held
+off by In's emits nothing. On this tab both start on Ignored.
+
+## The signal a redstone mode waits for
+
+A pad's redstone modes, on every tab, hear one place: a signal into the pad's own block. A
+redstone block or a lever on any free side of the pad is heard; one that touches the machine
+and not the pad is not. Several pads in one block space hear the same signal.
 
 Jade shows the level a pad puts out.

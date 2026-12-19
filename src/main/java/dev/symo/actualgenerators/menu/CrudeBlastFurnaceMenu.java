@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -144,12 +143,15 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
         if (structure == null) {
             return unformedLines();
         }
-        return List.of(
-                lit()
-                        ? Component.translatable("gui.actualgenerators.blast.fire.lit")
-                        : Component.translatable("gui.actualgenerators.blast.fire.out").withStyle(ChatFormatting.DARK_RED),
-                Component.literal(structure.describe()),
-                Component.translatable("gui.actualgenerators.multiblock.batch", batch()));
+        // An unlit furnace says nothing here: the flame is dark and the status line says what it
+        // waits for. "No fire" in red beside "Nothing to work on" was the same thing said twice.
+        List<Component> lines = new java.util.ArrayList<>();
+        if (lit()) {
+            lines.add(Component.translatable("gui.actualgenerators.blast.fire.lit"));
+        }
+        lines.add(Component.literal(structure.describe()));
+        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", batch()));
+        return lines;
     }
 
     @Override

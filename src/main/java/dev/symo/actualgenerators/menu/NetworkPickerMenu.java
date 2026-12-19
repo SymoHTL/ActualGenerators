@@ -3,9 +3,9 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
@@ -58,7 +58,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
      * players a network lets on grow with the world, so a list's rows start at a multiple of this
      * and a row at or past it is no row: no list reaches it, and none runs into the next. The
      * bases were once a few dozen apart, and with 65 networks the eye on row 64 was the delete of
-     * row 0 (gate {@code LinkPortTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre}).
+     * row 0 (gate {@code LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre}).
      * A button id travels as a var-int, so the wide ids cost nothing.
      */
     public static final int LIST_ROOM = 1 << 16;
@@ -263,8 +263,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     }
 
     private static @Nullable UUID currentNetwork(ServerLevel level, BlockPos pos, @Nullable Direction face) {
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port && face != null) {
-            PortFace pad = port.face(face);
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
+            PadFace pad = padBlock.face(face);
             return pad == null ? null : pad.networkId();
         }
         if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
@@ -295,6 +295,19 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Whether the viewer owns the current network: the colours, the switch and the invites are theirs. */
     public boolean owns() {
         return snapshot.owns();
+    }
+
+    /**
+     * Whether the cross on a network's row forgets it: the viewer's own, with nothing on it,
+     * which is what {@code LinkNetworkManager.delete} asks. The row has no cross otherwise.
+     */
+    public static boolean canDelete(LinkNetworkManager.Summary summary) {
+        return summary.access().mine() && summary.pads() == 0 && summary.injectors() == 0;
+    }
+
+    /** Whether there is a network to leave: the Leave button is there only then. */
+    public boolean canLeave() {
+        return current() != null;
     }
 
     /** Who is invited onto the current network, as of the last snapshot. */
@@ -331,6 +344,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
         UUID current = current();
         if (id == BUTTON_LEAVE) {
+            if (!canLeave()) {
+                return false;
+            }
             leave(manager, level);
             finish(player);
             return true;
@@ -399,7 +415,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (!manager.canAccess(chosen, player)) {
                 return false;
             }
-            join(manager, level, chosen);
+            join(manager, level, chosen, player);
             LinkingToolItem.remember(player, chosen);
             finish(player);
             return true;
@@ -421,7 +437,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
             UUID made = manager.create(name, level.dimension(), player);
-            join(manager, level, made);
+            join(manager, level, made, player);
             LinkingToolItem.remember(player, made);
         }
         finish(player);
@@ -439,10 +455,10 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** The choice is made: back to the block's window if that is where this came from, else closed. */
     private void finish(Player player) {
         if (returnToBlock && player instanceof ServerPlayer serverPlayer) {
-            if (face != null && player.level().getBlockEntity(pos) instanceof LinkPortBlockEntity port
-                    && port.face(face) != null) {
-                serverPlayer.openMenu(new LinkPortMenu.Opener(port, face),
-                        buffer -> LinkPortMenu.writeOpener(buffer, port, face));
+            if (face != null && player.level().getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock
+                    && padBlock.face(face) != null) {
+                serverPlayer.openMenu(new LogicPadMenu.Opener(padBlock, face),
+                        buffer -> LogicPadMenu.writeOpener(buffer, padBlock, face));
                 return;
             }
             if (face == null && player.level().getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
@@ -464,20 +480,20 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         }
     }
 
-    private void join(LinkNetworkManager manager, ServerLevel level, UUID id) {
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port && face != null) {
-            PortFace pad = port.face(face);
+    private void join(LinkNetworkManager manager, ServerLevel level, UUID id, Player by) {
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
+            PadFace pad = padBlock.face(face);
             if (pad != null) {
-                manager.join(pad, id);
+                manager.join(pad, id, by);
             }
         } else if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            manager.joinInjector(injector, id);
+            manager.joinInjector(injector, id, by);
         }
     }
 
     private void leave(LinkNetworkManager manager, ServerLevel level) {
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port && face != null) {
-            PortFace pad = port.face(face);
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
+            PadFace pad = padBlock.face(face);
             if (pad != null) {
                 manager.leave(pad);
             }

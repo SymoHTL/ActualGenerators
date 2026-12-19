@@ -15,7 +15,8 @@ item_ids:
 
 A tier upgrades the block itself. Iron, gold, diamond, netherite, and ultimate past them, made
 with a Nether Star: one tier item goes into the
-machine's tier slot (left of the input slot) or a pad's tier slot, and the block is a better block.
+machine's tier slot (the first row behind its window's Upgrades tab) or a pad's tier slot, and the
+block is a better block.
 
 Crouch and use a tier upgrade on a machine or a pad to fit it. A higher tier swaps in and hands the
 fitted one back to you; a lower or equal one is refused. One tier per block.
@@ -61,15 +62,18 @@ there is nothing on them for a tier to speed up.
 | Tier | Items | Fluids | Energy |
 |------|-------|--------|--------|
 | none | 0.4 /t | 256 mB/t | 2,048 FE/t |
-| iron | 1.6 /t | 1,024 mB/t | 32,768 FE/t |
-| gold | 6.4 /t | 4,096 mB/t | 524,288 FE/t |
-| diamond | 25.6 /t | 16,384 mB/t | 8,388,608 FE/t |
-| netherite | 102.4 /t | 65,536 mB/t | 134,217,728 FE/t |
-| ultimate | 409.6 /t | 262,144 mB/t | 2,147,483,647 FE/t |
+| iron | 2 /t | 1,024 mB/t | 32,768 FE/t |
+| gold | 8 /t | 4,096 mB/t | 524,288 FE/t |
+| diamond | 32 /t | 16,384 mB/t | 8,388,608 FE/t |
+| netherite | 128 /t | 65,536 mB/t | 134,217,728 FE/t |
+| ultimate | 512 /t | 262,144 mB/t | 2,147,483,647 FE/t |
 
-Items go in lots: one send every ten ticks on an untiered pad and every five from iron up, so
-four items a send untiered and 2,048 on ultimate. Fluids and energy go every ten, eight, five,
-two, one and one ticks. Those waits are each tier's Delay floor.
+Left alone, items go in sends: one send every ten ticks on an untiered pad and every five from
+iron up, so four items a send untiered and 2,560 on ultimate. Fluids and energy go every ten,
+eight, five, two, one and one ticks. Those are the waits a pad starts with. Delay can be set
+shorter, down to one tick wherever the tier moves a whole item, bucket or 1,000 FE a tick: items
+from iron up, fluids from iron up, energy on every tier. A shorter wait carries less a send, so
+the rate stays the tier's.
 
 Left alone, a pad moves exactly its tier's rate; set a smaller Amount or a longer Delay and it
 moves less (see [the four numbers](pad-numbers.md)). Nothing else about the pad changes.
@@ -77,7 +81,7 @@ moves less (see [the four numbers](pad-numbers.md)). Nothing else about the pad 
 ## Crafting the ladder
 
 Each rung is four of the material round the rung below, so the metal in an iron tier is never
-lost when a machine goes up to gold. Iron sits round a Machine Frame. From gold up a rung also
+lost when a machine goes up to gold. Iron sits round a Machine Casing. From gold up a rung also
 takes one thing a later machine makes: gold a Polymer, diamond a Circuit Board, netherite a
 tungsten ingot (see [the Refinery and the Reactor](refinery-and-reactor.md)). Ultimate is the
 netherite tier and a Nether Star.

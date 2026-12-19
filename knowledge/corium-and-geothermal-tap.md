@@ -25,8 +25,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   controller** (Symo: "the geothermal thingy should be a multiblock", then "like a flat
   multiblock, like 5x5 then 3x3 ontop"; `GeothermalTapBlock extends MultiblockControllerBlock`,
   plate 5..`GEOTHERMAL_MAX_SIZE` on a side, odd, height 2): a passive generator (warm-up ramp,
-  no upgrades, no tier) rated `energyPerTick` x `plates()` (plate area) x `depthFactor(y,
-  minBuildHeight)` (full within `fullDepth` of the floor, nothing at `reach`, y = the PLATE
+  no upgrades, no tier) rated `ratingAtFullDepth(plates())` x `depthFactor(y,
+  minBuildHeight)`, where the rating at full depth is `energyPerTickAt15x15` (67,500) x
+  (plates / 225) squared (Symo, 2026-12-15: "way to strong for early game, it needs to scale
+  better"; 833 at 5x5, 3,201 at 7x7, 8,748 at 9x9; `design/energy-tiers.md`; before that
+  `energyPerTick` 300 a plate block, 7,500 at 5x5, now defined and unread) (full within `fullDepth` of the floor, nothing at `reach`, y = the PLATE
   `structure().min().getY()`, so a plate on bedrock earns the rating), nothing at all unformed;
   `maxBatch()` = plates so the buffer, hatch rate and tank follow the plate through
   `workFactor()`. Hatches go in the cap. Paid out of the pockets of EVERY chunk the plate lies
@@ -75,3 +78,38 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `ChunkPos` for the pocket arithmetic, since every test shares the one server; the bucket test
   loads two and a half buckets into the tank through `saveWithoutMetadata`/`loadWithComponents`
   rather than waiting an hour of warm-up.
+
+## What Corium does to what stands in it (2026-12-17)
+
+Symo: "can we make corium do like 10x the damage lava does? (still fire damange no fire
+spreading and no lava x water behaviour jsut damange)". Reading the game first showed it did
+NO damage at all: `Entity.isInLava()` asks for NeoForge's lava fluid TYPE, and Corium is in
+the `minecraft:lava` tag but is a type of its own, so `lavaHurt` never ran for it. Nothing had
+tested it; a pig in a pit would have.
+
+- `generator/CoriumBlock` (the fluid's `LiquidBlock`), `entityInside`: an entity in the
+  fluid that is not fire-immune is set alight for fifteen seconds and hurt `corium.damagePerHit` (40, lava 4) with
+  lava's own damage source, so Fire Resistance and fire-immune mobs take nothing, armour and
+  Fire Protection count as they do for lava, and the hits come at lava's pace (the game's
+  half second between hurts). A dropped item burns as it does in lava and a netherite one does not (an item
+  entity of a fire-resistant item is fire-immune), since 2026-12-19: until then items were
+  spared, the agent's reading of "jsut damange", and a Corium floor under a mob farm killed
+  ten times as fast as lava and kept every drop (Symo, 2026-12-18: "is extremely OP now for
+  mob farming, i sadly think it has to burn items"). Read, not seen: what a broken controller
+  spills beside the Annihilation Furnace's Corium floor can now burn.
+- It lights nothing: `LavaFluid` is what sets fire on a random tick, and Corium is a
+  `BaseFlowingFluid`, which asks for no random tick. It meets no water: obsidian and
+  cobblestone are NeoForge fluid interactions registered for the lava TYPE.
+- Cost: `entityInside` is called by the game for an entity whose box touches the block, so
+  nothing ticks and nothing scans; a call is two checks and a hurt.
+- Gates: `CoriumTests.coriumBurnsWhatStandsInItTenTimesAsHardAsLava` (a pig in Corium, one in
+  lava, one in Corium under Fire Resistance, cobblestone and a netherite ingot dropped into
+  each; seen red with items spared: "cobblestone dropped into Corium is still there after two
+  seconds") and
+  `coriumLightsNothingAndDoesNotMeetWater` (planks round each source and 400 random ticks,
+  water beside each; lava is the control in both halves, so a rig that could not see fire or
+  obsidian is red too). Seen red: the damage switched off gives "not both hurt yet: the pig in
+  Corium has lost 0.0, the pig in lava 80.0"; lava in Corium's place gives "fires Corium lit
+  over its planks in 400 random ticks to be 0, but was 8" and "a Corium source with water set
+  beside it became Block{minecraft:obsidian}". The rig's own two faults (a pit with no floor,
+  fire counted while its planks were cleared) are in `gametest-traps.md`.

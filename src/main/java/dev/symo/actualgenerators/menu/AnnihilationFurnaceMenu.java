@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
@@ -121,6 +122,11 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
         return data.get(DATA_EFFICIENCY_PERMILLE);
     }
 
+    /** The figure written on the efficiency bar. */
+    public static PadWindowText.Line efficiencyLine(int permille) {
+        return WindowText.barPercent(EFFICIENCY_BAR, (permille + 5) / 10);
+    }
+
     /** Items in the slots. Past the batch, every one costs efficiency. */
     public int held() {
         return wide(DATA_HELD_LO);
@@ -173,7 +179,7 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
      */
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return formed() ? List.of(EFFICIENCY_BAR, HEAT_LINE, LOAD_LINE) : super.extraChrome();
+        return formed() ? List.of(EFFICIENCY_BAR, HEAT_LINE, LOAD_LINE, MachineLayout.BUILD_TAB) : super.extraChrome();
     }
 
     @Override
@@ -183,14 +189,19 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
             return lines;
         }
         int heat = heatPermille();
-        lines.add(new TextLine(HEAT_LINE, heat > 0
-                ? Component.translatable("gui.actualgenerators.furnace.heat", (heat + 5) / 10)
-                : Component.translatable("gui.actualgenerators.furnace.heat.none")
-                        .withStyle(style -> style.withColor(BAD_COLOUR))));
+        // A figure, never a second reason: a cold furnace reads "Heat 0%" and the status line says "No heat".
+        lines.add(new TextLine(HEAT_LINE, Component.translatable("gui.actualgenerators.furnace.heat", (heat + 5) / 10)));
         Component load = Component.translatable("gui.actualgenerators.furnace.load", held(), batch());
-        lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000
+        // Red warns of a furnace that works and pays less; one that stands still says why on its status line.
+        lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000 && halt() == Halt.NONE
                 ? load.copy().withStyle(style -> style.withColor(BAD_COLOUR))
                 : load));
         return lines;
+    }
+
+    /** Paid in FE: what running hot costs it is yield, not power. */
+    @Override
+    public boolean isGenerator() {
+        return true;
     }
 }

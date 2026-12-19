@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Filters
-  parent: logic-ports.md
+  parent: logic-pads.md
   position: 30
 item_ids:
   - actualgenerators:filter
@@ -19,8 +19,8 @@ open, at the end of its row of switches. No filter, or a blank one, lets everyth
 
 The window is a list of entries, one per row, with one button over it: **Add an entry**. Click it
 and it becomes two: **Item or fluid** and **Tag**. Either opens the entry's page in the same window,
-and Back is the list again. A row shows the entry's picture and name, an IN and an EX mark for the
-directions it counts in, a W or a B for allow or block, and a × that removes it. Click a row to open
+and Back is the list again. A row shows the entry's picture and name, an IN and an OUT mark for the
+directions it counts in, an A or a B for allow or block, and a × that removes it. Click a row to open
 its page. The wheel scrolls; a list holds sixty-four.
 
 ## An item or fluid entry
@@ -49,7 +49,7 @@ second, so you see what it lets through. A tag entry reads no NBT.
 
 ## Three switches on every entry
 
-**IN** and **EX** say which of the pad's two jobs the entry counts for: what the pad receives, what
+**IN** and **OUT** say which of the pad's two jobs the entry counts for: what the pad receives, what
 it sends, or both (a fresh entry is on both). **Allow** or **Block** says what the entry does:
 
 - An **Allow** entry is a whitelist line. Once a kind has any Allow entries for a direction, only
@@ -64,7 +64,7 @@ everything but cobblestone.
 ## The stock filter
 
 The redstone tab has a filter slot of its own. It is not a gate, since nothing moves on that tab:
-the **stock** source counts what the filter lets through, in either direction, in the block behind
+the **stock** source counts what the filter lets through both ways, in and out, in the block behind
 the pad. See [Redstone over the network](redstone.md).
 
 ## Listing what is in a chest
@@ -81,7 +81,7 @@ With JEI, drag an item or a fluid onto the filter slot in a pad's window: it goe
 the filter in that slot without opening it. On the fluids tab a bucket or a tank goes on as the
 fluid inside it.
 
-## Copying and clearing
+## Copying and blanking
 
 Craft a set filter with a blank one to get two set ones. A set filter alone in the grid comes out
 blank, and so does one whose window's **Reset** tab (the arrow on the window's right edge) is

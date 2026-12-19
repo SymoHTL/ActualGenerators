@@ -2,20 +2,26 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
     "D": {
-      "item": "minecraft:glowstone_dust"
+      "item": "minecraft:glowstone"
     },
     "F": {
-      "item": "actualgenerators:machine_frame"
+      "item": "actualgenerators:machine_casing"
     },
-    "G": {
-      "tag": "c:silicon"
+    "K": {
+      "item": "actualgenerators:reactor_glass"
+    },
+    "X": {
+      "item": "actualgenerators:geothermal_casing"
     }
   },
   "pattern": [
-    " D ",
-    "GFG",
-    " D "
+    "KDK",
+    "XFX",
+    "XBX"
   ],
   "result": {
     "count": 1,

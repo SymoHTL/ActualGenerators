@@ -45,6 +45,12 @@ So: 1 b (the Energy Injector and the Linking Tool take a Circuit Board each, and
 board for four), the Config Card stays paper and redstone, 3 to 10 as picked above. The
 defaults below stand (he did not object to them).
 
+**1 b undone on 2026-12-15** in his balance review: the board is the Chemical Reactor's, a tier 3
+machine, and "now i think we have to tweak the pad recepie since it basically needs a tier 3 power
+consuming machine". His pick, "Whole network, no board": the pads, the injector and the tool take a
+copper ingot where the board was. The board stays in the diamond tier upgrade and the Flux
+Coupler. `design/energy-tiers.md`.
+
 ## 4. Defaults (taken unless Symo says otherwise)
 
 - The Corrosion Cell as his call 5 has it (`progression.md` section 6): gold on top as the cathode,

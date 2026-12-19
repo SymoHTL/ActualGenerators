@@ -6,6 +6,7 @@ navigation:
 item_ids:
   - actualgenerators:machine_casing
   - actualgenerators:geothermal_casing
+  - actualgenerators:extreme_temperature_casing
   - actualgenerators:redstone_hatch
   - actualgenerators:item_input_hatch
   - actualgenerators:item_output_hatch
@@ -52,29 +53,31 @@ item_ids:
 # Multiblocks
 
 The late-game generators are structures you build, not blocks you place. Every one is made of
-**Machine Casing** with one controller set into it, facing out, and every one has a shape of
-its own: the Annihilation Furnace is a hollow box, three to seven blocks wide and deep and
-seven to fifteen tall, so 3×7×3 is the smallest furnace and 5×7×5 or 3×15×3 are as good as
-7×15×7; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
+a casing with one controller set into it, facing out, and every one has a shape of its own:
+the Annihilation Furnace is a hollow box of **Extreme Temperature Casing**, three to seven
+blocks wide and deep and seven to fifteen tall, so 3×7×3 is the smallest furnace, 7×15×7 the largest, and 5×7×5 or
+3×15×3 are furnaces too; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
 Casing on top; the Tesla Array is a hexagonal deck with one huge coil standing on it. Each size
 has its own limits, and the controller's window shows the shape before you place a single block.
 
-<GameScene zoom="3" interactive="true">
+<GameScene zoom="3" interactive={true}>
   <ImportStructure src="structures/annihilation_furnace.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/geothermal_tap.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
 <BlockImage id="actualgenerators:machine_casing" scale="4" />
 
-**The size is the grade.** There are no upgrade slots and no tier on a controller. Every block
+**The size is the grade.** A controller takes no tier, and no upgrades either, except the
+Electric Blast Furnace, the Refinery and the Chemical Reactor, which take the four
+[upgrades](upgrades.md) once they stand. Every block
 inside the furnace's shell is one more item per operation, so a 5×7×5 with forty-five blocks
-inside does forty-five times the work of a 3×7×3 in the same time, and makes forty-five times
-the FE/t; every block in the tap's plate is one more share of its rating. The buffer and the
+inside does nine times the work of a 3×7×3 with five in the same time, and makes nine times
+the FE/t; the tap's rating grows with the square of its plate. The buffer and the
 hatch rate grow with it, the way they grow with the batch on a single-block machine. Want more?
 Build bigger.
 
@@ -109,9 +112,12 @@ Nothing that is not the structure's own is ever broken. What the buffer held sta
 and stops when you run out, saying what it ran out of. Anything already in the right place is
 left alone, so you can build half of it by hand and press the tab for the rest.
 
-Two things it will not do: it never breaks a block to make room, so dig the footprint out before
-you press it (the tooltip counts what is in the way), and it never places what you are not
-carrying. Stay near the controller while it works.
+Two things it will not do: it never breaks a block to make room, so dig the footprint out
+(pressing the tab switches the hologram on, what is in the way is red on it, and the tooltip
+counts it), and it never places what you are not carrying. Stay near the controller while it
+works: walk off, change dimension, die or log out and it stops, and says why. Press the tab
+again and it goes on where it was; a resize that stopped part-way takes the rest of its old
+walls down first, for whoever presses.
 
 It also asks permission for every block, exactly as if you had placed it by hand: spawn
 protection, the world border and claim mods (FTB Chunks and the rest) all get their say, and
@@ -150,12 +156,12 @@ hatch lends it, and every one the side panel every machine has, showing the hatc
 relative to the way you placed it; faces that look into the structure are greyed out. The
 controller's name at the top is a click away from the controller's window, and a hatch that is
 in no structure says so. A face is **open** or **off**,
-and its button flips it: open, a hopper, a pipe or a Logic Port pad works it from outside. Under
+and its button flips it: open, a hopper, a pipe or a Logic Pad works it from outside. Under
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
 on, the hatch moves things through its open faces itself, pulling in or pushing out on the
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
-open face wears a marker in the hatch's colour. Crouch-click
-the hatch with the **Wrench** and that toggle flips without opening anything. Placed, a hatch is
+open face wears a marker in the hatch's colour. Crouch and use
+the **Wrench** on the hatch and that toggle flips without opening anything. Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
 old block back; hold one and every spot it may go is framed green.
@@ -182,7 +188,7 @@ it has been spent down.
 <BlockImage id="actualgenerators:redstone_hatch" scale="2" />
 
 - **Item Input Hatch** and **Item Output Hatch**: slots of their own, for a hand, a hopper, a
-  pipe or a Logic Port pad; the structure takes its charge out of every input hatch and puts
+  pipe or a Logic Pad; the structure takes its charge out of every input hatch and puts
   what it makes into any output hatch with room. A Crude Blast Furnace wants one of each.
   Click either for its slots; an output hatch's only give, an input hatch's take and give.
 - **Energy Input Hatch** and **Energy Output Hatch**: the controller's FE buffer. A generator
@@ -215,8 +221,9 @@ it has been spent down.
 The same items make both: the hopper above the door feeds in, the hopper below it draws out,
 the way a hopper does on a chest. Either becomes the other in a crafting grid on its own.
 
-A hatch holds nothing and ticks never. It answers for its controller while the box stands, and
-as an empty handler while it does not, so a pad or a pipe on a hatch never has to be reconnected.
+A hatch never ticks: its controller's pass works it. An item hatch keeps its slots and a fluid
+hatch its tank whether the box stands or not, and an energy hatch hands out its controller's
+buffer while the box stands, so a pad or a pipe on a hatch never has to be reconnected.
 
 ## Annihilation Furnace
 
@@ -228,9 +235,10 @@ ceiling. Cobblestone (hardness 2) is worth 25,000 FE by default, deepslate 37,50
 500,000 ceiling; a torch or a sapling gets the 6,250 floor. A pack's own blocks are worth
 whatever their hardness says, with no recipe written anywhere.
 
-Only blocks burn. Ingots, tools and food are refused at the slot, so are blocks that cannot be
-broken, and so is anything in the block tag `actualgenerators:annihilation_refused`, which holds
-the shulker boxes by default: a full one would take its contents with it.
+Only blocks burn. Ingots, tools and food do not, nor do blocks that cannot be broken, nor
+anything in the block tag `actualgenerators:annihilation_refused`, which holds the shulker boxes
+by default: a full one would take its contents with it. The hatch's own pull leaves those where
+they are, and one put into the hatch by hand or by a pipe stays there.
 
 ### Heat
 
@@ -260,7 +268,7 @@ controller.
 
 An operation takes ten ticks whatever its size and eats one item per block of interior, mixed
 freely across every input hatch. The items are gone the moment it starts and the FE for the whole
-lot is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
+batch is paid out evenly over the ten ticks, so nothing can be pulled back out half-burned and
 nothing is paid twice. A full buffer pauses the payment rather than losing it. At full
 efficiency a 3×7×3 fed cobblestone makes 12,500 FE/t; a 5×7×5, 112,500; a 7×15×7, 812,500.
 
@@ -272,22 +280,22 @@ the FE bar on an energy hatch.
 
 ## Geothermal Fissure Tap
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/geothermal_tap.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
 A plate, not a box: a square of **Geothermal Casing** on the ground, five to fifteen on a side
 and always odd, with a 3×3 cap of Machine Casing centred on top of it and the tap in the middle
-of one of the cap's sides, facing out. Hatches go in the cap. Every plate block is a share of
-the rating and the plate is what has to lie deep, so dig to bedrock and lay it there. See
+of one of the cap's sides, facing out. Hatches go in the cap. The rating grows with the square
+of the plate and the plate is what has to lie deep, so dig to bedrock and lay it there. See
 [Generators](generators.md) for what it makes and the heat it draws on.
 
 <RecipeFor id="actualgenerators:geothermal_casing" />
 
 ## Tesla Array
 
-<GameScene zoom="3" interactive="true">
+<GameScene zoom="3" interactive={true}>
   <ImportStructure src="structures/tesla_array.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -306,11 +314,11 @@ round it on a hexagon, two thirds the height of the middle one.
 
 | Size | Across | Tall | Coil | Copper | Cage | Decking |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 9 | 10 | 56 | 16 | 5 | 43 |
-| 2 | 21 | 18 | 512 | 204 | 51 | 257 |
-| 3 | 25 | 26 | 960 | 600 | 67 | 377 |
-| 4 | 33 | 34 | 2,560 | 2,318 | 187 | 655 |
-| 5 | 37 | 42 | 3,408 | 3,844 | 215 | 839 |
+| 1 | 9 | 10 | 56 | 16 | 4 | 43 |
+| 2 | 21 | 18 | 512 | 204 | 36 | 257 |
+| 3 | 25 | 26 | 960 | 600 | 40 | 377 |
+| 4 | 33 | 34 | 2,560 | 2,318 | 96 | 655 |
+| 5 | 37 | 42 | 3,408 | 3,844 | 100 | 839 |
 
 The space between the rods has to be open: air, snow and grass are fine, anything solid is not,
 and a rod with anything over it stops counting altogether. The copper core takes copper at any

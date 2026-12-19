@@ -8,9 +8,4 @@ public class CorrosionCellScreen extends MachineScreen<CorrosionCellMenu> {
     public CorrosionCellScreen(CorrosionCellMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
-
-    @Override
-    protected boolean isGenerator() {
-        return true;
-    }
 }

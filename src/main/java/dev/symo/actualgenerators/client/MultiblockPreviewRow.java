@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -26,10 +27,16 @@ import java.util.Locale;
  * sticks through the window closing, the preview being switched off and the structure coming
  * and going. Only the switch is the client's: the hologram is drawn from {@link
  * MultiblockPreview}, which follows the synced size while the window is open.
+ *
+ * <p>A press that starts a build, and the resize popover coming up, switch the hologram ON: what
+ * is in the way is marked red on it, and a player told "3 blocks in the way" with the hologram
+ * off had nothing to dig by (Symo, 2026-12-15: "why do i not see the blocks i need to excavate
+ * for the autobuild when i press the button?"). Cancel switches it off again only while nothing
+ * is in the way: with something there the player leaves the window to dig, and digs by the marks.
  */
 final class MultiblockPreviewRow {
     /** The arrows' column inside a stepper: where a click steps rather than reads. */
-    private static final int ARROW_COLUMN = 25;
+    private static final int ARROW_COLUMN = MultiblockControllerMenu.STEPPER_ARROWS;
 
     private static final String[] EYE = {
             ".....####.....",
@@ -57,8 +64,11 @@ final class MultiblockPreviewRow {
 
     private final MachineScreen<?> screen;
     private final MultiblockControllerMenu<?> menu;
-    /** Whether the resize popover is up over a standing structure's window. */
-    private boolean resizing;
+    /**
+     * Whether this window has asked for the plan since it opened: a popover that was up when
+     * the window was last closed comes up again, over a plan worked out now.
+     */
+    private boolean planAsked;
 
     MultiblockPreviewRow(MachineScreen<?> screen, MultiblockControllerMenu<?> menu) {
         this.screen = screen;
@@ -69,20 +79,18 @@ final class MultiblockPreviewRow {
         return menu.machine().getBlockPos();
     }
 
-    /**
-     * Where a stepper is drawn, hovered and clicked.
-     *
-     * <p>Three sliders sit where their extent says. One sits in the MIDDLE of the row instead, or
-     * two thirds of it would be an empty gap: the Tesla Array's whole shape is one number, and
-     * that number is not a width.
-     */
-    private MachineLayout.Box stepperBox(Extent extent) {
-        return MachineLayout.stepper(menu.sliders().length == 1 ? Extent.HEIGHT : extent);
+    /** Whether the resize popover is up over a standing structure's window: {@link MultiblockPreview} keeps it. */
+    private boolean resizing() {
+        return MultiblockPreview.isResizing(controller());
     }
 
-    /** What a stepper is called: its extent's initial, or S for the one number that is the shape. */
-    private String stepperLetter(Extent extent) {
-        return menu.sliders().length == 1 ? "S" : extent.name().substring(0, 1);
+    private void resizing(boolean up) {
+        MultiblockPreview.setResizing(controller(), up);
+    }
+
+    /** Where a stepper is drawn, hovered and clicked: the menu's box for it. */
+    private MachineLayout.Box stepperBox(Extent extent) {
+        return menu.stepperBox(extent);
     }
 
     private MultiblockPreview.Size size() {
@@ -101,7 +109,7 @@ final class MultiblockPreviewRow {
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         MachineLayout.Box tab = MachineLayout.BUILD_TAB;
-        boolean lit = menu.buildLeft() > 0 || resizing;
+        boolean lit = menu.buildLeft() > 0 || resizing();
         Chrome.box(graphics, left, top, tab, Chrome.BUTTON_EDGE, lit ? Chrome.ACCENT : Chrome.DARK,
                 mouseX, mouseY);
         Chrome.glyph(graphics, HAMMER, left + tab.x() + 8, top + tab.y() + 8,
@@ -115,14 +123,22 @@ final class MultiblockPreviewRow {
         }
         screen.playClick();
         if (!menu.formed()) {
+            if (menu.buildLeft() == 0) {
+                // A press that starts a build shows what it lays and, in red, what is in its way.
+                MultiblockPreview.show(controller(), size());
+            }
             screen.pressButton(MultiblockControllerMenu.BUTTON_BUILD);
         } else if (menu.buildLeft() > 0) {
             // A rebuild on its way: the tab stops it, as Build stops a build.
             screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD);
         } else {
-            resizing = !resizing;
-            if (resizing) {
+            resizing(!resizing());
+            if (resizing()) {
+                planAsked = true;
+                MultiblockPreview.show(controller(), size());
                 screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+            } else if (menu.planBlocked() == 0) {
+                MultiblockPreview.hide(controller());
             }
         }
         return true;
@@ -155,15 +171,24 @@ final class MultiblockPreviewRow {
         return true;
     }
 
-    /** The row while nothing stands: the tab, the eye and the steppers, drawn with the background. */
+    /**
+     * Drawn with the background: the tab while nothing stands (the overlay draws it once
+     * something does), and the eye and the steppers only where the MENU lists their row. A
+     * screen may call this in either state; what is drawn is the menu's to say, so the layout
+     * check sees every box that is.
+     */
     void render(GuiGraphics graphics, int mouseX, int mouseY) {
-        renderBuildTab(graphics, mouseX, mouseY);
-        renderRow(graphics, mouseX, mouseY);
+        if (!menu.formed()) {
+            renderBuildTab(graphics, mouseX, mouseY);
+        }
+        if (menu.showsPreviewRow()) {
+            renderRow(graphics, mouseX, mouseY);
+        }
     }
 
-    /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
+    /** Whether the popover's Rebuild button does anything: the menu says. */
     private boolean canRebuild() {
-        return menu.rebuildWanted() && menu.planBlocked() == 0 && menu.planDown() + menu.planUp() > 0;
+        return menu.canRebuild();
     }
 
     /**
@@ -176,45 +201,44 @@ final class MultiblockPreviewRow {
      */
     void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
         if (!menu.formed()) {
-            resizing = false;
+            resizing(false);
             return;
         }
         renderBuildTab(graphics, mouseX, mouseY);
-        if (!resizing) {
+        if (!resizing()) {
             return;
+        }
+        if (!planAsked) {
+            // Up since the window was last open: the plan the popover shows is asked for again,
+            // without the click a press makes.
+            planAsked = true;
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.gameMode != null) {
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+            }
         }
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         Font font = Minecraft.getInstance().font;
         MachineLayout.Box panel = MultiblockControllerMenu.REBUILD_PANEL;
         Chrome.panel(graphics, left + panel.x(), top + panel.y(), panel.width(), panel.height());
-        MachineLayout.Box line = MultiblockControllerMenu.REBUILD_LINE;
-        graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.ask",
-                menu.standingLabel(), menu.targetLabel()), left + line.x(), top + line.y() + 1, Chrome.LABEL, true);
-        MachineLayout.Box plan = MultiblockControllerMenu.REBUILD_PLAN;
-        if (menu.planBlocked() > 0) {
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", menu.planBlocked()),
-                    left + plan.x(), top + plan.y() + 1, 0xFF5555, false);
-        } else if (menu.rebuildWanted()) {
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.plan",
-                    menu.planDown(), menu.planUp()), left + plan.x(), top + plan.y() + 1, Chrome.INK_LIGHT & 0xFFFFFF, false);
-        } else {
-            graphics.drawString(font, Component.translatable("gui.actualgenerators.multiblock.rebuild.same"),
-                    left + plan.x(), top + plan.y() + 1, Chrome.INK_LIGHT & 0xFFFFFF, false);
+        // The plan says what a rebuild would do or what stops it; the Rebuild button is there
+        // only when a press rebuilds. The boxes first, then every word of the popover, which
+        // the menu wrote, its buttons' included.
+        if (canRebuild()) {
+            popoverButton(graphics, MultiblockControllerMenu.REBUILD_BUTTON, Chrome.ACCENT, mouseX, mouseY);
         }
-        popoverButton(graphics, MultiblockControllerMenu.REBUILD_BUTTON, canRebuild() ? Chrome.ACCENT : Chrome.DARK,
-                "gui.actualgenerators.multiblock.rebuild", mouseX, mouseY);
-        popoverButton(graphics, MultiblockControllerMenu.CANCEL_BUTTON, Chrome.STEPPER,
-                "gui.actualgenerators.multiblock.rebuild.cancel", mouseX, mouseY);
+        popoverButton(graphics, MultiblockControllerMenu.CANCEL_BUTTON, Chrome.STEPPER, mouseX, mouseY);
+        for (PadWindowText.Line line : menu.popoverLines()) {
+            Chrome.drawLine(graphics, font, left, top, line);
+        }
         renderRow(graphics, mouseX, mouseY);
     }
 
-    private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, String key, int mouseX, int mouseY) {
+    private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
         boolean hovered = Chrome.isOver(mouseX, mouseY, screen.getGuiLeft(), screen.getGuiTop(), box);
         Chrome.box(graphics, screen.getGuiLeft(), screen.getGuiTop(), box,
                 hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
-        Chrome.centred(graphics, Minecraft.getInstance().font, screen.getGuiLeft(), screen.getGuiTop(), box,
-                Component.translatable(key), Chrome.LABEL, true);
     }
 
     /** The eye and the steppers. */
@@ -236,12 +260,18 @@ final class MultiblockPreviewRow {
             int x = left + box.x();
             int y = top + box.y();
             Chrome.box(graphics, left, top, box, Chrome.BUTTON_EDGE, Chrome.DARK, -1, -1);
-            graphics.drawString(font, stepperLetter(extent), x + 4, y + 5, Chrome.INK_LIGHT & 0xFFFFFF, false);
-            graphics.drawString(font, String.valueOf(menu.previewSize(extent)), x + 12, y + 5, Chrome.LABEL, true);
+            for (PadWindowText.Line line : menu.stepperLines(extent)) {
+                Chrome.drawLine(graphics, font, left, top, line);
+            }
             boolean overUp = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 1, 8, 8);
             boolean overDown = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 9, 8, 8);
-            Chrome.glyph(graphics, UP, x + ARROW_COLUMN, y + 4, overUp ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
-            Chrome.glyph(graphics, DOWN, x + ARROW_COLUMN, y + 11, overDown ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
+            // An arrow is there only while a step that way changes the size.
+            if (menu.canStep(extent, true)) {
+                Chrome.glyph(graphics, UP, x + ARROW_COLUMN, y + 4, overUp ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
+            }
+            if (menu.canStep(extent, false)) {
+                Chrome.glyph(graphics, DOWN, x + ARROW_COLUMN, y + 11, overDown ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
+            }
         }
     }
 
@@ -250,7 +280,7 @@ final class MultiblockPreviewRow {
         if (renderBuildTooltip(graphics, mouseX, mouseY)) {
             return true;
         }
-        if (menu.formed() && !resizing) {
+        if (menu.formed() && !resizing()) {
             return false;
         }
         int left = screen.getGuiLeft();
@@ -274,31 +304,34 @@ final class MultiblockPreviewRow {
                 return true;
             }
         }
-        if (resizing && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
+        if (resizing() && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
             graphics.renderTooltip(font, lines(
                     Component.translatable("gui.actualgenerators.multiblock.rebuild.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
         }
-        return resizing;
+        return resizing();
     }
 
     /** @return true if the click was the row's, or the popover's, which takes every click while it is up */
     boolean mouseClicked(double mouseX, double mouseY, int button) {
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
-        if (resizing) {
+        if (resizing()) {
             if (button == 0 && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
                 if (canRebuild()) {
                     screen.playClick();
                     screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD);
-                    resizing = false;
+                    resizing(false);
                 }
                 return true;
             }
             if (button == 0 && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.CANCEL_BUTTON)) {
                 screen.playClick();
-                resizing = false;
+                resizing(false);
+                if (menu.planBlocked() == 0) {
+                    MultiblockPreview.hide(controller());
+                }
                 return true;
             }
             if (clickRow(mouseX, mouseY, button) || clickBuildTab(mouseX, mouseY, button)) {
@@ -333,9 +366,12 @@ final class MultiblockPreviewRow {
             boolean up = MachineScreen.isOver(mouseX, mouseY, x, y + 1, 8, 8);
             boolean down = MachineScreen.isOver(mouseX, mouseY, x, y + 9, 8, 8);
             if (up || down) {
+                if (!menu.canStep(extent, up)) {
+                    return true;
+                }
                 int step = (button == 1 || Screen.hasShiftDown() ? 4 : 1) * menu.sizeStep(extent);
                 screen.pressButton(MultiblockControllerMenu.previewButton(extent, up ? step : -step));
-                if (resizing) {
+                if (resizing()) {
                     screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
                 }
                 return true;

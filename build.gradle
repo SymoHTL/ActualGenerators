@@ -179,29 +179,83 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
     }
 }
 
-// The bench world (package bench) builds in a world without asking anybody. It is a dev tool: it
-// is not in the jar, and nothing that is in the jar may name a class of it.
-def benchPackage = 'dev/symo/actualgenerators/bench/'
+// The jar is the mod and nothing else. What the tree holds for building and testing it stays out:
+// the bench world and the showroom (package bench, which builds in a world without asking
+// anybody), the gametests and their rigs (package gametest), the data providers (package
+// datagen), datagen's own cache, the gametests' structure templates and the bench hall. Nothing
+// that is in the jar may name a class of those packages, and the jar carries the licence.
+// And the jar is ALL of the mod: every class and resource the build made that is not one of
+// those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
+// the classes directory), so an exclude that took one class too many would first show there.
+// And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2 or
+// spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// which asks ModList first. The gametests without those mods (-Pbare) run a server, which
+// loads no screen; a screen that named JEI would first fail in a player's game without JEI.
+def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
+                 'me/lucko/spark/', 'me.lucko.spark.']
+def compatDoors = [
+        'dev/symo/actualgenerators/ActualGenerators.class'        : 'dev/symo/actualgenerators/compat/ae2/Ae2Compat',
+        'dev/symo/actualgenerators/client/LogicPadScreen.class'   : 'dev/symo/actualgenerators/compat/guideme/GuideCompat',
+]
+def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
+def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
+def licenceInJar = 'META-INF/LICENSE'
 tasks.named('jar') {
-    exclude "${benchPackage}**"
+    (devPackages + devFiles).each { exclude "${it}**" }
+    from('LICENSE') { into 'META-INF' }
 }
-def checkJarHasNoBenchWorld = tasks.register('checkJarHasNoBenchWorld') {
+def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
     def builtJar = tasks.named('jar').flatMap { it.archiveFile }
-    def needle = benchPackage
+    def packages = devPackages
+    def files = devFiles
+    def licence = licenceInJar
+    def built = sourceSets.main.output
+    def foreign = otherMods
+    def doors = compatDoors
     inputs.file(builtJar)
+    inputs.files(built)
     doLast {
         def offenders = []
         def classes = 0
+        def hasLicence = false
+        def outsideCompat = 0
+        def inJar = new HashSet<String>()
+        // A class names another by its path, in plain ASCII, wherever it uses it; by reflection
+        // it would name it with dots.
+        def needles = packages + packages.collect { it.replace('/', '.') }
         def zip = new java.util.zip.ZipFile(builtJar.get().asFile)
         try {
             for (entry in java.util.Collections.list(zip.entries())) {
-                if (entry.name.startsWith(needle)) {
-                    offenders << "${entry.name} is in the jar"
+                inJar << entry.name
+                if (entry.name == licence) {
+                    hasLicence = true
+                }
+                if ((packages + files).any { entry.name.startsWith(it) }) {
+                    if (!entry.directory) {
+                        offenders << "${entry.name} is in the jar"
+                    }
                 } else if (entry.name.endsWith('.class')) {
                     classes++
-                    // A class names another by its path, in plain ASCII, wherever it uses it.
-                    if (new String(zip.getInputStream(entry).bytes, 'ISO-8859-1').contains(needle)) {
-                        offenders << "${entry.name} names a class of the bench package"
+                    def body = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
+                    def named = needles.find { body.contains(it) }
+                    if (named != null) {
+                        offenders << "${entry.name} names a class of ${named}"
+                    }
+                    if (!entry.name.startsWith('dev/symo/actualgenerators/compat/')) {
+                        outsideCompat++
+                        def other = foreign.find { body.contains(it) }
+                        if (other == null && body =~ /(?<!compat[\/.])guideme[\/.]/) {
+                            other = 'guideme/'
+                        }
+                        if (other != null) {
+                            offenders << "${entry.name} names a class of another mod (${other}) outside compat/: a game without that mod cannot load it"
+                        }
+                        def door = doors[entry.name]
+                        (body =~ /dev[\/.]symo[\/.]actualgenerators[\/.]compat[\/.][A-Za-z0-9_\/.$]+/).collect { it.replace('.', '/') }.unique().each { reached ->
+                            if (door == null || !(reached == door || reached.startsWith(door + '$'))) {
+                                offenders << "${entry.name} names ${reached}: a class of compat/ is reached only through a door that asks ModList first (compatDoors in build.gradle)"
+                            }
+                        }
                     }
                 }
             }
@@ -209,15 +263,38 @@ def checkJarHasNoBenchWorld = tasks.register('checkJarHasNoBenchWorld') {
             zip.close()
         }
         if (classes == 0) {
-            throw new GradleException("checkJarHasNoBenchWorld: no class found in ${builtJar.get().asFile}; nothing was checked")
+            throw new GradleException("checkJarShipsOnlyTheMod: no class found in ${builtJar.get().asFile}; nothing was checked")
+        }
+        if (!hasLicence) {
+            offenders << "${licence} is not in the jar"
+        }
+        def expected = 0
+        built.files.each { dir ->
+            if (dir.directory) {
+                def base = dir.toPath()
+                dir.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                    def name = base.relativize(file.toPath()).toString().replace('\\', '/')
+                    if (!(packages + files).any { name.startsWith(it) }) {
+                        expected++
+                        if (!inJar.contains(name)) {
+                            offenders << "${name} is built and is not in the jar"
+                        }
+                    }
+                }
+            }
+        }
+        if (expected == 0) {
+            throw new GradleException("checkJarShipsOnlyTheMod: nothing built for the mod was found to hold the jar against; nothing was checked")
         }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkJarHasNoBenchWorld: the bench world must not ship:\n  " + offenders.join('\n  '))
+            def shown = offenders.take(12).join('\n  ')
+            def more = offenders.size() > 12 ? "\n  and ${offenders.size() - 12} more" : ''
+            throw new GradleException("checkJarShipsOnlyTheMod: the jar must hold all of the mod, its licence and nothing of the dev tree:\n  ${shown}${more}")
         }
-        logger.lifecycle("checkJarHasNoBenchWorld: ${classes} classes in the jar, none of or naming ${needle}")
+        logger.lifecycle("checkJarShipsOnlyTheMod: ${classes} classes in the jar, none of or naming ${packages.join(', ')}; none of ${files.join(', ')}; ${licence} is there; all ${expected} files built for the mod are in it; none of the ${outsideCompat} classes outside compat/ names another mod or a class of compat/ but through its ${doors.size()} doors")
     }
 }
-tasks.named('check') { dependsOn checkJarHasNoBenchWorld }
+tasks.named('check') { dependsOn checkJarShipsOnlyTheMod }
 
 // Every stack of ours is read back from a save by machine/OversizedStacks and nowhere else.
 // Vanilla's stack codec throws on a count over 99, and a machine's slots, a hatch's slots and a
@@ -380,6 +457,173 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// A step of a gametest sequence (thenExecute, thenWaitUntil) catches GameTestAssertException and
+// nothing else: any other exception thrown inside one ends the whole server ("Game test server
+// crashed"), with no "required tests" line and every later result lost. A rig helper that said
+// "no pad on the north face" with an IllegalStateException took a -Pcompat run down that way
+// (2026-12-16, knowledge/gametest-traps.md). What a rig or a walker of gametest/ has to say, it
+// says with a GameTestAssertException, so the one test fails and names it.
+def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
+    def sources = fileTree('src/main/java') { include '**/gametest/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def pattern = ~/new\s+(?:java\.lang\.)?(?:IllegalStateException|IllegalArgumentException|RuntimeException|AssertionError|UnsupportedOperationException|NoSuchElementException)\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            code.eachLine { line ->
+                if (line =~ pattern) {
+                    offenders << "${root.relativize(file.toPath())}: ${line.trim()}"
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkRigsFailTheirOwnTest: no source found under gametest/; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkRigsFailTheirOwnTest: thrown inside a sequence step this ends the whole "
+                    + "gametest server; throw a GameTestAssertException:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkRigsFailTheirOwnTest: ${files} sources of gametest/, every throw of a rig fails its own test")
+    }
+}
+tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
+
+// A button that cycles goes one on with a left click and one back with a right (Symo,
+// 2026-12-15: "every button thats a cycle button needs to have different cycle directions for
+// left/right click"). What the source shows: an enum that says what comes next() says what came
+// previous(); a method named cycle... takes the direction; and a window (menu/) never steps one
+// way in a statement without stepping the other. The walk over every window is
+// MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight; that a right
+// click on a screen reaches the back id is seen by neither (HAZARD in CLAUDE.md).
+def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def enums = 0
+        def steps = 0
+        sources.each { file ->
+            def path = root.relativize(file.toPath()).toString().replace('\\', '/')
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def next = code =~ /\b(\w+)\s+next\s*\(\s*\)\s*\{/
+            while (next.find()) {
+                def type = next.group(1)
+                // An iterator's next() is no cycle: only a type stepping through its own values.
+                if (!(code =~ ('\\benum\\s+' + type + '\\b')).find()) {
+                    continue
+                }
+                enums++
+                if (!(code =~ ('\\b' + type + '\\s+previous\\s*\\(\\s*\\)\\s*\\{')).find()) {
+                    offenders << "${path}: ${type} has next() and no previous()"
+                }
+            }
+            if (!path.contains('/client/')) {
+                def cycle = code =~ /\b(cycle\w*)\s*\(([^()]*)\)\s*\{/
+                while (cycle.find()) {
+                    if (!(cycle.group(2) =~ /\bboolean\s+back\b/).find()) {
+                        offenders << "${path}: ${cycle.group(1)}(${cycle.group(2).trim()}) takes no 'boolean back'"
+                    }
+                }
+            }
+            if (path.contains('/menu/')) {
+                code.split(';').each { statement ->
+                    def on = statement.contains('.next()')
+                    def back = statement.contains('.previous()')
+                    if (on || back) {
+                        steps++
+                        if (on != back) {
+                            offenders << "${path}: steps one way only: ${statement.trim().replaceAll(~/\s+/, ' ')}"
+                        }
+                    }
+                }
+            }
+        }
+        if (enums < 4 || steps < 4) {
+            throw new GradleException("checkCyclesGoBothWays: found ${enums} enums with next() and ${steps} steps in menu/, "
+                    + "and the mod has more of both; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkCyclesGoBothWays: a button that cycles goes on with a left click and back "
+                    + "with a right:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkCyclesGoBothWays: ${enums} enums that cycle and ${steps} steps in the windows, all both ways")
+    }
+}
+tasks.named('check') { dependsOn checkCyclesGoBothWays }
+
+// A line that puts a number before the thing it counts has a second form for exactly one, under
+// the same key with ".one" behind it ("3048 coil", "1 pads"), and Counted.key picks between them.
+// A key that has the form is named in the code only as the first argument of Counted.key, and
+// the form itself is named nowhere. That every counting line HAS the form is the gametest
+// MachineFrameworkTests.everyLineThatCountsHasAFormForOne.
+def checkCountsAreWrittenOneWay = tasks.register('checkCountsAreWrittenOneWay') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/datagen/**', '**/gametest/**' }
+    def provider = file('src/main/java/dev/symo/actualgenerators/datagen/ModLanguageProvider.java')
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    inputs.file(provider)
+    doLast {
+        def counted = [] as TreeSet
+        def added = provider.getText('UTF-8') =~ /add\(\s*"([^"]+)\.one"/
+        while (added.find()) {
+            counted << added.group(1)
+        }
+        if (counted.isEmpty()) {
+            throw new GradleException("checkCountsAreWrittenOneWay: the language provider adds no form for one; nothing was checked")
+        }
+        def linkPrefix = 'gui.actualgenerators.link.'
+        def offenders = []
+        def files = 0
+        def routed = 0
+        sources.each { file ->
+            files++
+            if (file.name == 'Counted.java') {
+                return
+            }
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def where = root.relativize(file.toPath())
+            def one = code =~ /"[^"\n]*\.one"/
+            while (one.find()) {
+                offenders << "${where}: ${one.group()} is a form for one named by hand"
+            }
+            counted.each { key ->
+                def literal = code =~ ('(Counted\\.key\\(\\s*)?"' + java.util.regex.Pattern.quote(key) + '"')
+                while (literal.find()) {
+                    if (literal.group(1) == null) {
+                        offenders << "${where}: \"${key}\" has a form for one and is not asked of Counted.key"
+                    } else {
+                        routed++
+                    }
+                }
+                if (key.startsWith(linkPrefix)) {
+                    def tail = key.substring(linkPrefix.length())
+                    if (code =~ ('\\btr\\(\\s*"' + java.util.regex.Pattern.quote(tail) + '"')) {
+                        offenders << "${where}: tr(\"${tail}\") has a form for one and is not asked of Counted.key"
+                    }
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkCountsAreWrittenOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkCountsAreWrittenOneWay: a counting line written past Counted.key:\n  "
+                    + offenders.join('\n  '))
+        }
+        if (routed < counted.size()) {
+            throw new GradleException("checkCountsAreWrittenOneWay: ${counted.size()} lines have a form for one and only "
+                    + "${routed} uses of Counted.key were found; a form nobody asks for, or the check reads the wrong files")
+        }
+        logger.lifecycle("checkCountsAreWrittenOneWay: ${counted.size()} lines with a form for one, ${routed} uses, all through Counted.key")
+    }
+}
+tasks.named('check') { dependsOn checkCountsAreWrittenOneWay }
+
 // A payload a client sends is not a click: vanilla asks a window's stillValid (and refuses a
 // spectator) before it hands it a button, and nothing asks for a payload. A picker left open by a
 // guest the owner had taken off the network took a new name and moved the owner's pad (2026-12-12).
@@ -505,30 +749,55 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
 }
 tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 
-// The pad window draws no text but through Chrome.drawLine, so every line it draws is one of the
-// menu's PadWindowText lines, with its box, and PadWindowTests.everyLineOfThePadWindowFits
-// measures what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
-// is drawn in a BOX"; knowledge/windows-and-ui.md).
+// The pad window and the network picker draw no text but through Chrome.drawLine, so every line
+// they draw is one of the menu's lines (PadWindowText, PickerWindowText), with its box, and
+// PadWindowTests.everyLineOfThePadWindowFits and aNetworksNameAndItsCountsNeverMeetInThePicker
+// measure what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
+// is drawn in a BOX"; knowledge/windows-and-ui.md). The picker joined on 2026-12-17: its row
+// drew a name and its counts over one another. The filter window, the network overview, the
+// size row with its resize popover and the Energy Injector's window joined the same day: their
+// lines are the menus' now, and four of them had never fitted.
 def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
-    def screen = file('src/main/java/dev/symo/actualgenerators/client/LinkPortScreen.java')
-    inputs.file(screen)
+    // Every file of client/ but the drawer itself: a window added tomorrow is in the check
+    // without anybody naming it. Until 2026-12-18 this was a list of six windows, and the
+    // redstone hatch's window, the ramp bar, the side panel's letters and five captions were
+    // placed by their screens where no test measured them.
+    def screens = fileTree('src/main/java/dev/symo/actualgenerators/client') {
+        include '*.java'
+        exclude 'Chrome.java'
+    }
+    inputs.files(screens)
     doLast {
-        def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
+        def pattern = ~/\bdrawString\s*\(|\bdrawCenteredString\s*\(|\bdrawWordWrap\s*\(|\bdrawScrollingString\s*\(|\bChrome\s*\.\s*(text|centred|button)\s*\(/
+        // A word on one of the game's buttons is made in menu/DialogText, where a test measures it.
+        def widget = ~/\bButton\s*\.\s*builder\s*\(\s*Component\b/
         def offenders = []
-        def lines = screen.exists() ? screen.readLines('UTF-8') : []
-        lines.eachWithIndex { line, i ->
-            if (line =~ pattern) {
-                offenders << "client/LinkPortScreen.java:${i + 1}: ${line.trim()}"
+        def checked = 0
+        if (screens.files.size() < 30 || !screens.files.any { it.name == 'MachineScreen.java' }) {
+            throw new GradleException("checkPadWindowTextIsFitted: ${screens.files.size()} files of client/ found; nothing was checked")
+        }
+        screens.files.sort { it.name }.each { screen ->
+            def lines = screen.exists() ? screen.readLines('UTF-8') : []
+            if (lines.isEmpty()) {
+                throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
+            }
+            checked += lines.size()
+            lines.eachWithIndex { line, i ->
+                if (line =~ pattern || line =~ widget) {
+                    offenders << "client/${screen.name}:${i + 1}: ${line.trim()}"
+                }
+            }
+            // The game writes a container window's name and "Inventory" itself, at an x no test
+            // measures, unless the window draws its labels as lines.
+            if (lines.any { it =~ /\bextends\s+AbstractContainerScreen\b/ } && !lines.any { it =~ /\bvoid\s+renderLabels\s*\(/ }) {
+                offenders << "client/${screen.name}: a container window with the game's own labels (no renderLabels of its own)"
             }
         }
-        if (lines.isEmpty()) {
-            throw new GradleException("checkPadWindowTextIsFitted: ${screen} is missing or empty; nothing was checked")
-        }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkPadWindowTextIsFitted: the pad window draws text past Chrome.drawLine, "
+            throw new GradleException("checkPadWindowTextIsFitted: a window draws text past Chrome.drawLine, "
                     + "where no test measures it:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkPadWindowTextIsFitted: ${lines.size()} lines of the pad window, every string through Chrome.drawLine")
+        logger.lifecycle("checkPadWindowTextIsFitted: ${checked} lines of ${screens.files.size()} files of client/, every string through Chrome's drawers")
     }
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
@@ -567,6 +836,175 @@ def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') 
 }
 tasks.named('check') { dependsOn checkTheGuideNamesEveryItem }
 
+// GuideME reads a page's tags only in a client, and a tag it cannot read is a red line in the
+// page: interactive="true" drew "interactive should be {true} or {false}" over eleven scenes
+// (Symo, 2026-12-15), and nothing here had read a tag. This reads every tag of every page the
+// way GuideME's compilers do. The tables are GuideME's own, read off the jar named below
+// (getTagNames of every TagCompiler, and the attribute names its MdxAttrs.getBoolean /
+// getFloat / getInt calls ask for): a boolean is {true} or {false} and nothing else, a
+// number parses. Raising guideme_version is red here until the tables are read again. What a
+// tag, a link or the front matter names must be there: an item or block of ours by the model
+// or block state runData wrote, a page by its file.
+def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
+    def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
+    def pages = fileTree("src/main/resources/${guide}") { include '*.md' }
+    def itemModels = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
+    def blockStates = fileTree('src/generated/resources/assets/actualgenerators/blockstates') { include '*.json' }
+    def builtOn = project.guideme_version
+    def tablesReadFrom = '21.1.17'
+    def tags = ['a', 'br', 'div', 'Column', 'Row', 'CategoryIndex', 'Color', 'CommandLink', 'FloatingImage',
+                'ItemGrid', 'ItemIcon', 'ItemLink', 'KeyBind', 'PlayerName', 'Recipe', 'RecipeFor', 'RecipesFor',
+                'SubPages', 'BlockImage', 'ItemImage', 'GameScene', 'BlockAnnotation', 'BlockAnnotationTemplate',
+                'BoxAnnotation', 'DiamondAnnotation', 'LineAnnotation', 'Entity', 'ImportStructure',
+                'IsometricCamera', 'Block', 'RemoveBlocks'] as Set
+    def booleans = ['fullWidth', 'interactive', 'close', 'alphabetical', 'icons', 'alwaysOnTop'] as Set
+    def floats = ['zoom', 'scale', 'thickness', 'pitch', 'roll', 'yaw', 'rotationX', 'rotationY'] as Set
+    def ints = ['gap', 'padding'] as Set
+    def namesABlock = ['BlockImage', 'Block'] as Set
+    def namesAnItem = ['RecipeFor', 'RecipesFor', 'ItemImage', 'ItemLink', 'ItemIcon'] as Set
+    inputs.files(pages, itemModels, blockStates)
+    inputs.property('guideme', builtOn)
+    doLast {
+        if (builtOn != tablesReadFrom) {
+            throw new GradleException("checkTheGuidePagesParse: the tag tables were read off GuideME ${tablesReadFrom} and the "
+                    + "build runs ${builtOn}: read the tag compilers of that jar again, then name it here")
+        }
+        def items = itemModels.files.collect { it.name - '.json' } as Set
+        def blocks = blockStates.files.collect { it.name - '.json' } as Set
+        def names = pages.files.collect { it.name } as Set
+        def wrong = []
+        def seen = 0
+        pages.each { page ->
+            def text = page.getText('UTF-8')
+            def parts = text.startsWith('---') ? text.split('---', 3) : ['', '', text]
+            def front = parts[1]
+            def body = parts[2]
+            def at = { int offset -> "${page.name}:${(parts[0] + '---' + front + '---' + body.substring(0, offset)).count('\n') + 1}" }
+            (front =~ /actualgenerators:([a-z0-9_]+)/).each {
+                if (!items.contains(it[1])) wrong << "${page.name}: the front matter names actualgenerators:${it[1]}, which is no item of ours"
+            }
+            (front =~ /parent:\s*(\S+)/).each {
+                if (!names.contains(it[1])) wrong << "${page.name}: its parent ${it[1]} is no page"
+            }
+            def links = body =~ /\]\(([^)#\s]+\.md)(#[^)]*)?\)/
+            while (links.find()) {
+                if (!names.contains(links.group(1))) wrong << "${at(links.start())}: a link to ${links.group(1)}, which is no page"
+            }
+            def open = []
+            def tag = body =~ /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][A-Za-z0-9:]*(?:=(?:"[^"]*"|\{[^}]*\}))?)*)\s*(\/?)>/
+            while (tag.find()) {
+                seen++
+                def where = at(tag.start())
+                def name = tag.group(2)
+                if (!tags.contains(name)) {
+                    wrong << "${where}: <${name}> is no tag GuideME ${tablesReadFrom} knows"
+                    continue
+                }
+                if (tag.group(1)) {
+                    if (open.isEmpty() || open.last() != name) wrong << "${where}: </${name}> closes nothing that is open"
+                    else open.removeLast()
+                    continue
+                }
+                if (!tag.group(4)) open << name
+                def attr = tag.group(3) =~ /([A-Za-z:][A-Za-z0-9:]*)(?:=(?:"([^"]*)"|\{([^}]*)\}))?/
+                while (attr.find()) {
+                    def key = attr.group(1)
+                    def string = attr.group(2)
+                    def expression = attr.group(3)
+                    def value = string != null ? string : expression
+                    if (booleans.contains(key) && !(expression in ['true', 'false'])) {
+                        wrong << "${where}: ${key} of <${name}> is ${string != null ? '"' + string + '"' : value}, and GuideME reads only {true} or {false}"
+                    }
+                    if (floats.contains(key) && !(value ==~ /-?\d+(\.\d+)?/)) {
+                        wrong << "${where}: ${key} of <${name}> is ${value}, which is no number"
+                    }
+                    if (ints.contains(key) && !(string ==~ /-?\d+/)) {
+                        wrong << "${where}: ${key} of <${name}> is ${value}, and GuideME reads a whole number in quotes"
+                    }
+                    if (key == 'id' && string != null && string.startsWith('actualgenerators:')) {
+                        def id = string - 'actualgenerators:'
+                        if (namesABlock.contains(name) && !blocks.contains(id)) wrong << "${where}: <${name}> names ${string}, which is no block of ours"
+                        if (namesAnItem.contains(name) && !items.contains(id)) wrong << "${where}: <${name}> names ${string}, which is no item of ours"
+                    }
+                }
+            }
+            open.each { wrong << "${page.name}: <${it}> is never closed" }
+            // A tag the pattern above could not read at all (a quote left open, a stray brace).
+            def loose = body =~ /<\/?[A-Z][A-Za-z0-9]*/
+            def starts = [] as Set
+            def again = body =~ /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][A-Za-z0-9:]*(?:=(?:"[^"]*"|\{[^}]*\}))?)*)\s*(\/?)>/
+            while (again.find()) starts << again.start()
+            while (loose.find()) {
+                if (!starts.contains(loose.start())) wrong << "${at(loose.start())}: ${loose.group()} starts a tag that does not end as one"
+            }
+        }
+        if (pages.isEmpty() || seen == 0 || items.isEmpty() || blocks.isEmpty()) {
+            throw new GradleException("checkTheGuidePagesParse: ${pages.files.size()} pages, ${seen} tags, ${items.size()} item models "
+                    + "and ${blocks.size()} block states found; nothing was checked")
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkTheGuidePagesParse: GuideME would draw an error in these pages:\n  " + wrong.join('\n  '))
+        }
+        logger.lifecycle("checkTheGuidePagesParse: ${seen} tags of ${pages.files.size()} pages read as GuideME ${tablesReadFrom} reads them")
+    }
+}
+tasks.named('check') { dependsOn checkTheGuidePagesParse }
+
+// What the window calls a thing is what the guide, the README, the changelog and every line of
+// the lang file call it (Symo, 2026-12-15: "you will have to check for the whole mod, that the
+// naming and references are consistent"). A read of 2026-12-17 called that done; on 2026-12-18
+// the guide still said "lot" for a batch in three places and for a send in five, and the README
+// "crouch-use" in three. A word that was retired is a line here with what took its place. A
+// fact gone stale under words still in use is not seen by this (the README's "on a labelled pad
+// it reaches every pad wearing the label", found the same day by reading).
+def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') {
+    def guide = fileTree('src/main/resources/assets/actualgenerators/guides') { include '**/*.md' }
+    def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
+    def docs = [file('README.md'), file('CHANGELOG.md')]
+    def root = projectDir.toPath()
+    inputs.files(guide, lang, docs)
+    doLast {
+        def retired = [
+                [~/(?i)(?<!\ba )\blots?\b(?! of\b)/, 'a machine works a batch, a pad sends an amount'],
+                [~/(?i)crouch-us/, '"crouch and use" or "crouched and used"'],
+                [~/(?i)logic ports?\b/, 'Logic Pad'],
+                [~/(?i)machine frame\b/, 'the Machine Frame is gone, the block is the Machine Casing'],
+                [~/(?i)molten slag/, 'Corium'],
+                [~/(?i)field projector/, 'the Field Projector was never built'],
+        ]
+        def read = []
+        read.addAll(guide.files)
+        read.addAll(docs)
+        read << lang
+        def missing = read.findAll { !it.isFile() }
+        if (guide.files.isEmpty() || !missing.isEmpty()) {
+            throw new GradleException("checkProseUsesNoRetiredWord: ${guide.files.size()} guide pages, and not found: "
+                    + "${missing.collect { root.relativize(it.toPath()) }}; nothing was checked")
+        }
+        def offenders = []
+        read.sort().each { file ->
+            file.getText('UTF-8').readLines().eachWithIndex { line, index ->
+                retired.each { word ->
+                    def matcher = line =~ word[0]
+                    while (matcher.find()) {
+                        def from = Math.max(0, matcher.start() - 30)
+                        def to = Math.min(line.length(), matcher.end() + 30)
+                        offenders << ("${root.relativize(file.toPath())}:${index + 1}: \"...${line.substring(from, to)}...\" "
+                                + "says \"${matcher.group()}\" (${word[1]})")
+                    }
+                }
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkProseUsesNoRetiredWord: ${offenders.size()} uses of a word the mod no longer "
+                    + "uses for the thing:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkProseUsesNoRetiredWord: ${read.size()} files (${guide.files.size()} guide pages, the lang "
+                + "file, the README, the CHANGELOG), ${retired.size()} retired words, none used")
+    }
+}
+tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
+
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
@@ -585,11 +1023,16 @@ dependencies {
     // never a dependency; the mod loads it only when AE2 is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
 
+    // GuideME's open-a-page call (compat/guideme): what the pad window's Guide tab presses,
+    // compiled against and never a dependency; a screen asks for it only when GuideME is there.
+    compileOnly "maven.modrinth:guideme:${guideme_version}"
+
     if (!bare) {
         localRuntime "mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}"
         localRuntime "maven.modrinth:jade:${jade_version}"
 
-        // GuideME: the in-game guide is data (markdown pages), so the mod never compiles against it.
+        // GuideME: the in-game guide is data (markdown pages); the one call into it is compiled
+        // against above.
         localRuntime "maven.modrinth:guideme:${guideme_version}"
 
         // spark: the dev client profiles every play session through it (client/SparkAutoProfiler) so

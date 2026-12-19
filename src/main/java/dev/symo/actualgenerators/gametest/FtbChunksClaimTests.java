@@ -4,6 +4,8 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -35,11 +37,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.NEAR_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.SOURCE_PORT;
-import static dev.symo.actualgenerators.gametest.LinkPortTests.items;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 
 /**
  * What a claim made with FTB Chunks, the claim mod of the FTB packs, does to everything of ours
@@ -68,11 +70,13 @@ public final class FtbChunksClaimTests {
     private static final String TEAMS = "dev.ftb.mods.ftbteams.data.TeamManagerImpl";
     private static final String TEAM = "dev.ftb.mods.ftbteams.api.Team";
     private static final String PRIVACY = "dev.ftb.mods.ftbteams.api.property.PrivacyMode";
+    private static final String PARTY = "dev.ftb.mods.ftbteams.data.PartyTeam";
 
     private static final String CARD = "ftbchunks_card";
     private static final String STRANGERS_PHOTOVORE = "ftbchunks_strangers_photovore";
     private static final String OWNERS_PHOTOVORE = "ftbchunks_owners_photovore";
     private static final String BUILD = "ftbchunks_build";
+    private static final String KICKED = "ftbchunks_kicked";
 
     private FtbChunksClaimTests() {
     }
@@ -88,32 +92,33 @@ public final class FtbChunksClaimTests {
     public static void aStrangersCardSetsUpNoPadInTheOwnersClaim(GameTestHelper helper) {
         ServerPlayer owner = player(helper, "ftb_owner");
         ServerPlayer stranger = player(helper, "ftb_stranger");
-        LinkPortTests.barrel(helper, SOURCE);
-        LinkPortTests.barrel(helper, NEAR);
+        LogicPadTests.barrel(helper, SOURCE);
+        LogicPadTests.barrel(helper, NEAR);
         claimTheTest(helper, owner);
         try {
-            items(helper, SOURCE_PORT).setRole(false, true);
-            items(helper, SOURCE_PORT).setKeep(5);
+            items(helper, SOURCE_PAD).setRole(false, true);
+            items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+            items(helper, SOURCE_PAD).setKeep(5);
             Vec3 beside = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
             owner.setPos(beside);
             ItemStack card = ModItems.CONFIG_CARD.toStack();
             owner.setItemInHand(InteractionHand.MAIN_HAND, card);
-            LinkPortTests.rightClick(helper, owner, SOURCE_PORT, true);
+            LogicPadTests.rightClick(helper, owner, SOURCE_PAD, true);
             helper.assertTrue(card.has(ModDataComponents.PAD_CONFIG.get()),
                     "the rig: the owner's card copied a pad in the owner's own claim");
-            items(helper, SOURCE_PORT).setKeep(0);
+            items(helper, SOURCE_PAD).setKeep(0);
 
             stranger.setPos(beside);
             stranger.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
-            ConfigCardItem.applyPad(stranger, helper.absolutePos(SOURCE_PORT), Direction.NORTH, true);
-            helper.assertValueEqual(items(helper, SOURCE_PORT).keepAmount(), 0,
+            ConfigCardItem.applyPad(stranger, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
+            helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 0,
                     "the stranger's card set nothing on the pad it named in the owner's claim");
-            helper.assertTrue(!items(helper, NEAR_PORT).extractEnabled() && items(helper, NEAR_PORT).keepAmount() == 0,
+            helper.assertTrue(!items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 0,
                     "nor on the pad its flood reached there");
 
-            ConfigCardItem.applyPad(owner, helper.absolutePos(SOURCE_PORT), Direction.NORTH, true);
-            helper.assertValueEqual(items(helper, SOURCE_PORT).keepAmount(), 5, "the owner's own card sets up the pad it names");
-            helper.assertTrue(items(helper, NEAR_PORT).extractEnabled() && items(helper, NEAR_PORT).keepAmount() == 5,
+            ConfigCardItem.applyPad(owner, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
+            helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the owner's own card sets up the pad it names");
+            helper.assertTrue(items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 5,
                     "and the one its flood reaches");
         } finally {
             unclaimEverything(helper.getLevel().getServer());
@@ -136,7 +141,7 @@ public final class FtbChunksClaimTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     stranger.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
-                    LinkPortTests.rightClick(helper, stranger, PhotovoreTests.PHOTOVORE, false);
+                    LogicPadTests.rightClick(helper, stranger, PhotovoreTests.PHOTOVORE, false);
                     helper.assertTrue(helper.getBlockState(placed).is(ModBlocks.PHOTOVORE.get()),
                             "the rig: the stranger placed a Photovore before the land was claimed");
                     claimTheTest(helper, owner);
@@ -169,7 +174,7 @@ public final class FtbChunksClaimTests {
                 .thenExecute(() -> {
                     claimTheTest(helper, owner);
                     owner.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
-                    LinkPortTests.rightClick(helper, owner, PhotovoreTests.PHOTOVORE, false);
+                    LogicPadTests.rightClick(helper, owner, PhotovoreTests.PHOTOVORE, false);
                     helper.assertTrue(helper.getBlockState(placed).is(ModBlocks.PHOTOVORE.get()),
                             "the rig: the owner placed a Photovore in the owner's claim");
                     helper.setBlock(light, Blocks.GLOWSTONE);
@@ -202,14 +207,14 @@ public final class FtbChunksClaimTests {
                     for (ServerPlayer player : List.of(owner, stranger)) {
                         player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
                         // Past the hotbar, so the hand that opens the window is empty.
-                        player.getInventory().setItem(9, new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                        player.getInventory().setItem(9, new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
                     }
                     pressBuild(helper, stranger, controller);
                 })
                 .thenExecuteAfter(20, () -> {
                     AnnihilationFurnaceBlockEntity furnace = AnnihilationFurnaceTests.furnace(helper, controller);
                     helper.assertValueEqual(casingInTheBox(helper), 0, "blocks the stranger's build laid in the owner's claim");
-                    helper.assertValueEqual(stranger.getInventory().countItem(ModItems.MACHINE_CASING.get()), 64,
+                    helper.assertValueEqual(stranger.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 64,
                             "casing left in the stranger's inventory");
                     helper.assertTrue(furnace.buildRefused() > 0, "the window says the stranger's build was refused");
                     helper.assertTrue(!furnace.isFormed(), "so nothing stands");
@@ -221,6 +226,69 @@ public final class FtbChunksClaimTests {
                     unclaimEverything(helper.getLevel().getServer());
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A member of the owner's party presses Build in the party's claim and is kicked out of the
+     * party while it lays (Symo, 2026-12-15: "or gets kicked from a team while building"): from
+     * the kick on nothing more is laid, what was laid stands, the rest of the casing is still the
+     * kicked player's, the window counts the refusals, and the owner's press finishes the box.
+     * The party is made, joined and left through FTB Teams' own calls, the ones its commands make.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = AnnihilationFurnaceTests.ARENA, batch = KICKED,
+            timeoutTicks = 300)
+    public static void aBuilderKickedFromTheTeamLaysNothingMoreAndTheOwnerFinishesIt(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "ftb_owner");
+        ServerPlayer member = player(helper, "ftb_member");
+        BlockPos controller = MultiblockRigs.controllerPos(AnnihilationFurnaceTests.CORNER, AnnihilationFurnaceTests.WIDTH);
+        int[] laid = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    AnnihilationFurnaceTests.clearBox(helper);
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                            .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    Object party = CompatTests.call(TEAMS, staticField(TEAMS, "INSTANCE"), "createParty", owner, "builders");
+                    CompatTests.call(PARTY, party, "invite", owner, List.of(member.getGameProfile()));
+                    CompatTests.call(PARTY, party, "join", member);
+                    helper.assertTrue(teamOf(member) == teamOf(owner), "the rig: the member is in the owner's party");
+                    claimTheTest(helper, owner);
+                    for (ServerPlayer player : List.of(owner, member)) {
+                        player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                        // Past the hotbar, so the hand that opens the window is empty.
+                        player.getInventory().setItem(9, new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                    }
+                    pressBuild(helper, member, controller);
+                })
+                .thenExecuteAfter(1, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = AnnihilationFurnaceTests.furnace(helper, controller);
+                    laid[0] = casingInTheBox(helper);
+                    helper.assertTrue(laid[0] > 0 && furnace.isBuilding(),
+                            "the rig: a member's build lays in the party's claim and is mid-way one tick in (" + laid[0] + " laid)");
+                    CompatTests.call(PARTY, teamOf(owner), "kick", owner.createCommandSourceStack(),
+                            List.of(member.getGameProfile()));
+                    helper.assertTrue(teamOf(member) != teamOf(owner), "the rig: the kick took the member out of the party");
+                })
+                .thenExecuteAfter(3, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = AnnihilationFurnaceTests.furnace(helper, controller);
+                    helper.assertValueEqual(casingInTheBox(helper), laid[0],
+                            "casings standing after the builder was kicked from the team (nothing more is laid)");
+                    helper.assertValueEqual(member.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()),
+                            64 - laid[0], "casing left with the kicked builder");
+                    helper.assertTrue(furnace.buildRefused() > 0, "the window says the rest of the build was refused");
+                    helper.assertTrue(!furnace.isBuilding(), "and the build is over");
+                    pressBuild(helper, owner, controller);
+                })
+                .thenExecuteAfter(20, () -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, controller).isFormed(),
+                            "the owner's press did not finish the box the kicked builder began");
+                    unclaimEverything(helper.getLevel().getServer());
+                })
+                .thenSucceed();
+    }
+
+    @AfterBatch(batch = KICKED)
+    public static void takeBackTheKickedBuildersClaims(ServerLevel level) {
+        takeBackEveryClaim(level, KICKED);
     }
 
     @AfterBatch(batch = CARD)
@@ -262,7 +330,7 @@ public final class FtbChunksClaimTests {
      */
     private static ServerPlayer player(GameTestHelper helper, String name) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = LinkPortTests.withAConnection(helper, new ServerPlayer(level.getServer(), level,
+        ServerPlayer player = LogicPadTests.withAConnection(helper, new ServerPlayer(level.getServer(), level,
                 new GameProfile(UUID.randomUUID(), name), ClientInformation.createDefault()));
         Object teams = staticField(TEAMS, "INSTANCE");
         CompatTests.call(TEAMS, teams, "playerLoggedIn", player, player.getUUID(), name);
@@ -327,7 +395,7 @@ public final class FtbChunksClaimTests {
     /** An empty-handed click on the controller opens its window, and Build is pressed in it. */
     private static void pressBuild(GameTestHelper helper, ServerPlayer player, BlockPos controller) {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        LinkPortTests.rightClick(helper, player, controller, false);
+        LogicPadTests.rightClick(helper, player, controller, false);
         if (!(player.containerMenu instanceof MultiblockControllerMenu<?> window)) {
             throw new GameTestAssertException("the rig: a click on the controller opened no window for "
                     + player.getGameProfile().getName() + ", but " + player.containerMenu.getClass().getSimpleName());
@@ -342,7 +410,7 @@ public final class FtbChunksClaimTests {
         for (int x = 0; x < AnnihilationFurnaceTests.WIDTH; x++) {
             for (int y = 0; y < AnnihilationFurnaceTests.HEIGHT; y++) {
                 for (int z = 0; z < AnnihilationFurnaceTests.DEPTH; z++) {
-                    if (helper.getBlockState(AnnihilationFurnaceTests.CORNER.offset(x, y, z)).is(ModBlocks.MACHINE_CASING.get())) {
+                    if (helper.getBlockState(AnnihilationFurnaceTests.CORNER.offset(x, y, z)).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get())) {
                         found++;
                     }
                 }

@@ -57,6 +57,11 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
         // with everything in it. Packs add their own.
         tag(ModTags.Blocks.ANNIHILATION_REFUSED).addTag(BlockTags.SHULKER_BOXES);
 
+        // What another mod stands where a block was while it moves it: a pad on one waits for
+        // what it turns into. Optional, so the tag loads without that mod. Packs add their own.
+        tag(ModTags.Blocks.PAD_HOST_STAND_INS).addOptional(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("buildinggadgets2", "render_block"));
+
         // Every block of ours needs a correct tool to drop, and a pickaxe is only correct for
         // blocks in this tag: without it nothing we add would ever drop in survival.
         for (var holder : ModBlocks.BLOCKS.getEntries()) {

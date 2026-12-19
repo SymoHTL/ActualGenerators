@@ -18,9 +18,9 @@ public class ModLanguageProvider extends LanguageProvider {
         super(output, ActualGenerators.MODID, "en_us");
     }
 
-    /** {@code INPUT} to {@code Input}. */
+    /** {@code INPUT} and {@code input} to {@code Input}. */
     private static String title(String word) {
-        return word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT);
+        return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1).toLowerCase(Locale.ROOT);
     }
 
     /** {@code thermal_brine} to {@code Thermal Brine}. */
@@ -53,9 +53,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.SURGE_BANK.get(), "Surge Bank");
         add(ModBlocks.CRYSTAL_CHARGER.get(), "Crystal Charger");
         add(ModBlocks.RESONANCE_CRUSHER.get(), "Resonance Crusher");
-        add(ModBlocks.LOGIC_PORT.get(), "Logic Port");
+        add(ModBlocks.LOGIC_PAD.get(), "Logic Pad");
         add(ModBlocks.MACHINE_CASING.get(), "Machine Casing");
         add(ModBlocks.GEOTHERMAL_CASING.get(), "Geothermal Casing");
+        add(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "Extreme Temperature Casing");
         add(ModBlocks.REDSTONE_HATCH.get(), "Redstone Hatch");
         for (var holder : ModBlocks.allHatches()) {
             HatchBlock hatch = holder.get();
@@ -105,7 +106,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.tier_upgrade.installed", "Now %s tier");
         add("item.actualgenerators.tier_upgrade.lower", "Already %s tier or better");
         add("item.actualgenerators.tier_upgrade.refused", "Nothing here takes a tier");
-        add(ModItems.MACHINE_FRAME.get(), "Machine Frame");
         add(ModItems.IRON_DUST.get(), "Iron Dust");
         add(ModItems.COAL_DUST.get(), "Coal Dust");
         add(ModItems.CALCITE_DUST.get(), "Calcite Dust");
@@ -141,18 +141,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
-        add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch-use: what it shows");
+        add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch and use: what it shows");
         add(ModItems.FILTER.get(), "Filter");
         add("item.actualgenerators.filter.blank", "Blank: anything passes");
         add("item.actualgenerators.filter.summary", "Receiving: %s \u00b7 Sending: %s");
-        add("item.actualgenerators.filter.hint", "Use to edit, crouch-use on a chest, tank or pad to list what it holds; craft to copy or clear");
+        add("item.actualgenerators.filter.hint", "Use to edit, crouch and use on a chest, tank or pad to list what it holds; craft to copy or blank");
         add("item.actualgenerators.filter.took", "Listed %s -- now %s / %s");
         add("item.actualgenerators.filter.took_nothing", "Nothing in it to list");
         add("item.actualgenerators.filter.pad_has_none", "This pad holds no set filter");
         add("item.actualgenerators.filter.full", "The filter is full: %s entries");
+        add("item.actualgenerators.filter.full.one", "The filter is full: %s entry");
         add("item.actualgenerators.filter.has_all", "Everything in it is on the list already");
         add(ModItems.CONFIG_CARD.get(), "Config Card");
-        add(ModItems.FLUX_CRYSTAL.get(), "Flux Crystal");
+        add(ModItems.LEAD_FLUX_CRYSTAL.get(), "Lead Flux Crystal");
+        add(ModItems.NICKEL_FLUX_CRYSTAL.get(), "Nickel Flux Crystal");
+        add(ModItems.LITHIUM_FLUX_CRYSTAL.get(), "Lithium Flux Crystal");
         add(ModItems.FLUX_COUPLER.get(), "Flux Coupler");
         add("item.actualgenerators.flux_coupler.on", "Coupler on");
         add("item.actualgenerators.flux_coupler.off", "Coupler off");
@@ -164,6 +167,31 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.rate.generating", "+%s FE/t");
         add("gui.actualgenerators.rate.consuming", "-%s FE/t");
         add("gui.actualgenerators.rate.idle", "Idle");
+        // machine/Halt: why a machine is not working, one line a reason, in the window and in Jade.
+        add("gui.actualgenerators.halt.redstone", "Held by redstone");
+        add("gui.actualgenerators.halt.not_formed", "Not formed");
+        add("gui.actualgenerators.halt.no_input", "Nothing to work on");
+        add("gui.actualgenerators.halt.no_recipe", "No recipe for this");
+        add("gui.actualgenerators.halt.too_little", "Needs more input");
+        add("gui.actualgenerators.halt.no_room", "Output is full");
+        add("gui.actualgenerators.halt.no_power", "Not enough energy");
+        add("gui.actualgenerators.halt.buffer_full", "Energy buffer full");
+        add("gui.actualgenerators.halt.no_fuel", "No fuel");
+        add("gui.actualgenerators.halt.no_item_input_hatch", "No Item Input Hatch");
+        add("gui.actualgenerators.halt.no_item_output_hatch", "No Item Output Hatch");
+        add("gui.actualgenerators.halt.no_fluid_input_hatch", "No Fluid Input Hatch");
+        add("gui.actualgenerators.halt.no_fluid_output_hatch", "No Fluid Output Hatch");
+        add("gui.actualgenerators.halt.no_energy_hatch", "No Energy Hatch");
+        add("gui.actualgenerators.halt.no_heat", "No heat");
+        add("gui.actualgenerators.halt.too_cold", "Coils too cold");
+        add("gui.actualgenerators.halt.no_spawner", "No spawner");
+        add("gui.actualgenerators.halt.no_light", "No light to eat");
+        add("gui.actualgenerators.halt.no_water", "No still water above");
+        add("gui.actualgenerators.halt.no_pocket", "No heat pocket here");
+        add("gui.actualgenerators.halt.pocket_spent", "Heat pocket spent");
+        add("gui.actualgenerators.halt.no_sky", "No coil sees the sky");
+        add("gui.actualgenerators.halt.no_impact", "Nothing has landed");
+        add("gui.actualgenerators.halt.no_crystal", "No crystal");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
         add("gui.actualgenerators.leaking", "Leaking %s FE/t");
@@ -206,9 +234,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.crusher.calibrating", "Calibrating");
         add("gui.actualgenerators.crusher.calibrating.hint", "First run on a material takes longer and pays no bonus");
         add("gui.actualgenerators.crusher.batch", "Crushing %s at a time");
-        add("gui.actualgenerators.multiblock.unformed", "Not formed");
         add("gui.actualgenerators.multiblock.size_hint", "%s");
-        add("gui.actualgenerators.multiblock.size_hint.one", "Size %s");
+        add("gui.actualgenerators.multiblock.size_hint.single", "Size %s");
         add("gui.actualgenerators.multiblock.shell_hint", "Press the eye");
         add("gui.actualgenerators.multiblock.build", "Build");
         add("gui.actualgenerators.multiblock.build.hint", "Lays it from your inventory");
@@ -219,8 +246,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.missing", "Out of %s");
         add("message.actualgenerators.build.nothing", "Nothing left to build");
         add("message.actualgenerators.build.started", "Building %s blocks");
+        add("message.actualgenerators.build.started.one", "Building %s block");
         add("message.actualgenerators.build.stopped", "Build stopped");
-        add("message.actualgenerators.build.inTheWay", "%s blocks in the way; dig it out first");
+        add("message.actualgenerators.build.tooFar", "Build stopped: you are too far away");
+        add("message.actualgenerators.build.inTheWay", "%s blocks in the way, marked red; dig them out first");
+        add("message.actualgenerators.build.inTheWay.one", "%s block in the way, marked red; dig it out first");
         add("message.actualgenerators.build.rebuild", "Rebuilding: %s down, %s up");
         add("message.actualgenerators.build.standing", "It stands; the Resize tab takes it to the new size");
         add("gui.actualgenerators.multiblock.resize", "Resize");
@@ -241,9 +271,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.refining", "Refining");
         add("jei.actualgenerators.reacting", "Reacting");
         add("jei.actualgenerators.chemical.needs", "%s FE/t \u00b7 %s s");
+        add("jei.actualgenerators.crushing.needs", "%s FE/t \u00b7 %s s");
         add("gui.actualgenerators.ebf.preview.label", "Stop %s \u00b7 %s \u00b7 %s inside");
-        add("gui.actualgenerators.blast.fire.out", "No fire");
         add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
+        add("gui.actualgenerators.blast.fuel.one", "Fuel for %s item");
         add("gui.actualgenerators.blast.draft", "Draft %s%%");
         add("gui.actualgenerators.blast.fuel.hint", "Any coal through an item hatch. Burns only while working; taller draws faster");
         add("jei.actualgenerators.blast_smelting", "Blast Smelting");
@@ -256,7 +287,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.depth", "Depth: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.stepper.hint", "Arrows step %s \u00b7 shift or right-click %s");
         add("gui.actualgenerators.furnace.heat", "Heat %s%%");
-        add("gui.actualgenerators.furnace.heat.none", "No heat");
         add("gui.actualgenerators.furnace.heat.hint", "Corium on the floor: full heat. Lava: poor. A bucket per floor block");
         add("gui.actualgenerators.furnace.load", "%s/%s");
         add("gui.actualgenerators.furnace.load.hint", "Items held over the batch. Past it, every item pays less");
@@ -300,8 +330,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tap.box", "%s \u00b7 %s%%");
         add("gui.actualgenerators.tap.preview.label", "%s \u00b7 %s plates");
         add("gui.actualgenerators.tesla.preview.label", "Size %s \u00b7 %s across \u00b7 %s high");
-        add("gui.actualgenerators.tesla.coils", "%s coil");
-        add("gui.actualgenerators.tesla.coils.roofed", "%s coil dark");
+        add("gui.actualgenerators.tesla.coils", "%s coils");
+        add("gui.actualgenerators.tesla.coils.one", "%s coil");
+        add("gui.actualgenerators.tesla.coils.roofed", "%s of %s coils dark");
+        add("gui.actualgenerators.tesla.coils.roofed.one", "%s of %s coil dark");
         add("gui.actualgenerators.tesla.field", "Field %s%%");
         add("gui.actualgenerators.tesla.field.hint", "Coil with sky, how high it stands, and the weather over it");
         add("gui.actualgenerators.tesla.weather", "Weather \u00d7%s");
@@ -317,7 +349,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.seed.mode.off", "by hand");
         add("gui.actualgenerators.tesla.seed.mode.when_ready", "whenever it can");
         add("gui.actualgenerators.tesla.seed.mode.with_signal", "on a redstone signal");
-        add("gui.actualgenerators.tesla.seed.mode.hint", "Left click steps, right goes back");
         add("jade.actualgenerators.efficiency", "Efficiency %s%% (heat %s%%)");
         add("jade.actualgenerators.coil_heat", "Heat %s");
         add("gui.actualgenerators.upgrade.installed", "Installed: %s / %s");
@@ -330,6 +361,23 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.upgrade.batch", "Batch: %s %s");
         add("gui.actualgenerators.upgrade.power", "Power: %sx %s");
         add("gui.actualgenerators.upgrade.yield", "Yield: %s%% %s");
+        add("gui.actualgenerators.upgrades.title", "Upgrades");
+        add("gui.actualgenerators.upgrades.hint", "Click to show or hide");
+        add("gui.actualgenerators.upgrades.row", "%s  %s / %s");
+        add("gui.actualgenerators.upgrades.type.energy", "Energy");
+        add("gui.actualgenerators.upgrades.type.speed", "Speed");
+        add("gui.actualgenerators.upgrades.type.overclock", "Overclock");
+        add("gui.actualgenerators.upgrades.type.stack", "Stack");
+        add("gui.actualgenerators.upgrades.tier", "Tier");
+        add("gui.actualgenerators.upgrades.none", "none fitted");
+        add("gui.actualgenerators.upgrades.buys.buffer", "%sx buffer");
+        add("gui.actualgenerators.upgrades.buys.transfer", "%sx transfer");
+        add("gui.actualgenerators.upgrades.buys.uncapped", "no transfer cap");
+        add("gui.actualgenerators.upgrades.buys.speed", "%sx speed");
+        add("gui.actualgenerators.upgrades.buys.peak", "%sx peak speed");
+        add("gui.actualgenerators.upgrades.buys.batch", "%sx batch");
+        add("gui.actualgenerators.upgrades.costs.power", "%sx power");
+        add("gui.actualgenerators.upgrades.costs.yield", "%s%% yield");
         add("gui.actualgenerators.tier.none", "No tier");
         add("gui.actualgenerators.tier.iron", "Iron");
         add("gui.actualgenerators.tier.gold", "Gold");
@@ -339,12 +387,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.slot", "Tier: %s");
         add("gui.actualgenerators.tier.speed", "Speed: x%s");
         add("gui.actualgenerators.tier.batch", "Batch: x%s");
-        add("gui.actualgenerators.tier.hint", "Drop a tier upgrade here, or crouch-use one on the block");
+        add("gui.actualgenerators.tier.hint", "Drop a tier upgrade here, or crouch and use one on the block");
+        add("gui.actualgenerators.cycle.hint", "Click: next \u00b7 Right click: previous");
         add("gui.actualgenerators.redstone", "Redstone: %s");
         add("gui.actualgenerators.redstone.always", "Ignored");
         add("gui.actualgenerators.redstone.with_signal", "Needs a signal");
         add("gui.actualgenerators.redstone.without_signal", "Needs no signal");
-        add("gui.actualgenerators.redstone.never", "Off");
         add("gui.actualgenerators.mode.disabled", "Disabled");
         add("gui.actualgenerators.mode.input", "Input");
         add("gui.actualgenerators.mode.output", "Output");
@@ -356,16 +404,18 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.side.top", "Top");
         add("gui.actualgenerators.side.bottom", "Bottom");
 
-        add("item.actualgenerators.config_card.copied", "Configuration copied");
-        add("item.actualgenerators.config_card.pasted", "Configuration applied");
+        add("item.actualgenerators.config_card.copied", "Setup copied");
+        add("item.actualgenerators.config_card.pasted", "Setup applied");
         add("item.actualgenerators.config_card.empty", "This card is blank -- crouch and use on a machine to copy its setup");
         add("item.actualgenerators.config_card.tooltip.empty", "Blank. Crouch and use on a machine to copy.");
-        add("item.actualgenerators.config_card.tooltip.stored", "Holds a machine configuration. Use on a machine to apply.");
+        add("item.actualgenerators.config_card.tooltip.stored", "Holds a machine setup. Use on a machine to apply.");
         add("item.actualgenerators.config_card.tooltip.pad", "Holds a pad setup, %s links. Use on a pad to apply.");
+        add("item.actualgenerators.config_card.tooltip.pad.one", "Holds a pad setup, %s link. Use on a pad to apply.");
         add("item.actualgenerators.config_card.tooltip.pad.label", "Holds pad setup \"%s\". Use on a pad to apply.");
         add("item.actualgenerators.config_card.tooltip.clear", "Use at nothing to blank the card");
         add("item.actualgenerators.config_card.pad.copied", "Pad setup copied");
         add("item.actualgenerators.config_card.pad.pasted", "Applied to %s pads");
+        add("item.actualgenerators.config_card.pad.pasted.one", "Applied to %s pad");
         add("item.actualgenerators.config_card.pad.missing", "%s got no filter or upgrade: none in your inventory");
         add("item.actualgenerators.config_card.pad.refused", "%s on networks that are not yours");
         add("item.actualgenerators.config_card.pad.machine", "This card holds a machine setup, not a pad's");
@@ -389,6 +439,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.network.hint", "Left: pick a network \u00b7 Right: leave it");
         add("gui.actualgenerators.link.range", "Reach: %s");
         add("gui.actualgenerators.link.reach.blocks", "%s blocks");
+        add("gui.actualgenerators.link.reach.blocks.one", "%s block");
         add("gui.actualgenerators.link.reach.dimension", "the whole dimension");
         add("gui.actualgenerators.link.reach.every", "every dimension");
         add("gui.actualgenerators.link.channel.hint", "Click: show this channel");
@@ -403,7 +454,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.value.hint", "Click: type it \u00b7 400k, 1.5M, 2G, 64*3");
         add("gui.actualgenerators.link.kind.local", "This pad only, until it joins a network");
         add("gui.actualgenerators.link.no_access", "Not yours: the owner has not invited you");
-        add("gui.actualgenerators.link.spread.unlinked", "Spread is the network's: join one first");
+        add("gui.actualgenerators.link.spread", "Spread: %s");
+        add("gui.actualgenerators.link.redstone.in", "Redstone for In: %s");
+        add("gui.actualgenerators.link.redstone.out", "Redstone for Out: %s");
+        add("gui.actualgenerators.link.redstone.push", "Redstone for Push: %s");
         add("gui.actualgenerators.link.unlinked.hint", "Set it up now, join later \u00b7 Left: pick a network");
         add("gui.actualgenerators.link.role.sends", "Sends");
         add("gui.actualgenerators.link.role.receives", "Receives");
@@ -422,11 +476,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.distribution.even_split", "Even split");
         add("gui.actualgenerators.link.priority", "Priority %s: higher goes first");
         add("gui.actualgenerators.link.keep.off", "Keep: off");
-        add("gui.actualgenerators.link.keep.energy", "Energy has no count");
         add("gui.actualgenerators.link.amount", "Amount: %s a send");
         add("gui.actualgenerators.link.amount.auto", "Amount: %s a send, the tier's limit");
         add("gui.actualgenerators.link.delay", "Delay: %s ticks (%ss)");
-        add("gui.actualgenerators.link.delay.auto", "Delay: %s ticks (%ss), the tier's floor");
+        add("gui.actualgenerators.link.delay.one", "Delay: %s tick (%ss)");
+        add("gui.actualgenerators.link.delay.auto", "Delay: %s ticks (%ss), the tier's own");
+        add("gui.actualgenerators.link.delay.auto.one", "Delay: %s tick (%ss), the tier's own");
         add("gui.actualgenerators.link.stepper.hint", "Left: 1 \u00b7 Shift or right: 8 \u00b7 Ctrl: 64");
         add("gui.actualgenerators.link.filter.slot", "Filter for this kind on this channel");
         add("gui.actualgenerators.link.filter.slot.hint", "Drop a Filter item here");
@@ -435,9 +490,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.caption.full", "Full");
         add("gui.actualgenerators.link.full", "Full at %s: 15 there, 1 at the first");
         add("gui.actualgenerators.link.full.off", "Full at: any stock at all");
-        add("gui.actualgenerators.link.field.redstone", "A level has no such number");
         add("gui.actualgenerators.link.source", "Reads: %s");
-        add("gui.actualgenerators.link.source.signal", "the signal the block gives off");
+        add("gui.actualgenerators.link.source.signal", "the signal into the pad or its block");
         add("gui.actualgenerators.link.source.comparator", "the block's comparator reading");
         add("gui.actualgenerators.link.source.stock", "the block's stock, against Full");
         add("gui.actualgenerators.link.overlay.reach", "%s \u00b7 reach %s");
@@ -447,7 +501,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.overlay.lines", "Centres and lines");
         add("gui.actualgenerators.link.overlay.sphere", "Reach spheres");
         add("gui.actualgenerators.link.overlay.through_walls", "Through walls");
-        // The pad window (client/LinkPortScreen, menu/PadWindowText).
+        // The pad window (client/LogicPadScreen, menu/PadWindowText).
         add("gui.actualgenerators.link.colour.white", "White");
         add("gui.actualgenerators.link.colour.orange", "Orange");
         add("gui.actualgenerators.link.colour.magenta", "Magenta");
@@ -481,12 +535,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.rate.fluid", "%s mB/t (%s/%st)");
         add("gui.actualgenerators.link.rate.energy", "%s FE/t (%s/%st)");
         add("gui.actualgenerators.link.pads", "%s pads");
-        add("gui.actualgenerators.link.pads.one", "1 pad");
+        add("gui.actualgenerators.link.pads.one", "%s pad");
         add("gui.actualgenerators.link.injectors", "%s injectors");
-        add("gui.actualgenerators.link.injectors.one", "1 injector");
+        add("gui.actualgenerators.link.injectors.one", "%s injector");
         add("gui.actualgenerators.link.out_of_reach.tip", "This pad is out of the network's reach");
         add("gui.actualgenerators.link.label.banner.filters.short", "%s: no filter");
-        add("gui.actualgenerators.link.label.banner.upgrades.short", "%s: no upgrade");
         add("gui.actualgenerators.link.label.exists.short", "\"%s\" exists:");
         add("gui.actualgenerators.link.label.none.short", "No labels yet");
         add("gui.actualgenerators.link.label.nomatch.short", "No label like that");
@@ -507,8 +560,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.role.also_carries", "Click: on, and carry %s on this channel");
         add("gui.actualgenerators.link.segment.in_use", "In use");
         add("gui.actualgenerators.link.segment.use", "Click: use this");
-        add("gui.actualgenerators.link.spread.unlinked.hint", "Left on the network line: pick one");
-        add("gui.actualgenerators.link.distribution.network", "Spread: %s, whole network");
         add("gui.actualgenerators.link.keep.leaves", "Keep %s: sends only what is above it");
         add("gui.actualgenerators.link.keep.stops", "Keep %s: fills only up to it");
         add("gui.actualgenerators.link.value.hint.delay", "Click: type it \u00b7 40, 2s, 10*4");
@@ -522,11 +573,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.reset.armed.hint", "Click again: blank this pad, filters and upgrades to you");
         add("gui.actualgenerators.filter.receive", "Receiving");
         add("gui.actualgenerators.filter.send", "Sending");
-        add("gui.actualgenerators.filter.whitelist", "Whitelist");
-        add("gui.actualgenerators.filter.blacklist", "Blacklist");
+        add("gui.actualgenerators.filter.whitelist", "Allow");
+        add("gui.actualgenerators.filter.blacklist", "Block");
         add("gui.actualgenerators.filter.mode.allow", "Allow");
         add("gui.actualgenerators.filter.mode.block", "Block");
-        add("gui.actualgenerators.filter.mode.allow.short", "W");
+        add("gui.actualgenerators.filter.mode.allow.short", "A");
         add("gui.actualgenerators.filter.mode.block.short", "B");
         add("gui.actualgenerators.filter.mode.allow.tip", "Allow: only what the allowed entries match passes (none: anything)");
         add("gui.actualgenerators.filter.mode.block.tip", "Block: what this matches never passes");
@@ -542,7 +593,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.slot", "Picture");
         add("gui.actualgenerators.filter.entry.slot.empty", "Click here with an item");
         add("gui.actualgenerators.filter.entry.tags.none", "This item has no tags");
-        add("gui.actualgenerators.filter.entry.tags.none.empty", "Type a tag above, or click the slot with an item to see its tags");
+        add("gui.actualgenerators.filter.entry.tags.none.empty", "Type a tag above, or click the");
+        add("gui.actualgenerators.filter.entry.tags.none.empty.more", "slot with an item to see its tags");
         add("gui.actualgenerators.filter.entry.tag.box", "Type a tag, Enter sets it");
         add("gui.actualgenerators.filter.entry.tag.box.tip", "c:ingots or #minecraft:logs \u00b7 Enter sets it \u00b7 The rows under are the picture's tags");
         add("gui.actualgenerators.filter.entry.data", "Data");
@@ -558,7 +610,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.remove.short", "Remove");
         add("gui.actualgenerators.filter.empty", "No entries: anything passes");
         add("gui.actualgenerators.filter.receive.short", "IN");
-        add("gui.actualgenerators.filter.send.short", "EX");
+        add("gui.actualgenerators.filter.send.short", "OUT");
         add("gui.actualgenerators.filter.receive.on", "Counts for what the pad receives");
         add("gui.actualgenerators.filter.receive.off", "Not counted for receiving");
         add("gui.actualgenerators.filter.send.on", "Counts for what the pad sends");
@@ -578,7 +630,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.hint", "Match: must carry this data, may carry more");
         add("gui.actualgenerators.filter.entry.back", "Back");
         add("gui.actualgenerators.filter.entry.row.hint", "Click: stand for this tag");
-        add("gui.actualgenerators.filter.entry.group", "A tag, mod, damaged or enchanted entry reads no NBT");
         add("gui.actualgenerators.filter.tag", "Any %s");
         add("gui.actualgenerators.filter.mod", "Any from %s");
         add("gui.actualgenerators.picker.title.pad", "%s pad: pick a network");
@@ -587,20 +638,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.create", "Create");
         add("gui.actualgenerators.picker.leave", "Leave");
         add("gui.actualgenerators.picker.row", "%s pads \u00b7 %s inj");
-        add("gui.actualgenerators.picker.empty", "No networks yet. Name one and create it.");
+        add("gui.actualgenerators.picker.row.one", "%s pad \u00b7 %s inj");
+        add("gui.actualgenerators.picker.empty", "No networks yet");
+        add("gui.actualgenerators.picker.empty.hint", "Name one and create it");
         add("gui.actualgenerators.picker.colour", "Colour: %s");
         add("gui.actualgenerators.picker.colour.hint", "Paints the network this block is on");
-        add("gui.actualgenerators.picker.row.hint", "Click: put this block on it");
+        add("gui.actualgenerators.picker.row.hint", "Click: join this network");
         add("gui.actualgenerators.picker.remembered", "This tool's last network");
-        add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: put this block on it");
+        add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: join this network");
         add("gui.actualgenerators.picker.view", "Overview");
         add("gui.actualgenerators.picker.view.hint", "Click: every pad, injector and channel \u00b7 Joins nothing");
         add("gui.actualgenerators.picker.delete", "Delete this network");
         add("gui.actualgenerators.picker.delete.hint", "Click: forget it, with its channels, colour and labels");
-        add("gui.actualgenerators.picker.delete.owner", "The owner's to delete");
-        add("gui.actualgenerators.picker.delete.full", "Still has %s pads \u00b7 %s inj: empty it first");
         add("gui.actualgenerators.overview.channels", "Channels");
         add("gui.actualgenerators.overview.channels.none", "No channel carries anything yet");
+        add("gui.actualgenerators.overview.channels.none.short", "No channel carries anything");
         add("gui.actualgenerators.overview.channel.counts", "%s\u25b2 %s\u25bc");
         add("gui.actualgenerators.overview.channel.counts.tip", "%s sending, %s receiving, of the loaded pads");
         add("gui.actualgenerators.overview.pads", "Pads (%s)");
@@ -617,7 +669,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Centre %s %s %s");
         add("gui.actualgenerators.overview.back", "Back");
-        add("gui.actualgenerators.overview.row.hint", "Click: flash it in the world for 7 s");
+        add("gui.actualgenerators.overview.row.hint", "Click: flash it in the world for 7.5 s");
         add("gui.actualgenerators.overview.row.flashing", "Flashing in the world now");
         add("gui.actualgenerators.link.label", "Label");
         add("gui.actualgenerators.link.label.empty", "Label\u2026");
@@ -628,8 +680,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.none", "No labels on this network yet");
         add("gui.actualgenerators.link.label.nomatch", "No label starts like that");
         add("gui.actualgenerators.link.label.banner.filters", "%s pads: no filter");
-        add("gui.actualgenerators.link.label.banner.upgrades", "%s pads: no upgrade");
+        add("gui.actualgenerators.link.label.banner.filters.one", "%s pad: no filter");
         add("gui.actualgenerators.link.label.banner.hint", "None in your inventory to give them \u00b7 Click: dismiss");
+        add("gui.actualgenerators.link.guide", "Guide: Logic Pads");
+        add("gui.actualgenerators.link.guide.hint", "Click: open its page");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
         add("gui.actualgenerators.link.import", "Import");
@@ -649,7 +703,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.claim", "Claim");
         add("gui.actualgenerators.picker.claim.tip", "Nobody's yet: anyone may run it");
         add("gui.actualgenerators.picker.claim.hint", "Click: make it yours, and private");
-        add("gui.actualgenerators.picker.owner.only", "The owner's to change");
         add("gui.actualgenerators.picker.shared.public", "Public");
         add("gui.actualgenerators.picker.shared.private", "Private");
         add("gui.actualgenerators.picker.shared.public.tip", "Public: anyone may put a block on it");
@@ -670,7 +723,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.link.signal", "  Redstone out: %s");
         add("jade.actualgenerators.link.paused", "  Paused: moves nothing");
 
-        add("block.actualgenerators.logic_port.face", "%s pad");
+        add("block.actualgenerators.logic_pad.face", "%s pad");
         add("gui.actualgenerators.facing.north", "North");
         add("gui.actualgenerators.facing.south", "South");
         add("gui.actualgenerators.facing.east", "East");
@@ -679,18 +732,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.facing.down", "Down");
 
         add("block.actualgenerators.energy_injector", "Energy Injector");
+        add("gui.actualgenerators.injector.usage", "Usage: %s FE/t");
         add("gui.actualgenerators.injector.serving", "Paying for %s pads");
+        add("gui.actualgenerators.injector.serving.one", "Paying for %s pad");
 
         // Jade, when it is installed. The category name is what its own settings screen shows.
         add("config.jade.plugin_actualgenerators.machine", "Machine status");
-        add("config.jade.plugin_actualgenerators.logic_port", "Logic Port status");
+        add("config.jade.plugin_actualgenerators.logic_pad", "Logic Pad status");
         add("config.jade.plugin_actualgenerators.hatch", "Hatch status");
         add("jade.actualgenerators.progress", "Progress: %s%%");
         add("jade.actualgenerators.overclock", "Overclock: %s%% (%sx)");
         add("jade.actualgenerators.warmup", "Warm-up: %s%% (%s%% of rating)");
         add("jade.actualgenerators.tuned", "Tuned to %s Hz");
         add("jade.actualgenerators.calibrating", "Calibrating %s Hz");
-        add("jade.actualgenerators.structure", "%s box, %s per operation");
+        add("jade.actualgenerators.structure", "%s box, %s items at a time");
+        add("jade.actualgenerators.structure.one", "%s box, %s item at a time");
         add("jade.actualgenerators.structure.plain", "%s built");
         add("jade.actualgenerators.unformed", "Not formed");
 
@@ -699,10 +755,10 @@ public class ModLanguageProvider extends LanguageProvider {
                 "A battery in item form. Any machine or charger that takes a battery takes one of these, "
                         + "so energy can be crafted, stored on a shelf, or piped around as an item.");
         add("jei.actualgenerators.linking_tool",
-                "Use on a Logic Port pad or an Energy Injector to put it on a network: name a new one or pick "
+                "Use on a Logic Pad or an Energy Injector to put it on a network: name a new one or pick "
                         + "one from the list. Held, it shows every pad in view, its network, and the network's centre.");
         add("jei.actualgenerators.filter",
                 "Two lists: what passes, and what never does. Set it up by using it, then drop it into a "
-                        + "pad's filter slot. Craft it with a blank Filter to copy it, alone to clear it.");
+                        + "pad's filter slot. Craft it with a blank Filter to copy it, alone to blank it.");
     }
 }

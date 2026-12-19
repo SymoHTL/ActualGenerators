@@ -103,6 +103,25 @@ public abstract class MachineBlockEntity extends BlockEntity {
      */
     @NotSaved("read from the world again on the first tick after a load")
     private boolean powered;
+    /**
+     * Why the machine is not working, said by the tick that did no work ({@link #stop}) and kept
+     * through the back-off after it; {@link Halt#NONE} while it works. The window, Jade and the
+     * tests read it, so "nothing happens" always comes with what it waits for (Symo, 2026-12-15:
+     * "we need clear errors saying why nothing is happening").
+     */
+    @NotSaved("said again by the first tick after a load that does no work")
+    private Halt halt = Halt.NONE;
+    /**
+     * The reason of the last stop that cut WORK short, and the game time it stays said until
+     * ({@link #halt()}): written on the tick a working machine stops, compared by whoever looks,
+     * never counted down. A machine that works one tick and is starved the next would otherwise
+     * say its reason and nothing by turns, ten times a second (Symo's pick, 2026-12-18: "(a) Hold
+     * one second").
+     */
+    @NotSaved("a second of what the status line says: the next stop that cuts work short sets it again")
+    private Halt cutShort = Halt.NONE;
+    @NotSaved("the game time cutShort is said until: a second of what the status line says")
+    private long saidUntil;
     @NotSaved("true on every load, so the first tick reads the redstone again")
     private boolean powerUnread = true;
     private boolean working;
@@ -115,6 +134,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private final PerTickDoors perTick = new PerTickDoors();
     @NotSaved("the idle back-off: a load starts awake and looks for work at once")
     private int workCooldown;
+    /** What the machine's own work put into its buffer and took out of it, the last second of it. */
+    @NotSaved("a reading of the last second: counted again from the first tick of work after a load")
+    private final EnergyMeter worked = new EnergyMeter();
 
     protected MachineBlockEntity(BlockEntityType<?> type,
                                  BlockPos pos,
@@ -243,14 +265,45 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /**
-     * FE/t this machine is moving on its own account right now: positive when it is generating,
-     * negative when it is spending, zero when idle.
+     * FE/t this machine moved on its own account: what its work put into its buffer less what
+     * it took out, over the last twenty ticks, a tick. Above nought it is making, below it is
+     * spending, and it is nought a second after the last FE of work, whatever stopped it.
      *
-     * <p>Purely a readout. Machines paid in lumps — a meal, an impact — report zero here and show
-     * what they earned some other way, because a per-tick figure would be a lie.
+     * <p>MEASURED, never worked out: every FE of work goes through {@link #make},
+     * {@link #spend} or {@link #pay}, which count it. Until 2026-12-19 each machine said what
+     * it WOULD move: a generator on a full buffer showed its whole rating, a plant without
+     * power its whole price, and a fitted Crystal Charger the charge its crystal still lacked
+     * (Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium crystal?"; "it
+     * isnt instantly 0 when the buffer is full and it moves/uses/generated nothing"). What
+     * passes through a face is no work and is not counted. Gate: the shown figure of every
+     * row of {@code EnergyBalanceTests}, working and standing still.
      */
     public int displayedEnergyRate() {
-        return 0;
+        if (level == null) {
+            return 0;
+        }
+        long perTick = worked.perTick(level.getGameTime());
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, perTick));
+    }
+
+    /** FE the machine made by its own work: into the buffer and into the figure its window shows. Returns what fit. */
+    protected final long make(long fe) {
+        long made = energy.generate(fe);
+        count(made);
+        return made;
+    }
+
+    /** FE the machine's own work took, where {@link #pay} does not fit: out of the buffer and into the figure. Returns what was spent. */
+    protected final long spend(long fe) {
+        long spent = energy.consume(fe);
+        count(-spent);
+        return spent;
+    }
+
+    private void count(long fe) {
+        if (level != null) {
+            worked.add(level.getGameTime(), fe);
+        }
     }
 
     /** Buffer size before energy upgrades, so a screen can show what one more would add. */
@@ -375,6 +428,12 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * 2026-12-12).
      */
     public static final int WHOLE_OPERATION = 100_000_000;
+    /**
+     * Ticks a reason that cut work short stays said after the machine works again ({@link #halt}):
+     * a second, so the status line of a machine that works one tick and is starved the next
+     * stands still. Not a balance number and not in the config: it is how long a line stays up.
+     */
+    public static final int HALT_HOLD_TICKS = 20;
 
     /**
      * The share of {@link #WHOLE_OPERATION} one tick does of an operation {@code baseTicks} long
@@ -433,14 +492,23 @@ public abstract class MachineBlockEntity extends BlockEntity {
         boolean allowed = redstoneMode.canRun(powered);
         boolean didWork = false;
         long workedEnergy = 0;
+        if (!allowed) {
+            halt = Halt.REDSTONE;
+        } else if (halt == Halt.REDSTONE) {
+            // Let go: it looks now, not after a back-off it started before the signal held it.
+            halt = Halt.NONE;
+            workCooldown = 0;
+        }
 
         if (allowed) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
                 long before = energy.stored();
+                halt = Halt.NONE;
                 didWork = tickWork(level, pos, state);
                 if (didWork) {
+                    halt = Halt.NONE;
                     workedEnergy = energy.stored() - before;
                 } else {
                     // Nothing to do: back off instead of retrying every tick.
@@ -473,14 +541,44 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
 
         if (didWork != working) {
+            // Saved, and a comparator on a controller reads it. No client is told: nothing a client
+            // draws follows from it, and a machine short of power or on a full buffer starts and
+            // stops every other tick. Until 2026-12-17 each of those sent the block and its whole
+            // save to every client near it (EnergyBalanceTests, the fifth reading of every row).
+            if (!didWork && halt != Halt.NONE) {
+                // The stop that cut work short, and only that one: a machine that stands still is
+                // not written down again at every look for work, so what a player puts right after
+                // more than a second shows the moment the machine works.
+                cutShort = halt;
+                saidUntil = level.getGameTime() + HALT_HOLD_TICKS;
+            }
             working = didWork;
-            onWorkingChanged(level, pos, state, didWork);
+            setChanged();
         }
     }
 
-    /** Called when the machine starts or stops working; syncs so renderers can react. */
-    protected void onWorkingChanged(ServerLevel level, BlockPos pos, BlockState state, boolean nowWorking) {
-        syncToClients();
+    /**
+     * What this machine SAYS about not working: why it stands still, or, while it works, the
+     * reason that last cut its work short if that was under {@link #HALT_HOLD_TICKS} ago, or
+     * {@link Halt#NONE}. The one reading of the reason there is: the window ({@code
+     * MachineMenu.DATA_HALT}) and Jade both ask here, so both hold alike. A comparison on a read,
+     * nothing a tick.
+     */
+    public Halt halt() {
+        if (halt != Halt.NONE || cutShort == Halt.NONE) {
+            return halt;
+        }
+        return level != null && level.getGameTime() < saidUntil ? cutShort : Halt.NONE;
+    }
+
+    /**
+     * Says why this tick does no work, and is {@code false}: a tick that gives up ends in
+     * {@code return stop(why)}. The last one said in a tick stands; a tick that works after all
+     * clears it.
+     */
+    protected final boolean stop(Halt why) {
+        halt = why;
+        return false;
     }
 
     /** Clears the idle back-off. Anything that could give the machine work calls this. */
@@ -501,9 +599,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected final boolean pay(long cost) {
         if (!energy.hasEnergy(cost)) {
             energy.wakeOnceItHolds(cost);
-            return false;
+            return stop(Halt.NO_POWER);
         }
-        energy.consume(cost);
+        spend(cost);
         return true;
     }
 

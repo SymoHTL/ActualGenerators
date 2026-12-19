@@ -20,10 +20,11 @@ item_ids:
 No coal generator and no solar panel. Every generator here is paid by something the world does,
 and each one tells you what it refuses.
 
-Passive generators, the ones paid by depth, weather, light or water, **warm up** instead of
+The generators with no fuel to trade away (the Hydrostatic Generator, the Impact Dynamo, the
+Spawner Siphon, the Geothermal Fissure Tap and the Tesla Array) **warm up** instead of
 overclocking. Output starts at a fraction of the rating and climbs to exactly the rating while the
-generator keeps running, never past it. The ramp bar shows the warm-up. They take energy upgrades
-only.
+generator keeps running, never past it. The ramp bar shows the warm-up. The three single blocks
+take energy upgrades only, the two structures none.
 
 ## Corrosion Cell
 
@@ -50,12 +51,12 @@ whenever a neighbour changes, never every tick. Energy upgrades only.
 <BlockImage id="actualgenerators:photovore" scale="4" />
 
 Grazes on light-source blocks in its radius: it eats a torch, a glowstone block, a lantern, and
-banks FE for what the block was worth. What it may eat is the block tag
-`actualgenerators:photovore_food`, which a datapack can edit. It never eats beacons, portals, lava
+banks FE for what the block was worth. What it may eat is a list a pack
+can change ([For pack makers](pack-makers.md)). It never eats beacons, portals, lava
 or fire, and it never touches the light engine.
 
 A block is worth its light level times what the pack says the block is worth, because light level
-alone would put a torch and a block of glowstone within a hair of each other. Two more tags set
+alone would put a torch and a block of glowstone within a hair of each other. Two tags set
 that: `photovore_food/rich` is the light you farm — glowstone, sea lanterns, shroomlight, end rods
 — and pays four times over, and `photovore_food/precious` is the light you hunt — the three
 froglights — and pays twelve. At the defaults a torch is 8,400 FE, a glowstone block 36,000 and a
@@ -119,18 +120,19 @@ It is a flat [multiblock](multiblocks.md): a square plate of **Geothermal Casing
 ground, five to fifteen blocks on a side and always odd, a 3×3 cap of Machine Casing centred on
 top of it, and the tap in the middle of one of the cap's sides, facing out.
 
-<GameScene zoom="4" interactive="true">
+<GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/geothermal_tap.snbt" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-The plate is the bore. Every plate block is one more share of the rating, 300 FE/t each by
-default, so the smallest tap, 5×5, makes 7,500 FE/t at full depth and a 15×15 makes 67,500; the
-buffer and the hatch rate grow with it, and so does the draw on the pocket.
+The plate is the bore, and the rating grows with the square of it: a 15×15 makes 67,500 FE/t at
+full depth, a 9×9 8,748 and the smallest, 5×5, 833. A plate three times as wide makes eighty-one
+times the power, so the tap is worth building big; the buffer and the hatch rate grow with the
+plate, and so does the draw on the pocket.
 Depth is measured at the plate, so dig: a plate laid on bedrock earns the whole rating. Nothing
 is made before the plate and the cap stand. No upgrades and no tier; a warm-up ramp, like every
-generator paid by the world. Energy leaves through **Energy Hatches** and brine through
-**Fluid Hatches**, set anywhere in the cap.
+generator paid by the world. Energy leaves through **Energy Output Hatches** and brine through
+**Fluid Output Hatches**, set anywhere in the cap.
 
 The window's eye and steppers preview the plate before the first casing; once it stands, the
 gauge shows the pocket, the lines the pocket, the plate with its depth, and the output.
@@ -162,9 +164,9 @@ and the height the box's floor has to be at or below for the full rating. Walk, 
 <BlockImage id="actualgenerators:annihilation_furnace" scale="4" />
 
 Mass into energy: feed it blocks and it pays by their hardness, at an efficiency set by the
-heat on its floor and how its slots are managed. It is a multiblock, a tall box of Machine
-Casing whose size is its grade, fed and drained through hatches, heated by Corium. See
-[Multiblocks](multiblocks.md) for the box, the heat, the hatches and the numbers.
+heat on its floor and how its slots are managed. It is a multiblock, a tall box of Extreme
+Temperature Casing whose size is its grade, fed and drained through hatches, heated by Corium.
+See [Multiblocks](multiblocks.md) for the box, the heat, the hatches and the numbers.
 
 ## Tesla Array
 
@@ -175,7 +177,7 @@ not — and a tall enough conductor with an open sky over it can drink from it. 
 Wardenclyffe, and it is the endgame generator: one enormous coil on a deck of Polymer Decking,
 with six more round it once it is worth ringing. See [Multiblocks](multiblocks.md) for the shape.
 
-Three things set the rating, and all three are things you built or chose:
+Two things set the rating, and both are things you built or chose:
 
 - **Coil.** Every Tesla Coil block in a rod under an open sky is worth 1,000 FE/t.
   Only the winding is paid for, not the copper core, so a wider rod earns its circumference
@@ -196,18 +198,18 @@ The array can make its own weather. Set **Fluid Input Hatches** into its deck an
 with water — a bucket on the hatch, a container on the tank in its window, or a pad or a pipe
 on its face; a plain hatch holds eight buckets, so a seeding wants a graded one or several —
 and press the bolt in the controller's window: 64 buckets and ten million FE out of the buffer
-put a storm over the array for twenty minutes. It is held off for forty afterwards, so a seeded
+put a storm over the array for twenty minutes. It can be seeded again forty minutes after the press, so a seeded
 array runs at twenty times its rating half the time — which is the whole reason to fill the
-hatches. Seeding needs a size 2 array or bigger:
-anything smaller cannot hold the FE one costs.
+hatches. Seeding needs a size 2 array or bigger
+(`stormSeedSize` in the server config).
 
 **The storm is local.** It stands over the field and two chunks past its edge, and the world's
 weather is never touched: your farm keeps its sun, nobody else's base is rained on, and a server
 full of arrays is not a server full of thunder. Inside the cell there is cloud, rain and lightning
 onto the cages; a step outside it and there is nothing. All three can be switched off in the
 client config if you would rather not look at them.
-It needs nine towers before it will do it at all, and afterwards the array is spent for forty
-minutes, which is the point: the weather is everybody's. The button beside the bolt says
-whether it also fires by itself whenever it can, or on a redstone signal, or never.
+The button beside the bolt says
+whether it also fires by itself whenever it can, or on a redstone signal, or only by hand. A left
+click steps on, a right click back.
 
 <RecipeFor id="actualgenerators:tesla_array" />

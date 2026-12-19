@@ -13,9 +13,4 @@ public class EnchantmentCombustorScreen extends MachineScreen<EnchantmentCombust
     public EnchantmentCombustorScreen(EnchantmentCombustorMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
-
-    @Override
-    protected boolean isGenerator() {
-        return true;
-    }
 }

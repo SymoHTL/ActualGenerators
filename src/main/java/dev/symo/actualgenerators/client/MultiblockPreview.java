@@ -41,6 +41,13 @@ public final class MultiblockPreview {
     }
 
     private static final Map<BlockPos, Size> SHOWN = new HashMap<>();
+    /**
+     * The controllers whose resize popover is up. Kept here, beside the hologram it switches
+     * on and for as long: a window closed with the popover up left the hologram standing and
+     * came back without the popover, so the outline went only after Resize and then Cancel
+     * (Symo, 2026-12-18: "the resize menu should remember that it was open").
+     */
+    private static final java.util.Set<BlockPos> RESIZING = new java.util.HashSet<>();
 
     private MultiblockPreview() {
     }
@@ -63,5 +70,17 @@ public final class MultiblockPreview {
 
     static Map<BlockPos, Size> all() {
         return SHOWN;
+    }
+
+    static boolean isResizing(BlockPos controller) {
+        return RESIZING.contains(controller);
+    }
+
+    static void setResizing(BlockPos controller, boolean resizing) {
+        if (resizing) {
+            RESIZING.add(controller.immutable());
+        } else {
+            RESIZING.remove(controller);
+        }
     }
 }

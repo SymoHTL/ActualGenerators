@@ -49,6 +49,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.TESLA_COIL.get());
                         output.accept(ModItems.CAPACITANCE_CAGE.get());
                         output.accept(ModItems.GEOTHERMAL_CASING.get());
+                        output.accept(ModItems.EXTREME_TEMPERATURE_CASING.get());
                         output.accept(ModItems.REDSTONE_HATCH.get());
                         for (var hatch : ModItems.allHatchItems()) {
                             output.accept(hatch.get());
@@ -57,9 +58,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ENERGY_INJECTOR.get());
                         output.accept(ModItems.SURGE_BANK.get());
                         output.accept(ModItems.CRYSTAL_CHARGER.get());
-                        output.accept(ModItems.FLUX_CRYSTAL.get());
+                        for (var crystal : ModItems.fluxCrystals()) {
+                            output.accept(crystal.get());
+                        }
                         output.accept(ModItems.FLUX_COUPLER.get());
-                        output.accept(ModItems.MACHINE_FRAME.get());
                         output.accept(ModItems.IRON_DUST.get());
                         output.accept(ModItems.COAL_DUST.get());
                         output.accept(ModItems.CALCITE_DUST.get());
@@ -78,7 +80,7 @@ public final class ModCreativeTabs {
                         for (var ore : ModOres.everything()) {
                             output.accept(ore);
                         }
-                        output.accept(ModItems.LOGIC_PORT.get());
+                        output.accept(ModItems.LOGIC_PAD.get());
                         output.accept(ModItems.LINK_RANGE_UPGRADE.get());
                         output.accept(ModItems.UNBOUND_LINK_CARD.get());
                         output.accept(ModItems.FILTER.get());

@@ -1,10 +1,11 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkPortBlockEntity;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -49,7 +50,7 @@ import java.util.Set;
  * pick 6), filters and upgrades out of the inventory as with every apply.
  */
 public class ConfigCardItem extends Item {
-    /** How many port blocks one paste may walk out to: a wall of pads, not a whole base. */
+    /** How many pad blocks one paste may walk out to: a wall of pads, not a whole base. */
     private static final int FLOOD_LIMIT = 256;
 
     public ConfigCardItem(Properties properties) {
@@ -65,8 +66,8 @@ public class ConfigCardItem extends Item {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
-        if (level.getBlockEntity(pos) instanceof LinkPortBlockEntity port) {
-            PortFace face = port.faceFor(context.getClickedFace());
+        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+            PadFace face = padBlock.faceFor(context.getClickedFace());
             return face == null ? InteractionResult.PASS : usePad(stack, level, pos, face, player);
         }
         if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
@@ -96,7 +97,7 @@ public class ConfigCardItem extends Item {
     }
 
     /** Crouch copies the pad; a plain use with a pad on the card asks the question, and the answer comes back as a payload. */
-    private InteractionResult usePad(ItemStack card, Level level, BlockPos pos, PortFace face, @Nullable Player player) {
+    private InteractionResult usePad(ItemStack card, Level level, BlockPos pos, PadFace face, @Nullable Player player) {
         boolean copying = player != null && player.isSecondaryUseActive();
         if (level.isClientSide) {
             if (!copying && card.has(ModDataComponents.PAD_CONFIG.get())) {
@@ -141,7 +142,7 @@ public class ConfigCardItem extends Item {
 
     /**
      * The card's question answered, on the server: the pad on {@code face} of the block at
-     * {@code pos}, and with {@code flood} every port block reachable from it face to face that has
+     * {@code pos}, and with {@code flood} every pad block reachable from it face to face that has
      * a pad on the same side. A block with no pad on that side ends the walk there, a pad on a
      * network the player may not use or where the player may not right-click is skipped and
      * counted, and the card has to be in a hand.
@@ -167,10 +168,10 @@ public class ConfigCardItem extends Item {
         int walked = 0;
         while (!queue.isEmpty() && walked++ < FLOOD_LIMIT) {
             BlockPos at = queue.poll();
-            if (!(level.getBlockEntity(at) instanceof LinkPortBlockEntity port)) {
+            if (!(level.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock)) {
                 continue;
             }
-            PortFace pad = port.face(face);
+            PadFace pad = padBlock.face(face);
             if (pad == null) {
                 continue;
             }
@@ -216,7 +217,7 @@ public class ConfigCardItem extends Item {
      * it, network included, and the action bar says so as a paste does. A card off a network
      * they may not use puts nothing on it ({@link PadSnapshot#mayBeUsedBy}).
      */
-    public static void applyOnPlacing(ServerPlayer player, PortFace face) {
+    public static void applyOnPlacing(ServerPlayer player, PadFace face) {
         ItemStack card = player.getOffhandItem();
         PadSnapshot snapshot = card.getItem() instanceof ConfigCardItem ? card.get(ModDataComponents.PAD_CONFIG.get()) : null;
         if (snapshot == null) {
@@ -229,7 +230,8 @@ public class ConfigCardItem extends Item {
         if (applied.locked()) {
             return Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED);
         }
-        MutableComponent message = Component.translatable("item.actualgenerators.config_card.pad.pasted", applied.pads());
+        MutableComponent message = Component.translatable(Counted.key("item.actualgenerators.config_card.pad.pasted", applied.pads()),
+                applied.pads());
         if (applied.lacksAnything()) {
             message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.missing",
                     Math.max(applied.missingFilters(), applied.missingUpgrades())));
@@ -246,7 +248,8 @@ public class ConfigCardItem extends Item {
         boolean machine = stack.has(ModDataComponents.MACHINE_CONFIG.get());
         if (pad != null) {
             tooltip.add((pad.label().isEmpty()
-                    ? Component.translatable("item.actualgenerators.config_card.tooltip.pad", pad.linkCount())
+                    ? Component.translatable(Counted.key("item.actualgenerators.config_card.tooltip.pad", pad.linkCount()),
+                            pad.linkCount())
                     : Component.translatable("item.actualgenerators.config_card.tooltip.pad.label", pad.label()))
                     .withStyle(ChatFormatting.GRAY));
         } else {

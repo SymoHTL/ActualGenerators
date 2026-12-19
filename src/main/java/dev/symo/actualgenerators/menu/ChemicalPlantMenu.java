@@ -164,9 +164,4 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         return lines;
     }
 
-    /** Standing, the bottom row is the upgrades' and the ramp's; the Resize tab stays. */
-    @Override
-    public List<MachineLayout.Box> extraChrome() {
-        return formed() ? List.of(MachineLayout.BUILD_TAB) : super.extraChrome();
-    }
 }

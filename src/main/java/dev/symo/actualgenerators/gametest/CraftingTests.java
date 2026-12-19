@@ -4,6 +4,10 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
+import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.registry.ModFluids;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.material.Fluid;
@@ -323,6 +327,24 @@ public final class CraftingTests {
         return result.isEmpty() ? List.of() : List.of(result);
     }
 
+    /** What a block drops to a netherite pickaxe, and to one with silk touch. */
+    static List<ItemStack> drops(ServerLevel level, Block block) {
+        ItemStack silk = new ItemStack(Items.NETHERITE_PICKAXE);
+        silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH), 1);
+        return drops(level, List.of(new ItemStack(Items.NETHERITE_PICKAXE), silk), block);
+    }
+
+    private static List<ItemStack> drops(ServerLevel level, List<ItemStack> pickaxes, Block block) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack pickaxe : pickaxes) {
+            out.addAll(block.defaultBlockState().getDrops(new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                    .withParameter(LootContextParams.TOOL, pickaxe)));
+        }
+        return out;
+    }
+
     /** Everything a survival player can come to hold, and for what he cannot, why not. */
     private static final class Reach {
         private final ServerLevel level;
@@ -572,17 +594,78 @@ public final class CraftingTests {
         }
 
         private List<ItemStack> drops(Block block) {
-            List<ItemStack> out = new ArrayList<>();
-            for (ItemStack pickaxe : pickaxes) {
-                out.addAll(block.defaultBlockState().getDrops(new LootParams.Builder(level)
-                        .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
-                        .withParameter(LootContextParams.TOOL, pickaxe)));
-            }
-            return out;
+            return CraftingTests.drops(level, pickaxes, block);
         }
 
         private static boolean ours(ResourceLocation id) {
             return id.getNamespace().equals(ActualGenerators.MODID);
         }
+    }
+
+    /**
+     * Every page of ours in the recipe viewer, laid out for every recipe a world has (ours and a
+     * pack's): each ingredient and result says its amount beside it, in a box the amount fits,
+     * nothing stands in anything else, nothing leaves the page, and the page is the size the
+     * viewer is told. The pages draw from {@link RecipePage} alone, which names no class of the
+     * viewer, so this runs on a server without it (Symo, 2026-12-15: "the output slot thingies
+     * are cooked for multiple outputs ... also it doesnt say how much input and output is needed
+     * for a recepie").
+     *
+     * <p>Seen red on 2026-12-16 with the pages laid as they were: "142 wrong on 41 recipe pages".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int pages = 0;
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            RecipePage page;
+            int rows;
+            if (holder.value() instanceof ChemicalRecipe chemical) {
+                page = RecipePage.of(chemical);
+                rows = RecipePage.CHEMICAL_ROWS;
+            } else if (holder.value() instanceof BlastSmeltingRecipe blast) {
+                page = RecipePage.of(blast);
+                rows = RecipePage.BLAST_ROWS;
+            } else if (holder.value() instanceof CrushingRecipe crushing) {
+                page = RecipePage.of(crushing);
+                rows = RecipePage.CRUSHING_ROWS;
+            } else {
+                continue;
+            }
+            pages++;
+            String what = holder.id().toString();
+            RecipePage told = RecipePage.empty(rows);
+            if (page.width() != told.width() || page.height() != told.height()) {
+                wrong.add(what + ": the page is " + page.width() + "x" + page.height() + " and the viewer is told "
+                        + told.width() + "x" + told.height());
+            }
+            List<MachineLayout.Box> boxes = page.boxes();
+            for (int first = 0; first < boxes.size(); first++) {
+                MachineLayout.Box box = boxes.get(first);
+                if (!box.fitsInWindow(page.width(), page.height())) {
+                    wrong.add(what + ": " + box.name() + " leaves the page");
+                }
+                for (int second = first + 1; second < boxes.size(); second++) {
+                    if (box.overlaps(boxes.get(second))) {
+                        wrong.add(what + ": " + box.name() + " stands in " + boxes.get(second).name());
+                    }
+                }
+            }
+            for (RecipePage.Cell cell : page.cells()) {
+                String which = (cell.fluid() ? "a fluid" : "an item") + (cell.output() ? " it gives" : " it takes");
+                if (cell.amount().isEmpty()) {
+                    wrong.add(what + ": " + which + " says no amount");
+                } else if (TextWidth.width(cell.amount()) > cell.label().width()) {
+                    wrong.add(what + ": \"" + cell.amount() + "\" is " + TextWidth.width(cell.amount())
+                            + " pixels wide and its box is " + cell.label().width());
+                }
+            }
+        }
+        helper.assertTrue(pages > 0, "no recipe of ours to lay a page out for");
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong on " + pages + " recipe pages: "
+                    + String.join("; ", wrong.subList(0, Math.min(12, wrong.size()))));
+        }
+        helper.succeed();
     }
 }

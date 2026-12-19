@@ -198,7 +198,7 @@ public class ModGuideStructureProvider implements DataProvider {
             for (int y = 0; y < 7; y++) {
                 for (int z = 0; z < 3; z++) {
                     if (x == 0 || y == 0 || z == 0 || x == 2 || y == 6 || z == 2) {
-                        box.put(x, y, z, formed(ModBlocks.MACHINE_CASING.get()));
+                        box.put(x, y, z, formed(ModBlocks.EXTREME_TEMPERATURE_CASING.get()));
                     }
                 }
             }

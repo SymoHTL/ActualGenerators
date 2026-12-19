@@ -14,6 +14,7 @@ import java.util.EnumMap;
 import java.util.ArrayList;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.GeothermalCasingBlock;
+import dev.symo.actualgenerators.generator.CoriumBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlock;
 import dev.symo.actualgenerators.generator.TeslaArrayBlock;
@@ -25,7 +26,7 @@ import dev.symo.actualgenerators.generator.ImpactDynamoBlock;
 import dev.symo.actualgenerators.generator.PhotovoreBlock;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlock;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlock;
-import dev.symo.actualgenerators.logistics.LinkPortBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlock;
 import dev.symo.actualgenerators.storage.CrystalChargerBlock;
 import dev.symo.actualgenerators.storage.SurgeBankBlock;
@@ -94,10 +95,13 @@ public final class ModBlocks {
                         .sound(SoundType.EMPTY));
     }
 
-    /** Corium in the world: lava that never spreads its source, with the furnace as its only use. */
+    /**
+     * Corium in the world: lava that never spreads its source, with the furnace as its only use,
+     * and ten times lava's burn for what stands in it ({@link CoriumBlock}).
+     */
     public static final DeferredBlock<LiquidBlock> CORIUM = BLOCKS.registerBlock(
             "corium",
-            properties -> new LiquidBlock(ModFluids.CORIUM.get(), properties),
+            properties -> new CoriumBlock(ModFluids.CORIUM.get(), properties),
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_ORANGE)
                     .replaceable()
@@ -181,9 +185,9 @@ public final class ModBlocks {
                     .sound(SoundType.METAL));
 
     /** One end of a wireless network, stuck flat to the face of whatever it moves things for. */
-    public static final DeferredBlock<LinkPortBlock> LOGIC_PORT = BLOCKS.registerBlock(
-            "logic_port",
-            LinkPortBlock::new,
+    public static final DeferredBlock<LogicPadBlock> LOGIC_PAD = BLOCKS.registerBlock(
+            "logic_pad",
+            LogicPadBlock::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_LIGHT_BLUE)
                     .strength(1.5F)
@@ -213,6 +217,16 @@ public final class ModBlocks {
     public static final DeferredBlock<GeothermalCasingBlock> GEOTHERMAL_CASING = BLOCKS.registerBlock(
             "geothermal_casing",
             GeothermalCasingBlock::new,
+            shell());
+
+    /**
+     * The Annihilation Furnace's wall: the fourth tier of the cost ladder, made out of Geothermal
+     * Casing (Symo, 2026-12-15: "Extreme Temperatur Casing smth like that", design/cost-ladder.md).
+     * Its own surface, so a hatch let into it is rimmed with its plate.
+     */
+    public static final DeferredBlock<MultiblockCasingBlock> EXTREME_TEMPERATURE_CASING = BLOCKS.registerBlock(
+            "extreme_temperature_casing",
+            properties -> new MultiblockCasingBlock(properties, "extreme_temperature_casing"),
             shell());
 
     /** A redstone signal for the controller, read where the hatch is. */

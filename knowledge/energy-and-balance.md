@@ -1,6 +1,6 @@
 ---
 name: energy-and-balance
-description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer, a draw from a full one and a fill of an empty one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer and when power reaches a consumer that stopped for it, and Symo's ladder of where a new machine lands before it is built"
+description: "FE in longs and ints, the FE-capability fraction past two billion, the balance-row meter of EnergyBalanceTests (held buffer, the clip check, the third reading of what arrives by the machine's own push or pull, the edge readings: a tight buffer, a draw from a full one and a fill of an empty one), the transfer pass that comes forward when the buffer is tight, the wake when room is made in a full buffer and when power reaches a consumer that stopped for it, and Symo's ladder of where a new machine lands before it is built, and the bill (BillTests): every machine at its largest and fitted down to what the ground gives"
 metadata:
   type: project
 ---
@@ -21,7 +21,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   and negative is spent), top the inputs up and empty the outputs every tick, and hold the ramp at
   the top so a generator reads at its rating. It lands within a tick of the real figure (a 5k FE/t
   charger reads 4,875 over 40 ticks). A new machine adds its own row; one paid in lumps -- the
-  dynamo's landings, the injector's per-item toll, a block that only holds power -- logs what it is
+  dynamo's landings, the injector's per-item toll (energy moves free since 2026-12-15), a block that only holds power -- logs what it is
   worth per lump instead of a per-tick lie. The Tesla Array has two rows, a size 2 under a clear
   sky and the same array under its own seeded storm (`teslaArrayStormRate`). The assertions are
   "still makes" or "still spends", never the numbers: asserting on the numbers would break the
@@ -122,15 +122,68 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   pulls for itself wakes it at once).
   **The ladder (Symo's, 2026-09-07/08) is where a new machine lands BEFORE it is built**, stated
   bare and fitted in its design note: early generators tens to hundreds FE/t bare (hydrostatic
-  32, corrosion cell 33, photovore 180, a vanilla spawner 400); mid a few thousand fitted
-  (combustor 3,750, photovore 4,120, tap 7,500 at 5x5); late tens of thousands to a few hundred
-  thousand (tap 67k at 15x15, a maxed Apotheosis spawner 80k, the furnace 250k on obsidian at
+  32, corrosion cell 33, photovore 180, a vanilla spawner 400, tap 833 at 5x5); mid a few
+  thousand fitted (combustor 3,750, photovore 4,120, tap 8,748 at 9x9); late tens of thousands
+  to a few hundred thousand (tap 67.5k at 15x15, a maxed Apotheosis spawner 80k, the furnace 250k on obsidian at
   3x7x3); endgame millions (the array 56k to 3.4M, x20 in a storm, measured at size 2 as 512k
   and 10.24M, and at size 5 by the bench world's station as 3.4M and 68M; the furnace 16M at
-  7x15x7 on obsidian). Consumers: the crusher fully fitted about 1M FE/t at 27 items a tick, the charger
-  5M; Mekanism ultimate's ~43k FE an item is the reference for a processing machine. Buffers
-  hold seconds of the work; hatches and a full energy slot are uncapped. The first table
+  7x15x7 on obsidian). Consumers: the charger 50M fitted (ten crystals a tick, 2026-12-15; 5M
+  before). Buffers hold seconds of the work; hatches and a full energy slot are uncapped.
+  **The machines that MAKE things draw on five energy tiers** (Symo, 2026-12-15, "like
+  mekanism does it", `design/energy-tiers.md`): `energy_tiers.energyPerTick` 20 / 100 / 500 /
+  5,000 / 50,000 FE a tick of one operation, bare (his "Smaller ladder" the same day, from
+  20 / 200 / 2k / 20k / 200k, `design/cost-ladder.md`); a multiblock pays it for every item of its
+  lot (the EBF on copper coils, times heat over copper's on hotter ones); upgrades and tiers
+  scale on top as before. Each machine names its tier in its own `energyTier` key (crusher 1;
+  EBF, Refinery, Reactor 3), read through `machine/EnergyTier`; the old per-machine FE keys stay
+  defined and unread. The buffers follow it so each keeps its seconds of work (EBF 100k an
+  interior block, Refinery 400k, Reactor 200k); the smallest bare EBF draws 1,500 FE/t, the
+  Refinery 2,500, the Reactor 500, and the largest fitted EBF on constantan 95.7M.
+  **That a machine pays its tier is read, not trusted** (2026-12-18; a HAZARD for three days,
+  and the row the acceptance judge failed): every row of `EnergyBalanceTests` read with
+  `Expect.SPENDS` asks `tier(name, meter, machine)` in its bare reading: FE that left the
+  buffer a tick the machine worked, over `maxBatch()`, against `EnergyTier.perTick` of the key
+  its block's line in `ENERGY_TIER` names, within one per cent (the EBF's line multiplies by
+  `heat()` over copper's; the Crystal Charger's says why it has none: what it draws is the
+  charge it puts into the crystals). Each row logs a `[balance] <name> tier` line. Seen red
+  two ways in one run, each with its own message and no other failure: the crusher's
+  `baseEnergyPerTick` returning 25 ("resonance_crusher: bare it pays 25.0 FE a tick for one
+  item (25.0 for its lot of 1), and its energy tier 1 says 20.0 (20 FE a tick)"), and the
+  refinery's line taken out of the table ("refinery spends FE to work and has no line in
+  EnergyBalanceTests.ENERGY_TIER", on both refinery rows). Not seen by it: a machine whose
+  row is a `note()` by hand and never goes through `measure`. The tap's rating grows with the SQUARE
+  of its plate (`energyPerTickAt15x15` 67,500 times (plates / 225) squared: 833 at 5x5, 3,201
+  at 7x7, 8,748 at 9x9), so it is no longer a 7,500 FE/t generator on the first day; brine is
+  still a millibucket per `energyPerBrineMillibucket` FE, so one Lithium Carbonate takes about
+  5 minutes on a 15x15 and 6.7 hours on a 5x5. The first table
   (corrosion cell 97 fitted, array 0) cost four messages of corrections.
+- **The bill is the second table** (`gametest/BillTests`, Symo's call 6 of
+  `design/energy-tiers.md`): what every machine costs at its largest and fully fitted, down to
+  what the ground gives, and the machine time to make it on the smallest bare machines and on
+  maxed ones; `grep -o "\[bill\].*" gametest.log`. It reads the same figures the machines
+  run on (`MultiblockControllerBlockEntity.previewBounds` and `wantedAt`, the furnaces'
+  `batchFor`, `ticksAtHeat`, `ticksAtHeight`, the plants' `lotTicksFor`, the crusher's
+  `knownTicks`), so a config or recipe change moves the bill with it. Its assertion is the
+  walk's: a thing of ours left as "gathered" that the overworld does not lay (a recipe gone, a
+  recipe type the walk no longer reads) is red, naming the machine and the part; seen red with
+  the Chemical Reactor's recipes dropped from the walk ("needs actualgenerators:polymer, which
+  nothing makes out of what the ground gives", and corium and the Circuit Board). Two traps of
+  its first run: water comes out of the Refinery's ethylene recipe, so water, ethanol and every polymer thing
+  sat in one circle and were all taken as gathered (water and lava are gathered now, and a
+  circle of vanilla things is let go before one of ours); and a raw iron block undone into nine
+  was cheaper than nine raw iron (a block undone into its nine is never a route).
+- **The cost ladder** (`BillTests.everyCostTierCostsSeveralTimesTheOneBelow`, Symo 2026-12-15,
+  `design/cost-ladder.md`): every machine has a cost tier in `BillTests.COST_TIER`, and each
+  tier costs about five times the one below, in raw items with fluids left out. A multiblock is
+  priced at its largest and fitted, a one-block machine and the Flux Coupler alone. There are
+  two ladders (multiblocks, single blocks), and each compares a tier against the nearest lower
+  tier present: at least 2.5 times its dearest, the dearest at most 10 times. The figures on
+  2026-12-15: crude 228, plants 1,039 to 1,556, tap 6,497, Annihilation 26,047, Tesla 140,239.
+  `[ladder]` rows carry them, `[bill-unit]` rows what one of each item of ours costs. The price
+  climbs by the chain: a tier's wall block is crafted out of the tier below's and the tier's
+  product, so a recipe change at the bottom moves every tier above it. Seen red with the EBF
+  moved to tier 1, the array to tier 4, the charger's entry removed, a name that is nothing of
+  ours, and the Flux Coupler at 61 items before its recipe was raised.
 - **The FE capability reads the FRACTION past two billion** (`MachineEnergyStorage.
   getEnergyStored` scales what is held by `Integer.MAX_VALUE / capacity` once the capacity is
   bigger than an int): a plain clamp read "full" from two billion up whatever the buffer held,
@@ -139,3 +192,33 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   0, before Jade's own at 9999, for `MachineBlockEntity` and energy hatches through their
   controller), so its bar shows the real figures; other mods reading the capability see the
   right fraction of an int.
+
+## The FE/t a window shows is measured (2026-12-19)
+
+Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium crystal? smth in that
+calculation doessnt make sense", and "i generally think the input/putput FE/T number is like
+wrong becausse it isnt instantly 0 when the buffer is full and it moves/uses/generated nothing".
+
+Until then `displayedEnergyRate()` was each machine's own guess at what it WOULD do: a
+generator on a full buffer showed its rating, a consumer on an empty one its price, and the
+Crystal Charger showed `min(ratePerTick, needed - moved)`, which with a full slot of energy
+upgrades (no rate cap) is the charge the crystal still lacks. Eleven overrides, each a
+different guess.
+
+Now every FE a machine makes or spends for its work goes through `MachineBlockEntity.make` /
+`spend` (`pay` spends) and is counted in a `machine/EnergyMeter`: twenty slots, one a tick,
+found by the game time, never saved, no ticker. `displayedEnergyRate()` is the meter's mean a
+tick. Only the Surge Bank and the hatches keep their own (they show what passes). Not counted:
+the Tesla Array's seeding, face transfers, what a network takes out of an injector (the
+injector has its own meter for that, `paidOverTheLastSecond`).
+
+What follows from a mean over a second, the agent's call and his to change: the figure
+reaches nought within a second of a stop, not on the tick; for the first second after a start
+it shows a share of the rate; the Photovore and the Impact Dynamo, which are paid in lumps,
+show what their last second brought.
+
+Gate: the `shown` reading of every `EnergyBalanceTests` row (working, within a tenth of what
+the buffer saw over the last twenty ticks; standing still for 26 ticks on a full or an empty
+buffer, nought). Seen red on every row before the fix, e.g. "crystal_charger fitted: ... it
+shows 0 FE/t and its buffer saw -50,000,000 FE/t", "tesla_array_storm fitted: ... standing
+still for 26 ticks on a full buffer, it shows 9,702,400 FE/t".

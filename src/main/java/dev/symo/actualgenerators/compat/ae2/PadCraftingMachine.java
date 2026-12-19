@@ -11,7 +11,7 @@ import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.helpers.patternprovider.PatternProviderLogic;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
-import dev.symo.actualgenerators.logistics.PortFace;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -34,7 +34,7 @@ import java.util.Set;
 
 /**
  * A pad on an AE2 pattern provider, as AE2 sees it: a crafting machine that takes a pattern
- * whole or not at all ({@link PortFace#pushWhole}, {@code design/pads-and-ae2-patterns.md}).
+ * whole or not at all ({@link PadFace#pushWhole}, {@code design/pads-and-ae2-patterns.md}).
  * Without it AE2 hands the pad what the pad's receivers can place and keeps the rest to send
  * later, so the parts of one pattern went to whichever machines took them, and a pattern whose
  * parts leave through two pads never went at all.
@@ -46,7 +46,7 @@ import java.util.Set;
  * the inventory it was before.
  */
 final class PadCraftingMachine implements ICraftingMachine {
-    private final PortFace pad;
+    private final PadFace pad;
 
     /**
      * The last refusal: AE2 asks every pad on a provider in turn for the same pattern, and the
@@ -58,7 +58,7 @@ final class PadCraftingMachine implements ICraftingMachine {
     private static long refusedTick = Long.MIN_VALUE;
     private static @Nullable IPatternDetails refusedPattern;
 
-    PadCraftingMachine(PortFace pad) {
+    PadCraftingMachine(PadFace pad) {
         this.pad = pad;
     }
 
@@ -70,8 +70,8 @@ final class PadCraftingMachine implements ICraftingMachine {
     @Override
     public PatternContainerGroup getCraftingMachineInfo() {
         String network = pad.networkName();
-        Component name = network.isEmpty() ? ModItems.LOGIC_PORT.get().getDescription() : Component.literal(network);
-        return new PatternContainerGroup(AEItemKey.of(ModItems.LOGIC_PORT.get()), name, List.of());
+        Component name = network.isEmpty() ? ModItems.LOGIC_PAD.get().getDescription() : Component.literal(network);
+        return new PatternContainerGroup(AEItemKey.of(ModItems.LOGIC_PAD.get()), name, List.of());
     }
 
     @Override

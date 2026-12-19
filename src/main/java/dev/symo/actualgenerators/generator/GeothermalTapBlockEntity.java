@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -250,16 +251,28 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     }
 
     /**
-     * FE/t the tap is worth at full warmth: the configured rate per plate block, scaled by how
+     * FE/t the tap is worth at full warmth: {@link #ratingAtFullDepth} of its plate, scaled by how
      * deep the plate lies; nothing without a plate or a pocket.
      */
     public int ratedEnergyPerTick() {
         if (!isFormed() || pocketRemaining <= 0) {
             return 0;
         }
-        int base = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_TICK, 20);
-        return (int) Math.min(Integer.MAX_VALUE, Math.round(base * (double) plates() * depthFactor()));
+        return (int) Math.min(Integer.MAX_VALUE, Math.round(ratingAtFullDepth(plates()) * depthFactor()));
     }
+
+    /**
+     * FE/t of a plate of this many blocks at full depth: the 15x15's figure times (blocks / 225)
+     * squared, so a 5x5 makes an 81st of it (Symo, 2026-12-15: "way to strong for early game, it
+     * needs to scale better"; {@code design/energy-tiers.md}).
+     */
+    public static double ratingAtFullDepth(int plates) {
+        double share = plates / (double) REFERENCE_PLATES;
+        return ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_TICK_AT_15, 67_500) * share * share;
+    }
+
+    /** The plate {@code energyPerTickAt15x15} is the rating of. */
+    private static final int REFERENCE_PLATES = 15 * 15;
 
     /** FE/t it is actually making: the rating, scaled by however warm it has got. */
     public int generatedEnergyPerTick() {
@@ -267,14 +280,9 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     }
 
     @Override
-    public int displayedEnergyRate() {
-        return generatedEnergyPerTick();
-    }
-
-    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
-            return false;
+            return stop(Halt.NOT_FORMED);
         }
         HeatPockets pockets = HeatPockets.get(level);
         List<ChunkPos> chunks = tappedChunks();
@@ -288,20 +296,20 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         pocketRemaining = remaining;
         pocketCapacity = capacity;
         if (energy.isFull()) {
-            return false;
+            return stop(whyFull());
         }
         int want = generatedEnergyPerTick();
         if (want <= 0) {
-            return false;
+            return stop(capacity <= 0 ? Halt.NO_POCKET : remaining <= 0 ? Halt.POCKET_SPENT : Halt.NO_HEAT);
         }
         long drawn = drawFor(pockets, level, chunks, want, energy.room(), now);
         if (drawn <= 0) {
-            return false;
+            return stop(capacity <= 0 ? Halt.NO_POCKET : Halt.POCKET_SPENT);
         }
         pocketRemaining -= drawn;
-        long made = energy.generate(drawn);
+        long made = make(drawn);
         collectBrine(made);
-        return made > 0;
+        return made > 0 || stop(whyFull());
     }
 
     /**
