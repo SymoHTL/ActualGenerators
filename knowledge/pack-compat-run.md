@@ -650,7 +650,7 @@ group 4 was put right, ten (the last run: 600 green):
    (`ftbcontinuum2companion`) splits the dimensions into three eras and mixes into AE2's
    network storage: an insert or an extract of an item of a later era than the era of
    whoever acts moves nothing. An item's era is the lowest era tag it carries
-   (`ftb:prehistoric`, `ftb:modern`, `ftb:future`), an untagged item is of the future by the
+   (`ftb:era/prehistoric`, `ftb:era/modern`, `ftb:era/future` in the pack as installed), an untagged item is of the future by the
    jar's default, the tags are in the pack's files and not in any jar, and the test level is
    the overworld, the first era: so nothing went into a network, cobblestone included. Not a
    fault of the pads; with the pack's tags the rigs would move what the era allows. What the
@@ -696,6 +696,29 @@ group 4 was put right, ten (the last run: 600 green):
   "has the sky weather", so an array in the End was paid the overworld's rain and storm, the
   defect `theWorldsWeatherPaysOnlyWhereTheSkyHasWeather` was written for, back by another
   door. The game itself has it from 1.21.9 on.
+
+### The same run with our script for the pack in (2026-12-20)
+
+His picks for the pack are one KubeJS server script, `pack/continuum-2/kubejs/server_scripts/
+actualgenerators.js` (obsidian into the block tag `actualgenerators:annihilation_refused`, the
+Unbound Link Card's recipe removed and the card hidden; `design/continuum-2-balance.md`,
+section 7). It was proved by copying it into `run/gametest-compat/kubejs/server_scripts/` and
+running the whole server set once more, the fifth such run without a crash:
+`logs/kubejs/server.log` said "Loaded script server_scripts:actualgenerators.js", no
+"Couldn't load tag actualgenerators" line stood in `latest.log`, and thirteen tests were red:
+the ten above and exactly the three the script is for, each with its own message (obsidian
+worth 0 where 500,000 was expected, the obsidian balance row at 0.0 FE/t, the card with no
+recipe).
+
+- **A script left in `run/gametest-compat/kubejs/` makes every later compat run red by
+  design.** The folder is not in git and nothing cleans it: delete the copy when the run is
+  read.
+- **One unknown id in a KubeJS `event.add` list drops the whole tag** (the game refuses a tag
+  with a missing entry), and then the furnace burns shulker boxes too. The script's list
+  names only blocks the pack has; the run guide says so beside the list.
+- The pack as installed (its era tags, its dimensions, what of ours waits for which era) is
+  `design/continuum-2-balance.md`, section 8. How the jar and the script go into a server and
+  a client is `pack/continuum-2/RUN_GUIDE.md`.
 
 ## NOT covered
 

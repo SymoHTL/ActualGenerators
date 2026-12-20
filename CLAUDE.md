@@ -38,7 +38,11 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   compat run's mods are Continuum 2's, and the mod is run at Continuum 2's versions with
   `-Pneo_version=21.1.268 -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge"
   -Pguideme_version=21.1.22` on a gametest run (`knowledge/pack-compat-run.md`, "FTB
-  Continuum 2"). HAZARD: no gate; CI runs neither that nor `-Pcompat`.
+  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: one KubeJS
+  server script (obsidian into the Annihilation Furnace's refusal tag, no recipe for the
+  Unbound Link Card; his picks, `design/continuum-2-balance.md` section 7) and its run guide.
+  HAZARD: no gate; CI runs neither that nor `-Pcompat`, and the script is proved only by a
+  whole-server-set run with it in (three tests red by design).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each
@@ -177,7 +181,7 @@ past every other range, with 300 networks and 50 members),
 state value and config key with its type against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
 against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
 the pad's Amount out of one deep slot too, a receiving pad takes all a send carries of items, a
-fluid and energy, a charge pushed through a pad is all somewhere afterwards, a filter finds its
+fluid and energy, a push through a pad's door is held to no pad's Amount, a charge pushed through a pad is all somewhere afterwards, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
 takes none of an item is asked about it once a send, a store keeps one part-filled stack per
 item whether it is sent to or pushed into, a fluid send worth less than one FE of toll pays
@@ -1245,7 +1249,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     amount? only the "Out" caps based on the upgrade, In and Passthrough have no limits"; on
     holding a push to the tier's rate: "no push is passive so not our problem") — gates
     `ForeignInventoryTests.aReceivingPadTakesAllASendCarriesOfItems`, `...OfAFluid`,
-    `...OfEnergy` and `aChargePushedThroughAPadIsAllSomewhereAfterwards`. An even split still
+    `...OfEnergy`, `aChargePushedThroughAPadIsAllSomewhereAfterwards` and, for a push,
+    `aPushIsHeldToNoPadsAmountOfItems`, `...OfAFluid`, `...OfEnergy` (one push of eight times
+    the receiving pad's Amount is promised and taken whole; the push sentence had no case of
+    its own until the acceptance judge of 2026-12-20 asked for one). An even split still
     leaves a full receiver's share for the next send, and a pad that only receives still shows
     its Amount and Delay, which do nothing until Out is on: both the agent's, his to change.
   - A pad holds no inventory; four spreads, each sending pad's own (nearest-first default,

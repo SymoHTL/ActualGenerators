@@ -26,24 +26,37 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   rig's player looking the other way (rig put right, green since). One run of the four had
   five more, a packet codec missing in Architectury: the pack's own, most likely a race
   while the mods load.
-- [ ] His call: the pack's eras and the pads. The pack lets nothing cross between its three
-  eras but through its own Time Vault, gates AE2 and every other wireless network by era, and
-  knows nothing of the Logic Pads: with the Unbound Link Card a network of ours carries
-  items, fluids and energy across eras. Options P1 to P4 in `design/continuum-2-balance.md`,
-  section 6. By the jar's default every item of ours counts as future-era (AE2 in the first
-  two eras takes none of them); the pack's own tags are not read yet.
+- [x] The pack's eras and the pads: "Remove its recipe (Recommended)" (2026-12-20). The pack
+  lets nothing cross between its three eras but through its own Time Vault and knows nothing
+  of the Logic Pads; with the Unbound Link Card a network of ours carried items, fluids and
+  energy across eras. The card's recipe is removed and the card hidden by the pack script
+  (`pack/continuum-2/kubejs/server_scripts/actualgenerators.js`); no new jar.
+- [ ] His call: an era for our items. In the pack as installed every item of ours is
+  Future-era (no era tag, `untagged_item_era = "future"`): AE2 and the Time Vault in the
+  first two eras take none of them. Tagging them is a line in the script (the run guide,
+  section 7); which machine belongs to which era is his.
 - [ ] His call: the world's weather where a dimension has skylight and no rain (the End in
   this pack): leave it, or pay only where the biome at the array has rain.
-- [ ] The pack's KubeJS scripts, configs and datapacks, read: waits on his answer (he installs
-  the pack and they are read there, or they are fetched from FTB's API). Until then every
-  figure about the pack is a jar's default.
-- [ ] The balance proposal, `design/continuum-2-balance.md`: written, on the jars' defaults;
-  his picks open (section 7). Nothing is
-  changed for the pack before he picks. The Annihilation Furnace first: an obsidian pays
-  500,000 FE, Oritech's cooler makes two out of a bucket of lava, and Actually Additions'
-  Lava Factory makes that bucket for 150,000 FE.
-- [ ] His: the jar in the pack's instance (client and server), a first launch, and the two
-  hours without a crash of the release list below.
+- [x] The pack's KubeJS scripts, configs and datapacks, read off the instance he installed
+  ("i downloaded it through Curseforge"): `design/continuum-2-balance.md`, section 8.
+- [x] The balance proposal, his picks (`design/continuum-2-balance.md`, section 7). The
+  Annihilation Furnace: "C, but that has to be achieveable through a config / kubejs very
+  easily". Obsidian and crying obsidian go into the block tag the mod already had
+  (`actualgenerators:annihilation_refused`) by the pack script; no number changed, no new
+  jar. Seen working: a fifth whole-server-set run with the script in, the three tests that
+  burn obsidian and craft the card red with their own messages.
+- [x] "for all the stull i will have to apply to the server pack i want a VERY detailed
+  README/RUN_GUIDE": `pack/continuum-2/RUN_GUIDE.md`, the script beside it.
+- [ ] His: the jar and the script into the server and every client (the run guide's steps),
+  a first launch, the run guide's five checks, and the two hours without a crash of the
+  release list below.
+- [ ] His call: the cobblestone figure. Industrial Foregoing makes cobblestone for nothing in
+  the Modern era and the furnace pays 25,000 FE a block; the three config lines for a tenth
+  of everything are in the run guide, section 7.
+- [ ] His call (the acceptance judge on pull request 4, 2026-12-20): the Flux Coupler's
+  switch wears the same power picture switched on and off, its colour saying which; the
+  Crystal Charger's two-state button wears two. A second picture, or his word that the colour
+  is enough.
 - [ ] His call: whether the build's versions and the jar's NeoForge floor move from Infinity
   Legacy II's to Continuum 2's (the jar as built loads on 21.1.268; the floor is 21.1.236).
 

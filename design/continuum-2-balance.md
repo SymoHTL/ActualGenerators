@@ -1,6 +1,7 @@
 # Balance in FTB Continuum 2: a proposal (2026-12-20)
 
-Nothing here is decided and no number has been changed. Every option is Symo's pick.
+Decided on 2026-12-20: section 7. No number of the mod was changed. Section 8 is the pack as
+installed, read after his picks; where it says otherwise than a section before it, it is right.
 
 ## 1. What he said (2026-12-20, verbatim)
 
@@ -170,7 +171,8 @@ Each of these is a finding with what could be done; none is done.
 Read off the pack's companion mod (`ftbcontinuum2companion`, data namespace `continuum2`) with
 `javap` and out of its data files: the jar's DEFAULTS. The pack's own config and its item tags
 are in its files, which are not read yet, so every "by default" below may be otherwise in the
-pack as shipped. `/continuum2 era` with an item in the hand says what the pack makes of it.
+pack as shipped (read since: section 8). `/continuum2 era` with an item in the hand says what
+the pack makes of it.
 
 ### What the pack does
 
@@ -181,8 +183,8 @@ pack as shipped. `/continuum2 era` with an item in the hand says what the pack m
   unless the pack's own time travel granted it ("The way closes. Nothing but a shell crosses
   between eras."); the player has a body, a "shell", in each era, so nothing in a pocket
   crosses. Creative and spectator pass.
-- **An item has an era**: the lowest era whose tag it carries (`ftb:prehistoric`,
-  `ftb:modern`, `ftb:future`), and an item with none of them is of the era the config names,
+- **An item has an era**: the lowest era whose tag it carries (in the pack as installed
+  `ftb:era/prehistoric`, `ftb:era/modern`, `ftb:era/future`), and an item with none of them is of the era the config names,
   **by default the future**. An item that holds items, a fluid or an entity in its components
   is a "container" and crosses nothing.
 - **The Time Vault** is the pack's way to send things across: it takes an item only in an era
@@ -250,6 +252,82 @@ pack as shipped. `/continuum2 era` with an item in the hand says what the pack m
   water and uses neither), so the Annihilation Furnace's cheapest fuel is free and endless in
   this pack: 25,000 FE a block today, 2,500 under option B of section 4.
 
-## 7. His picks
+## 7. His picks (2026-12-20, verbatim)
 
-(empty until he answers)
+Asked with the question tool, four questions.
+
+1. **The furnace**: "C, but that has to be achieveable through a config / kubejs very easily".
+   Obsidian and crying obsidian are refused through the block tag
+   `actualgenerators:annihilation_refused`, which the mod has had all along
+   (`ModTags.Blocks.ANNIHILATION_REFUSED`: shulker boxes by default, a block in it is worth
+   nothing and the hatch's own pull leaves it lying). So the pick is one KubeJS tag line in the
+   pack and NO new jar. The question's option text said C "needs a code change and a new jar":
+   that was wrong, and this note's own line ("C is data only") was right. The mod's default tag
+   is not changed. The furnace's three numbers are not changed (he picked C, not A or B), so
+   cobblestone still pays 25,000 FE a block.
+2. **The Unbound Link Card**: "Remove its recipe (Recommended)" (P2). One KubeJS line, and the
+   card is hidden from the recipe viewer through the pack's own item tag
+   `c:hidden_from_recipe_viewers`. A card already made still works.
+3. **The pack's files**: "i downloaded it through Curseforge, for all the stull i will have to
+   apply to the server pack i want a VERY detailed README/RUN_GUIDE". The installed instance
+   was read (section 8), and the guide is `pack/continuum-2/RUN_GUIDE.md` with the script
+   beside it, `pack/continuum-2/kubejs/server_scripts/actualgenerators.js`.
+4. **Pull requests 4 and 5**: "Merge both (Recommended)".
+
+Not asked and left as they are, his to change: the End's weather (section 6), no item of ours
+tagged into an earlier era (P4), the cobblestone figure.
+
+### The script, seen working
+
+The whole-server-set run with the script in the test server's `kubejs/server_scripts` (about
+290 of the pack's mods, the pack's KubeJS 2101.7.2): KubeJS loaded it without an error line,
+the tag loaded whole (the two `#chipped:` references resolved), and exactly three tests went
+red beside the ten that are red in every such run, each with its own message:
+`onlyBlocksBurnAndTheirHardnessIsTheirMass` ("Expected obsidian at hardness fifty is capped at
+the ceiling to be 500000, but was 0"), `annihilationFurnaceObsidianRate`
+("annihilation_obsidian should be making power bare, read 0.0 FE/t") and
+`everythingTheModAddsCanBeMade` ("a survival player cannot get
+[actualgenerators:unbound_link_card (no recipe makes it and nothing in the ground drops
+it)]"). Not seen: the recipe viewer hiding the card (no client), and the script beside the
+pack's own scripts (the test server has the pack's mods, not its `kubejs` folder).
+
+## 8. The pack as installed (1.2.0, read 2026-12-20 after his picks)
+
+Read off the instance's files (`config/`, `kubejs/`, `datapacks/ftb.zip`); nothing was run
+from it. Where a section above says "by default" or "open until its files are read", this is
+the answer.
+
+- **The era tags are `ftb:era/prehistoric`, `ftb:era/modern` and `ftb:era/future`**: item
+  tags in `datapacks/ftb.zip`, plain lists of ids (19,050 / 10,313 / 449). Nothing of ours is
+  in one, and `untagged_item_era = "future"` (`config/ftbcontinuum2companion-server.toml`),
+  so **everything of ours is a Future-era item**: AE2 and the Time Vault in the first two
+  eras take none of it. The AE2 gate and every other gate of section 6 is on,
+  `wireless_energy_min_era = "modern"`, `cross_era_guard = true`.
+- **The eras' dimensions**: `ftb:prehistoric` (its own biomes and terrain), `ftb:modern` (the
+  overworld's biomes and terrain), `ftb:future_hub`, `ftb:edge_of_time`. The game's own
+  overworld is a place players are sent out of, not an era.
+- **Our ores are in the Modern era's ground and not in the Prehistoric one's**: they are laid
+  in `#minecraft:is_overworld` biomes, which `ftb:modern` uses. That fits the pack, whose
+  lead, nickel, silver, tungsten and aluminium ingots are Modern-era items too, and every
+  recipe of ours takes the `c:` tag. Section 5, finding 3: answered.
+- **Steel is a Prehistoric item in the pack** (`ftbmaterials:steel_ingot`, MI's and TFMG's),
+  so our Crude Blast Furnace is no way round a gate. Section 5, finding 1: nothing to do.
+- **What of ours waits for the Modern era by its recipe**: the Enchantment Combustor (nether
+  bricks), the Photovore (glowstone), the Tesla Array (dragon's breath, a nether star) and
+  the Unbound Link Card (removed). Everything else is made of Prehistoric vanilla items and
+  `c:` tags; what those tags hold in the first era decides the rest (constantan, for the
+  better coil, is Modern).
+- **The loop of section 4 is a Modern-era loop**: obsidian is a Prehistoric item; crying
+  obsidian, the Lava Factory, Oritech's cooler and Industrial Foregoing's stonework are
+  Modern. The Lava Factory keeps a recipe in the pack (rewritten,
+  `ftb:actuallyadditions/lava_factory_controller_lv`). Nether portals do not open in the pack.
+- **MI takes no FE**: `bidirectionalEnergyCompat = false` in the pack's own
+  `config/modern_industrialization-startup.toml`, as section 3 read off the jar.
+- **KubeJS** `2101.7.2-build.381`. The pack hides items with the item tag
+  `c:hidden_from_recipe_viewers` and rewrites recipes in `ServerEvents.recipes`; one of its
+  lines turns every `minecraft:blast_furnace` in a recipe into a furnace. Its server configs
+  are in `config/`, so ours is `config/actualgenerators-server.toml` there too.
+- `chipped:obsidian` and `chipped:crying_obsidian` (block tags, 67 blocks each) are obsidian
+  cut into other looks at the same hardness: the script refuses them with it. The pack's
+  `ftb:compressed_obsidian` is nine obsidian in one block of hardness 50, worth at most what
+  one obsidian was, so the loop loses through it and it is not refused.
