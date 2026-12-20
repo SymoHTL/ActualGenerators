@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
@@ -279,6 +280,53 @@ public final class ForeignInventoryTests {
         }
         sequence.thenExecute(() -> helper.assertValueEqual(small.stored(), 3_333L, "and the small store is full"))
                 .thenSucceed();
+    }
+
+    /**
+     * What is pushed in through a pad's door is counted by nobody: one push of eight times an
+     * untiered pad's Amount, through an untiered pad into an untiered pad, is promised whole and
+     * taken whole. The rule had no case of its own until the review of 2026-12-20: the push above
+     * stays under a pad's Amount on every call, so it would pass with a count on the receiver.
+     * Seen red with the receiving pad's Amount put over what a push offers.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPushIsHeldToNoPadsAmountOfItems(GameTestHelper helper) {
+        int pushed = eightTimesAnUntieredPadsAmount(TransferKind.ITEM);
+        DeepSlots store = behindAPad(helper, NEAR, new DeepSlots(1, Integer.MAX_VALUE, false));
+        PadFace door = doorFor(helper, TransferKind.ITEM);
+        String push = aPushOf(helper, TransferKind.ITEM, pushed, "items");
+        ItemStack offered = new ItemStack(Items.COBBLESTONE, pushed);
+        helper.assertValueEqual(pushed - door.pushItems(offered, true).getCount(), pushed, push + "is promised");
+        helper.assertValueEqual(pushed - door.pushItems(offered.copy(), false).getCount(), pushed, push + "is taken");
+        helper.assertValueEqual(store.total(), (long) pushed, push + "is in the store");
+        helper.succeed();
+    }
+
+    /** The same for a fluid. */
+    @GameTest(template = PLATFORM)
+    public static void aPushIsHeldToNoPadsAmountOfAFluid(GameTestHelper helper) {
+        int pushed = eightTimesAnUntieredPadsAmount(TransferKind.FLUID);
+        Tanks tank = behindAPad(helper, NEAR, new Tanks(Integer.MAX_VALUE, FluidStack.EMPTY));
+        PadFace door = doorFor(helper, TransferKind.FLUID);
+        String push = aPushOf(helper, TransferKind.FLUID, pushed, "mB");
+        FluidStack offered = new FluidStack(Fluids.WATER, pushed);
+        helper.assertValueEqual(door.pushFluid(offered, IFluidHandler.FluidAction.SIMULATE), pushed, push + "is promised");
+        helper.assertValueEqual(door.pushFluid(offered, IFluidHandler.FluidAction.EXECUTE), pushed, push + "is taken");
+        helper.assertValueEqual(tank.amountOf(Fluids.WATER), pushed, push + "is in the tank");
+        helper.succeed();
+    }
+
+    /** The same for energy, into a store that takes any rate. */
+    @GameTest(template = PLATFORM)
+    public static void aPushIsHeldToNoPadsAmountOfEnergy(GameTestHelper helper) {
+        int pushed = eightTimesAnUntieredPadsAmount(TransferKind.ENERGY);
+        Battery cell = behindAPad(helper, NEAR, new Battery(Integer.MAX_VALUE, 0, Integer.MAX_VALUE));
+        PadFace door = doorFor(helper, TransferKind.ENERGY);
+        String push = aPushOf(helper, TransferKind.ENERGY, pushed, "FE");
+        helper.assertValueEqual(door.pushEnergy(pushed, true), pushed, push + "is promised");
+        helper.assertValueEqual(door.pushEnergy(pushed, false), pushed, push + "is taken");
+        helper.assertValueEqual(cell.stored(), (long) pushed, push + "is in the store");
+        helper.succeed();
     }
 
     /**
@@ -738,6 +786,23 @@ public final class ForeignInventoryTests {
 
     private static int eightTimesAnUntieredPadsAmount(TransferKind kind) {
         return 8 * (int) MachineTier.NONE.linkAmount(kind);
+    }
+
+    /** The usual pair, both untiered, the source pad a door for pushes of this kind and nothing else. */
+    private static PadFace doorFor(GameTestHelper helper, TransferKind kind) {
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        send(helper, kind);
+        PadChannel link = face(helper, SOURCE_PAD).link(ITEMS, kind);
+        link.setRole(false, false);
+        link.setPush(true);
+        helper.assertValueEqual(face(helper, NEAR_PAD).link(ITEMS, kind).amount() * 8,
+                eightTimesAnUntieredPadsAmount(kind), "the rig: the push is eight times the receiving pad's own Amount");
+        return face(helper, SOURCE_PAD);
+    }
+
+    private static String aPushOf(GameTestHelper helper, TransferKind kind, int pushed, String unit) {
+        return "one push of " + pushed + " " + unit + " through a pad's door into an untiered pad whose own Amount is "
+                + face(helper, NEAR_PAD).link(ITEMS, kind).amount() + ": a push is held to no Amount, so all of it ";
     }
 
     /**
