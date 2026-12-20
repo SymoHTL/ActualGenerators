@@ -11,8 +11,9 @@ LIVING: when `CompatTests` or `compat_mods` changes, this file changes in the sa
 The first half of the story (stand-ins, no other mod loaded) is `pads-and-foreign-inventories.md`.
 
 `./gradlew runGameTestServer -Pcompat` puts the mods named in `compat_mods` (gradle.properties,
-Modrinth `slug:version`, at the versions Infinity Legacy II 4.3 ships; ATM10 8.7's until
-2026-12-12, when Symo made that pack the test pack) on the run as `localRuntime`, never on
+Modrinth `slug:version`, at the versions FTB Continuum 2 1.2.0 ships since 2026-12-20, the
+day Symo named that pack as the one he plays; Infinity Legacy II 4.3's from 2026-12-12 and
+ATM10 8.7's before that; "FTB Continuum 2" below) on the run as `localRuntime`, never on
 the compile classpath, and sets the system property that registers `gametest/CompatTests`. The
 class has no `@GameTestHolder`: a plain run does not carry it, and where it is registered
 `everyModOfThePackIsInTheRoom` fails for every expected mod that is missing. Its game directory
@@ -534,6 +535,146 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 -Pguideme_version=21.1.17`, the mod compiles against them and all 349 gametests passed on
 2026-12-12, as they did with `-Pbare` on 21.1.236; the compat run followed the same evening
 (467 green) and the versions became the build's.
+
+## FTB Continuum 2 1.2.0 (2026-12-20)
+
+Symo, 2026-12-20: "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be
+able to add it officially sadly but i still want to add my mod". The pack was not installed
+on the PC, so nothing here is read off an instance: the versions and file ids are the ones
+FTB's public manifest names (pack 136, version 1.2.0, id 100679; Minecraft 1.21.1, NeoForge
+21.1.268, 339 mod jars, 300 of them on a server), and no jar was checked by sha1.
+
+- **The mod at the pack's versions**: the plain run with `-Pneo_version=21.1.268
+  -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge" -Pguideme_version=21.1.22`
+  compiled and passed all 509 tests. The build stays on Infinity Legacy II's versions and
+  the jar's floor stays NeoForge 21.1.236 (moving them is Symo's call); JEI from 19.76 on
+  names a config library of its own, so the JEI repository in `build.gradle` serves the
+  group `net.mezzdev.config` too.
+- **`compat_mods` and `compat_curse_mods` are at Continuum 2's versions.** What Infinity
+  Legacy II carried and Continuum 2 does not stays in the run as a rig of its own: Functional
+  Storage, Powah, RFTools Power, Pipez, Logistics Network, Dank Storage, ProjectE, DimStorage,
+  Apothic Spawners, RFTools Storage and XNet. Thirty-eight jars of Continuum 2 came in beside
+  them: KubeJS and Rhino, FTB Materials, FTB Unearthed, PneumaticCraft, Modular Routers,
+  Actually Additions, NuclearCraft Neoteric (with its radiation library), Sophisticated
+  Backpacks, XyCraft (core, machines, world), ExtendedAE and AdvancedAE (Glodium), RFTools
+  Builder and Utility, Translocators (CB Multipart), PackagedAuto, Mekanistic Routers, Create
+  Crafts and Additions, Create: The Factory Must Grow, Energy Meter, Flux Pylons, Pocket
+  Storage, Trash Cans, Replication, Hostile Neural Networks, Excessive Utilities, Irregular
+  Implements (aaron), and Kiwi, Lychee, Patchouli, Kotlin for Forge and Curios, which the
+  others ask for. Two runs died in mod loading until the last four and the radiation library
+  were in (the log's "requires" lines name them).
+- **Two tests of ours assumed a bare game** and were red among those mods; both are fixed
+  as tests, the mod was right both times:
+  - `CoriumTests.coriumBurnsWhatStandsInItTenTimesAsHardAsLava` asserted that lava's first
+    hit takes 4.0 off a pig. Among the pack's mods it took 4.8. The test now measures lava
+    beside the Corium and holds Corium to `corium.damagePerHit` over lava's own figure times
+    what lava did: ten times lava's hit wherever it runs. Which mod raises fire damage by a
+    fifth is not proven; Excessive Utilities has a server value `oilyFireDamageFactor` of
+    1.2 ("when you have the Oily potion applied") and the pig had no such effect, so the
+    figure matches and the cause is a guess.
+  - `CraftingTests.everythingTheModAddsCanBeMade` threw on a recipe whose type is in no
+    registry (`advanced_ae:quantum_infusion`, AdvancedAE's own). The walk skips a recipe
+    with no type key, and the materials table names it by its recipe.
+- **Rigs** (one line each, by registry id): items there and back through PneumaticCraft's
+  reinforced chest, NuclearCraft's storage container, XyCraft's Soaryn box, Excessive
+  Utilities' slightly larger chest and ExtendedAE's ingredient buffer; a fluid through
+  PneumaticCraft's small tank, TFMG's steel tank, NuclearCraft's barrel and RFTools
+  Utility's tank; energy through Create Additions' modular accumulator, NuclearCraft's
+  lithium ion battery and TFMG's accumulator. All green on their first run but one, so none
+  has a mutation of its own: they are the shared helpers (`itemsThereAndBack`,
+  `fluidThereAndBack`, `energyThereAndBack`), whose mutations are the ones at the top of
+  this page.
+- **A slot's limit is not what it takes**: ExtendedAE's ingredient buffer says each of its
+  36 slots holds `Integer.MAX_VALUE` and took a stack in each, 2,304 of 4,096 sent. The two
+  deep-slot rigs written off its table row were red for the rig; it is a there-and-back
+  store. The pad lost nothing: what the buffer refused stayed where it was.
+- **Not placeable by a click, so not in the table**: a Sophisticated backpack (its item is
+  no block item) and FTB Unearthed's core (it wants its frame).
+- **New table rows** (what stands behind a face): PneumaticCraft reinforced chest 36 slots,
+  smart chest 72, small tank 32,000 mB, its dynamo and flux compressor energy on one face;
+  Actually Additions' Lava Factory `energy 0/300000 in`, its phantom item face nothing until
+  bound; ExtendedAE's oversize interface 36 slots of 1,584; Create Additions' modular
+  accumulator 2,000,000 FE both ways; TFMG's accumulator 2,500,000, its steel tank 8,000 mB;
+  NuclearCraft's barrel 128,000 mB, storage container 27 slots, lithium ion battery
+  32,000,000 FE, its RTGs out only; XyCraft's Soaryn box 27 slots, its void container one
+  face of everything at the largest int; the trash cans at the largest int; RFTools Utility's
+  tank 32,000 mB; Replication's matter tank and Irregular Implements' chests nothing through
+  a capability.
+- **Our materials**: FTB Materials has an item in every `c:` tag of ours (dusts, ingots,
+  ores, raw materials, storage blocks, salt, silicon), so every recipe of ours takes the
+  pack's own metal. 19,655 recipes read; 377 `takes` rows (Modern Industrialization 84,
+  NuclearCraft 81, the game's own types 80, Oritech 49, Create 32, Ender IO 29, Mekanism 17)
+  and 214 `makes` rows: the pack makes every tagged metal of ours without us, steel
+  included. Four of our blocks crafted alone give ANOTHER mod's nine: lead and aluminium
+  TFMG's ingots, silver NuclearCraft's, raw nickel Oritech's (the game picks the first
+  recipe over the tag; same tag, so they go into our recipes all the same).
+- **Lava and obsidian among the pack's mods**, read from the jars' default recipes and one
+  class, for the Annihilation Furnace (500,000 FE an obsidian today): Industrial
+  Foregoing's stonework turns 1,000 mB of lava into an obsidian, Oritech's cooler into two,
+  Modern Industrialization's vacuum freezer into one at 2 EU a tick; PneumaticCraft and
+  NuclearCraft make it too. Actually Additions' Lava Factory makes a lava block for 150,000
+  FE, hard-coded (`TileEntityLavaFactoryController`, the constant beside `ENERGY_USE`; its
+  buffer is the 300,000 of the table row). 150,000 FE in, two obsidian out, 1,000,000 FE
+  back: a loop that pays for itself unless an obsidian is worth under 75,000 FE. The
+  proposal that follows from it is `design/continuum-2-balance.md`; no number was changed
+  for the pack without Symo's pick.
+- **NOT covered for Continuum 2**: its KubeJS scripts, configs and datapacks (not read:
+  they may change any recipe above, the Lava Factory's included, and they carry the era tag
+  of every item); its world (FTB Team Bases, Lost Cities and FTB Unearthed are in it, so
+  whether our ores are in the ground there is not known; our recipes take the tags); a
+  client (JEI 19.76, Jade 15.11 and GuideME 21.1.22 are compiled against and run on a
+  server, nothing was looked at); the jar in the pack itself.
+
+### The whole server set, once (2026-12-20, local, nothing of it committed)
+
+The same run with every server mod of the pack on the command line (`-Pcompat_curse_mods`
+and `-Pcompat_mods` given whole: the committed list plus the pack's other server jars, 288
+CurseForge ids and CC: Tweaked from Modrinth). About thirteen minutes. What it took:
+
+- **Three jars had to stay out or come in**: CC: Tweaked is not on CurseForge's maven and
+  came from Modrinth; the Doctor Who Mod throws a config error that only a dev run sees;
+  Integrated Terminals ships gametest classes that name Integrated Crafting, which the pack
+  does not carry, and the test registry loads them.
+- **A rig crashed the server**: a test player with no connection, and the pack's companion
+  mod sending to whoever broke a block (`gametest-traps.md`). Every test player has a
+  connection since.
+- **The failures are not in the log**: Iron's Artifice takes the test reporter
+  (`gametest-traps.md`); they are in `run/gametest-compat/build/gametest-report.xml`.
+
+Among about 290 of the pack's mods the server came up and ran all 610 tests without a crash.
+Eleven were red, in five groups:
+
+1. **Five AE2 tests** (an interface takes a send, an interface set to stock, both crafting
+   jobs, the showroom's mods): the pack's ERA gate. Its companion mod
+   (`ftbcontinuum2companion`) splits the dimensions into three eras and mixes into AE2's
+   network storage: an insert or an extract of an item of a later era than the era of
+   whoever acts moves nothing. An item's era is the lowest era tag it carries
+   (`ftb:prehistoric`, `ftb:modern`, `ftb:future`), an untagged item is of the future by the
+   jar's default, the tags are in the pack's files and not in any jar, and the test level is
+   the overworld, the first era: so nothing went into a network, cobblestone included. Not a
+   fault of the pads; with the pack's tags the rigs would move what the era allows. What the
+   eras mean for the mod is `design/continuum-2-balance.md`, section 6.
+2. **Three tests of a build whose player dies**: red at the rig's own precondition ("a
+   death drops what is carried: 48 carried, 0 on the ground, 0 kept"). Graveless puts a dead
+   player's things in a grave. What the tests are for (the build stops, the next press
+   finishes it) was not reached.
+3. **The builder kicked from the team**: `PartyTeam.kick` threw inside FTB Teams
+   ("Cannot invoke Player.getServer() because player is null"): something in the pack
+   listens to the kick and asks for the player, and the rig's kicked player is not online.
+   The listener was not traced.
+4. **A controller broken and placed back**: the test player looked north by the time it
+   placed (it is made looking south and the rig never turned it), so the controller looked
+   south and the array was looked for on the wrong side. What turned it was not found; a
+   real player's look is the client's. The rig says which way its player looks since
+   (`TeslaArrayTests.placeBack`) and its message names every block that stands otherwise.
+5. **The world's weather in the End**: a real finding, below.
+
+- **The End has skylight in this pack.** VanillaBackport brings the End's sky flashes of
+  1.21.9 and sets `hasSkyLight` on the End's dimension type in a mixin
+  (`end_flashes/DimensionTypeMixin`). The Tesla Array asked "has the dimension skylight" for
+  "has the sky weather", so an array in the End was paid the overworld's rain and storm, the
+  defect `theWorldsWeatherPaysOnlyWhereTheSkyHasWeather` was written for, back by another
+  door. The game itself has it from 1.21.9 on.
 
 ## NOT covered
 

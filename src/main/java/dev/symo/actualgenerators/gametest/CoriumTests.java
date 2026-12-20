@@ -66,6 +66,7 @@ public final class CoriumTests {
         ItemEntity fireproofInLava = dropInto(helper, Items.NETHERITE_INGOT, new BlockPos(6, 1, 2));
         BlockPos coriumPit = new BlockPos(2, 1, 2);
         StringBuilder seen = new StringBuilder();
+        float[] first = new float[1];
 
         helper.startSequence()
                 .thenWaitUntil(() -> {
@@ -75,9 +76,16 @@ public final class CoriumTests {
                     }
                 })
                 .thenExecute(() -> {
-                    helper.assertValueEqual(lost(inLava), LAVAS_HIT, "what lava's first hit takes off a pig");
-                    helper.assertValueEqual(lost(inCorium), (float) ServerConfig.coriumDamage(),
-                            "what Corium's first hit takes off a pig, against corium.damagePerHit");
+                    // Lava's hit is MEASURED, never taken for the game's 4: among FTB Continuum 2's
+                    // mods it is 4.8 (2026-12-20), and Corium is ten times what lava does there.
+                    float lavas = lost(inLava);
+                    first[0] = lost(inCorium);
+                    float tenTimes = lavas * (float) ServerConfig.coriumDamage() / LAVAS_HIT;
+                    helper.assertTrue(lavas >= LAVAS_HIT, "the rig: lava's first hit took " + lavas
+                            + " off a pig, less than the game's own " + LAVAS_HIT);
+                    helper.assertTrue(Math.abs(first[0] - tenTimes) <= 0.01F * tenTimes, "Corium's first hit took "
+                            + first[0] + " off a pig where lava's took " + lavas + ": corium.damagePerHit "
+                            + ServerConfig.coriumDamage() + " over lava's " + LAVAS_HIT + " makes that " + tenTimes);
                     helper.assertValueEqual((float) ServerConfig.CORIUM_DAMAGE.getDefault(), 10 * LAVAS_HIT,
                             "corium.damagePerHit as shipped, against ten times lava's hit");
                     helper.assertTrue(inCorium.isOnFire(), "the pig in Corium is not alight");
@@ -87,7 +95,7 @@ public final class CoriumTests {
                         inCorium.invulnerableTime, inCorium.getRemainingFireTicks(), lost(inCorium))))
                 .thenExecute(() -> {
                     helper.assertValueEqual(lost(fireproof), 0.0F, "what Corium takes off a pig under Fire Resistance");
-                    helper.assertTrue(lost(inCorium) >= 2 * ServerConfig.coriumDamage(),
+                    helper.assertTrue(lost(inCorium) >= 2 * first[0],
                             "Corium hit once and not again in two seconds: the pig has lost " + lost(inCorium) + ", its pit holds "
                                     + helper.getBlockState(coriumPit) + ", tick by tick:" + seen);
                     helper.assertTrue(!droppedInLava.isAlive(), "the rig: cobblestone dropped into lava is still there after two seconds");

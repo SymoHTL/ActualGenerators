@@ -149,3 +149,26 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   2026-12-19 were still red with the fixes in, each for its own rig (two compared with the old
   "would make" figure, one never gave Out its signal, one was the corner above). The first red
   proves the test sees the defect; the first green candidate is read message by message.
+- **A test player has a connection, always** (`LogicPadTests.testPlayer`, which wraps every
+  player in `withAConnection`, a connection that sends nowhere). A `ServerPlayer` made by hand
+  has `connection == null`, and nothing of ours or of the game's minds; a mod that SENDS to
+  the player from an event does. Among FTB Continuum 2's whole server set the pack's companion
+  mod read an attachment of whoever broke a block, the attachment was sent to that player, and
+  the null took the server down with every later result lost (2026-12-20, the break in
+  `TeslaArrayTests.breakAndPickUp`). A real player and NeoForge's `FakePlayer` both have one,
+  so it was the rig's fault. HAZARD: no gate; a test that makes its own `ServerPlayer` past
+  `testPlayer` is not seen.
+- **Another mod can take the test reporter.** Iron's Artifice ships a gametest report class
+  of its own and sets it as the global reporter, so in a run that carries it no failure is a
+  line of the log: the "N required tests failed" line is there and the messages are not. They
+  are in `run/gametest-compat/build/gametest-report.xml` (`<testcase name=...><failure
+  message=...>`). A run with reds and no messages is read there before anything is rerun.
+- **A rig that places a block that faces its placer says which way the player looks.** A
+  machine or a controller looks back at whoever places it
+  (`MachineBlock.getStateForPlacement`), and a test player is made looking south and stays
+  so in our runs. Among FTB Continuum 2's whole server set the player looked north by the
+  time `TeslaArrayTests.placeBack` placed the controller, the controller looked south, the
+  array was looked for on the far side and the test was red for the rig ("the array stands
+  again") and not for what it tests. The rig sets `setYRot` before the click and asserts the
+  facing, the turned-to value in its message (2026-12-20). What turned the player was not
+  found. HAZARD: no gate; a rig that places a facing block and assumes the look is not seen.

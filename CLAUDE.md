@@ -32,7 +32,13 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   `neo_version_range` starts at `neo_version` — gate `checkTheLoaderRangeStartsWhereItWasBuilt`
   in `./gradlew build`; the README and the CHANGELOG say the same — gate
   `checkTheDocsNameTheNeoForgeItIsBuiltOn`. That the versions are the pack's is HAZARD (no gate; read the instance
-  before raising one). `knowledge/integrations.md`.
+  before raising one). `knowledge/integrations.md`. Since 2026-12-20 the pack Symo plays is FTB
+  Continuum 2 1.2.0 (NeoForge 21.1.268, JEI 19.76.1.484, Jade 15.11.0, GuideME 21.1.22): the
+  build stays on Infinity Legacy II's, the older of the two, until he says otherwise, the
+  compat run's mods are Continuum 2's, and the mod is run at Continuum 2's versions with
+  `-Pneo_version=21.1.268 -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge"
+  -Pguideme_version=21.1.22` on a gametest run (`knowledge/pack-compat-run.md`, "FTB
+  Continuum 2"). HAZARD: no gate; CI runs neither that nor `-Pcompat`.
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each

@@ -3,6 +3,48 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## FTB Continuum 2 (Symo, 2026-12-20)
+
+His words: "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be able to
+add it officially sadly but i still want to add my mod since i find it awesome, so after doing
+everything else on your todo you will prepare / check if my mod works greatly with the modpack
+then at the end you will propose balance changes based on the modpack (especially for the
+annhilation furnance since there is probably an easy way to get infinite obsidian)"
+
+- [x] The mod at the pack's NeoForge 21.1.268, JEI 19.76.1.484, Jade 15.11.0 and GuideME
+  21.1.22: the plain run green (509), versions by `-P` overrides, nothing of the build moved.
+- [x] The compat run among the pack's mods: the rig mods at Continuum 2's versions and
+  thirty-eight more of its jars, 610 green (`knowledge/pack-compat-run.md`, "FTB Continuum 2").
+  Two tests of ours that assumed a bare game were put right (lava's hit, a recipe with no
+  type key).
+- [x] The whole server set once, about 290 of the pack's mods (local, nothing of it
+  committed): the server comes up, all 610 tests run, no crash, 599 green. The eleven reds by
+  cause (`knowledge/pack-compat-run.md`, "The whole server set, once"): five are the pack's
+  era gate on AE2, three are Graveless keeping a dead player's things, one is FTB Teams'
+  kick of a player who is not online, one was the rig's player looking the other way (rig
+  put right), and one is real: the End has skylight in this pack, so a Tesla Array there is
+  paid the overworld's rain and storm.
+- [ ] His call: the pack's eras and the pads. The pack lets nothing cross between its three
+  eras but through its own Time Vault, gates AE2 and every other wireless network by era, and
+  knows nothing of the Logic Pads: with the Unbound Link Card a network of ours carries
+  items, fluids and energy across eras. Options P1 to P4 in `design/continuum-2-balance.md`,
+  section 6. By the jar's default every item of ours counts as future-era (AE2 in the first
+  two eras takes none of them); the pack's own tags are not read yet.
+- [ ] His call: the world's weather where a dimension has skylight and no rain (the End in
+  this pack): leave it, or pay only where the biome at the array has rain.
+- [ ] The pack's KubeJS scripts, configs and datapacks, read: waits on his answer (he installs
+  the pack and they are read there, or they are fetched from FTB's API). Until then every
+  figure about the pack is a jar's default.
+- [ ] The balance proposal, `design/continuum-2-balance.md`: written, on the jars' defaults;
+  his picks open (section 7). Nothing is
+  changed for the pack before he picks. The Annihilation Furnace first: an obsidian pays
+  500,000 FE, Oritech's cooler makes two out of a bucket of lava, and Actually Additions'
+  Lava Factory makes that bucket for 150,000 FE.
+- [ ] His: the jar in the pack's instance (client and server), a first launch, and the two
+  hours without a crash of the release list below.
+- [ ] His call: whether the build's versions and the jar's NeoForge floor move from Infinity
+  Legacy II's to Continuum 2's (the jar as built loads on 21.1.268; the floor is 21.1.236).
+
 ## His review of 2026-12-18, after the showroom client
 
 His answers to the 32 steps, word for word (a step not named here he wrote "works" or "ok"

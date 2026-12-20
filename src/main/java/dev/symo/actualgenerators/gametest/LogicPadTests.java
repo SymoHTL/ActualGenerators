@@ -3487,11 +3487,15 @@ public final class LogicPadTests {
     }
 
     /**
-     * A server player with no connection behind it, which is what a click needs and nothing more.
+     * A server player that never joined, which is what a click needs and nothing more.
      *
      * <p>{@code makeMockServerPlayerInLevel} runs the whole join, and a mod's greeting payload
-     * kills it. This one skips the network entirely: a window it is asked to open is created and
-     * set as its container without a packet, and closing one is just the server-side half.
+     * kills it. This one skips the join: a window it is asked to open is created and set as its
+     * container without a packet, closing one is just the server-side half, and its connection
+     * ({@link #withAConnection}) sends nowhere. It has one because a real player always has:
+     * among FTB Continuum 2's mods a block broken by a player without one ended the server (the
+     * pack's companion mod reads an attachment of whoever broke it, and the attachment is sent
+     * to that player; 2026-12-20).
      */
     static ServerPlayer testPlayer(GameTestHelper helper) {
         return testPlayer(helper, "actualgenerators-test");
@@ -3511,7 +3515,7 @@ public final class LogicPadTests {
 
     /** @param permissionLevel 2 or more makes an operator */
     static ServerPlayer testPlayer(GameTestHelper helper, String name, int permissionLevel) {
-        return new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+        return withAConnection(helper, new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 new GameProfile(UUID.randomUUID(), name), ClientInformation.createDefault()) {
             private int windows;
 
@@ -3553,13 +3557,13 @@ public final class LogicPadTests {
             public void closeContainer() {
                 doCloseContainer();
             }
-        };
+        });
     }
 
     /**
      * Gives a test player a connection that sends nowhere, for a click whose answer is a packet
      * (the picker sends its list again after a delete or a hand-over). A real player always has
-     * one; {@link #testPlayer} has none, and a payload sent to it is a null.
+     * one, and so has every {@link #testPlayer}; a player a rig makes itself gets it here.
      */
     static ServerPlayer withAConnection(GameTestHelper helper, ServerPlayer player) {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
