@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
@@ -342,6 +344,168 @@ public final class FluxCrystalTests {
     // ------------------------------------------------------------------ the walk and the rig
 
     /** Every Flux Crystal registered, the smallest first. Fewer than three is red. */
+    /**
+     * A coupler shows the crystal it holds (Symo, 2026-12-19: "flux coupler should be B but then
+     * have the crystal texture inside of it when a crystal is inside of it"). Every crystal the
+     * registry holds, in the working, the waiting and the spent slot in turn: the coupler says it
+     * shows that crystal, and its item model, read the way the game picks an override (the last
+     * one whose value the property reaches), is the one picture of the coupler holding THAT
+     * crystal: the empty coupler's bar with not a pixel changed, nothing on it but the
+     * coupler's own colours and a crystal in colours that crystal's own picture has, and no two
+     * pictures alike, the empty one among them. It was the crystal's own picture under the
+     * clip, a squat gem where he had picked a tall shard (2026-12-19: "the flux coupler is not
+     * the one i picked from before tho"). The jaws are not held to the empty coupler's: empty
+     * they stand taller with an arc between them, his other pick ("yeah but the empty one isnt
+     * the one i picked earlier i picked this one"); that the two are his picks pixel for pixel
+     * is the texture script's check. An empty coupler reaches no override, and the crystal it
+     * draws on is shown before one that waits, one that waits before a spent one. That the
+     * client hands the model that property is client code and not seen here.
+     */
+    @GameTest(template = EMPTY)
+    public static void theCouplerShowsEveryCrystalItHolds(GameTestHelper helper) {
+        JsonObject model = PadLookTests.json("models/item/flux_coupler.json");
+        String property = FluxCouplerItem.SHOWN_CRYSTAL.toString();
+        ItemStack empty = ModItems.FLUX_COUPLER.toStack();
+        check(FluxCouplerItem.shownValue(empty) == 0 && picked(model, property, 0) == null,
+                "a coupler with nothing in it is drawn as " + picked(model, property, FluxCouplerItem.shownValue(empty)));
+
+        List<FluxCrystalItem> crystals = crystals();
+        java.util.Set<Integer> values = new java.util.HashSet<>();
+        int[] slots = {FluxCouplerItem.SLOT_WORKING, FluxCouplerItem.SLOT_INPUT, FluxCouplerItem.SLOT_OUTPUT};
+        for (FluxCrystalItem crystal : crystals) {
+            String name = name(crystal);
+            for (int slot : slots) {
+                ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
+                FluxCouplerItem.slots(coupler).setStackInSlot(slot, new ItemStack(crystal));
+                String where = "a coupler with a " + name + " in slot " + slot;
+                check(FluxCouplerItem.shownCrystal(coupler).is(crystal),
+                        where + " shows " + FluxCouplerItem.shownCrystal(coupler));
+                int value = FluxCouplerItem.shownValue(coupler);
+                check(value > 0, where + " hands its model " + value + ", an empty coupler's");
+                values.add(value);
+                String holding = picked(model, property, value);
+                check(holding != null, "the coupler's model has no model for " + where + " (the property reads "
+                        + value + ")");
+                JsonObject textures = PadLookTests.json("models/" + holding.substring(holding.indexOf(':') + 1) + ".json")
+                        .getAsJsonObject("textures");
+                String picture = ActualGenerators.MODID + ":item/flux_coupler/holding_" + name;
+                check(textures.size() == 1 && textures.has("layer0") && picture.equals(textures.get("layer0").getAsString()),
+                        where + " is drawn with " + textures + ", not with the one picture " + picture);
+            }
+        }
+        check(values.size() == crystals.size(), crystals.size() + " crystals hand the coupler's model " + values);
+
+        java.awt.image.BufferedImage clip = PadLookTests.image("textures/item/flux_coupler.png");
+        java.util.Set<Integer> ofTheCoupler = new java.util.HashSet<>();
+        List<Integer> emptyPixels = new ArrayList<>();
+        // The bar: the rows the empty coupler fills from side to side.
+        List<Integer> bar = new ArrayList<>();
+        for (int y = 0; y < clip.getHeight(); y++) {
+            int filled = 0;
+            int first = -1;
+            int last = -1;
+            for (int x = 0; x < clip.getWidth(); x++) {
+                emptyPixels.add(clip.getRGB(x, y));
+                if (clip.getRGB(x, y) >>> 24 != 0) {
+                    ofTheCoupler.add(clip.getRGB(x, y));
+                    filled++;
+                    first = first < 0 ? x : first;
+                    last = x;
+                }
+            }
+            if (filled >= clip.getWidth() / 2 && filled == last - first + 1) {
+                bar.add(y);
+            }
+        }
+        check(!bar.isEmpty(), "the empty coupler's picture has no row filled from side to side, so no bar");
+        java.util.Set<List<Integer>> pictures = new java.util.HashSet<>();
+        pictures.add(emptyPixels);
+        for (FluxCrystalItem crystal : crystals) {
+            String name = name(crystal);
+            java.awt.image.BufferedImage own = PadLookTests.image("textures/item/" + name + ".png");
+            java.awt.image.BufferedImage held = PadLookTests.image("textures/item/flux_coupler/holding_" + name + ".png");
+            String what = "the picture of a coupler holding a " + name;
+            check(held.getWidth() == clip.getWidth() && held.getHeight() == clip.getHeight(), what + " is "
+                    + held.getWidth() + " by " + held.getHeight() + ", the empty coupler's " + clip.getWidth() + " by " + clip.getHeight());
+            java.util.Set<Integer> colours = new java.util.HashSet<>();
+            for (int y = 0; y < own.getHeight(); y++) {
+                for (int x = 0; x < own.getWidth(); x++) {
+                    if (own.getRGB(x, y) >>> 24 != 0) {
+                        colours.add(own.getRGB(x, y));
+                    }
+                }
+            }
+            List<Integer> pixels = new ArrayList<>();
+            int ofTheCrystal = 0;
+            for (int y = 0; y < held.getHeight(); y++) {
+                for (int x = 0; x < held.getWidth(); x++) {
+                    int shown = held.getRGB(x, y);
+                    pixels.add(shown);
+                    if (bar.contains(y)) {
+                        check(shown == clip.getRGB(x, y), what + " is not the empty coupler's bar at " + x + ", " + y);
+                    } else if (shown >>> 24 != 0 && colours.contains(shown)) {
+                        ofTheCrystal++;
+                    } else if (shown >>> 24 != 0) {
+                        check(ofTheCoupler.contains(shown), what + " has a colour at " + x + ", " + y
+                                + " that neither the picture of the " + name + " nor the empty coupler has");
+                    }
+                }
+            }
+            check(ofTheCrystal >= SHOWN_OF_A_CRYSTAL, what + " shows " + ofTheCrystal + " pixels of the crystal, under "
+                    + SHOWN_OF_A_CRYSTAL);
+            pictures.add(pixels);
+        }
+        check(pictures.size() == crystals.size() + 1, "the empty coupler and one holding each of " + crystals.size()
+                + " crystals are " + pictures.size() + " pictures: two look alike");
+
+        if (crystals.size() > 1) {
+            FluxCrystalItem one = crystals.get(0);
+            FluxCrystalItem other = crystals.get(crystals.size() - 1);
+            ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
+            FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_OUTPUT, new ItemStack(other));
+            FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT, new ItemStack(one));
+            check(FluxCouplerItem.shownCrystal(coupler).is(one), "a coupler with a " + name(one) + " waiting and a spent "
+                    + name(other) + " shows " + FluxCouplerItem.shownCrystal(coupler));
+            FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_WORKING, new ItemStack(other));
+            check(FluxCouplerItem.shownCrystal(coupler).is(other), "a coupler drawing on a " + name(other) + " with a "
+                    + name(one) + " waiting shows " + FluxCouplerItem.shownCrystal(coupler));
+        }
+        helper.succeed();
+    }
+
+    /** The least of a crystal a coupler holding one shows, in pixels of a picture of 256. */
+    private static final int SHOWN_OF_A_CRYSTAL = 30;
+
+    /** The model the game picks for a property's value: the last override whose every value is reached. */
+    private static String picked(JsonObject model, String property, float value) {
+        String picked = null;
+        if (!model.has("overrides")) {
+            return null;
+        }
+        for (JsonElement element : model.getAsJsonArray("overrides")) {
+            JsonObject override = element.getAsJsonObject();
+            boolean reached = true;
+            for (var asked : override.getAsJsonObject("predicate").entrySet()) {
+                // A property nobody registered reads nought.
+                float has = asked.getKey().equals(property) ? value : 0;
+                reached &= has >= asked.getValue().getAsFloat();
+            }
+            if (reached) {
+                picked = override.get("model").getAsString();
+            }
+        }
+        return picked;
+    }
+
+    /** A file of the mod's assets is there. */
+    private static void there(String path) {
+        try (java.io.InputStream stream = PadLookTests.open(path)) {
+            check(stream.read() >= 0, path + " is empty");
+        } catch (java.io.IOException failed) {
+            throw new GameTestAssertException("cannot read " + path + ": " + failed);
+        }
+    }
+
     private static List<FluxCrystalItem> crystals() {
         List<FluxCrystalItem> found = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {

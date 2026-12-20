@@ -87,6 +87,13 @@ public class PadChannel {
     /** When this pad may send again. Rebuilt from the delay, so not worth saving. */
     private long nextSendAt;
 
+    /**
+     * Until when this pad is left alone because its last try moved nothing, and which waking of
+     * its network that try had seen: a later one ends the quiet early. Not worth saving.
+     */
+    private long quietUntil;
+    private long quietWake;
+
     /** Which receiver goes first next pass, moved along one place every pass. Not worth saving. */
     private int roundRobinCursor;
 
@@ -94,9 +101,6 @@ public class PadChannel {
     private @Nullable List<PadFace> receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
-    /** The send whose intake is counted below, and what this link has taken from it. Not saved. */
-    private long intakeSend;
-    private int intake;
 
     PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -374,19 +378,34 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ when it sends
 
-    /** Whether this pad's wait is over. A pad that has never sent is due at once. */
-    public boolean dueAt(long time) {
-        return time >= nextSendAt;
+    /**
+     * Whether this pad is tried now: its wait is over, and it is not lying quiet after a try that
+     * moved nothing. A pad that has never sent is due at once, and so is a quiet one whose network
+     * was woken since ({@code wake} is the network's count of that).
+     */
+    public boolean dueAt(long time, long wake) {
+        return time >= nextSendAt && (time >= quietUntil || wake != quietWake);
     }
 
-    /** When this pad is next due, for the network to sleep until. */
-    public long nextSendAt() {
-        return nextSendAt;
+    /** When this pad is next tried, for the network to sleep until. */
+    public long nextTryAt(long wake) {
+        return wake != quietWake ? nextSendAt : Math.max(nextSendAt, quietUntil);
     }
 
     /** Records an attempt: the wait starts again whether anything moved or not. */
     public void sentAt(long time) {
         nextSendAt = time + delayTicks();
+        quietUntil = 0;
+    }
+
+    /**
+     * The attempt moved nothing: nothing tells a pad when a chest far away has something in it
+     * again, so it looks again at {@code until} and no sooner, unless its network is woken. The
+     * quiet is this pad's own; the other senders of its network keep their clocks.
+     */
+    public void movedNothing(long until, long wake) {
+        quietUntil = until;
+        quietWake = wake;
     }
 
     // ------------------------------------------------------------------ filter
@@ -443,22 +462,6 @@ public class PadChannel {
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
         return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(amountOf(fluid, source) - keep, 0, Integer.MAX_VALUE);
-    }
-
-    /**
-     * How much more this receiving link takes from one send: its Amount, less what that send has
-     * given it already. The count starts over with every send's stamp, so nothing is ever cleared.
-     */
-    int intakeLeft(long send) {
-        if (intakeSend != send) {
-            intakeSend = send;
-            intake = 0;
-        }
-        return amount() - intake;
-    }
-
-    void took(int count) {
-        intake += count;
     }
 
     /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */

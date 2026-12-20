@@ -97,3 +97,24 @@ and one `[bill-steps]` row with every recipe run and its time on both columns.
   a hotter one in the smallest Electric Blast Furnace on the first coil hot enough); maxed: the
   largest, fitted. Crafting by hand is free; a vanilla furnace's smelts are counted, not timed.
   The crusher's bonus and its first-run calibration are left out.
+
+## 5. The FE/t a window shows (2026-12-18 and 19)
+
+2026-12-18, in his review: "why does it show - 300,000,000 FE/T for a lithium crystal? smth in
+that calculation doessnt make sense" and "i generally think the input/putput FE/T number is
+like wrong becausse it isnt instantly 0 when the buffer is full and it moves/uses/generated
+nothing".
+
+Built first (2026-12-19, the agent's call): the mean of what the machine made or spent over the
+last twenty ticks. His answer the same day: "FE/t number should be per tick like every other
+mod does it i think not per second aggregated only sent when the client needs it ofc".
+
+What stands: the figure is what the machine made or spent on the last tick it ticked, worked
+out when a window or Jade asks, sent to nobody else. What follows, his to change:
+
+- a machine fed less than it draws shows its rate and 0 in turn;
+- a generator paid in lumps (Impact Dynamo, Photovore) shows the lump on its tick and 0 between;
+- the Surge Bank shows what passed its faces on the tick, its own leak kept out (the agent's
+  call);
+- the Energy Injector keeps the mean of twenty ticks, his ask of 2026-12-17 ("the energy
+  injector should show the energy usage over the last 20 ticks per tick").

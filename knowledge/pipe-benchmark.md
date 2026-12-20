@@ -165,7 +165,8 @@ does). Drawn equals arrived on every flowing row. `run/gametest-bench/bench/pipe
 
 **A 100 ms pass behind full stores (ours).** Run 2's blocked row for the pads: mean 2,543 µs,
 max 102 ms, ten ticks of 400 over 50 ms. A pass that moves nothing backs off for
-`idleIntervalTicks` (40), so all fifty senders tried again in the same tick every two
+`idleIntervalTicks` (40) (the whole network then; since 2026-12-20 each sender for itself,
+`knowledge/logic-pads.md`), so all fifty senders tried again in the same tick every two
 seconds, and each send asked every slot of every receiver about every slot of its source: 50
 senders × 27 source slots × 250 receivers × 27 slots, nine million questions a pass, all
 answered no. Now a receiver that took none of an item is not asked about that item again in

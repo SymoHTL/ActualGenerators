@@ -207,18 +207,26 @@ different guess.
 
 Now every FE a machine makes or spends for its work goes through `MachineBlockEntity.make` /
 `spend` (`pay` spends) and is counted in a `machine/EnergyMeter`: twenty slots, one a tick,
-found by the game time, never saved, no ticker. `displayedEnergyRate()` is the meter's mean a
-tick. Only the Surge Bank and the hatches keep their own (they show what passes). Not counted:
-the Tesla Array's seeding, face transfers, what a network takes out of an injector (the
-injector has its own meter for that, `paidOverTheLastSecond`).
+found by the game time, never saved, no ticker. Only the Surge Bank and the hatches keep
+their own (they show what passes). Not counted: the Tesla Array's seeding, face transfers,
+what a network takes out of an injector (the injector has its own meter for that,
+`paidOverTheLastSecond`, and that one stays a mean of twenty ticks, his ask of 2026-12-17).
 
-What follows from a mean over a second, the agent's call and his to change: the figure
-reaches nought within a second of a stop, not on the tick; for the first second after a start
-it shows a share of the rate; the Photovore and the Impact Dynamo, which are paid in lumps,
-show what their last second brought.
+**The figure is one tick's, not a second's mean** (2026-12-19). For a day
+`displayedEnergyRate()` was the meter's mean over its twenty ticks, the agent's call; he sent
+it back: "FE/t number should be per tick like every other mod does it i think not per second
+aggregated only sent when the client needs it ofc". Now it is `EnergyMeter.at(now, tick)`
+for the last tick the machine ticked (`MachineBlockEntity.shownTick`: this tick when the
+machine has already ticked on it, the one before when a window asks first), worked out when a
+window or Jade asks and sent to nobody else. What follows, said to him: a machine fed less
+than it draws works one tick and starves the next, so it shows its rate and nought in turn;
+the Photovore and the Impact Dynamo, paid in lumps, show the lump on its tick and nought
+between; the Surge Bank shows what passed its faces on the tick, its own leak kept out of the
+figure (the agent's call, his to change).
 
 Gate: the `shown` reading of every `EnergyBalanceTests` row (working, within a tenth of what
-the buffer saw over the last twenty ticks; standing still for 26 ticks on a full or an empty
-buffer, nought). Seen red on every row before the fix, e.g. "crystal_charger fitted: ... it
-shows 0 FE/t and its buffer saw -50,000,000 FE/t", "tesla_array_storm fitted: ... standing
-still for 26 ticks on a full buffer, it shows 9,702,400 FE/t".
+the buffer saw on that tick; a figure on any tick it stands still on a full or an empty
+buffer is red) and `SurgeBankTests.theFigureABankShowsIsWhatPassedOnThatTick`. Seen red on
+every row before the first fix, e.g. "crystal_charger fitted: ... it shows 0 FE/t and its
+buffer saw -50,000,000 FE/t", "tesla_array_storm fitted: ... standing still for 26 ticks on a
+full buffer, it shows 9,702,400 FE/t"; the per-tick form by the mutation `shownorder`.

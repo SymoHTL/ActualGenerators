@@ -556,6 +556,115 @@ public final class LogicPadTests {
     }
 
     /**
+     * A pass that comes while a sender waits out its Delay costs that sender nothing. A sender
+     * with plenty to move and plenty of room at the far end sends, and on the tick after it the
+     * network is woken, as a neighbour changing beside any pad of it wakes it: the pass that
+     * follows finds nobody due, and over the next fifty ticks the sender still sends as often
+     * as its Delay allows. A pass that moved nothing put the whole network to sleep for the
+     * idle interval, whoever was due next (the showroom's Tesla Array among the pack's mods
+     * filled to the top behind a pad set to send every second tick; Symo, 2026-12-18: "the pad
+     * extracting from the tesla coil isnt working like is 8.4 MFE/t but is filling up").
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aPassThatComesBetweenTwoSendsCostsASenderNoSend(GameTestHelper helper) {
+        int delay = 5;
+        int amount = 1_000;
+        int watched = 50;
+        ForeignInventoryTests.behindAPad(helper, SOURCE,
+                new ForeignInventories.Battery(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE));
+        ForeignInventories.Battery cell = ForeignInventoryTests.behindAPad(helper, NEAR,
+                new ForeignInventories.Battery(Integer.MAX_VALUE, 0, Integer.MAX_VALUE));
+        // What the cell held a tick ago, and what it held when the network was woken.
+        long[] held = {0, 0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventoryTests.topTier(helper, SOURCE_PAD);
+                    ForeignInventoryTests.send(helper, TransferKind.ENERGY);
+                    PadChannel out = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY);
+                    out.setDelay(delay);
+                    out.setAmount(amount);
+                    helper.assertValueEqual(out.delayTicks(), delay, "the rig: the sender's Delay");
+                    helper.assertValueEqual(out.amount(), amount, "the rig: the sender's Amount");
+                })
+                .thenWaitUntil(() -> {
+                    long before = held[0];
+                    held[0] = cell.stored();
+                    if (held[0] == before) {
+                        throw new GameTestAssertException("no send yet");
+                    }
+                    // It sent on the tick before this one, so on this one it is not due.
+                    manager(helper).wake(face(helper, SOURCE_PAD).networkId());
+                    held[1] = held[0];
+                })
+                .thenIdle(watched)
+                .thenExecute(() -> {
+                    long sends = (cell.stored() - held[1]) / amount;
+                    int allowed = watched / delay;
+                    helper.assertTrue(sends >= allowed * 9L / 10, "a pass came between two sends and found nobody due: in the "
+                            + watched + " ticks after it the sender sent " + sends + " times, its Delay of " + delay
+                            + " allows " + allowed);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A sender with nothing to move holds up no other sender on its network. Two senders on two
+     * channels of one network, each on its own clock: one has plenty to move, the other's store
+     * is empty. The one with plenty sends as often as its Delay allows. Whenever the empty one
+     * was due alone the pass moved nothing and the whole network slept the idle interval.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork(GameTestHelper helper) {
+        int delay = 5;
+        int emptyDelay = 7;
+        int amount = 1_000;
+        int watched = 105;
+        int other = 1;
+        ForeignInventoryTests.behindAPad(helper, SOURCE,
+                new ForeignInventories.Battery(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE));
+        ForeignInventories.Battery cell = ForeignInventoryTests.behindAPad(helper, NEAR,
+                new ForeignInventories.Battery(Integer.MAX_VALUE, 0, Integer.MAX_VALUE));
+        ForeignInventoryTests.behindAPad(helper, FAR, new ForeignInventories.Battery(Integer.MAX_VALUE, 0, Integer.MAX_VALUE));
+        long[] held = {0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventoryTests.topTier(helper, SOURCE_PAD);
+                    ForeignInventoryTests.topTier(helper, FAR_PAD);
+                    linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
+                    carry(helper, ITEMS, TransferKind.ENERGY);
+                    carry(helper, other, TransferKind.ENERGY);
+                    PadChannel out = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY);
+                    out.setRole(false, true);
+                    out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    out.setDelay(delay);
+                    out.setAmount(amount);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
+                    PadChannel empty = face(helper, FAR_PAD).link(other, TransferKind.ENERGY);
+                    empty.setRole(false, true);
+                    empty.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    empty.setDelay(emptyDelay);
+                    face(helper, NEAR_PAD).link(other, TransferKind.ENERGY).setRole(true, false);
+                    helper.assertValueEqual(out.delayTicks(), delay, "the rig: the sender's Delay");
+                    helper.assertValueEqual(out.amount(), amount, "the rig: the sender's Amount");
+                    helper.assertValueEqual(empty.delayTicks(), emptyDelay, "the rig: the empty sender's Delay");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    held[0] = cell.stored();
+                    helper.assertTrue(held[0] > 0, "the rig: the sender with plenty has sent");
+                })
+                .thenIdle(watched)
+                .thenExecute(() -> {
+                    long sends = (cell.stored() - held[0]) / amount;
+                    int allowed = watched / delay;
+                    helper.assertTrue(sends >= allowed * 9L / 10, "a sender with an empty store shares the network: in "
+                            + watched + " ticks the sender with plenty sent " + sends + " times, its Delay of " + delay
+                            + " allows " + allowed);
+                })
+                .thenSucceed();
+    }
+
+    /**
      * One pad, two jobs: the pad on the barrel in the middle receives on one channel and sends on
      * another, so what goes in at one end comes out at the far end through it.
      */

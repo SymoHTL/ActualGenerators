@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-18T22:26:41.6208064	Item Models: actualgenerators
+// 1.21.1	2026-12-19T17:12:29.5034263	Item Models: actualgenerators
 1c4981e8825337f1702227a710b71f4824419082 assets/actualgenerators/models/item/aluminum_dust.json
 d253e6e1100200054119dccd6ae1f7eae6b80d3e assets/actualgenerators/models/item/aluminum_ingot.json
 6747a6d5b4ec073d92297d70ea46b0a1147c6267 assets/actualgenerators/models/item/calcite_blend.json
@@ -14,7 +14,10 @@ efaf501b412b784aac275d9b393f4a453379bfa3 assets/actualgenerators/models/item/cop
 d002148494037b66d23fd2f23ddb3c52fd53285e assets/actualgenerators/models/item/ethanol_bucket.json
 b94c604048de36f7909fe962178b99b224cb339a assets/actualgenerators/models/item/ethylene_bucket.json
 985c89fa321ba685fcb44d1f450834b14482441a assets/actualgenerators/models/item/filter.json
-b17c66f91d021ebf2d5ca9ec123749a7b4395b50 assets/actualgenerators/models/item/flux_coupler.json
+7849238e3b8409f0cdae01fb7003de31e35b5780 assets/actualgenerators/models/item/flux_coupler.json
+b9177cef8fba58e9fafbc15cb21810c701974033 assets/actualgenerators/models/item/flux_coupler/holding_lead_flux_crystal.json
+3cdb528816a6ba34d975554316c025c9159be66e assets/actualgenerators/models/item/flux_coupler/holding_lithium_flux_crystal.json
+afdbca69310ab0c29b260ac84f80af948cd22c76 assets/actualgenerators/models/item/flux_coupler/holding_nickel_flux_crystal.json
 ab6d3e0dcb206ac4616a61f53798747a4423dea5 assets/actualgenerators/models/item/gold_dust.json
 e5c0300567dc446ff55be8061107ea8d4e5b3115 assets/actualgenerators/models/item/gold_tier_upgrade.json
 4526d52995a72ef6934a8828bef6bdec76c63373 assets/actualgenerators/models/item/hammer.json

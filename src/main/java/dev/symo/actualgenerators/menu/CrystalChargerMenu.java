@@ -106,6 +106,11 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
         return data.get(DATA_DISCHARGING) != 0;
     }
 
+    @Override
+    protected Icons.Icon modeIcon() {
+        return isDischarging() ? Icons.DISCHARGING : Icons.CHARGING;
+    }
+
     /** Finished crystals may be taken out but never put back. */
     private static class ResultSlot extends MachineMenu.MachineSlot {
         ResultSlot(IItemHandler handler, int index, int x, int y) {

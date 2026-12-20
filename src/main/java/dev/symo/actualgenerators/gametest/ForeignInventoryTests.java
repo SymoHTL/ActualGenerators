@@ -15,9 +15,11 @@ import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -56,7 +58,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
  * The pads against inventories that are not vanilla's: what a pack's storage and machine mods
  * put behind a face. What matters: nothing a pad carries is ever destroyed, whatever the block at
  * either end promises and then does; a send is the pad's Amount whether the goods lie in thirty
- * slots or in one deep one; a receiver's Amount is what one send gives it; a filter finds its
+ * slots or in one deep one; a receiving pad takes all a send carries; a filter finds its
  * fluid behind another tank; and Keep still counts when a slot holds more than an int.
  *
  * <p>The stand-ins are {@link ForeignInventories}; the real mods are run against the same rigs
@@ -69,7 +71,6 @@ public final class ForeignInventoryTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** What a top-tier item pad carries in one send, and what an untiered one does. */
     private static final int SEND = (int) MachineTier.ULTIMATE.linkAmount(TransferKind.ITEM);
-    private static final int UNTIERED_SEND = (int) MachineTier.NONE.linkAmount(TransferKind.ITEM);
 
     private ForeignInventoryTests() {
     }
@@ -173,27 +174,110 @@ public final class ForeignInventoryTests {
     }
 
     /**
-     * A receiver's Amount is what ONE send gives it. The cap was applied to every source slot in
-     * turn, so eight stacks in a chest put eight times the receiver's Amount into it in one send.
+     * Only a pad's Out is held to its tier: a receiving pad takes all a send carries, whatever
+     * its own tier and whatever its own Amount says. A receiver's Amount capped what one send
+     * gave it until 2026-12-19, so an untiered pad on a Crystal Charger took 10,240 FE a tick
+     * out of a diamond sender's 8,388,608 and the Tesla Array behind that sender filled up
+     * (Symo: "only the "Out" caps based on the upgrade, In and Passthrough have no limits").
+     * Here the sender's Amount is eight times the receiver's own, and one send delivers it.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void aReceiversAmountCapsOneSendHoweverManySlotsTheSourceHas(GameTestHelper helper) {
+    public static void aReceivingPadTakesAllASendCarriesOfItems(GameTestHelper helper) {
+        int sent = eightTimesAnUntieredPadsAmount(TransferKind.ITEM);
         Container source = LogicPadTests.barrel(helper, SOURCE);
-        for (int slot = 0; slot < 8; slot++) {
-            source.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        for (int left = sent, slot = 0; left > 0; slot++) {
+            source.setItem(slot, new ItemStack(Items.COBBLESTONE, Math.min(left, 64)));
+            left -= 64;
         }
         LogicPadTests.barrel(helper, NEAR);
         helper.startSequence()
-                .thenExecute(() -> {
-                    topTier(helper, SOURCE_PAD);
-                    send(helper, TransferKind.ITEM);
-                    // One send inside the wait below, and the next long after it.
-                    items(helper, SOURCE_PAD).setDelay(100);
-                    helper.assertValueEqual(items(helper, NEAR_PAD).amount(), UNTIERED_SEND, "an untiered pad takes " + UNTIERED_SEND + " a send");
-                })
+                .thenExecute(() -> oneSendOf(helper, TransferKind.ITEM, sent))
                 .thenIdle(30)
-                .thenExecute(() -> helper.assertValueEqual(LogicPadTests.count(helper, NEAR, Items.COBBLESTONE), UNTIERED_SEND,
-                        "one send of 512 into a pad that takes " + UNTIERED_SEND + " a send leaves that much there"))
+                .thenExecute(() -> helper.assertValueEqual(LogicPadTests.count(helper, NEAR, Items.COBBLESTONE), sent,
+                        "one send of " + sent + " items into an untiered pad whose own Amount is "
+                                + items(helper, NEAR_PAD).amount() + ": only Out is held to its tier, so all of it arrives"))
+                .thenSucceed();
+    }
+
+    /** The same for a fluid. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aReceivingPadTakesAllASendCarriesOfAFluid(GameTestHelper helper) {
+        int sent = eightTimesAnUntieredPadsAmount(TransferKind.FLUID);
+        Tanks source = behindAPad(helper, SOURCE, new Tanks(Integer.MAX_VALUE, new FluidStack(Fluids.WATER, sent)));
+        Tanks tank = behindAPad(helper, NEAR, new Tanks(Integer.MAX_VALUE, FluidStack.EMPTY));
+        helper.startSequence()
+                .thenExecute(() -> oneSendOf(helper, TransferKind.FLUID, sent))
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(tank.amountOf(Fluids.WATER), sent,
+                            "one send of " + sent + " mB into an untiered pad whose own Amount is "
+                                    + face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).amount()
+                                    + ": only Out is held to its tier, so all of it arrives");
+                    helper.assertValueEqual(source.total(), 0L, "and none of it is left behind");
+                })
+                .thenSucceed();
+    }
+
+    /** The same for energy, into a store that takes any rate. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aReceivingPadTakesAllASendCarriesOfEnergy(GameTestHelper helper) {
+        int sent = eightTimesAnUntieredPadsAmount(TransferKind.ENERGY);
+        Battery source = behindAPad(helper, SOURCE, new Battery(sent, sent, Integer.MAX_VALUE));
+        Battery cell = behindAPad(helper, NEAR, new Battery(Integer.MAX_VALUE, 0, Integer.MAX_VALUE));
+        helper.startSequence()
+                .thenExecute(() -> oneSendOf(helper, TransferKind.ENERGY, sent))
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(cell.stored(), (long) sent,
+                            "one send of " + sent + " FE into an untiered pad whose own Amount is "
+                                    + face(helper, NEAR_PAD).link(ITEMS, TransferKind.ENERGY).amount()
+                                    + ": only Out is held to its tier, so all of it arrives");
+                    helper.assertValueEqual(source.stored(), 0L, "and none of it is left behind");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A full Surge Bank pushing through a pad into two stores on the channel, one slow and one
+     * nearly full, under each of the four spreads in turn: every FE the bank lost is in one of
+     * the two. A push is held to no Amount and no tier, so nothing but the stores bounds it, and
+     * what they turn down has to stay in the bank.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aChargePushedThroughAPadIsAllSomewhereAfterwards(GameTestHelper helper) {
+        BlockPos far = new BlockPos(4, 1, 1);
+        helper.setBlock(SOURCE, ModBlocks.SURGE_BANK.get());
+        MachineBlockEntity bank = (MachineBlockEntity) helper.getBlockEntity(SOURCE);
+        LogicPadTests.openEnergy(bank);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        Battery slow = behindAPad(helper, NEAR, new Battery(1_000_000_000L, 0, 700));
+        Battery small = behindAPad(helper, far, new Battery(3_333, 0, Integer.MAX_VALUE));
+        long[] whole = new long[1];
+        var sequence = helper.startSequence().thenExecute(() -> {
+            linkAll(helper, SOURCE_PAD, NEAR_PAD, far.south());
+            carry(helper, ITEMS, TransferKind.ENERGY);
+            face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setPush(true);
+            face(helper, NEAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
+            face(helper, far.south()).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
+            bank.energyStorage().setEnergy(bank.energyStorage().capacity());
+            whole[0] = bank.energyStorage().stored();
+        });
+        for (Distribution spread : Distribution.values()) {
+            long[] before = new long[1];
+            sequence = sequence
+                    .thenExecute(() -> {
+                        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setDistribution(spread);
+                        before[0] = slow.stored();
+                    })
+                    .thenIdle(40)
+                    .thenExecute(() -> {
+                        helper.assertTrue(slow.stored() > before[0],
+                                "the rig: under " + spread + " the bank's push reaches the slow store through the pad");
+                        helper.assertValueEqual(bank.energyStorage().stored() + slow.stored() + small.stored(), whole[0],
+                                "under " + spread + " every FE the bank held is in the bank or in one of the two stores");
+                    });
+        }
+        sequence.thenExecute(() -> helper.assertValueEqual(small.stored(), 3_333L, "and the small store is full"))
                 .thenSucceed();
     }
 
@@ -650,6 +734,25 @@ public final class ForeignInventoryTests {
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, NEAR_PAD).link(ITEMS, kind).setRole(true, false);
+    }
+
+    private static int eightTimesAnUntieredPadsAmount(TransferKind kind) {
+        return 8 * (int) MachineTier.NONE.linkAmount(kind);
+    }
+
+    /**
+     * The usual pair with a top-tier sender and an untiered receiver: the sender's Amount is
+     * {@code sent}, eight times the receiver's own, and its next send is long after the first.
+     */
+    private static void oneSendOf(GameTestHelper helper, TransferKind kind, int sent) {
+        topTier(helper, SOURCE_PAD);
+        send(helper, kind);
+        PadChannel out = face(helper, SOURCE_PAD).link(ITEMS, kind);
+        out.setDelay(100);
+        out.setAmount(sent);
+        helper.assertValueEqual(out.amount(), sent, "the rig: a top-tier pad can send " + sent + " at a time");
+        helper.assertValueEqual(face(helper, NEAR_PAD).link(ITEMS, kind).amount() * 8, sent,
+                "the rig: and that is eight times the untiered receiver's own Amount");
     }
 
     /** The top tier, ultimate: an item pad sends 2,048 every five ticks. */

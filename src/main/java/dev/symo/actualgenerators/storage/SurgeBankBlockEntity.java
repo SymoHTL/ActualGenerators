@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -49,12 +50,13 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     @NotSaved("the idle clock, started again by a load")
     private long nextLeakTick;
 
-    @NotSaved("the window's rate: the first sample after a load starts it again")
-    private int netRate;
-    @NotSaved("the window's rate: a gap over ten seconds starts it again")
-    private long lastSampleTick;
-    @NotSaved("the window's rate: a gap over ten seconds starts it again")
-    private long lastSampleEnergy;
+    /** What went into the bank less what left it, a count a tick; its own leak is not in it. */
+    @NotSaved("a reading of the last tick: counted again from the first FE after a load")
+    private final EnergyMeter passed = new EnergyMeter();
+    @NotSaved("the charge as the last change left it, which a load sets again: what the next change is measured from")
+    private long countedEnergy;
+    @NotSaved("true only while the bank takes its own leak out of the buffer")
+    private boolean ownLeak;
 
     public SurgeBankBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SURGE_BANK.get(),
@@ -96,16 +98,38 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         return 0;
     }
 
+    /**
+     * What PASSED on one tick ({@link #shownTick}): all that went in less all that left,
+     * through a face, a pad or a neighbouring bank, counted at the buffer as it changes. A
+     * bank does no work, so the chassis' figure would be nought for good. Until 2026-12-19 it
+     * was the change of the charge between two looks a second apart (Symo: "FE/t number
+     * should be per tick like every other mod does it i think not per second aggregated").
+     * The leak is not in it: it has its own line in the window (the agent's call, his to
+     * change). Gate: {@code SurgeBankTests.theFigureABankShowsIsWhatPassedOnThatTick}.
+     */
     @Override
     public int displayedEnergyRate() {
-        return netRate;
+        if (level == null) {
+            return 0;
+        }
+        return (int) Math.clamp(passed.at(level.getGameTime(), shownTick()), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    @Override
+    protected void bufferChanged() {
+        long stored = energy.stored();
+        long moved = stored - countedEnergy;
+        countedEnergy = stored;
+        // A load sets the charge before the block has a level: that is no FE passing.
+        if (level != null && !level.isClientSide && !ownLeak) {
+            passed.add(level.getGameTime(), moved);
+        }
     }
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         long now = level.getGameTime();
         balanceWithNeighbours(level, pos, state);
-        sampleRate(now);
         leakIfIdle(now);
         // A bank has no work to report. Saying so keeps it in the chassis' idle back-off, which is
         // what a block whose whole job is to sit still ought to be doing.
@@ -209,26 +233,15 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         }
 
         nextLeakTick = now + SECOND;
-        energy.consume(leakPerSecond());
+        ownLeak = true;
+        try {
+            energy.consume(leakPerSecond());
+        } finally {
+            ownLeak = false;
+        }
         // Its own leak is not movement, or the bank would keep resetting its own idle clock.
         seenEnergy = energy.stored();
         setChanged();
-    }
-
-    /**
-     * Net FE/t over the gap since the last look, for the screen.
-     *
-     * <p>A bank reports no work, so this runs on the chassis' idle interval rather than every
-     * tick — which is fine, since an average over a second is what a player can read anyway.
-     */
-    private void sampleRate(long now) {
-        long elapsed = now - lastSampleTick;
-        long stored = energy.stored();
-        if (elapsed > 0 && elapsed <= 10L * SECOND) {
-            netRate = (int) Math.clamp((stored - lastSampleEnergy) / elapsed, Integer.MIN_VALUE, Integer.MAX_VALUE);
-        }
-        lastSampleEnergy = stored;
-        lastSampleTick = now;
     }
 
     // ------------------------------------------------------------------ menu

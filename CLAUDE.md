@@ -170,7 +170,8 @@ past every other range, with 300 networks and 50 members),
 `FrozenIdTests.everyIdAWorldKeepsIsInTheFrozenListAndStillRegistered` (every id, block
 state value and config key with its type against `frozen-ids.txt`), `ForeignInventoryTests` (the pads
 against what other mods put behind a face: nothing a pad carries is ever destroyed, a send is
-the pad's Amount out of one deep slot too, a receiver's Amount is per send, a filter finds its
+the pad's Amount out of one deep slot too, a receiving pad takes all a send carries of items, a
+fluid and energy, a charge pushed through a pad is all somewhere afterwards, a filter finds its
 fluid behind another tank, a pusher is promised only what the block then takes, a store that
 takes none of an item is asked about it once a send, a store keeps one part-filled stack per
 item whether it is sent to or pushed into, a fluid send worth less than one FE of toll pays
@@ -188,7 +189,8 @@ on the right block, the right network and its centre; a pad stands on no pad),
 `PadLookTests` (what a placed pad shows: after every way a pad comes to do something else its
 look is the one picked and every pad has told its clients, a pad that joins and brings a
 kind tells the pads already there, a redstone signal changes no look and sends nothing, every set of channels shares the ring's sixteen pieces, and the part
-textures and the six models are the ones the look tints),
+textures and the six models are the ones the look tints, and the pad in a hand is a placed pad
+on its first channel),
 `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox` and
 `everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage` (every size of the array, not only
 the ones a test builds), the `push` / `pull` reading of every per-tick row of
@@ -203,7 +205,8 @@ client; and on each of the ten ticks it works again it still says what had stopp
 `aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger`,
 `BenchStationTests` (every station of the bench world stands up
 and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
-tap seen working with nothing of ours feeding them, and `noShowroomStationIsFedByCode`;
+tap seen working with nothing of ours feeding them, its Tesla Array never over half full
+while the Surge Bank has room for a second of what it makes, and `noShowroomStationIsFedByCode`;
 under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
 pulled, both AE2 jobs run, the pads seen sending before anything is finished and no machine
 wearing a pad with nothing to do),
@@ -250,6 +253,9 @@ is a file of the guide, and the tab's place is kept on every page of the window)
 `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate` (every tier and kind),
 `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
 `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`,
+`LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` and
+`aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (a sender keeps its Delay whatever else
+its network does: nine sends in ten of what the Delay allows),
 `MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (every cycling
 button of every window a block of ours opens, a pad's included: as many left clicks as it has
 choices visit each once and end where they began, and every right click is one back),
@@ -281,14 +287,21 @@ its machine standing still: no readout line in red beside the status line),
 controller that takes an item output hatch, found by a walk over the registry: red until a test
 breaks it mid-batch) with `CrudeBlastFurnaceTests.
 aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel`, the `shown` reading of every
-`EnergyBalanceTests` row (the FE/t a window shows against what happened in the buffer over the
-last twenty ticks, working, and nought after a second standing still on a full or an empty
-buffer), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
+`EnergyBalanceTests` row (the FE/t a window shows against what the buffer saw on that tick,
+working, and nought on every tick it stands still on a full or an empty buffer) with
+`SurgeBankTests.theFigureABankShowsIsWhatPassedOnThatTick`,
+`MachineFrameworkTests.everySquareButtonWearsAPictureOfWhatItIsSetTo` (every square button of
+every window: a picture the menu names, inside the button, more than a dot, no two of a window
+alike, another for every setting of a button that cycles; a square button box the walk did not
+see is red), `CoriumTests` (Corium hits what stands in it ten times as hard as lava and again
 while it stands there, burns a dropped item as lava does, spares the fireproof and a netherite
 ingot, lights nothing and leaves water alone, lava beside it as the control), `FluxCrystalTests` (every Flux Crystal, found by
 a walk over the registry: a battery of its own size and rate in the FE item capability, filled
 to its own top and emptied by the Crystal Charger to the FE, drawn on at its own rate by the
-Flux Coupler, and another kind of crystal in an output slot waited for with nothing lost),
+Flux Coupler, and another kind of crystal in an output slot waited for with nothing lost;
+`theCouplerShowsEveryCrystalItHolds`, every crystal in each of the coupler's three slots against
+the override the game would pick off the coupler's item model, and that picture: the empty
+coupler's bar, a crystal in that crystal's own colours, no two alike and none the empty one),
 `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
 every page of ours in the recipe viewer),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
@@ -356,6 +369,8 @@ every tile it wrote, its picks against `ShellPatternTests`' positions) and `--se
 (fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
 `--selftest` (eight cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
 two texture scripts or other than committed) and `--selftest` (five cases, three mutations RED)
+`art/mockups/generate_icon_candidates.py --selftest` (thirteen cases: a flat icon, the pad in a
+slot, the coupler's two pictures against his picks as first drawn; the bad ones each refused)
 and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
 
 **HAZARD** (rules below with no gate today, and the cheapest one each):
@@ -451,6 +466,15 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   draws is client code no gametest loads, and three predicates live in screens and have no
   gate at all (`FilterScreen.canReset` and `canMatch`, `TeslaArrayScreen`'s seed button). A
   client gametest would be the gate.
+- *A screen draws the picture the menu names on a square button*: half a gate. Which picture
+  a button wears is `everySquareButtonWearsAPictureOfWhatItIsSetTo`; that the SCREEN draws
+  that one (`Chrome.iconButton`) is client code no gametest loads. A client gametest would
+  be the gate.
+- *The client hands the coupler's item model the crystal it shows*: half a gate. The value a
+  coupler hands over and the picture the model picks for it are
+  `FluxCrystalTests.theCouplerShowsEveryCrystalItHolds`; that the property is registered
+  (`ModClientEvents`, `ItemProperties.register`) is client code no gametest loads. A client
+  gametest would be the gate.
 - *A screen draws the menu's line in the menu's box*: half a gate. That every word is a
   line that fits its box is the text walkers, and that no file of `client/` draws a string any
   other way is `checkPadWindowTextIsFitted`; that the screen draws THAT line at THAT box (and
@@ -602,17 +626,25 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `EnergyBalanceTests.aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger` (said through
   the hold and not a tick past it, the later of two reasons, nothing after a long stop).
   `knowledge/why-a-machine-stands-still.md`.
-- **The FE/t a window shows is what happened, never what would**: every FE a machine makes
-  or spends for its work goes through `MachineBlockEntity.make` / `spend` (`pay` spends), which
-  count it in a `machine/EnergyMeter` (the last twenty ticks, never saved, never a ticker), and
-  `displayedEnergyRate()` is that meter's mean a tick; no machine overrides it but the Surge
-  Bank and the hatches, which show what passes. A generator on a full buffer showed its rating,
-  a consumer on an empty one its price, and a fully fitted Crystal Charger the charge its
-  crystal still lacked (Symo, 2026-12-18: "why does it show - 300,000,000 FE/T for a lithium
-  crystal?"; "it isnt instantly 0 when the buffer is full and it moves/uses/generated nothing")
-  — gate: the `shown` reading of every `EnergyBalanceTests` row (within a tenth of what the
-  buffer saw while it works; nought after 26 ticks standing still). A mean over a second is the
-  agent's call, his to change: the figure is nought within a second of a stop, not on the tick.
+- **The FE/t a window shows is what happened on that tick, never what would**: every FE a
+  machine makes or spends for its work goes through `MachineBlockEntity.make` / `spend` (`pay`
+  spends), which count it in a `machine/EnergyMeter` (never saved, never a ticker), and
+  `displayedEnergyRate()` is what the meter counted on the last tick the machine ticked
+  (`EnergyMeter.at`, `MachineBlockEntity.shownTick`), worked out when a window or Jade asks and
+  sent to nobody else; no machine overrides it but the Surge Bank and the hatches, which show
+  what passed. A generator on a full buffer showed its rating, a consumer on an empty one its
+  price, and a fully fitted Crystal Charger the charge its crystal still lacked (Symo,
+  2026-12-18: "why does it show - 300,000,000 FE/T for a lithium crystal?"; "it isnt instantly
+  0 when the buffer is full and it moves/uses/generated nothing"). RETIRED 2026-12-19: the
+  mean over the last twenty ticks, the agent's call (Symo: "FE/t number should be per tick like
+  every other mod does it i think not per second aggregated only sent when the client needs it
+  ofc"). What follows from a tick's figure: a machine fed less than it draws shows its rate and
+  nought in turn, and a maker paid in lumps shows the lump on its tick. The Surge Bank shows
+  what passed its faces on the tick; its own leak is kept out of the figure (the agent's call,
+  his to change). The Energy Injector's figure stays the mean of twenty ticks, his ask of
+  2026-12-17 — gates: the `shown` reading of every `EnergyBalanceTests` row (within a tenth of
+  what the buffer saw on that tick while it works; a figure on any tick it stands still on a
+  full or an empty buffer is red) and `SurgeBankTests.theFigureABankShowsIsWhatPassedOnThatTick`.
   `knowledge/energy-and-balance.md`.
 - **A controller broken while it works gives back what it took, never what it would have
   made**: the Crude Blast Furnace keeps the batch's charge (`KEY_CHARGE`, through
@@ -781,6 +813,17 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `MachineFrameworkTests.assertWindowFits` on a controller as it stands formed (the build
   tests of the Electric Blast Furnace, the plants and the tap); the screen's half is a HAZARD
   above.
+- **A square button wears a picture of what it is set to**, and the MENU names the picture
+  (`menu/Icons`, `MachineMenu.icon(Box)`, `FluxCouplerMenu.icon`): the screen draws that one
+  and no other (`Chrome.iconButton`), in the ink that reads on the button's colour, and a
+  button that cycles wears another picture for every setting. A machine's side button and
+  mode button, a controller's eye, the Tesla Array's two and the Flux Coupler's switch were
+  bare squares in their colour (Symo, 2026-12-19: "also we have many UI buttons (side config,
+  flux coupler UI) which have 0 icons at all and are just plain squares, we need icons"). The
+  glyphs are the agent's, his to change — gate
+  `MachineFrameworkTests.everySquareButtonWearsAPictureOfWhatItIsSetTo` (a square button box
+  of a menu class that the walk did not see is red, so a new button is red until it wears
+  one); the screen's half is a HAZARD above. `knowledge/item-and-button-pictures.md`.
 - **Tooltips are one line of fact and one line of hint.** No sentences explaining the concept; the
   item tooltip and the README are where prose lives. The one exception is a cycling button's
   list of its choices (`Chrome.cycleTooltip`, the rule above).
@@ -1104,8 +1147,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   - Filters are an ITEM (`FilterItem`): one list, per-entry IN / OUT and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
   - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
-    senders' clocks ARE the schedule, a pass that moved nothing backs off; never a ticker on
-    `LogicPadBlockEntity`, never a pass interval.
+    senders' clocks ARE the schedule; never a ticker on `LogicPadBlockEntity`, never a pass
+    interval. **A sender that moved nothing lies quiet for itself** (`PadChannel.movedNothing`,
+    `dueAt(time, wake)`, `nextTryAt`): it is tried again `idleIntervalTicks` (40) later or on
+    the pass after its network is woken (`LinkNetworkManager.wakeNow`), and the network comes
+    back when the NEXT of its senders is tried. RETIRED 2026-12-20: "a pass that moved nothing
+    backs off", the whole network asleep for forty ticks. A sender with plenty to move slept
+    behind one with nothing, and behind every pass a wake brought between two of its sends: the
+    showroom's Tesla Array, among the pack's mods, sent 81 to 117 times in 300 ticks where its
+    Delay of 2 allows 150, and filled (Symo, 2026-12-18: "the pad extracting from the tesla coil
+    isnt working like is 8.4 MFE/t but is filling up, but when i turn on push its empty
+    instantly"; 2026-12-19: "its the fucking showroom tesla thingy") — gates
+    `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` (red: 2 sends where 10
+    were due) and `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (red: 4 where 21 were
+    due), with `anIdleNetworkPicksUpWhatArrivesLater` for the look that stays, and in his own
+    place the showroom's check on its array (`BenchStationTests.theShowroomRunsOnItsOwn`; the
+    back-off's red shows only under `-Pcompat`, `knowledge/showroom.md`).
   - Nothing about a network is computed twice while nothing changes (`changed()`, `touch()`,
     `wake`); a neighbour change only wakes; `threeHundredPadsAndFiftyPushersStayCheap` guards it.
   - A network is a named, coloured thing its maker owns (private by default, invites, transfer,
@@ -1162,14 +1219,36 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     (`logistics/PadOverlayLayout.line`; Symo, 2026-12-17: "the debug text when holding the
     linking tool is too close to the pad, hard to make out") — gate
     `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`.
+    **The pad in a hand is a placed pad on its first channel**: `block/logic_pad.png` is
+    `logic_pad_off` with its ring in `PadLook.ringColour(0)`, white, written by
+    `generate_item_mockups.py`, on the placed plate's own slab at a block's angle and 0.85 of a
+    slot (`display.gui`, a block's is 0.625; the agent's number). It was the mod's blue, which
+    no placed pad is, and two rounds of other shapes were sent back (Symo, 2026-12-19: "the pad
+    icons are all trash, take the current one make it a bit bigger but make it less blue since
+    it isnt blue ingame") — gate `PadLookTests.thePadInAHandLooksLikeAPadOnItsFirstChannel`.
     `knowledge/pad-look.md`.
+  - **Only Out is held to an Amount and a Delay**: a send carries the SENDING pad's Amount
+    (`LinkTransfer.run` budgets with the sender's `link.amount()`), a receiving pad takes all of
+    it that its block has room for (Keep still stops a receiver of items or of a fluid), and what
+    is pushed in through a pad's door is not counted at all. RETIRED 2026-12-19: "a receiver's
+    Amount is counted over the send" (`PadChannel.intakeLeft`, `intakeSend`, `took`), the agent's
+    design. It held every receiver behind the showroom's Tesla Array to 20,480 FE a send while
+    the array's own pad said 8.4 MFE/t, so the array filled (Symo, 2026-12-18: "the pad
+    extracting from the tesla coil isnt working like is 8.4 MFE/t but is filling up, but when i
+    turn on push its empty instantly"; 2026-12-19: "wdym its capped by the receiving pad's
+    amount? only the "Out" caps based on the upgrade, In and Passthrough have no limits"; on
+    holding a push to the tier's rate: "no push is passive so not our problem") — gates
+    `ForeignInventoryTests.aReceivingPadTakesAllASendCarriesOfItems`, `...OfAFluid`,
+    `...OfEnergy` and `aChargePushedThroughAPadIsAllSomewhereAfterwards`. An even split still
+    leaves a full receiver's share for the next send, and a pad that only receives still shows
+    its Amount and Delay, which do nothing until Out is on: both the agent's, his to change.
   - A pad holds no inventory; four spreads, each sending pad's own (nearest-first default,
     round robin, random, even split that shares what is on offer); fluids drain by `FluidStack`; filter slots are ghosts.
   - **A mover trusts the block at either end for ONE call** (`LinkTransfer.hand/sendFluid`,
     gate `ForeignInventoryTests` on the stand-ins of `ForeignInventories`): a simulated insert
     is believed for the one slot it was asked of and never summed over a block; a deep slot is
-    asked again while the receivers take all it gives; a block's tanks are offered one by one; a
-    receiver's Amount is counted over the send (`PadChannel.intakeLeft`); what neither end will
+    asked again while the receivers take all it gives; a block's tanks are offered one by one;
+    what neither end will
     hold is spilled at the sending pad, never destroyed; a SIMULATED push through a pad's door
     promises one slot's answer per block and asks a block reached twice once
     (`LinkTransfer.promise`); a receiver that took none of an item is not asked about that
@@ -1268,7 +1347,20 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   its own rate by the Coupler, another kind in the way waited for and nothing lost). RETIRED
   2026-12-18 on his word ("battery chemistries i want"): "Flux Crystals are ONE item", and
   with it the id `flux_crystal` and the config section of that name. The Flux Coupler has NO
-  internal buffer and draws straight from the working crystal. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
+  internal buffer and draws straight from the working crystal. **The coupler in a hand shows
+  the crystal it holds** (`FluxCouplerItem.shownCrystal`: the one it draws on before one that
+  waits, that before a spent one, the agent's reading; an override of the item model on
+  `SHOWN_CRYSTAL`, one picture a crystal under `item/flux_coupler/`, a folder of its own
+  because the guide's checks take a model beside the items' for an item). Holding a crystal
+  it is candidate B of the first sheet of 2026-12-19 in that crystal's colours, empty it is
+  candidate A of that sheet, each pixel for pixel (Symo, 2026-12-19: "flux coupler should be B
+  but then have the crystal texture inside of it when a crystal is inside of it"; of the
+  crystal's own squat picture under the clip: "the flux coupler is not the one i picked from
+  before tho"; of B's clip with nothing in it: "yeah but the empty one isnt the one i picked
+  earlier i picked this one") — gates `FluxCrystalTests.theCouplerShowsEveryCrystalItHolds`,
+  `generate_item_mockups.py` `coupler_check()` and `generate_icon_candidates.py --selftest`
+  (the two pictures against his picks as drawn on that sheet); the client's half is a HAZARD
+  above. `knowledge/item-and-button-pictures.md`. Item-hosted menus never put `SlotItemHandler` over a component-backed handler
   (`SimpleContainer` plus write-back; guard reads with `slot < contents.getSlots()`), and re-read
   the item before every click and on close (`refreshFromItem`): a pass that drained the crystal
   got its charge back from the window's stale copy — gate `FluxCouplerTests.

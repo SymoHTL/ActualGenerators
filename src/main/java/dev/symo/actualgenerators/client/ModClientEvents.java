@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.item.FluxCouplerItem;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.level.ItemLike;
@@ -114,6 +117,10 @@ public final class ModClientEvents {
                 ItemBlockRenderTypes.setRenderLayer(chemical.source().get(), RenderType.translucent());
                 ItemBlockRenderTypes.setRenderLayer(chemical.flowing().get(), RenderType.translucent());
             }
+            // The coupler's model asks which crystal the coupler holds: one component read and at
+            // most three stacks looked at for every coupler a frame draws.
+            ItemProperties.register(ModItems.FLUX_COUPLER.get(), FluxCouplerItem.SHOWN_CRYSTAL,
+                    (stack, level, entity, seed) -> FluxCouplerItem.shownValue(stack));
         });
     }
 

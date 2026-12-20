@@ -28,6 +28,9 @@ HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 8
 # The Extreme Temperature Casing: steel burnt dark, a warm brown-grey under the heat's glow.
 SCORCH = [(30, 24, 24), (52, 42, 40), (76, 62, 58), (104, 86, 78), (140, 118, 104)]
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
+# The Ultimate Tier Upgrade's own purple: the Void's greyed violet read as lavender on it
+# (Symo, 2026-12-19: "ultimate now sstill not purple enough").
+ULTIMATE = [(40, 6, 78), (78, 16, 140), (116, 30, 190), (150, 50, 226), (190, 104, 250)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
 # What the Crude Blast Furnace makes, cooler and darker than Silver. Defined here because the
@@ -1345,7 +1348,7 @@ FLUX_CRYSTALS = (
 )
 
 
-def flux_crystal(name, gem, metal):
+def flux_crystal_art(gem, metal):
     """A cut gem: a bright core, facet lines and a darker girdle, in a cup of its metal."""
     c = Canvas()
     body = (
@@ -1389,36 +1392,148 @@ def flux_crystal(name, gem, metal):
     c.dot(9, 11, metal[1])
     c.dot(4, 9, metal[1])
     c.dot(11, 9, metal[0])
-    c.save(name)
+    return c
 
 
 def flux_crystals():
     for name, gem, metal in FLUX_CRYSTALS:
-        flux_crystal(name, gem, metal)
+        flux_crystal_art(gem, metal).save(name)
+
+
+# The Flux Coupler: two jaws on a bar. Holding a crystal, a shard stands on the bar between
+# the jaws in that crystal's own colours, one picture a crystal, picked by the item model
+# (`ModItemModelProvider`). It is candidate B of the first sheet of 2026-12-19, pixel for pixel
+# where the crystal is the lead one (Symo: "flux coupler should be B but then have the crystal
+# texture inside of it when a crystal is inside of it"). Until he saw it, the model laid the
+# clip over the crystal's own picture, a squat gem as wide as the jaws stand apart: "the flux
+# coupler is not the one i picked from before tho". Empty, it is candidate A of that sheet,
+# pixel for pixel: taller jaws and an arc of flux between their tips. It was B's clip with
+# nothing in it for a day (Symo, 2026-12-19, with A's picture: "yeah but the empty one isnt
+# the one i picked earlier i picked this one").
+COUPLER_CLIP = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "..00........00..",
+    ".0430......0430.",
+    ".0320......0320.",
+    ".03200000000320.",
+    ".03344444444320.",
+    ".03222222222210.",
+    ".01111111111110.",
+    "..000000000000..",
+    "................",
+]
+# A, the coupler with nothing in it: digits are the casing, "a" to "e" the flux, darkest first.
+COUPLER_EMPTY = [
+    "................",
+    "................",
+    "..00........00..",
+    ".0430......0430.",
+    ".032c.e..e.c320.",
+    ".032dd.dd.dd320.",
+    ".032c..ee..c320.",
+    ".0320......0320.",
+    ".0320......0320.",
+    ".0320......0320.",
+    ".03200000000320.",
+    ".03344444444320.",
+    ".03222222222210.",
+    ".01111111111110.",
+    "..000000000000..",
+    "................",
+]
+
+
+# B's shard: "a" to "e" are the held crystal's gem ramp, darkest first.
+COUPLER_SHARD = [
+    "................",
+    ".......dc.......",
+    "......decb......",
+    ".....ddecbb.....",
+    ".....ddecbb.....",
+    ".....ddecba.....",
+    ".....cdecba.....",
+    ".....cdecba.....",
+    ".....ccdcba.....",
+    ".....bcdcba.....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+COUPLER_DIR = OUT_DIR / "flux_coupler"
+
+
+def coupler_clip():
+    c = Canvas()
+    c.paint(COUPLER_CLIP, CASING)
+    return c
+
+
+def coupler_empty():
+    """The coupler with nothing in it: the jaws stand tall and flux arcs between their tips."""
+    c = Canvas()
+    c.paint_ramps(COUPLER_EMPTY, {"01234": CASING, "abcde": FLUX})
+    return c
+
+
+def coupler_holding(gem):
+    """The clip with a shard of `gem` standing in it."""
+    c = coupler_clip()
+    c.paint_ramps(COUPLER_SHARD, {"abcde": gem})
+    return c
+
+
+def coupler_check():
+    """The shard stands on the bar between the jaws and covers none of the clip, every crystal's
+    picture shows the shard in that crystal's own colours, and no two are alike; or says so."""
+    clip = coupler_clip().img.load()
+    shard = [(x, y) for y, row in enumerate(COUPLER_SHARD) for x, char in enumerate(row) if char != "."]
+    assert len(shard) >= 30, f"the shard is {len(shard)} pixels, too few to read as a crystal"
+    for x, y in shard:
+        assert not clip[x, y][3], f"the shard covers the clip at {x}, {y}"
+    jaws = [x for x in range(SIZE) if clip[x, 8][3]]
+    inner = [x for x in jaws if x - 1 not in jaws or x + 1 not in jaws]
+    left, right = inner[1], inner[2]
+    assert all(left < x < right for x, _ in shard), f"the shard is not between the jaws ({left} and {right})"
+    foot = max(y for _, y in shard)
+    stands = [x for x, y in shard if y == foot]
+    assert all(clip[x, foot + 1][3] for x in stands), "the shard does not stand on the bar"
+    seen = set()
+    for name, gem, metal in FLUX_CRYSTALS:
+        held = coupler_holding(gem).img
+        own = {px[:3] for px in flux_crystal_art(gem, metal).img.getdata() if px[3]}
+        px = held.load()
+        for x, y in shard:
+            assert px[x, y][:3] in own, f"the coupler holding the {name} has a colour at {x}, {y} that the crystal has not"
+        seen.add(held.tobytes())
+    assert len(seen) == len(FLUX_CRYSTALS), "two crystals look alike in the coupler"
+    # The empty coupler: the same bar under taller jaws, and an arc that reaches from jaw to jaw.
+    empty = coupler_empty().img
+    assert empty.tobytes() not in seen, "the empty coupler looks like one holding a crystal"
+    bar = min(y for y in range(SIZE) if all(clip[x, y][3] for x in range(left, right + 1)))
+    for y in range(bar, SIZE):
+        for x in range(SIZE):
+            assert empty.getpixel((x, y)) == clip[x, y], f"the empty coupler's bar is not the held one's at {x}, {y}"
+    arc = [(x, y) for y, row in enumerate(COUPLER_EMPTY) for x, char in enumerate(row) if char in "abcde"]
+    assert arc, "the empty coupler has no arc between its jaws"
+    reach = {x for x, _ in arc}
+    assert min(reach) <= left + 1 and max(reach) >= right - 1, f"the arc does not reach from jaw to jaw ({min(reach)} to {max(reach)})"
+    assert max(y for _, y in arc) < bar, "the arc lies on the bar"
 
 
 def flux_coupler():
-    """A socketed cradle: a crystal seated in a metal clip, with a lead running off it."""
-    c = Canvas()
-    # The clip: a squat frame with an open top the crystal sits in.
-    c.rect(3, 5, 12, 13, CASING[2])
-    c.rect(4, 6, 11, 12, CASING[1])
-    c.hline(3, 12, 13, CASING[0])
-    c.hline(4, 11, 6, CASING[3])
-
-    # The crystal in the socket, cut off by the rim so it reads as seated rather than floating.
-    c.rect(6, 2, 9, 3, FLUX[2])
-    c.rect(5, 4, 10, 8, FLUX[2])
-    c.rect(6, 3, 8, 7, FLUX[3])
-    c.vline(7, 3, 7, FLUX[4])
-    c.rect(9, 4, 10, 8, FLUX[1])
-    c.hline(5, 10, 9, FLUX[0])
-
-    # The lead out of the bottom corner: what makes it a coupler rather than a lamp.
-    c.dot(12, 11, CASING[3])
-    c.dot(13, 12, CASING[3])
-    c.dot(13, 13, CASING[2])
-    c.save("flux_coupler")
+    coupler_check()
+    coupler_empty().save("flux_coupler")
+    for name, gem, metal in FLUX_CRYSTALS:
+        coupler_holding(gem).save(f"holding_{name}", COUPLER_DIR)
 
 
 def crystal_charger_side():
@@ -1754,10 +1869,19 @@ def pad_plate():
     return c
 
 
+# The first channel's colour on the ring, white dye (`PadLook.ringColour(0)`): the pad in a hand
+# is a pad on that channel. Until 2026-12-19 its ring was the mod's blue, which no placed pad
+# shows (Symo: "make it less blue since it isnt blue ingame"). Gate:
+# PadLookTests.thePadInAHandLooksLikeAPadOnItsFirstChannel.
+PAD_FIRST_CHANNEL = (249, 255, 254)
+
+
 def pad_base():
-    """The plate with its emitter ring in the item's blue: the Logic Pad in a hand."""
-    c = pad_plate()
-    c.paint(PAD_RING, FLUX, PAD_AT, PAD_AT)
+    """The Logic Pad in a hand: the placed pad with its ring on the first channel, the ring's
+    body tinted the way the model tints it (its grey times the channel's colour)."""
+    c = pad_off()
+    for (x, y), grey in pad_body().items():
+        c.dot(PAD_AT + x, PAD_AT + y, tuple(channel * grey // 255 for channel in PAD_FIRST_CHANNEL))
     return c
 
 
@@ -1767,7 +1891,9 @@ def pad_off():
     The ring's outline and an unlit eye, and the ring's body in the plate's own colour: the
     picture of a pad on no channel, so a renderer that knows no tint still shows a pad.
     """
-    c = pad_base()
+    c = pad_plate()
+    # Of this only the ring's outline stays: its body and its eye are painted over below.
+    c.paint(PAD_RING, FLUX, PAD_AT, PAD_AT)
     for (x, y), grey in pad_body().items():
         c.dot(PAD_AT + x, PAD_AT + y, tuple(channel * grey // 255 for channel in CASING[2]))
     for x, y in PAD_EYE:
@@ -1793,50 +1919,58 @@ def logic_pad():
         c.save(name, BLOCK_DIR)
 
 
-def link_range_upgrade():
-    """An aerial, not a chip -- range is a port upgrade, and it should not read as a machine one."""
+# The six-by-six box in the middle of a link card, where its emblem goes.
+CARD_EMBLEM = (5, 5)
+
+
+def link_card(ramp):
+    """The body the two cards of an Energy Injector's reach slots share: ten by twelve with
+    clipped corners, lit from the top left, the emblem's box left to the card.
+
+    One function for both, so they cannot drift apart (Symo, 2026-12-19, of the Link Range
+    Upgrade: "make it the same proportions as the dimension card")."""
     c = Canvas()
+    c.rect(3, 2, 12, 13, ramp[0])
+    c.rect(4, 3, 11, 12, ramp[1])
+    for x, y in ((3, 2), (12, 2), (3, 13), (12, 13)):
+        c.dot(x, y, TRANSPARENT)
 
-    # Base the mast stands on.
-    c.rect(4, 12, 11, 14, CASING[1])
-    c.rect(5, 12, 10, 13, CASING[3])
-    c.hline(5, 10, 12, CASING[4])
-    c.hline(4, 11, 14, CASING[0])
+    c.hline(4, 11, 3, ramp[3])
+    c.vline(4, 3, 12, ramp[2])
+    c.hline(4, 11, 12, ramp[0])
+    c.vline(11, 4, 12, ramp[0])
+    return c
 
-    # Mast.
-    c.vline(7, 3, 12, NICKEL[1])
-    c.vline(8, 3, 12, NICKEL[3])
 
-    # Cross elements, widening downwards.
-    for y, half in ((5, 2), (7, 3), (9, 4)):
-        c.hline(8 - half, 7 + half, y, NICKEL[2])
-        c.dot(8 - half, y, NICKEL[0])
-        c.dot(7 + half, y, NICKEL[0])
+# The reach as two arcs round a source in the emblem's lower left corner. A map, not a
+# distance formula: at six pixels a formula's arcs come out with gaps.
+RANGE_EMBLEM = [
+    "ccc...",
+    "...c..",
+    "dd..c.",
+    "..d..c",
+    "e..d.c",
+    "ee.d.c",
+]
 
-    # Signal off the tip.
-    c.dot(7, 2, FLUX[4])
-    c.dot(8, 2, FLUX[4])
-    c.dot(5, 1, FLUX[2])
-    c.dot(10, 1, FLUX[2])
-    c.dot(4, 0, FLUX[1])
-    c.dot(11, 0, FLUX[1])
 
-    c.save("link_range_upgrade")
+def link_range_card():
+    """The Unbound Link Card's body in steel, its reach as arcs: a card, since it goes in the
+    injector's reach slot beside that one and no longer in a pad (it was an aerial until
+    2026-12-19)."""
+    c = link_card(CASING)
+    x, y = CARD_EMBLEM
+    c.paint_ramps(RANGE_EMBLEM, {"abcde": FLUX}, x, y)
+    return c
+
+
+def link_range_upgrade():
+    link_range_card().save("link_range_upgrade")
 
 
 def unbound_link_card():
     """Card-shaped like the config card, void-coloured: same slot family, different rules."""
-    c = Canvas()
-
-    c.rect(3, 2, 12, 13, VOID[0])
-    c.rect(4, 3, 11, 12, VOID[1])
-    for x, y in ((3, 2), (12, 2), (3, 13), (12, 13)):
-        c.dot(x, y, TRANSPARENT)
-
-    c.hline(4, 11, 3, VOID[3])
-    c.vline(4, 3, 12, VOID[2])
-    c.hline(4, 11, 12, VOID[0])
-    c.vline(11, 4, 12, VOID[0])
+    c = link_card(VOID)
 
     # An eye in the middle: the thing that costs a network its second card.
     eye = [
@@ -1916,9 +2050,10 @@ def main():
     tier_upgrade("gold_tier_upgrade", GOLD)
     tier_upgrade("diamond_tier_upgrade", FLUX)
     tier_upgrade("netherite_tier_upgrade", TRIM)
-    # Purple, the palette's Void: the Nether Star's pale violet read as white beside iron's
-    # (Symo, 2026-12-18: "ultimate tier upgrade should be purple").
-    tier_upgrade("ultimate_tier_upgrade", VOID)
+    # Purple, and a ramp of its own: the Nether Star's pale violet read as white beside iron's
+    # (Symo, 2026-12-18: "ultimate tier upgrade should be purple"), and the palette's Void as
+    # lavender (2026-12-19: "ultimate now sstill not purple enough").
+    tier_upgrade("ultimate_tier_upgrade", ULTIMATE)
     config_card()
     linking_tool()
     thermal_probe()

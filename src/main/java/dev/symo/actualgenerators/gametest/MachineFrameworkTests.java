@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.PadAction;
@@ -2805,6 +2806,193 @@ public final class MachineFrameworkTests {
                     : "not drawn, and its press made " + after));
         }
         return 1;
+    }
+
+    /** A button's edge and one pixel of its colour stay clear all round its picture. */
+    private static final int PICTURE_MARGIN = 2;
+    /** A picture has at least this much ink: fewer pixels are a dot. */
+    private static final int PICTURE_INK = 5;
+
+    /**
+     * Every square button of every window wears a picture of what it is set to: a bare square in
+     * its colour says nothing about what a press does (Symo, 2026-12-19: "also we have many UI
+     * buttons (side config, flux coupler UI) which have 0 icons at all and are just plain
+     * squares, we need icons"). Every machine window's redstone, side and mode button, a
+     * controller's eye, the Tesla Array's two and the Flux Coupler's switch: the menu names a
+     * picture for it, the picture stands inside the button with two pixels to spare and is more
+     * than a dot, no two buttons of one window wear the same, and a button that cycles wears
+     * another for every setting. And every square box a menu class names a button is one the walk
+     * saw, so a new one is red until it wears a picture. That the screen draws the picture the
+     * menu names is client code and not seen here.
+     */
+    @GameTest(template = EMPTY)
+    public static void everySquareButtonWearsAPictureOfWhatItIsSetTo(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        int presses = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> pictureWalk(player, name, seen, wrong));
+
+        // The coupler's window belongs to an item and its switch stands where a machine's redstone button does.
+        if (pictureFits("flux_coupler", FluxCouplerMenu.TOGGLE_BUTTON, FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON),
+                wrong)) {
+            seen.merge("the coupler's switch", 1, Integer::sum);
+        }
+
+        Set<Class<?>> holders = new java.util.LinkedHashSet<>();
+        holders.add(MachineLayout.class);
+        for (Class<?> menu : MenuClasses.all()) {
+            for (Class<?> in = menu; AbstractContainerMenu.class.isAssignableFrom(in); in = in.getSuperclass()) {
+                holders.add(in);
+            }
+        }
+        for (Class<?> holder : holders) {
+            for (java.lang.reflect.Field field : holder.getDeclaredFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers()) || field.getType() != MachineLayout.Box.class) {
+                    continue;
+                }
+                MachineLayout.Box box;
+                try {
+                    field.setAccessible(true);
+                    box = (MachineLayout.Box) field.get(null);
+                } catch (ReflectiveOperationException | RuntimeException failed) {
+                    throw new GameTestAssertException("cannot read " + holder.getSimpleName() + "." + field.getName()
+                            + ": " + failed);
+                }
+                if (box != null && isSquareButton(box) && !seen.containsKey(box.name())) {
+                    wrong.add(holder.getSimpleName() + "." + field.getName() + " is a square button (" + box.name()
+                            + ") the walk saw in no window, so nothing says it wears a picture");
+                }
+            }
+        }
+
+        ActualGenerators.LOGGER.info("[picture] {} presses in {} windows, buttons seen: {}", presses, windows.size(), seen);
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[picture] {}", line);
+        }
+        helper.assertTrue(seen.getOrDefault("redstone button", 0) > 5, "the walk found the machines' redstone buttons: " + seen);
+        helper.assertTrue(seen.getOrDefault("side config button", 0) > 5, "the walk found the side buttons: " + seen);
+        helper.assertValueEqual(seen.getOrDefault("mode button", 0), 1, "mode buttons the walk found (the Crystal Charger's)");
+        helper.assertTrue(seen.getOrDefault("preview button", 0) >= 5, "the walk found the controllers' eyes: " + seen);
+        helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
+        helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
+        helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
+        // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
+    }
+
+    private static boolean isSquareButton(MachineLayout.Box box) {
+        return box.name().endsWith(" button") && box.width() == box.height();
+    }
+
+    /** Every square button of the open machine window, and its cycling ones through every setting. */
+    private static int pictureWalk(ServerPlayer player, String name, Map<String, Integer> seen, List<String> wrong) {
+        if (!(player.containerMenu instanceof MachineMenu<?> menu)) {
+            return 0;
+        }
+        // The buttons the window has, by what the menu says of itself.
+        Set<MachineLayout.Box> buttons = new java.util.LinkedHashSet<>();
+        if (menu.hasRedstoneButton()) {
+            buttons.add(MachineLayout.REDSTONE_BUTTON);
+        }
+        if (menu.hasSideConfig()) {
+            buttons.add(MachineLayout.CONFIG_BUTTON);
+        }
+        if (menu.hasModeButton()) {
+            buttons.add(MachineLayout.mode());
+        }
+        if (menu instanceof MultiblockControllerMenu<?> controller && controller.showsPreviewRow()) {
+            buttons.add(MachineLayout.PREVIEW_BUTTON);
+        }
+        for (MachineLayout.Box box : menu.extraChrome()) {
+            if (isSquareButton(box)) {
+                buttons.add(box);
+            }
+        }
+        if (menu instanceof TeslaArrayMenu) {
+            // Listed only on a standing array, which this walk does not build; their pictures are asked all the same.
+            buttons.add(TeslaArrayMenu.SEED_BUTTON);
+            buttons.add(TeslaArrayMenu.SEED_MODE_BUTTON);
+        }
+        Map<String, String> worn = new HashMap<>();
+        for (MachineLayout.Box box : buttons) {
+            seen.merge(box.name(), 1, Integer::sum);
+            Icons.Icon icon = menu.icon(box);
+            if (pictureFits(name, box, icon, wrong)) {
+                String other = worn.put(icon.drawn(), box.name());
+                if (other != null) {
+                    wrong.add(name + ": its " + box.name() + " and its " + other + " wear the same picture, " + icon.name());
+                }
+            }
+        }
+        int presses = 0;
+        if (menu.hasRedstoneButton()) {
+            presses += pictureCycle(name, MachineLayout.REDSTONE_BUTTON, RedstoneMode.values().length, menu,
+                    () -> menu.clickMenuButton(player, MachineMenu.BUTTON_CYCLE_REDSTONE), wrong);
+        }
+        if (menu.hasModeButton()) {
+            // A mode button is a machine that runs two ways (MachineMenu.hasModeButton).
+            presses += pictureCycle(name, MachineLayout.mode(), 2, menu,
+                    () -> menu.clickMenuButton(player, MachineMenu.BUTTON_TOGGLE_MODE), wrong);
+        }
+        if (menu instanceof TeslaArrayMenu) {
+            presses += pictureCycle(name, TeslaArrayMenu.SEED_MODE_BUTTON, TeslaArrayBlockEntity.SeedMode.values().length, menu,
+                    () -> menu.clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED_MODE), wrong);
+        }
+        return presses;
+    }
+
+    /** Whether a button has a picture, and whether it is one: inside the button, more than a dot, its rows one width. */
+    private static boolean pictureFits(String name, MachineLayout.Box box, Icons.Icon icon, List<String> wrong) {
+        if (icon == null) {
+            wrong.add(name + ": its " + box.name() + " wears no picture");
+            return false;
+        }
+        for (String row : icon.rows()) {
+            if (row.length() != icon.width()) {
+                wrong.add(name + ": the picture on its " + box.name() + " (" + icon.name() + ") has rows of "
+                        + row.length() + " and of " + icon.width() + " pixels, so it does not stand in the middle");
+                break;
+            }
+        }
+        if (!box.grow(-PICTURE_MARGIN).holds(icon.in(box))) {
+            wrong.add(name + ": the picture on its " + box.name() + " (" + icon.name() + ") is " + icon.width() + " by "
+                    + icon.height() + ", more than a button of " + box.width() + " by " + box.height() + " holds with "
+                    + PICTURE_MARGIN + " pixels to spare");
+        }
+        if (icon.ink() < PICTURE_INK) {
+            wrong.add(name + ": the picture on its " + box.name() + " (" + icon.name() + ") is " + icon.ink()
+                    + " pixels of ink, a dot");
+        }
+        return true;
+    }
+
+    /** A cycling button pressed once for every setting it has: it wears a picture for each and no two are the same. */
+    private static int pictureCycle(String name, MachineLayout.Box box, int settings, MachineMenu<?> menu, Runnable press,
+                                    List<String> wrong) {
+        Set<String> pictures = new java.util.LinkedHashSet<>();
+        for (int at = 0; at < settings; at++) {
+            Icons.Icon icon = menu.icon(box);
+            if (icon == null) {
+                // Said once already by the walk over the buttons.
+                return at;
+            }
+            pictures.add(icon.name());
+            press.run();
+        }
+        Set<String> drawn = new HashSet<>();
+        for (int at = 0; at < settings; at++) {
+            drawn.add(menu.icon(box).drawn());
+            press.run();
+        }
+        if (drawn.size() != settings) {
+            wrong.add(name + ": its " + box.name() + " has " + settings + " settings and wears " + drawn.size()
+                    + " pictures for them: " + pictures);
+        }
+        return settings * 2;
     }
 
     private static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);
