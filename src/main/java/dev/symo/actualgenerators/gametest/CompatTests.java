@@ -126,7 +126,15 @@ public final class CompatTests {
             "industrialforegoing", "immersiveengineering", "modern_industrialization", "rftoolspower",
             "ftbchunks", "fluxnetworks", "dankstorage", "projecte", "laserio", "justdirethings", "entangled",
             "apothic_spawners", "dimstorage", "draconicevolution", "sfm", "integrateddynamics", "integratedtunnels",
-            "oritech", "rftoolsstorage", "xnet", "buildinggadgets2", "constructionstick");
+            "oritech", "rftoolsstorage", "xnet", "buildinggadgets2", "constructionstick",
+            // FTB Continuum 2's, with no rig of ours before 2026-12-20
+            "kubejs", "rhino", "ftbmaterials", "ftbunearthed", "lychee", "kiwi", "patchouli", "pneumaticcraft",
+            "modularrouters", "actuallyadditions", "nuclearcraft", "nuclear_radiation", "sophisticatedbackpacks",
+            "xycraft_core", "xycraft_machines", "xycraft_world", "glodium", "extendedae", "advanced_ae",
+            "rftoolsbuilder", "rftoolsutility", "cb_multipart", "translocators", "packagedauto",
+            "mekanisticrouters", "createaddition", "tfmg", "energymeter", "quantumflux", "pocketstorage",
+            "trashcans", "replication", "hostilenetworks", "excessive_utilities", "irregular_implements", "aaron",
+            "curios");
 
     private static final BlockPos BEHIND_NEAR = NEAR.north();
     private static final BlockPos BESIDE_NEAR = NEAR.east();
@@ -204,7 +212,7 @@ public final class CompatTests {
      * tanks and how deep. The rigs below are built on these rows, and a row that changes with a
      * mod's version is the first thing to read.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 800)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 1500)
     public static void theTableOfWhatEachBlockPutsBehindAFace(GameTestHelper helper) {
         List<String> ids = List.of(
                 "sophisticatedstorage:barrel", "sophisticatedstorage:chest", "sophisticatedstorage:netherite_barrel",
@@ -272,7 +280,51 @@ public final class CompatTests {
                 "oritech:powered_furnace_block", "oritech:basic_generator_block", "oritech:charger_block",
                 "oritech:item_pipe", "oritech:energy_pipe", "oritech:fluid_pipe",
                 "rftoolsstorage:modular_storage",
-                "xnet:controller", "xnet:connector");
+                "xnet:controller", "xnet:connector",
+                // FTB Continuum 2's (2026-12-20)
+                "pneumaticcraft:reinforced_chest", "pneumaticcraft:smart_chest", "pneumaticcraft:small_tank",
+                "pneumaticcraft:medium_tank", "pneumaticcraft:omnidirectional_hopper", "pneumaticcraft:liquid_hopper",
+                "pneumaticcraft:charging_station", "pneumaticcraft:pneumatic_dynamo", "pneumaticcraft:flux_compressor",
+                "pneumaticcraft:thermopneumatic_processing_plant", "pneumaticcraft:aerial_interface",
+                "modularrouters:modular_router",
+                "actuallyadditions:battery_box", "actuallyadditions:coal_generator", "actuallyadditions:crusher",
+                "actuallyadditions:powered_furnace", "actuallyadditions:item_interface",
+                "actuallyadditions:phantom_itemface", "actuallyadditions:fermenting_barrel",
+                "actuallyadditions:canola_press", "actuallyadditions:lava_factory_controller",
+                "actuallyadditions:laser_relay", "actuallyadditions:laser_relay_item",
+                "actuallyadditions:laser_relay_fluids", "actuallyadditions:energizer",
+                "actuallyadditions:fluid_collector",
+                "advanced_ae:adv_pattern_provider", "advanced_ae:reaction_chamber",
+                "extendedae:ex_pattern_provider", "extendedae:ex_interface", "extendedae:oversize_interface",
+                "extendedae:ingredient_buffer", "extendedae:ex_molecular_assembler", "extendedae:ex_inscriber",
+                "extendedae:ex_drive", "extendedae:crystal_assembler",
+                "createaddition:modular_accumulator", "createaddition:portable_energy_interface",
+                "createaddition:electric_motor", "createaddition:alternator", "createaddition:rolling_mill",
+                "tfmg:accumulator", "tfmg:steel_fluid_tank", "tfmg:generator",
+                "quantumflux:quantum_pylon",
+                "packagedauto:packager", "packagedauto:unpackager", "packagedauto:crafter",
+                "replication:matter_tank", "replication:chip_storage", "replication:replicator",
+                "replication:disintegrator",
+                "rftoolsutility:tank", "rftoolsbuilder:builder",
+                "hostilenetworks:sim_chamber", "hostilenetworks:loot_fabricator",
+                "energymeter:meter",
+                "trashcans:item_trash_can", "trashcans:liquid_trash_can", "trashcans:energy_trash_can",
+                "trashcans:ultimate_trash_can",
+                "xycraft_machines:buffer", "xycraft_machines:soaryn_box", "xycraft_machines:collector",
+                "xycraft_machines:charger", "xycraft_machines:extractor", "xycraft_machines:fabricator",
+                "xycraft_machines:item_io", "xycraft_machines:void_container", "xycraft_machines:power_core",
+                "xycraft_machines:hydro_pump", "xycraft_machines:fluid_void",
+                "nuclearcraft:basic_barrel", "nuclearcraft:basic_storage_container",
+                "nuclearcraft:basic_lithium_ion_battery", "nuclearcraft:basic_voltaic_pile",
+                "nuclearcraft:uranium_rtg", "nuclearcraft:solar_panel_basic", "nuclearcraft:decay_generator",
+                "nuclearcraft:fuel_reprocessor",
+                "excessive_utilities:mini_chest", "excessive_utilities:slightly_larger_chest",
+                "excessive_utilities:player_chest", "excessive_utilities:trash_can",
+                "excessive_utilities:trash_can_energy", "excessive_utilities:trash_can_fluid",
+                "excessive_utilities:wireless_fe_battery", "excessive_utilities:furnace_generator",
+                "excessive_utilities:magmatic_generator",
+                "irregular_implements:nature_chest", "irregular_implements:water_chest",
+                "irregular_implements:player_interface");
         List<String> wrong = new ArrayList<>();
         int tick = 1;
         for (String id : ids) {
@@ -351,7 +403,9 @@ public final class CompatTests {
                 continue;
             }
             net.minecraft.world.item.crafting.Recipe<?> recipe = holder.value();
-            String type = String.valueOf(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()));
+            ResourceLocation typeKey = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+            // A type nobody registered is named by the recipe that carries it.
+            String type = typeKey != null ? typeKey.toString() : "unregistered type of " + holder.id();
             ItemStack made;
             try {
                 made = recipe.getResultItem(level.registryAccess());
@@ -449,6 +503,33 @@ public final class CompatTests {
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
     public static void anAe2SkyStoneChestTakesASendAndGivesItBack(GameTestHelper helper) {
         itemsThereAndBack(helper, "ae2:sky_stone_chest");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aNuclearCraftStorageContainerTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "nuclearcraft:basic_storage_container");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aXyCraftBoxTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "xycraft_machines:soaryn_box");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void anExcessiveUtilitiesChestTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "excessive_utilities:slightly_larger_chest");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void anExtendedAeIngredientBufferTakesASendAndGivesItBack(GameTestHelper helper) {
+        // Its slots say they hold the largest int and take a stack each (36 x 64 of 4,096 sent,
+        // 2026-12-20): a store of thirty-six stacks, not a deep slot.
+        itemsThereAndBack(helper, "extendedae:ingredient_buffer");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
+    public static void aPneumaticCraftReinforcedChestTakesASendAndGivesItBack(GameTestHelper helper) {
+        itemsThereAndBack(helper, "pneumaticcraft:reinforced_chest");
     }
 
     /**
@@ -576,6 +657,26 @@ public final class CompatTests {
         fluidThereAndBack(helper, "functionalstorage:fluid_1");
     }
 
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aNuclearCraftBarrelTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "nuclearcraft:basic_barrel");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void anRfToolsTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "rftoolsutility:tank");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aPneumaticCraftTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "pneumaticcraft:small_tank");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aTfmgSteelTankTakesASendAndGivesItBack(GameTestHelper helper) {
+        fluidThereAndBack(helper, "tfmg:steel_fluid_tank");
+    }
+
     /** The real block with two tanks behind one face: water in the first, lava in the second, a pad told to send lava. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 200)
     public static void aLavaFilterFindsTheLavaBehindTheWaterInAFluidDrawer(GameTestHelper helper) {
@@ -615,6 +716,21 @@ public final class CompatTests {
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
     public static void anEnderIoCapacitorBankTakesChargeAndGivesItBack(GameTestHelper helper) {
         energyThereAndBack(helper, "enderio:basic_capacitor_bank");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aNuclearCraftBatteryTakesChargeAndGivesItBack(GameTestHelper helper) {
+        energyThereAndBack(helper, "nuclearcraft:basic_lithium_ion_battery");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aTfmgAccumulatorTakesChargeAndGivesItBack(GameTestHelper helper) {
+        energyThereAndBack(helper, "tfmg:accumulator");
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
+    public static void aCreateAdditionsAccumulatorTakesChargeAndGivesItBack(GameTestHelper helper) {
+        energyThereAndBack(helper, "createaddition:modular_accumulator");
     }
 
     /**
