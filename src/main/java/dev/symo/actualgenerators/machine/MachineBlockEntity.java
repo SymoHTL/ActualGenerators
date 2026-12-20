@@ -134,9 +134,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private final PerTickDoors perTick = new PerTickDoors();
     @NotSaved("the idle back-off: a load starts awake and looks for work at once")
     private int workCooldown;
-    /** What the machine's own work put into its buffer and took out of it, the last second of it. */
-    @NotSaved("a reading of the last second: counted again from the first tick of work after a load")
+    /** What the machine's own work put into its buffer and took out of it, a count a tick. */
+    @NotSaved("a reading of the last tick: counted again from the first tick of work after a load")
     private final EnergyMeter worked = new EnergyMeter();
+    @NotSaved("the game time of this block's newest tick, which says what tick a figure is of: set by the first tick after a load")
+    private long tickedAt = -1;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
                                  BlockPos pos,
@@ -266,8 +268,13 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     /**
      * FE/t this machine moved on its own account: what its work put into its buffer less what
-     * it took out, over the last twenty ticks, a tick. Above nought it is making, below it is
-     * spending, and it is nought a second after the last FE of work, whatever stopped it.
+     * it took out on ONE tick, {@link #shownTick}. Above nought it is making, below it is
+     * spending, and it is nought for a tick that did no work, whatever stopped it. RETIRED
+     * 2026-12-19: the mean over the last twenty ticks, the agent's call of the day before
+     * (Symo: "FE/t number should be per tick like every other mod does it i think not per
+     * second aggregated only sent when the client needs it ofc"). Nothing is sent for it: a
+     * window that is open reads it, and a machine fed every other tick shows its rate and
+     * nought in turn.
      *
      * <p>MEASURED, never worked out: every FE of work goes through {@link #make},
      * {@link #spend} or {@link #pay}, which count it. Until 2026-12-19 each machine said what
@@ -282,8 +289,18 @@ public abstract class MachineBlockEntity extends BlockEntity {
         if (level == null) {
             return 0;
         }
-        long perTick = worked.perTick(level.getGameTime());
-        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, perTick));
+        return (int) Math.clamp(worked.at(level.getGameTime(), shownTick()), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    /**
+     * The tick a per-tick figure is of: this one once the block has ticked in it, the one
+     * before until then. A window asks before the block entities of its tick have had their
+     * turn (the player's own tick sends the window's numbers), and a tick still to come has
+     * moved nothing; whatever asks after them (Jade, a test) gets the tick just done.
+     */
+    protected final long shownTick() {
+        long now = level.getGameTime();
+        return tickedAt == now ? now : now - 1;
     }
 
     /** FE the machine made by its own work: into the buffer and into the figure its window shows. Returns what fit. */
@@ -483,6 +500,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
     // ------------------------------------------------------------------ ticking
 
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
+        tickedAt = level.getGameTime();
         applyTuningIfChanged();
         if (powerUnread) {
             powerUnread = false;
@@ -1002,6 +1020,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     private void onEnergyChanged() {
         setChanged();
+        bufferChanged();
+    }
+
+    /** The buffer holds another amount than a moment ago, whoever changed it: for a block whose figure is what PASSES (the Surge Bank). */
+    protected void bufferChanged() {
     }
 
     /**

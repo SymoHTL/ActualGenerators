@@ -855,10 +855,11 @@ public final class ServerConfig {
         BUILDER.comment("Logic Pads: the wireless logistics network.").push("logic_pads");
 
         BUILDER.comment(
-                "Ticks between passes on a network that moved nothing last time.",
+                "Ticks a sending pad waits after a send that moved nothing, before it looks again.",
                 "Nothing tells a pad that somebody put an item in a chest six hundred blocks away,",
-                "so a network with a source has to look. This is how slowly it looks while there is",
-                "nothing to find; the first thing it does move puts it back on the fast interval.");
+                "so a pad with a source has to look. This is how slowly it looks while there is",
+                "nothing to find; the first thing it does move puts it back on its own Delay.",
+                "Every sender waits for itself: one with nothing to move holds up no other.");
         LINK_IDLE_INTERVAL_TICKS = BUILDER.defineInRange("idleIntervalTicks", 40, 1, 1200);
 
         BUILDER.comment(

@@ -441,10 +441,19 @@ public final class ShowroomStations {
             return face;
         }
 
+        private long arrayPeak;
+        private long arrayHolds;
+        private long arrayNow;
+        private long bankRoomNow;
+        private int bankHadRoom;
+
         @Override
         String report() {
             EnergyInjectorBlockEntity injector = EnergyBalanceTests.at(helper(), INJECTOR, EnergyInjectorBlockEntity.class);
-            return watch.report() + "; the injector holds " + injector.energyStorage().stored();
+            return watch.report() + "; the injector holds " + injector.energyStorage().stored()
+                    + String.format(Locale.ROOT, "; the Tesla Array held at most %,d of its %,d FE on the %d ticks the Surge Bank"
+                            + " had room for a second of what it makes, and holds %,d now with room for %,d in the bank",
+                    arrayPeak, arrayHolds, bankHadRoom, arrayNow, bankRoomNow);
         }
 
         @Override
@@ -465,6 +474,23 @@ public final class ShowroomStations {
             watch.stands("Electric Blast Furnace", electric, now);
             watch.stands("Annihilation Furnace", annihilation, now);
             watch.stands("Tesla Array", tesla, now);
+            // Symo saw this array fill behind a pad that said 8.4 MFE/t (2026-12-18): first the
+            // receiving pads' own Amount held every send to 20,480 FE, then, among the pack's
+            // mods, the whole network slept after every pass that moved nothing. An array over
+            // half full while the bank has room for a second of what it makes is that again.
+            SurgeBankBlockEntity store = EnergyBalanceTests.at(helper, BANK, SurgeBankBlockEntity.class);
+            arrayHolds = tesla.energyStorage().capacity();
+            arrayNow = tesla.energyStorage().stored();
+            bankRoomNow = store.energyStorage().capacity() - store.energyStorage().stored();
+            if (bankRoomNow >= 20L * tesla.ratedEnergyPerTick()) {
+                bankHadRoom++;
+                arrayPeak = Math.max(arrayPeak, arrayNow);
+            }
+            if (arrayPeak * 2 > arrayHolds) {
+                return String.format(Locale.ROOT, "the Tesla Array stood at %,d of its %,d FE while the Surge Bank had room"
+                        + " for a second of what it makes: the array's pad does not carry what the array makes",
+                        arrayPeak, arrayHolds);
+            }
             lamps.forEach((name, lamp) -> watch.lit(name, helper, lamp, now));
 
             List<String> away = new ArrayList<>();

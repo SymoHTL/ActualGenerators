@@ -7,11 +7,11 @@ import java.util.Arrays;
  * longs and no ticker; a count is forgotten when its tick is looked at again. Never saved: it
  * is a reading of the last second, counted again from the first FE after a load.
  *
- * <p>Two readings are kept this way: what an Energy Injector paid (Symo, 2026-12-17: "the
- * energy injector should show the energy usage over the last 20 ticks per tick") and what a
- * machine made or spent by its own work, the FE/t its window shows (Symo, 2026-12-18: "the
- * input/putput FE/T number is like wrong becausse it isnt instantly 0 when the buffer is full
- * and it moves/uses/generated nothing").
+ * <p>Two kinds of reading are kept this way. What an Energy Injector paid is the whole
+ * second of it, a tick (Symo, 2026-12-17: "the energy injector should show the energy usage
+ * over the last 20 ticks per tick"): {@link #sum}. The FE/t a machine's window shows is ONE
+ * tick of it, the last whole one (Symo, 2026-12-19: "FE/t number should be per tick like
+ * every other mod does it i think not per second aggregated"): {@link #at}.
  */
 public final class EnergyMeter {
     /** How far back a reading looks: a second. */
@@ -40,9 +40,10 @@ public final class EnergyMeter {
         return sum;
     }
 
-    /** {@link #sum} a tick, to the nearest FE. */
-    public long perTick(long now) {
-        return Math.round(sum(now) / (double) TICKS);
+    /** What was counted under {@code tick}: one of the last {@link #TICKS} ticks up to {@code now}, nought for any other. */
+    public long at(long now, long tick) {
+        forgetBefore(now);
+        return tick <= now && tick > now - TICKS ? counts[(int) Math.floorMod(tick, (long) TICKS)] : 0;
     }
 
     /** Empties the counts of every tick since the last look, all of them after a second or a clock set back. */

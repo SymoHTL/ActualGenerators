@@ -37,25 +37,42 @@ for), then what he added. A box is ticked when the thing is built AND its test w
   bottom". Built 2026-12-19 for every window: the status line is the one place a reason
   stands. Seen red: "7 windows say why their machine stands still twice". Which readout lines
   went and which stayed plain ("Heat 0%", "Pocket 0%") is the agent's choice, his to change.
-- [ ] "we need to update: pad icon, flux coupler icon, link range upgrade, ultimate tier upgrade
-  should be purple". The Ultimate Tier Upgrade is purple (the palette's Void, 2026-12-19; not
-  seen in a client). The other three wait for his pick off `art/mockups/candidates/icons.png`
-  (three candidates each, `art/mockups/generate_icon_candidates.py`); nothing of them is in
-  the game yet.
-- [ ] "um i think the pad extracting from the tesla coil isnt working like is 8.4 MFE/t but is
-  filling up, but when i turn on push its empty instantly". Answered 2026-12-19, nothing
-  built, box open on his call: a pad's Out is held to its tier's FE a tick (diamond 8,388,608)
-  and to the receiving pad's Amount, a push is held to nothing by design
-  (`knowledge/logic-pads.md`); the largest array makes about 61M FE/t in a storm. Which of
-  the two he saw cannot be told without his world. His to decide: is a push held to the
-  tier's rate too?
+- [x] "we need to update: pad icon, flux coupler icon, link range upgrade, ultimate tier upgrade
+  should be purple". Built over five sheets, approved off the sheet on 2026-12-20: "pad now
+  ok, coupler A empty ok, and holding also ok, link upgrade ok, ultimate also ok". The pad in
+  a hand is a placed pad on its first channel (white ring, 0.85 of a slot); the coupler is
+  candidate A empty and candidate B with the held crystal's colours when it holds one; the
+  range upgrade is on the Unbound Link Card's body; the Ultimate has a purple of its own.
+  His words on every sheet: `design/item-icons.md`. Not seen in a client.
+- [x] 2026-12-19: "also we have many UI buttons (side config, flux coupler UI) which have 0
+  icons at all and are just plain squares, we need icons". Built 2026-12-19: every square
+  button of every window wears a picture of what it is set to (`menu/Icons`). Seen red before
+  the pictures. The glyphs are the agent's, his to change; not seen in a client.
+- [x] "um i think the pad extracting from the tesla coil isnt working like is 8.4 MFE/t but is
+  filling up, but when i turn on push its empty instantly". His answer to the first reply,
+  2026-12-19: "Tesla Array and the pad, its the fucking showroom tesla thingy, also wdym its
+  capped by the receiving pad's amount? only the "Out" caps based on the upgrade, In and
+  Passthrough have no limits"; "4 no push is passive so not our problem". Two causes, both
+  found by running the showroom's rig, both fixed: (1) a receiving pad's Amount was counted
+  over a send, 20,480 FE a send for an untiered receiver, so the array stood full while its
+  pad said 8.4 MFE/t; gone 2026-12-19, only Out is held. (2) Among the pack's mods it still
+  filled: after any pass that moved nothing the whole network slept forty ticks, and the
+  array's pad sent 81 to 117 times in 300 ticks where its Delay of 2 allows 150; since
+  2026-12-20 a sender that moved nothing waits for itself. Seen red: "in the 50 ticks after it
+  the sender sent 2 times, its Delay of 5 allows 10" and "the sender with plenty sent 4 times,
+  its Delay of 5 allows 21". The showroom's array now peaks at 1,138,200 of 22,400,000 FE in
+  the plain rig and 272,217 among the pack's mods. A push stays held to nothing. Not seen in
+  a client.
 - [x] "also i generally think the input/putput FE/T number is like wrong becausse it isnt
-  instantly 0 when the buffer is full and it moves/uses/generated nothing". Built 2026-12-19:
-  the figure is what the machine made or spent over the last twenty ticks, a tick
-  (`machine/EnergyMeter`), for every machine. Seen red on every balance row, e.g.
-  "tesla_array_storm fitted: ... standing still for 26 ticks on a full buffer, it shows
-  9,702,400 FE/t". His to change: a mean over a second reaches 0 within a second, not on the
-  tick.
+  instantly 0 when the buffer is full and it moves/uses/generated nothing". Built 2026-12-19
+  as a mean over twenty ticks; his answer the same day: "FE/t number should be per tick like
+  every other mod does it i think not per second aggregated only sent when the client needs
+  it ofc". Rebuilt 2026-12-19: the figure is what the machine made or spent on the last tick
+  it ticked (`machine/EnergyMeter.at`), worked out when a window or Jade asks. Seen red on
+  every balance row, e.g. "tesla_array_storm fitted: ... standing still for 26 ticks on a
+  full buffer, it shows 9,702,400 FE/t". What follows, his to change: a machine fed less than
+  it draws shows its rate and 0 in turn; the Surge Bank's leak is kept out of its figure; the
+  Energy Injector keeps its mean of twenty ticks.
 - [x] "breaking a multiblock while its working drops the finished output, this could be abused,
   it should drop the inputs". Built 2026-12-19: the Crude Blast Furnace was the one that did
   it (the Electric Blast Furnace and the plants already gave the charge back); it keeps its
@@ -649,11 +666,26 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
   - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
-    charger's real draw, never a nine-digit negative; with the buffer empty it falls to 0
-    within a second.
-  - Any generator on a full buffer with nothing drawing: its FE/t falls to 0 within a second
-    and comes back when something draws. A Photovore or an Impact Dynamo shows what the last
-    second brought, so it jumps.
+    charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.
+  - Any generator on a full buffer with nothing drawing: its FE/t is 0 on that tick and comes
+    back when something draws. A Photovore or an Impact Dynamo shows a figure on the tick it
+    is paid and 0 between; a machine fed less than it draws flickers between its rate and 0.
+  - The showroom's Tesla Array (`/showroom go base`): its buffer stays near empty while the
+    bank and the machines take, and its pad's window still says 8.4 MFE/t. Turning Push on
+    changes nothing you can see.
+  - Two senders on one network, one with an empty chest behind it: the other keeps sending
+    at its Delay.
+  - The pad in the inventory and in JEI: the placed plate with a white ring, a bit bigger
+    than before, no blue.
+  - The Flux Coupler in the inventory: empty, the U clip with the blue arc; with a crystal
+    in, the low clip with that crystal's shard (lead blue-grey, nickel green, lithium pink);
+    it changes when the crystal goes in and comes out.
+  - The Link Range Upgrade: the Unbound Link Card's shape in grey with a blue signal mark.
+    The Ultimate Tier Upgrade: a strong purple.
+  - Every square button wears a small picture: the side button of any machine, the redstone
+    mode button (another picture for each of the three modes), a controller's eye (hologram
+    on and off), the Tesla Array's two, the Flux Coupler's switch (charging and
+    discharging). Each readable on its button's colour.
   - A standing multiblock, Resize pressed, then Escape, then the window opened again: the
     popover is up again with its numbers and its Cancel; Cancel takes the outline away.
   - Linking Tool held near two or more pads, through a wall, crosshair moved left and right
@@ -668,7 +700,6 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     tap "Pocket 0%" in plain colour.
   - Crude Blast Furnace broken while the arrow runs: the dust and the blend lie there, no
     steel; the coal already burnt is gone.
-  - The Ultimate Tier Upgrade is purple in the inventory and in JEI.
 
 - The Flux Coupler and a second kind of crystal (2026-12-18; the rest of the three crystals
   he saw that day): load a second kind after the first is spent and the coupler stops

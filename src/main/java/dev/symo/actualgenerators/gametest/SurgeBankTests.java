@@ -24,6 +24,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 /**
  * Tests for the battery.
  *
@@ -42,6 +46,72 @@ public final class SurgeBankTests {
     private static final int LEAK_IDLE_TICKS = 100;
 
     private SurgeBankTests() {
+    }
+
+    /**
+     * The FE/t a bank's window shows is what went into it less what came out of it on that tick,
+     * and nought on a tick nothing passed (Symo, 2026-12-19: "FE/t number should be per tick like
+     * every other mod does it i think not per second aggregated"). Until then it was the change
+     * over the bank's idle interval, a second, so a bank nothing reached any more went on showing
+     * a rate. Its leak has a line of its own and is no part of the figure.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void theFigureABankShowsIsWhatPassedOnThatTick(GameTestHelper helper) {
+        helper.setBlock(BANK, ModBlocks.SURGE_BANK.get());
+        SurgeBankBlockEntity bank = bank(helper);
+        bank.energyStorage().setEnergy(bank.energyStorage().capacity() / 2);
+        int in = 1_234;
+        int out = 300;
+        int[] step = {0};
+        long[] before = new long[1];
+        int[] leaking = new int[1];
+        List<String> wrong = new ArrayList<>();
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecuteFor(40, () -> {
+                    // A step runs after the tick's block entities: nothing has passed on this tick yet.
+                    shows(wrong, bank, 0, "on a tick nothing has passed on");
+                    switch (step[0]++ % 4) {
+                        case 0 -> {
+                            bank.energyStorage().receiveEnergy(in, false);
+                            shows(wrong, bank, in, "after it took " + in + " FE on that tick");
+                        }
+                        case 1 -> {
+                            bank.energyStorage().extractEnergy(out, false);
+                            shows(wrong, bank, -out, "after it gave " + out + " FE on that tick");
+                        }
+                        case 2 -> {
+                            bank.energyStorage().receiveEnergy(in, false);
+                            bank.energyStorage().extractEnergy(out, false);
+                            shows(wrong, bank, in - out, "after it took " + in + " FE and gave " + out + " on that tick");
+                        }
+                        default -> {
+                        }
+                    }
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(wrong.isEmpty(), "the FE/t a Surge Bank shows is not what passed on that tick "
+                            + "(SurgeBankBlockEntity.displayedEnergyRate): " + wrong);
+                    before[0] = bank.energyStorage().stored();
+                })
+                .thenExecuteFor(LEAK_IDLE_TICKS + 80, () -> leaking[0] += bank.displayedEnergyRate() != 0 ? 1 : 0)
+                .thenExecute(() -> {
+                    long leaked = before[0] - bank.energyStorage().stored();
+                    helper.assertTrue(leaked > 0, "the rig: a bank left alone for " + (LEAK_IDLE_TICKS + 80)
+                            + " ticks leaked nothing, so the reading of its figure while it leaks read nothing");
+                    helper.assertTrue(leaking[0] == 0, String.format(Locale.ROOT,
+                            "a bank nothing reached leaked %,d FE and showed a figure other than nought on %d ticks: "
+                                    + "the leak has its own line in the window, the FE/t figure is what passes",
+                            leaked, leaking[0]));
+                })
+                .thenSucceed();
+    }
+
+    private static void shows(List<String> wrong, SurgeBankBlockEntity bank, int expected, String when) {
+        int shown = bank.displayedEnergyRate();
+        if (shown != expected && wrong.size() < 6) {
+            wrong.add(String.format(Locale.ROOT, "%s it shows %,d FE/t and not %,d", when, shown, expected));
+        }
     }
 
     @GameTest(template = PLATFORM)

@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.datagen;
 
+import dev.symo.actualgenerators.item.FluxCouplerItem;
+import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
 import net.neoforged.neoforge.client.model.generators.loaders.DynamicFluidContainerModelBuilder;
 import net.minecraft.resources.ResourceLocation;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -49,7 +51,23 @@ public class ModItemModelProvider extends ItemModelProvider {
         for (var crystal : ModItems.fluxCrystals()) {
             basicItem(crystal.get());
         }
-        basicItem(ModItems.FLUX_COUPLER.get());
+        // The coupler shows the crystal it holds in its clip (Symo, 2026-12-19: "have the crystal
+        // texture inside of it when a crystal is inside of it"): a model a crystal, that crystal's
+        // own picture under the clip, picked by FluxCouplerItem.SHOWN_CRYSTAL. The game takes the
+        // LAST override whose value the property reaches, so they stand lowest first.
+        ItemModelBuilder coupler = basicItem(ModItems.FLUX_COUPLER.get());
+        var crystals = ModItems.fluxCrystals();
+        for (int place = 0; place < crystals.size(); place++) {
+            String crystal = crystals.get(place).getId().getPath();
+            // In a folder of their own: a model beside the items' is taken for an item by the
+            // guide's checks (checkTheGuideNamesEveryItem, checkTheGuidePagesParse). One picture
+            // a crystal, the clip with the shard he picked in that crystal's colours
+            // (generate_item_mockups.py, flux_coupler): the crystal's own item texture under the
+            // clip was not the coupler he picked.
+            ItemModelBuilder holding = withExistingParent("item/flux_coupler/holding_" + crystal, mcLoc("item/generated"))
+                    .texture("layer0", modLoc("item/flux_coupler/holding_" + crystal));
+            coupler.override().predicate(FluxCouplerItem.SHOWN_CRYSTAL, place + 1).model(holding).end();
+        }
         basicItem(ModItems.LINK_RANGE_UPGRADE.get());
         basicItem(ModItems.UNBOUND_LINK_CARD.get());
         for (ModOres.Metal metal : ModOres.METALS) {

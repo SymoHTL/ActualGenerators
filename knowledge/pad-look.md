@@ -52,7 +52,10 @@ are drawn so that the plate's colour times the mask IS the pixel of `logic_pad_o
 an idle part cannot be seen. The textures have one script, `art/mockups/generate_item_mockups.py`
 (`pad_parts`, `pad_off`).
 
-The item keeps `logic_pad` (the blue ring) and its own model.
+The item is a placed pad on its first channel since 2026-12-19: `logic_pad.png` is
+`logic_pad_off` with its ring in `PadLook.ringColour(0)`, on the placed plate's slab, 0.85 of
+a slot. The blue ring it kept until then is no colour a placed pad has ("make it less blue
+since it isnt blue ingame"); `knowledge/item-and-button-pictures.md`.
 
 ## The Linking Tool's triangles
 

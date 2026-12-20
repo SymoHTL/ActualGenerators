@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.menu.Icons;
 import net.minecraft.ChatFormatting;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.minecraft.world.level.material.Fluid;
@@ -226,6 +227,23 @@ final class Chrome {
                 }
             }
         }
+    }
+
+    /** A button's picture where {@link Icons.Icon#in} says it stands; nothing for no picture. */
+    static void icon(GuiGraphics graphics, int left, int top, MachineLayout.Box button, @Nullable Icons.Icon icon,
+                     int ink) {
+        if (icon == null) {
+            return;
+        }
+        MachineLayout.Box at = icon.in(button);
+        glyph(graphics, icon.rows(), left + at.x(), top + at.y(), ink);
+    }
+
+    /** A button in its colour wearing the picture its menu names, in the ink that reads on that colour. */
+    static void iconButton(GuiGraphics graphics, int left, int top, MachineLayout.Box button, int fill,
+                           @Nullable Icons.Icon icon, int mouseX, int mouseY) {
+        box(graphics, left, top, button, BUTTON_EDGE, fill, mouseX, mouseY);
+        icon(graphics, left, top, button, icon, inkFor(fill));
     }
 
     /** Sends a menu button to the server, with the click a button makes. */

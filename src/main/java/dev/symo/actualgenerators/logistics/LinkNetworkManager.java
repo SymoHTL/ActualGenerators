@@ -111,6 +111,8 @@ public class LinkNetworkManager extends SavedData {
             new SavedData.Factory<>(LinkNetworkManager::new, LinkNetworkManager::load, null);
 
     private final Map<UUID, Network> networks = new HashMap<>();
+    /** How many times any network was woken; each waking takes the next number. Never saved. */
+    private long wakings;
     private @Nullable MinecraftServer server;
 
     /** What the picker shows for one network. */
@@ -187,8 +189,10 @@ public class LinkNetworkManager extends SavedData {
         private @Nullable List<EnergyInjectorBlockEntity> loadedInjectors;
         private final ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
         private long nextPassAt;
-        /** The soonest any of its senders is due again, found during the last pass. */
+        /** The soonest any of its senders is tried again, found during the last pass. */
         private long nextDueAt;
+        /** Which waking this network last had: a sender lying quiet since before it is tried again. */
+        private long woken;
         /** Whether any pad put a redstone level out last pass, so a pass that finds none still clears them. */
         private boolean signalling;
 
@@ -840,7 +844,7 @@ public class LinkNetworkManager extends SavedData {
             network.reach = reach;
             network.touch();
             broadcast(network);
-            network.nextPassAt = 0;
+            wakeNow(network);
         }
     }
 
@@ -904,8 +908,18 @@ public class LinkNetworkManager extends SavedData {
     public void wake(@Nullable UUID id) {
         Network network = id == null ? null : networks.get(id);
         if (network != null) {
-            network.nextPassAt = 0;
+            wakeNow(network);
         }
+    }
+
+    /**
+     * The next tick is a pass, and on it every sender whose Delay is over is tried, the ones lying
+     * quiet after a try that moved nothing included: a number of its own for every waking, so a
+     * pad that changes networks never takes the old one's for the new one's.
+     */
+    private void wakeNow(Network network) {
+        network.nextPassAt = 0;
+        network.woken = ++wakings;
     }
 
     /**
@@ -918,7 +932,7 @@ public class LinkNetworkManager extends SavedData {
         Network network = id == null ? null : networks.get(id);
         if (network != null) {
             network.touch();
-            network.nextPassAt = 0;
+            wakeNow(network);
         }
     }
 
@@ -1085,18 +1099,25 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
-    private void tick(long time) {
-        int idle = Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40));
+    /** How long a sender that moved nothing lies quiet, and how often a network with no sender looks. */
+    private static int idle() {
+        return Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40));
+    }
 
+    private void tick(long time) {
         for (Network network : networks.values()) {
             if (time < network.nextPassAt) {
                 continue;
             }
             network.nextDueAt = Long.MAX_VALUE;
-            boolean moved = runPass(network, time);
-            // A network that moved something comes back when its next sender is due; one that did
-            // not backs off, since nothing tells it when a chest far away has something in it again.
-            network.nextPassAt = moved ? Math.max(time + 1, network.nextDueAt) : time + idle;
+            runPass(network, time);
+            // A network comes back when the next of its senders is tried: one that moved something
+            // on its clock, one that moved nothing an idle interval later, each for itself. The
+            // whole network backing off after a pass that moved nothing put a sender with plenty
+            // to move to sleep behind one with nothing, and behind every pass a wake brought
+            // between two of its sends (the showroom's Tesla Array, 2026-12-19).
+            network.nextPassAt = network.nextDueAt == Long.MAX_VALUE
+                    ? time + idle() : Math.max(time + 1, network.nextDueAt);
         }
     }
 
@@ -1134,6 +1155,7 @@ public class LinkNetworkManager extends SavedData {
         }
 
         boolean moved = false;
+        long quietUntil = time + idle();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             ChannelSettings settings = network.channel(channel);
             int kinds = settings.kinds();
@@ -1150,14 +1172,17 @@ public class LinkNetworkManager extends SavedData {
                     Distribution distribution = link.distribution();
                     // Each link keeps its own clock: Amount every Delay ticks is what it was
                     // promised, and a pass that comes early for it leaves it alone.
-                    if (link.dueAt(time)) {
+                    if (link.dueAt(time, network.woken)) {
                         link.sentAt(time);
                         List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true);
-                        if (!receivers.isEmpty()) {
-                            moved |= LinkTransfer.run(kind, channel, distribution, sender, receivers, power);
+                        if (!receivers.isEmpty()
+                                && LinkTransfer.run(kind, channel, distribution, sender, receivers, power)) {
+                            moved = true;
+                        } else {
+                            link.movedNothing(quietUntil, network.woken);
                         }
                     }
-                    network.nextDueAt = Math.min(network.nextDueAt, link.nextSendAt());
+                    network.nextDueAt = Math.min(network.nextDueAt, link.nextTryAt(network.woken));
                 }
             }
         }
@@ -1209,8 +1234,7 @@ public class LinkNetworkManager extends SavedData {
         }
         network.signalling = signalling;
         if (any) {
-            int idle = Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40));
-            network.nextDueAt = Math.min(network.nextDueAt, time + idle);
+            network.nextDueAt = Math.min(network.nextDueAt, time + idle());
         }
     }
 

@@ -22,7 +22,7 @@ from the code:
 | Takes an insert on ANY slot into the whole store (a drawer controller, a Sophisticated chest): asked slot by slot, every slot has room for the same last ten items | Summed the simulations, took thirty out of the source, got twenty refused, put them "back" into a machine's output face that takes nothing, and ignored the answer | 20 of 64 items destroyed |
 | Says yes to a simulated insert and no to the real one | Same ignored put-back | the whole send destroyed |
 | Holds 100,000 in ONE slot and hands out a stack a call (a drawer, a bin, our own machine slots) | Asked each source slot once per send | 64 a send from a pad rated 512 a tick: 1,280 arrived in twenty ticks |
-| Has its goods in several slots | Applied the RECEIVER's Amount per source slot | 256 in one send into a pad that takes 32 |
+| Has its goods in several slots | Applied the RECEIVER's Amount per source slot | 256 in one send into a pad that takes 32 (since 2026-12-19 a receiver has no Amount at all, only Out is held: `logic-pads.md`) |
 | Has several tanks behind one face | Looked at the first drainable fluid only; a filter that refused it ended the send | lava behind water never sent |
 | Holds more than two billion of an item across slots | Summed Keep's count in an int | three billion read as "none to spare" |
 

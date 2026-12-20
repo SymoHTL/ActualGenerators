@@ -38,15 +38,6 @@ final class MultiblockPreviewRow {
     /** The arrows' column inside a stepper: where a click steps rather than reads. */
     private static final int ARROW_COLUMN = MultiblockControllerMenu.STEPPER_ARROWS;
 
-    private static final String[] EYE = {
-            ".....####.....",
-            "...##....##...",
-            "..#...##...#..",
-            ".#...####...#.",
-            "..#...##...#..",
-            "...##....##...",
-            ".....####.....",
-    };
     private static final String[] UP = {"..#..", ".###.", "#####"};
     private static final String[] DOWN = {"#####", ".###.", "..#.."};
 
@@ -252,8 +243,7 @@ final class MultiblockPreviewRow {
             MultiblockPreview.show(controller(), size());
         }
         MachineLayout.Box button = MachineLayout.PREVIEW_BUTTON;
-        Chrome.box(graphics, left, top, button, Chrome.BUTTON_EDGE, shown ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
-        Chrome.glyph(graphics, EYE, left + button.x() + 2, top + button.y() + 5, shown ? Chrome.INK_DARK : Chrome.INK_LIGHT);
+        Chrome.iconButton(graphics, left, top, button, shown ? Chrome.ACCENT : Chrome.DARK, menu.icon(button), mouseX, mouseY);
 
         for (Extent extent : menu.sliders()) {
             MachineLayout.Box box = stepperBox(extent);

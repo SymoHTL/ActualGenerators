@@ -107,8 +107,38 @@ What is built (`logistics/PadLook`, and the rule beside its gate in `CLAUDE.md`)
 The agent's calls inside those picks, his to change: only switched-on actions on carried kinds
 count for the corners, and the brighter wins where two actions differ; "Never" wears the bright
 corners (it moves nothing either); the tool's triangles are dim on a paused pad and on a pad on
-no network ("would do"); gray is lifted toward white so it does not read as the plate; the item
-keeps its blue ring. A fixed place a channel (pure B) is one function, `PadLook.wedgeChannel`.
+no network ("would do"); gray is lifted toward white so it does not read as the plate. RETIRED
+2026-12-19: "the item keeps its blue ring" (`design/item-icons.md`). A fixed place a channel (pure B) is one function, `PadLook.wedgeChannel`.
 With his default for a fresh pad (Out "Needs a signal" since 2026-12-19, his word of
 2026-12-18: "pad output redstone should default to needs a signal"; Push "Needs no signal")
 every sending pad wears the bright corners until its mode is set to "Ignored".
+
+## Only Out is held to an Amount (2026-12-19)
+
+His report, 2026-12-18: "um i think the pad extracting from the tesla coil isnt working like is
+8.4 MFE/t but is filling up, but when i turn on push its empty instantly". The agent's answer
+named two caps: the sender's tier rate and the RECEIVING pad's Amount, counted over a send.
+His reply, 2026-12-19: "Tesla Array and the pad, its the fucking showroom tesla thingy, also
+wdym its capped by the receiving pad's amount? only the "Out" caps based on the upgrade, In and
+Passthrough have no limits". On holding a push to the tier's rate: "4 no push is passive so not
+our problem".
+
+What stands: a send carries the SENDING pad's Amount; a receiving pad takes all of it its block
+has room for (Keep still stops a receiver of items or of a fluid); a push through a pad's door
+is counted by nobody. The receiver's count over a send was the agent's design and is gone.
+
+The agent's, his to change: an even split still leaves a full receiver's share for the next
+send; a pad that only receives still shows its Amount and Delay, which do nothing until Out is
+on.
+
+## A sender waits for itself (2026-12-20)
+
+With the cap gone the showroom's array still filled among the pack's mods. Cause: after any
+pass that moved nothing the whole NETWORK slept forty ticks, so a sender with plenty to move
+waited behind one with nothing and behind every wake that came between two of its sends. Not
+his ask in so many words, the fix for his report above: a sender that moved nothing lies quiet
+for itself and holds up no other (`knowledge/logic-pads.md`).
+
+The agent's, his to change: a sender whose receivers were all full is still not tried again for
+up to forty ticks (`idleIntervalTicks`) unless something wakes its network, and a machine
+emptying its buffer wakes nobody.

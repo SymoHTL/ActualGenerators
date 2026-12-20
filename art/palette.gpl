@@ -86,6 +86,12 @@ Columns: 5
  96  56 132	Void 3
 132  88 172	Void 4
 176 138 212	Void 5
+# --- Ultimate: the Ultimate Tier Upgrade's own purple (the Void read as lavender on it) ---
+ 40   6  78	Ultimate 1
+ 78  16 140	Ultimate 2
+116  30 190	Ultimate 3
+150  50 226	Ultimate 4
+190 104 250	Ultimate 5
 # --- Gold: precious metal, gilded machine parts ---
  92  64  10	Gold 1
 140 102  20	Gold 2

@@ -253,6 +253,15 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return formed() ? List.of(MachineLayout.BUILD_TAB) : List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
     }
 
+    @Override
+    @Nullable
+    public Icons.Icon icon(MachineLayout.Box button) {
+        if (button.equals(MachineLayout.PREVIEW_BUTTON)) {
+            return showsPreviewRow() ? Icons.EYE : null;
+        }
+        return super.icon(button);
+    }
+
     /**
      * Whether the window has the eye and the steppers in its bottom row: exactly when this menu
      * lists the row, so the screen draws no box the layout check was not shown. The Electric

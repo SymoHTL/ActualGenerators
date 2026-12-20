@@ -22,37 +22,6 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
     private static final int FIELD_SPRITE_U = 192;
     private static final int FIELD_SPRITE_V = 80;
 
-    private static final String[] BOLT = {
-            "...##",
-            "..##.",
-            ".##..",
-            "#####",
-            "..##.",
-            ".##..",
-            "##...",
-    };
-    private static final String[] MODE_OFF = {
-            ".....",
-            ".....",
-            "#####",
-            ".....",
-            ".....",
-    };
-    private static final String[] MODE_READY = {
-            ".###.",
-            "#...#",
-            "#...#",
-            "#...#",
-            ".###.",
-    };
-    private static final String[] MODE_SIGNAL = {
-            "..#..",
-            ".###.",
-            "..#..",
-            "..#..",
-            "..#..",
-    };
-
     private final MultiblockPreviewRow preview;
 
     public TeslaArrayScreen(TeslaArrayMenu menu, Inventory playerInventory, Component title) {
@@ -78,15 +47,14 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
         if (menu.canSeed()) {
             Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, Chrome.BUTTON_EDGE, Chrome.ACCENT, mouseX, mouseY);
         }
-        Chrome.glyph(graphics, BOLT, leftPos + TeslaArrayMenu.SEED_BUTTON.x() + 6,
-                topPos + TeslaArrayMenu.SEED_BUTTON.y() + 5, menu.canSeed() ? Chrome.INK_DARK : 0xFF707070);
+        Chrome.icon(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, menu.icon(TeslaArrayMenu.SEED_BUTTON),
+                menu.canSeed() ? Chrome.INK_DARK : 0xFF707070);
 
         SeedMode mode = menu.seedMode();
         Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON, Chrome.BUTTON_EDGE,
                 modeColour(mode), mouseX, mouseY);
-        Chrome.glyph(graphics, modeGlyph(mode), leftPos + TeslaArrayMenu.SEED_MODE_BUTTON.x() + 6,
-                topPos + TeslaArrayMenu.SEED_MODE_BUTTON.y() + 6,
-                mode == SeedMode.OFF ? Chrome.INK_LIGHT : Chrome.INK_DARK);
+        Chrome.icon(graphics, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON,
+                menu.icon(TeslaArrayMenu.SEED_MODE_BUTTON), mode == SeedMode.OFF ? Chrome.INK_LIGHT : Chrome.INK_DARK);
 
         Chrome.drawLine(graphics, font, leftPos, topPos, TeslaArrayMenu.weatherLine(menu.weatherPermille()));
     }
@@ -96,14 +64,6 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             case OFF -> Chrome.DARK;
             case WHEN_READY -> Chrome.ON;
             case WITH_SIGNAL -> Chrome.REDSTONE_RED;
-        };
-    }
-
-    private static String[] modeGlyph(SeedMode mode) {
-        return switch (mode) {
-            case OFF -> MODE_OFF;
-            case WHEN_READY -> MODE_READY;
-            case WITH_SIGNAL -> MODE_SIGNAL;
         };
     }
 

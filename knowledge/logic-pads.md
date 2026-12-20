@@ -236,9 +236,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     behind (`surplusCount`). Same number, same button; it is XNet's insert-count/extract-count.
   - **Amount and Delay are the speed knobs; Batch is gone** (`PadChannel.amount/delay`; Symo:
     "batch and Amt doesnt make any sense, we should only keep amount and the new Delay value").
-    Amount is what ONE send carries, sending or receiving (a receiver's Amount caps its intake,
-    counted over the whole send by `PadChannel.intakeLeft(send)`: it used to be applied per
-    source slot, so eight stacks in a chest gave a 32-a-send pad 256 in one send);
+    Amount is what ONE send of the SENDING pad carries, and only Out is held to it: a receiving
+    pad takes all of a send that its block has room for, and a push is counted by nobody (Symo,
+    2026-12-19: "only the "Out" caps based on the upgrade, In and Passthrough have no limits".
+    RETIRED that day: a receiver's Amount capping its intake, `PadChannel.intakeLeft`, the
+    agent's design, which held every receiver behind the showroom's Tesla Array to 20,480 FE a
+    send while the array's own pad said 8.4 MFE/t);
     Delay is the ticks between this pad's sends. Both store 0 for "follow the tier": Amount 0 reads
     as the pad's `amountCeiling(kind)`, Delay 0 as its `delayFloor(kind)`, and nudging back to the
     limit stores 0 again so a tier fitted later is felt at once. **A tier is a RATE per kind**
@@ -278,10 +281,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the receivers a send would reach (`LinkNetworkManager.receiversFor`), and the remainder
       goes back to the pusher in the same call. Free and unmetered (no FE, no Amount, no Delay,
       no keep-behind: the pusher's limits are the limits; so an energy hatch pushing into a pad
-      empties a Tesla Array at once while the same pad's Out, held to its tier's FE a tick and
-      to the receiving pad's Amount, cannot keep up with a storm: a diamond pad carries
-      8,388,608 FE/t and the largest array makes about 61M in one. Symo saw both on 2026-12-18;
-      whether a push is held to the tier's rate is his call, open); filters, priority, spread, redstone
+      empties a Tesla Array at once while the same pad's Out is held to its tier's FE a tick:
+      a diamond pad carries 8,388,608 FE/t and the largest array makes about 61M in a storm.
+      Symo saw both on 2026-12-18; a push stays unheld, his word of 2026-12-19: "no push is
+      passive so not our problem"); filters, priority, spread, redstone
       and the receivers' keep still apply. The pattern-provider case, Symo's ask. It reports
       itself empty with no capacity and takes nothing out, and it must never grow a buffer. A
       push that lands on another pad is refused there (`PadFace.pushing`), or two pads facing
@@ -347,10 +350,27 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     - **Pads never tick; the NETWORK ticks** (`LinkNetworkManager`, one `ServerTickEvent.Post`
       for the whole server). A network with under two loaded pads does nothing. A pass runs the
       senders whose Delay is up (`PadChannel.dueAt/sentAt`; an attempt restarts the clock whether
-      anything moved or not) and the network sleeps until the soonest `nextSendAt`; a pass that
-      moved nothing backs off to `LINK_IDLE_INTERVAL_TICKS` until an event wakes it. Never add a
-      ticker to `LogicPadBlockEntity`, and never bring a pass interval back: the senders' clocks
-      ARE the schedule.
+      anything moved or not) and the network sleeps until the soonest `nextTryAt`. A sender whose
+      try moved nothing (no receiver, an empty source, every receiver full) lies quiet for
+      `LINK_IDLE_INTERVAL_TICKS` (`PadChannel.movedNothing`) or until its network is woken
+      (`LinkNetworkManager.wakeNow`: a neighbour change, a pad changed, the reach changed; every
+      waking has its own number, so a pad that changes networks never takes one for another);
+      the quiet is the sender's own. Until 2026-12-20 it was the NETWORK that backed off after a
+      pass that moved nothing, and two things starved a sender with plenty to move: a wake
+      between two of its sends (the pass finds nobody due, moves nothing, forty ticks) and
+      another sender due alone with nothing to move. The showroom's Tesla Array (Delay 2,
+      Amount 16,777,216, fifteen receivers and the mods area's slow senders on its network)
+      sent 81 to 117 times in 300 ticks where 150 were due, each send carrying all its
+      receivers took, and stood full at 22,400,000. In the default rig the same array had
+      filled for another reason, the receivers' Amount cap, gone on 2026-12-19; the array
+      still filling under `-Pcompat` after that was the tell. Found by counting sends and what
+      each carried in a `[diag]` row, not by reading. Gates:
+      `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` (red: 2 of 10) and
+      `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (red: 4 of 21). What did not change:
+      a sender whose receivers were all full is not tried for up to forty ticks unless
+      something wakes the network, and a machine emptying its buffer wakes nobody. Never add a
+      ticker to `LogicPadBlockEntity`, and never bring a pass interval back: the senders'
+      clocks ARE the schedule.
     - **A network is a named, coloured thing a player makes.** The Linking Tool (`LinkingToolItem`,
       `onItemUseFirst`) on an UNLINKED pad or injector opens `NetworkPickerMenu`: type a name and
       Create, or pick one from the list. The tool remembers the network it last put a block on

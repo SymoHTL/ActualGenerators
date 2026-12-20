@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.component.ItemContainerContents;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -83,6 +87,57 @@ public class FluxCouplerItem extends Item {
         IItemHandlerModifiable slots = slots(coupler);
         ItemStack working = slots.getStackInSlot(SLOT_WORKING);
         return working.isEmpty() ? slots.getStackInSlot(SLOT_INPUT) : working;
+    }
+
+    /**
+     * The item property the coupler's model reads: nought for a coupler with no crystal in it,
+     * else one more than the place of the crystal it shows in {@link ModItems#fluxCrystals()}.
+     * Whole numbers: the game takes the last override whose value the property reaches.
+     */
+    public static final ResourceLocation SHOWN_CRYSTAL =
+            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "crystal");
+
+    /** Where the crystal a coupler shows is looked for, first to last. */
+    private static final int[] SHOWN_FIRST = {SLOT_WORKING, SLOT_INPUT, SLOT_OUTPUT};
+
+    /**
+     * The crystal a coupler shows in its clip (Symo, 2026-12-19: "flux coupler should be B but
+     * then have the crystal texture inside of it when a crystal is inside of it"): the one it
+     * draws on, else the next one waiting, else a spent one not yet taken out. Counting a spent
+     * one as "inside of it" is the agent's reading, his to change.
+     *
+     * <p>Read off the component, at most three stacks looked at: the client asks this for every
+     * coupler a frame draws.
+     */
+    public static ItemStack shownCrystal(ItemStack coupler) {
+        ItemContainerContents contents = coupler.get(ModDataComponents.SLOTS.get());
+        if (contents == null) {
+            return ItemStack.EMPTY;
+        }
+        for (int slot : SHOWN_FIRST) {
+            if (slot < contents.getSlots()) {
+                ItemStack held = contents.getStackInSlot(slot);
+                if (held.getItem() instanceof FluxCrystalItem) {
+                    return held;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** What {@link #SHOWN_CRYSTAL} reads for a coupler. */
+    public static int shownValue(ItemStack coupler) {
+        ItemStack shown = shownCrystal(coupler);
+        if (shown.isEmpty()) {
+            return 0;
+        }
+        var crystals = ModItems.fluxCrystals();
+        for (int place = 0; place < crystals.size(); place++) {
+            if (shown.is(crystals.get(place).get())) {
+                return place + 1;
+            }
+        }
+        return 0;
     }
 
     /** How often it looks at the inventory at all. */

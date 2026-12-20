@@ -75,7 +75,8 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
         renderSlotFrames(graphics);
         renderChargeBar(graphics);
         renderArrows(graphics);
-        drawButton(graphics, leftPos + TOGGLE_X, topPos + TOGGLE_Y, toggleColour(), mouseX, mouseY);
+        Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, toggleColour(),
+                FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
 
         Chrome.drawLine(graphics, font, leftPos, topPos, FluxCouplerMenu.rateLine(menu.ratePerTick()));
     }
@@ -194,14 +195,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
 
     private int toggleColour() {
         return menu.isActive() ? 0xFF5EAC8D : 0xFF8B8B8B;
-    }
-
-    private void drawButton(GuiGraphics graphics, int x, int y, int colour, int mouseX, int mouseY) {
-        graphics.fill(x, y, x + BUTTON_SIZE, y + BUTTON_SIZE, 0xFF373737);
-        graphics.fill(x + 1, y + 1, x + BUTTON_SIZE - 1, y + BUTTON_SIZE - 1, colour);
-        if (isOver(mouseX, mouseY, x, y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.fill(x + 1, y + 1, x + BUTTON_SIZE - 1, y + BUTTON_SIZE - 1, 0x40FFFFFF);
-        }
     }
 
     @Override

@@ -164,3 +164,30 @@ search, the room, the shaft and the light hold run only in a client. Its log lin
 (`[showroom] NOT_RUN ...` for anything not built). A gametest that runs the build on a level of
 the gametest server's would need the ground taken out of the client flow, and the gametest world
 is flat.
+
+## The Tesla Array that filled (2026-12-18 to 20)
+
+His report off this world: "the pad extracting from the tesla coil isnt working like is 8.4
+MFE/t but is filling up, but when i turn on push its empty instantly". The first answer was
+written from the code and named a cap he could not have meant; his reply: "its the fucking
+showroom tesla thingy". The rig here is that world, so the answer was one run away. Two causes,
+found one after the other:
+
+1. **The receivers' Amount cap** (plain rig, r62): every receiver behind the array took its
+   own Amount a send, 20,480 FE for an untiered pad, and the array stood full while its pad
+   said 8.4 MFE/t. Gone 2026-12-19 ("only the "Out" caps"); the array then peaked at
+   1,138,200 of 22,400,000.
+2. **The network-wide back-off** (`-Pcompat` only, where the mods area's slow senders share
+   the network): 81 to 117 sends in 300 ticks where 150 were due, the array full again.
+   Since 2026-12-20 a sender that moved nothing waits for itself; the array peaks at 272,217.
+   `knowledge/logic-pads.md`.
+
+`theShowroomRunsOnItsOwn` reads the array's highest fill while the Surge Bank has room for a
+second of what the array makes ("the Tesla Array held at most ... of its 22,400,000") and
+fails the moment that is over half the buffer ("the Tesla Array stood at ... the array's pad
+does not carry what the array makes"), so either cause coming back is red there, the second
+under `-Pcompat` (`CompatTests.theShowroomsModsRunOnTheirOwn`). It was a reading only until
+2026-12-20, which is how the array could stand full in a green run.
+
+What it teaches: when he names a place the repo can run, run it before answering; and a fix
+seen in the plain rig is not a fix among the pack's mods until `-Pcompat` shows it.

@@ -529,6 +529,79 @@ public final class PadLookTests {
         helper.succeed();
     }
 
+    /**
+     * The pad in a hand is the pad on a block: its item wears the placed pad's texture with the
+     * ring in the first channel's colour, pixel for pixel what the model's tint makes of the
+     * ring's parts, and the item's model lays that texture on the plate. It wore a ring in the
+     * mod's blue, which no placed pad shows (Symo, 2026-12-19: "make it less blue since it isnt
+     * blue ingame").
+     */
+    @GameTest(template = PLATFORM)
+    public static void thePadInAHandLooksLikeAPadOnItsFirstChannel(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        BufferedImage off = image("textures/block/logic_pad_off.png");
+        BufferedImage hand = image("textures/block/logic_pad.png");
+        if (hand.getWidth() != off.getWidth() || hand.getHeight() != off.getHeight()) {
+            throw new GameTestAssertException("the pad in a hand is not the size of the placed pad's texture");
+        }
+        int ring = PadLook.ringColour(0);
+        int[] placed = new int[off.getWidth() * off.getHeight()];
+        for (int y = 0; y < off.getHeight(); y++) {
+            for (int x = 0; x < off.getWidth(); x++) {
+                placed[y * off.getWidth() + x] = off.getRGB(x, y);
+            }
+        }
+        int ringPixels = 0;
+        for (int part = 0; part < PadLook.CORNERS_PART; part++) {
+            BufferedImage mask = image("textures/block/" + PadLook.texture(part) + ".png");
+            for (int y = 0; y < mask.getHeight(); y++) {
+                for (int x = 0; x < mask.getWidth(); x++) {
+                    int argb = mask.getRGB(x, y);
+                    if (argb >>> 24 == 0) {
+                        continue;
+                    }
+                    ringPixels++;
+                    int tinted = 0xFF000000;
+                    for (int shift = 0; shift <= 16; shift += 8) {
+                        tinted |= Math.round((ring >> shift & 0xFF) * (argb & 0xFF) / 255.0F) << shift;
+                    }
+                    placed[y * off.getWidth() + x] = tinted;
+                }
+            }
+        }
+        if (ringPixels == 0) {
+            wrong.add("the ring's parts hold no pixel");
+        }
+        for (int y = 0; y < hand.getHeight(); y++) {
+            for (int x = 0; x < hand.getWidth(); x++) {
+                int is = hand.getRGB(x, y);
+                int shown = placed[y * off.getWidth() + x];
+                boolean same = is >>> 24 == shown >>> 24;
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    same &= Math.abs((is >> shift & 0xFF) - (shown >> shift & 0xFF)) <= 1;
+                }
+                if (!same) {
+                    wrong.add("the pad in a hand is " + Integer.toHexString(is) + " at " + x + "," + y
+                            + ", and a placed pad on its first channel is " + Integer.toHexString(shown) + " there");
+                }
+            }
+        }
+        JsonObject model = json("models/block/logic_pad_item.json");
+        String texture = model.getAsJsonObject("textures").get("pad").getAsString();
+        if (!(ActualGenerators.MODID + ":block/logic_pad").equals(texture)) {
+            wrong.add("the item's plate wears " + texture);
+        }
+        String parent = json("models/item/logic_pad.json").get("parent").getAsString();
+        if (!(ActualGenerators.MODID + ":block/logic_pad_item").equals(parent)) {
+            wrong.add("the item is drawn with the model " + parent);
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong of the pad in a hand: "
+                    + String.join("; ", wrong.subList(0, Math.min(wrong.size(), 6))));
+        }
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** What Symo picked for each thing an action can ask of redstone; written out here, not read off the code. */
@@ -604,7 +677,7 @@ public final class PadLookTests {
         return menu;
     }
 
-    private static BufferedImage image(String path) {
+    static BufferedImage image(String path) {
         try (InputStream stream = open(path)) {
             BufferedImage image = ImageIO.read(stream);
             if (image == null) {
@@ -616,7 +689,7 @@ public final class PadLookTests {
         }
     }
 
-    private static JsonObject json(String path) {
+    static JsonObject json(String path) {
         try (InputStream stream = open(path)) {
             return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (IOException | RuntimeException failed) {
@@ -628,7 +701,7 @@ public final class PadLookTests {
     }
 
     /** A file of the mod's assets, from the mod's own file and else off the classpath. */
-    private static InputStream open(String path) throws IOException {
+    static InputStream open(String path) throws IOException {
         var mod = ModList.get().getModFileById(ActualGenerators.MODID);
         if (mod != null && mod.getFile() != null) {
             Path found = mod.getFile().findResource(ASSETS + path);

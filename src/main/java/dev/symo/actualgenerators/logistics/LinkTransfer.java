@@ -44,8 +44,6 @@ import java.util.List;
  * never asks the other two hundred and ninety-seven for anything.
  */
 public final class LinkTransfer {
-    /** Stamps the receivers' intake for one send; see {@link PadChannel#intakeLeft}. Server thread only. */
-    private static long sends;
     /** {@link #hand}'s answer when a receiver has no slot that takes any of what it is offered. */
     private static final int REFUSED = -1;
 
@@ -122,7 +120,6 @@ public final class LinkTransfer {
         if (sinks == 0) {
             return 0;
         }
-        long send = ++sends;
         int carried = 0;
         // Who has already said no to which item. A receiver that took none of an item is not
         // asked about it again in this send, whichever source slot offers it next: thirty slots
@@ -173,11 +170,12 @@ public final class LinkTransfer {
                     PadChannel link = null;
                     if (handler != null) {
                         link = receiver.link(channel, TransferKind.ITEM);
-                        // The receiver's own Amount caps what ONE SEND gives it, as the sender's
-                        // caps what goes out: counted over the send, not per source slot.
+                        // Only Out is held to an Amount and a tier: a receiver takes what the
+                        // send carries, up to its filter and its Keep (Symo, 2026-12-19: "only
+                        // the "Out" caps based on the upgrade, In and Passthrough have no limits").
                         int room = 0;
                         if (link.allowsItem(probe, true)) {
-                            room = link.intakeLeft(send);
+                            room = Integer.MAX_VALUE;
                             if (link.keepsAStock()) {
                                 if (targetStock == null) {
                                     targetStock = new Stock[receivers.size()];
@@ -208,7 +206,6 @@ public final class LinkTransfer {
                         refusal.count++;
                         continue;
                     }
-                    link.took(arrived);
                     moved += arrived;
                     if (targetStock != null && targetStock[index] != null) {
                         targetStock[index].add(probe, arrived);
@@ -447,7 +444,6 @@ public final class LinkTransfer {
         if (sinks == 0) {
             return 0;
         }
-        long send = ++sends;
         int carried = 0;
         // Tank by tank: a plain drain offers whatever the block's first tank holds, and a pad
         // filtered to the lava in the second would wait on the water in the first for ever.
@@ -463,7 +459,7 @@ public final class LinkTransfer {
             }
             int moved = sendFluid(sender, distribution, source,
                     source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget, sinks, send);
+                    receivers, channel, budget, sinks);
             budget -= moved;
             carried += moved;
         }
@@ -471,7 +467,7 @@ public final class LinkTransfer {
             // A block that shows no tank and gives when asked: an endless source, a wrapper.
             carried += sendFluid(sender, distribution, source,
                     source.drain(budget, IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget, sinks, send);
+                    receivers, channel, budget, sinks);
         }
         return carried;
     }
@@ -500,8 +496,7 @@ public final class LinkTransfer {
                                  List<PadFace> receivers,
                                  int channel,
                                  int budget,
-                                 int sinks,
-                                 long send) {
+                                 int sinks) {
         if (available.isEmpty() || !sender.allowsFluid(available, false)) {
             return 0;
         }
@@ -524,9 +519,8 @@ public final class LinkTransfer {
             if (!link.allowsFluid(available, true)) {
                 continue;
             }
-            // The receiver's own Amount caps what one send gives it, whatever the fluids in it.
-            int room = Math.min(Math.min(budget, share),
-                    Math.min(link.acceptableAmount(available, handler), link.intakeLeft(send)));
+            // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
+            int room = Math.min(Math.min(budget, share), link.acceptableAmount(available, handler));
             if (room <= 0) {
                 continue;
             }
@@ -546,7 +540,6 @@ public final class LinkTransfer {
                 source.fill(taken.copyWithAmount(taken.getAmount() - accepted), IFluidHandler.FluidAction.EXECUTE);
             }
             if (accepted > 0) {
-                link.took(accepted);
                 budget -= accepted;
                 carried += accepted;
             }
@@ -596,7 +589,10 @@ public final class LinkTransfer {
             if (handler == null || !handler.canReceive()) {
                 continue;
             }
-            long allowance = Math.min(share, receiver.link(channel, TransferKind.ENERGY).amount());
+            // The share and nothing else: a receiving pad's own Amount held an untiered pad on
+            // a Crystal Charger to 10,240 FE a tick out of a diamond sender's 8,388,608, and the
+            // Tesla Array behind that sender filled up (the showroom, 2026-12-18).
+            long allowance = share;
             for (int call = 0; call < calls && budget > 0 && allowance > 0; call++) {
                 int drawable = source.extractEnergy(clampToInt(Math.min(budget, allowance)), true);
                 if (drawable <= 0) {
