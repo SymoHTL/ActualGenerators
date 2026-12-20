@@ -233,16 +233,18 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
         renderMachineExtras(graphics);
 
+        // Each button in its colour, wearing the picture the menu names for it as it is set.
         if (menu.hasRedstoneButton()) {
-            drawButton(graphics, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y,
-                    redstoneColour(), mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, MachineLayout.REDSTONE_BUTTON, redstoneColour(),
+                    menu.icon(MachineLayout.REDSTONE_BUTTON), mouseX, mouseY);
         }
         if (menu.hasSideConfig()) {
-            drawButton(graphics, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y,
-                    sideConfigOpen ? 0xFF6FA8DC : 0xFF8B8B8B, mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, MachineLayout.CONFIG_BUTTON,
+                    sideConfigOpen ? 0xFF6FA8DC : 0xFF8B8B8B, menu.icon(MachineLayout.CONFIG_BUTTON), mouseX, mouseY);
         }
         if (menu.hasModeButton()) {
-            drawButton(graphics, leftPos + MODE_BUTTON_X, topPos + MODE_BUTTON_Y, modeColour(), mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, MachineLayout.MODE_BUTTON, modeColour(),
+                    menu.icon(MachineLayout.MODE_BUTTON), mouseX, mouseY);
         }
     }
 
@@ -696,14 +698,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         }
 
         Chrome.drawLine(graphics, font, leftPos, topPos, menu.rampLine());
-    }
-
-    private void drawButton(GuiGraphics graphics, int x, int y, int colour, int mouseX, int mouseY) {
-        graphics.fill(x, y, x + BUTTON_SIZE, y + BUTTON_SIZE, 0xFF373737);
-        graphics.fill(x + 1, y + 1, x + BUTTON_SIZE - 1, y + BUTTON_SIZE - 1, colour);
-        if (isOver(mouseX, mouseY, x, y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.fill(x + 1, y + 1, x + BUTTON_SIZE - 1, y + BUTTON_SIZE - 1, 0x40FFFFFF);
-        }
     }
 
     private int redstoneColour() {

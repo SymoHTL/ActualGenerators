@@ -69,6 +69,12 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
     /** The on/off switch, in the same corner a machine keeps its redstone button. */
     public static final MachineLayout.Box TOGGLE_BUTTON = MachineLayout.REDSTONE_BUTTON;
 
+    /** The picture a square button of this window wears, as {@link MachineMenu#icon} says it for a machine's. */
+    @Nullable
+    public static Icons.Icon icon(MachineLayout.Box button) {
+        return button.equals(TOGGLE_BUTTON) ? Icons.POWER : null;
+    }
+
     /**
      * Everything this window draws that is not a slot, for the layout guardrail.
      *
