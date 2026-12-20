@@ -46,8 +46,8 @@ A placed pad wears what it does. Its ring takes the colour of every channel the 
 or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
 does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
 job that is switched on needs a signal, and while the pad is paused; dark red where
-one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs no
-signal, so a sending pad wears dark corners until that is changed.
+one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs a
+signal, so a sending pad wears bright red corners until that is changed.
 
 The corners follow the setting, never the signal: a lever beside a pad changes nothing about how it
 looks.

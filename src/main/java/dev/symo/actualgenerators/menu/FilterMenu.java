@@ -95,7 +95,7 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box ENTRY_DATA_STATUS = new MachineLayout.Box("entry data status", 72, 114, 96, 9);
     /** The tag page's box for a tag typed by name; the pictured thing's tags list under it. */
     public static final MachineLayout.Box ENTRY_TAG_BOX = new MachineLayout.Box("entry tag box", 8, 44, 160, 12);
-    /** Tag page: the pictured thing's tags, one a row. Eight show; the wheel scrolls. */
+    /** Tag page: the pictured thing's tags, one a row. Six show; the wheel scrolls. */
     public static final int ENTRY_ROWS = 6;
     private static final int ENTRY_ROW_Y = 58;
     private static final int ENTRY_ROW_HEIGHT = 10;

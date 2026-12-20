@@ -207,7 +207,8 @@ it has been spent down.
   - **Items**: how full the slots are, nought to fifteen.
   - **Efficiency**: the controller's efficiency, nought to fifteen.
 
-  A reporting hatch powers the blocks round it like a lever. It never powers its own box: a
+  A reporting hatch powers what touches it, a lamp or dust beside it, and nothing through a
+  block. It never powers its own box: a
   redstone hatch beside the controller is not read as a signal, so a lamp on the hatch cannot
   start the furnace that lit it.
 

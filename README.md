@@ -1,6 +1,6 @@
 # Actual Generators
 
-Novel energy generators, machines and item logistics for Minecraft — NeoForge 1.21.1.
+Novel generators, multiblock machines and wireless Logic Pads for items, fluids and energy — NeoForge 1.21.1.
 
 A ground-up rewrite of the 1.19.4 Forge mod
 ([ActualGeneratorsOLD](https://github.com/SymoHTL/ActualGeneratorsOLD), archived).
@@ -311,7 +311,9 @@ carries) and delay (ticks between sends) — the rate under them is amount over
 delay, per tick, and both follow the pad's tier until you set them. Every number is typeable, sums and
 suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). The spread is per link
 too and the sending pad's own, so two pads sending on one channel can each
-spread their own way. In, Out and Push each have a redstone mode of their own
+spread their own way. Priority decides before the spread, whichever it is: the
+receivers of the highest priority are served first, and a lower one gets only
+what they have no room for. In, Out and Push each have a redstone mode of their own
 (on a fresh pad Out needs a signal, Push needs no signal and In ignores it), and
 every button that cycles goes on with a left click and back with a right. The
 **Filter** item in the link's slot is per link as well. A Filter is set
@@ -377,8 +379,9 @@ Many pads, one setup. A pad takes a **label** in the box at the top of its
 window (type one or pick one the network knows, like an address bar): every pad
 with the same label on the same network has the same settings, and a change made
 by hand on one reaches all of them, filters included, out of your
-inventory; a red banner counts the pads that went without when you had none to
-give. Taking a label the network knows asks which way round: take its settings,
+inventory; a red banner in every window of the label counts the pads that went
+without when you had none to give, until each has one, and a blank Filter put
+into such a pad becomes the label's. Taking a label the network knows asks which way round: take its settings,
 or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
@@ -527,6 +530,12 @@ mod's own logic — install what you like.
   Logic Pads. Craft it from a book and a copper ingot; the recipe only exists
   when GuideME is installed, and the mod never compiles against it.
 - **EMI** — planned; recipe viewing for all machines.
+
+## Languages
+
+English and German. Another language is a data provider beside
+`ModGermanLanguageProvider`; the gametests hold it to every line of the English
+and to the box of every line a window draws.
 
 ## Downloads
 

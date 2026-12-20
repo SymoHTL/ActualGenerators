@@ -64,14 +64,17 @@ to the one before, and the tooltip lists all four:
 - **Round robin** (RR): each send goes whole to the next receiver in line, and the line moves along
   one place every send, so three chests fill in turn.
 - **Random** (RN): each send goes whole to a receiver picked at random.
-- **Even split** (ES): a sender shares what it has on offer evenly among all its receivers, and the
+- **Even split** (ES): a sender shares what it has on offer evenly among its receivers, and the
   front of the queue moves along one place every send, so three chests fill together rather than in
   turn. It shares what is actually there, never the budget: a chest holding sixty-four never hands
   all sixty-four to the first receiver.
 
-Priority orders the queue, highest first and nearest first among equals, and Nearest first keeps
-to it strictly. Round robin, Random and Even split start somewhere else along that same queue
-every send, so with them a lower priority gets its turn too. The first three cost one insert per send;
+Priority comes first under every spread, highest first and nearest first among equals. Round
+robin and Random take their turns among the receivers of the highest priority, and Even split
+shares among them. A lower priority gets something only once every receiver above it is full,
+so an overflow chest at a low priority works under any spread. With Even split a lower priority
+gets a share in the same send only when no receiver above it took all of its own. The first
+three cost one insert per send and one more for every full receiver passed over;
 even split costs one per receiver, which is what filling everything at once is worth. With
 hundreds of receivers on one channel that adds up, so it is the one to pick on purpose.
 
@@ -85,8 +88,8 @@ Under In, Out and Push sits a torch button each: that job's redstone mode.
 
 A left click steps forward, a right click back, and the tooltip lists all three. To switch a job
 off, press In, Out or Push itself. The signal is the
-one into the pad's own block: a lever or a redstone block beside the pad, not one beside the
-machine it is on.
+one into the pad's own block: a lever or a redstone block beside the pad, not a redstone block
+beside the machine it is on.
 
 A fresh pad starts with In on Ignored, Out on Needs a signal and Push on Needs no signal: it
 sends nothing until a lever beside it is on or Out is set to Ignored, and it receives either
