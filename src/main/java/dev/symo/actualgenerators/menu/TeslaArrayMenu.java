@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
@@ -107,6 +108,19 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     @Override
     public List<MachineLayout.Box> extraChrome() {
         return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL, MachineLayout.BUILD_TAB) : super.extraChrome();
+    }
+
+    /** The bolt and the seed mode's mark; whether the two buttons are there is {@link #extraChrome()}'s. */
+    @Override
+    @Nullable
+    public Icons.Icon icon(MachineLayout.Box button) {
+        if (button.equals(SEED_BUTTON)) {
+            return Icons.BOLT;
+        }
+        if (button.equals(SEED_MODE_BUTTON)) {
+            return Icons.seed(seedMode());
+        }
+        return super.icon(button);
     }
 
     @Override

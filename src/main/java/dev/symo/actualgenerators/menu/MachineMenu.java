@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import java.util.ArrayList;
@@ -533,6 +534,32 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      */
     public boolean hasSideConfig() {
         return true;
+    }
+
+    /**
+     * The picture a square button of this window wears as the window stands, or null for a box
+     * that is no button of it. The screen draws this one and no other, and
+     * {@code MachineFrameworkTests.everySquareButtonWearsAPictureOfWhatItIsSetTo} asks for it: a
+     * bare square in its color says nothing about what a press does.
+     */
+    @Nullable
+    public Icons.Icon icon(MachineLayout.Box button) {
+        if (button.equals(MachineLayout.REDSTONE_BUTTON)) {
+            return hasRedstoneButton() ? Icons.redstone(redstoneMode()) : null;
+        }
+        if (button.equals(MachineLayout.CONFIG_BUTTON)) {
+            return hasSideConfig() ? Icons.SIDES : null;
+        }
+        if (button.equals(MachineLayout.MODE_BUTTON)) {
+            return hasModeButton() ? modeIcon() : null;
+        }
+        return null;
+    }
+
+    /** The mode button's picture as the machine is set, for a machine that has the button. */
+    @Nullable
+    protected Icons.Icon modeIcon() {
+        return null;
     }
 
     /**

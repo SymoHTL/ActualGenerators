@@ -1005,6 +1005,7 @@ public final class EnergyBalanceTests {
         Edge edge = new Edge(pull);
         List<String> rates = new ArrayList<>();
         int[] still = new int[1];
+        int[] late = new int[2];
         return sequence
                 .thenExecute(() -> start(machine, reset, false))
                 .thenExecuteFor(SETTLE, () -> run(machine.get(), upkeep, meter))
@@ -1026,12 +1027,12 @@ public final class EnergyBalanceTests {
                     meter.fitted = meter.perTick();
                     row(name, "max", meter.fitted, machine.get(), meter.dutyPercent(), note.apply(meter.fitted));
                     unclipped(helper, name, "max", meter);
-                    // The figure its window shows, against what the buffer just saw.
-                    double seen = meter.lastSecond();
+                    // The figure its window shows, against what the buffer saw on this tick.
+                    long seen = meter.lastTick();
                     int shown = machine.get().displayedEnergyRate();
                     if (Math.abs(shown - seen) > Math.max(1, Math.abs(seen) / 10)) {
-                        rates.add(String.format(Locale.ROOT, "working, it shows %,d FE/t and its buffer saw %,.0f FE/t "
-                                + "over the last twenty ticks", shown, seen));
+                        rates.add(String.format(Locale.ROOT, "working, it shows %,d FE/t and its buffer saw %,d FE "
+                                + "on that tick", shown, seen));
                     }
                     check(helper, name, expect, meter.bare, meter.fitted);
                     // Fitted and mid-work is the most a machine ever holds: its lot, its charge, its buffer.
@@ -1144,6 +1145,10 @@ public final class EnergyBalanceTests {
                                     + "with every start and stop (MachineBlockEntity.halt)",
                             name, DRAINS, DRAIN_EVERY, edge.said, MachineBlockEntity.HALT_HOLD_TICKS));
                 })
+                // The sixth reading: the door shut and the buffer held on the edge the machine
+                // stops on, for more than a second. What its window shows is nothing from the
+                // first tick it stands still on, for the FE/t number is what moved in that tick
+                // and no average over a second, and it says why it stands still in one place.
                 .thenExecute(() -> {
                     MachineBlockEntity fitted = machine.get();
                     outlet.close().accept(fitted);
@@ -1153,6 +1158,10 @@ public final class EnergyBalanceTests {
                 .thenExecuteFor(STILL, () -> {
                     MachineBlockEntity fitted = machine.get();
                     still[0] = fitted.isWorking() ? 0 : still[0] + 1;
+                    int shown = fitted.displayedEnergyRate();
+                    if (!fitted.isWorking() && shown != 0 && late[0]++ == 0) {
+                        late[1] = shown;
+                    }
                     fitted.energyStorage().setEnergy(pull ? 0 : fitted.energyStorage().capacity());
                 })
                 .thenExecute(() -> {
@@ -1165,6 +1174,12 @@ public final class EnergyBalanceTests {
                             "the rig: %s fitted, its door shut and its buffer held %s, stood still on the last %d of %d "
                                     + "ticks only: the sixth reading read nothing",
                             name, pull ? "empty" : "full", still[0], STILL));
+                    if (late[0] != 0) {
+                        rates.add(String.format(Locale.ROOT, "on %d of the ticks it stood still on %s buffer it showed "
+                                        + "a figure, %,d FE/t on the first of them: the figure is what the last tick "
+                                        + "moved, and a tick that moved nothing shows nought",
+                                late[0], pull ? "an empty" : "a full", late[1]));
+                    }
                     if (shown != 0) {
                         rates.add(String.format(Locale.ROOT, "standing still for %d ticks on %s buffer, it shows %,d FE/t",
                                 still[0], pull ? "an empty" : "a full", shown));
@@ -1445,8 +1460,8 @@ public final class EnergyBalanceTests {
         private int worked;
         private int cut;
         private boolean started;
-        /** What the buffer gained or lost on each of the last {@link #SECOND} ticks sampled. */
-        private final long[] recent = new long[SECOND];
+        /** What the buffer gained or lost on the last tick sampled. */
+        private long last;
         static final int SECOND = 20;
 
         Meter() {
@@ -1463,7 +1478,7 @@ public final class EnergyBalanceTests {
             worked = 0;
             cut = 0;
             started = false;
-            java.util.Arrays.fill(recent, 0);
+            last = 0;
         }
 
         void sample(MachineBlockEntity machine) {
@@ -1481,7 +1496,7 @@ public final class EnergyBalanceTests {
                 cut++;
             }
             net += stored - level;
-            recent[ticks % SECOND] = stored - level;
+            last = stored - level;
             buffer.setEnergy(level);
             ticks++;
             if (machine.isWorking()) {
@@ -1493,15 +1508,9 @@ public final class EnergyBalanceTests {
             return ticks == 0 ? 0 : (double) net / ticks;
         }
 
-        double lastSecond() {
-            if (ticks < SECOND) {
-                return perTick();
-            }
-            long sum = 0;
-            for (long tick : recent) {
-                sum += tick;
-            }
-            return (double) sum / SECOND;
+        /** What the buffer gained or lost on the last tick sampled: what a figure "per tick" must say. */
+        long lastTick() {
+            return last;
         }
 
         /** FE that left the buffer a tick the machine worked: what its work costs while it has work. */

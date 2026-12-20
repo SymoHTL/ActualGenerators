@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.datagen;
 
+import net.minecraft.world.item.ItemDisplayContext;
 import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 import java.util.EnumMap;
@@ -419,8 +420,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
                     .condition(LogicPadBlock.FACE_PROPERTIES.get(facing), true)
                     .end();
         }
-        // The item is the same pad centred in the block space: at the edge it sat off to one side
-        // of its slot in the hotbar and the inventory.
+        // The item is the same pad centered in the block space: at the edge it sat off to one side
+        // of its slot in the hotbar and the inventory. A slot draws it larger than it draws a
+        // block, a plate being a thin thing that was six pixels wide there; the angle is a block's
+        // own. Its texture is a placed pad on its first channel, gate
+        // PadLookTests.thePadInAHandLooksLikeAPadOnItsFirstChannel.
         ModelFile item = models().withExistingParent("logic_pad_item", mcLoc("block/block"))
                 .texture("particle", modLoc("block/logic_pad"))
                 .texture("pad", modLoc("block/logic_pad"))
@@ -428,6 +432,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 .from(2, 2, 7)
                 .to(14, 14, 9)
                 .allFaces((direction, face) -> face.texture("#pad"))
+                .end()
+                .transforms()
+                .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.85f).end()
                 .end();
         simpleBlockItem(ModBlocks.LOGIC_PAD.get(), item);
     }

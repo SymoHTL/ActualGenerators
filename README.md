@@ -411,9 +411,10 @@ anything when nothing is happening:
 
 - **Pads never tick. Networks do.** A pad is a block entity that is never
   ticked; the network runs the passes, and a network with no sending pad
-  never runs at all. One whose last pass moved nothing backs off to a forty-
-  tick look-in until an event wakes it — placing, breaking, configuring or
-  powering a pad, or a neighbour changing.
+  never runs at all. A sender that moved nothing looks again forty ticks
+  later, or as soon as an event wakes its network — placing, breaking,
+  configuring or powering a pad, or a neighbour changing — and holds up no
+  other sender while it waits.
 - **There is no interval, only the senders' clocks.** Every sending pad has an
   amount per send and a delay between sends; a pass runs the senders whose
   delay is up and the network sleeps until the next one is due. The rate a

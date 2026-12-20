@@ -217,9 +217,9 @@ public final class HydrostaticGeneratorTests {
 
                     helper.assertValueEqual(menu.column(), 3, "the screen should see the real column");
                     helper.assertValueEqual(menu.maxColumn(), MAX_COLUMN, "and the depth it is capped at");
-                    // Measured (machine/EnergyMeter): what the last second brought, a tick.
+                    // Measured (machine/EnergyMeter): what the last tick brought.
                     helper.assertValueEqual(menu.energyPerTick(), generator.displayedEnergyRate(),
-                            "and what the shaft made a tick over the last second");
+                            "and what the shaft made on the last tick");
                     helper.assertTrue(menu.energyPerTick() > 0 && menu.energyPerTick() <= generator.ratedEnergyPerTick(),
                             "a shaft ten ticks flooded shows " + menu.energyPerTick() + " FE/t against a rating of "
                                     + generator.ratedEnergyPerTick());

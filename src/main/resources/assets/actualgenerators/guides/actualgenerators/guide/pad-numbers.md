@@ -48,13 +48,14 @@ Zero is off. Energy has no count and so no keep.
 
 ## Amount
 
-The most this pad moves in **one send**, sending or receiving. Left alone it follows the pad's
+The most this pad sends in **one send**. Left alone it follows the pad's
 tier: four items, 2,560 mB, 20,480 FE for an untiered pad, and more with a [tier](tiers.md) in
 the pad. Step it down to make a pad trickle where the network would pour; step
 it back up to the limit (or type anything at or above it) and it follows the tier again, so a tier
 fitted later is felt at once.
 
-A receiver's Amount caps what it takes in one send, exactly as a sender's caps what goes out.
+Only sending is held to it: a receiving pad takes all a send brings that its block has room
+for, and what is pushed in through a pad is not counted either. To hold a receiver of items or of a fluid back, use Keep.
 
 ## Delay
 
@@ -69,8 +70,9 @@ energy always), three ticks for items and four for fluids on an untiered pad.
 **Rate = Amount / Delay.** Left alone, a pad moves exactly its tier's rate: an untiered pad four
 items every ten ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
-next sender on it is due. A network whose senders had nothing to move backs off to a longer look-in
-until something wakes it, so an idle network costs nothing.
+next sender on it is due. A sender that had nothing to move looks again two seconds later, or as
+soon as something wakes its network, and holds up no other sender meanwhile; an idle network costs
+nothing.
 
 Energy has an Amount and a Delay, and no keep. Redstone has one number, **Full**, where Keep sits:
 what the stock source calls fifteen. See [Redstone over the network](redstone.md).

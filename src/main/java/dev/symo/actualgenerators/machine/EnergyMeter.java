@@ -7,6 +7,10 @@ import java.util.Arrays;
  * longs and no ticker; a count is forgotten when its tick is looked at again. Never saved: it
  * is a reading of the last second, counted again from the first FE after a load.
  *
+ * <p>Two kinds of reading are kept this way. What an Energy Injector paid is the whole
+ * second of it, a tick: the last 20 ticks, as a figure per tick: {@link #sum}. The FE/t a
+ * machine's window shows is ONE tick of it, the last whole one, as other mods show it, and
+ * never a second added up: {@link #at}.
  */
 public final class EnergyMeter {
     /** How far back a reading looks: a second. */
@@ -35,9 +39,10 @@ public final class EnergyMeter {
         return sum;
     }
 
-    /** {@link #sum} a tick, to the nearest FE. */
-    public long perTick(long now) {
-        return Math.round(sum(now) / (double) TICKS);
+    /** What was counted under {@code tick}: one of the last {@link #TICKS} ticks up to {@code now}, nought for any other. */
+    public long at(long now, long tick) {
+        forgetBefore(now);
+        return tick <= now && tick > now - TICKS ? counts[(int) Math.floorMod(tick, (long) TICKS)] : 0;
     }
 
     /** Empties the counts of every tick since the last look, all of them after a second or a clock set back. */
