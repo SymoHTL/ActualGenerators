@@ -374,7 +374,13 @@ public final class CraftingTests {
             }
 
             for (RecipeHolder<?> recipe : level.getRecipeManager().getRecipes()) {
-                String kind = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType()).getNamespace();
+                // A recipe type its mod never registered has no key: one recipe among FTB
+                // Continuum 2's mods has such a type (2026-12-20), and the walk threw on it.
+                ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
+                if (type == null) {
+                    continue;
+                }
+                String kind = type.getNamespace();
                 if (!kind.equals("minecraft") && !kind.equals(ActualGenerators.MODID)) {
                     continue;
                 }

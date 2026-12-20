@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -458,6 +459,7 @@ public final class TeslaArrayTests {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         long cooldown = ServerConfig.TESLA_SEED_COOLDOWN.get();
         long[] leftBefore = {0};
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> stood = new java.util.HashMap<>();
         helper.startSequence()
                 .thenExecute(() -> {
                     MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> !pos.equals(hatch));
@@ -466,6 +468,7 @@ public final class TeslaArrayTests {
                 .thenExecuteAfter(5, () -> {
                     TeslaArrayBlockEntity entity = array(helper, controller);
                     helper.assertTrue(entity.isFormed(), "a size two array stands");
+                    stood.putAll(standing(helper));
                     entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
                     entity.energyStorage().generate(SEED_ENERGY);
                     // The world's weather is every test's: cleared in the tick the button is pressed.
@@ -484,7 +487,8 @@ public final class TeslaArrayTests {
                 })
                 .thenExecuteAfter(5, () -> {
                     TeslaArrayBlockEntity entity = array(helper, controller);
-                    helper.assertTrue(entity.isFormed(), "the array stands again round the controller placed back");
+                    helper.assertTrue(entity.isFormed(), "the array stands again round the controller placed back"
+                            + changedSince(helper, stood));
                     long left = entity.seedCooldownLeft();
                     helper.assertTrue(left > 0 && left >= leftBefore[0] - 20,
                             "a controller broken and placed back seeds no sooner: " + left
@@ -501,6 +505,53 @@ public final class TeslaArrayTests {
     }
 
     /** The controller broken by the player with a pickaxe, and the item it dropped picked up off the floor. */
+    /** Every block of the seeded array's box as it stands, for a message that says what changed. */
+    private static java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> standing(GameTestHelper helper) {
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> states = new java.util.HashMap<>();
+        TeslaShape.Layout layout = TeslaShape.layout(SEED_SIZE);
+        int reach = layout.radius() + 1;
+        for (BlockPos pos : BlockPos.betweenClosed(CENTRE.offset(-reach, 0, -reach),
+                CENTRE.offset(reach, layout.height(), reach))) {
+            states.put(pos.immutable(), helper.getBlockState(pos));
+        }
+        return states;
+    }
+
+    /**
+     * What stands otherwise than it did, in words: a red that says only "does not stand" among
+     * three hundred other mods names nothing to look at (the whole-pack run of 2026-12-20).
+     */
+    private static String changedSince(GameTestHelper helper,
+            java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> stood) {
+        StringBuilder changed = new StringBuilder();
+        int count = 0;
+        for (var was : stood.entrySet()) {
+            net.minecraft.world.level.block.state.BlockState now = helper.getBlockState(was.getKey());
+            // FORMED comes and goes with the structure; what is asked is what else moved.
+            if (now.getBlock() == was.getValue().getBlock() && sameButFormed(now, was.getValue())) {
+                continue;
+            }
+            if (count++ < 6) {
+                changed.append("; at ").append(was.getKey().toShortString()).append(' ')
+                        .append(was.getValue()).append(" became ").append(now);
+            }
+        }
+        return ": " + count + " blocks stand otherwise than they did" + changed;
+    }
+
+    private static boolean sameButFormed(net.minecraft.world.level.block.state.BlockState now,
+            net.minecraft.world.level.block.state.BlockState was) {
+        for (var property : was.getProperties()) {
+            if (property.getName().equals("formed")) {
+                continue;
+            }
+            if (!was.getValue(property).equals(now.getValue(property))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static ItemStack breakAndPickUp(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         BlockPos at = helper.absolutePos(pos);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
@@ -523,10 +574,20 @@ public final class TeslaArrayTests {
     private static void placeBack(GameTestHelper helper, ServerPlayer player, BlockPos pos, ItemStack item) {
         player.setItemInHand(InteractionHand.MAIN_HAND, item);
         player.setShiftKeyDown(false);
+        // A controller looks back at whoever places it, and the rig's looks north: the player
+        // looks south, said here. Among FTB Continuum 2's mods a test player that was left as
+        // it was made looked north by the time it placed (2026-12-20), and the array was looked
+        // for on the wrong side of the wall.
+        float turnedTo = player.getYRot();
+        player.setYRot(0);
         BlockPos beside = helper.absolutePos(pos.east());
         InteractionResult result = player.gameMode.useItemOn(player, helper.getLevel(), item, InteractionHand.MAIN_HAND,
                 new BlockHitResult(beside.getCenter().relative(Direction.WEST, 0.5), Direction.WEST, beside, false));
         helper.assertTrue(helper.getBlockState(pos).is(ModBlocks.TESLA_ARRAY.get()), "and goes back where it stood: the click "
                 + result + ", " + helper.getBlockState(pos) + " there, " + helper.getBlockState(pos.east()) + " east of it");
+        helper.assertTrue(helper.getBlockState(pos).getValue(MultiblockControllerBlock.FACING) == Direction.NORTH,
+                "the rig: a controller placed by a player looking south looks north, but looks "
+                        + helper.getBlockState(pos).getValue(MultiblockControllerBlock.FACING)
+                        + " (the player was turned to " + turnedTo + " before the rig turned it)");
     }
 }
