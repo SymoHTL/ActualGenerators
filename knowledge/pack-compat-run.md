@@ -641,8 +641,9 @@ CurseForge ids and CC: Tweaked from Modrinth). About thirteen minutes. What it t
 - **The failures are not in the log**: Iron's Artifice takes the test reporter
   (`gametest-traps.md`); they are in `run/gametest-compat/build/gametest-report.xml`.
 
-Among about 290 of the pack's mods the server came up and ran all 610 tests without a crash.
-Eleven were red, in five groups:
+Among about 290 of the pack's mods the server came up and ran all 610 tests without a crash,
+four runs out of four. Eleven were red in the first two, in five groups; after the rig of
+group 4 was put right, ten (the last run: 600 green):
 
 1. **Five AE2 tests** (an interface takes a send, an interface set to stock, both crafting
    jobs, the showroom's mods): the pack's ERA gate. Its companion mod
@@ -666,9 +667,29 @@ Eleven were red, in five groups:
    placed (it is made looking south and the rig never turned it), so the controller looked
    south and the array was looked for on the wrong side. What turned it was not found; a
    real player's look is the client's. The rig says which way its player looks since
-   (`TeslaArrayTests.placeBack`) and its message names every block that stands otherwise.
+   (`TeslaArrayTests.placeBack`) and its message names every block that stands otherwise;
+   green in both runs after.
 5. **The world's weather in the End**: a real finding, below.
 
+- **One run of the four had five more reds, all the FTB Chunks claim tests, all one error**:
+  `TeamManagerImpl.playerLoggedIn` threw out of FTB Chunks' login packet, "Cannot invoke
+  StreamCodec.encode because codec is null" in Architectury's `NetworkAggregator.
+  collectPackets`. Architectury keeps its packet types and codecs in plain `HashMap`s
+  (read off the jar) that every mod using it fills while the mods are constructed, and
+  NeoForge constructs mods in parallel: a put lost between two threads is the reading, not
+  proven. Nothing of ours is in it but the rig's call. On a real server it would show as
+  that error when a player logs in, until a restart. A run with those five red and that
+  line in the log is run again before anything is looked for.
+- **GuideME 21.1.22 against the 21.1.17 the guide check reads** (`checkTheGuidePagesParse`
+  refuses any other version, so a build with `-Pguideme_version` is red by design): the
+  newer jar has every class of the older, one tag compiler more (`OptionalSectionCompiler`)
+  and one optional key more in a page's navigation (`max_depth`); of the 71 compiler and
+  scene classes compared by checksum only `Frontmatter`, `FrontmatterNavigation` and
+  `SubPagesCompiler` differ. So a page that parses in 21.1.17 parses in 21.1.22; read, not
+  seen in a client.
+- **The jar is the same jar**: `./gradlew build` with the pack's JEI and Jade on the
+  command line leaves `build/libs` untouched (the jar task is up to date), so the plain
+  build's jar is what goes into the pack.
 - **The End has skylight in this pack.** VanillaBackport brings the End's sky flashes of
   1.21.9 and sets `hasSkyLight` on the End's dimension type in a mixin
   (`end_flashes/DimensionTypeMixin`). The Tesla Array asked "has the dimension skylight" for

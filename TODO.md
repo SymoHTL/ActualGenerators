@@ -17,13 +17,15 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   thirty-eight more of its jars, 610 green (`knowledge/pack-compat-run.md`, "FTB Continuum 2").
   Two tests of ours that assumed a bare game were put right (lava's hit, a recipe with no
   type key).
-- [x] The whole server set once, about 290 of the pack's mods (local, nothing of it
-  committed): the server comes up, all 610 tests run, no crash, 599 green. The eleven reds by
-  cause (`knowledge/pack-compat-run.md`, "The whole server set, once"): five are the pack's
-  era gate on AE2, three are Graveless keeping a dead player's things, one is FTB Teams'
-  kick of a player who is not online, one was the rig's player looking the other way (rig
-  put right), and one is real: the End has skylight in this pack, so a Tesla Array there is
-  paid the overworld's rain and storm.
+- [x] The whole server set, about 290 of the pack's mods, four runs (local, nothing of it
+  committed): the server comes up, all 610 tests run, no crash, 600 green in the last. The
+  ten reds by cause (`knowledge/pack-compat-run.md`, "The whole server set, once"): five are
+  the pack's era gate on AE2, three are Graveless keeping a dead player's things, one is FTB
+  Teams' kick of a player who is not online, and one is real: the End has skylight in this
+  pack, so a Tesla Array there is paid the overworld's rain and storm. An eleventh was the
+  rig's player looking the other way (rig put right, green since). One run of the four had
+  five more, a packet codec missing in Architectury: the pack's own, most likely a race
+  while the mods load.
 - [ ] His call: the pack's eras and the pads. The pack lets nothing cross between its three
   eras but through its own Time Vault, gates AE2 and every other wireless network by era, and
   knows nothing of the Logic Pads: with the Unbound Link Card a network of ours carries
