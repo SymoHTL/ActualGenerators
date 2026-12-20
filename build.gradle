@@ -14,10 +14,13 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
-    // JEI
+    // JEI, and from 19.76 on the config library it names (net.mezzdev.config)
     maven {
         url = 'https://maven.blamejared.com/'
-        content { includeGroup 'mezz.jei' }
+        content {
+            includeGroup 'mezz.jei'
+            includeGroup 'net.mezzdev.config'
+        }
     }
     // Jade, and anything else pulled straight from Modrinth
     maven {

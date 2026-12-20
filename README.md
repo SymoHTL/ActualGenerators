@@ -312,7 +312,7 @@ delay, per tick, and both follow the pad's tier until you set them. Every number
 suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). The spread is per link
 too and the sending pad's own, so two pads sending on one channel can each
 spread their own way. In, Out and Push each have a redstone mode of their own
-(a fresh pad's Out and Push stop while a signal is on, its In ignores it), and
+(on a fresh pad Out needs a signal, Push needs no signal and In ignores it), and
 every button that cycles goes on with a left click and back with a right. The
 **Filter** item in the link's slot is per link as well. A Filter is set
 up in its own window: one list of entries, an Add button, which offers an
