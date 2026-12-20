@@ -33,7 +33,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -47,7 +46,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.RandomAccess;
 import java.util.Set;
 import java.util.UUID;
 
@@ -185,6 +183,13 @@ public class LinkNetworkManager extends SavedData {
         private LinkReach reach = LinkReach.NONE;
         /** The settings every label stands for, by label: what a pad wearing one takes when it joins or loads. */
         private final Map<String, CompoundTag> labels = new HashMap<>();
+        /**
+         * The pads wearing a label that still lack one of its filters, by label, each with the
+         * filter slots it lacks ({@link PadSnapshot#lackedBy}): nobody had a blank Filter for
+         * them when the label's settings went out. Worked out and never saved: a pad says so
+         * again when it joins or its chunk loads ({@link #adoptLabel}).
+         */
+        private final Map<String, Map<PadRef, Long>> lacking = new HashMap<>();
         /** The injectors in loaded chunks, kept like {@link #loaded}. */
         private @Nullable List<EnergyInjectorBlockEntity> loadedInjectors;
         private final ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
@@ -646,6 +651,7 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         network.pads.remove(old.ref());
+        forgetLacking(network, old.ref());
         network.changed();
         recenter(id, network);
         setDirty();
@@ -673,6 +679,7 @@ public class LinkNetworkManager extends SavedData {
         face.setNetworkId(null);
         if (network != null) {
             network.pads.remove(face.ref());
+            forgetLacking(network, face.ref());
             network.changed();
             recenter(id, network);
         }
@@ -962,6 +969,12 @@ public class LinkNetworkManager extends SavedData {
      * Unloaded ones take them when their chunk comes back ({@link #refresh}). What the others
      * could not be given is counted, for the window's banner. An upgrade is no setting: a label
      * never puts one in or takes one out ({@link PadSnapshot#labelOf}).
+     *
+     * <p>A pad that got no Filter stays written down until it has one ({@link #padsLackingAFilter}),
+     * and such a pad changed by hand takes no filter off the label: its empty slot is the
+     * player's empty inventory, not a choice (Symo's pick of 2026-12-20, "Remember + count").
+     * Until then one hand on a pad that lacked the filter blanked it on every pad wearing the
+     * label.
      */
     public PadSnapshot.Applied publish(PadFace face, @Nullable Player source) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
@@ -969,16 +982,60 @@ public class LinkNetworkManager extends SavedData {
         if (network == null || label.isEmpty()) {
             return PadSnapshot.Applied.NONE;
         }
-        PadSnapshot snapshot = PadSnapshot.labelOf(face);
+        CompoundTag stood = network.labels.get(label);
+        Map<PadRef, Long> lackers = network.lacking.get(label);
+        Long lacked = lackers == null ? null : lackers.get(face.ref());
+        PadSnapshot snapshot;
+        if (stood != null && lacked != null) {
+            snapshot = PadSnapshot.labelOf(face, new PadSnapshot(stood), lacked);
+            if (snapshot.lackedBy(face) != lacked) {
+                // A blank Filter put into it took the label's entries: the pad's own news.
+                face.changed();
+            }
+        } else {
+            snapshot = PadSnapshot.labelOf(face);
+        }
         network.labels.put(label, snapshot.tag());
         setDirty();
+        noteLacking(network, label, face, snapshot);
         PadSnapshot.Applied applied = PadSnapshot.Applied.NONE;
         for (PadFace peer : new ArrayList<>(loadedPads(network))) {
             if (peer != face && label.equals(peer.label())) {
                 applied = applied.plus(snapshot.applyAsLabel(peer, source));
+                noteLacking(network, label, peer, snapshot);
             }
         }
         return applied;
+    }
+
+    /**
+     * How many pads wearing this pad's label still lack one of the label's filters, the pad
+     * itself included: what the label's banner counts in every window of the label, until each
+     * has one. A pad whose chunk has not been loaded since the server started is counted once
+     * it loads.
+     */
+    public int padsLackingAFilter(PadFace face) {
+        Network network = face.networkId() == null ? null : networks.get(face.networkId());
+        Map<PadRef, Long> lackers = network == null ? null : network.lacking.get(face.label());
+        return lackers == null ? 0 : lackers.size();
+    }
+
+    /** Writes down whether a pad lacks a filter of the label it wears, as the label stands now. */
+    private static void noteLacking(Network network, String label, PadFace face, PadSnapshot labelled) {
+        long lacked = labelled.lackedBy(face);
+        if (lacked != 0) {
+            network.lacking.computeIfAbsent(label, key -> new HashMap<>()).put(face.ref(), lacked);
+            return;
+        }
+        Map<PadRef, Long> lackers = network.lacking.get(label);
+        if (lackers != null && lackers.remove(face.ref()) != null && lackers.isEmpty()) {
+            network.lacking.remove(label);
+        }
+    }
+
+    /** A pad that left its network, its label or the world lacks nothing any more. */
+    private static void forgetLacking(Network network, PadRef pad) {
+        network.lacking.values().removeIf(lackers -> lackers.remove(pad) != null && lackers.isEmpty());
     }
 
     /**
@@ -991,6 +1048,9 @@ public class LinkNetworkManager extends SavedData {
         String clean = cleanLabel(label);
         face.setLabel(clean);
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
+        if (network != null) {
+            forgetLacking(network, face.ref());
+        }
         if (network == null || clean.isEmpty()) {
             return PadSnapshot.Applied.NONE;
         }
@@ -998,7 +1058,10 @@ public class LinkNetworkManager extends SavedData {
         if (push || stored == null) {
             return publish(face, source);
         }
-        return new PadSnapshot(stored).applyAsLabel(face, source);
+        PadSnapshot labelled = new PadSnapshot(stored);
+        PadSnapshot.Applied applied = labelled.applyAsLabel(face, source);
+        noteLacking(network, clean, face, labelled);
+        return applied;
     }
 
     /** A labelled pad arriving on a network, by joining or by its chunk loading, is set up like its label; a new label is set up like the pad. */
@@ -1011,8 +1074,12 @@ public class LinkNetworkManager extends SavedData {
         if (stored == null) {
             network.labels.put(label, PadSnapshot.labelOf(face).tag());
             setDirty();
-        } else if (!stored.equals(PadSnapshot.labelOf(face).tag())) {
-            new PadSnapshot(stored).applyAsLabel(face, null);
+        } else {
+            PadSnapshot labelled = new PadSnapshot(stored);
+            if (!stored.equals(PadSnapshot.labelOf(face).tag())) {
+                labelled.applyAsLabel(face, null);
+            }
+            noteLacking(network, label, face, labelled);
         }
     }
 
@@ -1348,13 +1415,14 @@ public class LinkNetworkManager extends SavedData {
     /**
      * The receivers a sender tries on a channel, in order: highest priority first, nearest first
      * within it. Sorted once and kept on the sender's link until a pad on the network changes;
-     * the modes that move the front of the queue read it through a rotated view, so the kept
-     * order stays put. Callers read the list and never change it.
+     * the spreads that take turns read it through a view that turns every run of equal priority
+     * for itself, so the kept order stays put and no pad is reached before one of a higher
+     * priority ({@link Receivers}). Callers read the list and never change it.
      */
     private List<PadFace> receiversFor(Network network, PadFace sender, int channel, TransferKind kind,
                                         Distribution distribution, boolean advance) {
         PadChannel link = sender.link(channel, kind);
-        List<PadFace> sorted = link.receivers();
+        Receivers sorted = link.receivers();
         if (sorted == null) {
             sorted = sortReceivers(sender, channel, kind, loadedPads(network));
             link.setReceivers(sorted);
@@ -1363,37 +1431,15 @@ public class LinkNetworkManager extends SavedData {
         if (!distribution.rotates() || sorted.size() < 2) {
             return sorted;
         }
-        int cursor;
+        int turn;
         if (!advance) {
-            cursor = link.peekRoundRobinCursor(sorted.size());
+            turn = link.peekTurn();
         } else if (distribution == Distribution.RANDOM && sender.level() != null) {
-            cursor = link.takeRandomCursor(sorted.size(), sender.level().random);
+            turn = link.takeRandomTurn(sender.level().random);
         } else {
-            cursor = link.takeRoundRobinCursor(sorted.size());
+            turn = link.takeTurn();
         }
-        return cursor == 0 ? sorted : new Rotated(sorted, cursor);
-    }
-
-    /** A sorted list read from a different starting point, without copying it: round robin's turn. */
-    private static final class Rotated extends AbstractList<PadFace> implements RandomAccess {
-        private final List<PadFace> base;
-        private final int start;
-
-        Rotated(List<PadFace> base, int start) {
-            this.base = base;
-            this.start = start;
-        }
-
-        @Override
-        public PadFace get(int index) {
-            int at = start + index;
-            return base.get(at >= base.size() ? at - base.size() : at);
-        }
-
-        @Override
-        public int size() {
-            return base.size();
-        }
+        return sorted.turned(turn);
     }
 
     /** A receiver with the two numbers it is sorted by, computed once each rather than once per comparison. */
@@ -1403,7 +1449,7 @@ public class LinkNetworkManager extends SavedData {
                 .thenComparingDouble(Ranked::distance);
     }
 
-    private static List<PadFace> sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> pads) {
+    private static Receivers sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> pads) {
         List<Ranked> ranked = new ArrayList<>(pads.size());
         for (PadFace face : pads) {
             PadChannel link = face.link(channel, kind);
@@ -1414,11 +1460,13 @@ public class LinkNetworkManager extends SavedData {
             ranked.add(new Ranked(face, link.priority(), distanceBetween(sender, face)));
         }
         ranked.sort(Ranked.ORDER);
-        List<PadFace> receivers = new ArrayList<>(ranked.size());
-        for (Ranked entry : ranked) {
-            receivers.add(entry.face());
+        PadFace[] faces = new PadFace[ranked.size()];
+        int[] priorities = new int[faces.length];
+        for (int index = 0; index < faces.length; index++) {
+            faces[index] = ranked.get(index).face();
+            priorities[index] = ranked.get(index).priority();
         }
-        return receivers;
+        return new Receivers(faces, priorities);
     }
 
     /** Two pads pointing at one chest are not a route from that chest to itself. */

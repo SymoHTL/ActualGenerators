@@ -14,7 +14,7 @@ Two files. Nothing of the pack is edited or replaced.
 
 | File | Where it comes from | Where it goes | Who needs it |
 |---|---|---|---|
-| `actualgenerators-0.1.0.jar` | `build/libs/` of this repository after `./gradlew build` | the `mods` folder | the server AND every player |
+| `actualgenerators-1.21.1-0.1.0.jar` | `build/libs/` of this repository after `./gradlew build` | the `mods` folder | the server AND every player |
 | `actualgenerators.js` | `pack/continuum-2/kubejs/server_scripts/` of this repository | `kubejs/server_scripts/` | the server only (single player: your own instance) |
 
 The jar is the mod. The script is the pack's settings for it: the Annihilation Furnace burns
@@ -35,7 +35,7 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
 2. If the world already exists, copy the world folder (named in `server.properties`,
    `level-name`, usually `world`) somewhere else first. A world that has run with the mod
    loses every block and item of the mod when the jar is taken out again.
-3. Copy `actualgenerators-0.1.0.jar` into the server folder's `mods` folder.
+3. Copy `actualgenerators-1.21.1-0.1.0.jar` into the server folder's `mods` folder.
    Expected: the file sits beside the pack's own jars (about 300 of them).
 4. Copy `actualgenerators.js` into the server folder's `kubejs/server_scripts` folder.
    Expected: it sits beside the pack's own folders there (`recipes`, `tags`, `systems` ...).
@@ -55,7 +55,7 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
 
 1. Close the game.
 2. Open the instance folder (CurseForge app: right-click the profile, **Open Folder**).
-3. Copy the same `actualgenerators-0.1.0.jar` into its `mods` folder.
+3. Copy the same `actualgenerators-1.21.1-0.1.0.jar` into its `mods` folder.
 4. Start the pack and join the server.
    Expected: you join as before. `config/actualgenerators-client.toml` appears in the
    instance folder (looks only: effects that can be turned down).

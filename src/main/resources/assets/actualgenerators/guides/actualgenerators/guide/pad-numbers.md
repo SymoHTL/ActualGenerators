@@ -30,7 +30,8 @@ Whatever you type is clamped exactly as the arrows would clamp it.
 ## Priority
 
 Where this pad stands in the queue of receivers for this kind: higher is offered first. It
-orders receivers only, never senders, and the [spread](channels.md) decides how strictly. Steps
+orders receivers only, never senders, and it comes first under every [spread](channels.md): a
+lower priority gets something only once every receiver above it is full. Steps
 both ways and goes negative, because "behind everything else" is a thing you want to say.
 Default 0.
 

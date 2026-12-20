@@ -22,7 +22,10 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,6 +98,68 @@ public record PadSnapshot(CompoundTag tag) {
      */
     public static PadSnapshot labelOf(PadFace face) {
         return of(face, false);
+    }
+
+    /**
+     * A label's settings as a pad publishes them that still LACKED some of the label's filters
+     * when it was changed by hand ({@code lacked}, {@link #lackedBy} of the label as it
+     * {@code stood}). Such a pad never takes a filter off the label: a slot it still holds no
+     * Filter in keeps the label's, and a blank Filter put into one becomes the label's. A set
+     * Filter put there is the player's choice and goes out like any other.
+     */
+    static PadSnapshot labelOf(PadFace face, PadSnapshot stood, long lacked) {
+        Level level = face.level();
+        if (level == null || lacked == 0) {
+            return labelOf(face);
+        }
+        HolderLookup.Provider registries = level.registryAccess();
+        ItemStackHandler filterSlots = face.filterHandler();
+        List<CompoundTag> kept = new ArrayList<>();
+        for (Tag entry : stood.tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+            CompoundTag filterTag = (CompoundTag) entry;
+            int slot = filterTag.getInt(KEY_SLOT);
+            if (slot < 0 || slot >= filterSlots.getSlots() || slot >= Long.SIZE || (lacked & 1L << slot) == 0) {
+                continue;
+            }
+            ItemStack have = filterSlots.getStackInSlot(slot);
+            if (!(have.getItem() instanceof FilterItem)) {
+                kept.add(filterTag.copy());
+            } else if (!FilterItem.isConfigured(have)) {
+                FilterContents.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), filterTag.get(KEY_FILTER))
+                        .result()
+                        .ifPresent(contents -> FilterItem.setContents(have, contents));
+            }
+        }
+        PadSnapshot snapshot = labelOf(face);
+        if (!kept.isEmpty()) {
+            // In slot order, as a pad that has them all writes them: the label of a pad that
+            // lacks nothing is then the same tag as the label, and is not written onto it again.
+            for (Tag entry : snapshot.tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+                kept.add((CompoundTag) entry);
+            }
+            kept.sort(Comparator.comparingInt(filterTag -> filterTag.getInt(KEY_SLOT)));
+            ListTag filters = new ListTag();
+            filters.addAll(kept);
+            snapshot.tag.put(KEY_FILTERS, filters);
+        }
+        return snapshot;
+    }
+
+    /**
+     * Which of these settings' filters a pad still lacks: a bit for every filter slot they have
+     * a filter for and the pad holds no Filter in. Nought for a pad that has them all.
+     */
+    long lackedBy(PadFace face) {
+        long lacked = 0;
+        ItemStackHandler filterSlots = face.filterHandler();
+        for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+            int slot = ((CompoundTag) entry).getInt(KEY_SLOT);
+            if (slot >= 0 && slot < filterSlots.getSlots() && slot < Long.SIZE
+                    && !(filterSlots.getStackInSlot(slot).getItem() instanceof FilterItem)) {
+                lacked |= 1L << slot;
+            }
+        }
+        return lacked;
     }
 
     private static PadSnapshot of(PadFace face, boolean withUpgrades) {

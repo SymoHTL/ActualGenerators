@@ -458,6 +458,27 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       given is counted (`PadSnapshot.Applied`, synced as `DATA_MISSING_FILTERS`) and the label
       box shows a red banner until clicked (Symo: "otherwise show a banner in the title bar that
       X Ports dont have filters").
+      **A pad that lacks the label's filter is remembered** (2026-12-21, Symo's pick
+      "Remember + count": "The network remembers which pads still lack the filter. The
+      existing banner ('3 pads: no filter') counts them until each has one; a blank Filter
+      put into such a pad by hand becomes the label's filter"). Three things were wrong, all
+      found by reading on 2026-12-20: the count was what the LAST change could not hand out
+      and only the window that made it knew; a pad whose chunk loaded later took the label's
+      settings with no filter and was counted nowhere; and a pad without the filter that was
+      changed by hand published its snapshot with the filter slot empty, which wrote every
+      other pad's filter blank. Now `Network.lacking` maps a label to its pads and, per pad,
+      a bit for every filter slot the label fills and the pad does not (`PadSnapshot.
+      lackedBy`); `publish`, `relabel`, `adoptLabel`, `leave` and `replaced` note or forget;
+      `PadSnapshot.labelOf(face, stood, lacked)` keeps the label's filter in the slots the pad
+      lacks; `padsLackingAFilter(face)` is what `DATA_MISSING_FILTERS` reads, live, so every
+      window of the label shows the same number, and the number is PADS (it was slots). The
+      map is worked out and never saved (no new save key): after a restart a pad is counted
+      again when its chunk loads and it adopts the label, and an entry for a pad that is not
+      loaded can be stale until it is. A pad that is NOT written down as lacking and has its
+      filter taken out by hand still takes the filter off the label, as before: that is the
+      gesture for removing a label's filter. Gate `PadLabelFilterTests` (six); the mutation
+      that emptied `forgetLacking` gave "Expected a pad that took the label off is not
+      counted for it to be 0, but was 1".
       **A label carries no upgrade, and nothing a label does moves one** (2026-12-16). Until then
       the snapshot held the pad's tier, as he had asked ("this should also apply to all
       upgrades"), each pad taking its own out of the inventory, and it lost him one in the
@@ -594,12 +615,39 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `twoSendersOnOneChannelEachSpreadTheirOwnWay`. The modes: nearest-first (default), round robin (each send whole to the next in line),
       random (whole to one it rolled) and even split (a share to every receiver, the only one
       that costs an insert per receiver). The roll and the step happen on the REAL push, a
-      simulated one only peeks (`takeRandomCursor`/`peekRoundRobinCursor`). The enum's order is
+      simulated one only peeks (`PadChannel.takeTurn` / `peekTurn` / `takeRandomTurn`). The enum's order is
       the order shown (nearest first, round robin, random, even split): it was reordered on
       2026-12-16 while no world was kept (`frozen_since` empty), and since the save writes the
       ordinal it is never reordered again after the freeze (CLAUDE.md, HAZARD "a save key keeps
       its type"). Symo's naming: "round robin" is
       what every other mod means by it, "even split" is what ours used to call that.
+    - **Priority decides before the spread, under every spread** (2026-12-21, Symo's pick
+      "Priority first"). The comment on `Distribution` always said so and it held for Nearest
+      first only: `receiversFor` rotated the WHOLE sorted list for Round robin and Even split
+      and Random rolled over all of it, so a receiver at priority 0 got its turn while one at
+      5 had room. Found by the readers who checked the guide against the code on 2026-12-20;
+      nobody had reported it and no test asked. Now `LinkNetworkManager.sortReceivers` hands
+      back a `logistics/Receivers` (the faces and their priorities, the ends of each run of
+      equal priority worked out once), `Receivers.turned(turn)` is a view that turns each run
+      in itself, and a sender's turn is `PadChannel.takeTurn()` (a counter, the list takes it
+      modulo each run's length). Round robin and Random therefore reach a lower priority only
+      behind every receiver above it, exactly as Nearest first does. Even split needs more,
+      because it stops at a share: `LinkTransfer.Split` (made only when the receivers are of
+      more than one priority) shares among the first run and lets the walk into the next run
+      only when NO pad of the runs so far took all it was offered; the share of the lower run
+      is what is left over its own pads. A whole pattern (`WholePush.push`) sorts the machines
+      by the best priority among their receivers and plans run by run. What it does not do:
+      a receiver that is part-full or held by its block's rate counts as full for that send
+      (it took less than its share), and setting a priority does not itself drop a cached
+      list (the menu's `afterChange` touches the network, which does). Gates
+      `PadPriorityTests` and three cases in `PatternPushTests`; red on 2026-12-20 before the
+      change (18 of the 21 new tests, each with its own message), and by mutation after it:
+      `Split.reaches` never going a priority down ("Expected the sender has sent all 16 to be
+      0, but was 8"), `Receivers.Turned.size()` ending at the first run (the same line under
+      Round robin), a `break` after the first run in `WholePush.push` ("the second goes while
+      the furnace above is busy"). The old test of the cursor
+      (`theRoundRobinCursorWalksTheQueue`) was rewritten to the turn: its expectation changed
+      on purpose.
     - **Even split shares what is on offer, not the budget.** A pass with room for 160 items and
       a chest holding 64 must not hand all 64 to the first receiver; the share comes from
       `min(budget, available)`. Same in all three movers.

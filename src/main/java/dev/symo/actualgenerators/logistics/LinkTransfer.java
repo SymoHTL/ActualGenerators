@@ -156,10 +156,17 @@ public final class LinkTransfer {
                 // for 160 items and a chest holding 64 would otherwise hand all 64 to the first
                 // receiver and call that an even split.
                 int share = shareOf(distribution, available, sinks);
+                Split split = Split.of(distribution, receivers, TransferKind.ITEM);
                 int moved = 0;
                 for (int index = 0; index < receivers.size(); index++) {
                     if (moved >= available) {
                         break;
+                    }
+                    if (split != null) {
+                        if (!split.reaches(index, available - moved)) {
+                            break;
+                        }
+                        share = (int) split.share;
                     }
                     if (refusal != null && refusal.by[index]) {
                         continue;
@@ -187,11 +194,15 @@ public final class LinkTransfer {
                             }
                         }
                         if (room > 0) {
-                            int offered = Math.min(Math.min(share, available - moved), room);
+                            int due = Math.min(share, available - moved);
+                            int offered = Math.min(due, room);
                             if (offered <= 0) {
                                 continue;
                             }
                             arrived = hand(sender, source, slot, probe, offered, link, handler);
+                            if (split != null && arrived != REFUSED) {
+                                split.offered(due, arrived);
+                            }
                         }
                     }
                     if (arrived == REFUSED) {
@@ -505,12 +516,20 @@ public final class LinkTransfer {
             return 0;
         }
         int share = shareOf(distribution, budget, sinks);
+        Split split = Split.of(distribution, receivers, TransferKind.FLUID);
         int carried = 0;
 
-        for (PadFace receiver : receivers) {
+        for (int index = 0; index < receivers.size(); index++) {
             if (budget <= 0) {
                 break;
             }
+            if (split != null) {
+                if (!split.reaches(index, budget)) {
+                    break;
+                }
+                share = (int) split.share;
+            }
+            PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
             if (handler == null) {
                 continue;
@@ -520,7 +539,8 @@ public final class LinkTransfer {
                 continue;
             }
             // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
-            int room = Math.min(Math.min(budget, share), link.acceptableAmount(available, handler));
+            int due = Math.min(budget, share);
+            int room = Math.min(due, link.acceptableAmount(available, handler));
             if (room <= 0) {
                 continue;
             }
@@ -542,6 +562,9 @@ public final class LinkTransfer {
             if (accepted > 0) {
                 budget -= accepted;
                 carried += accepted;
+            }
+            if (split != null) {
+                split.offered(due, accepted);
             }
         }
         return carried;
@@ -579,13 +602,20 @@ public final class LinkTransfer {
         long share = distribution.splits()
                 ? Math.max(1, ceilDiv(Math.min(budget, (long) available * calls), sinks))
                 : budget;
+        Split split = Split.of(distribution, receivers, TransferKind.ENERGY);
         long carried = 0;
 
-        for (PadFace receiver : receivers) {
+        for (int index = 0; index < receivers.size(); index++) {
             if (budget <= 0) {
                 break;
             }
-            IEnergyStorage handler = receiver.targetEnergy();
+            if (split != null) {
+                if (!split.reaches(index, Math.min(budget, (long) available * calls - carried))) {
+                    break;
+                }
+                share = split.share;
+            }
+            IEnergyStorage handler = receivers.get(index).targetEnergy();
             if (handler == null || !handler.canReceive()) {
                 continue;
             }
@@ -616,6 +646,9 @@ public final class LinkTransfer {
                 budget -= accepted;
                 allowance -= accepted;
                 carried += accepted;
+            }
+            if (split != null) {
+                split.offered(share, share - allowance);
             }
         }
         return carried;
@@ -652,11 +685,19 @@ public final class LinkTransfer {
         }
         ItemStack remaining = stack.copy();
         int share = shareOf(distribution, remaining.getCount(), sinks);
+        Split split = Split.of(distribution, receivers, TransferKind.ITEM);
         LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
-        for (PadFace receiver : receivers) {
+        for (int index = 0; index < receivers.size(); index++) {
             if (remaining.isEmpty()) {
                 break;
             }
+            if (split != null) {
+                if (!split.reaches(index, remaining.getCount())) {
+                    break;
+                }
+                share = (int) split.share;
+            }
+            PadFace receiver = receivers.get(index);
             IItemHandler handler = receiver.targetItems();
             if (handler == null) {
                 continue;
@@ -665,13 +706,17 @@ public final class LinkTransfer {
             if (!link.allowsItem(remaining, true)) {
                 continue;
             }
-            int offered = Math.min(Math.min(share, remaining.getCount()), link.acceptableCount(remaining, handler));
+            int due = Math.min(share, remaining.getCount());
+            int offered = Math.min(due, link.acceptableCount(remaining, handler));
             if (offered <= 0 || asked != null && !asked.add(receiver.targetPos().asLong())) {
                 continue;
             }
             ItemStack refused = simulate
                     ? promise(link, handler, remaining.copyWithCount(offered))
                     : insert(link, handler, remaining.copyWithCount(offered), false);
+            if (split != null) {
+                split.offered(due, offered - refused.getCount());
+            }
             remaining.shrink(offered - refused.getCount());
         }
         return remaining;
@@ -723,11 +768,19 @@ public final class LinkTransfer {
         int remaining = fluid.getAmount();
         int share = shareOf(distribution, remaining, sinks);
         int carried = 0;
+        Split split = Split.of(distribution, receivers, TransferKind.FLUID);
         LongSet asked = action.simulate() && receivers.size() > 1 ? new LongOpenHashSet() : null;
-        for (PadFace receiver : receivers) {
+        for (int index = 0; index < receivers.size(); index++) {
             if (remaining <= 0) {
                 break;
             }
+            if (split != null) {
+                if (!split.reaches(index, remaining)) {
+                    break;
+                }
+                share = (int) split.share;
+            }
+            PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
             if (handler == null) {
                 continue;
@@ -736,11 +789,15 @@ public final class LinkTransfer {
             if (!link.allowsFluid(fluid, true)) {
                 continue;
             }
-            int offered = Math.min(Math.min(share, remaining), link.acceptableAmount(fluid, handler));
+            int due = Math.min(share, remaining);
+            int offered = Math.min(due, link.acceptableAmount(fluid, handler));
             if (offered <= 0 || asked != null && !asked.add(receiver.targetPos().asLong())) {
                 continue;
             }
             int accepted = handler.fill(fluid.copyWithAmount(offered), action);
+            if (split != null) {
+                split.offered(due, accepted);
+            }
             remaining -= accepted;
             carried += accepted;
         }
@@ -762,17 +819,29 @@ public final class LinkTransfer {
         int remaining = amount;
         int share = shareOf(distribution, amount, sinks);
         int carried = 0;
+        Split split = Split.of(distribution, receivers, TransferKind.ENERGY);
         LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
-        for (PadFace receiver : receivers) {
+        for (int index = 0; index < receivers.size(); index++) {
             if (remaining <= 0) {
                 break;
             }
+            if (split != null) {
+                if (!split.reaches(index, remaining)) {
+                    break;
+                }
+                share = (int) split.share;
+            }
+            PadFace receiver = receivers.get(index);
             IEnergyStorage handler = receiver.targetEnergy();
             if (handler == null || !handler.canReceive()
                     || asked != null && !asked.add(receiver.targetPos().asLong())) {
                 continue;
             }
-            int accepted = handler.receiveEnergy(Math.min(share, remaining), simulate);
+            int due = Math.min(share, remaining);
+            int accepted = handler.receiveEnergy(due, simulate);
+            if (split != null) {
+                split.offered(due, accepted);
+            }
             remaining -= accepted;
             carried += accepted;
         }
@@ -842,5 +911,74 @@ public final class LinkTransfer {
 
     private static long ceilDiv(long dividend, int divisor) {
         return (dividend + divisor - 1) / divisor;
+    }
+
+    /**
+     * An even split over receivers of more than one priority: it shares among the pads of the
+     * highest priority, and goes one priority down only with what NONE of the pads above took
+     * all it was offered of. While one of them still takes its whole share, the rest waits for
+     * the next send, as it does among equals; a pad at its Keep, behind a filter that refuses or
+     * with no room counts as full. Never made for the other spreads, which hand the lot to
+     * whoever comes first and so reach a lower priority only behind every pad above it, nor for
+     * receivers of one priority, where the share of the whole list is the share.
+     */
+    private static final class Split {
+        private final List<PadFace> receivers;
+        private final TransferKind kind;
+        /** Where the run of equal priority the walk is in ends; nought before the first. */
+        private int runEnd;
+        /** What a pad of that run may be offered. */
+        private long share;
+        /** Whether a pad of a run so far took all it was offered. */
+        private boolean tookAll;
+
+        private Split(List<PadFace> receivers, TransferKind kind) {
+            this.receivers = receivers;
+            this.kind = kind;
+        }
+
+        static @Nullable Split of(Distribution distribution, List<PadFace> receivers, TransferKind kind) {
+            return distribution.splits() && Receivers.runEnd(receivers, 0) < receivers.size()
+                    ? new Split(receivers, kind)
+                    : null;
+        }
+
+        /**
+         * @param left what the send still has to give
+         * @return whether the walk goes on to this place; false where a lower priority begins
+         *         while a pad above it still took all it was offered
+         */
+        boolean reaches(int index, long left) {
+            if (index < runEnd) {
+                return true;
+            }
+            if (tookAll) {
+                return false;
+            }
+            runEnd = Receivers.runEnd(receivers, index);
+            int sinks = 0;
+            for (int at = index; at < runEnd; at++) {
+                if (hasABlock(receivers.get(at))) {
+                    sinks++;
+                }
+            }
+            share = sinks == 0 ? left : Math.max(1, ceilDiv(left, sinks));
+            return true;
+        }
+
+        /** Whether a pad has a block to write into, which is what a share is counted over. */
+        private boolean hasABlock(PadFace receiver) {
+            return switch (kind) {
+                case ITEM -> receiver.targetItems() != null;
+                case FLUID -> receiver.targetFluids() != null;
+                case ENERGY -> receiver.targetEnergy() != null;
+                default -> false;
+            };
+        }
+
+        /** A pad was offered so much of its share, before its Keep and its room, and took so much. */
+        void offered(long due, long accepted) {
+            tookAll |= accepted >= due;
+        }
     }
 }

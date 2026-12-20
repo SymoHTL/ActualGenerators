@@ -400,7 +400,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
     private final List<String> labels;
     /** Client side: the network's channel names, from the opener and then {@link #acceptChannelNames}. */
     private final String[] channelNames = new String[PadFace.CHANNELS];
-    private int missingFilters;
 
     /** Server side: reads live values straight off the pad and its network. */
     public LogicPadMenu(int containerId, Inventory playerInventory, LogicPadBlockEntity padBlock, Direction facing) {
@@ -562,7 +561,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return face == null ? "" : face.label();
     }
 
-    /** Pads wearing this pad's label that could not be given a filter the last time its settings went out. */
+    /**
+     * Pads wearing this pad's label that still lack one of the label's filters: the network's
+     * count as it stands ({@link LinkNetworkManager#padsLackingAFilter}), the same in every
+     * window of the label, until each pad has one.
+     */
     public int missingFilters() {
         return data.get(DATA_MISSING_FILTERS);
     }
@@ -578,7 +581,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
         Optional<LinkNetworkManager> manager = manager(face);
         if (manager.isPresent()) {
-            remember(manager.get().relabel(face, label, push, viewer));
+            manager.get().relabel(face, label, push, viewer);
         } else {
             face.setLabel(label);
         }
@@ -609,11 +612,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         if (face == null || viewer.level().isClientSide || face.label().isEmpty()) {
             return;
         }
-        manager(face).ifPresent(manager -> remember(manager.publish(face, viewer)));
-    }
-
-    private void remember(PadSnapshot.Applied applied) {
-        missingFilters = applied.missingFilters();
+        manager(face).ifPresent(manager -> manager.publish(face, viewer));
     }
 
     private static LogicPadBlockEntity readPad(Inventory playerInventory, BlockPos pos) {
@@ -1238,7 +1237,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 case DATA_PADS -> manager == null ? 0 : manager.padCount(network);
                 case DATA_INJECTORS -> manager == null ? 0 : manager.injectorCount(network);
                 case DATA_ACCESS -> manager == null || network == null || manager.canAccess(network, viewer) ? 1 : 0;
-                case DATA_MISSING_FILTERS -> missingFilters;
+                case DATA_MISSING_FILTERS -> manager == null || face == null ? 0 : manager.padsLackingAFilter(face);
                 default -> {
                     if (index >= DATA_KINDS_BASE && index < DATA_KINDS_BASE + KIND_SLOTS) {
                         yield face == null ? 0 : packedKinds(face, manager, (index - DATA_KINDS_BASE) * CHANNELS_PER_KIND_SLOT);

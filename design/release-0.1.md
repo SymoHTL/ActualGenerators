@@ -119,6 +119,34 @@ His picks of 2026-12-13 (four questions, his options as he picked them):
 - The `[balance]` table: "Read it later". He was sent the table (every machine bare and fitted)
   and names the numbers to move in his own time.
 
+## His picks of 2026-12-20, late (seven questions, his options as he picked them)
+
+Asked after his "everything else in TODO done? release polisshed?" and "then do it maybe?".
+
+- **Priority**: "Priority first (Recommended)". The option read: "Under every spread the
+  highest priority is served first: Round robin and Random take turns among those receivers,
+  Even split shares among them. A lower priority gets something only once every receiver
+  above it is full (an overflow chest works under any spread)."
+- **A label's filter on a pad that could not get one**: "Remember + count (Recommended)".
+  The option read: "The network remembers which pads still lack the filter. The existing
+  banner ('3 pads: no filter') counts them until each has one; a blank Filter put into such a
+  pad by hand becomes the label's filter. The pad keeps moving everything meanwhile, as
+  today, and never wipes the label's filter."
+- **The jar for his first day**: "Tonight's jar if green". The option read: "Start on the
+  second jar, provided its build and its three test runs (default, bare, among the pack's
+  mods) are green by morning. It has not been through a whole-pack server run." The jar of
+  2026-12-20 (main 2a2be38) stays beside it as the fallback.
+- **The freeze**: "Freeze from 2026-12-21 (Recommended)". `frozen_since=2026-12-21`; the pack
+  is FTB Continuum 2 now, not Infinity Legacy II as "The freeze day" above still says.
+- **Languages**: first "what does mekansim ship?" (Mekanism in his pack ships 79 language
+  files, AE2 18, JEI 32, read off the jars' file lists), then "English + German". The option
+  read: "I write de_de tonight (about 700 lines), every window line fitted by the text tests.
+  You would have to read it for tone, and every later text change needs both." The German
+  words are the agent's, his to change.
+- **The jar's name**: "actualgenerators-1.21.1-0.1.0.jar (Recommended)".
+- **The one-line description**: "A (Recommended)": "Novel generators, multiblock machines
+  and wireless Logic Pads for items, fluids and energy."
+
 ## The store pages (drafts, 2026-12-12)
 
 Drafts only. The upload, the accounts and the go are his (his "public release github modrinth,

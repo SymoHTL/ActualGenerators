@@ -4,6 +4,7 @@
 
 The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and tested on
 21.1.236). Nothing else is required; JEI, Jade and GuideME are used when they are there.
+In English and German.
 
 ### Generators
 
@@ -48,8 +49,13 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and
   pays for the items and fluids a network moves (energy moves free), says in its window what
   it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
-  the spread is the sending pad's. The pads, the injector and the Linking Tool are made from copper, iron,
+  the spread is the sending pad's. Priority decides before the spread, whichever it is: the
+  receivers of the highest priority are served first, and a lower one gets what they have no
+  room for. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
+- Many pads, one setup: pads wearing one label on a network share their settings and their
+  filters. A pad that could not get the label's filter, because you had none to give, is
+  counted by a red banner in every window of the label until it has one.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.

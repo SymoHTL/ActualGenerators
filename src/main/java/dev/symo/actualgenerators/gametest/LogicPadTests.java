@@ -1945,7 +1945,7 @@ public final class LogicPadTests {
         items(helper, SOURCE_PAD).setDistribution(Distribution.RANDOM);
         PadChannel sender = items(helper, SOURCE_PAD);
         for (int n = 0; n < 40; n++) {
-            int at = sender.peekRoundRobinCursor(2);
+            int at = Math.floorMod(sender.peekTurn(), 2);
             int near = count(helper, NEAR, Items.COBBLESTONE);
             int far = count(helper, FAR, Items.COBBLESTONE);
             door.insertItem(0, new ItemStack(Items.COBBLESTONE), true);
@@ -2486,12 +2486,13 @@ public final class LogicPadTests {
     public static void theRoundRobinCursorWalksTheQueue(GameTestHelper helper) {
         PadChannel link = detachedPad().link(0, TransferKind.ITEM);
 
-        helper.assertValueEqual(link.takeRoundRobinCursor(3), 0, "the first pass starts at the front");
-        helper.assertValueEqual(link.takeRoundRobinCursor(3), 1, "the second one place along");
-        helper.assertValueEqual(link.takeRoundRobinCursor(3), 2, "the third one further");
-        helper.assertValueEqual(link.takeRoundRobinCursor(3), 0, "and then round, not off the end");
-        helper.assertValueEqual(link.takeRoundRobinCursor(2), 1,
-                "a shorter queue is wrapped into rather than indexed past");
+        // The turn is a count of sends; where a run of receivers starts for a turn, and that it
+        // comes round, is the list's (Receivers.turned, PadPriorityTests).
+        helper.assertValueEqual(link.takeTurn(), 0, "the first send starts at the front");
+        helper.assertValueEqual(link.takeTurn(), 1, "the second one place along");
+        helper.assertValueEqual(link.peekTurn(), 2, "a look says where the third will start");
+        helper.assertValueEqual(link.peekTurn(), 2, "and moves nothing along");
+        helper.assertValueEqual(link.takeTurn(), 2, "the third starts where the look said");
 
         helper.succeed();
     }

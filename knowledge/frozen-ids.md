@@ -53,7 +53,9 @@ Not covered, each a way to lose a world that the lists do not see:
 
 - deleting a line together with its id: the test is green. Since 2026-12-12 the CI step
   "Frozen lists only grow" refuses it, once `frozen_since` in `gradle.properties` holds the
-  freeze day; until then it says NOT ACTIVE as a warning.
+  freeze day; until then it says NOT ACTIVE as a warning. It holds 2026-12-21 since the
+  commit of that day (Symo's pick of 2026-12-20, "Freeze from 2026-12-21": the jar goes into
+  his FTB Continuum 2 world that day), so from that commit on a line is only ever added.
 - the TYPE of a save key (an int read back as a long loads as 0), and a data component whose
   codec is a bare value with no field names: frozen by its id only.
 - datapack registries (worldgen features, biome modifiers): a missing one costs new chunks

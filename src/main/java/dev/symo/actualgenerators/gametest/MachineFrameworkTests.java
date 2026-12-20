@@ -881,6 +881,64 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /** What a line takes: every {@code %s} and every {@code %%} of it, sorted (a translation may turn a sentence round). */
+    private static List<String> takes(String text) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("%%|%(\\d\\$)?[a-zA-Z]").matcher(text);
+        List<String> found = new ArrayList<>();
+        while (matcher.find()) {
+            found.add(matcher.group());
+        }
+        java.util.Collections.sort(found);
+        return found;
+    }
+
+    /**
+     * Every language the mod ships says every line of the English and no other, and each line
+     * takes what its English takes: a key the translation lacks is drawn as the raw key, one it
+     * has too many of is a line nobody reads, and a line with a {@code %s} more or less than the
+     * English throws in the game's formatter and is drawn as the bare pattern. Its indent is the
+     * English line's too (Jade's rows under a pad are indented by two spaces). German came with
+     * 0.1.0 (Symo's pick of 2026-12-20, "English + German"); the walkers that fit a line to its
+     * box read every language file, and this is what makes a language file whole.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyShippedLanguageSaysEveryLineOfTheEnglish(GameTestHelper helper) {
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        helper.assertTrue(english != null && !english.isEmpty(), "no English language file to read");
+        helper.assertTrue(MachineWindowText.languages().containsKey("de_de"), "the mod ships no German language file");
+        List<String> wrong = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            if (language.getKey().equals("en_us")) {
+                continue;
+            }
+            Map<String, String> lines = language.getValue();
+            for (Map.Entry<String, String> line : new java.util.TreeMap<>(english).entrySet()) {
+                String said = lines.get(line.getKey());
+                if (said == null) {
+                    wrong.add(language.getKey() + " has no line for " + line.getKey());
+                } else if (said.isBlank() != line.getValue().isBlank()) {
+                    wrong.add(language.getKey() + " says nothing for " + line.getKey());
+                } else if (!takes(said).equals(takes(line.getValue()))) {
+                    wrong.add(language.getKey() + " " + line.getKey() + " takes " + takes(said) + " and the English takes "
+                            + takes(line.getValue()));
+                } else if (said.length() - said.stripLeading().length()
+                        != line.getValue().length() - line.getValue().stripLeading().length()) {
+                    wrong.add(language.getKey() + " " + line.getKey() + " is not indented as the English is");
+                }
+            }
+            for (String key : new java.util.TreeSet<>(lines.keySet())) {
+                if (!english.containsKey(key)) {
+                    wrong.add(language.getKey() + " has a line the English has not, " + key);
+                }
+            }
+        }
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " lines of a shipped language are not the English's: "
+                    + String.join("; ", wrong.subList(0, Math.min(12, wrong.size()))));
+        }
+        helper.succeed();
+    }
+
     /** The small words a name keeps in lower case, as the game's own "Block of Iron" does. */
     private static final java.util.Set<String> SMALL_WORDS = java.util.Set.of("of", "and", "the");
 

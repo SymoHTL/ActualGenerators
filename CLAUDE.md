@@ -257,12 +257,20 @@ a placeholder has a `.one` twin or says why it needs none),
 `MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital` (every block and item of ours
 has an English name, and every word of it but "of", "and" and "the" starts with a capital or
 a digit),
+`MachineFrameworkTests.everyShippedLanguageSaysEveryLineOfTheEnglish` (every language file
+beside the English: the same keys, each line with the English line's placeholders, blank
+and indented as it is; German is shipped),
 `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`,
 `PadWindowTests.theGuideTabOpensAPageTheGuideHas` (the page the pad window's Guide tab names
 is a file of the guide, and the tab's place is kept on every page of the window),
 `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate` (every tier and kind),
 `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
 `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`,
+`PadPriorityTests` (under every spread the receivers of the highest priority are served
+first, on the clock and through a pad's door, items, a fluid and energy; with the three
+priority cases of `PatternPushTests`), `PadLabelFilterTests` (a pad that lacks its label's
+filter is counted in every window of the label until it has one and takes the filter off no
+other pad),
 `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` and
 `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (a sender keeps its Delay whatever else
 its network does: nine sends in ten of what the Delay allows),
@@ -378,7 +386,7 @@ generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
 every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
 (fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
 `--selftest` (eight cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
-two texture scripts or other than committed) and `--selftest` (five cases, three mutations RED)
+two texture scripts or other than committed) and `--selftest` (seven cases, five mutations RED)
 `art/mockups/generate_icon_candidates.py --selftest` (thirteen cases: a flat icon, the pad in a
 slot, the coupler's two pictures against his picks as first drawn; the bad ones each refused)
 and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
@@ -575,6 +583,20 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   english") — gates `MachineFrameworkTests.everyLineThatCountsHasAFormForOne` (red for a line
   with a word after a placeholder and no twin, unless the test's list says what the placeholder
   is) and `checkCountsAreWrittenOneWay`.
+- **Every shipped language says every line of the English, and takes what it takes**: the mod
+  ships English and German (Symo's pick of 2026-12-20, "English + German";
+  `datagen/ModGermanLanguageProvider`, written by `runData` as `de_de.json`). A language file
+  has exactly the English's keys, each line with the English line's placeholders, blank where
+  it is blank and indented as it is, and every line a window places fits its box in it too
+  (the text walkers read every file of the lang folder). A text is changed in both providers
+  in the same commit. The German words are the agent's, Symo's to change — gates
+  `MachineFrameworkTests.everyShippedLanguageSaysEveryLineOfTheEnglish` (red by mutation on
+  2026-12-21, a line deleted and a `%s` dropped: "2 lines of a shipped language are not the
+  English's: de_de gui.actualgenerators.meal takes [] and the English takes [%s]; de_de has
+  no line for item.actualgenerators.wrench") and the text walkers, ten of which were red on
+  the first run with German in. That the German MEANS what the English says is HAZARD: a
+  judgment step; the retired-word check, the `.one` walker and the capitals walker read
+  English only. `knowledge/second-language.md`.
 - **One word for one thing, and a name starts every word with a capital**: what the window
   calls a thing is what the guide, the README and the tooltips call it (the filter's marks are
   IN, OUT, Allow and Block; a lot is a Batch; a thing is used "crouched", never "crouch-used").
@@ -728,7 +750,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   gate `checkSaveKeysAreFrozen` in `./gradlew build` (red for a line gone, a key unlisted, a
   literal key or a key constant named otherwise; `build -Pwriteids` rewrites it and fails). From
   `frozen_since` in `gradle.properties` on, the CI step "Frozen lists only grow" refuses a commit
-  that deletes a line of either list. `knowledge/frozen-ids.md`.
+  that deletes a line of either list. **The lists are frozen since 2026-12-21** (Symo's pick
+  of 2026-12-20, "Freeze from 2026-12-21", the day the jar goes into his FTB Continuum 2
+  world): an id, a block state value, a config key or a save key is only ever ADDED, and his
+  "nothing is frozen yet" of 2026-12-15 is over. `knowledge/frozen-ids.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
   (a walk, not "has a recipe": an item counts once a survival player can reach it from the
   ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the
@@ -754,7 +779,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `{"type": "neoforge:none"}`; never a feature added in code. An ore drops its raw lump to
   the pickaxe its tag names; nine of a TAG make our block and our block gives nine of ours;
   wolframite (`c:.../tungsten`) and bauxite (`c:.../aluminum`) stop at the raw lump until the
-  Electric Blast Furnace. Block ids freeze the day the pack world is made. `design/ores.md`,
+  Electric Blast Furnace. Block ids are frozen since 2026-12-21. `design/ores.md`,
   `knowledge/ores.md`.
 - **Tags over items**: materials (nickel, lead, …) registered under `c:` common tags;
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
@@ -1154,6 +1179,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     spread as a setting of the network's channel (`ChannelSettings`), and with it the
     overview's spread per kind — gate
     `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`.
+  - **Priority decides before the spread, under every spread** (`logistics/Receivers`: a
+    send's receivers sorted by priority, a turn turning only inside a run of equal priority;
+    `LinkTransfer.Split`; `WholePush.push`): Round robin and Random take their turns among
+    the receivers of the highest priority, Even split shares among them, a whole pattern goes
+    to a machine of the highest priority, and a lower priority gets something only behind
+    every receiver above it (Symo's pick of 2026-12-20, "Priority first": "A lower priority
+    gets something only once every receiver above it is full (an overflow chest works under
+    any spread)"). Until then it held for Nearest first alone: the other three turned the
+    whole queue, and a pad at priority 0 got its turn while one at 5 had room (found reading
+    the guide against the code; nobody had reported it). An even split goes one priority down
+    in the same send only with what NO pad above took all it was offered of; while one of
+    them still takes its whole share the rest waits for the next send, as it does among
+    equals — gates `PadPriorityTests` (twelve: each turning spread on the clock and through a
+    pad's door, items, a fluid and energy, and the overflow under Round robin and Even split)
+    and `PatternPushTests.aRoundRobinDoorServesTheMachineOfTheHighestPriority`,
+    `aRandomDoorServesTheMachineOfTheHighestPriority`,
+    `aPatternGoesOnePriorityDownOnlyWhileEveryMachineAboveIsBusy`.
   - Filters are an ITEM (`FilterItem`): one list, per-entry IN / OUT and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
   - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
@@ -1189,6 +1231,19 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     each). RETIRED that day, his earlier ask with it ("this should also apply to all
     upgrades"): the upgrade half of the label's banner, `LinkNetworkManager.changedByHand` and
     its gate `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
+    **A pad that lacks its label's filter is remembered and counted, and takes the filter
+    off no other pad** (`LinkNetworkManager.Network.lacking`: per label, the pads that took
+    the label's settings without a filter the label has, because the player had no Filter or
+    the pad's chunk loaded with nobody there; worked out, never saved; read live by every
+    window of the label, `padsLackingAFilter`, as `LogicPadMenu.DATA_MISSING_FILTERS`): the
+    banner counts PADS until each has one, a blank Filter put into such a pad by hand becomes
+    the label's filter, and a change by hand at such a pad goes to the label with the
+    label's filter kept (`PadSnapshot.labelOf(face, stood, lacked)`). Until then the count
+    was what the LAST change could not hand out, known to the one window that made it, a pad
+    that loaded later was counted nowhere, and a pad without the filter changed by hand wrote
+    every other pad's filter blank (Symo's pick of 2026-12-20, "Remember + count") — gate
+    `PadLabelFilterTests` (six). HAZARD: after a server restart a pad that lacks the filter
+    is counted only once its chunk has loaded; no gate, the list is not saved.
     Settings off a network the player may not use go on NOWHERE, network or not
     (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
     `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
@@ -1319,8 +1374,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     writes**: two writers and the last one run wins over his pick (the steel ingot and the
     hammer; on 2026-12-13 still the Tesla coil, the capacitance cage and the Polymer Decking)
     — gate `art/mockups/check_texture_owners.py`, by hand after a texture script changed (every
-    `generate_*.py` run in a throwaway copy of the tree; `--selftest`, five cases, three
-    mutations RED). `knowledge/ores.md`.
+    `generate_*.py` run in a throwaway copy of the tree; a text file is compared without its
+    carriage returns, a Windows checkout has them and the scripts do not; `--selftest`, seven
+    cases, five mutations RED). `knowledge/ores.md`.
   - Shapes small enough to see at once are written as a pixel map (`Canvas.paint`, digits index the
     ramp) rather than derived from rules — a heap of powder has no formula, and procedural grain
     scatter turns into a visible lattice at 16x.

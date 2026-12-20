@@ -566,10 +566,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
    textures before release"); block ids and save formats frozen from the day the pack world
    is created (the ids, save keys, codec fields, `SavedData` names and config keys are listed and
-   gated since 2026-12-12, `knowledge/frozen-ids.md`; on the day his world gets the jar,
-   `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
-   for: "6 yes but we need to review everything before that"; what was reviewed and the day's
-   steps are in `design/release-0.1.md`, "The freeze day").
+   gated since 2026-12-12, `knowledge/frozen-ids.md`). **Frozen since 2026-12-21**: his pick of
+   2026-12-20, "Freeze from 2026-12-21 (Recommended)", `frozen_since=2026-12-21` in
+   `gradle.properties`; from that commit on a line of either list is only ever added
+   (`design/release-0.1.md`, "His picks of 2026-12-20, late").
    - Done 2026-12-18: that a machine pays its energy tier is a reading of its balance row
      (`EnergyBalanceTests.tier`, CLAUDE.md "Every machine has a balance row"); it was a
      HAZARD and the row the acceptance judge failed. Test code only, nothing to click.
@@ -581,25 +581,36 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      typed as `2B`; a set number "drawn in black"; what the palette and the tabs draw; energy's
      filter; which generators warm up and which take upgrades), and the overview's tooltip said
      7 s for a flash of 7.5. Not a page's fault, and his to decide:
-     - [ ] **Priority and the three turning spreads.** The code's own comments say priority
-       decides first and a spread only settles ties (`logistics/Distribution`,
-       `LinkNetworkManager.receiversFor`). It holds for Nearest first only: Round robin, Random
-       and Even split turn the whole queue, so a receiver at priority 0 gets its turn while one
-       at priority 5 has room (read, not run; no gametest asks it). The guide now says what the
-       code does. My recommendation: make the code keep the rule (turn within a priority, share
-       within a priority) with a gametest for every spread, after 0.1's first session rather than
-       on its last day.
-     - [ ] **A label's filter on a pad whose chunk was not loaded.** The pad takes the label's
-       settings when it loads and no filter (there is no inventory to take one from), and no
-       banner counts it. The guide says so now. A count kept on the network and shown the next
-       time a window of that label opens would be the fix.
-     - Not read by either reader, so NOT CHECKED: `multiblocks.md` the tap's rings of fins and a
-       reporting hatch never powering its own box; `logic-pads.md` a pad aimed at a plate's edge
-       and AE2's blocking over twenty machines; `channels.md` Even split's share and the insert
-       costs; `filters.md` the refused text and the tags under the box; `pad-numbers.md` Keep
-       over the whole block; `injector-and-tool.md` the red "out of reach" line;
-       `labels-and-cards.md` the list narrowing and the banner's click; `redstone.md` "on the
-       next tick, both ways". Most of these have a gametest of their own.
+     - [x] **Priority and the three turning spreads.** His pick of 2026-12-20: "Priority first
+       (Recommended)". Built 2026-12-21: under every spread the receivers of the highest
+       priority are served first, on the clock, through a pad's door and for a whole pattern
+       (`PadPriorityTests`, twelve, and three cases of `PatternPushTests`; CLAUDE.md "Priority
+       decides before the spread"). Untested in game; on the click list below.
+     - [x] **A label's filter on a pad that could not get one.** His pick of 2026-12-20:
+       "Remember + count (Recommended)". Built 2026-12-21: the network remembers the pads, the
+       banner of every window of the label counts them (pads, where it counted filter slots),
+       a blank Filter put into one becomes the label's, and such a pad changed by hand no
+       longer blanks every other pad's filter (`PadLabelFilterTests`, six). Not saved: after a
+       restart a pad is counted once its chunk has loaded. Untested in game; on the click list.
+     - The eight groups neither reader had read were read on 2026-12-21 (one reader, every
+       finding looked up in the code before a page changed). True as written: the tap's rings
+       of fins, a pad aimed at a plate's edge, AE2's blocking over twenty machines, the
+       refused text and the tags under the filter's box, Keep over the whole block, the red
+       "out of reach" line, the label list narrowing, a redstone level "on the next tick, both
+       ways". Corrected: a reporting hatch powers what touches it and nothing through a block
+       (the page said "like a lever"); a fresh Out starts on Needs a signal and wears bright
+       red corners (the page still said Needs no signal and dark); the banner's click hides it
+       until the count changes; the three pages that describe priority and the label's missing
+       filter say what the code does since 2026-12-21; the RS source's line read "the signal
+       into the pad or its block" and the banner's hint "None in your inventory to give
+       them", both in English and German.
+     - [ ] **A lever fixed ONTO the machine a pad is on.** Read off the game's own rules, not
+       run: a lever powers the block it is fixed to strongly, and a strongly powered block
+       powers the blocks beside it, so the pad's block very likely hears that lever through
+       the machine, as a lamp in the pad's place would. His rule of 2026-12-18 is about a
+       redstone block beside the machine (not heard, gated). The guide now claims only the
+       redstone block. His call whether a lever on the machine should be heard; a gametest
+       either way once he says.
    - The polish check of 2026-12-18 (his "check for any release polish we should do"). Done:
      the jar holds the mod and its licence and nothing of the dev tree (it carried the
      gametests, the data providers, datagen's cache and six test structures; gate
@@ -611,11 +622,17 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      Read and clean: every lang key
      main code names is in `en_us.json`, every config key has its comment, his client log of
      2026-12-17 names nothing of ours but the showroom line already fixed. NOT RUN: the jar
-     itself loaded by a production NeoForge (the pack is the first time). His picks, nothing
-     built: a logo for the mods list (`logoFile`; a look, so a sheet first), the jar's file
-     name (`actualgenerators-0.1.0.jar` names no Minecraft version), the one-line description
-     ("Generators, machines and item logistics for Minecraft."). On the release day: the
-     CHANGELOG heading "0.1.0 (not released yet)" gets its date.
+     itself loaded by a production NeoForge (the pack is the first time). Picked 2026-12-20
+     and built 2026-12-21: the jar is `actualgenerators-1.21.1-0.1.0.jar`, the one-line
+     description "Novel generators, multiblock machines and wireless Logic Pads for items,
+     fluids and energy.", and the mod ships German beside English (his "English + German";
+     `knowledge/second-language.md`; the German words are the agent's, his to read for tone).
+     Still his pick, nothing built: a logo for the mods list (`logoFile`; a look, so a sheet
+     first). The sheet is `art/mockups/candidates/logo.png` (2026-12-21, three candidates made
+     of the mod's own textures, `art/mockups/generate_logo_candidates.py`): A the Tesla Array
+     as a block, B a Surge Bank wearing a Logic Pad, C the Tesla Array's face flat. The picked
+     one goes in as a square PNG with `logoBlur=false`. On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
+     date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets
      the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for
@@ -721,6 +738,22 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- Built 2026-12-21 on his picks of 2026-12-20 (priority, the label's filter, German, the jar's
+  name), none of it seen in a client:
+  - Three chests behind receiving pads on one channel, one at priority 5 and two at 0, the
+    sender on Round robin: only the chest at 5 fills until it is full, then the other two
+    take turns. The same on Random, and on Even split (the two share once the first is full).
+  - Three pads wearing one label, one Filter in your inventory and no more: set the Filter up
+    in one pad. The red banner in EVERY window of that label says 2 pads have no filter. Put a
+    blank Filter into one of the two by hand: it becomes the label's filter and the banner
+    says 1.
+  - At the pad that still has no filter, change its Amount by hand: the other pads keep their
+    filter (before, every one of them went blank).
+  - The game set to Deutsch: every window, tooltip, Jade line and item name of ours is German,
+    and no line of a window is squeezed or cut with "…" where the English one is not. The
+    words are in `knowledge/second-language.md`, his to change.
+  - The mods list: the description reads "Novel generators, multiblock machines and wireless
+    Logic Pads for items, fluids and energy."; the file is `actualgenerators-1.21.1-0.1.0.jar`.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
   - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.

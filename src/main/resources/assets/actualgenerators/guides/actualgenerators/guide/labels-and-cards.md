@@ -31,10 +31,13 @@ Held, the Linking Tool shows a pad's label under its network name, and the overv
 the pad's line.
 
 Filters replicate too, out of your inventory: a pad that needs a filter it does not have gets a
-blank Filter from your inventory with the right contents written on it. When you have none to
-give, the label box shows a red banner for how many pads went without; click it to dismiss.
-A pad that takes the label when its chunk loads gets the settings and no new filter: nobody's
-inventory is there to give one, and no banner counts it.
+blank Filter from your inventory with the right contents written on it. A pad that gets none,
+because you had no blank Filter or because its chunk loaded with nobody there, is remembered:
+the label box of every pad wearing the label shows a red banner counting the pads that still
+lack a filter, until each has one. A blank Filter put into such a pad becomes the label's
+filter, and a change made at such a pad leaves the others their filter. Click the banner to
+hide it until the count changes. After a server restart a pad is counted once its chunk has
+loaded.
 
 ## The Config Card on a pad
 
