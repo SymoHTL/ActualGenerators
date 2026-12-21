@@ -28,7 +28,12 @@ not grow (CLAUDE.md, "shorten the string, never widen the box"). What bit, with 
 
 - the status line of a machine window, 108 px: twelve reasons a machine stands still
   ("Keine Item-Eingangsluke" 122). They are short noun phrases now ("Keine Item-Eingabe",
-  "Hitzetasche leer", "Kein Wasser darüber").
+  "Hitzetasche leer", "Kein stilles Wasser"). A short form keeps the FACT: "Kein Wasser
+  darüber" had dropped "still" and "Nichts zu fressen" the light, both found by the
+  acceptance judge of 2026-12-21; they are "Kein stilles Wasser" and "Kein Licht als Futter"
+  now. A hatch's reason cannot carry the block's name ("Keine Item-Eingabeluke" is 116 px).
+  And a line with a name put into it takes no article: "Kein %s mehr" read "Kein
+  Item-Eingabeluke mehr", so it is "Fehlt: %s".
 - the first line of an upgrade row, 88 px with the count: "Übertaktung  4 / 4" was 95. The
   row says "Übertakt."; the item is still "Übertaktungs-Upgrade".
 - a hatch window's title, 160 px: "Ultimative Energie-Ausgangsluke" was 161, so a hatch is an

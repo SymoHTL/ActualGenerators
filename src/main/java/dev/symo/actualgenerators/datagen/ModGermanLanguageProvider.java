@@ -266,14 +266,14 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_input", "Eingang ist leer");
         add("gui.actualgenerators.halt.no_item_input_hatch", "Keine Item-Eingabe");
         add("gui.actualgenerators.halt.no_item_output_hatch", "Keine Item-Ausgabe");
-        add("gui.actualgenerators.halt.no_light", "Nichts zu fressen");
+        add("gui.actualgenerators.halt.no_light", "Kein Licht als Futter");
         add("gui.actualgenerators.halt.no_pocket", "Keine Hitzetasche");
         add("gui.actualgenerators.halt.no_power", "Zu wenig Energie");
         add("gui.actualgenerators.halt.no_recipe", "Kein Rezept dafür");
         add("gui.actualgenerators.halt.no_room", "Ausgang ist voll");
         add("gui.actualgenerators.halt.no_sky", "Kein freier Himmel");
         add("gui.actualgenerators.halt.no_spawner", "Kein Spawner");
-        add("gui.actualgenerators.halt.no_water", "Kein Wasser darüber");
+        add("gui.actualgenerators.halt.no_water", "Kein stilles Wasser");
         add("gui.actualgenerators.halt.not_formed", "Nicht aufgebaut");
         add("gui.actualgenerators.halt.pocket_spent", "Hitzetasche leer");
         add("gui.actualgenerators.halt.redstone", "Redstone hält an");
@@ -797,7 +797,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.refining", "Raffinieren");
         add("message.actualgenerators.build.inTheWay", "%s Blöcke im Weg, rot markiert; erst abbauen");
         add("message.actualgenerators.build.inTheWay.one", "%s Block im Weg, rot markiert; erst abbauen");
-        add("message.actualgenerators.build.missing", "Kein %s mehr");
+        add("message.actualgenerators.build.missing", "Fehlt: %s");
         add("message.actualgenerators.build.nothing", "Nichts mehr zu bauen");
         add("message.actualgenerators.build.rebuild", "Umbau: %s ab, %s auf");
         add("message.actualgenerators.build.refused", "Du darfst dort nicht bauen");

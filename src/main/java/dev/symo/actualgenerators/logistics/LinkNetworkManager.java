@@ -1064,6 +1064,47 @@ public class LinkNetworkManager extends SavedData {
         return applied;
     }
 
+    /**
+     * Settings were pasted onto a pad, by a Config Card or off the clipboard, and the pad wears
+     * their label now: the third door a label comes on by, beside {@link #relabel} and a pad
+     * arriving ({@link #adoptLabel}). The pad is no longer counted for a label it wore. A label
+     * its network has not seen is set up like the paste, the filters it names kept whether or
+     * not the pad could be given them; a pad the paste brought onto the network is set up like
+     * the label it finds there; and a pad that was on it already keeps what was pasted and is
+     * written down for every filter of the label it lacks, so that its next change by hand
+     * takes none off the label ({@link #publish}). Off a network the label is only written on
+     * the pad.
+     *
+     * <p>Until 2026-12-21 a paste wrote the label on the pad and told the network nothing: a pad
+     * a card or an import could give no Filter was counted nowhere, and its next change by hand
+     * wrote every other pad's Filter blank (found by the acceptance judge of pull request 6
+     * reading the code; nobody had reported it).
+     *
+     * @param joined whether the paste brought the pad onto this network
+     */
+    void pasted(PadFace face, PadSnapshot pasted, boolean joined) {
+        Network network = face.networkId() == null ? null : networks.get(face.networkId());
+        if (network == null) {
+            return;
+        }
+        forgetLacking(network, face.ref());
+        String label = face.label();
+        if (label.isEmpty()) {
+            return;
+        }
+        CompoundTag stored = network.labels.get(label);
+        if (stored == null) {
+            PadSnapshot fresh = PadSnapshot.labelOf(face, pasted, pasted.lackedBy(face));
+            network.labels.put(label, fresh.tag());
+            setDirty();
+            noteLacking(network, label, face, fresh);
+        } else if (joined) {
+            adoptLabel(network, face);
+        } else {
+            noteLacking(network, label, face, new PadSnapshot(stored));
+        }
+    }
+
     /** A labelled pad arriving on a network, by joining or by its chunk loading, is set up like its label; a new label is set up like the pad. */
     private void adoptLabel(Network network, PadFace face) {
         String label = face.label();

@@ -590,8 +590,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        "Remember + count (Recommended)". Built 2026-12-21: the network remembers the pads, the
        banner of every window of the label counts them (pads, where it counted filter slots),
        a blank Filter put into one becomes the label's, and such a pad changed by hand no
-       longer blanks every other pad's filter (`PadLabelFilterTests`, six). Not saved: after a
+       longer blanks every other pad's filter (`PadLabelFilterTests`, twelve). Not saved: after a
        restart a pad is counted once its chunk has loaded. Untested in game; on the click list.
+       The acceptance judge of 2026-12-21 found the Config Card and the clipboard's Import
+       outside it (a pasted pad without a Filter blanked the others on its next change); fixed
+       the same day, the six paste tests seen red first.
      - The eight groups neither reader had read were read on 2026-12-21 (one reader, every
        finding looked up in the code before a page changed). True as written: the tap's rings
        of fins, a pad aimed at a plate's edge, AE2's blocking over twenty machines, the
@@ -749,6 +752,14 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     says 1.
   - At the pad that still has no filter, change its Amount by hand: the other pads keep their
     filter (before, every one of them went blank).
+  - The same through the other doors, no blank Filter in the inventory each time: a Config
+    Card holding a labelled, filtered pad pasted onto a third pad of the network (and flooded
+    over a row of them), and that pad's Export text imported into another. Each time the
+    banner counts the pad that got no filter, and a number typed on that pad leaves the
+    others' filters as they were.
+  - Deutsch: a Hydrostatic generator with no water over it says "Kein stilles Wasser", a
+    Photovore with nothing to eat "Kein Licht als Futter", a build that runs out of a block
+    "Fehlt: <name>".
   - The game set to Deutsch: every window, tooltip, Jade line and item name of ours is German,
     and no line of a window is squeezed or cut with "…" where the English one is not. The
     words are in `knowledge/second-language.md`, his to change.

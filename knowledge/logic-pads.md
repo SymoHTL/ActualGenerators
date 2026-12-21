@@ -476,9 +476,39 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       again when its chunk loads and it adopts the label, and an entry for a pad that is not
       loaded can be stale until it is. A pad that is NOT written down as lacking and has its
       filter taken out by hand still takes the filter off the label, as before: that is the
-      gesture for removing a label's filter. Gate `PadLabelFilterTests` (six); the mutation
+      gesture for removing a label's filter. Gate `PadLabelFilterTests` (twelve); the mutation
       that emptied `forgetLacking` gave "Expected a pad that took the label off is not
       counted for it to be 0, but was 1".
+      **A paste is a door too** (2026-12-21, the same day, found by the acceptance judge of
+      pull request 6 reading `PadSnapshot.apply`). The first build covered the window, a join
+      and a chunk load. A Config Card (one pad or a flood) and the clipboard's Import went
+      through `PadSnapshot.applyTo`, which wrote the label with `face.setLabel` and told the
+      network nothing. So a pad on the network that a paste could give no Filter was not in
+      `lacking`: the banner said nought, and the next publish from that pad (the import's own
+      `afterChange`, or the first number typed on a carded pad) found no entry, sent its
+      snapshot out with the slot empty and wrote every other pad's Filter blank, which is the
+      defect the pick was made against. A lacking pad pasted onto another label stayed
+      counted for the label it wore, and a label the network had not seen was stored without
+      the filter the paste named (or not at all until the next change by hand). Now the paste
+      path of `apply` goes through `LinkNetworkManager.pasted(face, pasted, joined)`: forget
+      the pad's old entry; a label new to the network is stored as `labelOf(face, pasted,
+      pasted.lackedBy(face))`, the paste's filters kept, and the pad noted; a pad the paste
+      brought onto the network arrives bare, takes its label there and is set up like the
+      label it finds (`adoptLabel`, as before); a pad that was on the network already keeps
+      what was pasted and is noted against the label as stored. Six tests: five red on the
+      old code in run r119 ("...that pad holds FilterContents[entries=[]]" twice, a count of
+      0 for 1 twice, 1 for 0 once); the sixth, written with the fix and green on its first
+      run, red by mutation (run r121: the new-label branch of `pasted` storing
+      `labelOf(face)` and noting nothing; it and the fifth red, "...with no blank Filter for
+      it, is counted to be 1, but was 0"). What a paste still does not do: a Config Card does not send its settings to the
+      label's other pads (the import does, through `afterChange`), so a carded pad can differ
+      from its label until the next change by hand on any pad of it; in an import onto a pad
+      with no blank Filter the label keeps ITS filter for that slot, not the imported one;
+      and a pad carded while on no network forgets the filter it could not be given (nothing
+      on the pad saves a wanted filter). All three are as they were; his to change.
+      The lesson: a rule about "every pad that takes a label" is tested at every door a label
+      comes on by, and the doors are found by grepping for the setter (`setLabel`), not by
+      listing the ones the feature was built through.
       **A label carries no upgrade, and nothing a label does moves one** (2026-12-16). Until then
       the snapshot held the pad's tier, as he had asked ("this should also apply to all
       upgrades"), each pad taking its own out of the inventory, and it lost him one in the

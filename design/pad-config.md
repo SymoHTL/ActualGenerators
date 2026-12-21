@@ -19,3 +19,10 @@ everything meanwhile, as today, and never wipes the label's filter." The other o
 stop such a pad until it has its filter, and to leave it as it was. Built 2026-12-21
 (`knowledge/logic-pads.md`, "A pad that lacks the label's filter is remembered"); the banner
 counts pads now, where it counted filter slots.
+
+2026-12-21, later the same day: the acceptance judge found that a Config Card and the
+clipboard's Import did not write the pad down, so the pick's "never wipes the label's filter"
+did not hold behind those two doors. Fixed (`knowledge/logic-pads.md`, "A paste is a door
+too"). Left as they were, his to change: a Config Card does not send its settings to the other
+pads of the label it brings (an import does); a pad set up by a card while on no network, with
+no blank Filter for it, forgets the filter the card named.

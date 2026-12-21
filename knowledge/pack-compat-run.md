@@ -720,6 +720,15 @@ recipe).
   `design/continuum-2-balance.md`, section 8. How the jar and the script go into a server and
   a client is `pack/continuum-2/RUN_GUIDE.md`.
 
+### The whole server set on the polish branch (2026-12-21)
+
+The tree that became f9a1554 (priority before every spread, the label's missing filter,
+German, the freeze) went through the whole server set once, our script NOT in: 635 cases, ten
+red, the pack's own ten named above and no other, no crash. The plain `-Pcompat` run at the
+pack's four versions said "All 635 required tests passed". The jar of that tree is the one
+set aside for his first session; a later commit on the branch (the paste doors of a label's
+filter) had the default, the bare and the `-Pcompat` run and not this one.
+
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since

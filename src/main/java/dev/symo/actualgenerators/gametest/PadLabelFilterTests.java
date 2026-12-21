@@ -1,13 +1,16 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,13 +20,17 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.UUID;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
@@ -43,7 +50,9 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
  * "Remember + count"): the network remembers which pads wearing a label still lack a filter
  * the label has, the banner of every window of that label counts them until each has one, a
  * blank Filter put into such a pad by hand becomes the label's, and a pad that lacks the
- * filter never takes it off the others.
+ * filter never takes it off the others. That holds whichever door the label came on by: the
+ * window, a pad that joins or loads, a Config Card pasted on one pad or flooded over a wall,
+ * and settings imported off the clipboard.
  *
  * <p>Until then the count was what the LAST change could not hand out, known to the one window
  * that made it, and a pad without the filter that was changed by hand sent its settings out
@@ -54,6 +63,9 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
 public final class PadLabelFilterTests {
     private static final String PLATFORM = "platform";
     private static final String LABEL = "feed";
+    private static final String OTHER = "other";
+    private static final BlockPos MIDDLE = new BlockPos(3, 1, 1);
+    private static final BlockPos MIDDLE_PAD = new BlockPos(3, 1, 2);
     private static final BlockPos FAR = new BlockPos(4, 1, 1);
     private static final BlockPos FAR_PAD = new BlockPos(4, 1, 2);
     private static final int SLOT = PadFace.filterSlot(ITEMS, TransferKind.ITEM);
@@ -195,6 +207,153 @@ public final class PadLabelFilterTests {
         helper.succeed();
     }
 
+    /** A Config Card puts the label on a pad and there is no blank Filter for it: counted, and its next change takes the filter off nobody. */
+    @GameTest(template = PLATFORM)
+    public static void aCardPastedWithNoBlankFilterIsCountedAndTakesTheFilterOffNoOtherPad(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelOnTwoPads(helper, player);
+        barrel(helper, FAR);
+        manager(helper).join(face(helper, FAR_PAD), face(helper, SOURCE_PAD).networkId());
+        holdACardOf(helper, player, SOURCE_PAD);
+
+        ConfigCardItem.applyPad(player, helper.absolutePos(FAR_PAD), Direction.NORTH, false);
+        helper.assertValueEqual(face(helper, FAR_PAD).label(), LABEL, "the rig: the card put the label on");
+        helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
+
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad the card set up is on the others");
+        theFirstTwoStillHaveTheFilter(helper, "a pad a card put the label on, with no blank Filter for it, was changed by hand");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
+                "and the pad the card could give no filter is counted in the label's windows");
+        helper.succeed();
+    }
+
+    /** A card flooded over more pads than there are blank Filters: every pad that got none is counted and takes the filter off nobody. */
+    @GameTest(template = PLATFORM)
+    public static void aCardFloodedOverMorePadsThanBlankFiltersCountsThePadsThatGotNone(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelOnTwoPads(helper, player);
+        barrel(helper, MIDDLE);
+        barrel(helper, FAR);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        manager(helper).join(face(helper, MIDDLE_PAD), network);
+        manager(helper).join(face(helper, FAR_PAD), network);
+        holdACardOf(helper, player, SOURCE_PAD);
+        player.getInventory().setItem(1, ModItems.FILTER.toStack());
+
+        ConfigCardItem.applyPad(player, helper.absolutePos(FAR_PAD), Direction.NORTH, true);
+        helper.assertTrue(LABEL.equals(face(helper, FAR_PAD).label()) && LABEL.equals(face(helper, MIDDLE_PAD).label()),
+                "the rig: the flood put the label on both pads");
+        helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()), "the rig: the pad that was clicked took the one blank Filter");
+        helper.assertTrue(face(helper, MIDDLE_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: the next pad went without");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
+                "a pad a flooded card could give no filter is counted in the label's windows");
+
+        window(helper, player, MIDDLE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        theFirstTwoStillHaveTheFilter(helper, "a pad a flooded card could give no filter was changed by hand");
+        helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()),
+                "and so does the pad the flood gave one, but it holds " + filterOf(helper, FAR_PAD));
+        helper.succeed();
+    }
+
+    /** Settings imported off the clipboard with no blank Filter for them: the pad is counted and takes the filter off nobody. */
+    @GameTest(template = PLATFORM)
+    public static void settingsImportedWithNoBlankFilterAreCountedAndTakeTheFilterOffNoOtherPad(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelOnTwoPads(helper, player);
+        barrel(helper, FAR);
+        manager(helper).join(face(helper, FAR_PAD), face(helper, SOURCE_PAD).networkId());
+
+        window(helper, player, FAR_PAD).importText(PadSnapshot.of(face(helper, SOURCE_PAD)).toText());
+        helper.assertValueEqual(face(helper, FAR_PAD).label(), LABEL, "the rig: the import put the label on");
+        helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
+
+        theFirstTwoStillHaveTheFilter(helper, "a label's settings were imported into a pad with no blank Filter for it");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
+                "and the pad the import could give no filter is counted in the label's windows");
+        helper.succeed();
+    }
+
+    /** A pad that lacks its label's filter and has another label pasted onto it is not counted for the one it wore. */
+    @GameTest(template = PLATFORM)
+    public static void aPadPastedOntoAnotherLabelIsNoLongerCountedForTheOneItWore(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelWithOnePadLacking(helper, player);
+        barrel(helper, MIDDLE);
+        manager(helper).join(face(helper, MIDDLE_PAD), face(helper, SOURCE_PAD).networkId());
+        window(helper, player, MIDDLE_PAD).setLabel(OTHER, true);
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "the rig: one pad lacks the filter");
+        holdACardOf(helper, player, MIDDLE_PAD);
+
+        ConfigCardItem.applyPad(player, helper.absolutePos(FAR_PAD), Direction.NORTH, false);
+        helper.assertValueEqual(face(helper, FAR_PAD).label(), OTHER, "the rig: the card put the other label on");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 0,
+                "a pad a card put another label on is not counted for the label it wore");
+        helper.assertValueEqual(window(helper, player, FAR_PAD).missingFilters(), 0, "nor for the one it wears now, which has no filter");
+        helper.succeed();
+    }
+
+    /** A label its network has not seen, pasted with a filter onto a pad with no blank Filter: the label has the filter and the pad is counted. */
+    @GameTest(template = PLATFORM)
+    public static void aLabelNewToTheNetworkPastedWithNoBlankFilterKeepsItsFilter(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        // A pad on no network, set up with a label and a filter, and a card of it.
+        face(helper, FAR_PAD).filterHandler().setStackInSlot(SLOT, cobblestoneFilter());
+        face(helper, FAR_PAD).setLabel(OTHER);
+        holdACardOf(helper, player, FAR_PAD);
+
+        ConfigCardItem.applyPad(player, helper.absolutePos(SOURCE_PAD), Direction.NORTH, false);
+        helper.assertValueEqual(face(helper, SOURCE_PAD).label(), OTHER, "the rig: the card put the label on");
+        helper.assertTrue(face(helper, SOURCE_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
+                "a pad a card put a label on that its network had not seen, with no blank Filter for it, is counted");
+
+        player.getInventory().setItem(1, ModItems.FILTER.toStack());
+        ConfigCardItem.applyPad(player, helper.absolutePos(NEAR_PAD), Direction.NORTH, false);
+        helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()), "the rig: the second pad took the blank Filter");
+        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        helper.assertValueEqual(items(helper, NEAR_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the other");
+        helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()),
+                "the pad the label came on by was changed by hand: the other pad still has the label's filter, but it holds "
+                        + filterOf(helper, NEAR_PAD));
+        helper.succeed();
+    }
+
+    /** A card brings a pad onto a network under a label that network has not seen, with no blank Filter: the label has the filter, the pad is counted. */
+    @GameTest(template = PLATFORM)
+    public static void aPadACardBringsOntoANetworkUnderALabelItHasNotSeenIsCounted(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        barrel(helper, FAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        // A pad on the network wearing a label the network was never told of, as a card kept
+        // from before would name one, and a card of it.
+        face(helper, SOURCE_PAD).filterHandler().setStackInSlot(SLOT, cobblestoneFilter());
+        face(helper, SOURCE_PAD).setLabel(OTHER);
+        holdACardOf(helper, player, SOURCE_PAD);
+
+        ConfigCardItem.applyPad(player, helper.absolutePos(FAR_PAD), Direction.NORTH, false);
+        helper.assertTrue(face(helper, SOURCE_PAD).networkId().equals(face(helper, FAR_PAD).networkId())
+                && OTHER.equals(face(helper, FAR_PAD).label()), "the rig: the card brought the pad onto the network and put the label on");
+        helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
+        helper.assertValueEqual(window(helper, player, FAR_PAD).missingFilters(), 1,
+                "a pad a card brought onto a network under a label it had not seen, with no blank Filter for it, is counted");
+
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the other");
+        helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
+                "the pad the card brought was changed by hand: the pad the card was taken off still has its filter, but it holds "
+                        + filterOf(helper, SOURCE_PAD));
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ the rig
 
     /**
@@ -223,6 +382,22 @@ public final class PadLabelFilterTests {
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         putIn(helper, player, SOURCE_PAD, cobblestoneFilter());
         helper.assertTrue(player.getInventory().getItem(0).isEmpty(), "the rig: the second pad's copy came out of the inventory");
+    }
+
+    /** A Config Card holding the settings of the pad at {@code pad} in the player's hand, the player standing at the row. */
+    private static void holdACardOf(GameTestHelper helper, ServerPlayer player, BlockPos pad) {
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, pad)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        player.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
+    }
+
+    /** The two pads {@link #theLabelOnTwoPads} gave the label's filter still hold it. */
+    private static void theFirstTwoStillHaveTheFilter(GameTestHelper helper, String after) {
+        helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
+                after + ": the filter is still on the pad it was set on, but that pad holds " + filterOf(helper, SOURCE_PAD));
+        helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()),
+                after + ": the filter is still on the pad that was given a copy, but that pad holds " + filterOf(helper, NEAR_PAD));
     }
 
     /** A filter dropped into the pad's item slot of the first channel, by hand through its window. */

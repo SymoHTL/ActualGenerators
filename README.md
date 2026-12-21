@@ -533,7 +533,8 @@ mod's own logic — install what you like.
 
 ## Languages
 
-English and German. Another language is a data provider beside
+The game's text is in English and German; the guide is in English. Another language is a
+data provider beside
 `ModGermanLanguageProvider`; the gametests hold it to every line of the English
 and to the box of every line a window draws.
 

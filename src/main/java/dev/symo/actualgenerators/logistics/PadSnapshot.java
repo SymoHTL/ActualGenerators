@@ -299,7 +299,12 @@ public record PadSnapshot(CompoundTag tag) {
         return apply(face, source, false, false);
     }
 
-    private Applied apply(PadFace face, @Nullable Player source, boolean withNetwork, boolean withUpgrades) {
+    /**
+     * @param pasted whether this is a paste (a Config Card, the clipboard) and not a label
+     *               handing its settings to a pad wearing it: a paste carries the upgrades, and
+     *               the label it brings is the network's news ({@link LinkNetworkManager#pasted})
+     */
+    private Applied apply(PadFace face, @Nullable Player source, boolean withNetwork, boolean pasted) {
         Level level = face.level();
         if (level == null) {
             return Applied.NONE;
@@ -336,17 +341,21 @@ public record PadSnapshot(CompoundTag tag) {
         }
 
         int missingFilters = applyFilters(face, source, registries);
-        int missingUpgrades = withUpgrades ? applyUpgrades(face, source, registries) : 0;
-        face.setLabel(label());
-
-        if (withNetwork && level instanceof ServerLevel serverLevel) {
-            network().ifPresent(id -> {
-                LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
-                // A source that may not use it was turned away at the top.
-                if (manager.exists(id) && !id.equals(face.networkId())) {
-                    manager.join(face, id, source);
-                }
-            });
+        int missingUpgrades = pasted ? applyUpgrades(face, source, registries) : 0;
+        if (pasted && level instanceof ServerLevel serverLevel) {
+            LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+            UUID wanted = withNetwork ? network().filter(manager::exists).orElse(null) : null;
+            boolean joins = wanted != null && !wanted.equals(face.networkId());
+            if (joins) {
+                // It arrives bare and takes its label where it then stands, with what the paste
+                // says of it. A source that may not use the network was turned away at the top.
+                face.setLabel("");
+                manager.join(face, wanted, source);
+            }
+            face.setLabel(label());
+            manager.pasted(face, this, joins && wanted.equals(face.networkId()));
+        } else {
+            face.setLabel(label());
         }
         face.changed();
         return new Applied(1, missingFilters, missingUpgrades, false);

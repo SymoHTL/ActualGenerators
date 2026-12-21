@@ -270,7 +270,8 @@ is a file of the guide, and the tab's place is kept on every page of the window)
 first, on the clock and through a pad's door, items, a fluid and energy; with the three
 priority cases of `PatternPushTests`), `PadLabelFilterTests` (a pad that lacks its label's
 filter is counted in every window of the label until it has one and takes the filter off no
-other pad),
+other pad, whichever door the label came on by: the window, a join, a chunk load, a Config
+Card pasted or flooded, settings imported),
 `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` and
 `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (a sender keeps its Delay whatever else
 its network does: nine sends in ten of what the Delay allows),
@@ -1241,9 +1242,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     label's filter kept (`PadSnapshot.labelOf(face, stood, lacked)`). Until then the count
     was what the LAST change could not hand out, known to the one window that made it, a pad
     that loaded later was counted nowhere, and a pad without the filter changed by hand wrote
-    every other pad's filter blank (Symo's pick of 2026-12-20, "Remember + count") — gate
-    `PadLabelFilterTests` (six). HAZARD: after a server restart a pad that lacks the filter
-    is counted only once its chunk has loaded; no gate, the list is not saved.
+    every other pad's filter blank (Symo's pick of 2026-12-20, "Remember + count").
+    **Every door a label comes on by tells the network**: the window (`relabel`), a pad that
+    joins or loads (`adoptLabel`), and a paste, by a Config Card on one pad or flooded and off
+    the clipboard (`PadSnapshot.apply` on its paste path, `LinkNetworkManager.pasted`). A paste
+    wrote the label on the pad and told nobody, so a pad a card or an import could give no
+    Filter was counted nowhere, its next change by hand wrote every other pad's Filter blank,
+    and a lacking pad pasted onto another label stayed counted for the one it wore (found by
+    the acceptance judge of 2026-12-21 reading the code; nobody had reported it). A label its
+    network has not seen is set up like the paste, the filters it names kept — gate
+    `PadLabelFilterTests` (twelve; five of the six for the paste doors were red on the code
+    as it stood, two of them with a pad holding `FilterContents[entries=[]]`, the sixth by
+    mutation, the new-label branch of `pasted` noting nothing). HAZARD: after a
+    server restart a pad that lacks the filter is counted only once its chunk has loaded; no
+    gate, the list is not saved. HAZARD: a pad set up by a card while it is on NO network,
+    with no blank Filter for it, forgets the filter the card named, so a label it later
+    brings onto a network is set up without it; no gate, a saved "wanted filter" on the pad
+    would be the fix and is Symo's call.
     Settings off a network the player may not use go on NOWHERE, network or not
     (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
     `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
