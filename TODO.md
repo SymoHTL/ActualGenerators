@@ -199,6 +199,13 @@ its test was seen red; "seen in game" is his and is the click list below.
   Tool's overlay at 0.57 %, which is the ten frames. Open: the pad window, the machine window
   and the picker make a draw call for every fill and every text (5.4 %, 2.6 % and 0.6 % of the
   render thread while open); batching them is the one thing of ours worth doing there.
+  2026-12-21, on the branch `perf/window-batching` (not in the jar of that day): the machine
+  window, the pad window, the filter's and the coupler's drew their whole background TWICE a
+  frame (a `renderBackground` of ours before the game's own); each draws it once now, gate
+  `checkNoWindowDrawsItsBackgroundTwice`. Batching what is left is not built: it can put a
+  picture under a fill and only a client shows that, so the next profile decides
+  (`knowledge/windows-and-ui.md`, "A background drawn twice a frame"). Open until he has seen
+  the windows and a profile says what the pass bought.
 - [x] "why do the metallyric infussers have 5 pads on them in the showroom?". Done
   2026-12-17: the rig put a pad on every face it did not know; a machine there wears a pad
   only where something passes (an infuser three). Seen under `-Pcompat`
@@ -772,6 +779,13 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- On the branch `perf/window-batching` only (2026-12-21), nothing of it seen in a client: a
+  machine window, the pad window, a Filter's window and the Flux Coupler's each look exactly
+  as before (the world behind as dark, every slot hint, ghost item and hover wash the same),
+  with the side panel and the upgrade panel out and shut, and with JEI's list beside them.
+  Then one session with a pad window and a machine window open for a minute each, and
+  `python tools/sparkreport.py`: the windows' share of the render thread against the session
+  of 2026-12-17 (5.4 % and 2.6 %).
 - Built 2026-12-21 on his picks of 2026-12-20 (priority, the label's filter, German, the jar's
   name), none of it seen in a client:
   - Three chests behind receiving pads on one channel, one at priority 5 and two at 0, the

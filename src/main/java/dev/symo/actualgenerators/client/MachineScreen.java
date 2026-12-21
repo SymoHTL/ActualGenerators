@@ -177,7 +177,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        // The dim alone, laid a second time so the world behind the window stays as dark as it
+        // was: super.render lays the dim and renderBg. renderBackground here drew renderBg twice.
+        renderTransparentBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);

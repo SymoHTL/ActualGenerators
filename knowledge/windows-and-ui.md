@@ -363,3 +363,38 @@ world (`LinkOverlayRenderer`; where they stand is `PadOverlayLayout`,
 `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`). That a screen draws the
 menu's line at the menu's box is `CLAUDE.md`'s HAZARD "A screen draws the menu's line in the
 menu's box".
+
+## A background drawn twice a frame (2026-12-21)
+
+The spark profile of his session of 2026-12-17 put the pad window at 5.4 %, the machine window
+at 2.6 % and the picker at 0.6 % of the render thread while open, "a draw call for every fill
+and every text". Reading the game's source for a way to batch them (NeoForge 21.1.236,
+`AbstractContainerScreen.render`, line 136) showed the nearer cause: the game's `render` calls
+`renderBackground`, which lays the dim and then `renderBg`, and `MachineScreen`,
+`LogicPadScreen`, `FilterScreen` and `FluxCouplerScreen` each called `renderBackground`
+themselves before `super.render`. That was the habit of 1.20.1, where a screen had to. Every
+fill, blit and ghost item of the background ran twice a frame. Nobody saw it: the second pass
+paints the window's opaque background over the first, so the picture is one pass's, and only
+the dim behind the window was laid twice (the world behind our windows is darker than behind
+a chest).
+
+The fix is one line a screen: the call became `renderTransparentBackground`, the dim alone.
+The dim is still laid twice, on purpose, so nothing he has seen changes; the game's lighter
+dim is deleting that line, and his call. Gate: `checkNoWindowDrawsItsBackgroundTwice` in
+`./gradlew build`, red for the four screens as they stood and, by mutation, for a
+`super.renderBackground` called out of `render`. The two screens that extend `Screen` (the
+picker, the overview) override `renderBackground` and hand on to the game's once; they were
+never double.
+
+What was looked at before calling the picture the same, all by reading, none in a client: no
+`renderBg` writes a field; the only translucent things drawn in a background are the hover
+wash (`Chrome.HOVER`, over a button's own fill of the same pass) and the ghost items of the
+pad's and the injector's slots (over the slot's fill of the same pass). A translucent thing
+drawn straight onto the dim, outside every opaque fill, would be fainter now; none was found.
+
+Not built: batching the fills and text that are left (`GuiGraphics.drawManaged`). Read off
+`GuiGraphics` of 21.1.236: in managed mode a fill waits in the buffer while `innerBlit` draws
+at once, so a blit made after a fill would land under it; every blit of `client/` (24 call
+sites) would have to flush first, and nothing but a client shows a layer gone wrong. The
+figures above were measured with the background drawn twice, so the next profile says what is
+left before anything that risky is built.

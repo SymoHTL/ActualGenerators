@@ -806,6 +806,56 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
 
+// A container window's background is drawn by the game: AbstractContainerScreen.render calls
+// renderBackground, which lays the dim and then renderBg. A render of ours that calls
+// renderBackground itself first draws its whole background twice a frame. Four windows did
+// (the machine window, the pad window, the filter's and the coupler's), found on 2026-12-21
+// by reading the game's source for the spark profile's "a draw call for every fill"
+// (CLAUDE.md, "The layers are fixed"; knowledge/windows-and-ui.md).
+def checkNoWindowDrawsItsBackgroundTwice = tasks.register('checkNoWindowDrawsItsBackgroundTwice') {
+    def screens = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '*.java' }
+    inputs.files(screens)
+    doLast {
+        def call = ~/\brenderBackground\s*\(/
+        def declaration = ~/\bvoid\s+(\w+)\s*\(/
+        def offenders = []
+        def checked = 0
+        if (screens.files.size() < 30 || !screens.files.any { it.name == 'MachineScreen.java' }) {
+            throw new GradleException("checkNoWindowDrawsItsBackgroundTwice: ${screens.files.size()} files of client/ found; nothing was checked")
+        }
+        screens.files.sort { it.name }.each { screen ->
+            def lines = screen.exists() ? screen.readLines('UTF-8') : []
+            if (lines.isEmpty()) {
+                throw new GradleException("checkNoWindowDrawsItsBackgroundTwice: ${screen} is missing or empty; nothing was checked")
+            }
+            checked += lines.size()
+            def method = ''
+            lines.eachWithIndex { line, i ->
+                def trimmed = line.trim()
+                if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+                    return
+                }
+                def declared = line =~ declaration
+                if (declared.find()) {
+                    method = declared.group(1)
+                    return
+                }
+                // The one call that is not a second background: an override handing on to the game's.
+                def handsOn = method == 'renderBackground' && line =~ /\bsuper\s*\.\s*renderBackground\s*\(/
+                if (line =~ call && !handsOn) {
+                    offenders << "client/${screen.name}:${i + 1} (in ${method}): ${trimmed}"
+                }
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNoWindowDrawsItsBackgroundTwice: a window calls renderBackground itself, "
+                    + "and the game's render calls it again:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNoWindowDrawsItsBackgroundTwice: ${checked} lines of ${screens.files.size()} files of client/, no background drawn twice")
+    }
+}
+tasks.named('check') { dependsOn checkNoWindowDrawsItsBackgroundTwice }
+
 // Every item of ours is named in some guide page's item_ids (CLAUDE.md, "Integrations": every
 // feature gets a page), and every structure a page imports is one runData wrote. The list of
 // items is datagen's item models, since every item we register gets one.
