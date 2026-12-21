@@ -11,6 +11,8 @@ displayName="${mod_name}"
 displayURL="https://github.com/SymoHTL/ActualGenerators"
 authors="${mod_authors}"
 description='''${mod_description}'''
+logoFile="actualgenerators.png"
+logoBlur=false
 
 # Uncomment once src/main/resources/${mod_id}.mixins.json exists.
 #[[mixins]]

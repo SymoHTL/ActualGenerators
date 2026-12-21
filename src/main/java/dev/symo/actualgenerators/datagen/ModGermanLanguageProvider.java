@@ -158,7 +158,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.crusher.tuned", "Abgestimmt");
         add("gui.actualgenerators.cycle.hint", "Klick: weiter · Rechtsklick: zurück");
         add("gui.actualgenerators.depth", "Tiefe: %s / %s");
-        add("gui.actualgenerators.depth.hint", "Stehendes Wasser über dem Generator");
+        add("gui.actualgenerators.depth.hint", "Stilles Wasser über dem Generator");
         add("gui.actualgenerators.depth_factor", "Tiefe %s%%");
         add("gui.actualgenerators.depth_factor.none", "Zu weit oben");
         add("gui.actualgenerators.draw", "Zieht %s FE/t");

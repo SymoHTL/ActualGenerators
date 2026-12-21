@@ -128,7 +128,7 @@
   "gui.actualgenerators.crusher.tuned": "Abgestimmt",
   "gui.actualgenerators.cycle.hint": "Klick: weiter · Rechtsklick: zurück",
   "gui.actualgenerators.depth": "Tiefe: %s / %s",
-  "gui.actualgenerators.depth.hint": "Stehendes Wasser über dem Generator",
+  "gui.actualgenerators.depth.hint": "Stilles Wasser über dem Generator",
   "gui.actualgenerators.depth_factor": "Tiefe %s%%",
   "gui.actualgenerators.depth_factor.none": "Zu weit oben",
   "gui.actualgenerators.draw": "Zieht %s FE/t",
