@@ -1105,8 +1105,15 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
-    /** A labelled pad arriving on a network, by joining or by its chunk loading, is set up like its label; a new label is set up like the pad. */
+    /**
+     * A labelled pad arriving on a network, by joining, by its chunk loading or as data put into
+     * a pad that stood there, is set up like its label; a new label is set up like the pad.
+     * What the pad at this spot lacked before is forgotten first: data loaded over a pad on the
+     * same network ({@link #replaced} leaves that pad on it) may wear another label or none,
+     * and the pad that stood there stayed counted for the label it wore.
+     */
     private void adoptLabel(Network network, PadFace face) {
+        forgetLacking(network, face.ref());
         String label = face.label();
         if (label.isEmpty()) {
             return;

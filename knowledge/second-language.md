@@ -33,7 +33,11 @@ not grow (CLAUDE.md, "shorten the string, never widen the box"). What bit, with 
   acceptance judge of 2026-12-21; they are "Kein stilles Wasser" and "Kein Licht als Futter"
   now. A hatch's reason cannot carry the block's name ("Keine Item-Eingabeluke" is 116 px).
   And a line with a name put into it takes no article: "Kein %s mehr" read "Kein
-  Item-Eingabeluke mehr", so it is "Fehlt: %s".
+  Item-Eingabeluke mehr", so it is "Fehlt: %s". One German word for one thing inside a
+  window: the Hydrostatic Generator's reason said "stilles Wasser" and its gauge's tooltip
+  "Stehendes Wasser" for the same water (the judge's second round); the tooltip is "Stilles
+  Wasser über dem Generator" now, and it is where "above" is said, which the reason's 108 px
+  have no room for.
 - the first line of an upgrade row, 88 px with the count: "Übertaktung  4 / 4" was 95. The
   row says "Übertakt."; the item is still "Übertaktungs-Upgrade".
 - a hatch window's title, 160 px: "Ultimative Energie-Ausgangsluke" was 161, so a hatch is an
@@ -57,6 +61,10 @@ Größe; a tier is a Stufe, speed Tempo, power Strom, yield Ertrag.
 
 Known unevenness: the picker's Invite button is "Teilen" (36 px) while the lines that say who
 was invited say "eingeladen". Two words for one thing, kept for the box; his to change.
+
+Numbers: the German lines group digits the English way ("1,000 FE"), because every number
+goes through `Numbers` in `Locale.ROOT`. His pick of 2026-12-21 is the German way ("German
+way: 1.000": a dot between thousands, a decimal comma); it is not built, open in `TODO.md`.
 
 ## What is not gated
 
