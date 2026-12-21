@@ -43,6 +43,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.placePad;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
 
 /**
@@ -51,8 +52,9 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
  * the label has, the banner of every window of that label counts them until each has one, a
  * blank Filter put into such a pad by hand becomes the label's, and a pad that lacks the
  * filter never takes it off the others. That holds whichever door the label came on by: the
- * window, a pad that joins or loads, a Config Card pasted on one pad or flooded over a wall,
- * and settings imported off the clipboard.
+ * window, a pad that joins or loads, a Config Card pasted on one pad, flooded over a wall or
+ * held in the off hand as a pad is placed, settings imported off the clipboard, and data put
+ * into a pad that stands (a gadget's paste).
  *
  * <p>Until then the count was what the LAST change could not hand out, known to the one window
  * that made it, and a pad without the filter that was changed by hand sent its settings out
@@ -354,6 +356,75 @@ public final class PadLabelFilterTests {
         helper.succeed();
     }
 
+    /** A card clicked on a pad on no network brings it onto the card's, under a label that network knows, with no blank Filter: counted, and it takes the filter off nobody. */
+    @GameTest(template = PLATFORM)
+    public static void aPadACardBringsOntoANetworkUnderALabelItKnowsIsCounted(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelOnTwoPads(helper, player);
+        barrel(helper, FAR);
+        holdACardOf(helper, player, SOURCE_PAD);
+
+        ConfigCardItem.applyPad(player, helper.absolutePos(FAR_PAD), Direction.NORTH, false);
+        broughtOnUnderTheLabelItsNetworkKnows(helper, player, FAR_PAD, "a pad a card brought onto a network");
+        helper.succeed();
+    }
+
+    /** A pad placed with a card in the off hand goes onto the card's network under a label that network knows, with no blank Filter: counted, and it takes the filter off nobody. */
+    @GameTest(template = PLATFORM)
+    public static void aPadPlacedWithACardInTheOffHandUnderALabelItsNetworkKnowsIsCounted(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelOnTwoPads(helper, player);
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, SOURCE_PAD)));
+        player.setItemInHand(InteractionHand.OFF_HAND, card);
+
+        // Placed a layer up: the platform's floor is at y=1, and a pad is placed into air.
+        helper.setBlock(FAR.above(), Blocks.BARREL);
+        placePad(helper, player, FAR.above(), Direction.SOUTH);
+        broughtOnUnderTheLabelItsNetworkKnows(helper, player, FAR_PAD.above(), "a pad placed with a card in the off hand");
+        helper.succeed();
+    }
+
+    /** Data loaded over a standing pad that lacked its label's filter, of a pad on the same network wearing another label: not counted for the label it wore. */
+    @GameTest(template = PLATFORM)
+    public static void aPadLoadedOverOneThatLackedItsLabelsFilterIsNoLongerCountedForThatLabel(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        loadOverThePadThatLacks(helper, player, OTHER);
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 0,
+                "data of a pad wearing another label was loaded over the pad that lacked the filter: the pads the label still counts");
+        helper.assertValueEqual(window(helper, player, FAR_PAD).missingFilters(), 0, "the pads the label it wears now counts, which has no filter");
+        theFirstTwoStillHaveTheFilter(helper, "data was loaded over the pad that lacked the filter");
+        helper.succeed();
+    }
+
+    /** The same with data of a pad wearing no label: the pad that stood there is counted nowhere. */
+    @GameTest(template = PLATFORM)
+    public static void aPadWithNoLabelLoadedOverOneThatLackedItsLabelsFilterIsNoLongerCounted(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        loadOverThePadThatLacks(helper, player, "");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 0,
+                "data of a pad wearing no label was loaded over the pad that lacked the filter: the pads the label still counts");
+        theFirstTwoStillHaveTheFilter(helper, "data was loaded over the pad that lacked the filter");
+        helper.succeed();
+    }
+
+    /** The control: data of a pad wearing the SAME label and lacking its filter, loaded over the pad that lacked it, is still counted. */
+    @GameTest(template = PLATFORM)
+    public static void aPadLoadedOverOneThatLackedTheFilterAndStillLacksItIsStillCounted(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        ServerLevel level = helper.getLevel();
+        theLabelWithOnePadLacking(helper, player);
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "the rig: one pad lacks the filter");
+        BlockEntity standing = level.getBlockEntity(helper.absolutePos(FAR_PAD));
+        standing.loadCustomOnly(standing.saveCustomOnly(level.registryAccess()), level.registryAccess());
+
+        helper.assertTrue(LABEL.equals(face(helper, FAR_PAD).label()) && face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(),
+                "the rig: the pad the data went into wears the label and has no filter");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
+                "data of a pad that wears the label and lacks its filter was loaded over the pad that lacked it: the pads the label counts");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ the rig
 
     /**
@@ -369,6 +440,44 @@ public final class PadLabelFilterTests {
         helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: the third pad has no filter");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()) && filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()),
                 "the rig: the other two have the label's");
+    }
+
+    /**
+     * The pad at {@code pad} came onto the network of {@link #theLabelOnTwoPads} wearing its
+     * label, there being no blank Filter for it: it is counted in every window of the label,
+     * and a change by hand at it takes the filter off neither of the other two.
+     */
+    private static void broughtOnUnderTheLabelItsNetworkKnows(GameTestHelper helper, ServerPlayer player, BlockPos pad, String what) {
+        helper.assertTrue(face(helper, SOURCE_PAD).networkId().equals(face(helper, pad).networkId()) && LABEL.equals(face(helper, pad).label()),
+                "the rig: " + what + " is on the network and wears the label");
+        helper.assertTrue(face(helper, pad).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
+        helper.assertValueEqual(window(helper, player, pad).missingFilters(), 1,
+                what + " under a label that network knows, with no blank Filter for it, is counted");
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "and in the window of every pad wearing the label");
+
+        window(helper, player, pad).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the others");
+        theFirstTwoStillHaveTheFilter(helper, what + " was changed by hand");
+    }
+
+    /**
+     * {@link #theLabelWithOnePadLacking}, a fourth pad on the same network wearing
+     * {@code label} (none where it is empty), and that pad's data put into the block of the pad
+     * that lacks the filter: a gadget's paste, a {@code /clone}.
+     */
+    private static void loadOverThePadThatLacks(GameTestHelper helper, ServerPlayer player, String label) {
+        ServerLevel level = helper.getLevel();
+        theLabelWithOnePadLacking(helper, player);
+        barrel(helper, MIDDLE);
+        manager(helper).join(face(helper, MIDDLE_PAD), face(helper, SOURCE_PAD).networkId());
+        if (!label.isEmpty()) {
+            window(helper, player, MIDDLE_PAD).setLabel(label, true);
+        }
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "the rig: one pad lacks the filter");
+        CompoundTag copied = level.getBlockEntity(helper.absolutePos(MIDDLE_PAD)).saveCustomOnly(level.registryAccess());
+        level.getBlockEntity(helper.absolutePos(FAR_PAD)).loadCustomOnly(copied, level.registryAccess());
+        helper.assertTrue(face(helper, SOURCE_PAD).networkId().equals(face(helper, FAR_PAD).networkId()) && label.equals(face(helper, FAR_PAD).label()),
+                "the rig: the pad the data went into is on the network and wears what the data says");
     }
 
     /** The first two pads of the row on a network and the label, both holding its filter. */

@@ -4,12 +4,19 @@ Nothing is built from them: a logo is a look, so it is his pick off this sheet f
 Every candidate is made of textures the mod already ships, pixel for pixel: a block the way the
 game draws it in a slot (top at full light, the left face at 0.8, the right at 0.6) or one face
 flat. Nothing is drawn here and nothing is smoothed, so a candidate is a picture of the mod and
-reads the same at 16 pixels as at 256.
+reads the same at 16 pixels as at 288.
 
-Writes art/mockups/candidates/logo.png only: each candidate at 256 on the mods list's dark and
+A slot shows a block from thirty degrees above: its top is half as deep as it is wide and its
+sides are 1.22 times as tall as the top is deep. Here a side is 1.25 times (ten pixels a texel
+down a side to eight across, so every texel row is whole). The first sheet drew the sides only
+as tall as the top is deep, a block 18 % too short (Symo, 2026-12-21: "why are they so
+squashed?").
+
+Writes art/mockups/candidates/logo.png only: each candidate at 288 on the mods list's dark and
 on a store page's white, and at 96, 64, 32 and 16 on both. check() refuses a candidate with a
-half-transparent pixel, with a colour that is no texture colour at one of the three lights, or
-with nothing drawn; `--selftest` shows it refusing each.
+half-transparent pixel, with a colour that is no texture colour at one of the three lights,
+with nothing drawn, or a block whose sides are not a slot's height; `--selftest` shows it
+refusing each.
 
 Run from the repository root: python art/mockups/generate_logo_candidates.py [--selftest]"""
 import sys
@@ -18,11 +25,18 @@ from PIL import Image, ImageDraw
 
 TEXTURES = Path("src/main/resources/assets/actualgenerators/textures/block")
 OUT = Path("art/mockups/candidates/logo.png")
+# The one that goes into the jar's root as the mods list's logo (neoforge.mods.toml, logoFile):
+# Symo's pick of 2026-12-21, "A: Tesla Array block".
+LOGO = Path("src/main/resources/actualgenerators.png")
+PICKED = 0
 B = 16
 LIGHTS = (1.0, 0.8, 0.6)
 DARK = (27, 27, 31, 255)
 WHITE = (255, 255, 255, 255)
 SIZES = (96, 64, 32, 16)
+BIG = 288
+# A side's height over the top's depth: the game's slot is cos 30 / (sqrt 2 * sin 30) = 1.2247.
+SIDE = (5, 4)
 
 
 def texture(name):
@@ -34,16 +48,20 @@ def lit(colour, light):
     return (int(r * light), int(g * light), int(b * light), a)
 
 
-def block(top, left, right, s=8):
-    """A block as a slot shows it, `s` pixels a texel: every pixel asks which face it lies on
-    and takes that face's texel, so no pixel is a mix of two."""
+def block(top, left, right, s=8, side=SIDE):
+    """A block as a slot shows it, `s` pixels a texel across: every pixel asks which face it
+    lies on and takes that face's texel, so no pixel is a mix of two. The picture is a square
+    as tall as the block, the block in its middle."""
     h = B * s
-    picture = Image.new("RGBA", (2 * h, 2 * h), (0, 0, 0, 0))
+    tall = h * side[0] // side[1]
+    size = h + tall
+    margin = (size - 2 * h) // 2
+    picture = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     out = picture.load()
     faces = [f.load() for f in (top, left, right)]
-    for y in range(2 * h):
-        for x in range(2 * h):
-            cx, cy = x + 0.5, y + 0.5
+    for y in range(size):
+        for x in range(margin, margin + 2 * h):
+            cx, cy = x - margin + 0.5, y + 0.5
             dx = (cx - h) / h
             tu = (dx + 2 * cy / h) / 2
             tv = (2 * cy / h - dx) / 2
@@ -51,29 +69,30 @@ def block(top, left, right, s=8):
                 out[x, y] = lit(faces[0][int(tu * B), int(tv * B)], LIGHTS[0])
                 continue
             if cx < h:
-                u, v = cx / h, (cy - (h / 2 + cx / 2)) / h
+                u, v = cx / h, (cy - (h / 2 + cx / 2)) / tall
                 face, light = faces[1], LIGHTS[1]
             else:
-                u, v = (cx - h) / h, (cy - (h - (cx - h) / 2)) / h
+                u, v = (cx - h) / h, (cy - (h - (cx - h) / 2)) / tall
                 face, light = faces[2], LIGHTS[2]
             if 0 <= u < 1 and 0 <= v < 1:
                 out[x, y] = lit(face[int(u * B), int(v * B)], light)
     return picture
 
 
-def flat(face, s=16):
+def flat(face, s=BIG // B):
     return face.resize((B * s, B * s), Image.NEAREST)
 
 
 def candidates():
-    """The name on the sheet, the picture at 256, and the textures it may take colours from."""
+    """The name on the sheet, the picture at 288, the textures it may take colours from, and
+    whether it is a block."""
     tesla = [texture("tesla_coil_top_formed"), texture("tesla_array_front_formed"), texture("tesla_coil_formed")]
     bank = [texture("surge_bank_top"), texture("surge_bank_front"), texture("logic_pad")]
     face = texture("tesla_array_front_formed")
     return [
-        ("A  Tesla Array, as a block", block(*tesla), tesla),
-        ("B  Surge Bank wearing a Logic Pad", block(*bank), bank),
-        ("C  the Tesla Array's face, flat", flat(face), [face]),
+        ("A  Tesla Array, as a block", block(*tesla), tesla, True),
+        ("B  Surge Bank wearing a Logic Pad", block(*bank), bank, True),
+        ("C  the Tesla Array's face, flat", flat(face), [face], False),
     ]
 
 
@@ -86,10 +105,26 @@ def allowed(sources):
     return colours
 
 
+def side_over_depth(picture):
+    """How tall a block's side is against how deep its top is, read off the picture: the
+    height of its leftmost column (the left face's outer edge) over half its width."""
+    width, height = picture.size
+    pixels = picture.load()
+    columns = [x for x in range(width) if any(pixels[x, y][3] for y in range(height))]
+    if not columns:
+        return 0.0
+    edge = sum(1 for y in range(height) if pixels[columns[0], y][3])
+    return edge / ((columns[-1] - columns[0] + 1) / 2)
+
+
 def check(named):
     """Why a candidate may not go on the sheet, or nothing."""
     wrong = []
-    for name, picture, sources in named:
+    for name, picture, sources, is_block in named:
+        if picture.size != (BIG, BIG):
+            wrong.append(f"{name}: {picture.size[0]}x{picture.size[1]}, not {BIG} square")
+        if is_block and not 1.2 <= side_over_depth(picture) <= 1.3:
+            wrong.append(f"{name}: its sides are {side_over_depth(picture):.2f} of its top's depth, a slot's are 1.22")
         colours = allowed(sources)
         pixels = list(picture.getdata())
         if not any(p[3] for p in pixels):
@@ -110,18 +145,19 @@ def shown(picture, size, background):
 
 
 def sheet(named):
-    column = 256 + 16 + 256 + 16 + 24
-    row = 30 + 272 + 12 + (96 + 16) + 12 + (96 + 16) + 20
+    big = BIG + 16
+    column = big + 4 + big + 24
+    row = 30 + big + 12 + (96 + 16) + 12 + (96 + 16) + 20
     picture = Image.new("RGBA", (16 + len(named) * column, row), (58, 58, 64, 255))
     draw = ImageDraw.Draw(picture)
-    for i, (name, candidate, _) in enumerate(named):
+    for i, (name, candidate, _, _) in enumerate(named):
         x = 16 + i * column
         draw.text((x, 10), name, fill=(240, 240, 240, 255))
-        picture.alpha_composite(shown(candidate, 256, DARK), (x, 30))
-        picture.alpha_composite(shown(candidate, 256, WHITE), (x + 272 + 4, 30))
+        picture.alpha_composite(shown(candidate, BIG, DARK), (x, 30))
+        picture.alpha_composite(shown(candidate, BIG, WHITE), (x + big + 4, 30))
         for line, background in enumerate((DARK, WHITE)):
             sx = x
-            y = 30 + 272 + 12 + line * (96 + 16 + 12)
+            y = 30 + big + 12 + line * (96 + 16 + 12)
             for size in SIZES:
                 picture.alpha_composite(shown(candidate, size, background), (sx, y))
                 sx += size + 16 + 8
@@ -132,14 +168,18 @@ def selftest():
     named = candidates()
     cases = []
     cases.append(("the three candidates as drawn", check(named), False))
-    name, picture, sources = named[0]
+    name, picture, sources, is_block = named[0]
     smooth = picture.resize((128, 128), Image.BILINEAR).resize(picture.size, Image.BILINEAR)
-    cases.append(("a candidate smoothed", check([(name, smooth, sources)]), True))
+    cases.append(("a candidate smoothed", check([(name, smooth, sources, is_block)]), True))
     empty = Image.new("RGBA", picture.size, (0, 0, 0, 0))
-    cases.append(("a candidate with nothing drawn", check([(name, empty, sources)]), True))
+    cases.append(("a candidate with nothing drawn", check([(name, empty, sources, is_block)]), True))
     tinted = picture.copy()
-    tinted.putpixel((128, 128), (255, 0, 255, 255))
-    cases.append(("one pixel of a colour no texture has", check([(name, tinted, sources)]), True))
+    tinted.putpixel((144, 144), (255, 0, 255, 255))
+    cases.append(("one pixel of a colour no texture has", check([(name, tinted, sources, is_block)]), True))
+    squat = Image.new("RGBA", (BIG, BIG), (0, 0, 0, 0))
+    squat.alpha_composite(block(*sources, side=(1, 1)), (16, 16))
+    cases.append(("a block with sides only as tall as its top is deep (the first sheet's)",
+                  check([(name, squat, sources, is_block)]), True))
     failed = 0
     for label, wrong, refused in cases:
         good = bool(wrong) == refused
@@ -158,7 +198,8 @@ def main():
         return 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
     sheet(named).save(OUT)
-    print(f"wrote {OUT}")
+    named[PICKED][1].save(LOGO)
+    print(f"wrote {OUT} and {LOGO}")
     return 0
 
 

@@ -594,7 +594,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        restart a pad is counted once its chunk has loaded. Untested in game; on the click list.
        The acceptance judge of 2026-12-21 found the Config Card and the clipboard's Import
        outside it (a pasted pad without a Filter blanked the others on its next change); fixed
-       the same day, the six paste tests seen red first.
+       the same day, the six paste tests seen red first. Its second round found data loaded
+       over a standing pad on the same network (a gadget's paste) leaving that pad counted for
+       the label it wore, and no test for a card bringing a pad onto a network under a label
+       it knows: fixed the same day, five more tests (seventeen).
      - The eight groups neither reader had read were read on 2026-12-21 (one reader, every
        finding looked up in the code before a page changed). True as written: the tap's rings
        of fins, a pad aimed at a plate's edge, AE2's blocking over twenty machines, the
@@ -630,11 +633,25 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      description "Novel generators, multiblock machines and wireless Logic Pads for items,
      fluids and energy.", and the mod ships German beside English (his "English + German";
      `knowledge/second-language.md`; the German words are the agent's, his to read for tone).
-     Still his pick, nothing built: a logo for the mods list (`logoFile`; a look, so a sheet
-     first). The sheet is `art/mockups/candidates/logo.png` (2026-12-21, three candidates made
+     The logo for the mods list is picked and built (Symo, 2026-12-21: "A: Tesla Array
+     block"): `src/main/resources/actualgenerators.png`, 288 square, written by
+     `art/mockups/generate_logo_candidates.py` (`PICKED`), named by `logoFile` with
+     `logoBlur=false` in the mods.toml template; in the jar (read off the jar), not seen in a
+     mods list. The sheet is `art/mockups/candidates/logo.png` (2026-12-21, three candidates made
      of the mod's own textures, `art/mockups/generate_logo_candidates.py`): A the Tesla Array
-     as a block, B a Surge Bank wearing a Logic Pad, C the Tesla Array's face flat. The picked
-     one goes in as a square PNG with `logoBlur=false`. On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
+     as a block, B a Surge Bank wearing a Logic Pad, C the Tesla Array's face flat. The
+     first sheet drew the two blocks with sides only as tall as the top is deep (Symo,
+     2026-12-21: "why are they so squashed?"); redrawn the same day at a slot's proportions
+     (sides 1.25 of the top's depth, the game's 1.22), which the script now checks.
+     Open, picked and NOT built: numbers in German text (Symo, 2026-12-21: "German way:
+     1.000"; the option read "German text groups with a dot and uses a decimal comma. A code
+     change in how every number is written, with its own tests; not in today's jar."). What
+     it needs: `Numbers` writing by the language of the client that reads the line (a dot
+     between thousands, a decimal comma: "1.000 FE", "8,4 MFE/t"), the lines a menu or the
+     server builds carrying the number and not its text, the text walkers reading the German
+     file with German separators, a gate that separators come from one place, and the
+     `Locale.ROOT` rule in `CLAUDE.md` rewritten with it. Until then a German client reads
+     "1,000 FE". On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
      date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets
@@ -764,7 +781,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     and no line of a window is squeezed or cut with "…" where the English one is not. The
     words are in `knowledge/second-language.md`, his to change.
   - The mods list: the description reads "Novel generators, multiblock machines and wireless
-    Logic Pads for items, fluids and energy."; the file is `actualgenerators-1.21.1-0.1.0.jar`.
+    Logic Pads for items, fluids and energy."; the file is `actualgenerators-1.21.1-0.1.0.jar`;
+    the logo beside it is the Tesla Array as a block, sharp pixels, not blurred.
+  - A machine wearing a pad that lacks its label's filter (the banner counts it), copied and
+    pasted over itself or another standing pad by a gadget that pastes blocks with their data
+    (the Cut and Paste Gadget, `/clone`): the banner counts what the pad there now lacks, no
+    more.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
   - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.

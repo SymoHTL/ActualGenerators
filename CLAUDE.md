@@ -271,7 +271,8 @@ first, on the clock and through a pad's door, items, a fluid and energy; with th
 priority cases of `PatternPushTests`), `PadLabelFilterTests` (a pad that lacks its label's
 filter is counted in every window of the label until it has one and takes the filter off no
 other pad, whichever door the label came on by: the window, a join, a chunk load, a Config
-Card pasted or flooded, settings imported),
+Card pasted, flooded or in the off hand as a pad is placed, settings imported, data loaded
+over a pad that stands),
 `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` and
 `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (a sender keeps its Delay whatever else
 its network does: nine sends in ten of what the Delay allows),
@@ -576,7 +577,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `ServerPlayer` (Architectury counts any subclass as a fake player); `knowledge/pack-compat-run.md`.
 - **A number a player reads is written in `Locale.ROOT`**, and grouped digits go through
   `Numbers.grouped` (a German client wrote 1,000 FE as "1.000") — gate
-  `checkNumbersAreWrittenOneWay`. **The first line of a split goes through `Chrome.firstLine`**
+  `checkNumbersAreWrittenOneWay`. That one way is the English one in German text too, and
+  his pick of 2026-12-21 is the other ("German way: 1.000": a dot between thousands and a
+  decimal comma in German text). HAZARD: picked and not built, open in `TODO.md`; the rule is
+  rewritten with its gate when `Numbers` writes by the reader's language. **The first line of a split goes through `Chrome.firstLine`**
   (an empty text splits into no lines; an empty item name crashed the filter window on every
   open) — gate `checkNoFirstLineOfASplit`. **A line that counts has a form for one**: the
   key with `.one` after it, the same placeholders, picked by `Counted.key(key, count)` and
@@ -1250,10 +1254,19 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     Filter was counted nowhere, its next change by hand wrote every other pad's Filter blank,
     and a lacking pad pasted onto another label stayed counted for the one it wore (found by
     the acceptance judge of 2026-12-21 reading the code; nobody had reported it). A label its
-    network has not seen is set up like the paste, the filters it names kept — gate
-    `PadLabelFilterTests` (twelve; five of the six for the paste doors were red on the code
+    network has not seen is set up like the paste, the filters it names kept. **And data put
+    into a pad that stands** (a gadget's paste, `/clone`) **is a door**: `adoptLabel` forgets
+    what the pad at that spot lacked before it notes what the one there now lacks, since
+    `replaced` leaves a pad on its network when the data's pad is on the same one; such a pad
+    wearing another label or none stayed counted for the label the old one wore (the judge's
+    second round, the same day) — gate
+    `PadLabelFilterTests` (seventeen; five of the six for the paste doors were red on the code
     as it stood, two of them with a pad holding `FilterContents[entries=[]]`, the sixth by
-    mutation, the new-label branch of `pasted` noting nothing). HAZARD: after a
+    mutation, the new-label branch of `pasted` noting nothing; the two for data loaded over a
+    pad red on the code as it stood, "...the pads the label still counts to be 0, but was 1";
+    the two for a card bringing a pad onto a network under a label it knows, by a click and in
+    the off hand, by mutation, the joined branch of `pasted` emptied; the control, the same
+    label loaded over and still counted, by mutation, `adoptLabel` noting nothing). HAZARD: after a
     server restart a pad that lacks the filter is counted only once its chunk has loaded; no
     gate, the list is not saved. HAZARD: a pad set up by a card while it is on NO network,
     with no blank Filter for it, forgets the filter the card named, so a label it later

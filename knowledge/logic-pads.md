@@ -476,7 +476,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       again when its chunk loads and it adopts the label, and an entry for a pad that is not
       loaded can be stale until it is. A pad that is NOT written down as lacking and has its
       filter taken out by hand still takes the filter off the label, as before: that is the
-      gesture for removing a label's filter. Gate `PadLabelFilterTests` (twelve); the mutation
+      gesture for removing a label's filter. Gate `PadLabelFilterTests` (seventeen); the mutation
       that emptied `forgetLacking` gave "Expected a pad that took the label off is not
       counted for it to be 0, but was 1".
       **A paste is a door too** (2026-12-21, the same day, found by the acceptance judge of
@@ -509,6 +509,22 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       The lesson: a rule about "every pad that takes a label" is tested at every door a label
       comes on by, and the doors are found by grepping for the setter (`setLabel`), not by
       listing the ones the feature was built through.
+      **And so is data put into a pad that stands** (the judge's second round, the same day,
+      again by reading). `LogicPadBlockEntity.loadedWhereItStands` calls `replaced(old, by)`
+      for each pad that stood there, and `replaced` returns before `forgetLacking` when the
+      pad in its place is on the same network (the pad stays on it, rightly). `refresh` then
+      ends in `adoptLabel`, which noted the new pad under the label IT wears and returned at
+      once for no label: a pad wearing another label or none, loaded over one that lacked its
+      label's filter (a gadget's paste, `/clone`), left that spot counted for the old label
+      for good. `adoptLabel` now forgets the spot's entry first and notes what stands there
+      now; the count is always re-derived from the stored label against the pad, so the
+      forget costs nothing. Five more tests: the two for data loaded over a pad red on the
+      code as it stood (run r126, "...the pads the label still counts to be 0, but was 1");
+      a card clicked on a pad on no network and a pad placed with a card in the off hand,
+      each under a label the network knows and with no blank Filter (the `joined` branch of
+      `pasted`, which had no test), and the control (the same label loaded over, still
+      counted), green on their first run and red by mutation in run r127: the joined branch
+      emptied and `adoptLabel` noting nothing, two lines no one of the three reaches both of.
       **A label carries no upgrade, and nothing a label does moves one** (2026-12-16). Until then
       the snapshot held the pad's tier, as he had asked ("this should also apply to all
       upgrades"), each pad taking its own out of the inventory, and it lost him one in the

@@ -147,6 +147,17 @@ Asked after his "everything else in TODO done? release polisshed?" and "then do 
 - **The one-line description**: "A (Recommended)": "Novel generators, multiblock machines
   and wireless Logic Pads for items, fluids and energy."
 
+## His picks of 2026-12-21 (two questions, his options as he picked them)
+
+- **Numbers in German text**: "German way: 1.000". The option read: "German text groups with
+  a dot and uses a decimal comma. A code change in how every number is written, with its own
+  tests; not in today's jar." The question showed "1.000 FE" and "8,4 MFE/t". NOT built on
+  that day: it is open work in `TODO.md`, and the jar of 2026-12-21 writes "1,000 FE" in
+  German as in English.
+- **The logo for the mods list**: "A: Tesla Array block". The first sheet drew its two blocks
+  flat ("why are they so squashed?"); he picked from the redrawn one. Built the same day:
+  `actualgenerators.png` at the jar's root, `logoBlur=false`.
+
 ## The store pages (drafts, 2026-12-12)
 
 Drafts only. The upload, the accounts and the go are his (his "public release github modrinth,
