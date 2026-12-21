@@ -61,7 +61,9 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        // The dim alone, laid a second time so the world behind the window stays as dark as it
+        // was: super.render lays the dim and renderBg. renderBackground here drew renderBg twice.
+        renderTransparentBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (!renderCustomTooltips(graphics, mouseX, mouseY)) {
             renderTooltip(graphics, mouseX, mouseY);

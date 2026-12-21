@@ -377,7 +377,9 @@ menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
 `checkProseUsesNoRetiredWord` (no line of the README, the CHANGELOG, a guide page or the
 English lang file uses a word the mod has retired) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
-(no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
+(no payload a client sends reads `containerMenu` itself) and
+`checkNoWindowDrawsItsBackgroundTwice` (no file of `client/` calls `renderBackground` but an
+override of it handing on to the game's); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
 `.cache` may differ from the commit) and "Frozen lists only grow" (from `frozen_since` on, no
 line of either frozen list deleted against the commit a push starts from); outside the game,
@@ -947,7 +949,17 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   aBuilderKickedFromTheTeamLaysNothingMoreAndTheOwnerFinishesIt`.
 - **The layers are fixed and `MachineScreen.render` is FINAL**: `renderBg`, vanilla slots and
   labels, the side panel, `renderOverlay` at `OVERLAY_Z` 300 (where a popover goes), tooltips. A
-  window never overrides `render`.
+  window never overrides `render`. **And no `render` of ours calls `renderBackground`**: the
+  game's `AbstractContainerScreen.render` lays the dim and `renderBg` itself, so a call of ours
+  before `super.render` drew the whole background twice a frame, in the machine window, the pad
+  window, the filter's and the coupler's (found 2026-12-21 by reading the game's source for the
+  profile's "a draw call for every fill"; nobody had reported it). Each lays the dim alone a
+  second time (`renderTransparentBackground`), so the world behind a window stays as dark as
+  it was; the game's own lighter dim is one line and his call — gate
+  `checkNoWindowDrawsItsBackgroundTwice` in `./gradlew build` (red for the four as they stood;
+  by mutation for a `super.renderBackground` out of `render`). That one pass gives the picture
+  two gave is reasoned (the second pass painted every opaque thing of the first over), not
+  seen: HAZARD, no gate, a client gametest would be one. `knowledge/windows-and-ui.md`.
 - **The side panel is a box and the bay tab sits UNDER it** (`MachineLayout.SIDE_PANEL`,
   `BUILD_TAB` at y 108): the layout test builds five hatch windows so the panel is in the check,
   and the JEI handler reserves the panel while it is open (`MachineScreen.isSidePanelOpen`).
