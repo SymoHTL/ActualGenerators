@@ -37,7 +37,8 @@ the label box of every pad wearing the label shows a red banner counting the pad
 lack a filter, until each has one. A blank Filter put into such a pad becomes the label's
 filter, and a change made at such a pad leaves the others their filter. Click the banner to
 hide it until the count changes. After a server restart a pad is counted once its chunk has
-loaded.
+loaded, and a pad whose chunk is not loaded when the label's filter is taken out stays counted
+until it loads.
 
 ## The Config Card on a pad
 

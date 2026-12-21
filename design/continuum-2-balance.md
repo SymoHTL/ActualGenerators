@@ -331,3 +331,55 @@ the answer.
   cut into other looks at the same hardness: the script refuses them with it. The pack's
   `ftb:compressed_obsidian` is nine obsidian in one block of hardness 50, worth at most what
   one obsidian was, so the loop loses through it and it is not refused.
+
+## 9. The mod's items on the pack's eras (his picks, 2026-12-21)
+
+His question, verbatim: "what are the Era tags? like you presented the stages nicely cant we
+map that to what the mods in the pack are already gated to?" He was sent a table of the mod's
+stages against the pack's three eras with three picks, and answered: "1 a, 2 a, 3a".
+
+- **1 a**: the Logic Pad, the Linking Tool, the Filter, the Config Card and the Energy
+  Injector are Modern, and "the pad's ender pearl becomes an eye of ender so tag and recipe
+  agree".
+- **2 a**: the Spawner Siphon is Modern, "like every spawner machine in the pack, with one
+  Modern ingredient added".
+- **3 a**: the Tesla Array is Future: "a Draconium ingot goes on the controller's recipe".
+
+Built as `pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js`, a second script
+beside the first; nothing of it is in the jar. Three lists, every item of ours in exactly one
+(gate `checkThePackScriptGivesEveryItemOneEra`):
+
+- **Prehistoric, 24**: what the Crude Blast Furnace and the first machines are made of and
+  make (the five dusts, the calcite blend, steel, Refractory Bricks, the furnace, the plain
+  and the iron item hatches, the Hammer, the Wrench, the Machine Casing, the magnet), the
+  Hydrostatic Generator, the Resonance Crusher, the four upgrades and the iron tier upgrade.
+- **Future, 2**: the Tesla Array and the Unbound Link Card.
+- **Modern, 117**: everything else.
+
+Three recipes are taken out and written again under `actualgenerators:continuum2/`: four
+Logic Pads with an Eye of Ender where the pearl was; the Spawner Siphon with a Blaze Rod in
+each top corner; the Tesla Array with a Draconium Ingot in the top right corner (only where
+Draconic Evolution's ingot exists; without it the mod's own recipe stays).
+
+**The agent's calls inside his picks, each his to change** (one line of the script each; the
+run guide's section 6 says how):
+
+- The five upgrades are Prehistoric. The sentence he was sent said the upgrades go to Modern
+  "since they do nothing useful before it"; that was wrong: they fit the Prehistoric crusher
+  and generator, and an item of a later era made in the Prehistoric cannot go into the Time
+  Vault there.
+- The siphon's Modern ingredient is two Blaze Rods (he picked "one Modern ingredient", not
+  which).
+- One Draconium Ingot on the array, in the top right corner.
+- The Unbound Link Card is Future (it has no recipe in the pack; the tag only says where a
+  card given by a command may travel).
+- Only the pad's recipe changed: the Linking Tool, the Filter, the Config Card and the Energy
+  Injector are Modern by tag alone.
+
+Seen working (2026-12-21, the whole server set at the pack's versions with both scripts in,
+`knowledge/pack-compat-run.md`): both scripts loaded with 0 errors and 0 warnings, 144 items
+put into tags, 3 recipes added and 4 taken out, no tag dropped, and
+`everythingTheModAddsCanBeMade` red for the card alone, so the pad, the siphon and the array
+are still reached with their new recipes. Not seen: the real pack, where the era tags also
+hold every other mod's items; `/continuum2 era` typed with an item of ours in hand; what AE2,
+Refined Storage and the Time Vault do with one.

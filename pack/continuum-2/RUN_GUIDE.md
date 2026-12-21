@@ -10,15 +10,18 @@ pack and what was not: section 11 here and `knowledge/pack-compat-run.md`.
 
 ## 1. What you add
 
-Two files. Nothing of the pack is edited or replaced.
+Three files. Nothing of the pack is edited or replaced.
 
 | File | Where it comes from | Where it goes | Who needs it |
 |---|---|---|---|
 | `actualgenerators-1.21.1-0.1.0.jar` | `build/libs/` of this repository after `./gradlew build` | the `mods` folder | the server AND every player |
 | `actualgenerators.js` | `pack/continuum-2/kubejs/server_scripts/` of this repository | `kubejs/server_scripts/` | the server only (single player: your own instance) |
+| `actualgenerators_eras.js` | the same folder | `kubejs/server_scripts/` | the server only (single player: your own instance) |
 
-The jar is the mod. The script is the pack's settings for it: the Annihilation Furnace burns
-no obsidian, and the Unbound Link Card cannot be crafted (section 6).
+The jar is the mod. The two scripts are the pack's settings for it (section 6):
+`actualgenerators.js`, the Annihilation Furnace burns no obsidian and the Unbound Link Card
+cannot be crafted; `actualgenerators_eras.js`, every item of the mod has its era, and three
+recipes take an ingredient of that era. Each works without the other.
 
 Everybody uses the **same jar file**. A player with another build of it, or without it, is
 refused when joining.
@@ -37,17 +40,21 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
    loses every block and item of the mod when the jar is taken out again.
 3. Copy `actualgenerators-1.21.1-0.1.0.jar` into the server folder's `mods` folder.
    Expected: the file sits beside the pack's own jars (about 300 of them).
-4. Copy `actualgenerators.js` into the server folder's `kubejs/server_scripts` folder.
-   Expected: it sits beside the pack's own folders there (`recipes`, `tags`, `systems` ...).
-   Its name clashes with none of the pack's files.
+4. Copy `actualgenerators.js` and `actualgenerators_eras.js` into the server folder's
+   `kubejs/server_scripts` folder.
+   Expected: they sit beside the pack's own folders there (`recipes`, `tags`, `systems` ...).
+   Their names clash with none of the pack's files.
 5. Start the server the way you always do (the server pack's start script, or your panel).
    Expected: it starts as before and ends on a line like `Done (63.2s)! For help, type "help"`.
 6. Look at what the start wrote:
    - `config/actualgenerators-server.toml` now exists in the server folder. It holds every
      balance number of the mod; the server sends it to each player who joins. You do not
      need to change anything in it.
-   - `logs/kubejs/server.log` has no line with `actualgenerators.js` and `Error` in it.
-   - `logs/latest.log` has no line `Couldn't load tag actualgenerators:annihilation_refused`.
+   - `logs/kubejs/server.log` has no line with `actualgenerators.js` or
+     `actualgenerators_eras.js` and `Error` in it, and no line `no such item, left out of its
+     era`.
+   - `logs/latest.log` has no line `Couldn't load tag actualgenerators:annihilation_refused`
+     and no line `Couldn't load tag ftb:era/`.
 7. Make yourself an operator if you are not one (`op <your name>` in the server console):
    the checks of section 5 use commands.
 
@@ -71,7 +78,8 @@ The instance is its own server.
 
 1. Close the game.
 2. Copy the jar into the instance folder's `mods` folder.
-3. Copy `actualgenerators.js` into the instance folder's `kubejs/server_scripts` folder.
+3. Copy `actualgenerators.js` and `actualgenerators_eras.js` into the instance folder's
+   `kubejs/server_scripts` folder.
 4. Start the pack and open (or make) the world.
    Expected: `config/actualgenerators-server.toml` and `config/actualgenerators-client.toml`
    appear in the instance folder.
@@ -91,16 +99,24 @@ In game, as an operator (single player: with cheats on).
    line says there is nothing to work on.
 4. **No Unbound Link Card.** Search `Unbound Link Card` in the recipe viewer.
    Expected: it is not listed. (With hidden items shown it is there and has no recipe.)
-5. **The era of our items.** Hold any item of the mod and run `/continuum2 era`.
-   Expected: it names the item's era, and for an item of the mod that is the Future
-   (section 8 says what that means). The command is the pack's own; it was read off the
-   pack's mod, not run.
-6. **The script itself**, after any change to it: `/reload`, then check 2 again.
+5. **The era of our items.** Hold the item and run `/continuum2 era`.
+   Expected: a Hammer is Prehistoric, a Logic Pad is Modern, a Tesla Array is Future
+   (section 6 has the whole list). Without `actualgenerators_eras.js` every item of the mod
+   says Future. The command is the pack's own; it was read off the pack's mod, not run.
+6. **The three recipes.** Look up the Logic Pad, the Spawner Siphon and the Tesla Array in
+   the recipe viewer.
+   Expected: the pad's recipe has an Eye of Ender in its middle, the siphon's a Blaze Rod in
+   each top corner, the array's a Draconium Ingot in its top right corner, and each item has
+   that one recipe only.
+7. **A script itself**, after any change to it: `/reload`, then check 2 or 5 again.
 
-## 6. What the script does, and how to change it
+## 6. What the scripts do, and how to change them
 
-`actualgenerators.js` has two parts. Edit it with any text editor; after a change run
-`/reload` in game or restart the server.
+Edit them with any text editor; after a change run `/reload` in game or restart the server.
+
+### `actualgenerators.js`
+
+It has two parts.
 
 **The Annihilation Furnace's refusal list.** The furnace is paid by a block's hardness, and
 it turns away every block in the block tag `actualgenerators:annihilation_refused`. The mod
@@ -124,6 +140,53 @@ blocks of the script (`ServerEvents.recipes` and `ServerEvents.tags('item', ...)
 
 A card that was made before the script was added keeps working.
 
+### `actualgenerators_eras.js`
+
+**The era of every item.** The pack reads an item's era from the item tags
+`ftb:era/prehistoric`, `ftb:era/modern` and `ftb:era/future`; an item in none of them counts
+as Future. The tag stops nobody from making or using an item. What the pack does with it: an
+AE2 or Refined Storage network and the Time Vault refuse an item in an era earlier than the
+item's own, and the Time Vault takes an item only in its own era or a later one. The script
+has three lists, and every item of the mod stands in exactly one:
+
+- **Prehistoric** (24): the Crude Blast Furnace, Refractory Bricks, steel, the Machine
+  Casing, the Magnet, the Hammer, the Wrench, Calcite Blend and the five dusts of the first
+  age (calcite, coal, copper, gold, iron), the plain and the iron item hatches, the
+  Resonance Crusher, the Hydrostatic Generator,
+  and what those two take: the Energy, Speed, Overclock and Stack Upgrade and the Iron Tier
+  Upgrade.
+- **Modern** (117): everything else. Either its recipe needs a Modern material (lead,
+  nickel, silver, salt, quartz, polymer ...), or it does nothing useful before (the Electric
+  Blast Furnace and its coils, the Crystal Charger, the energy, fluid and larger item
+  hatches), or it is logistics, which the pack opens in the Modern era: the Logic Pad, the
+  Linking Tool, the Filter, the Config Card, the Energy Injector, and the Spawner Siphon like
+  every spawner machine of the pack.
+- **Future** (2): the Tesla Array, and the Unbound Link Card (which the other script leaves
+  without a recipe).
+
+To move an item: cut its line out of one list and paste it into another, then `/reload` and
+check 5 of section 5. A line must stay inside one of the three lists.
+
+**An id the game does not know is left out, and the log says so.** With one unknown id in a
+tag the game drops the WHOLE tag, and here that would be the pack's own era tag with its
+thousands of items. So the script asks the game for every id first; an id it does not know
+(a typing mistake, an older jar) is skipped, its item stays Future, and
+`logs/kubejs/server.log` has the line `no such item, left out of its era: <id>`.
+
+**Three recipes**, so that what an item is made of is of the item's era. Each is the mod's
+own recipe with one ingredient changed or added:
+
+| Item | Era | What changed |
+|---|---|---|
+| Logic Pad (four a craft) | Modern | an Eye of Ender where the Ender Pearl was |
+| Spawner Siphon | Modern | a Blaze Rod in each top corner |
+| Tesla Array | Future | a Draconium Ingot (Draconic Evolution) in the top right corner |
+
+To have the mod's own recipe back, delete that item's block in the script, from its `if` to
+the closing brace. The Linking Tool, the Filter, the Config Card and the Energy Injector are
+Modern by their tag alone: their recipes are the mod's, and nothing stops a player making
+them earlier. Only the pad was changed.
+
 ## 7. Settings for later (nothing here is switched on)
 
 **The furnace's numbers.** If free cobblestone turns out to be too much power (it pays
@@ -139,26 +202,18 @@ numbers stand in `config/actualgenerators-server.toml` under `[annihilation_furn
 Stop the server, change the numbers, start it. On a server only the server's file counts.
 The table of what each setting pays is in `design/continuum-2-balance.md`, section 4.
 
-**Eras for the mod's items.** The pack reads an item's era from the item tags
-`ftb:era/prehistoric`, `ftb:era/modern` and `ftb:era/future`; an item in none of them is of
-the Future. Putting an item of the mod into an earlier era is one more line in the script,
-inside `ServerEvents.tags('item', ...)`:
-
-```js
-event.add('ftb:era/modern', ['actualgenerators:logic_pad', 'actualgenerators:linking_tool'])
-```
-
-Which machine belongs to which era is a design of its own; nothing is tagged today.
+**Another era for an item of the mod**: section 6, `actualgenerators_eras.js`.
 
 ## 8. What is different in this pack
 
 Read off the pack's files as installed (1.2.0) and off its mods.
 
-- **Everything of the mod is of the Future era.** Making, placing and using it is not
-  stopped in any era. What the pack does stop for a Future item in the Prehistoric and the
-  Modern era: an AE2 network there neither takes nor gives it, the Time Vault refuses it,
-  and a quest does not hand it out. A full hatch, a Flux Coupler holding a crystal and a
-  filter with entries count as containers and enter no vault in any era.
+- **Every item of the mod has an era** by `actualgenerators_eras.js` (section 6); without
+  that script everything of the mod is of the Future. Making, placing and using an item is
+  not stopped in any era. What the pack does stop for an item in an era before its own: an
+  AE2 network there neither takes nor gives it, the Time Vault refuses it, and a quest does
+  not hand it out. A full hatch, a Flux Coupler holding a crystal and a filter with entries
+  count as containers and enter no vault in any era.
 - **Nothing crosses eras in a pocket**, so what you build of the mod in one era stays in
   that era, and with the script a pad network stays in one too.
 - **Steel from the first day.** The pack's steel is a Prehistoric material and the mod's
@@ -192,8 +247,9 @@ Read off the pack's files as installed (1.2.0) and off its mods.
 - **The mod is updated**: stop the server, copy the world, replace the jar on the server and
   on every client with the one new file, start. Never two jars of the mod in one `mods`
   folder.
-- **The mod is taken out**: copy the world first. Remove the jar AND the script (the script
-  names an item of the mod; without the mod that line is an unknown id). Every block and
+- **The mod is taken out**: copy the world first. Remove the jar AND both scripts
+  (`actualgenerators.js` names an item of the mod; without the mod that line is an unknown
+  id). Every block and
   item of the mod is gone from the world on the next start, and what stood in them with it.
 
 ## 10. When something goes wrong
@@ -211,18 +267,24 @@ Send these files, from the side that had the problem (server folder or instance 
 | A player cannot join: mods or registries do not match | That player's jar is missing or another file |
 | Obsidian still burns | The script is not in `kubejs/server_scripts` of the SERVER, or an id in its list is unknown (`Couldn't load tag` in `logs/latest.log`) |
 | The Unbound Link Card can still be crafted | The same script; `/reload` after a change |
+| An item of the mod says Future where section 6 says otherwise | `actualgenerators_eras.js` is not in `kubejs/server_scripts` of the SERVER, or its id was left out (`no such item` in `logs/kubejs/server.log`) |
+| Items of OTHER mods have lost their era | `logs/latest.log` says `Couldn't load tag ftb:era/...`: take `actualgenerators_eras.js` out, `/reload`, and send both logs |
+| The Logic Pad, the Spawner Siphon or the Tesla Array has two recipes, or the old one | An error in `actualgenerators_eras.js` (`logs/kubejs/server.log`); `/reload` after a change |
 | A machine stands still | Its window and Jade say the one thing it waits for |
 | A number in the config looks old | An existing `actualgenerators-server.toml` keeps its values when the mod's defaults change; delete a line (or the file) and the next start writes the default |
 
 ## 11. What was checked, and what was not
 
-Checked: every gametest of the mod (610) on a server among about 290 of the pack's server
-mods at the pack's versions, five runs, no crash; the ten tests red there are the pack's own
-rules at work or the test rig's (`knowledge/pack-compat-run.md`). The script was loaded by
-the pack's KubeJS in that server, and the tests that burn obsidian and craft the card went
-red for it.
+Checked: every gametest of the mod (648) on a server among about 290 of the pack's server
+mods at the pack's versions, no crash; the twelve tests red there are the pack's own rules at
+work, the test rig's, or the first script doing its job (`knowledge/pack-compat-run.md`).
+Both scripts were loaded by the pack's KubeJS in that server with 0 errors and 0 warnings:
+144 items put into tags, three recipes added and four taken out, no tag dropped, and the
+tests that burn obsidian and craft the card went red for the first script.
 
-Not checked: the mod in the real pack with the pack's own scripts and configs loaded; a game
+Not checked: the mod and the scripts in the real pack with the pack's own scripts, configs
+and era tags loaded (in the test server the era tags held the mod's items only, so what the
+pack does with an item of each era was not seen); a game
 client of the pack (its 39 client-only mods against the mod's windows and renderers, and the
 recipe viewer hiding the card); the commands of section 5 typed in a game; the server pack
 itself (its folders are taken to be the instance's); a Logic Pad network set up by one

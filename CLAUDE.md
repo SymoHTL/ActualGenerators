@@ -38,11 +38,19 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   compat run's mods are Continuum 2's, and the mod is run at Continuum 2's versions with
   `-Pneo_version=21.1.268 -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge"
   -Pguideme_version=21.1.22` on a gametest run (`knowledge/pack-compat-run.md`, "FTB
-  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: one KubeJS
-  server script (obsidian into the Annihilation Furnace's refusal tag, no recipe for the
-  Unbound Link Card; his picks, `design/continuum-2-balance.md` section 7) and its run guide.
-  HAZARD: no gate; CI runs neither that nor `-Pcompat`, and the script is proved only by a
-  whole-server-set run with it in (three tests red by design).
+  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: two KubeJS
+  server scripts and their run guide. `actualgenerators.js` puts obsidian into the
+  Annihilation Furnace's refusal tag and takes the Unbound Link Card's recipe out (his picks,
+  `design/continuum-2-balance.md` section 7); `actualgenerators_eras.js` gives every item of
+  ours one of the pack's three eras and writes three recipes again (the pad's, the Spawner
+  Siphon's, the Tesla Array's; his picks "1 a, 2 a, 3a", section 9). Every item of ours is in
+  exactly one of the era script's lists, and a recipe it takes out is one datagen writes:
+  gate `checkThePackScriptGivesEveryItemOneEra` in `./gradlew build` (red by mutation on
+  2026-12-21, each with its own message: a list line deleted, a line commented out, an id the
+  mod does not register, an id in two lists, a misspelt recipe id). A new item gets its line
+  in one of the three lists in the same commit. HAZARD: that the scripts WORK in the pack has
+  no gate; CI runs neither them nor `-Pcompat`, and they are proved only by a
+  whole-server-set run with both in (three tests red by design, all the first script's).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each
@@ -272,7 +280,8 @@ priority cases of `PatternPushTests`), `PadLabelFilterTests` (a pad that lacks i
 filter is counted in every window of the label until it has one and takes the filter off no
 other pad, whichever door the label came on by: the window, a join, a chunk load, a Config
 Card pasted, flooded or in the off hand as a pad is placed, settings imported, data loaded
-over a pad that stands),
+over a pad that stands; and a pad cut out of the world with its data is counted no more, and
+once where it is pasted),
 `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` and
 `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (a sender keeps its Delay whatever else
 its network does: nine sends in ten of what the Delay allows),
@@ -376,7 +385,10 @@ has `previous()`, a `cycle...` method outside `client/` takes `boolean back`, no
 menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
 `.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand),
 `checkProseUsesNoRetiredWord` (no line of the README, the CHANGELOG, a guide page or the
-English lang file uses a word the mod has retired) and
+English lang file uses a word the mod has retired),
+`checkThePackScriptGivesEveryItemOneEra` (the era script for FTB Continuum 2: every item of
+ours in exactly one of its three lists, no id the mod does not register, every recipe it takes
+out one datagen writes) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself) and
 `checkNoWindowDrawsItsBackgroundTwice` (no file of `client/` calls `renderBackground` but an
@@ -1271,16 +1283,26 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     what the pad at that spot lacked before it notes what the one there now lacks, since
     `replaced` leaves a pad on its network when the data's pad is on the same one; such a pad
     wearing another label or none stayed counted for the label the old one wore (the judge's
-    second round, the same day) — gate
-    `PadLabelFilterTests` (seventeen; five of the six for the paste doors were red on the code
+    second round, the same day). **And a pad cut out of the world takes what it lacked with
+    it**: a gadget's cut removes the block entity before the block, so the pad never says it
+    left; `loadedPads` drops it from its network on the next look and forgets what it lacked
+    there, and `padsLackingAFilter` looks first. Such a pad stayed counted, and pasted at
+    another block the label counted two for the one pad (the judge's third round, the same
+    day) — gate
+    `PadLabelFilterTests` (nineteen; five of the six for the paste doors were red on the code
     as it stood, two of them with a pad holding `FilterContents[entries=[]]`, the sixth by
     mutation, the new-label branch of `pasted` noting nothing; the two for data loaded over a
     pad red on the code as it stood, "...the pads the label still counts to be 0, but was 1";
     the two for a card bringing a pad onto a network under a label it knows, by a click and in
     the off hand, by mutation, the joined branch of `pasted` emptied; the control, the same
-    label loaded over and still counted, by mutation, `adoptLabel` noting nothing). HAZARD: after a
+    label loaded over and still counted, by mutation, `adoptLabel` noting nothing; the two for
+    a pad cut out red on the code as it stood, "...the pads the label still counts to be 0,
+    but was 1" and "...the pads the label counts to be 1, but was 2"). HAZARD: after a
     server restart a pad that lacks the filter is counted only once its chunk has loaded; no
-    gate, the list is not saved. HAZARD: a pad set up by a card while it is on NO network,
+    gate, the list is not saved. HAZARD: a pad whose chunk is not loaded when its label's
+    filter is taken out stays counted until that chunk loads (`publish` notes again only the
+    pads that are loaded); no gate, a gametest cannot unload a chunk, and the guide's page on
+    labels says so. HAZARD: a pad set up by a card while it is on NO network,
     with no blank Filter for it, forgets the filter the card named, so a label it later
     brings onto a network is set up without it; no gate, a saved "wanted filter" on the pad
     would be the fix and is Symo's call.

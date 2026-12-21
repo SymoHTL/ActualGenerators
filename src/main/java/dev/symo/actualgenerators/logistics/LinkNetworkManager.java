@@ -1012,11 +1012,17 @@ public class LinkNetworkManager extends SavedData {
      * How many pads wearing this pad's label still lack one of the label's filters, the pad
      * itself included: what the label's banner counts in every window of the label, until each
      * has one. A pad whose chunk has not been loaded since the server started is counted once
-     * it loads.
+     * it loads. The network's pads are looked at first (the list it keeps while nothing
+     * changes): a pad cut out of the world with its data is dropped there, and what it lacked
+     * with it, so the banner never counts a pad nobody can put a Filter into.
      */
     public int padsLackingAFilter(PadFace face) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
-        Map<PadRef, Long> lackers = network == null ? null : network.lacking.get(face.label());
+        if (network == null) {
+            return 0;
+        }
+        loadedPads(network);
+        Map<PadRef, Long> lackers = network.lacking.get(face.label());
         return lackers == null ? 0 : lackers.size();
     }
 
@@ -1360,6 +1366,7 @@ public class LinkNetworkManager extends SavedData {
      * <em>is</em> loaded is dropped from the record, and the centre, which is the mean of the
      * record, is worked out again without it: a pad cut out of the world with its data (a
      * builder's tool) leaves without a word, and it pulled on the reach of every other pad.
+     * What such a pad lacked of its label's filters goes with it.
      */
     private List<PadFace> loadedPads(Network network) {
         if (server == null) {
@@ -1384,6 +1391,8 @@ public class LinkNetworkManager extends SavedData {
                 found.add(face);
             } else {
                 iterator.remove();
+                // And it lacks no filter any more: it never said it left.
+                forgetLacking(network, ref);
                 setDirty();
                 gone = true;
             }

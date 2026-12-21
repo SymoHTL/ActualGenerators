@@ -729,6 +729,28 @@ pack's four versions said "All 635 required tests passed". The jar of that tree 
 set aside for his first session; a later commit on the branch (the paste doors of a label's
 filter) had the default, the bare and the `-Pcompat` run and not this one.
 
+### Both scripts in, and the cut-out pad fix (2026-12-21)
+
+The second script, `actualgenerators_eras.js`, puts every item of ours into one of the pack's
+three era tags and writes three recipes again (`design/continuum-2-balance.md`, section 9).
+The tree with it and the fix for a lacking pad cut out of the world went through the whole
+server set with BOTH scripts copied in (copies deleted afterwards): `logs/kubejs/server.log`
+said "Loaded 3/3 KubeJS server scripts" with 0 errors and 0 warnings, the item tags "added
+144 objects" (our 143 items and the hidden card), the recipes "Added 3 recipes, removed 4
+recipes" with 0 failed, and no "Couldn't load tag ftb:era" line stood in `latest.log`. 648
+cases, twelve red: the pack's own nine (one AE2 job test that was red in earlier runs was
+green in this one; why was not looked into) and the first script's three. None from the era
+script: `everythingTheModAddsCanBeMade` named the card and nothing else. The same tree
+without the scripts: "All 648 required tests passed" under `-Pcompat` at the pack's four
+versions, "All 547" under `-Pbare` and in the default run.
+
+- **One unknown id drops a whole era tag, and that tag is the PACK'S**: every item the pack
+  put into `ftb:era/modern` would lose its era with ours. The era script filters its ids
+  through `Item.exists` and logs "no such item, left out of its era"; the build's gate
+  `checkThePackScriptGivesEveryItemOneEra` keeps the lists the mod's own.
+- In this server the era tags held our items only (the pack's datapack that fills them is
+  not among the mods), so what the pack DOES with an item of each era was not seen.
+
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
