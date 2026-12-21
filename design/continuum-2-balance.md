@@ -383,3 +383,41 @@ put into tags, 3 recipes added and 4 taken out, no tag dropped, and
 are still reached with their new recipes. Not seen: the real pack, where the era tags also
 hold every other mod's items; `/continuum2 era` typed with an item of ours in hand; what AE2,
 Refined Storage and the Time Vault do with one.
+
+## 10. The pack's materials (his first session, 2026-12-21)
+
+His words, verbatim: "why are the dusts not changed to the ones of the modpack when
+availible??"
+
+What happened: the pack unifies materials with FTB Materials 21.1.4 (not Almost Unified). Read
+off its classes (`unification/recipe/RecipeTweaker.scanAndMutateJsonObject`, `UnifierDB`): when
+recipes load, in every JSON object of every recipe a `"tag"` that is on its list of item tags
+becomes `"item"` with the pack's one item, and an `"id"` or `"item"` that is on its list of
+items becomes the pack's item. The list is `config/ftbmaterials/unifier-db.json` (633 tags,
+803 items) plus the files of `config/ftbmaterials/unifier/`, one a mod. Ours was on neither,
+so our recipes TOOK Modern Industrialization's iron dust and steel and MADE our own, which
+then went into nothing. Section 8 read the pack's KubeJS and its era tags and did not read
+`config/ftbmaterials/`.
+
+Built the same hour, beside the jar and not in it:
+
+- `pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json`: `"items"`, 42 items
+  of ours and the pack's item for each, worked out from the pack's own tag list (every item
+  of ours in a tag that list has: 34) and the pack's ore items for lead, nickel, silver and
+  bauxite (8); `"ore_blocks"`, those eight blocks, so new chunks lay the pack's ore.
+- `pack/continuum-2/kubejs/server_scripts/actualgenerators_unify.js`: hides the 42, one
+  recipe each into the pack's item, wolframite ore and Rock Salt into FTB Materials' ore tags.
+- `pack/continuum-2/unified-tags.json`, the pack's item for the 34 tags, and the build gate
+  `checkThePacksUnifierHasEveryMaterialOfOurs`.
+
+**The agent's calls, each his to change:**
+
+- He said "dusts"; the file covers every material form the pack has an item for (ingots,
+  steel, raw ores, metal blocks, Salt, Silicon), since each was broken the same way.
+- The eight ore blocks are replaced in the ground in new chunks, as the pack does with every
+  other mod's ores. Deleting `"ore_blocks"` keeps ours.
+- The one-for-one recipes out of our items into the pack's, for what was made before.
+- Wolframite ore and Rock Salt stay ours (the pack's list has no ore block for either).
+
+Not run: neither file has been in a server or a game. A game was running on the PC when they
+were written, so the test server was not started beside it.

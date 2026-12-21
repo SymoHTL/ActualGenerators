@@ -778,6 +778,18 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **FTB Continuum 2, the materials fix (2026-12-21), NOT RUN anywhere**: with
+      `config/ftbmaterials/unifier/actualgenerators.json` and `actualgenerators_unify.js` in the
+      server and the server restarted, the Hammer on raw iron gives Modern Industrialization's
+      Iron Dust, the Crude Blast Furnace its Steel Ingot, four of those and a Refractory Bricks
+      block make the Machine Casing, our own dusts and ingots are gone from the recipe viewer,
+      and an old dust of ours in a crafting grid becomes the pack's. Owed with it: the
+      whole-server-set run with the pack's `config/ftbmaterials/` copied in
+      (`knowledge/pack-compat-run.md`), not started while a game ran on the PC.
+- [ ] His to change in the materials fix (`design/continuum-2-balance.md`, section 10): every
+      material form and not only dusts; the eight ore blocks replaced in new chunks; the
+      one-for-one recipes; wolframite ore and Rock Salt left ours.
+
 - Built 2026-12-21 on his picks of 2026-12-20 (priority, the label's filter, German, the jar's
   name), none of it seen in a client:
   - Three chests behind receiving pads on one channel, one at priority 5 and two at 0, the

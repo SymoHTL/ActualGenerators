@@ -38,8 +38,8 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   compat run's mods are Continuum 2's, and the mod is run at Continuum 2's versions with
   `-Pneo_version=21.1.268 -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge"
   -Pguideme_version=21.1.22` on a gametest run (`knowledge/pack-compat-run.md`, "FTB
-  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: two KubeJS
-  server scripts and their run guide. `actualgenerators.js` puts obsidian into the
+  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: three KubeJS
+  server scripts, one config file for the pack's unifier and their run guide. `actualgenerators.js` puts obsidian into the
   Annihilation Furnace's refusal tag and takes the Unbound Link Card's recipe out (his picks,
   `design/continuum-2-balance.md` section 7); `actualgenerators_eras.js` gives every item of
   ours one of the pack's three eras and writes three recipes again (the pad's, the Spawner
@@ -48,9 +48,25 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   gate `checkThePackScriptGivesEveryItemOneEra` in `./gradlew build` (red by mutation on
   2026-12-21, each with its own message: a list line deleted, a line commented out, an id the
   mod does not register, an id in two lists, a misspelt recipe id). A new item gets its line
-  in one of the three lists in the same commit. HAZARD: that the scripts WORK in the pack has
+  in one of the three lists in the same commit. **The pack unifies materials with FTB
+  Materials**: a recipe that takes a material by tag is rewritten to take the pack's one item,
+  and what a recipe makes is swapped only for an item on its list, so an item of ours in such
+  a tag that is not on the list is made by our machines and taken by nothing, our own recipes
+  included (Symo, first session, 2026-12-21: "why are the dusts not changed to the ones of
+  the modpack when availible??"). `config/ftbmaterials/unifier/actualgenerators.json` puts 42
+  items and eight ore blocks of ours on the list, and `actualgenerators_unify.js` hides them
+  and gives each a recipe into the pack's item — gate
+  `checkThePacksUnifierHasEveryMaterialOfOurs` in `./gradlew build` (every item of ours in a
+  tag of `pack/continuum-2/unified-tags.json` has its line with the pack's item, every key is
+  an id of ours, the script's table is the file's; red by mutation on 2026-12-21: a line
+  deleted, another item than the pack's, an id the mod does not register, the script's table
+  a line short). HAZARD: a NEW material tag is not seen (the tag list is read off the pack's
+  own file by hand), and the whole-server-set run unifies nothing unless the pack's
+  `config/ftbmaterials/` is copied into `run/gametest-compat/config/` first
+  (`knowledge/pack-compat-run.md`). HAZARD: that the scripts WORK in the pack has
   no gate; CI runs neither them nor `-Pcompat`, and they are proved only by a
-  whole-server-set run with both in (three tests red by design, all the first script's).
+  whole-server-set run with them in (three tests red by design, all the first script's;
+  the unifier file and its script have NOT been run, 2026-12-21).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each
@@ -388,7 +404,8 @@ menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
 English lang file uses a word the mod has retired),
 `checkThePackScriptGivesEveryItemOneEra` (the era script for FTB Continuum 2: every item of
 ours in exactly one of its three lists, no id the mod does not register, every recipe it takes
-out one datagen writes) and
+out one datagen writes), `checkThePacksUnifierHasEveryMaterialOfOurs` (every item of ours in a
+tag FTB Continuum 2 unifies has its line in the unifier file for that pack) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its

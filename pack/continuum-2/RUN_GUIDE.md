@@ -10,15 +10,22 @@ pack and what was not: section 11 here and `knowledge/pack-compat-run.md`.
 
 ## 1. What you add
 
-Three files. Nothing of the pack is edited or replaced.
+Five files. Nothing of the pack is edited or replaced.
 
 | File | Where it comes from | Where it goes | Who needs it |
 |---|---|---|---|
 | `actualgenerators-1.21.1-0.1.0.jar` | `build/libs/` of this repository after `./gradlew build` | the `mods` folder | the server AND every player |
 | `actualgenerators.js` | `pack/continuum-2/kubejs/server_scripts/` of this repository | `kubejs/server_scripts/` | the server only (single player: your own instance) |
 | `actualgenerators_eras.js` | the same folder | `kubejs/server_scripts/` | the server only (single player: your own instance) |
+| `actualgenerators_unify.js` | the same folder | `kubejs/server_scripts/` | the server only (single player: your own instance) |
+| `actualgenerators.json` | `pack/continuum-2/config/ftbmaterials/unifier/` of this repository | `config/ftbmaterials/unifier/` | the server only (single player: your own instance) |
 
-The jar is the mod. The two scripts are the pack's settings for it (section 6):
+**`actualgenerators.json` is not optional.** The pack turns every mod's dusts, ingots, raw
+ores and metal blocks into one item each (FTB Materials), and without this file the mod's
+Hammer, crusher and furnaces make dust and steel that no recipe takes, the mod's own
+included. `actualgenerators_unify.js` goes with it (section 6).
+
+The jar is the mod. The first two scripts are the pack's settings for it (section 6):
 `actualgenerators.js`, the Annihilation Furnace burns no obsidian and the Unbound Link Card
 cannot be crafted; `actualgenerators_eras.js`, every item of the mod has its era, and three
 recipes take an ingredient of that era. Each works without the other.
@@ -40,10 +47,13 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
    loses every block and item of the mod when the jar is taken out again.
 3. Copy `actualgenerators-1.21.1-0.1.0.jar` into the server folder's `mods` folder.
    Expected: the file sits beside the pack's own jars (about 300 of them).
-4. Copy `actualgenerators.js` and `actualgenerators_eras.js` into the server folder's
-   `kubejs/server_scripts` folder.
+4. Copy `actualgenerators.js`, `actualgenerators_eras.js` and `actualgenerators_unify.js`
+   into the server folder's `kubejs/server_scripts` folder.
    Expected: they sit beside the pack's own folders there (`recipes`, `tags`, `systems` ...).
    Their names clash with none of the pack's files.
+4a. Copy `actualgenerators.json` into the server folder's `config/ftbmaterials/unifier`
+   folder.
+   Expected: it sits beside the pack's own files there (`mekanism.json`, `oritech.json` ...).
 5. Start the server the way you always do (the server pack's start script, or your panel).
    Expected: it starts as before and ends on a line like `Done (63.2s)! For help, type "help"`.
 6. Look at what the start wrote:
@@ -53,8 +63,11 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
    - `logs/kubejs/server.log` has no line with `actualgenerators.js` or
      `actualgenerators_eras.js` and `Error` in it, and no line `no such item, left out of its
      era`.
-   - `logs/latest.log` has no line `Couldn't load tag actualgenerators:annihilation_refused`
-     and no line `Couldn't load tag ftb:era/`.
+   - `logs/kubejs/server.log` has no line `actualgenerators_unify.js: no such item`.
+   - `logs/latest.log` has no line `Couldn't load tag actualgenerators:annihilation_refused`,
+     no line `Couldn't load tag ftb:era/`, no line `Couldn't load tag
+     c:hidden_from_recipe_viewers` and no line `can't read json file` with
+     `actualgenerators.json` in it.
 7. Make yourself an operator if you are not one (`op <your name>` in the server console):
    the checks of section 5 use commands.
 
@@ -78,8 +91,8 @@ The instance is its own server.
 
 1. Close the game.
 2. Copy the jar into the instance folder's `mods` folder.
-3. Copy `actualgenerators.js` and `actualgenerators_eras.js` into the instance folder's
-   `kubejs/server_scripts` folder.
+3. Copy the three scripts into the instance folder's `kubejs/server_scripts` folder, and
+   `actualgenerators.json` into its `config/ftbmaterials/unifier` folder.
 4. Start the pack and open (or make) the world.
    Expected: `config/actualgenerators-server.toml` and `config/actualgenerators-client.toml`
    appear in the instance folder.
@@ -108,7 +121,12 @@ In game, as an operator (single player: with cheats on).
    Expected: the pad's recipe has an Eye of Ender in its middle, the siphon's a Blaze Rod in
    each top corner, the array's a Draconium Ingot in its top right corner, and each item has
    that one recipe only.
-7. **A script itself**, after any change to it: `/reload`, then check 2 or 5 again.
+7. **The pack's materials.** Use the Hammer on raw iron in a crafting grid.
+   Expected: Modern Industrialization's Iron Dust, and the Crude Blast Furnace makes its
+   Steel Ingot. The mod's own dusts, ingots, raw ores and metal blocks are not listed in the
+   recipe viewer. One made before the file went in turns into the pack's in a crafting grid.
+8. **A script itself**, after any change to it: `/reload`, then check 2 or 5 again. After a
+   change to `actualgenerators.json`: restart the server.
 
 ## 6. What the scripts do, and how to change them
 
@@ -186,6 +204,40 @@ To have the mod's own recipe back, delete that item's block in the script, from 
 the closing brace. The Linking Tool, the Filter, the Config Card and the Energy Injector are
 Modern by their tag alone: their recipes are the mod's, and nothing stops a player making
 them earlier. Only the pad was changed.
+
+### `actualgenerators.json` and `actualgenerators_unify.js`: the pack's materials
+
+FTB Continuum 2 unifies materials with FTB Materials. When recipes load it does two things
+to every recipe of every mod: an ingredient that asks for a material by tag (`c:dusts/iron`,
+`c:ingots/steel`, `c:raw_materials/lead` ...) is rewritten to take the pack's ONE item for
+it, and an item a recipe makes is swapped for the pack's item when the item is on its list.
+The list is `config/ftbmaterials/unifier-db.json` plus every file in
+`config/ftbmaterials/unifier/`; the pack ships one such file a mod, and
+`actualgenerators.json` is ours.
+
+- `"items"`: 42 items of the mod and the pack's item each becomes. The dusts the
+  pack has an item for (iron, copper, gold, coal, lead, nickel, silver, tungsten, aluminium), Salt, the
+  ingots (steel, lead, nickel, silver, tungsten, aluminium, constantan), the raw ores and
+  their blocks, the metal blocks, Silicon, and the ore blocks of lead, nickel, silver and
+  bauxite as items. Most become Modern Industrialization's; constantan, raw aluminium, the
+  aluminium ore and Silicon become FTB Materials' own. What the mod's recipes MAKE is then
+  the pack's item, and so is what its ores drop.
+- `"ore_blocks"`: the same eight ore blocks in the ground. In chunks made after the file
+  went in, a vein of the mod is laid as the pack's ore block, as the pack does with every
+  other mod's ores. Chunks that exist keep the mod's ore blocks; mined, they drop the pack's
+  raw ore. **To keep the mod's ore blocks in new chunks, delete the `"ore_blocks"` part.**
+- Calcite Dust, wolframite ore and Rock Salt stay the mod's: the pack has no item for the
+  first and no ore block for the other two.
+
+To take one item out of the unification, delete its line in BOTH files (the script's table
+is the json's `"items"`, line for line) and restart the server.
+
+`actualgenerators_unify.js` does what the json cannot: it hides the 42 replaced items in the
+recipe viewer (the pack's tag `c:hidden_from_recipe_viewers`), gives each ONE recipe that
+turns it into the pack's item, one for one, for what was made or mined before the file went
+in (`actualgenerators:continuum2/unify/...`), and puts wolframite ore and Rock Salt into the
+tags the pack's recipes ask for an ore by (`ftbmaterials:ores/tungsten`, `.../salt`). It
+leaves out an id the game does not know and says so (`no such item, left as it is`).
 
 ## 7. Settings for later (nothing here is switched on)
 
@@ -270,6 +322,8 @@ Send these files, from the side that had the problem (server folder or instance 
 | An item of the mod says Future where section 6 says otherwise | `actualgenerators_eras.js` is not in `kubejs/server_scripts` of the SERVER, or its id was left out (`no such item` in `logs/kubejs/server.log`) |
 | Items of OTHER mods have lost their era | `logs/latest.log` says `Couldn't load tag ftb:era/...`: take `actualgenerators_eras.js` out, `/reload`, and send both logs |
 | The Logic Pad, the Spawner Siphon or the Tesla Array has two recipes, or the old one | An error in `actualgenerators_eras.js` (`logs/kubejs/server.log`); `/reload` after a change |
+| The Hammer, the crusher or a furnace gives the mod's OWN dust or steel, and nothing takes it | `actualgenerators.json` is not in `config/ftbmaterials/unifier` of the SERVER, or the server was not restarted after it went in |
+| The mod's own dusts and ingots are listed in the recipe viewer | `actualgenerators_unify.js` is not in `kubejs/server_scripts` of the SERVER |
 | A machine stands still | Its window and Jade say the one thing it waits for |
 | A number in the config looks old | An existing `actualgenerators-server.toml` keeps its values when the mod's defaults change; delete a line (or the file) and the next start writes the default |
 
@@ -281,6 +335,11 @@ work, the test rig's, or the first script doing its job (`knowledge/pack-compat-
 Both scripts were loaded by the pack's KubeJS in that server with 0 errors and 0 warnings:
 144 items put into tags, three recipes added and four taken out, no tag dropped, and the
 tests that burn obsidian and craft the card went red for the first script.
+
+NOT RUN at all: `actualgenerators.json` and `actualgenerators_unify.js`. They were written on
+2026-12-21 from FTB Materials' code and the pack's own list, after the first session showed
+the mod's dust and steel fitting nothing; the test server above had FTB Materials without the
+pack's list, so it unified nothing and its green tests said nothing about this.
 
 Not checked: the mod and the scripts in the real pack with the pack's own scripts, configs
 and era tags loaded (in the test server the era tags held the mod's items only, so what the

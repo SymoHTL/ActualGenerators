@@ -751,6 +751,31 @@ versions, "All 547" under `-Pbare` and in the default run.
 - In this server the era tags held our items only (the pack's datapack that fills them is
   not among the mods), so what the pack DOES with an item of each era was not seen.
 
+### FTB Materials: the pack's unifier, and why 648 green tests missed it (2026-12-21)
+
+Symo, an hour into his first session: "why are the dusts not changed to the ones of the
+modpack when availible??" The pack unifies with FTB Materials (`ftb-materials-21.1.4.jar`),
+not Almost Unified. At recipe load it rewrites every recipe's JSON: a `"tag"` on its list
+becomes `"item"` with the pack's one item, an `"id"` or `"item"` on its list becomes the
+pack's item, and `c:ores/<x>` becomes `ftbmaterials:ores/<x>`. The list is
+`config/ftbmaterials/unifier-db.json` plus every file of `config/ftbmaterials/unifier/`.
+Our items were on no list, so our recipes took the pack's dust and steel and made our own,
+which went into nothing: the first machine's steel could not be made into a Machine Casing.
+
+- **The whole-server-set run had the mod and not its list.** `run/gametest-compat/config/`
+  holds only what the mods write on a first start; `unifier-db.json` is the PACK'S file, so
+  FTB Materials loaded an empty list and changed nothing. Every pack-compat run so far said
+  nothing about unification. Before such a run: copy the instance's `config/ftbmaterials/`
+  (and `ftbmaterials-startup.snbt`) into `run/gametest-compat/config/`, with our
+  `unifier/actualgenerators.json` in it. Then the tests that put OUR dust or steel into a
+  machine are red by design, and `everythingTheModAddsCanBeMade` should name the 42 replaced
+  items and nothing else. NOT RUN yet.
+- The same goes for any pack config a mod reads its behaviour from: a run among the pack's
+  JARS is not a run of the PACK. `design/continuum-2-balance.md` section 8 read the pack's
+  KubeJS and era tags; `config/` was not walked.
+- The fix and its gate: CLAUDE.md, the Commands paragraph; `design/continuum-2-balance.md`
+  section 10; how it goes into a server, `pack/continuum-2/RUN_GUIDE.md` section 6.
+
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since

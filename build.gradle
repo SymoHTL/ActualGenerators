@@ -1077,6 +1077,107 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
 }
 tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
 
+// FTB Continuum 2 unifies materials with FTB Materials: a recipe that takes a material by tag
+// is rewritten to take the pack's one item for it, and what a recipe makes is swapped only for
+// an item on FTB Materials' list. What puts ours on that list is
+// pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json. An item of ours in such a
+// tag with no line there is made by our machines and taken by no recipe of the pack, ours
+// included (2026-12-21: the Hammer's dust and the furnace's steel fitted nothing).
+// pack/continuum-2/unified-tags.json is the pack's item for every such tag ours are in, read
+// off its config/ftbmaterials/unifier-db.json (1.2.0). design/continuum-2-balance.md, section 10.
+def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUnifierHasEveryMaterialOfOurs') {
+    def unifier = file('pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json')
+    def unifiedTags = file('pack/continuum-2/unified-tags.json')
+    def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_unify.js')
+    def frozen = file('frozen-ids.txt')
+    def tagRoot = file('src/generated/resources/data/c/tags/item')
+    inputs.files(unifier, unifiedTags, script, frozen)
+    inputs.dir(tagRoot)
+    doLast {
+        def slurper = new groovy.json.JsonSlurper()
+        def listed = slurper.parse(unifier)
+        Map items = listed.items ?: [:]
+        Map oreBlocks = listed.ore_blocks ?: [:]
+        Map packs = slurper.parse(unifiedTags)
+        def idsOf = { String kind ->
+            frozen.readLines().findAll { it.startsWith("minecraft:${kind} actualgenerators:") }
+                    .collect { it.substring("minecraft:${kind} ".length()).trim() } as Set
+        }
+        def ourItems = idsOf('item')
+        def ourBlocks = idsOf('block')
+        def wrong = []
+        if (items.isEmpty()) {
+            wrong << "${unifier.name} has no \"items\""
+        }
+        items.each { ours, theirs ->
+            if (!ourItems.contains(ours)) {
+                wrong << "\"items\" names ${ours}, which is no item of the mod"
+            }
+            if (theirs.toString().startsWith('actualgenerators:')) {
+                wrong << "\"items\" turns ${ours} into ${theirs}, an item of the mod"
+            }
+        }
+        oreBlocks.each { ours, theirs ->
+            if (!ourBlocks.contains(ours)) {
+                wrong << "\"ore_blocks\" names ${ours}, which is no block of the mod"
+            }
+        }
+        def tagsSeen = [] as Set
+        tagRoot.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (!f.name.endsWith('.json')) {
+                return
+            }
+            def tag = 'c:' + tagRoot.toPath().relativize(f.toPath()).toString().replace('\\', '/').replaceAll(/\.json$/, '')
+            if (!packs.containsKey(tag)) {
+                return
+            }
+            tagsSeen << tag
+            slurper.parse(f).values.each { v ->
+                def id = (v instanceof Map ? v.id : v).toString()
+                if (!id.startsWith('actualgenerators:')) {
+                    return
+                }
+                if (!items.containsKey(id)) {
+                    wrong << "${id} is in ${tag}, which the pack unifies to ${packs[tag]}, and has no line in \"items\""
+                } else if (items[id] != packs[tag]) {
+                    wrong << "${id} is in ${tag}, which the pack unifies to ${packs[tag]}, and \"items\" turns it into ${items[id]}"
+                }
+            }
+        }
+        (packs.keySet() - tagsSeen).each {
+            wrong << "${unifiedTags.name} names ${it}, a tag datagen writes no item of the mod into"
+        }
+        def table = [:]
+        def inTable = false
+        script.readLines().each { line ->
+            if (line.startsWith('const actualGeneratorsReplaced = {')) {
+                inTable = true
+            } else if (inTable && line.startsWith('}')) {
+                inTable = false
+            } else if (inTable) {
+                def m = line =~ /^\s*'([^']+)'\s*:\s*'([^']+)',?\s*$/
+                if (m.matches()) {
+                    table[m.group(1)] = m.group(2)
+                } else if (!line.trim().isEmpty()) {
+                    wrong << "${script.name}: a line of its table is no \"'ours': 'theirs'\": ${line.trim()}"
+                }
+            }
+        }
+        if (table != items) {
+            def diff = ((table.keySet() + items.keySet()) as Set).findAll { table[it] != items[it] }.sort()
+            wrong << "${script.name}'s table is not ${unifier.name}'s \"items\": ${diff.take(5).join(', ')}"
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkThePacksUnifierHasEveryMaterialOfOurs: ${wrong.size()} thing(s) wrong in "
+                    + "pack/continuum-2:\n    " + wrong.join('\n    '))
+        }
+        logger.lifecycle("checkThePacksUnifierHasEveryMaterialOfOurs: ${items.size()} items and ${oreBlocks.size()} ore "
+                + "blocks of the mod turned into the pack's; every item of the mod in the ${packs.size()} tags the pack "
+                + "unifies has its line")
+    }
+}
+tasks.named('check') { dependsOn checkThePacksUnifierHasEveryMaterialOfOurs }
+
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
