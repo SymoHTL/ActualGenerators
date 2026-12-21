@@ -776,6 +776,42 @@ which went into nothing: the first machine's steel could not be made into a Mach
 - The fix and its gate: CLAUDE.md, the Commands paragraph; `design/continuum-2-balance.md`
   section 10; how it goes into a server, `pack/continuum-2/RUN_GUIDE.md` section 6.
 
+### An era tag is not a gate: the pack's ladder and our steel (2026-12-21)
+
+Symo, a few hours into the first session: "we need more fixes, our steel is way easier, the
+resonance crusher is also broken (in terms of gating/easy access earlier) and many things
+more i didnt even see yet". The balance note had read the pack and written "Steel is a
+Prehistoric item in the pack ... nothing to do", and the era script had put the Machine
+Casing, the Resonance Crusher and the Hydrostatic Generator into the Prehistoric list.
+
+- **The mistake: the item's era was compared, never the route to it.** `ftb:era/...` tags
+  decide what an AE2 network, the Time Vault and a quest hand over. Nothing about MAKING
+  reads them. The pack's steel is a Prehistoric item at the end of a quest line (bronze,
+  boiler, coke, Steam Blast Furnace, seven iron dust an ingot); ours was two iron dust and a
+  blend in a box of bricks, and the casing of every machine of ours was that steel.
+- **How to read a pack for this**: for everything of ours that makes or opens something,
+  find the pack's own recipe for the same thing (`kubejs/server_scripts/recipes/`, the mods'
+  default recipes, a walk over the data pack's recipes for what makes the item) and the QUEST it stands
+  behind (`config/ftbquests/quests/chapters/`), then compare the first machine on each route
+  and what a unit costs. The pack removes what it does not want: 145
+  `minecraft:smelting` removals for dusts in `mi_materials.js`, `neoforge:none` files for
+  every other mod's ores in `datapacks/ftb.zip`. Each of those is a rule our mod broke
+  beside it.
+- **The pack's root `datapacks/` folder is a data pack source** (FTB Obsidian,
+  `Obsidian.DATA_PACKS_PATH`; read off the class, not run): that is where `ftb.zip` sits and
+  where our ores-off pack goes. A biome modifier is read at server start, so a restart and
+  not a `/reload`.
+- **The pack's item for a tag is not always the unifier list's**: `c:silicon` is
+  `ftbmaterials:silicon_gem` in `unifier-db.json`, and the pack's `silicon.js` then puts
+  Modern Industrialization's Silicon Ingot wherever the gem is taken or made. The materials
+  fix of the same morning mapped our Silicon onto the dead gem.
+- The fix, his four picks and the calls inside them: `design/continuum-2-balance.md` section
+  11; the rule and its gate `checkThePackGatesFitTheMod`: CLAUDE.md, the Commands paragraph;
+  how it goes into a server: `pack/continuum-2/RUN_GUIDE.md` section 6. NOT RUN in a server.
+  With the gates script in a whole-server-set run, the tests that make our steel, tungsten
+  or silicon, craft a casing out of bare steel or smelt a dust are red by design; which ones
+  is not recorded yet.
+
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since

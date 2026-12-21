@@ -18,13 +18,15 @@
 // Every item of the mod stands in exactly ONE of the three lists.
 // To move an item: cut its line out of one list and paste it into another, then /reload.
 //
-// Prehistoric: what the first age can make and use. The Crude Blast Furnace and its steel,
-// the first hatches, the Resonance Crusher, the Hydrostatic Generator, the tools, the dusts,
-// and the upgrades those machines take.
-// Modern: everything else. Its recipe needs a Modern material (lead, nickel, silver, salt,
-// quartz, polymer ...), or it does nothing useful before (the Electric Blast Furnace, the
-// Crystal Charger, the larger hatches), or it is logistics, which the pack opens in the
-// Modern era (Logic Pads and everything that goes with them, the Spawner Siphon).
+// Prehistoric: what the first age can make and use with nothing of a later one: the Hammer,
+// the dusts, the Magnet and the Refractory Bricks. (The Crude Blast Furnace, the Calcite
+// Blend and the mod's own steel have a line here too: actualgenerators_gates.js takes their
+// recipes out, and what was made before stays where it is.)
+// Modern: everything else. Every machine of the mod is built on the Machine Casing, which
+// in this pack takes a Basic Machine Hull (actualgenerators_gates.js), so the machines, and
+// the hatches, upgrades and Wrench that do nothing without them, are of the era of the
+// pack's first electric machines. So are Logic Pads and everything that goes with them:
+// the pack opens logistics in the Modern era.
 // Future: the Tesla Array, and the Unbound Link Card (which has no recipe in this pack).
 // ---------------------------------------------------------------------------------------
 const actualGeneratorsPrehistoric = [
@@ -33,25 +35,12 @@ const actualGeneratorsPrehistoric = [
   'actualgenerators:coal_dust',
   'actualgenerators:copper_dust',
   'actualgenerators:crude_blast_furnace',
-  'actualgenerators:energy_upgrade',
   'actualgenerators:gold_dust',
   'actualgenerators:hammer',
-  'actualgenerators:hydrostatic_generator',
   'actualgenerators:iron_dust',
-  'actualgenerators:iron_item_input_hatch',
-  'actualgenerators:iron_item_output_hatch',
-  'actualgenerators:iron_tier_upgrade',
-  'actualgenerators:item_input_hatch',
-  'actualgenerators:item_output_hatch',
-  'actualgenerators:machine_casing',
   'actualgenerators:magnet',
-  'actualgenerators:overclock_upgrade',
   'actualgenerators:refractory_bricks',
-  'actualgenerators:resonance_crusher',
-  'actualgenerators:speed_upgrade',
-  'actualgenerators:stack_upgrade',
   'actualgenerators:steel_ingot',
-  'actualgenerators:wrench',
 ]
 
 const actualGeneratorsModern = [
@@ -88,6 +77,7 @@ const actualGeneratorsModern = [
   'actualgenerators:energy_injector',
   'actualgenerators:energy_input_hatch',
   'actualgenerators:energy_output_hatch',
+  'actualgenerators:energy_upgrade',
   'actualgenerators:ethanol_bucket',
   'actualgenerators:ethylene_bucket',
   'actualgenerators:extreme_temperature_casing',
@@ -104,11 +94,17 @@ const actualGeneratorsModern = [
   'actualgenerators:gold_item_input_hatch',
   'actualgenerators:gold_item_output_hatch',
   'actualgenerators:gold_tier_upgrade',
+  'actualgenerators:hydrostatic_generator',
   'actualgenerators:impact_dynamo',
   'actualgenerators:iron_energy_input_hatch',
   'actualgenerators:iron_energy_output_hatch',
   'actualgenerators:iron_fluid_input_hatch',
   'actualgenerators:iron_fluid_output_hatch',
+  'actualgenerators:iron_item_input_hatch',
+  'actualgenerators:iron_item_output_hatch',
+  'actualgenerators:iron_tier_upgrade',
+  'actualgenerators:item_input_hatch',
+  'actualgenerators:item_output_hatch',
   'actualgenerators:lead_block',
   'actualgenerators:lead_dust',
   'actualgenerators:lead_flux_crystal',
@@ -119,6 +115,7 @@ const actualGeneratorsModern = [
   'actualgenerators:lithium_carbonate',
   'actualgenerators:lithium_flux_crystal',
   'actualgenerators:logic_pad',
+  'actualgenerators:machine_casing',
   'actualgenerators:netherite_energy_input_hatch',
   'actualgenerators:netherite_energy_output_hatch',
   'actualgenerators:netherite_fluid_input_hatch',
@@ -131,6 +128,7 @@ const actualGeneratorsModern = [
   'actualgenerators:nickel_flux_crystal',
   'actualgenerators:nickel_ingot',
   'actualgenerators:nickel_ore',
+  'actualgenerators:overclock_upgrade',
   'actualgenerators:photovore',
   'actualgenerators:polymer',
   'actualgenerators:polymer_decking',
@@ -147,6 +145,7 @@ const actualGeneratorsModern = [
   'actualgenerators:reactor_glass',
   'actualgenerators:redstone_hatch',
   'actualgenerators:refinery',
+  'actualgenerators:resonance_crusher',
   'actualgenerators:rock_salt',
   'actualgenerators:salt',
   'actualgenerators:salt_block',
@@ -156,6 +155,8 @@ const actualGeneratorsModern = [
   'actualgenerators:silver_ingot',
   'actualgenerators:silver_ore',
   'actualgenerators:spawner_siphon',
+  'actualgenerators:speed_upgrade',
+  'actualgenerators:stack_upgrade',
   'actualgenerators:surge_bank',
   'actualgenerators:tesla_coil',
   'actualgenerators:thermal_brine_bucket',
@@ -172,6 +173,7 @@ const actualGeneratorsModern = [
   'actualgenerators:ultimate_item_output_hatch',
   'actualgenerators:ultimate_tier_upgrade',
   'actualgenerators:wolframite_ore',
+  'actualgenerators:wrench',
 ]
 
 const actualGeneratorsFuture = [

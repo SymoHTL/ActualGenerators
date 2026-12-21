@@ -33,7 +33,7 @@
     "actualgenerators:raw_wolframite_block": "modern_industrialization:raw_tungsten_block",
     "actualgenerators:salt": "modern_industrialization:salt_dust",
     "actualgenerators:salt_block": "modern_industrialization:salt_block",
-    "actualgenerators:silicon": "ftbmaterials:silicon_gem",
+    "actualgenerators:silicon": "modern_industrialization:silicon_ingot",
     "actualgenerators:silver_block": "modern_industrialization:silver_block",
     "actualgenerators:silver_dust": "modern_industrialization:silver_dust",
     "actualgenerators:silver_ingot": "modern_industrialization:silver_ingot",

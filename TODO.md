@@ -39,12 +39,34 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   `pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js`: 24 items Prehistoric,
   117 Modern, 2 Future, three recipes changed; no new jar for it
   (`design/continuum-2-balance.md`, section 9; the run guide, section 6).
-- [ ] His to change in that script (the agent's calls inside his picks): the Energy, Speed,
-  Overclock and Stack Upgrade and the Iron Tier Upgrade are Prehistoric (the sentence he
-  picked from said Modern; they work in the Prehistoric crusher and generator, and a Modern
-  item made in the Prehistoric cannot go into the Time Vault there); the siphon's Modern
+- [ ] His to change in that script (the agent's calls inside his picks): the siphon's Modern
   ingredient is two Blaze Rods; the array takes ONE Draconium Ingot; the Unbound Link Card
-  is Future.
+  is Future. (The upgrades, the crusher and the Hydrostatic Generator were Prehistoric by
+  the agent's call until 2026-12-21; they are Modern since the entry below.)
+- [x] The pack's ladder. His words of 2026-12-21: "we need more fixes, our steel is way
+  easier, the resonance crusher is also broken (in terms of gating/easy access earlier) and
+  many things more i didnt even see yet". His picks: "No steel from ours", "With electricity
+  (Recommended)", "Follow MI's ladder (Recommended)", "All six off (Recommended)". Built
+  beside the jar: `actualgenerators_gates.js` (thirty recipes out, seven written again with
+  Modern Industrialization's hulls, its Cupronickel Coil and its Silicon Ingot), the data
+  pack `actualgenerators_no_ores`, thirteen era lines moved (11 / 130 / 2), the silicon line
+  of the materials fix put right, the build gate `checkThePackGatesFitTheMod`
+  (`design/continuum-2-balance.md`, section 11; the run guide, section 6). NOT RUN in a
+  server or a game.
+- [ ] His to change in the ladder fix (the agent's calls, section 11 there): one hull for
+  four casings; where the pack's part sits in each recipe; the hatches, upgrades and Wrench
+  Modern; the Crude Blast Furnace and Calcite Blend hidden and not removed; constantan and
+  aluminium still out of our Electric Blast Furnace; Calcite Dust left ours and Prehistoric;
+  the Hammer and every FE figure as they were.
+- [ ] The in-game guide still gives the mod's own steel and tungsten recipes
+  (`crude-blast-furnace.md`, `electric-blast-furnace.md`, the crusher page's recipes for
+  iron dust), which the pack script takes out. Only a new jar changes a guide page; his call
+  whether the guide says so for packs, or stays as it is.
+- [ ] The proof run of the pack files, owed since 2026-12-21 and not started while a game
+  ran on the PC: the whole server set at the pack's versions with the instance's
+  `config/ftbmaterials/` copied in, our unifier file, all four scripts and the data pack;
+  first without our unifier file to see the break red. Record which tests are red by design
+  (`knowledge/pack-compat-run.md`).
 - [ ] His call: the world's weather where a dimension has skylight and no rain (the End in
   this pack): leave it, or pay only where the biome at the array has rain.
 - [x] The pack's KubeJS scripts, configs and datapacks, read off the instance he installed
@@ -778,6 +800,18 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **FTB Continuum 2, the ladder fix (2026-12-21), NOT RUN anywhere**: with
+      `actualgenerators_gates.js`, the new `actualgenerators_eras.js`, the corrected unifier
+      file and unify script and the data pack `actualgenerators_no_ores` in the server and
+      the server restarted: the recipe viewer shows the Machine Casing with a Basic Machine
+      Hull in its top left corner, the Copper Heating Coil with a Cupronickel Coil, the
+      Geothermal Casing with an Advanced Machine Hull, the Extreme Temperature Casing with a
+      Turbo Machine Hull; the Crude Blast Furnace and the Calcite Blend are not listed; no
+      machine of ours makes steel, tungsten or silicon; `/continuum2 era` on a Resonance
+      Crusher says Modern; `/datapack list` names `actualgenerators_no_ores` and a chunk made
+      afterwards holds no ore of ours; `logs/kubejs/server.log` has no line starting
+      `actualgenerators_gates.js:`. A Crude Blast Furnace that stands, with iron dust and a
+      blend in its hatch, says "No recipe for this".
 - [ ] **FTB Continuum 2, the materials fix (2026-12-21), NOT RUN anywhere**: with
       `config/ftbmaterials/unifier/actualgenerators.json` and `actualgenerators_unify.js` in the
       server and the server restarted, the Hammer on raw iron gives Modern Industrialization's

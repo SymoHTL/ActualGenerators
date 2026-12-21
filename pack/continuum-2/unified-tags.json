@@ -21,7 +21,7 @@
   "c:raw_materials/nickel": "modern_industrialization:raw_nickel",
   "c:raw_materials/silver": "modern_industrialization:raw_silver",
   "c:raw_materials/tungsten": "modern_industrialization:raw_tungsten",
-  "c:silicon": "ftbmaterials:silicon_gem",
+  "c:silicon": "modern_industrialization:silicon_ingot",
   "c:storage_blocks/aluminum": "modern_industrialization:aluminum_block",
   "c:storage_blocks/lead": "modern_industrialization:lead_block",
   "c:storage_blocks/nickel": "modern_industrialization:nickel_block",

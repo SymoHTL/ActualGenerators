@@ -38,8 +38,8 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   compat run's mods are Continuum 2's, and the mod is run at Continuum 2's versions with
   `-Pneo_version=21.1.268 -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge"
   -Pguideme_version=21.1.22` on a gametest run (`knowledge/pack-compat-run.md`, "FTB
-  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: three KubeJS
-  server scripts, one config file for the pack's unifier and their run guide. `actualgenerators.js` puts obsidian into the
+  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: four KubeJS
+  server scripts, one config file for the pack's unifier, one data pack and their run guide. `actualgenerators.js` puts obsidian into the
   Annihilation Furnace's refusal tag and takes the Unbound Link Card's recipe out (his picks,
   `design/continuum-2-balance.md` section 7); `actualgenerators_eras.js` gives every item of
   ours one of the pack's three eras and writes three recipes again (the pad's, the Spawner
@@ -60,13 +60,41 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   tag of `pack/continuum-2/unified-tags.json` has its line with the pack's item, every key is
   an id of ours, the script's table is the file's; red by mutation on 2026-12-21: a line
   deleted, another item than the pack's, an id the mod does not register, the script's table
-  a line short). HAZARD: a NEW material tag is not seen (the tag list is read off the pack's
+  a line short). **In the pack nothing of ours is a way round the pack's ladder**: an era
+  tag gates carrying and storing, only what a recipe TAKES gates making, and the mod as
+  shipped made steel from two iron dust in a box of bricks and every machine out of that
+  steel, before the pack's first Bronze Macerator (Symo, first session, 2026-12-21: "our
+  steel is way easier, the resonance crusher is also broken (in terms of gating/easy access
+  earlier)"; `design/continuum-2-balance.md` section 8 had compared the steel ITEM'S era and
+  called it "nothing to do"). `actualgenerators_gates.js` takes thirty recipes of ours out
+  (steel, the Crude Blast Furnace, tungsten, silicon, every furnace recipe for a dust or an
+  ore) and writes seven again: the four casings each with a part of Modern
+  Industrialization's ladder (Basic Machine Hull, Cupronickel Coil, Advanced and Turbo
+  Machine Hull) and three with the pack's Silicon Ingot; the data pack
+  `datapacks/actualgenerators_no_ores/` switches our six ores off (his picks, section 11
+  there) — gate `checkThePackGatesFitTheMod` in `./gradlew build` (every recipe taken out
+  is one datagen writes; every recipe written again is a shaped one of ours with the same
+  count, a pattern that fits its key, every ingredient of ours kept and one the mod's does
+  not take; what is hidden has its recipe out; the data pack has a `neoforge:none` file for
+  every biome modifier datagen writes and no other; nothing made only out of a gated item is
+  in the era script's Prehistoric list. Green on its first run, so red by mutation on
+  2026-12-21, ten, each with its own message: a removed id misspelt, a count changed, an
+  ingredient of ours dropped, an id the mod does not register, an ore's file deleted, the
+  crusher back in the Prehistoric list, a pattern letter without a key, an item hidden with
+  its recipe left in, a file of another type, a rewrite that adds nothing). A new machine
+  whose recipe takes no casing of ours is NOT seen by it: HAZARD, a judgment step, a new
+  recipe is read against the pack's route before its era line is written. A new ore gets
+  its file in the data pack in the same commit (the gate is red without it). The pack's
+  silicon is Modern Industrialization's Silicon Ingot and not FTB Materials' gem (the
+  pack's `silicon.js`): the unifier file, the unify script and `unified-tags.json` say the
+  ingot. HAZARD: a NEW material tag is not seen (the tag list is read off the pack's
   own file by hand), and the whole-server-set run unifies nothing unless the pack's
   `config/ftbmaterials/` is copied into `run/gametest-compat/config/` first
   (`knowledge/pack-compat-run.md`). HAZARD: that the scripts WORK in the pack has
   no gate; CI runs neither them nor `-Pcompat`, and they are proved only by a
   whole-server-set run with them in (three tests red by design, all the first script's;
-  the unifier file and its script have NOT been run, 2026-12-21).
+  the unifier file and its script have NOT been run, and neither have
+  `actualgenerators_gates.js`, the data pack and the silicon line, 2026-12-21).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each
@@ -405,7 +433,10 @@ English lang file uses a word the mod has retired),
 `checkThePackScriptGivesEveryItemOneEra` (the era script for FTB Continuum 2: every item of
 ours in exactly one of its three lists, no id the mod does not register, every recipe it takes
 out one datagen writes), `checkThePacksUnifierHasEveryMaterialOfOurs` (every item of ours in a
-tag FTB Continuum 2 unifies has its line in the unifier file for that pack) and
+tag FTB Continuum 2 unifies has its line in the unifier file for that pack),
+`checkThePackGatesFitTheMod` (the gates script and the ores-off data pack for that pack
+against the recipes and biome modifiers datagen writes, and the era script's Prehistoric
+list against what the gates gate) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its

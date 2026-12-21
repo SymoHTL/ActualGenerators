@@ -1077,6 +1077,188 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
 }
 tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
 
+// What gates the mod in FTB Continuum 2 (pack/continuum-2: the gate script and the data pack
+// that switches the mod's ores off; Symo's four picks of 2026-12-21,
+// design/continuum-2-balance.md, section 11) is written against the mod's own recipes, and
+// nothing runs it in the pack. So here: every recipe the script takes out is one datagen
+// writes; every item of the mod it names is registered; a recipe it writes again is a shaped
+// recipe of datagen's with the same count, a pattern that fits its key, something of the
+// pack's in it, and every ingredient the mod's recipe takes still in it (the pack's Silicon
+// Ingot standing in for c:silicon); what it hides has its recipe taken out; every biome
+// modifier datagen writes has its "neoforge:none" in the data pack and the data pack holds no
+// other; and nothing that can only be made out of a gated item is in the era script's
+// Prehistoric list (the Resonance Crusher was: two dust an ore before the pack's first
+// macerator).
+def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
+    def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_gates.js')
+    def eras = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js')
+    def dataPack = file('pack/continuum-2/datapacks/actualgenerators_no_ores')
+    def frozen = file('frozen-ids.txt')
+    def recipes = file('src/generated/resources/data/actualgenerators/recipe')
+    def modifiers = file('src/generated/resources/data/actualgenerators/neoforge/biome_modifier')
+    inputs.files(script, eras, frozen)
+    inputs.dir(dataPack)
+    inputs.dir(recipes)
+    inputs.dir(modifiers)
+    doLast {
+        def slurper = new groovy.json.JsonSlurper()
+        def items = frozen.readLines('UTF-8').collect { it.trim() }
+                .findAll { it.startsWith('minecraft:item actualgenerators:') }
+                .collect { it.substring('minecraft:item '.length()) } as Set
+        if (items.isEmpty()) {
+            throw new GradleException("checkThePackGatesFitTheMod: frozen-ids.txt names no item of the mod; "
+                    + "nothing was checked")
+        }
+        def uncommented = { File f -> f.readLines('UTF-8').collect { it.replaceFirst(/\/\/.*$/, '') }.join('\n') }
+        def text = uncommented(script)
+        def wrong = []
+        def listIn = { String source, String name ->
+            def list = (source =~ ('(?s)const ' + name + ' = \\[(.*?)\\]'))
+            if (!list.find()) {
+                wrong << "there is no list ${name}"
+                return []
+            }
+            def ids = (list.group(1) =~ /'([^']+)'/).collect { it[1] }
+            if (ids.isEmpty()) {
+                wrong << "the list ${name} is empty"
+            }
+            return ids
+        }
+
+        // The recipes taken out.
+        def out = listIn(text, 'actualGeneratorsRecipesOut')
+        out.countBy { it }.findAll { it.value > 1 }.each { wrong << "${it.key} is taken out twice" }
+        out.each { id ->
+            if (!id.startsWith('actualgenerators:') || !new File(recipes, id.substring('actualgenerators:'.length()) + '.json').isFile()) {
+                wrong << "the script takes out the recipe ${id}, which datagen does not write"
+            }
+        }
+
+        // The recipes written again.
+        def stoodInFor = ['#c:silicon': 'modern_industrialization:silicon_ingot']
+        def rewritten = [] as Set
+        def calls = (text =~ /(?s)actualGeneratorsGate\(\s*event,\s*'([a-z_0-9]+)',\s*(\d+),\s*\[([^\]]*)\],\s*\{(.*?)\}\s*\)/)
+        calls.each { call ->
+            String name = call[1]
+            int count = call[2] as int
+            def pattern = (call[3] =~ /'([^']*)'/).collect { it[1] }
+            def key = [:]
+            (call[4] =~ /([A-Za-z])\s*:\s*'([^']+)'/).each { key[it[1]] = it[2] }
+            if (!rewritten.add(name)) {
+                wrong << "${name} is written again twice"
+            }
+            if (out.contains("actualgenerators:${name}".toString())) {
+                wrong << "${name} is written again and is in the list of recipes taken out"
+            }
+            def letters = pattern.join('').replace(' ', '').toList() as Set
+            if (pattern.isEmpty() || pattern.size() > 3 || pattern.any { it.length() != pattern[0].length() || it.length() > 3 || it.isEmpty() }) {
+                wrong << "${name}: its pattern ${pattern} is no crafting grid"
+            }
+            (letters - key.keySet()).each { wrong << "${name}: its pattern uses ${it}, which its key does not say" }
+            (key.keySet() - letters).each { wrong << "${name}: its key says ${it}, which its pattern does not use" }
+            key.values().findAll { it.startsWith('actualgenerators:') && !items.contains(it) }.each {
+                wrong << "${name} takes ${it}, which is no item of the mod"
+            }
+            def json = new File(recipes, "${name}.json")
+            if (!json.isFile()) {
+                wrong << "the script writes the recipe actualgenerators:${name} again, which datagen does not write"
+                return
+            }
+            def ours = slurper.parse(json)
+            if (ours.type != 'minecraft:crafting_shaped' || ours.result?.id != "actualgenerators:${name}".toString()) {
+                wrong << "${name}: the mod's recipe is no shaped recipe for actualgenerators:${name} any more "
+                        + "(${ours.type} for ${ours.result?.id})"
+                return
+            }
+            if ((ours.result.count ?: 1) != count) {
+                wrong << "${name}: the script makes ${count} a craft and the mod's recipe ${ours.result.count ?: 1}"
+            }
+            def takes = ours.key.values().collect { it.item ?: '#' + it.tag } as Set
+            def taken = key.values() as Set
+            takes.findAll { !taken.contains(it) && !taken.contains(stoodInFor[it]) }.each {
+                wrong << "${name}: the script's recipe does not take ${it}, which the mod's recipe takes"
+            }
+            if ((taken - takes).isEmpty()) {
+                wrong << "${name}: the script's recipe takes nothing the mod's recipe does not"
+            }
+        }
+        if (rewritten.isEmpty()) {
+            wrong << "the script writes no recipe again; the recipe check read nothing"
+        }
+
+        // What is hidden can no longer be made.
+        listIn(text, 'actualGeneratorsNoLongerMade').each { id ->
+            if (!items.contains(id)) {
+                wrong << "the script hides ${id}, which is no item of the mod"
+            } else if (!out.contains(id)) {
+                wrong << "the script hides ${id} and does not take its recipe out"
+            }
+        }
+
+        // The data pack switches off every ore datagen lays, and nothing else.
+        def offDir = new File(dataPack, 'data/actualgenerators/neoforge/biome_modifier')
+        def laid = (modifiers.listFiles() ?: []).findAll { it.name.endsWith('.json') }.collect { it.name } as Set
+        def off = (offDir.listFiles() ?: []).findAll { it.name.endsWith('.json') }.collect { it.name } as Set
+        if (laid.isEmpty()) {
+            wrong << "datagen writes no biome modifier; the data pack was checked against nothing"
+        }
+        (laid - off).sort().each { wrong << "the data pack leaves the mod's ${it.replace('.json', '')} in the ground (no file for it)" }
+        (off - laid).sort().each { wrong << "the data pack switches off ${it.replace('.json', '')}, which datagen does not write" }
+        (off.intersect(laid)).sort().each {
+            if (slurper.parse(new File(offDir, it)).type != 'neoforge:none') {
+                wrong << "the data pack's ${it} is no {\"type\": \"neoforge:none\"}"
+            }
+        }
+        def meta = new File(dataPack, 'pack.mcmeta')
+        if (!meta.isFile() || slurper.parse(meta).pack?.pack_format != 48) {
+            wrong << "the data pack has no pack.mcmeta with pack_format 48 (Minecraft 1.21.1)"
+        }
+
+        // Nothing that can only be made out of a gated item is Prehistoric.
+        def makes = [:].withDefault { [] }
+        recipes.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (!f.name.endsWith('.json')) {
+                return
+            }
+            def id = 'actualgenerators:' + recipes.toPath().relativize(f.toPath()).toString().replace('\\', '/').replaceAll(/\.json$/, '')
+            if (out.contains(id)) {
+                return
+            }
+            def body = f.getText('UTF-8')
+            def parsed = slurper.parseText(body)
+            def result = parsed.result instanceof Map ? parsed.result.id : null
+            if (result == null || !result.toString().startsWith('actualgenerators:')) {
+                return
+            }
+            makes[result.toString()] << ((body =~ /"(actualgenerators:[a-z_0-9]+)"/).collect { it[1] } as Set) - [result.toString()]
+        }
+        def gated = rewritten.collect { "actualgenerators:${it}".toString() } as Set
+        def grew = true
+        while (grew) {
+            grew = false
+            makes.each { result, ways ->
+                if (!gated.contains(result) && ways.every { way -> way.any { gated.contains(it) } }) {
+                    gated << result
+                    grew = true
+                }
+            }
+        }
+        def prehistoric = listIn(uncommented(eras), 'actualGeneratorsPrehistoric')
+        prehistoric.findAll { gated.contains(it) }.each {
+            wrong << "${it} is in the era script's Prehistoric list and is made only out of what this script gates"
+        }
+
+        if (wrong) {
+            throw new GradleException("checkThePackGatesFitTheMod: ${wrong.size()} thing(s) wrong in pack/continuum-2 "
+                    + "(${script.name}, the data pack, ${eras.name}):\n  " + wrong.join('\n  '))
+        }
+        logger.lifecycle("checkThePackGatesFitTheMod: ${out.size()} recipes taken out and ${rewritten.size()} written "
+                + "again, each one datagen writes; ${off.size()} ores switched off, all datagen lays; ${gated.size()} "
+                + "items gated, none of them Prehistoric")
+    }
+}
+tasks.named('check') { dependsOn checkThePackGatesFitTheMod }
+
 // FTB Continuum 2 unifies materials with FTB Materials: a recipe that takes a material by tag
 // is rewritten to take the pack's one item for it, and what a recipe makes is swapped only for
 // an item on FTB Materials' list. What puts ours on that list is
@@ -1084,7 +1266,11 @@ tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
 // tag with no line there is made by our machines and taken by no recipe of the pack, ours
 // included (2026-12-21: the Hammer's dust and the furnace's steel fitted nothing).
 // pack/continuum-2/unified-tags.json is the pack's item for every such tag ours are in, read
-// off its config/ftbmaterials/unifier-db.json (1.2.0). design/continuum-2-balance.md, section 10.
+// off its config/ftbmaterials/unifier-db.json (1.2.0), but for c:silicon: the db says the gem,
+// and the pack's kubejs/server_scripts/recipes/silicon.js puts Modern Industrialization's
+// Silicon Ingot wherever the gem is taken or made, so the ingot is the pack's item
+// (2026-12-21: ours was turned into the gem, which nothing takes).
+// design/continuum-2-balance.md, sections 10 and 11.
 def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUnifierHasEveryMaterialOfOurs') {
     def unifier = file('pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json')
     def unifiedTags = file('pack/continuum-2/unified-tags.json')
