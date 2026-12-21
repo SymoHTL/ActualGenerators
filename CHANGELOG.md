@@ -4,7 +4,7 @@
 
 The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and tested on
 21.1.236). Nothing else is required; JEI, Jade and GuideME are used when they are there.
-In English and German.
+The game's text is in English and German; the guide is in English.
 
 ### Generators
 
@@ -55,7 +55,8 @@ In English and German.
   amethyst and an ender pearl, so a network is there from the first steel.
 - Many pads, one setup: pads wearing one label on a network share their settings and their
   filters. A pad that could not get the label's filter, because you had none to give, is
-  counted by a red banner in every window of the label until it has one.
+  counted by a red banner in every window of the label until it has one, whether the label
+  came by the window, a Config Card or an import.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.
