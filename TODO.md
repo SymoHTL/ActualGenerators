@@ -612,6 +612,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        once pasted elsewhere: fixed the same day, two more tests (nineteen). Left as a limit
        and said in the guide: a pad whose chunk is not loaded when the label's filter is
        taken out stays counted until it loads.
+       Its fourth round passed (the era script's build check run again with its output
+       kept), with one leftover it did not fail and nobody has fixed: `loadedPads` keeps
+       any pad standing at a spot without asking which network it is on, so a pad of
+       ANOTHER network pasted onto the block of a cut-out pad before the old network's
+       next look (forty ticks at most) keeps the old label's count. Open: a check of
+       the pad's network there, with a test seen red first.
      - The eight groups neither reader had read were read on 2026-12-21 (one reader, every
        finding looked up in the code before a page changed). True as written: the tap's rings
        of fins, a pad aimed at a plate's edge, AE2's blocking over twenty machines, the
