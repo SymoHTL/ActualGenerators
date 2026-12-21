@@ -31,10 +31,20 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   of the Logic Pads; with the Unbound Link Card a network of ours carried items, fluids and
   energy across eras. The card's recipe is removed and the card hidden by the pack script
   (`pack/continuum-2/kubejs/server_scripts/actualgenerators.js`); no new jar.
-- [ ] His call: an era for our items. In the pack as installed every item of ours is
-  Future-era (no era tag, `untagged_item_era = "future"`): AE2 and the Time Vault in the
-  first two eras take none of them. Tagging them is a line in the script (the run guide,
-  section 7); which machine belongs to which era is his.
+- [x] An era for our items. His words of 2026-12-21: "what are the Era tags? like you
+  presented the stages nicely cant we map that to what the mods in the pack are already gated
+  to?", and on the three open points: "1 a, 2 a, 3a" (pads and what goes with them Modern
+  with an eye of ender in the pad's recipe; the Spawner Siphon Modern with one Modern
+  ingredient; the Tesla Array Future with a Draconium ingot). Built as a second pack script,
+  `pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js`: 24 items Prehistoric,
+  117 Modern, 2 Future, three recipes changed; no new jar for it
+  (`design/continuum-2-balance.md`, section 9; the run guide, section 6).
+- [ ] His to change in that script (the agent's calls inside his picks): the Energy, Speed,
+  Overclock and Stack Upgrade and the Iron Tier Upgrade are Prehistoric (the sentence he
+  picked from said Modern; they work in the Prehistoric crusher and generator, and a Modern
+  item made in the Prehistoric cannot go into the Time Vault there); the siphon's Modern
+  ingredient is two Blaze Rods; the array takes ONE Draconium Ingot; the Unbound Link Card
+  is Future.
 - [ ] His call: the world's weather where a dimension has skylight and no rain (the End in
   this pack): leave it, or pay only where the biome at the array has rain.
 - [x] The pack's KubeJS scripts, configs and datapacks, read off the instance he installed
@@ -597,7 +607,11 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
        the same day, the six paste tests seen red first. Its second round found data loaded
        over a standing pad on the same network (a gadget's paste) leaving that pad counted for
        the label it wore, and no test for a card bringing a pad onto a network under a label
-       it knows: fixed the same day, five more tests (seventeen).
+       it knows: fixed the same day, five more tests (seventeen). Its third round found a pad
+       that lacked the filter and was cut out by a gadget still counted, and counted twice
+       once pasted elsewhere: fixed the same day, two more tests (nineteen). Left as a limit
+       and said in the guide: a pad whose chunk is not loaded when the label's filter is
+       taken out stays counted until it loads.
      - The eight groups neither reader had read were read on 2026-12-21 (one reader, every
        finding looked up in the code before a page changed). True as written: the tap's rings
        of fins, a pad aimed at a plate's edge, AE2's blocking over twenty machines, the
@@ -787,6 +801,15 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     pasted over itself or another standing pad by a gadget that pastes blocks with their data
     (the Cut and Paste Gadget, `/clone`): the banner counts what the pad there now lacks, no
     more.
+  - The same pad cut out with the Cut and Paste Gadget and not pasted: the banner in the
+    other pads' windows goes down by one. Pasted somewhere else: it is counted once, and a
+    blank Filter put into it takes the count to nought.
+  - In FTB Continuum 2 with both pack scripts in (the run guide's checks 5 and 6): with the
+    item in hand `/continuum2 era` says Prehistoric for a Hammer, Modern for a Logic Pad and
+    Future for a Tesla Array; the recipe viewer shows the pad with an Eye of Ender, the
+    Spawner Siphon with two Blaze Rods and the Tesla Array with a Draconium Ingot, one recipe
+    each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;
+    no item of another mod has lost its era.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
   - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.

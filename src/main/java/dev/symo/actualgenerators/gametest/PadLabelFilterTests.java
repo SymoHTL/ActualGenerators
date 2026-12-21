@@ -45,6 +45,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.placePad;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
+import static dev.symo.actualgenerators.gametest.PadPlacementTests.padState;
 
 /**
  * A label's filter and the pads that could not be given one (Symo's pick, 2026-12-20:
@@ -425,7 +426,76 @@ public final class PadLabelFilterTests {
         helper.succeed();
     }
 
+    /**
+     * A builder's gadget cuts a pad out of the world with its data, the block entity first and
+     * then the block, so the pad never says it left: a pad that lacked the label's filter is
+     * counted in no window from then on.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadThatLackedTheFilterAndWasCutOutOfTheWorldIsNoLongerCounted(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        ServerLevel level = helper.getLevel();
+        theLabelWithOnePadLacking(helper, player);
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "the rig: one pad lacks the filter");
+        cutOut(level, helper.absolutePos(FAR_PAD));
+
+        helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 0,
+                "the pad that lacked the filter was cut out of the world: the pads the label still counts");
+        helper.assertValueEqual(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()), 2, "and the pads its network still has");
+        theFirstTwoStillHaveTheFilter(helper, "the pad that lacked the filter was cut out of the world");
+        helper.succeed();
+    }
+
+    /**
+     * The same cut, and the pad's data put into a plate at another block, a gadget's paste: the
+     * label counts that pad once, where it stands now, and no longer once it has a Filter.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadThatLackedTheFilterCutAndPastedElsewhereIsCountedOnce(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        ServerLevel level = helper.getLevel();
+        CompoundTag[] carried = new CompoundTag[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    theLabelWithOnePadLacking(helper, player);
+                    helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "the rig: one pad lacks the filter");
+                    BlockPos at = helper.absolutePos(FAR_PAD);
+                    carried[0] = level.getBlockEntity(at).saveCustomOnly(level.registryAccess());
+                    cutOut(level, at);
+                    barrel(helper, MIDDLE);
+                    level.setBlockAndUpdate(helper.absolutePos(MIDDLE_PAD), padState(Direction.NORTH));
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    BlockEntity standing = level.getBlockEntity(helper.absolutePos(MIDDLE_PAD));
+                    helper.assertTrue(standing instanceof LogicPadBlockEntity, "the rig: a pad block stands at the middle barrel");
+                    standing.loadCustomOnly(carried[0], level.registryAccess());
+                    helper.assertTrue(face(helper, SOURCE_PAD).networkId().equals(face(helper, MIDDLE_PAD).networkId())
+                            && LABEL.equals(face(helper, MIDDLE_PAD).label()), "the rig: the pasted pad is on the network and wears the label");
+                    helper.assertTrue(face(helper, MIDDLE_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: the pasted pad has no filter");
+
+                    helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
+                            "the pad that lacked the filter was cut out and pasted at another block: the pads the label counts");
+                    helper.assertValueEqual(window(helper, player, MIDDLE_PAD).missingFilters(), 1, "and in the pasted pad's own window");
+                    helper.assertValueEqual(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()), 3, "and the pads its network has");
+
+                    putIn(helper, player, MIDDLE_PAD, ModItems.FILTER.toStack());
+                    helper.assertTrue(filterOf(helper, MIDDLE_PAD).equals(cobblestoneOnly()),
+                            "a blank Filter put into the pasted pad is the label's, but that pad holds " + filterOf(helper, MIDDLE_PAD));
+                    helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 0,
+                            "the pasted pad has its Filter now: the pads the label still counts");
+                    theFirstTwoStillHaveTheFilter(helper, "the pad that lacked the filter was cut, pasted and given a Filter");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ the rig
+
+    /** A gadget's cut: the block entity first, then the block, so nothing of the pad's own runs. */
+    private static void cutOut(ServerLevel level, BlockPos at) {
+        level.removeBlockEntity(at);
+        level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+    }
 
     /**
      * Three pads on one network wearing one label: the first holds a filter that allows

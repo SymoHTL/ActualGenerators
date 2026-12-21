@@ -470,13 +470,18 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       a bit for every filter slot the label fills and the pad does not (`PadSnapshot.
       lackedBy`); `publish`, `relabel`, `adoptLabel`, `leave` and `replaced` note or forget;
       `PadSnapshot.labelOf(face, stood, lacked)` keeps the label's filter in the slots the pad
-      lacks; `padsLackingAFilter(face)` is what `DATA_MISSING_FILTERS` reads, live, so every
+      lacks; `padsLackingAFilter(face)` is what `DATA_MISSING_FILTERS` reads, live (it asks
+      `loadedPads` first, the cached list, so a pad cut out of the world with its data is
+      dropped and what it lacked with it: the judge's third round, 2026-12-21, a cut pad
+      stayed counted and counted twice once pasted elsewhere; `PadLabelFilterTests`'
+      `aPadThatLackedTheFilterAndWasCutOutOfTheWorldIsNoLongerCounted` and
+      `...CutAndPastedElsewhereIsCountedOnce`, red first in run r133), so every
       window of the label shows the same number, and the number is PADS (it was slots). The
       map is worked out and never saved (no new save key): after a restart a pad is counted
       again when its chunk loads and it adopts the label, and an entry for a pad that is not
       loaded can be stale until it is. A pad that is NOT written down as lacking and has its
       filter taken out by hand still takes the filter off the label, as before: that is the
-      gesture for removing a label's filter. Gate `PadLabelFilterTests` (seventeen); the mutation
+      gesture for removing a label's filter. Gate `PadLabelFilterTests` (nineteen); the mutation
       that emptied `forgetLacking` gave "Expected a pad that took the label off is not
       counted for it to be 0, but was 1".
       **A paste is a door too** (2026-12-21, the same day, found by the acceptance judge of
