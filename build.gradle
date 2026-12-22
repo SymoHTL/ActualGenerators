@@ -1088,7 +1088,10 @@ tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
 // modifier datagen writes has its "neoforge:none" in the data pack and the data pack holds no
 // other; and nothing that can only be made out of a gated item is in the era script's
 // Prehistoric list (the Resonance Crusher was: two dust an ore before the pack's first
-// macerator).
+// macerator); and what a recipe taken out made is still made by a recipe left in, is one of
+// the unifier file's items (the pack's item stands for it) or is hidden, so no removal
+// leaves an item of the mod on show that nothing makes (the Hammer, once its sixteen
+// recipes and its own went out on 2026-12-22).
 def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
     def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_gates.js')
     def eras = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js')
@@ -1096,7 +1099,8 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
     def frozen = file('frozen-ids.txt')
     def recipes = file('src/generated/resources/data/actualgenerators/recipe')
     def modifiers = file('src/generated/resources/data/actualgenerators/neoforge/biome_modifier')
-    inputs.files(script, eras, frozen)
+    def unifier = file('pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json')
+    inputs.files(script, eras, frozen, unifier)
     inputs.dir(dataPack)
     inputs.dir(recipes)
     inputs.dir(modifiers)
@@ -1187,7 +1191,8 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
         }
 
         // What is hidden can no longer be made.
-        listIn(text, 'actualGeneratorsNoLongerMade').each { id ->
+        def hidden = listIn(text, 'actualGeneratorsNoLongerMade')
+        hidden.each { id ->
             if (!items.contains(id)) {
                 wrong << "the script hides ${id}, which is no item of the mod"
             } else if (!out.contains(id)) {
@@ -1248,13 +1253,51 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
             wrong << "${it} is in the era script's Prehistoric list and is made only out of what this script gates"
         }
 
+        // What a recipe taken out made is still made, the pack's, or hidden.
+        def resultsOf = { parsed ->
+            def ids = []
+            if (parsed.result instanceof Map && parsed.result.id) {
+                ids << parsed.result.id.toString()
+            }
+            if (parsed.results instanceof List) {
+                parsed.results.findAll { it instanceof Map && it.id }.each { ids << it.id.toString() }
+            }
+            return ids.findAll { it.startsWith('actualgenerators:') }
+        }
+        def unified = (slurper.parse(unifier).items ?: [:]).keySet()
+        if (unified.isEmpty()) {
+            wrong << "${unifier.name} names no item; what a removal leaves unmade was checked against nothing"
+        }
+        def stillMade = rewritten.collect { "actualgenerators:${it}".toString() } as Set
+        def lost = [:]
+        recipes.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (!f.name.endsWith('.json')) {
+                return
+            }
+            def id = 'actualgenerators:' + recipes.toPath().relativize(f.toPath()).toString().replace('\\', '/').replaceAll(/\.json$/, '')
+            def made = resultsOf(slurper.parse(f))
+            if (out.contains(id)) {
+                made.each { lost[it] = id }
+            } else {
+                stillMade.addAll(made)
+            }
+        }
+        if (out && lost.isEmpty()) {
+            wrong << "no recipe taken out makes an item of the mod; what a removal leaves unmade was checked against nothing"
+        }
+        lost.findAll { item, id -> !stillMade.contains(item) && !unified.contains(item) && !hidden.contains(item) }.each { item, id ->
+            wrong << ("${item} can no longer be made (${id} is taken out and no recipe left in makes it) "
+                    + "and is neither one of ${unifier.name}'s items nor hidden")
+        }
+
         if (wrong) {
             throw new GradleException("checkThePackGatesFitTheMod: ${wrong.size()} thing(s) wrong in pack/continuum-2 "
                     + "(${script.name}, the data pack, ${eras.name}):\n  " + wrong.join('\n  '))
         }
         logger.lifecycle("checkThePackGatesFitTheMod: ${out.size()} recipes taken out and ${rewritten.size()} written "
                 + "again, each one datagen writes; ${off.size()} ores switched off, all datagen lays; ${gated.size()} "
-                + "items gated, none of them Prehistoric")
+                + "items gated, none of them Prehistoric; ${lost.size()} items a removal made, each still made, the "
+                + "pack's or hidden")
     }
 }
 tasks.named('check') { dependsOn checkThePackGatesFitTheMod }

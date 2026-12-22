@@ -53,14 +53,25 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   of the materials fix put right, the build gate `checkThePackGatesFitTheMod`
   (`design/continuum-2-balance.md`, section 11; the run guide, section 6). NOT RUN in a
   server or a game.
+- [x] The crusher's gems, its bonus and the Hammer. His words of 2026-12-22: "remove diamond and emerald and set the bonus to 0, also remove hammer recepies".
+  Built beside the jar: `actualgenerators_gates.js` takes nineteen more recipes out (49:
+  the crusher's diamond and emerald ore, the Hammer's sixteen and the Hammer's own, the
+  Hammer hidden), Calcite Dust moved to the Modern list (10 / 131 / 2), the bonus as one
+  line of the server's config in the run guide (section 2, step 6b), the build gate reading
+  that nothing a removal made is left with no recipe (`design/continuum-2-balance.md`,
+  section 11, the addendum). NOT RUN in a server or a game.
+- [ ] His to change in it (the agent's calls): the Hammer's own recipe out and the Hammer
+  hidden; Calcite Dust Modern; the crusher's other yields as they are (two dust a raw ore
+  against the pack's one and a half, redstone 8, lapis 12, quartz 2, coal 2).
 - [ ] His to change in the ladder fix (the agent's calls, section 11 there): one hull for
   four casings; where the pack's part sits in each recipe; the hatches, upgrades and Wrench
   Modern; the Crude Blast Furnace and Calcite Blend hidden and not removed; constantan and
-  aluminium still out of our Electric Blast Furnace; Calcite Dust left ours and Prehistoric;
-  the Hammer and every FE figure as they were.
+  aluminium still out of our Electric Blast Furnace; every FE figure as it was. (Calcite
+  Dust Prehistoric and the Hammer as it was: overtaken on 2026-12-22, the entry above.)
 - [ ] The in-game guide still gives the mod's own steel and tungsten recipes
   (`crude-blast-furnace.md`, `electric-blast-furnace.md`, the crusher page's recipes for
-  iron dust), which the pack script takes out. Only a new jar changes a guide page; his call
+  iron dust), which the pack script takes out, and since 2026-12-22 the Hammer's page and
+  the crusher's gems. Only a new jar changes a guide page; his call
   whether the guide says so for packs, or stays as it is.
 - [ ] The proof run of the pack files, owed since 2026-12-21 and not started while a game
   ran on the PC: the whole server set at the pack's versions with the instance's
@@ -800,6 +811,13 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **FTB Continuum 2, the crusher and the Hammer (2026-12-22), NOT RUN anywhere**: with
+      the new `actualgenerators_gates.js` and `actualgenerators_eras.js` in the server and
+      `tunedBonusPermille = 0` in its `config/actualgenerators-server.toml`: the Hammer is
+      not listed in the recipe viewer and no dust has a recipe with one; the Resonance
+      Crusher has no recipe for diamond ore or emerald ore; 64 raw ore through a crusher
+      that says Tuned give exactly 128 dust; Refractory Bricks can be made with Modern
+      Industrialization's Calcite Dust; `/continuum2 era` on our Calcite Dust says Modern.
 - [ ] **FTB Continuum 2, the ladder fix (2026-12-21), NOT RUN anywhere**: with
       `actualgenerators_gates.js`, the new `actualgenerators_eras.js`, the corrected unifier
       file and unify script and the data pack `actualgenerators_no_ores` in the server and
@@ -814,9 +832,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       blend in its hatch, says "No recipe for this".
 - [ ] **FTB Continuum 2, the materials fix (2026-12-21), NOT RUN anywhere**: with
       `config/ftbmaterials/unifier/actualgenerators.json` and `actualgenerators_unify.js` in the
-      server and the server restarted, the Hammer on raw iron gives Modern Industrialization's
-      Iron Dust, the Crude Blast Furnace its Steel Ingot, four of those and a Refractory Bricks
-      block make the Machine Casing, our own dusts and ingots are gone from the recipe viewer,
+      server and the server restarted, the Resonance Crusher on raw iron gives Modern
+      Industrialization's Iron Dust, our own dusts and ingots are gone from the recipe viewer,
       and an old dust of ours in a crafting grid becomes the pack's. Owed with it: the
       whole-server-set run with the pack's `config/ftbmaterials/` copied in
       (`knowledge/pack-compat-run.md`), not started while a game ran on the PC.
@@ -857,7 +874,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     other pads' windows goes down by one. Pasted somewhere else: it is counted once, and a
     blank Filter put into it takes the count to nought.
   - In FTB Continuum 2 with both pack scripts in (the run guide's checks 5 and 6): with the
-    item in hand `/continuum2 era` says Prehistoric for a Hammer, Modern for a Logic Pad and
+    item in hand `/continuum2 era` says Prehistoric for Refractory Bricks, Modern for a Logic
+    Pad and
     Future for a Tesla Array; the recipe viewer shows the pad with an Eye of Ender, the
     Spawner Siphon with two Blaze Rods and the Tesla Array with a Draconium Ingot, one recipe
     each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;

@@ -10,7 +10,8 @@ pack and what was not: section 11 here and `knowledge/pack-compat-run.md`.
 
 ## 1. What you add
 
-Six files and one folder. Nothing of the pack is edited or replaced.
+Six files and one folder, and one line of the mod's own config is changed (section 2, step
+6b). Nothing of the pack is edited or replaced.
 
 | File | Where it comes from | Where it goes | Who needs it |
 |---|---|---|---|
@@ -24,7 +25,7 @@ Six files and one folder. Nothing of the pack is edited or replaced.
 
 **`actualgenerators.json` is not optional.** The pack turns every mod's dusts, ingots, raw
 ores and metal blocks into one item each (FTB Materials), and without this file the mod's
-Hammer, crusher and furnaces make dust and steel that no recipe takes, the mod's own
+Resonance Crusher and furnaces make dust and ingots that no recipe takes, the mod's own
 included. `actualgenerators_unify.js` goes with it (section 6).
 
 The jar is the mod. The first two scripts are the pack's settings for it (section 6):
@@ -69,8 +70,8 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
    Expected: it starts as before and ends on a line like `Done (63.2s)! For help, type "help"`.
 6. Look at what the start wrote:
    - `config/actualgenerators-server.toml` now exists in the server folder. It holds every
-     balance number of the mod; the server sends it to each player who joins. You do not
-     need to change anything in it.
+     balance number of the mod; the server sends it to each player who joins. One line of
+     it is changed in step 6b.
    - `logs/kubejs/server.log` has no line with `actualgenerators.js` or
      `actualgenerators_eras.js` and `Error` in it, and no line `no such item, left out of its
      era`.
@@ -83,6 +84,14 @@ client: in the CurseForge app, right-click the FTB Continuum 2 profile and choos
      no line `Couldn't load tag ftb:era/`, no line `Couldn't load tag
      c:hidden_from_recipe_viewers` and no line `can't read json file` with
      `actualgenerators.json` in it.
+6b. **The Resonance Crusher's bonus off.** Stop the server. Open
+   `config/actualgenerators-server.toml` in a text editor, go to the section
+   `[resonance_crusher]` and change the line `tunedBonusPermille = 250` to
+   `tunedBonusPermille = 0`. Save and start the server.
+   Expected: the line still reads `tunedBonusPermille = 0` after the start. A crusher
+   then gives what its recipe says and no more; one tuned to its material is only faster.
+   (As shipped a tuned crusher shakes one more item loose from one in four.) No script can
+   set this: it is the mod's config, and only the server's file counts.
 7. Make yourself an operator if you are not one (`op <your name>` in the server console):
    the checks of section 5 use commands.
 
@@ -112,6 +121,8 @@ The instance is its own server.
 4. Start the pack and open (or make) the world.
    Expected: `config/actualgenerators-server.toml` and `config/actualgenerators-client.toml`
    appear in the instance folder.
+5. Close the game, set `tunedBonusPermille = 0` under `[resonance_crusher]` in
+   `config/actualgenerators-server.toml` (section 2, step 6b), and start the pack again.
 
 ## 5. See that it took
 
@@ -129,8 +140,8 @@ In game, as an operator (single player: with cheats on).
 4. **No Unbound Link Card.** Search `Unbound Link Card` in the recipe viewer.
    Expected: it is not listed. (With hidden items shown it is there and has no recipe.)
 5. **The era of our items.** Hold the item and run `/continuum2 era`.
-   Expected: a Hammer is Prehistoric, a Resonance Crusher and a Logic Pad are Modern, a
-   Tesla Array is Future
+   Expected: Refractory Bricks are Prehistoric, a Resonance Crusher and a Logic Pad are
+   Modern, a Tesla Array is Future
    (section 6 has the whole list). Without `actualgenerators_eras.js` every item of the mod
    says Future. The command is the pack's own; it was read off the pack's mod, not run.
 6. **The three recipes.** Look up the Logic Pad, the Spawner Siphon and the Tesla Array in
@@ -138,21 +149,25 @@ In game, as an operator (single player: with cheats on).
    Expected: the pad's recipe has an Eye of Ender in its middle, the siphon's a Blaze Rod in
    each top corner, the array's a Draconium Ingot in its top right corner, and each item has
    that one recipe only.
-7. **The pack's materials.** Put the Hammer and an Iron Ingot into a crafting grid (the
-   Hammer is a crafting tool, not a pickaxe).
-   Expected: Modern Industrialization's Iron Dust. The mod's own dusts, ingots, raw ores and
-   metal blocks are not listed in the recipe viewer. One made before the file went in turns
-   into the pack's in a crafting grid.
+7. **The pack's materials.** Look up the Resonance Crusher's recipes in the recipe viewer.
+   Expected: iron ore and raw iron give Modern Industrialization's Iron Dust. The mod's own
+   dusts, ingots, raw ores and metal blocks are not listed in the recipe viewer. One made
+   before the file went in turns into the pack's in a crafting grid.
 8. **The gates.** In the recipe viewer:
    - the Machine Casing's recipe has a Basic Machine Hull in its top left corner;
    - the Copper Heating Coil's has a Cupronickel Coil, the Geothermal Casing's an Advanced
      Machine Hull, the Extreme Temperature Casing's a Turbo Machine Hull;
-   - the Crude Blast Furnace and the Calcite Blend are not listed;
+   - the Crude Blast Furnace, the Calcite Blend and the Hammer are not listed, and no dust
+     has a crafting recipe with a Hammer in it;
+   - the Resonance Crusher has no recipe for diamond ore and none for emerald ore;
    - the pack's Steel Ingot has no recipe in a machine of the mod, and neither has its
      Tungsten Ingot or its Silicon Ingot.
 9. **No ores of the mod.** Run `/datapack list`.
    Expected: `actualgenerators_no_ores` is among the enabled packs. Chunks made from then on
    hold no ore block of the mod; chunks that exist keep theirs.
+9b. **The crusher's bonus.** `config/actualgenerators-server.toml` of the server reads
+   `tunedBonusPermille = 0`. In the game: 64 raw ore through a crusher that says `Tuned`
+   give exactly 128 dust.
 10. **A script itself**, after any change to it: `/reload`, then check 2, 5 or 8 again. After
    a change to `actualgenerators.json` or to the data pack: restart the server.
 
@@ -195,11 +210,13 @@ AE2 or Refined Storage network and the Time Vault refuse an item in an era earli
 item's own, and the Time Vault takes an item only in its own era or a later one. The script
 has three lists, and every item of the mod stands in exactly one:
 
-- **Prehistoric** (11): the Hammer, the Magnet, Refractory Bricks, the five dusts of the
-  first age (calcite, coal, copper, gold, iron), steel, and the two things
-  `actualgenerators_gates.js` leaves without a recipe, for those made before it went in: the
-  Crude Blast Furnace and the Calcite Blend.
-- **Modern** (130): everything else. The Machine Casing takes a Basic Machine Hull of the
+- **Prehistoric** (10): the Magnet, Refractory Bricks, four dusts (coal, copper, gold,
+  iron), steel, and the three things `actualgenerators_gates.js` leaves without a recipe,
+  for those made before it went in: the Hammer, the Crude Blast Furnace and the Calcite
+  Blend.
+- **Modern** (131): everything else. The mod's Calcite Dust is here since 2026-12-22: with
+  the Hammer's recipes out only the Resonance Crusher makes it. The Machine Casing takes a
+  Basic Machine Hull of the
   Modern era (`actualgenerators_gates.js`), so every machine of the mod is Modern or later,
   the Resonance Crusher and the Hydrostatic Generator included, and with them what does
   nothing without a machine: every hatch, the four upgrades, the tier upgrades and the
@@ -242,7 +259,7 @@ ladder, not on it: its steel was two iron dust and a blend of calcite and coal i
 bricks, and that steel was all its first machines cost. The script and the data pack put the
 mod on the ladder.
 
-**What the script takes out** (the list `actualGeneratorsRecipesOut`, 30 recipes; to have
+**What the script takes out** (the list `actualGeneratorsRecipesOut`, 49 recipes; to have
 one back, delete its line):
 
 - the mod's steel recipe, the Crude Blast Furnace's own recipe and the Calcite Blend's. The
@@ -253,6 +270,14 @@ one back, delete its line):
 - the mod's silicon recipe. The pack's silicon is Modern Industrialization's Silicon Ingot.
 - the mod's 24 furnace and blast furnace recipes for dusts, raw ores and ores. The pack
   smelts none of these in a plain furnace.
+- the Resonance Crusher's recipes for diamond ore and for emerald ore (two gems an ore).
+  Its other recipes stay as they are.
+- the Hammer's sixteen recipes (a dust out of an ingot or a raw ore in a crafting grid,
+  before the pack's first macerator) and the Hammer's own recipe, since it does nothing
+  else; the Hammer is hidden in the recipe viewer. A Hammer made before stays and does
+  nothing. The mod's Refractory Bricks take any calcite dust: without the Hammer the first
+  comes from the pack, which lays Calcite Ore in its lapis veins and crushes it in Modern
+  Industrialization's macerator (two steps, Calcite Dust at the end).
 
 **What the script writes again** (one block each; delete a block to have the mod's recipe
 back). Each is the mod's recipe with one part of the pack's ladder in it:
@@ -320,8 +345,9 @@ The list is `config/ftbmaterials/unifier-db.json` plus every file in
   went in, a vein of the mod is laid as the pack's ore block, as the pack does with every
   other mod's ores. Chunks that exist keep the mod's ore blocks; mined, they drop the pack's
   raw ore. **To keep the mod's ore blocks in new chunks, delete the `"ore_blocks"` part.**
-- Calcite Dust, wolframite ore and Rock Salt stay the mod's: the pack has no item for the
-  first and no ore block for the other two.
+- Calcite Dust, wolframite ore and Rock Salt stay the mod's: the pack's list has no line
+  for the first (Modern Industrialization's Calcite Dust and the mod's share the tag
+  `c:dusts/calcite`, and the mod's recipes take either) and no ore block for the other two.
 
 To take one item out of the unification, delete its line in BOTH files (the script's table
 is the json's `"items"`, line for line) and restart the server.
@@ -348,6 +374,10 @@ numbers stand in `config/actualgenerators-server.toml` under `[annihilation_furn
 Stop the server, change the numbers, start it. On a server only the server's file counts.
 The table of what each setting pays is in `design/continuum-2-balance.md`, section 4.
 
+**The crusher's bonus back.** `tunedBonusPermille` under `[resonance_crusher]` in the same
+file: 250 is the mod's own figure (one more item from one in four), 0 is what section 2 sets
+for this pack, 1000 the most it takes.
+
 **Another era for an item of the mod**: section 6, `actualgenerators_eras.js`.
 
 ## 8. What is different in this pack
@@ -365,7 +395,11 @@ Read off the pack's files as installed (1.2.0) and off its mods.
 - **No steel from the mod, and no machine before electricity** (`actualgenerators_gates.js`,
   section 6). The pack's steel comes out of its Steam Blast Furnace; the mod's Machine
   Casing takes that steel and a Basic Machine Hull. In the Prehistoric the mod gives a
-  Hammer, a Magnet and Refractory Bricks.
+  Magnet and Refractory Bricks.
+- **No Hammer, no gems out of the crusher, no bonus** (`actualgenerators_gates.js` and one
+  line of the config, section 2 step 6b). Dust comes out of the pack's macerator until the
+  Resonance Crusher is had; the crusher gives what its recipes say (two dust an ore or a
+  raw ore) and crushes neither diamond nor emerald ore.
 - **Lead, nickel, silver, tungsten and aluminium are the pack's**: the mod's six ores are
   switched off by the data pack, and every recipe of the mod takes the pack's ingots (`c:`
   tags).
@@ -416,9 +450,11 @@ Send these files, from the side that had the problem (server folder or instance 
 | An item of the mod says Future where section 6 says otherwise | `actualgenerators_eras.js` is not in `kubejs/server_scripts` of the SERVER, or its id was left out (`no such item` in `logs/kubejs/server.log`) |
 | Items of OTHER mods have lost their era | `logs/latest.log` says `Couldn't load tag ftb:era/...`: take `actualgenerators_eras.js` out, `/reload`, and send both logs |
 | The Logic Pad, the Spawner Siphon or the Tesla Array has two recipes, or the old one | An error in `actualgenerators_eras.js` (`logs/kubejs/server.log`); `/reload` after a change |
-| The Hammer, the crusher or a furnace gives the mod's OWN dust or steel, and nothing takes it | `actualgenerators.json` is not in `config/ftbmaterials/unifier` of the SERVER, or the server was not restarted after it went in |
+| The crusher or a furnace gives the mod's OWN dust or ingot, and nothing takes it | `actualgenerators.json` is not in `config/ftbmaterials/unifier` of the SERVER, or the server was not restarted after it went in |
 | The mod's own dusts and ingots are listed in the recipe viewer | `actualgenerators_unify.js` is not in `kubejs/server_scripts` of the SERVER |
 | The Machine Casing still has the mod's recipe (no hull), or steel still comes out of the Crude Blast Furnace | `actualgenerators_gates.js` is not in `kubejs/server_scripts` of the SERVER, or it wrote a line into `logs/kubejs/server.log`; `/reload` after a change |
+| The Hammer can still be crafted, or diamond ore still has a Resonance Crusher recipe | `actualgenerators_gates.js` on the SERVER is an older copy (the one of 2026-12-22 names 49 recipes); replace it, then `/reload` |
+| A tuned crusher still gives more than its recipe says | `tunedBonusPermille` is not 0 in `config/actualgenerators-server.toml` of the SERVER, or the server was not restarted after the change |
 | New chunks still hold the mod's ores | `/datapack list` does not name `actualgenerators_no_ores`: the folder is not in the `datapacks` folder the server reads (try `<world folder>/datapacks`), or the server was not restarted |
 | A Crude Blast Furnace says `No recipe for this` | That is the gates script at work (section 6): the pack's steel comes from its Steam Blast Furnace |
 | A machine stands still | Its window and Jade say the one thing it waits for |
@@ -448,6 +484,12 @@ that the hull, coil and silicon ids are the pack's, and that the `datapacks` fol
 `mods` is read on a server are read off the pack's files and its mods' classes, not seen.
 The figures of the check above are of the two scripts as they were on 2026-12-20, before
 13 items moved from the Prehistoric list to the Modern one.
+
+NOT RUN either: the change of 2026-12-22 (the crusher's two gem recipes, the Hammer and its
+sixteen recipes out; Calcite Dust in the Modern list; the bonus line of the config). The
+build's check reads it too, and since that day also that nothing a removal made is left on
+show with no recipe. That the pack lays Calcite Ore in its Prehistoric lapis veins and that
+its macerator makes Calcite Dust of it is read off the pack's files, not seen in a game.
 
 Not checked: the mod and the scripts in the real pack with the pack's own scripts, configs
 and era tags loaded (in the test server the era tags held the mod's items only, so what the

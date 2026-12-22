@@ -66,9 +66,11 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   steel, before the pack's first Bronze Macerator (Symo, first session, 2026-12-21: "our
   steel is way easier, the resonance crusher is also broken (in terms of gating/easy access
   earlier)"; `design/continuum-2-balance.md` section 8 had compared the steel ITEM'S era and
-  called it "nothing to do"). `actualgenerators_gates.js` takes thirty recipes of ours out
+  called it "nothing to do"). `actualgenerators_gates.js` takes forty-nine recipes of ours out
   (steel, the Crude Blast Furnace, tungsten, silicon, every furnace recipe for a dust or an
-  ore) and writes seven again: the four casings each with a part of Modern
+  ore, and since 2026-12-22 the Resonance Crusher's two for diamond and emerald ore, the
+  Hammer's sixteen and the Hammer's own; Symo that day: "remove diamond and emerald and set the bonus to 0, also remove hammer recepies")
+  and writes seven again: the four casings each with a part of Modern
   Industrialization's ladder (Basic Machine Hull, Cupronickel Coil, Advanced and Turbo
   Machine Hull) and three with the pack's Silicon Ingot; the data pack
   `datapacks/actualgenerators_no_ores/` switches our six ores off (his picks, section 11
@@ -77,14 +79,23 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   count, a pattern that fits its key, every ingredient of ours kept and one the mod's does
   not take; what is hidden has its recipe out; the data pack has a `neoforge:none` file for
   every biome modifier datagen writes and no other; nothing made only out of a gated item is
-  in the era script's Prehistoric list. Green on its first run, so red by mutation on
+  in the era script's Prehistoric list; what a recipe taken out made is still made by a
+  recipe left in, is an item of the unifier file or is hidden, red by mutation on 2026-12-22,
+  two: the Hammer off the hidden list, `crushing/calcite` taken out as well. The rest was
+  green on its first run, so red by mutation on
   2026-12-21, ten, each with its own message: a removed id misspelt, a count changed, an
   ingredient of ours dropped, an id the mod does not register, an ore's file deleted, the
   crusher back in the Prehistoric list, a pattern letter without a key, an item hidden with
   its recipe left in, a file of another type, a rewrite that adds nothing). A new machine
   whose recipe takes no casing of ours is NOT seen by it: HAZARD, a judgment step, a new
   recipe is read against the pack's route before its era line is written. A new ore gets
-  its file in the data pack in the same commit (the gate is red without it). The pack's
+  its file in the data pack in the same commit (the gate is red without it). **The
+  crusher's bonus for a tuned material is 0 in that pack by one line of the SERVER'S
+  config** (`tunedBonusPermille` under `[resonance_crusher]` in
+  `config/actualgenerators-server.toml`; the run guide's step 6b), which no script and no
+  file of `pack/continuum-2/` sets: HAZARD (no gate; a line he edits, and a comparison of
+  a machine of ours with the pack's reads the config keys that multiply a recipe, not the
+  recipe alone). The pack's
   silicon is Modern Industrialization's Silicon Ingot and not FTB Materials' gem (the
   pack's `silicon.js`): the unifier file, the unify script and `unified-tags.json` say the
   ingot. HAZARD: a NEW material tag is not seen (the tag list is read off the pack's

@@ -504,12 +504,12 @@ Capacitance Cage, the Tesla Array).
 - The Crude Blast Furnace and the Calcite Blend are hidden, not removed: one that stands
   keeps standing and says "No recipe for this".
 - Constantan and aluminium stay in our Electric Blast Furnace, which makes nothing else now.
-- Calcite Dust stays ours and is made with the Hammer in the Prehistoric. The pack has its
+- OVERTAKEN 2026-12-22 (the addendum below): Calcite Dust stays ours and is made with the Hammer in the Prehistoric. The pack has its
   own (Modern Industrialization's, off a macerator, a quest of its MV chapter) and takes it
   by item, so ours goes into our Refractory Bricks and nowhere of the pack's. Making ours
   into the pack's, as section 10 did for the other dusts, would hand the pack's out early.
-- The Hammer (level with Modern Industrialization's Forge Hammer), the pads' recipes and
-  every FE figure stay.
+- The pads' recipes and every FE figure stay. (OVERTAKEN 2026-12-22: "The Hammer (level
+  with Modern Industrialization's Forge Hammer)" stays.)
 - The in-game guide still says how the mod's own steel and tungsten are made; only a new jar
   changes a guide page, and a jar is not what this fix is.
 
@@ -523,3 +523,40 @@ Silicon Ingot are in Modern Industrialization's jar, the pack's own data pack
 read by FTB Obsidian (`Obsidian.DATA_PACKS_PATH`, the game directory's `datapacks`, added as
 a source of server data packs; read off the class's strings). Whether FTB Materials takes a
 unifier line whose target is not its own list's item for that tag is not known.
+
+### 2026-12-22: the crusher's gems and bonus, the Hammer
+
+He asked: "does the resonance cursher have the diamong recepie removed? what all did you
+change". It had not: no crushing recipe was touched on 2026-12-21. What the answer flagged:
+the option he had picked ("With electricity") said "2 diamonds an ore is then the pack's own
+electric rate", and that left out the crusher's bonus for a tuned material (config
+`tunedBonusPermille`, 250 as shipped, so about 2.5 an ore) and the raw ores (two dust each
+against the pack's macerator's one and a half). Three options were put to him: the gem
+recipes out, the bonus to nought, the other yields down to the macerator's.
+
+His words: "remove diamond and emerald and set the bonus to 0, also remove hammer recepies".
+
+Built, beside the jar and not in it:
+
+- `actualgenerators_gates.js` takes out nineteen more recipes (49 in all): the crusher's
+  `crushing/diamond_ore` and `crushing/emerald_ore`, the Hammer's sixteen (`hammer/...`) and
+  the Hammer's own.
+- The bonus is the mod's server config, which no script reaches: one line he changes on the
+  server, `tunedBonusPermille = 0` under `[resonance_crusher]` in
+  `config/actualgenerators-server.toml` (the run guide, section 2, step 6b).
+- The build gate also reads that nothing a removal made is left on show with no recipe.
+
+The agent's calls, each his to change:
+
+- The Hammer's own recipe is out too and the Hammer is hidden in the recipe viewer: with
+  its sixteen recipes gone it does nothing. One made before stays.
+- Calcite Dust moves from the Prehistoric list to the Modern one: only the crusher makes
+  ours now. The first Refractory Bricks take the pack's, through the tag `c:dusts/calcite`
+  (Modern Industrialization's Calcite Dust; the pack lays Calcite Ore in its Prehistoric
+  lapis veins and its macerator crushes it in two steps at 2 EU a tick; read off
+  `kubejs/server_scripts/recipes/mi_materials.js` and `datapacks/ftb.zip`).
+- The crusher's other yields stay (two dust an ore or a raw ore, three copper, redstone 8,
+  lapis 12, quartz 2, coal 2): he picked the first two options and not the third.
+
+Not run: nothing of this in a server or a game. The gate was red twice by mutation, each
+with its own message; Node read both scripts' syntax.

@@ -812,6 +812,34 @@ Casing, the Resonance Crusher and the Hydrostatic Generator into the Prehistoric
   or silicon, craft a casing out of bare steel or smelt a dust are red by design; which ones
   is not recorded yet.
 
+### A removal is read both ways: the Hammer, the crusher's gems and its bonus (2026-12-22)
+
+Symo, a day into the pack: "does the resonance cursher have the diamong recepie removed?"
+and then "remove diamond and emerald and set the bonus to 0, also remove hammer recepies".
+
+- **The comparison had read the recipe and not the config.** The option he picked on
+  2026-12-21 said the crusher's two diamonds an ore were "the pack's own electric rate". A
+  tuned crusher pays `tunedBonusPermille` on top (250 as shipped), and a raw ore gave two
+  dust where the pack's macerator gives one and a half. A yield of ours is the recipe times
+  every config key that multiplies it.
+- **That key is not a script's.** KubeJS reaches recipes and tags; a balance number of ours
+  is the server's `config/actualgenerators-server.toml`, one line he edits with the server
+  stopped. Nothing in `pack/continuum-2/` can carry it.
+- **A recipe taken out is read both ways**: what still MAKES each thing it made, and what
+  TAKES that thing. With the Hammer's recipes out, our Calcite Dust comes out of the crusher
+  only, the crusher needs a Machine Casing, the casing a Refractory Bricks block, and the
+  bricks calcite dust. No loop, because the bricks take the tag `c:dusts/calcite` and Modern
+  Industrialization's Calcite Dust is in it: the pack lays Calcite Ore in
+  `ore_vein/prehistoric/lapis.json` and `mi_materials.js` crushes it in two macerator steps
+  at 2 EU a tick (read off the files, not seen in a game). The gate reads the first half
+  since that day (an item a removal made is still made, the unifier's, or hidden); the
+  second half, a taker left with no route, is read by hand.
+- **A gate's failure branch runs only when it fails.** The new check was green, and both
+  mutations were red with `No signature of method: java.lang.String.positive()`: its message
+  line began with a `+`, which Groovy reads as a new statement. A green run never reaches
+  that line. The red counted on the second try, with the check's own message.
+- NOT RUN in a server or a game. `design/continuum-2-balance.md` section 11, the addendum.
+
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since
