@@ -24,4 +24,12 @@ public interface ForeignMachines {
      * for a block the mod does not know.
      */
     boolean fillsFromOutside(Level level, BlockPos pos, int tank);
+
+    /**
+     * The block whose own slots and tanks this port shows, where a port has none of its own:
+     * two such ports are two ways into one store. The port itself everywhere else.
+     */
+    default BlockPos storeAt(Level level, BlockPos port) {
+        return port;
+    }
 }

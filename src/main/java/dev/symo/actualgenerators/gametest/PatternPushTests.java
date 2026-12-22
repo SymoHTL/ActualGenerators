@@ -23,9 +23,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -373,6 +375,87 @@ public final class PatternPushTests {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * Two pads on two sides of ONE block are two ways into one store: a barrel with a single slot
+     * free and a hatch of ours with a single tank take no pattern of two things, whichever sides
+     * the two pads are on, and nothing of it moves. A second free slot, and the pattern goes whole.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void twoPadsOnOneBlockAreTwoWaysIntoOneStore(GameTestHelper helper) {
+        List<BlockPos> blocks = List.of(new BlockPos(4, 2, 2), new BlockPos(6, 2, 2), new BlockPos(8, 2, 2));
+        helper.setBlock(blocks.get(0), Blocks.BARREL);
+        helper.setBlock(blocks.get(1), ModBlocks.ITEM_INPUT_HATCH.get());
+        helper.setBlock(blocks.get(2), ModBlocks.FLUID_INPUT_HATCH.get());
+        List<List<PadFace>> pads = new ArrayList<>();
+        for (BlockPos block : blocks) {
+            LogicPadTests.pad(helper, block.south(), Direction.NORTH);
+            LogicPadTests.pad(helper, block.above(), Direction.DOWN);
+            pads.add(List.of(LogicPadTests.face(helper, block.south(), Direction.NORTH), LogicPadTests.face(helper, block.above(), Direction.DOWN)));
+        }
+        helper.setBlock(PUSHER, Blocks.BARREL);
+        LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
+        PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+        network(helper, door, pads.stream().flatMap(List::stream).toList(), FIRST_INJECTOR, TransferKind.ITEM, TransferKind.FLUID);
+        List<ItemStack> ironAndCoal = List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL));
+        for (int block = 0; block < 2; block++) {
+            String name = helper.getBlockState(blocks.get(block)).getBlock().getName().getString();
+            // the other blocks take nothing while this one is asked
+            for (int other = 0; other < blocks.size(); other++) {
+                for (PadFace pad : pads.get(other)) {
+                    pad.link(CHANNEL, TransferKind.ITEM).setRole(other == block, false);
+                }
+            }
+            IItemHandler store = storeOf(helper, blocks.get(block));
+            for (int slot = 0; slot < store.getSlots() - 1; slot++) {
+                helper.assertTrue(store.insertItem(slot, new ItemStack(Items.COBBLESTONE), false).isEmpty(), "the rig: slot " + slot + " of " + name + " is taken");
+            }
+            helper.assertTrue(!pushAll(door, ironAndCoal, List.of()), "a pattern of two items waits while one slot is free: " + name);
+            helper.assertValueEqual(countIn(store, Items.RAW_IRON) + countIn(store, Items.COAL) + stockOf(helper, Items.RAW_IRON) + stockOf(helper, Items.COAL),
+                    0, "and nothing of it moved, neither into it nor back into the pusher: " + name);
+            emptySlot(helper, blocks.get(block), 0);
+            helper.assertTrue(pushAll(door, ironAndCoal, List.of()), "with a second slot free it goes: " + name);
+            helper.assertValueEqual(countIn(store, Items.RAW_IRON) + "/" + countIn(store, Items.COAL), "1/1", "whole: " + name);
+        }
+        FluidStack water = new FluidStack(Fluids.WATER, 1_000);
+        FluidStack spirit = new FluidStack(ModFluids.ETHANOL.source().get(), 250);
+        HatchBlockEntity tank = helper.getBlockEntity(blocks.get(2));
+        helper.assertTrue(!pushAll(door, List.of(), List.of(water, spirit)), "a pattern of two fluids waits at a block of one tank");
+        helper.assertValueEqual(tank.tank().getFluidAmount(), 0, "and nothing of it moved");
+        helper.assertTrue(pushAll(door, List.of(), List.of(water)), "one fluid goes");
+        helper.assertValueEqual(tank.tank().getFluidAmount(), 1_000, "whole");
+        helper.succeed();
+    }
+
+    private static boolean pushAll(PadFace door, List<ItemStack> items, List<FluidStack> fluids) {
+        return door.pushWhole(items.stream().map(ItemStack::copy).toList(), fluids.stream().map(FluidStack::copy).toList(),
+                EnumSet.of(Direction.SOUTH), null);
+    }
+
+    /** What a pipe on the block's south side sees. */
+    private static IItemHandler storeOf(GameTestHelper helper, BlockPos pos) {
+        IItemHandler store = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), Direction.SOUTH);
+        if (store == null) {
+            throw new GameTestAssertException("the rig: nothing takes items at " + pos);
+        }
+        return store;
+    }
+
+    private static int countIn(IItemHandler store, Item item) {
+        int found = 0;
+        for (int slot = 0; slot < store.getSlots(); slot++) {
+            found += countOf(store.getStackInSlot(slot), item);
+        }
+        return found;
+    }
+
+    private static void emptySlot(GameTestHelper helper, BlockPos pos, int slot) {
+        if (helper.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            hatch.items().setStackInSlot(slot, ItemStack.EMPTY);
+        } else {
+            container(helper, pos).setItem(slot, ItemStack.EMPTY);
+        }
     }
 
     /** A barrel with the south door, and a pad on the south face of each machine, items and fluids on one network. */

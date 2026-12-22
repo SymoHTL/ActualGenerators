@@ -1477,7 +1477,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     machine") — gates `PatternPushTests.aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
     `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
     `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank` and, among AE2 and that mod itself
-    (`-Pcompat` only), `ModernIndustrializationTests`. HAZARD: another mod's multiblock with
+    (`-Pcompat` only), `ModernIndustrializationTests`. **Two pads on two sides of one block are two
+    ways into ONE store** (`WholePush.Plan.slotsBehind` / `tanksBehind`): what is planned is kept by
+    the block and not by the handler a side hands out, or the one free slot is promised twice and
+    half a pattern goes in (found by the acceptance judge of 2026-12-22; nobody had reported it)
+    — gate `PatternPushTests.twoPadsOnOneBlockAreTwoWaysIntoOneStore`. HAZARD: a block whose sides
+    each show only a PART of its slots, two of them the same part, is still planned as two; no gate,
+    nothing a handler answers tells it from a furnace. HAZARD: another mod's multiblock with
     ports on separate blocks is still a machine a port, and nothing says which mods those are;
     no gate, a class under `compat/` for each is the fix.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
