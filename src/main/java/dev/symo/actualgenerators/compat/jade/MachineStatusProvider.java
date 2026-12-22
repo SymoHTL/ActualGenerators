@@ -60,6 +60,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     private static final String KEY_TUNED = "Tuned";
     private static final String KEY_FORMED = "Formed";
     private static final String KEY_HALT = "Halt";
+    private static final String KEY_HALT_NUMBER = "HaltNumber";
+    private static final String KEY_NOTE = "Note";
     private static final String KEY_STRUCTURE = "Structure";
     private static final String KEY_BATCH = "Batch";
     private static final String KEY_EFFICIENCY = "Efficiency";
@@ -99,6 +101,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         }
         if (machine.halt() != Halt.NONE) {
             data.putInt(KEY_HALT, machine.halt().ordinal());
+            data.putInt(KEY_HALT_NUMBER, machine.haltNumber());
         }
 
         boolean warmup = machine.usesWarmupRamp();
@@ -131,9 +134,13 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
                 if (controller instanceof ElectricBlastFurnaceBlockEntity furnace) {
                     data.putInt(KEY_COIL_HEAT, furnace.heat());
                 }
-                if (controller instanceof ChemicalPlantBlockEntity plant && plant.making() != null) {
-                    data.putString(KEY_MAKING, plant.making().toString());
-                    data.putBoolean(KEY_MAKING_FLUID, plant.makingFluid());
+                if (controller instanceof ChemicalPlantBlockEntity plant) {
+                    if (plant.note() != ChemicalPlantBlockEntity.Note.NONE) {
+                        data.putIntArray(KEY_NOTE, new int[]{plant.note().ordinal(), plant.noteFirst(), plant.noteSecond()});
+                    } else if (plant.making() != null) {
+                        data.putString(KEY_MAKING, plant.making().toString());
+                        data.putBoolean(KEY_MAKING_FLUID, plant.makingFluid());
+                    }
                 }
                 if (controller instanceof AnnihilationFurnaceBlockEntity furnace) {
                     data.putInt(KEY_EFFICIENCY, (furnace.efficiencyPermille() + 5) / 10);
@@ -169,7 +176,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         // The window's status line. "Not formed" is the structure's own line below.
         Halt halt = Halt.byOrdinal(data.getInt(KEY_HALT));
         if (halt != Halt.NONE && halt != Halt.NOT_FORMED) {
-            tooltip.add(Component.translatable(halt.key()).withStyle(ChatFormatting.RED));
+            tooltip.add(halt.line(data.getInt(KEY_HALT_NUMBER)).withStyle(ChatFormatting.RED));
         }
 
         if (data.contains(KEY_FORMED)) {
@@ -184,6 +191,10 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         }
         if (data.contains(KEY_COIL_HEAT)) {
             tooltip.add(Component.translatable("jade.actualgenerators.coil_heat", data.getInt(KEY_COIL_HEAT)));
+        }
+        int[] note = data.getIntArray(KEY_NOTE);
+        if (note.length == 3) {
+            tooltip.add(ChemicalPlantBlockEntity.Note.byOrdinal(note[0]).line(note[1], note[2]));
         }
         if (data.contains(KEY_MAKING)) {
             // The window's own line: a lot of 225 refines one thing, and which is not on the block.

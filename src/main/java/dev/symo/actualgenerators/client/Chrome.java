@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.HolderSet;
 import net.minecraft.Util;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -78,6 +79,7 @@ final class Chrome {
     static final int INK_LIGHT = 0xFFF4F4F4;
     static final int BOLT_RED = 0xFFE83030;
     static final int DROP_BLUE = 0xFF6FC3FF;
+    static final int FLASK_VIOLET = 0xFFA45AE0;
     /** The torch: a lit head on a stick, so it is not another red bolt. */
     static final int REDSTONE_RED = 0xFFFF3B3B;
     static final int TORCH_BROWN = 0xFF7A4A24;
@@ -289,7 +291,7 @@ final class Chrome {
     }
 
     static String amountText(int value, @Nullable TransferKind kind) {
-        if (kind == TransferKind.FLUID) {
+        if (kind != null && kind.inMillibuckets()) {
             return scaled(value, 1000, "B");
         }
         if (kind == TransferKind.ENERGY) {
@@ -354,13 +356,15 @@ final class Chrome {
 
     // ------------------------------------------------------------------ filter entries
 
-    /** A filter entry as it looks in a slot: the item, or the fluid's own still texture. */
+    /** A filter entry as it looks in a slot: the item, or the fluid's or the chemical's own still texture. */
     static void drawEntry(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
         if (entry.tag().isPresent() && drawTagMember(graphics, entry, x, y)) {
             return;
         }
         if (entry.isFluid()) {
             drawFluid(graphics, entry.fluid(), x, y);
+        } else if (entry.isChemical()) {
+            drawChemical(graphics, entry.chemical().orElseThrow(), x, y);
         } else if (!entry.item().isEmpty()) {
             graphics.renderFakeItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
@@ -388,6 +392,14 @@ final class Chrome {
             drawFluid(graphics, new FluidStack(fluids.get((int) (step % fluids.size())), FluidType.BUCKET_VOLUME), x, y);
             return true;
         }
+        if (entry.isChemical()) {
+            List<ResourceLocation> chemicals = Chemicals.members(tag);
+            if (chemicals.isEmpty()) {
+                return false;
+            }
+            drawChemical(graphics, chemicals.get((int) (step % chemicals.size())), x, y);
+            return true;
+        }
         HolderSet.Named<Item> items = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag)).orElse(null);
         if (items == null || items.size() == 0) {
             return false;
@@ -397,7 +409,7 @@ final class Chrome {
     }
 
     static Component entryName(FilterContents.Entry entry) {
-        return entry.isFluid() ? entry.fluid().getHoverName() : entry.item().getHoverName();
+        return entry.pictureName();
     }
 
     /** What an entry stands for, in a few words: the thing's name, or the group it stands for. */
@@ -440,6 +452,19 @@ final class Chrome {
             }
         }
         graphics.disableScissor();
+    }
+
+    /** A chemical's own sprite in its own colour; a question mark for one no mod in this game has. */
+    private static void drawChemical(GuiGraphics graphics, ResourceLocation chemical, int x, int y) {
+        Chemicals.Picture picture = Chemicals.picture(chemical);
+        if (picture == null) {
+            graphics.drawString(Minecraft.getInstance().font, "?", x + 5, y + 4, TEXT, false);
+            return;
+        }
+        TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(picture.sprite());
+        int tint = picture.tint();
+        graphics.blit(x, y, 0, 16, 16, sprite,
+                ((tint >> 16) & 0xFF) / 255.0F, ((tint >> 8) & 0xFF) / 255.0F, (tint & 0xFF) / 255.0F, 1.0F);
     }
 
     private static void drawFluid(GuiGraphics graphics, FluidStack fluid, int x, int y) {

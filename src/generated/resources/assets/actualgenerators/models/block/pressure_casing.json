@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/pressure_casing_top",
+    "side": "actualgenerators:block/pressure_casing"
+  }
+}

@@ -62,6 +62,21 @@ public final class BenchStationTests {
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestGrowthChamberGrowsAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "growth_chamber");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestDrillingRigDrillsAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "drilling_rig");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestParticleColliderCollidesAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "particle_collider");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
     public static void theLargestGeothermalTapTapsAtItsStation(GameTestHelper helper) {
         BenchStations.prove(helper, "geothermal_tap");
     }
@@ -86,9 +101,11 @@ public final class BenchStationTests {
     /**
      * The showroom's base and tap, built and then left alone: every multiblock formed with a
      * hatch of every kind it takes, steel, aluminium, oxidised copper and stripped books in the
-     * product chest, every generator drawn from, every redstone hatch's lamp lit.
+     * product chest, every generator drawn from, every redstone hatch's lamp lit; and the five plants
+     * on its power, a product of each that hands one on in their chest. The collider is the slowest:
+     * its beam climbs for a minute first.
      */
-    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 2600)
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 4000)
     public static void theShowroomRunsOnItsOwn(GameTestHelper helper) {
         ShowroomStations.prove(helper);
     }

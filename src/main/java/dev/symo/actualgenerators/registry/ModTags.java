@@ -27,6 +27,7 @@ public final class ModTags {
         /** What the Electric Blast Furnace makes of quartz and carbon; AE2's silicon is under it too. */
         public static final TagKey<Item> SILICON = common("silicon");
         public static final TagKey<Item> INGOTS_CONSTANTAN = common("ingots/constantan");
+        public static final TagKey<Item> INGOTS_DARMSTADTIUM = common("ingots/darmstadtium");
         /** What a blast furnace burns: any coal, and a block of it for nine. Datapack-editable. */
         public static final TagKey<Item> BLAST_FUEL = ItemTags.create(
                 ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_fuel"));

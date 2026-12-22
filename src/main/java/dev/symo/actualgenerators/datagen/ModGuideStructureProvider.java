@@ -1,17 +1,22 @@
 package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.MultiblockRigs;
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
@@ -29,7 +34,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -48,6 +55,9 @@ public class ModGuideStructureProvider implements DataProvider {
     public static final String REFINERY = "refinery_";
     /** One per stop: {@code chemical_reactor_1} to {@code _3}. */
     public static final String CHEMICAL_REACTOR = "chemical_reactor_";
+    /** One per stop each: {@code growth_chamber_1}, {@code drilling_rig_1}, {@code particle_collider_1} and on. */
+    private static final List<ChemicalRecipe.Kind> SHAPED = List.of(ChemicalRecipe.Kind.GROWING,
+            ChemicalRecipe.Kind.DRILLING, ChemicalRecipe.Kind.COLLIDING);
     public static final String TESLA_ARRAY = "tesla_array";
 
     private final PackOutput.PathProvider structures;
@@ -68,6 +78,9 @@ public class ModGuideStructureProvider implements DataProvider {
             for (int stop = ChemicalPlantBlockEntity.MIN_STOP; stop <= ChemicalPlantBlockEntity.MAX_STOP; stop++) {
                 write(output, REFINERY + stop, refinery(stop));
                 write(output, CHEMICAL_REACTOR + stop, reactor(stop));
+                for (ChemicalRecipe.Kind kind : SHAPED) {
+                    write(output, BuiltInRegistries.BLOCK.getKey(ModBlocks.plant(kind)).getPath() + "_" + stop, shaped(kind, stop));
+                }
             }
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
@@ -189,6 +202,33 @@ public class ModGuideStructureProvider implements DataProvider {
         box.put(0, fluidY, middle, formed(ModBlocks.FLUID_INPUT_HATCH.get()));
         box.put(across - 1, fluidY, middle, formed(ModBlocks.FLUID_OUTPUT_HATCH.get()));
         box.put(middle, 0, across - 1, formed(ModBlocks.ENERGY_INPUT_HATCH.get()));
+    }
+
+    /**
+     * A Growth Chamber, a Drilling Rig or a Particle Collider at a stop, block for block what its
+     * hologram lays ({@link MultiblockPlan#stateAt}), a hatch of every kind it takes where the
+     * test rigs put them.
+     */
+    private static Structure shaped(ChemicalRecipe.Kind kind, int stop) {
+        MultiblockPlan plan = MultiblockRigs.plan(kind, stop);
+        var box = plan.box();
+        Structure structure = new Structure(box.sizeX(), box.sizeY(), box.sizeZ());
+        Map<BlockPos, BlockState> hatches = new HashMap<>();
+        for (MultiblockRigs.PlantDoor door : MultiblockRigs.PlantHatches.of(BlockPos.ZERO, kind, stop).doors()) {
+            hatches.put(door.at(), formed(ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get()));
+        }
+        for (int x = 0; x < box.sizeX(); x++) {
+            for (int y = 0; y < box.sizeY(); y++) {
+                for (int z = 0; z < box.sizeZ(); z++) {
+                    BlockPos at = new BlockPos(x, y, z);
+                    BlockState state = hatches.getOrDefault(at, plan.stateAt(box, box.min().offset(at)));
+                    if (state != null) {
+                        structure.put(x, y, z, state);
+                    }
+                }
+            }
+        }
+        return structure;
     }
 
     /** A 3×7×3 furnace on a bucket of corium, an item hatch left, an energy hatch right, a redstone hatch behind. */

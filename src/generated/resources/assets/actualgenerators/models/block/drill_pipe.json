@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/drill_pipe_top",
+    "side": "actualgenerators:block/drill_pipe"
+  }
+}

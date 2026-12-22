@@ -15,6 +15,8 @@ import net.neoforged.neoforge.items.IItemHandler;
  * a door onto the network rather than a chest in front of it. The pusher's own limits are the
  * only limits: no Amount, no Delay, no keep-behind and no fee. Filters, priorities, spread, the
  * receivers' keep and the pad's redstone mode all still apply.
+ * A chemical comes in by the same door, through the capability of the mod it belongs to
+ * ({@code compat/mekanism}, {@link PadFace#pushChemical}).
  *
  * <p>Nothing can be taken out of it, and it reports itself empty with no room of its own, because
  * it is: a capacity would be a promise to hold something, and it holds nothing.

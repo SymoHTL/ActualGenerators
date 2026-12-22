@@ -1,0 +1,10 @@
+{
+  "front": "north",
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "frame": "actualgenerators:block/extreme_temperature_casing_formed",
+    "front": "actualgenerators:block/drilling_rig_front_formed",
+    "panel": "actualgenerators:block/extreme_temperature_casing_panel",
+    "particle": "actualgenerators:block/extreme_temperature_casing_formed"
+  }
+}

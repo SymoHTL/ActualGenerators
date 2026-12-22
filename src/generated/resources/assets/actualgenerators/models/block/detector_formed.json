@@ -1,0 +1,20 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "shares": [
+    52,
+    16,
+    14,
+    12,
+    6
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/detector_formed",
+    "panel": "actualgenerators:block/detector_panel",
+    "particle": "actualgenerators:block/detector_formed",
+    "variant_1": "actualgenerators:block/detector_panel_1",
+    "variant_2": "actualgenerators:block/detector_panel_2",
+    "variant_3": "actualgenerators:block/detector_panel_3",
+    "variant_4": "actualgenerators:block/detector_panel_4"
+  },
+  "variants": 4
+}

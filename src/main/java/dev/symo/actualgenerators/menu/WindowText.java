@@ -56,7 +56,7 @@ public final class WindowText {
 
     public static Line kindLetter(MachineLayout.Box panel, int index, TransferKind kind, boolean active) {
         return PadWindowText.line(PadWindowText.part(kindTab(panel, index), "letter", 6, 3, 10, 8),
-                active ? Tone.PLAIN : Tone.TEXT, Component.literal(letter(kind)));
+                active ? Tone.PLAIN : Tone.TEXT, Component.literal(OverviewWindowText.kindLetter(kind)));
     }
 
     /**
@@ -93,15 +93,6 @@ public final class WindowText {
         MachineLayout.Box button = auto(panel, push);
         return PadWindowText.aligned(PadWindowText.part(button, "text", 2, 4, button.width() - 4, 8), Align.CENTRE, 0,
                 on ? Tone.PLAIN : Tone.TEXT, Component.literal(push ? "OUT" : "IN"));
-    }
-
-    private static String letter(TransferKind kind) {
-        return switch (kind) {
-            case ITEM -> "I";
-            case FLUID -> "F";
-            case ENERGY -> "E";
-            case REDSTONE -> "R";
-        };
     }
 
     private static String letter(RelativeSide side) {

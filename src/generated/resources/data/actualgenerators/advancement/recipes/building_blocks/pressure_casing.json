@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_geothermal_casing": {
+      "conditions": {
+        "items": [
+          {
+            "items": "actualgenerators:geothermal_casing"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "actualgenerators:pressure_casing"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_geothermal_casing"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "actualgenerators:pressure_casing"
+    ]
+  }
+}

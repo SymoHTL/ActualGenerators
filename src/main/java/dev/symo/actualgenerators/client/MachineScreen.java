@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import org.jetbrains.annotations.Nullable;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
@@ -352,6 +353,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         if (menu.progress() <= 0) {
             lines.add(Component.translatable("gui.actualgenerators.progress.idle")
                     .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+        }
+        if (menu.arrowOpensRecipes() && ModList.get().isLoaded("jei")) {
+            lines.add(Component.translatable("gui.actualgenerators.progress.recipes")
+                    .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
         }
         return lines;
     }

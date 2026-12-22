@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.compat.jei;
 
 import dev.symo.actualgenerators.client.FilterScreen;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
@@ -19,7 +20,8 @@ import java.util.List;
  * <p>Typing a name into JEI and dragging it over is how everyone who plays with JEI expects to
  * fill a filter. On the list page, dropped on Add it becomes a new entry and dropped on a row's
  * picture it replaces that entry's picture and keeps its switches; on an entry page, the picture
- * slot takes it. An item lands as an item entry, a fluid as a fluid entry.
+ * slot takes it. An item lands as an item entry, a fluid as a fluid entry,
+ * a chemical as a chemical's.
  */
 public class FilterGhostHandler implements IGhostIngredientHandler<FilterScreen> {
 
@@ -53,7 +55,7 @@ public class FilterGhostHandler implements IGhostIngredientHandler<FilterScreen>
         if (value instanceof FluidStack fluid) {
             return FilterContents.Entry.ofFluid(fluid);
         }
-        return FilterContents.Entry.EMPTY;
+        return FilterContents.Entry.ofChemical(Chemicals.ofIngredient(value));
     }
 
     @Override

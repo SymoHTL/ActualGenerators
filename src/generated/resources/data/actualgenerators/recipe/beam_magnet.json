@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "K": {
+      "item": "actualgenerators:constantan_heating_coil"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    "MKM",
+    "X X",
+    "MKM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:beam_magnet"
+  }
+}

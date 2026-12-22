@@ -46,6 +46,9 @@ public final class ModClientEvents {
         event.register(ModMenus.ELECTRIC_BLAST_FURNACE.get(), ElectricBlastFurnaceScreen::new);
         event.register(ModMenus.REFINERY.get(), ChemicalPlantScreen::new);
         event.register(ModMenus.CHEMICAL_REACTOR.get(), ChemicalPlantScreen::new);
+        event.register(ModMenus.GROWTH_CHAMBER.get(), ChemicalPlantScreen::new);
+        event.register(ModMenus.DRILLING_RIG.get(), ChemicalPlantScreen::new);
+        event.register(ModMenus.PARTICLE_COLLIDER.get(), ChemicalPlantScreen::new);
         event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
         event.register(ModMenus.SURGE_BANK.get(), SurgeBankScreen::new);
@@ -156,5 +159,6 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void onModelsBaked(ModelEvent.BakingCompleted event) {
         MultiblockPreviewRenderer.forgetAll();
+        BoxPicture.forgetAll();
     }
 }

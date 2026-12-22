@@ -26,33 +26,43 @@ The game's text is in English and German; the guide is in English.
 
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
-  **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
+  **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
+  **Drilling Rig** (raw ore from under the bedrock, each chunk its own four),
+  **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
+  Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
   ten times its size and rate) and the **Flux Coupler**.
+- The **Wrench** is a wrench to other mods: it turns their machines and takes them down where
+  a mod lets any wrench do that, and their wrenches flip a hatch's IN or OUT toggle as ours does.
 - One chassis for every machine: input and output per side, redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
-  the crusher on the first, the Electric Blast Furnace and both plants on the third.
+  the crusher on the first, the Electric Blast Furnace and both plants on the third, the Growth
+  Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
-  why, and the next press of the tab finishes it.
+  why, and the next press of the tab finishes it. The tab lists the blocks the size still takes
+  and how many of them you carry.
 
 ### Logistics
 
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays for the items and fluids a network moves (energy moves free), says in its window what
+  pays for the items, fluids and chemicals a network moves (energy moves free), says in its window what
   it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
   the spread is the sending pad's. Priority decides before the spread, whichever it is: the
   receivers of the highest priority are served first, and a lower one gets what they have no
   room for. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
+- With Mekanism installed the pads carry its chemicals too: a tab of their own that works like the
+  fluids tab, filters with chemicals and their tags, and tubes and ejecting machines that push
+  into a pad. Without Mekanism nothing of it shows, and it is not required.
 - Many pads, one setup: pads wearing one label on a network share their settings and their
   filters. A pad that could not get the label's filter, because you had none to give, is
   counted by a red banner in every window of the label until it has one, whether the label
@@ -66,7 +76,9 @@ The game's text is in English and German; the guide is in English.
   nobody placed is the first player's who links it.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
-  per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.
+  per ingredient gets every part; AE2's blocking mode counts per machine. Items and fluids go
+  together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
+  Oritech, NuclearCraft or Advanced Rocketry are one machine. None of these mods is required.
 
 ### World
 
@@ -78,6 +90,15 @@ The game's text is in English and German; the guide is in English.
 - A GuideME guide with a page for every block and item. The pad window has a Guide tab that
   opens the Logic Pads page (only with GuideME installed), and the page "For Pack Makers" lists
   the config files, the recipe types, the tags and what another mod's block has to offer.
+
+### Recipe viewer
+
+- JEI pages that look like the machines' own windows: gauges for fluids, the energy bar, the
+  arrow at the recipe's own time, and under a multiblock's recipe a strip that steps through its
+  sizes. Pages for what the generators and the Crude Blast Furnace burn.
+- A calculator page for every multiblock: size, coils and upgrades in, blocks, materials and
+  what it makes a minute out; or type a goal and get the smallest box that reaches it.
+- A click on the arrow in a machine's window opens its pages.
 
 ### Known issues
 

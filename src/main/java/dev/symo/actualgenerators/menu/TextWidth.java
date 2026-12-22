@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
@@ -170,7 +171,10 @@ public final class TextWidth {
         if (component.getContents() instanceof TranslatableContents translatable) {
             String pattern = lang.get(translatable.getKey());
             if (pattern == null) {
-                pattern = translatable.getFallback() != null ? translatable.getFallback() : translatable.getKey();
+                // A name of the game's own ("Nether Star") is in none of our files: the English one, which is all a
+                // server has. A key of ours that is missing comes back as the key, and is measured as that.
+                pattern = translatable.getFallback() != null ? translatable.getFallback()
+                        : Language.getInstance().getOrDefault(translatable.getKey());
             }
             Object[] args = translatable.getArgs();
             int used = 0;

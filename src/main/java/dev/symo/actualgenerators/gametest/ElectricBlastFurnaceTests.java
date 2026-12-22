@@ -344,6 +344,12 @@ public final class ElectricBlastFurnaceTests {
     }
 
     /**
+     * The controllers that take the upgrade items: the Electric Blast Furnace, and after it the
+     * Refinery, the Chemical Reactor, the chamber, the rig and the collider, multiblocks that are no
+     * generators; every other
+     * controller refuses them and no controller takes a tier. The furnace's row is the preview's while
+     * nothing stands, so its slots are neither there nor fillable by a shift-click until the box
+     * does; then a shift-click puts the upgrade in.
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void onlyTheElectricControllersTakeUpgrades(GameTestHelper helper) {
@@ -367,7 +373,7 @@ public final class ElectricBlastFurnaceTests {
             helper.assertTrue(!controller.acceptsTier(), entry.getId() + " takes no tier");
             controllers++;
         }
-        helper.assertTrue(controllers >= 7, "every controller was looked at, " + controllers);
+        helper.assertTrue(controllers >= 10, "every controller was looked at, " + controllers);
         helper.setBlock(spot, Blocks.AIR);
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);

@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "coil=corner_ne,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=corner_ne,formed=true": {
+      "model": "actualgenerators:block/beam_tube_ne"
+    },
+    "coil=corner_nw,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=corner_nw,formed=true": {
+      "model": "actualgenerators:block/beam_tube_nw"
+    },
+    "coil=corner_se,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=corner_se,formed=true": {
+      "model": "actualgenerators:block/beam_tube_se"
+    },
+    "coil=corner_sw,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=corner_sw,formed=true": {
+      "model": "actualgenerators:block/beam_tube_sw"
+    },
+    "coil=none,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=none,formed=true": {
+      "model": "actualgenerators:block/beam_tube_x"
+    },
+    "coil=plain,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=plain,formed=true": {
+      "model": "actualgenerators:block/beam_tube_x"
+    },
+    "coil=ring_x,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=ring_x,formed=true": {
+      "model": "actualgenerators:block/beam_tube_x"
+    },
+    "coil=ring_z,formed=false": {
+      "model": "actualgenerators:block/beam_tube"
+    },
+    "coil=ring_z,formed=true": {
+      "model": "actualgenerators:block/beam_tube_z"
+    }
+  }
+}

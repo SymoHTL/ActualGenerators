@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:drilling",
+  "fluid_ingredients": [
+    {
+      "amount": 50,
+      "fluid": "actualgenerators:drilling_mud"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:lapis_lazuli"
+    }
+  ],
+  "vein": {
+    "dimensions": [
+      "minecraft:overworld"
+    ],
+    "weight": 4
+  }
+}

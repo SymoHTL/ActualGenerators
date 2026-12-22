@@ -1,0 +1,124 @@
+package dev.symo.actualgenerators.processing;
+
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.ChunkPos;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * What lies under the bedrock of a chunk for a Drilling Rig: a few ores out of the drilling
+ * recipes of the chunk's dimension, each with its share of what comes up, worked out from the
+ * world's seed. The same chunk has the same ores for good and nothing is written down for it;
+ * a data pack that changes the recipes changes what lies there.
+ */
+public final class ChunkOres {
+    /** Apart from the heat pockets' roll, which starts from the same seed and chunk. */
+    private static final long SALT = 0x5D1A7E02B3C94F61L;
+    private static final List<Integer> SHARES = List.of(50, 25, 15, 10);
+
+    /** One ore of a chunk and how much of what comes up is that one, against the shares of the others. */
+    public record Ore(RecipeHolder<ChemicalRecipe> recipe, int share) {
+    }
+
+    private ChunkOres() {
+    }
+
+    /** The shipped shares, the most of one ore first: the server config's default list. */
+    public static List<Integer> shippedShares() {
+        return SHARES;
+    }
+
+    /** The shares the server's config gives the ores of a chunk now. */
+    static List<Integer> shares() {
+        return ServerConfig.listOr(ServerConfig.RIG_ORE_SHARES, SHARES);
+    }
+
+    /** The ores under a chunk, the most plentiful first; none in a dimension no drilling recipe names. */
+    public static List<Ore> under(ServerLevel level, ChunkPos chunk) {
+        return among(level.getRecipeManager().getAllRecipesFor(ChemicalRecipe.Kind.DRILLING.type()),
+                level.dimension().location(), level.getSeed(), chunk);
+    }
+
+    /** {@link #under} for a dimension by its name and seed, out of these recipes. */
+    public static List<Ore> among(List<RecipeHolder<ChemicalRecipe>> recipes, ResourceLocation dimension, long seed, ChunkPos chunk) {
+        List<RecipeHolder<ChemicalRecipe>> there = new ArrayList<>();
+        for (RecipeHolder<ChemicalRecipe> holder : recipes) {
+            if (canBringUp(holder.value()) && holder.value().vein().dimensions().contains(dimension)) {
+                there.add(holder);
+            }
+        }
+        // In the order of their names: the recipe manager's own order is nobody's promise.
+        there.sort(Comparator.comparing(holder -> holder.id().toString()));
+        RandomSource random = RandomSource.create(seed ^ SALT ^ (chunk.toLong() * 0x9E3779B97F4A7C15L));
+        List<Ore> ores = new ArrayList<>();
+        for (int share : shares()) {
+            if (there.isEmpty()) {
+                break;
+            }
+            ores.add(new Ore(there.remove(pick(there, random)), Math.max(1, share)));
+        }
+        return ores;
+    }
+
+    /**
+     * Whether a rig can bring this up: mud in, an item out, and nothing it has no door for. One
+     * it can not is no ore of any chunk: its turn would never come to an end.
+     */
+    public static boolean canBringUp(ChemicalRecipe recipe) {
+        return recipe.vein() != null && recipe.ingredients().isEmpty() && !recipe.fluidIngredients().isEmpty()
+                && !recipe.results().isEmpty() && recipe.fluidResults().isEmpty();
+    }
+
+    private static int pick(List<RecipeHolder<ChemicalRecipe>> from, RandomSource random) {
+        int whole = from.stream().mapToInt(holder -> holder.value().vein().weight()).sum();
+        int left = random.nextInt(whole);
+        for (int index = 0; index < from.size(); index++) {
+            left -= from.get(index).value().vein().weight();
+            if (left < 0) {
+                return index;
+            }
+        }
+        return from.size() - 1;
+    }
+
+    /**
+     * The order the ores come up in, as places in the list: as long as the shares add up to over
+     * what divides them all, each ore in it exactly as often as its share and spread out evenly,
+     * so twenty lots bring up what a hundred would.
+     */
+    public static int[] order(List<Ore> ores) {
+        int divisor = 0;
+        for (Ore ore : ores) {
+            divisor = gcd(divisor, ore.share());
+        }
+        int whole = 0;
+        for (Ore ore : ores) {
+            whole += ore.share() / divisor;
+        }
+        int[] order = new int[whole];
+        int[] owed = new int[ores.size()];
+        for (int turn = 0; turn < whole; turn++) {
+            int most = 0;
+            for (int index = 0; index < owed.length; index++) {
+                owed[index] += ores.get(index).share() / divisor;
+                if (owed[index] > owed[most]) {
+                    most = index;
+                }
+            }
+            owed[most] -= whole;
+            order[turn] = most;
+        }
+        return order;
+    }
+
+    private static int gcd(int a, int b) {
+        return b == 0 ? a : gcd(b, a % b);
+    }
+}

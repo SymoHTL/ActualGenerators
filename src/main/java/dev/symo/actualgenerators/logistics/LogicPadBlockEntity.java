@@ -151,9 +151,14 @@ public class LogicPadBlockEntity extends BlockEntity {
         return true;
     }
 
+    /** The pad a block on {@code side} pushes into: the one on that face, or nothing. */
+    public @Nullable PadFace door(@Nullable Direction side) {
+        return side == null ? null : faces.get(side);
+    }
+
     /** What a block pushing into one of this block's faces talks to: the pad on that face, or nothing. */
     public @Nullable PadPassthrough passthrough(@Nullable Direction side) {
-        PadFace face = side == null ? null : faces.get(side);
+        PadFace face = door(side);
         return face == null ? null : face.passthrough();
     }
 

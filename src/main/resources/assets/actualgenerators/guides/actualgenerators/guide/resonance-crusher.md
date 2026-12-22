@@ -2,7 +2,7 @@
 navigation:
   title: The Resonance Crusher
   icon: actualgenerators:resonance_crusher
-  position: 60
+  position: 65
 item_ids:
   - actualgenerators:resonance_crusher
   - actualgenerators:iron_dust

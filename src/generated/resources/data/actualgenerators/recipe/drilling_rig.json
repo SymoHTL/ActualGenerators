@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "P": {
+      "item": "actualgenerators:drill_pipe"
+    },
+    "W": {
+      "tag": "c:storage_blocks/tungsten"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    " W ",
+    "XFX",
+    " P "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:drilling_rig"
+  }
+}

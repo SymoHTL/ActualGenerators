@@ -1,0 +1,10 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "frame": "actualgenerators:block/beam_tube_formed",
+    "panel": "actualgenerators:block/beam_tube_formed",
+    "particle": "actualgenerators:block/beam_tube_formed",
+    "top": "actualgenerators:block/beam_tube_bend"
+  },
+  "top_map": "sw"
+}

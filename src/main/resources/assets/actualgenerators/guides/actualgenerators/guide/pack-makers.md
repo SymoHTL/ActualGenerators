@@ -29,7 +29,8 @@ group, gives the unit. The server file's sections:
   `tierSpeedMultiplier` and `tierBatchMultiplier`.
 - `energy_tiers`: `energyPerTick`, the five rungs a machine that makes things draws on (20, 100,
   500, 5,000 and 50,000 FE a tick). A machine's own section names its rung with `energyTier`:
-  the Resonance Crusher 1, the Electric Blast Furnace, the Refinery and the Chemical Reactor 3.
+  the Resonance Crusher 1, the Electric Blast Furnace, the Refinery and the Chemical Reactor 3,
+  the Growth Chamber and the Drilling Rig 4, the Particle Collider 5.
 - One section a generator (`corrosion_cell`, `hydrostatic_generator`, `photovore`,
   `impact_dynamo`, `spawner_siphon`, `enchantment_combustor`, `tesla_array`, `geothermal_tap`,
   `annihilation_furnace`): what the world pays it, its buffer and its rate.
@@ -38,6 +39,10 @@ group, gives the unit. The server file's sections:
 - `crude_blast_furnace`, `electric_blast_furnace`, `refinery`, `chemical_reactor`,
   `resonance_crusher`: sizes, heat, FE per operation. The crusher's `tunedBonusPermille` is the
   bonus a tuned crusher gives.
+- `growth_chamber`: how far it hears (`quietRadius`), what a shake costs (`shakePercent`) and how
+  often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down and `oreShares`, one
+  number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV,
+  `climbTicks` and `fallFactor`.
 - `surge_bank`, `crystal_charger`, `flux_coupler`: storage. `lead_flux_crystal`,
   `nickel_flux_crystal` and `lithium_flux_crystal`: what each crystal holds (`capacity`) and how
   fast it moves it (`transferRate`).
@@ -52,7 +57,7 @@ a comment that says so.
 
 ## Recipe types
 
-Five of the mod's machines read datapack recipes, over four recipe types, and JEI shows each on
+Eight of the mod's machines read datapack recipes, over seven recipe types, and JEI shows each on
 its own page. An
 ingredient is `{"count": 1, "tag": "c:dusts/iron"}` or `{"count": 1, "item": "minecraft:sugar"}`,
 a fluid ingredient `{"amount": 250, "tag": "minecraft:water"}`, an item result
@@ -71,6 +76,13 @@ a fluid ingredient `{"amount": 250, "tag": "minecraft:water"}`, an item result
   Reactor ([both here](refinery-and-reactor.md)): `ingredients`, `fluid_ingredients`, `results`,
   `fluid_results`, each optional, and `ticks` (100). Where the hatches hold what two recipes
   take, the one with the most kinds of input runs.
+- `actualgenerators:growing`, the [Growth Chamber](growth-chamber.md): the same fields.
+- `actualgenerators:drilling`, the [Drilling Rig](drilling-rig.md): the same fields without
+  `ingredients`, and `vein`: `{"weight": 10, "dimensions": ["minecraft:overworld"]}`, how often a chunk
+  has this ore against the others of its dimension. A chunk draws its ores from the world's seed
+  and this list, so a list changed later changes what chunks have.
+- `actualgenerators:colliding`, the [Particle Collider](particle-collider.md): the same fields, and
+  `beam`, the TeV it needs (0). A ring whose `topBeam` is under it does not run the recipe.
 
 Three more are crafting recipes with a rule of their own: `actualgenerators:hatch_shaped` and
 `actualgenerators:hatch_shapeless` make a hatch out of a hatch and keep the fluid and the name
@@ -113,12 +125,16 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 - A [Logic Pad](logic-pads.md) works on any block that offers one of those capabilities on the
   face the pad is on. It trusts a simulated insert for the one slot it asked, so a block that
   takes less than it said loses nothing: what neither end holds is dropped at the sending pad.
+- With Mekanism, a pad also reads and fills any block that offers that mod's chemical capability on
+  the face, and offers it itself for what pushes.
 - A block that starts to offer another store should invalidate its capabilities. A pad also asks
   again after a block update at that block.
 - A cable or pipe that takes a tick's worth a tick is served every tick, by a machine's face, a
   hatch and a pad alike.
-- With AE2, the pads on a pattern provider's faces take a whole pattern for one machine or
-  refuse it.
+- With AE2, the pads on a pattern provider's faces take a whole pattern, items and fluids, for
+  one machine or refuse it; one with a chemical in it is refused. The hatches or ports of a standing
+  multiblock of Modern Industrialization, Immersive Engineering, Oritech, NuclearCraft or Advanced
+  Rocketry are one machine.
 - Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
   swapped into a wall, the Photovore's grazing) fires the break and place events as that
   player, and the Config Card's flood the right-click event for every pad it reaches, so a

@@ -1,0 +1,30 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 50,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:gems/quartz"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/lead"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/tungsten"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:scintillator_crystal"
+    }
+  ],
+  "ticks": 800
+}

@@ -21,8 +21,8 @@ other: a [label](labels-and-cards.md) hands on settings, never an upgrade.
 A [tier upgrade](tiers.md) in the slot raises how much the pad moves at its fastest, of
 every kind. A higher tier swaps in and hands the fitted one back.
 
-| Tier | Items | Fluids | Energy |
-|------|-------|--------|--------|
+| Tier | Items | Fluids, chemicals | Energy |
+|------|-------|-------------------|--------|
 | none | 0.4 /t | 256 mB/t | 2,048 FE/t |
 | iron | 2 /t | 1,024 mB/t | 32,768 FE/t |
 | gold | 8 /t | 4,096 mB/t | 524,288 FE/t |

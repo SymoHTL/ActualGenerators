@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 14,
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:nether_stars"
+    },
+    {
+      "count": 1,
+      "tag": "c:ingots/darmstadtium"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:nether_star"
+    }
+  ],
+  "ticks": 1200
+}

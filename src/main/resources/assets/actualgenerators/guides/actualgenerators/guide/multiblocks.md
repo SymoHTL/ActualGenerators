@@ -73,8 +73,10 @@ has its own limits, and the controller's window shows the shape before you place
 <BlockImage id="actualgenerators:machine_casing" scale="4" />
 
 **The size is the grade.** A controller takes no tier, and no upgrades either, except the
-Electric Blast Furnace, the Refinery and the Chemical Reactor, which take the four
-[upgrades](upgrades.md) once they stand. Every block
+Electric Blast Furnace, the Refinery, the Chemical Reactor, the
+[Growth Chamber](growth-chamber.md), the [Drilling Rig](drilling-rig.md) and the
+[Particle Collider](particle-collider.md), which take the four [upgrades](upgrades.md) once they
+stand. Every block
 inside the furnace's shell is one more item per operation, so a 5×7×5 with forty-five blocks
 inside does nine times the work of a 3×7×3 with five in the same time, and makes nine times
 the FE/t; the tap's rating grows with the square of its plate. The buffer and the
@@ -98,6 +100,17 @@ drawn, so the picture empties as you build.
 
 The preview is yours alone. Nothing about it reaches the server or other players.
 
+## Planning it
+
+With JEI installed, look up the uses of a controller and turn to its **Multiblocks** page. It is
+a calculator: `-` and `+` set the size, the coils and the upgrades, and a picture shows the
+structure as it will stand. **Blocks** lists every block it takes and, under **Made of**, what
+those blocks are crafted from. **Output** says how large a batch is, how long it takes, the FE/t
+and what goes in and comes out a minute, for each recipe. **Goal** works it backwards: type the
+rate you want and the page turns to the smallest structure, coils and upgrades that reach it, or
+says how many of the largest it takes. A click on the arrow in a controller's window opens its
+pages.
+
 ## Building it
 
 The tab on the right edge of a controller's window builds the structure for you. It lays the
@@ -111,6 +124,10 @@ block of its own that the new shape does not want, hands them back to you, and l
 Nothing that is not the structure's own is ever broken. What the buffer held stays through it —
 and stops when you run out, saying what it ran out of. Anything already in the right place is
 left alone, so you can build half of it by hand and press the tab for the rest.
+
+Hover the tab for the shopping list: every block the size still takes, how many you carry of how
+many it needs, green when that is enough and red when it is not. For a Resize, what the old walls
+give back is counted in.
 
 Two things it will not do: it never breaks a block to make room, so dig the footprint out
 (pressing the tab switches the hologram on, what is in the way is red on it, and the tooltip
@@ -133,7 +150,8 @@ its centre, every second block from the outside in.
 Break any casing and it all goes dark the same tick. Nothing is scanned while nobody touches
 the shell: the controller looks again only when a casing, hatch or controller is placed or
 broken within its reach, when something inside a box changes, or when a chunk it reaches into
-loads.
+loads. What stands goes on standing while you lay blocks beside it, and a tap whose plate you
+widen by hand is the wider one on the last plate.
 
 A box will not form round anything inside it but air, and on the floor, a heating fluid. Nothing
 forms round two controllers. Casings and hatches cannot be pushed by pistons, so a sealed box
@@ -161,7 +179,8 @@ the cross is the toggle every machine has, **IN** on an input hatch and **OUT** 
 on, the hatch moves things through its open faces itself, pulling in or pushing out on the
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
 open face wears a marker in the hatch's colour. Crouch and use
-the **Wrench** on the hatch and that toggle flips without opening anything. Placed, a hatch is
+the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
+anything. The Wrench turns other mods' machines too, or takes them down, where that mod lets any wrench do it. Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
 old block back; hold one and every spot it may go is framed green.
@@ -175,7 +194,8 @@ a plain one, 1,024 on netherite, 4,096 on ultimate). A structure that makes more
 a tick than it can hold wants graded energy hatches, and the biggest Tesla Array in a storm
 makes tens of millions.
 Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
-tiers climb; the ultimate one is the netherite hatch and a Nether Star. From gold up, an energy
+tiers climb; the ultimate one is the netherite hatch, a Nether Star and a Darmstadtium Ingot
+out of the [Particle Collider](particle-collider.md). From gold up, an energy
 hatch's grade also takes a Lithium Carbonate and a fluid hatch's a Polymer; item hatches take
 the metal alone. What the buffer holds is the controller's and stays: take a graded hatch out, or take
 the whole structure down to rebuild it, and nothing is lost, the buffer only refuses more until
@@ -193,10 +213,11 @@ it has been spent down.
   Click either for its slots; an output hatch's only give, an input hatch's take and give.
 - **Energy Input Hatch** and **Energy Output Hatch**: the controller's FE buffer. A generator
   takes only output hatches; each hands out up to the controller's rate, so more hatches drain a
-  big box faster. Input hatches feed the electric ones: the Electric Blast Furnace, the Refinery
-  and the Chemical Reactor. Click one and its window shows the buffer.
+  big box faster. Input hatches feed the electric ones, from the Electric Blast Furnace to the
+  Particle Collider. Click one and its window shows the buffer.
 - **Fluid Input Hatch** and **Fluid Output Hatch**: a tank of their own: the tap's brine lands
-  in its output hatches, the Refinery and the Chemical Reactor take and give through them, the array's water is poured into its input hatches, with a bucket on
+  in its output hatches, the Refinery and the Chemical Reactor take and give through them, the Growth
+  Chamber takes brine and the Drilling Rig mud, the array's water is poured into its input hatches, with a bucket on
   the hatch or on the tank in its window.
 - **Redstone Hatch**: a signal in, or a reading out. Click it for its own window, six rows:
   - **Control**: a signal reaching the hatch counts as a signal at the controller, for its

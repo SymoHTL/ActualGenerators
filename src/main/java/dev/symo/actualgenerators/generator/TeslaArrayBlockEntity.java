@@ -40,6 +40,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Wardenclyffe: a coil the size of a building, harvesting the charge gradient between the ground
@@ -270,20 +272,16 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     }
 
     /**
-     * Which size stands here, biggest first.
+     * Which sizes could stand here, biggest first.
      *
      * <p>Biggest first because the hexagons are nested: the floor of a small array is part of the
-     * floor of a big one, so asking the other way round would find a size 1 inside a size 5 and
-     * then fail to validate it. Only the floor is looked at; {@code find} checks everything.
+     * floor of a big one. And every size whose floor is there, for the same reason: a size 1 on a
+     * deck laid for a size 2 is a size 1. Only the floor is looked at; {@code find} checks everything.
      */
     @Override
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
-        for (int size = TeslaShape.MAX_SIZE; size >= TeslaShape.MIN_SIZE; size--) {
-            if (floorStands(level, size)) {
-                return bounds(size, 0, 0);
-            }
-        }
-        return null;
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
+        return IntStream.iterate(TeslaShape.MAX_SIZE, size -> size >= TeslaShape.MIN_SIZE, size -> size - 1)
+                .filter(size -> floorStands(level, size)).mapToObj(size -> bounds(size, 0, 0));
     }
 
     private boolean floorStands(ServerLevel level, int size) {

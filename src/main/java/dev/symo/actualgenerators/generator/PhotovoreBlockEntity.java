@@ -109,7 +109,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
      * datapack owns: {@code photovore_food/rich} for the light a player farms and
      * {@code photovore_food/precious} for the light they hunt.
      */
-    public long worthOf(BlockState state) {
+    public static long worthOf(BlockState state) {
         return (long) state.getLightEmission() * energyPerLightLevel() * richnessPermille(state) / 1000;
     }
 
@@ -124,7 +124,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         return 1_000;
     }
 
-    public int energyPerLightLevel() {
+    public static int energyPerLightLevel() {
         return ServerConfig.valueOr(ServerConfig.PHOTOVORE_FE_PER_LIGHT_LEVEL, 300);
     }
 

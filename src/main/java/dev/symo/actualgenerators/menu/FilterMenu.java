@@ -1,9 +1,11 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -27,7 +29,7 @@ import java.util.List;
  *
  * <p>The slot on the pages is a picture, never an item: nothing is behind it, so no vanilla move
  * path can put a stack into it or take one out. A click on it copies what is on the cursor into
- * the entry instead, left the item, right the fluid inside it, and travels as a payload, since a
+ * the entry instead, left the item, right the fluid (or the chemical) inside it, and travels as a payload, since a
  * slot that is not a slot has no vanilla packet.
  *
  * <p>The filter itself stays in the player's inventory while its window is open, in a slot that
@@ -259,7 +261,7 @@ public class FilterMenu extends AbstractContainerMenu {
         return true;
     }
 
-    /** What a click on the picture slot writes: the item on the cursor, or on a right click the fluid inside it. */
+    /** What a click on the picture slot writes: the item on the cursor, or on a right click the fluid or the chemical inside it. */
     public static FilterContents.Entry entryFor(ItemStack carried, boolean rightClick) {
         if (carried.isEmpty()) {
             return FilterContents.Entry.EMPTY;
@@ -268,6 +270,10 @@ public class FilterMenu extends AbstractContainerMenu {
             FluidStack fluid = FilterContents.fluidIn(carried);
             if (!fluid.isEmpty()) {
                 return FilterContents.Entry.ofFluid(fluid);
+            }
+            ResourceLocation chemical = Chemicals.inside(carried);
+            if (chemical != null) {
+                return FilterContents.Entry.ofChemical(chemical);
             }
         }
         return FilterContents.Entry.ofItem(carried);
