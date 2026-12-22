@@ -47,6 +47,7 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(ModTags.Items.INGOTS_CONSTANTAN).add(ModItems.CONSTANTAN_INGOT.get());
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_CONSTANTAN);
         tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
+        tag(Tags.Items.TOOLS_WRENCH).add(ModItems.WRENCH.get());
         ores();
     }
 

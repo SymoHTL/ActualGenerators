@@ -819,6 +819,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Wrench on other mods' blocks (2026-12-22; only the server needs the new jar)**. With our
+      Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
+      a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
+      mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
+      as our Wrench does. His call: what a wrench does on a machine or a controller of ours; today
+      nothing. Other mods: a click turns the block, a crouched click takes it down into the inventory.
 - [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
       with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
       Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,

@@ -469,7 +469,8 @@ see every network in view. It does nothing else — the wrench and pickup modes 
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
 card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
-crouched and used on a hatch, flips its IN or OUT toggle. The **Hammer** makes the
+crouched and used on a hatch, flips its IN or OUT toggle, and so does any other mod's
+wrench; on other mods' machines ours does what their own wrenches do. The **Hammer** makes the
 first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket.
 
 ### Crafting

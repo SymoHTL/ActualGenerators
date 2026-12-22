@@ -490,7 +490,8 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 - *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
   claims under FTB Chunks itself), `ModernIndustrializationTests` (AE2 patterns of items and
   fluids into its multiblocks and its Chemical Reactor) and `BuildersToolTests` (a wall of pads laid by the pack's
-  Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
+  Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) and
+  `WrenchTests` (the Wrench on other mods' blocks and their wrenches on our hatches) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
@@ -1490,7 +1491,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Player tools: the **Linking Tool** (linking only — the wrench and pickup modes were removed as
   "useless as fuck", and a mode switch went with them) + separate cheap early-game config card for
   machine AND pad config copy/paste (one component at a time, `MACHINE_CONFIG` or `PAD_CONFIG`;
-  use at nothing blanks it). Breaking a machine spills everything it held, always
+  use at nothing blanks it). **The Wrench is a wrench to every other mod, and theirs is one to
+  us**: it is in `c:tools/wrench` and says `wrench`, `wrench_rotate` and `wrench_dismantle`
+  (`WrenchItem.ABILITIES`, by name, no class of another mod), and an item of that tag, crouched
+  and used on a hatch, flips its toggle (`MultiblockEvents.onWrenchClick`). It was in no tag and
+  did what a stick does on 32 blocks of thirteen mods (Symo, 2026-12-22: "also i think our wrench
+  isnt really compatible with any other mod") — gates `AutoIoTests.theWrenchSaysItIsAWrench`
+  and, among the mods (`-Pcompat` only), `WrenchTests` (where four other mods' wrenches agree on
+  something a stick does not do ours does it too; every wrench of the tag on a hatch of ours). A
+  new tool of ours that another mod has a tag for goes into it: HAZARD, no gate.
+  `knowledge/wrench-and-other-mods.md`. Breaking a machine spills everything it held, always
   (`MachineBlock.onRemove`); a pickaxe that ate a player's upgrades would be a bug.
 - Textures = **two-stage pipeline**: Claude writes scripted 16x PNG *mockups* (shared palette,
   single light direction, correct dimensions) so code/datagen never block on art; Symo redraws
