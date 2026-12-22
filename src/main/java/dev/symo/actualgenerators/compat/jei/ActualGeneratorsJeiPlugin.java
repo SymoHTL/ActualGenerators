@@ -1,14 +1,24 @@
 package dev.symo.actualgenerators.compat.jei;
 
+import java.util.Collection;
 import java.util.List;
 
 import net.minecraft.client.renderer.Rect2i;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
+import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.recipe.IFocusFactory;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
+import mezz.jei.api.runtime.IRecipesGui;
 
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.Worth;
 import dev.symo.actualgenerators.menu.MachineLayout;
 
 import dev.symo.actualgenerators.ActualGenerators;
@@ -24,6 +34,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 
 /**
  * Teaches JEI about the recipes only this mod's machines can run.
@@ -36,6 +49,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     private static final ResourceLocation UID =
             ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "jei");
 
+    /** Every multiblock's calculator, shared by its page and the strips; read with the recipes. */
+    private final Calculators calculators = new Calculators();
+
     @Override
     public ResourceLocation getPluginUid() {
         return UID;
@@ -43,11 +59,23 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        registration.addRecipeCategories(new CrushingCategory(registration.getJeiHelpers().getGuiHelper()));
-        registration.addRecipeCategories(new BlastSmeltingCategory(registration.getJeiHelpers().getGuiHelper()));
+        IGuiHelper helper = registration.getJeiHelpers().getGuiHelper();
+        registration.addRecipeCategories(new CrushingCategory(helper), new BlastSmeltingCategory(helper, calculators));
         for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
-            registration.addRecipeCategories(new ChemicalCategory(registration.getJeiHelpers().getGuiHelper(), kind));
+            registration.addRecipeCategories(new ChemicalCategory(helper, kind, calculators));
         }
+        registration.addRecipeCategories(
+                new WorthCategory(helper, WorthCategory.FUEL, Component.translatable("jei.actualgenerators.fuel"), Items.COAL),
+                named(helper, WorthCategory.ANNIHILATION, ModBlocks.ANNIHILATION_FURNACE.get()),
+                named(helper, WorthCategory.PHOTOVORE, ModBlocks.PHOTOVORE.get()),
+                named(helper, WorthCategory.COMBUSTOR, ModBlocks.ENCHANTMENT_COMBUSTOR.get()),
+                named(helper, WorthCategory.BRINE, ModBlocks.GEOTHERMAL_TAP.get()),
+                new CalculatorCategory(helper));
+    }
+
+    /** A machine's page called what the machine is. */
+    private static WorthCategory named(IGuiHelper helper, RecipeType<Worth> type, Block machine) {
+        return new WorthCategory(helper, type, machine.getName(), machine);
     }
 
     /**
@@ -92,7 +120,45 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 }
                 return areas;
             }
+
+            /** The arrow of a machine with pages opens them, as in the game's own furnace. */
+            @Override
+            public Collection<IGuiClickableArea> getGuiClickableAreas(T gui, double mouseX, double mouseY) {
+                return gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine
+                        && machine.getMenu().hasProgressArrow() && machine.getMenu().arrowOpensRecipes()
+                        ? List.of(new ArrowClick(machine.getMenu().machine().getBlockState().getBlock())) : List.of();
+            }
         });
+    }
+
+    /**
+     * A click on a machine's arrow: every page the machine stands on, its calculator with them. The
+     * window's own tooltip says so, so the viewer draws none over it.
+     */
+    private record ArrowClick(Block machine) implements IGuiClickableArea {
+        @Override
+        public Rect2i getArea() {
+            MachineLayout.Box arrow = MachineLayout.PROGRESS_ARROW;
+            return new Rect2i(arrow.x(), arrow.y(), arrow.width(), arrow.height());
+        }
+
+        @Override
+        public boolean isTooltipEnabled() {
+            return false;
+        }
+
+        @Override
+        public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
+            ItemStack stack = new ItemStack(machine);
+            recipes.show(List.of(focuses.createFocus(RecipeIngredientRole.CATALYST, VanillaTypes.ITEM_STACK, stack),
+                    focuses.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, stack)));
+        }
+    }
+
+    /** The "+" on a crushing page puts the ingredients into the open crusher. */
+    @Override
+    public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        registration.addRecipeTransferHandler(new CrusherTransfer());
     }
 
     @Override
@@ -101,13 +167,32 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         if (level == null) {
             return;
         }
+        calculators.read(level.getRecipeManager(), level.registryAccess());
         registration.addRecipes(CrushingCategory.TYPE,
                 level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()));
-        registration.addRecipes(BlastSmeltingCategory.TYPE,
-                level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()));
-        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
-            registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()));
+        // A controller whose recipe a pack took out has no calculator, and what only it runs no page.
+        boolean crude = calculators.of(ModBlocks.CRUDE_BLAST_FURNACE.get()) != null;
+        if (crude || calculators.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get()) != null) {
+            registration.addRecipes(BlastSmeltingCategory.TYPE,
+                    level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()));
         }
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            if (calculators.of(ChemicalCategory.plant(kind)) != null) {
+                registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()));
+            }
+        }
+        if (crude) {
+            registration.addRecipes(WorthCategory.FUEL, Worth.blastFuel());
+        }
+        if (calculators.of(ModBlocks.ANNIHILATION_FURNACE.get()) != null) {
+            registration.addRecipes(WorthCategory.ANNIHILATION, Worth.annihilation());
+        }
+        if (calculators.of(ModBlocks.GEOTHERMAL_TAP.get()) != null) {
+            registration.addRecipes(WorthCategory.BRINE, Worth.brine());
+        }
+        registration.addRecipes(WorthCategory.PHOTOVORE, Worth.photovore());
+        registration.addRecipes(WorthCategory.COMBUSTOR, Worth.combustor(level.registryAccess()));
+        registration.addRecipes(CalculatorCategory.TYPE, calculators.all());
 
         // The items whose point is not obvious from a recipe.
         for (var crystal : ModItems.fluxCrystals()) {
@@ -124,9 +209,14 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(ModBlocks.RESONANCE_CRUSHER.get(), CrushingCategory.TYPE);
         registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
+        registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), WorthCategory.FUEL);
         // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.
         registration.addRecipeCatalyst(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
         registration.addRecipeCatalyst(ModBlocks.REFINERY.get(), ChemicalCategory.REFINING);
         registration.addRecipeCatalyst(ModBlocks.CHEMICAL_REACTOR.get(), ChemicalCategory.REACTING);
+        registration.addRecipeCatalyst(ModBlocks.ANNIHILATION_FURNACE.get(), WorthCategory.ANNIHILATION);
+        registration.addRecipeCatalyst(ModBlocks.PHOTOVORE.get(), WorthCategory.PHOTOVORE);
+        registration.addRecipeCatalyst(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), WorthCategory.COMBUSTOR);
+        registration.addRecipeCatalyst(ModBlocks.GEOTHERMAL_TAP.get(), WorthCategory.BRINE);
     }
 }

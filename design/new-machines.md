@@ -2,7 +2,7 @@
 
 Symo, 2026-12-22: "3 Tier 2 machienes/multiblocks", asked what he means: "New machines"; and "idk we
 need more, maybe chemical support in the pads, generally more complete of a mod". This note holds
-the candidates and his picks. Nothing is built or registered: an id is frozen from the day it
+the candidates and his picks (section 3). Nothing is built or registered: an id is frozen from the day it
 ships, so a machine gets its look, its three names, its recipes and its FE on a sheet first.
 
 ## 1. The holes they fill
@@ -25,3 +25,14 @@ ground but heat.
 
 In a pack each of them is another way to things its own ladder guards, so each is read against
 FTB Continuum 2's route before its line goes into the pack's scripts.
+
+## 3. His picks (2026-12-22, through the question tool)
+
+- Mid game: "Autoclave", "Deep Drill". Not picked: the Centrifuge, the Air Separator.
+- End game: "Collider". Not picked: the Condenser.
+- What comes after these machines: "World machines" (block breaker and placer, item collector,
+  pump, mob machine and the like), "Storage" (a large tank, item storage, a multiblock battery)
+  and "Tools and armour" (a powered drill, saw and armour on the Flux Crystals). Not picked:
+  more pad features past Mekanism's chemicals.
+
+Next: a sheet with each machine's look, three names, its recipes and its FE, and his go.

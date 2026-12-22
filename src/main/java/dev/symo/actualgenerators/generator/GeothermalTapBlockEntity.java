@@ -363,10 +363,15 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return List.copyOf(found);
     }
 
+    /** FE a tap makes for every millibucket of brine it brings up. */
+    public static long energyPerBrineMillibucket() {
+        return Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
+    }
+
     /** A millibucket of brine for every configured FE made, into the fluid output hatches; what they cannot hold is lost. */
     private void collectBrine(long made) {
         fee += made;
-        long perMillibucket = Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
+        long perMillibucket = energyPerBrineMillibucket();
         if (fee < perMillibucket) {
             return;
         }

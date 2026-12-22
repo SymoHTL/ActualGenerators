@@ -905,6 +905,58 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
+     * One kind of block the size on the sliders still takes.
+     *
+     * @param lay  how many are still to be laid
+     * @param back how many of them the resize hands back first, out of the walls it takes down
+     */
+    public record Need(Block block, int lay, int back) {
+        /** How many a player has to bring. */
+        public int bring() {
+            return Math.max(0, lay - back);
+        }
+    }
+
+    /**
+     * What the size on the sliders still takes, block by block, as the world stands: nothing
+     * for a wall that is right already, and what a resize would take down first counted as
+     * coming back (Symo's pick of 2026-12-22, "Build shopping list"). A spot with something
+     * foreign in it is counted too, since the wall goes there once it is dug out. Reads the
+     * same positions Build does, on either side. The sizes are handed in because a client's copy
+     * of the controller does not follow the sliders, only its window does; the window asks at
+     * most once a second, and only while it shows the list.
+     */
+    public List<Need> needs(int width, int height, int depth) {
+        if (level == null) {
+            return List.of();
+        }
+        BlockPos[] corners = bounds(width, height, depth);
+        Structure old = structure != null ? structure : halfDown;
+        Set<BlockPos> clearing = new HashSet<>();
+        Map<Block, Integer> back = new HashMap<>();
+        if (old != null) {
+            for (BlockPos pos : BlockPos.betweenClosed(old.min(), old.max())) {
+                BlockState there = level.getBlockState(pos);
+                if (partOf(old, pos, there) && !keepsInRebuild(corners[0], corners[1], pos, there)) {
+                    clearing.add(pos.immutable());
+                    back.merge(there.getBlock(), 1, Integer::sum);
+                }
+            }
+        }
+        Map<Block, Integer> lay = new java.util.LinkedHashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
+            Block wanted = pos.equals(worldPosition) ? null : wantedAt(corners[0], corners[1], pos);
+            if (wanted != null && (clearing.contains(pos)
+                    || !alreadyRight(corners[0], corners[1], pos, level.getBlockState(pos)))) {
+                lay.merge(wanted, 1, Integer::sum);
+            }
+        }
+        List<Need> needs = new ArrayList<>();
+        lay.forEach((block, count) -> needs.add(new Need(block, count, back.getOrDefault(block, 0))));
+        return needs;
+    }
+
+    /**
      * Whether a block is one the standing structure {@code box} is built of at {@code pos}: its
      * shell, a hatch, or what its special spots take (the array's copper core). Never a
      * controller, and never anything that merely stands inside.
@@ -1091,6 +1143,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (build.left().isEmpty()) {
             building = null;
+            // A resize that only adds (a wider plate under the same cap) lays every block outside
+            // what stands: nothing else tells the controller to look.
+            revalidate = true;
         }
         setChanged();
     }
@@ -1308,10 +1363,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         CLIENT.removeIf(controller -> controller.getLevel() == level);
     }
 
-    /** Formed: anything in the box. Unformed: anything a box of the largest size could reach. */
+    /**
+     * Formed: anything in the box or right beside it, since a plate can be widened round what
+     * stands. Unformed: anything a box of the largest size could reach.
+     */
     private boolean watches(BlockPos pos) {
         if (structure != null) {
-            return structure.contains(pos);
+            BlockPos min = structure.min();
+            BlockPos max = structure.max();
+            return pos.getX() >= min.getX() - 1 && pos.getX() <= max.getX() + 1
+                    && pos.getY() >= min.getY() - 1 && pos.getY() <= max.getY() + 1
+                    && pos.getZ() >= min.getZ() - 1 && pos.getZ() <= max.getZ() + 1;
         }
         int reach = reach();
         return Math.abs(pos.getX() - worldPosition.getX()) <= reach
@@ -1337,6 +1399,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         Structure found = find(level);
+        if (found == null && structure != null && allowed(structure)) {
+            // What stands goes on standing while it is whole, whatever is being laid beside it.
+            found = standsBetween(level, structure.min(), structure.max());
+        }
         if (found != null) {
             halfDown = null;
         }
@@ -1389,15 +1455,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     private @Nullable Structure find(ServerLevel level) {
         BlockPos[] corners = locate(level);
-        if (corners == null) {
-            return null;
-        }
-        if (!areaLoaded(level, corners[0], corners[1])) {
+        return corners == null ? null : standsBetween(level, corners[0], corners[1]);
+    }
+
+    /** Whether a box is a size this controller still takes: the config may have got smaller since it was built. */
+    private boolean allowed(Structure box) {
+        boolean acrossX = facing(getBlockState()).getAxis() == Direction.Axis.X;
+        int width = acrossX ? box.sizeZ() : box.sizeX();
+        int depth = acrossX ? box.sizeX() : box.sizeZ();
+        return width >= minSize(Extent.WIDTH) && width <= maxSize(Extent.WIDTH)
+                && box.sizeY() >= minSize(Extent.HEIGHT) && box.sizeY() <= maxSize(Extent.HEIGHT)
+                && depth >= minSize(Extent.DEPTH) && depth <= maxSize(Extent.DEPTH);
+    }
+
+    /** The structure between two corners, or null where a position is not what the shape wants there. */
+    private @Nullable Structure standsBetween(ServerLevel level, BlockPos min, BlockPos max) {
+        if (!areaLoaded(level, min, max)) {
             // Half of it is in a chunk nobody has loaded; the chunk load event brings us back.
             return null;
         }
-        BlockPos min = corners[0];
-        BlockPos max = corners[1];
         List<BlockPos> hatches = new ArrayList<>();
         List<BlockPos> redstone = new ArrayList<>();
         Shape shape = shapeOf(min, max);

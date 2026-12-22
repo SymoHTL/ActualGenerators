@@ -516,12 +516,18 @@ already have them.
 None of these is required, and none of them is a compile-time dependency of the
 mod's own logic — install what you like.
 
-- **JEI** — a Resonance Crusher page for every crushing recipe, showing the
-  frequency the material rings at, a Blast Smelting page for every furnace recipe
-  with its heat and time, a Refining and a Reacting page for the plants, plus
-  notes on the Flux Crystals, the Linking
-  Tool and the Filter. Ingredients drag out of JEI straight into a Filter, or
-  onto the filter slot of a pad's window to put them on the Filter there.
+- **JEI** — a page for every recipe of every machine that looks like the machine's
+  window, with fluids in gauges, the energy bar and the arrow at the recipe's own
+  time. Under a multiblock's recipe a strip steps through its sizes and says the
+  batch and the FE/t of each. Pages say what the Annihilation Furnace, the
+  Photovore, the Enchantment Combustor and the Crude Blast Furnace make of what
+  they burn. A **Multiblocks** page for each multiblock is a calculator: set the
+  size, coils and upgrades, read the blocks and materials it takes and what it
+  makes a minute, or press **Goal**, type a rate and get the smallest box that
+  reaches it. A click on the arrow in a machine's window opens its pages, and the
+  "+" on a crushing page fills the Resonance Crusher. Ingredients drag out of JEI
+  straight into a Filter, or onto the filter slot of a pad's window to put them on
+  the Filter there.
 - **Jade** — progress and the ramp, whether a structure stands, the furnace's
   heat, what a plant makes, the Annihilation Furnace's efficiency and the
   Crusher's calibration; hatches and pads say what their face does. The energy

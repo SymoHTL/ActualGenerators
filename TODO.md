@@ -9,17 +9,24 @@ His words: "ok, general improvements we need todo, 1 JEI multiblock tier calcula
 genereally better UI, compare ours with like mekansim and so on / 3 Tier 2
 machienes/multiblocks / 4 more stuff"
 
-- [ ] 1, the calculator, his pick "One size + tabs (Recommended)": a page per multiblock with its
+- [x] 1, the calculator, his pick "One size + tabs (Recommended)": a page per multiblock with its
   size, coils and upgrades, a Blocks and an Output tab. With it, from 4, the "Reverse
-  calculator": type a rate, get the smallest size and upgrades that reach it.
-- [ ] 2, the pages, his pick "A: our window (Recommended)": gauges, the energy bar, the size strip,
+  calculator": type a rate, get the smallest size and upgrades that reach it. Built 2026-12-22
+  (`knowledge/recipe-viewer.md`); untested in game, on the click list.
+- [x] 2, the pages, his pick "A: our window (Recommended)": gauges, the energy bar, the size strip,
   the arrow at the recipe's own time; a click on a window's arrow opens its recipes, a "+" for
-  the Resonance Crusher, pages for what the generators eat.
-- [ ] 3, tier 2, his pick "New machines" (`design/new-machines.md`): the candidates, his pick, a sheet, then
-  the build.
-- [ ] 4, more stuff: "idk we need more, maybe chemical support in the pads, generally more complete
-  of a mod". Mekanism's chemicals as a fifth kind of the pads; "Build shopping list" (the Build
-  tab says what is there and what is missing); "AE2 for more mods" (the entry on ports below).
+  the Resonance Crusher, pages for what the generators eat. Built 2026-12-22, the same.
+- [ ] 3, tier 2, his pick "New machines" (`design/new-machines.md`): of six candidates "Autoclave",
+  "Deep Drill" and "Collider". Next a sheet with looks, names, recipes and FE, his go, then the
+  build.
+- [x] 4a, "Build shopping list": the Build tab's tooltip lists every block the size set still
+  takes, how many you carry of how many, green or red; on a Resize what the old walls give back
+  counts as carried. Built 2026-12-22 (`knowledge/multiblocks.md`); untested in game.
+- [ ] 4b, more stuff: "idk we need more, maybe chemical support in the pads, generally more complete
+  of a mod". Mekanism's chemicals as a fifth kind of the pads; "AE2 for more mods" (the entry on
+  ports below).
+- [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
+  armour" (section 3 of that note says what each means). Each gets a note first.
 
 ## FTB Continuum 2 (Symo, 2026-12-20)
 
@@ -837,6 +844,27 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Build tab's shopping list (2026-12-22)**: hover the Build tab of a controller that
+      does not stand: a line for each block with "carried / needed", red where some are missing,
+      green where there are enough; step the size and the numbers follow; put a stack of Machine
+      Casing into the inventory and its line goes up. On a standing box, open Resize, set a
+      bigger size and hover Rebuild or the tab: the same list, with the old walls counted in.
+- [ ] **The recipe viewer (2026-12-22; no test loads the viewer's side)**. (1) Look up a Refinery's
+      uses: its recipes show tall gauges with the amount under each, an energy bar on the right,
+      an arrow with the seconds over it; under the line a size with a `+`, and a click on it
+      steps 3×7×3 to 5×9×5 and changes the batch and the FE/t. (2) The **Multiblocks** tab of the
+      same lookup: the structure stands in the picture, casings joined; `+` makes it larger;
+      Blocks lists blocks and "Made of", a click on a slot opens that item's recipe; Output shows
+      batch, seconds, FE/t, takes and makes a minute; `<` and `>` change the recipe. (3) **Goal**:
+      a small window with a number field; type `500`, Enter: the page is back with the smallest
+      box that makes 500 a minute; `100M` gives the largest and says how many in red. (4) In a
+      Resonance Crusher's window a click on the arrow opens the crushing pages; the `+` on one
+      puts the ore from your inventory into the crusher. (5) A click on the arrow in a formed
+      Electric Blast Furnace's window opens its recipes and its calculator. (6) Pages exist for
+      the Annihilation Furnace, Photovore, Enchantment Combustor, Geothermal Fissure Tap and
+      the Crude Blast Furnace's fuel. What to look at in each: nothing over anything else, no
+      black or purple block in the picture, no stutter while the size is stepped on the Tesla
+      Array (its largest is the worst).
 - [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
       with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
       Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,

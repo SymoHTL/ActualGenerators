@@ -2616,8 +2616,8 @@ public final class MachineFrameworkTests {
      * meeting, every letter inside its own cell), the redstone hatch's name, mode names and
      * the level it gives off (a name and a level never meeting on a row), the Tesla Array's
      * weather figure over the config's whole range, the Flux Coupler's rate up to no cap at
-     * all, and the two windows made of the game's buttons (the config card's question, the
-     * Linking Tool's overlay switches): every word whole on its button, the dialog on the
+     * all, and the three windows made of the game's buttons (the config card's question, the
+     * Linking Tool's overlay switches, the calculator's goal): every word whole on its button, the dialog on the
      * smallest screen the game has. Every line is the menu's, measured in every shipped
      * language; that a screen draws nothing else is {@code checkPadWindowTextIsFitted}.
      */
@@ -2692,9 +2692,17 @@ public final class MachineFrameworkTests {
                         DialogText.overlaySwitchWord(index));
             }
             overlay.fitsAsWritten("the overlay's done", DialogText.overlayDone());
+            PadWindowTests.LineCheck goal = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    DialogText.rateChrome(), failures, measured);
+            for (String unit : DialogText.RATE_UNITS) {
+                goal.fitsAsWritten("the goal in " + unit, DialogText.rateTitle(unit));
+            }
+            goal.fitsAsWritten("the goal's find", DialogText.rateFind());
+            goal.fitsAsWritten("the goal's cancel", DialogText.rateCancel());
         }
         apart("the card's question", DialogText.applyChrome(), failures);
         apart("the overlay's switches", DialogText.overlayChrome(), failures);
+        apart("the calculator's goal", DialogText.rateChrome(), failures);
         // The smallest screen the game gives a window is 320 by 240.
         if (DialogText.APPLY_WIDTH > 320 || DialogText.APPLY_HEIGHT > 240 || DialogText.OVERLAY_WIDTH > 320
                 || DialogText.OVERLAY_HEIGHT > 240) {

@@ -386,8 +386,15 @@ Flux Coupler, and another kind of crystal in an output slot waited for with noth
 `theCouplerShowsEveryCrystalItHolds`, every crystal in each of the coupler's three slots against
 the override the game would pick off the coupler's item model, and that picture: the empty
 coupler's bar, a crystal in that crystal's own colours, no two alike and none the empty one),
-`CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
-every page of ours in the recipe viewer),
+`RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
+every page of ours in the recipe viewer, at every size its strip steps through, and every page
+of what a machine eats) and `everyCalculatorPageFitsInEveryState` (every multiblock's
+calculator at every stop of every stepper: lines, boxes, slots, no dead button, every short
+form of a rate still that rate), `MultiblockPlanTests` (the calculator against the world: Build
+with exactly what a page lists, a goal's box the smallest that reaches it, the bill worked by
+hand, `theShoppingListIsWhatBuildTakes`: the Build tab's list, bare ground, a wall short and a
+resize) with the `plan` reading of every multiblock's `EnergyBalanceTests` row (the FE/t a page
+says against what the running machine's buffer saw, bare and fitted),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
 moves on by no more than a tick at its new speed when they go in or come out, and a burn
 fitted then bare is paid each share at its own rate), `OwnPassTests` (every machine that moves
@@ -575,6 +582,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   (`LinkOverlayRenderer`, `drawInBatch`) are placed by `PadOverlayLayout`. A client gametest
   would be the gate. (The list of screens that still placed their own text, which stood here
   until 2026-12-18, is gone: they are gated, the rule under "Text is drawn in a BOX".)
+- *The recipe viewer shows the page as it was laid out*: half a gate. What stands on a page,
+  where, and what a press does to it are `RecipePageTests`; the categories (`compat/jei/`), the
+  drawing (`PageDrawing`), the box in 3D (`BoxPicture`), a click on a window's arrow, the "+"
+  on a crushing page and the Goal's window (`RateScreen`) are client code no gametest loads. A
+  client gametest would be the gate (`knowledge/recipe-viewer.md`).
 - *The pad window's Guide tab opens the guide and the window is still there after*: half a
   gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
   that the tab is drawn only where GuideME is loaded, that the click opens the page and that
@@ -768,8 +780,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **A recipe page of ours is laid out by `recipe/RecipePage`**, which names no class of the
   recipe viewer: every slot with its amount beside it in a box it fits, nothing over anything,
   the page the size the viewer is told; the JEI categories only draw what it lays (`compat/jei/
-  Pages`). The plants' two results stood on one another and no page said an amount — gate
-  `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`.
+  PageCategory`). It looks like the machine's window (Symo's pick of 2026-12-22, "A: our
+  window"): gauges, an energy bar, the arrow at the recipe's own time, a strip that steps
+  through a multiblock's sizes. The plants' two results stood on one another and no page said
+  an amount — gate `RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`.
+- **A figure of a multiblock on a recipe page or in the calculator is asked of the machine**
+  (`machine/multiblock/MultiblockPlan`: a controller that stands in no world), never worked out
+  a second time: its blocks through `wantedAt`, its batch, ticks and FE through the methods
+  the machine runs on. A new controller gets its branch in `MultiblockPlan.figures` and
+  `choices`, and its row in `EnergyBalanceTests` hands the plan in. What a box is made of goes
+  through the world's own crafting recipes (`recipe/RawBill`), and a controller a pack took the
+  recipe out of has no page — gates `MultiblockPlanTests` (its walker finds every controller
+  of the registry), the `plan` reading of `EnergyBalanceTests` and
+  `RecipePageTests.everyCalculatorPageFitsInEveryState`; the viewer's half is a HAZARD above.
+  **A shorter way to write a number is still that number**: 810 mB was written "1B" where
+  "810 mB" did not fit, and the text walkers were green — gate: the "a number" reading of
+  `everyCalculatorPageFitsInEveryState` (every form a rate can take, read back, is the rate
+  to a tenth). `knowledge/recipe-viewer.md`.
 - **An operation's size is fixed when it starts**: a machine that sizes its batch again each
   tick finishes at the last tick's size for what the smaller ones paid (the crusher's `KEY_LOT`)
   — gate `ResonanceCrusherTests.anOperationCrushesTheBatchItStartedWith`. **A lot is sized by
@@ -1005,6 +1032,21 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   while anything foreign stands in the new footprint
   (`aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest`,
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened`). `knowledge/multiblocks.md`.
+- **The Build tab says what the size still takes** (`MultiblockControllerBlockEntity.needs`,
+  which reads the positions Build reads; `MultiblockControllerMenu.needLines`: carried of
+  needed, green or red, what a resize hands back counted as carried; Symo's pick of
+  2026-12-22, "Build shopping list"). The walk is the client's, at most once a second and only
+  while the list is shown — gate `MultiblockPlanTests.theShoppingListIsWhatBuildTakes` (every
+  controller of the registry: a player with exactly what the list asks for builds the box, then
+  the next size, with nothing left over). That the tooltip shows it is client code (the HAZARD
+  on a screen drawing the menu's lines).
+- **What stands goes on standing while it is whole, and grows with what is laid beside it**
+  (`MultiblockControllerBlockEntity.watches`, `validate`, `standsBetween`): a formed controller
+  looked again only for a change inside its own box, so a tap resized or widened by hand stayed
+  the old size until its chunk was loaded again, and one half-laid row put it out then — gates
+  `MultiblockPlanTests.theShoppingListIsWhatBuildTakes` (every controller resized to its next
+  size) and `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
+  `knowledge/multiblocks.md`.
 - **A build or a resize that loses its player stops, says why, and the next press finishes
   it**: `buildTick` stops for a player who is not alive (`build.stopped`), in another dimension
   or past `reach() + BUILD_REACH` (`build.tooFar`), and says nothing to one who has

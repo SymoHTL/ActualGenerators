@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The two windows made of the game's own buttons: the config card's question and the Linking
- * Tool's overlay switches. Neither has a menu, so their boxes and words are here, measured from
+ * The three windows made of the game's own buttons: the config card's question, the Linking
+ * Tool's overlay switches and the calculator's goal. None has a menu, so their boxes and words are here, measured from
  * the dialog's top left corner, and the screens place their buttons and their title by them. The
  * game scrolls a button's word when it is wider than the button less four pixels; a line here
  * is held to fitting whole ({@code MachineFrameworkTests.everyWordAWindowPlacesIsALineInItsBox}),
@@ -104,5 +104,32 @@ public final class DialogText {
     public static Line overlaySwitchWord(int index) {
         return PadWindowText.onButton(overlaySwitch(index), Tone.LIGHT,
                 Component.empty().append(overlayCaption(index)).append(": OFF"));
+    }
+
+    // ------------------------------------------------------------------ the calculator's goal
+
+    public static final int RATE_WIDTH = 150;
+    public static final MachineLayout.Box RATE_TITLE = new MachineLayout.Box("title", 0, 0, RATE_WIDTH, 9);
+    public static final MachineLayout.Box RATE_FIELD = new MachineLayout.Box("the rate", 0, 16, RATE_WIDTH, BUTTON_HEIGHT);
+    public static final MachineLayout.Box RATE_FIND = new MachineLayout.Box("find", 0, 16 + PITCH, 74, BUTTON_HEIGHT);
+    public static final MachineLayout.Box RATE_CANCEL = new MachineLayout.Box("cancel", 76, 16 + PITCH, 74, BUTTON_HEIGHT);
+    public static final int RATE_HEIGHT = RATE_CANCEL.y() + BUTTON_HEIGHT;
+    /** What a goal is counted in, each a key under {@code jei.actualgenerators.calculator.rate.}. */
+    public static final List<String> RATE_UNITS = List.of("items", "fluid", "energy");
+
+    public static List<MachineLayout.Box> rateChrome() {
+        return List.of(RATE_TITLE, RATE_FIELD, RATE_FIND, RATE_CANCEL);
+    }
+
+    public static Line rateTitle(String unit) {
+        return title(RATE_TITLE, "jei.actualgenerators.calculator.rate." + unit);
+    }
+
+    public static Line rateFind() {
+        return PadWindowText.onButton(RATE_FIND, Tone.LIGHT, Component.translatable("jei.actualgenerators.calculator.find"));
+    }
+
+    public static Line rateCancel() {
+        return PadWindowText.onButton(RATE_CANCEL, Tone.LIGHT, CommonComponents.GUI_CANCEL);
     }
 }

@@ -98,9 +98,9 @@ JEI's pages for the crusher, the furnaces and the plants were laid out by hand i
 the Refinery's two results stood on one another and no slot said an amount (Symo, 2026-12-15:
 "the output slot thingies are cooked for multiple outputs, in basically every machine with
 multiple outputs in jei, also it doesnt say how much input and output is needed for a recepie").
-The layout is `recipe/RecipePage` now, which names no class of JEI: rows of slots, each with its
-amount in a box beside it that the amount fits, the arrow, one line of cost, and the page's size.
-`compat/jei/Pages` draws what it lays and tells JEI that size. Because it is JEI-free, the gate
-runs on the bare server: `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`
+The layout is `recipe/RecipePage` now, which names no class of JEI, so the gate runs on the bare
+server: `RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`
 (red before: "142 wrong on 41 recipe pages"). The crusher's page says FE/t and seconds where the
 frequency stood: a player has no control over it ("we should also hide the frequency from JEI").
+Since 2026-12-22 the pages look like the machines' windows and there is a calculator for the
+multiblocks: `knowledge/recipe-viewer.md`.

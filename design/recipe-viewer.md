@@ -41,7 +41,21 @@ is not shown.
    more complete of a mod", and of the four offered "Build shopping list", "Reverse calculator"
    and "AE2 for more mods". Not picked: the Steam Turbine.
 
-## 4. How it is held
+## 4. The calls inside his picks (the agent's, his to change)
+
+- The gauge under a page's fluid says its amount; the energy bar says the whole recipe's FE on
+  hover.
+- The strip and the calculator share one size: set on one page it is set on the others, until
+  the recipes are loaded again. Nothing is saved.
+- Energy upgrades are not in the calculator: they change no rate.
+- A right click, or shift, is the bigger step, as in every window.
+- The Annihilation Furnace is reckoned with cobblestone, cobbled deepslate, an iron block and
+  obsidian (what a server refuses is left out); the tap at full depth; the Tesla Array in clear
+  sky, rain and storm, every rod under open sky.
+- The goal's order: the smallest box, then the coolest coils, then the least FE a tick, then
+  the fewest upgrades.
+
+## 5. How it is held
 
 Every figure comes from the methods the machines run on (`previewBounds`, `wantedAt`, `batchFor`,
 `ticksAtHeat`, `MachineTuning`), so a page cannot say something the machine does not do; the

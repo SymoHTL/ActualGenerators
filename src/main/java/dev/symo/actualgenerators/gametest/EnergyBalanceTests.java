@@ -39,6 +39,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -1018,6 +1019,7 @@ public final class EnergyBalanceTests {
                     if (pull) {
                         tier(name, meter, machine.get());
                     }
+                    plan(helper, name, machine.get(), false, meter.bare);
                     unclipped(helper, name, "bare", meter);
                     start(machine, reset, true);
                 })
@@ -1027,6 +1029,7 @@ public final class EnergyBalanceTests {
                 .thenExecute(() -> {
                     meter.fitted = meter.perTick();
                     row(name, "max", meter.fitted, machine.get(), meter.dutyPercent(), note.apply(meter.fitted));
+                    plan(helper, name, machine.get(), true, meter.fitted);
                     unclipped(helper, name, "max", meter);
                     // The figure its window shows, against what the buffer saw on this tick.
                     long seen = meter.lastTick();
@@ -1626,6 +1629,7 @@ public final class EnergyBalanceTests {
                             "%.3f steel/s (%d in %d ticks, batch 1, 400 ticks an operation, a coal per 8)",
                             made[0] * 20.0 / shortRun, made[0], shortRun));
                     helper.assertTrue(made[0] > 0, "the smallest furnace still makes steel");
+                    steelAsPlanned(helper, controller, made[0], shortRun);
                     made[0] = 0;
                     // A fresh furnace, not a resized one: a controller that stays through a rebuild
                     // keeps the lot it took (consume first), and this row is the tall box's own.
@@ -1642,10 +1646,19 @@ public final class EnergyBalanceTests {
                             "%.3f steel/s (%d in %d ticks, batch 2, 300 ticks an operation with the draft)",
                             made[0] * 20.0 / tallRun, made[0], tallRun));
                     helper.assertTrue(made[0] > 0, "the tallest furnace still makes steel");
+                    steelAsPlanned(helper, controller, made[0], tallRun);
                     Saves.survivesASave(helper, "crude_blast_furnace 3x4x3, working",
                             at(helper, controller, CrudeBlastFurnaceBlockEntity.class));
                 })
                 .thenSucceed();
+    }
+
+    /** The one consumer with no FE to read: the steel it made in the run is whole lots of its calculator's. */
+    private static void steelAsPlanned(GameTestHelper helper, BlockPos controller, int made, int ran) {
+        MultiblockPlan.Figures figures = MultiblockPlanTests.standing(helper, at(helper, controller, CrudeBlastFurnaceBlockEntity.class))
+                .figures(MultiblockPlanTests.steel(helper));
+        helper.assertValueEqual(made, ran / figures.ticks() * figures.lot(), "the steel made in " + ran
+                + " ticks, by the calculator's lot of " + figures.lot() + " every " + figures.ticks() + " ticks");
     }
 
     /**
@@ -1811,6 +1824,61 @@ public final class EnergyBalanceTests {
         }
         note(name, "tier", String.format(Locale.ROOT, "%d: %,.0f FE a tick for one item bare (%,d FE a tick%s), a lot of %d",
                 tier, paid, EnergyTier.perTick(tier), line.note(), lot));
+    }
+
+    /**
+     * The calculator's page of a multiblock against the machine itself: the plan at the standing
+     * box's size, on its coils, bare or fitted as the reading was, has the machine's lot and
+     * ticks, and its FE a tick is what the buffer just saw. What the plan reckons with and a rig
+     * does not have is put to it: the furnace's efficiency, the tap's depth, the array's weather.
+     */
+    private static void plan(GameTestHelper helper, String name, MachineBlockEntity machine, boolean fitted, double measured) {
+        if (!(machine instanceof MultiblockControllerBlockEntity controller)) {
+            return;
+        }
+        MultiblockPlan plan = MultiblockPlanTests.standing(helper, controller);
+        if (fitted) {
+            for (UpgradeType type : plan.upgradesTaken()) {
+                plan.fit(type, plan.maxUpgrades(type));
+            }
+        }
+        double share = 1;
+        MultiblockPlan.Choice choice;
+        switch (controller) {
+            case AnnihilationFurnaceBlockEntity furnace -> {
+                choice = MultiblockPlan.burning(new ItemStack(name.contains("obsidian") ? Items.OBSIDIAN : Items.STONE));
+                share = furnace.heatPermille() / 1000.0 * furnace.loadPermille() / 1000.0;
+            }
+            case GeothermalTapBlockEntity tap -> {
+                choice = plan.choices(helper.getLevel().getRecipeManager()).getFirst();
+                share = tap.depthFactor();
+            }
+            case TeslaArrayBlockEntity array -> choice = plan.choices(helper.getLevel().getRecipeManager()).stream()
+                    .filter(weather -> weather.factor() == array.weatherFactor()).findFirst()
+                    .orElseThrow(() -> new GameTestAssertException(name + ": the calculator has no weather of x" + array.weatherFactor()));
+            case ElectricBlastFurnaceBlockEntity furnace -> {
+                choice = MultiblockPlanTests.steel(helper);
+                helper.assertValueEqual(plan.coil().heat(), furnace.heat(), name + ": the heat of the coils the plan was given");
+                helper.assertValueEqual(plan.figures(choice).ticks(), furnace.ticksForOperation(furnace.lotTicksFor(choice.ticks(), choice.heat())),
+                        name + ": the ticks the calculator says a lot takes");
+            }
+            case ChemicalPlantBlockEntity plant -> {
+                choice = MultiblockPlan.choice(plantRecipe(helper, plant.recipeKind()));
+                helper.assertValueEqual(plan.figures(choice).ticks(), plant.ticksForOperation(choice.ticks()),
+                        name + ": the ticks the calculator says a lot takes");
+            }
+            default -> throw new GameTestAssertException(name + ": no line in EnergyBalanceTests.plan for what its calculator reckons with");
+        }
+        MultiblockPlan.Figures figures = plan.figures(choice);
+        if (!plan.continuous()) {
+            helper.assertValueEqual(figures.lot(), controller.maxBatch(), name + ": the lot the calculator says it works");
+        }
+        double told = figures.fe() * share;
+        note(name, "plan", String.format(Locale.ROOT, "%s, its calculator says %,.0f FE/t and its buffer saw %,.0f",
+                fitted ? "fitted" : "bare", told, Math.abs(measured)));
+        helper.assertTrue(Math.abs(told - Math.abs(measured)) <= Math.max(1, told / 50), String.format(Locale.ROOT,
+                "%s %s: its calculator says %,.1f FE a tick and its buffer saw %,.1f", name, fitted ? "fitted" : "bare",
+                told, Math.abs(measured)));
     }
 
     private static void note(String machine, String fit, String text) {

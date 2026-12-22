@@ -531,6 +531,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
+     * True when the recipe viewer has pages for this machine: a click on the arrow opens them, and
+     * the arrow's tooltip says so where a viewer is installed.
+     */
+    public boolean arrowOpensRecipes() {
+        return false;
+    }
+
+    /**
      * True when this machine's window has the side configuration button and panel.
      *
      * <p>False for a multiblock controller: its own faces move nothing, the hatches in its shell
