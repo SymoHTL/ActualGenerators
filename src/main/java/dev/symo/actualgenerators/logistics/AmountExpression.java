@@ -110,7 +110,7 @@ public final class AmountExpression {
                 case 'm' -> 1_000_000;
                 case 'g' -> 1_000_000_000;
                 case 'b' -> {
-                    if (kind != TransferKind.FLUID) {
+                    if (kind == null || !kind.inMillibuckets()) {
                         throw new IllegalStateException("a bucket is a fluid's unit");
                     }
                     yield 1_000;

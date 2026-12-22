@@ -292,14 +292,14 @@ tick.
 
 No pipes, no cables. **Logic Pads** are flat pads placed on the face of
 anything and put on named networks with the Linking Tool, carrying items,
-fluids, energy and a redstone level — all four, and **built**.
+fluids, energy and a redstone level — and, with Mekanism installed, its chemicals. **Built**.
 
 A pad is a *face*, not a block: one pad block holds up to six of them, so a
 single block in the gap between two machines serves both. A network is sixteen
 colour-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
 per channel *and per kind* whether it sends, receives, or stays out. The pad's
-window is three levels: pick a colour on the palette, pick a kind on its four
+window is three levels: pick a colour on the palette, pick a kind on its
 tabs, and everything on the open tab is that one link. Nothing is set up for
 you: a pad does nothing until you press In or Out on a kind, and that one click
 also switches the kind on for the channel if nobody had (the box on each tab
@@ -326,10 +326,10 @@ the stack carries what the entry carries and may carry more), IN and OUT for
 which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
 Block entries always win. Crouch and use a filter on a chest, a tank or a machine to
-put every item and fluid in it on the list. Craft a set filter with a blank one to copy it, alone
+put every item, fluid and chemical in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
 
-Redstone crosses the network too, and for free: on the fourth tab a sending
+Redstone crosses the network too, and for free: on the last tab a sending
 pad reads a level (the power reaching the pad's own block from any side, the comparator
 reading of the block behind it, or a count of what the tab's filter lets
 through against a number you set) and every receiving pad on the channel
@@ -338,6 +338,14 @@ sender read. A lever beside one pad reaches a lamp beside another the same
 tick; a button's pulse is not missed. The held tool also draws each network's
 reach as a globe round its centre, hidden by walls; crouch and use the tool to
 choose what it draws.
+
+**Mekanism's chemicals** are one more kind, there only while Mekanism is
+installed: a tab of their own between Fluids and Energy that works like the
+fluids tab in every way, at a fluid's rate and a fluid's price. A pad serves its
+tanks and machines through the sides they are set to, a tube or an ejecting
+machine pushes into a pad, and a Filter takes a chemical dragged from JEI, by a
+right click with something that holds it, or by a tag. An AE2 pattern with a
+chemical in it is still refused whole.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
@@ -396,9 +404,9 @@ upgrades back to you. A channel can be **named** in the band over the tabs, for
 the whole network, by anyone who may change it.
 
 Moving things is not free. An **Energy Injector** is linked onto a network the
-same way a pad is, and pays FE for every send of items or fluids the network
-makes; energy, redstone and what a block pushes into a pad are free. A network
-whose injectors are flat sends no items and no fluids, and still carries power.
+same way a pad is, and pays FE for every send of items, fluids or chemicals the
+network makes; energy, redstone and what a block pushes into a pad are free. A network
+whose injectors are flat sends none of those, and still carries power.
 An injector's window says what it paid a tick, over the last second.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)

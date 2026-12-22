@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.UUID;
 
 /**
@@ -75,9 +76,14 @@ public class PadFace {
     public static final int UPGRADE_SLOTS = 3;
     public static final int SLOT_TIER = 2;
 
-    /** A Filter slot per channel for items, one for fluids and one for the redstone tab's stock; energy has none. */
+    /**
+     * A Filter slot per channel for items, one for fluids and one for the redstone tab's stock;
+     * energy has none. The chemicals' stand after all of those, a slot a channel: saves, labels
+     * and copied setups keep a Filter by its slot number, so none that was there may move.
+     */
     private static final int FILTERS_PER_CHANNEL = 3;
-    public static final int FILTER_SLOTS = CHANNELS * FILTERS_PER_CHANNEL;
+    private static final int CHEMICAL_FILTERS = CHANNELS * FILTERS_PER_CHANNEL;
+    public static final int FILTER_SLOTS = CHEMICAL_FILTERS + CHANNELS;
 
     private static final String KEY_FACE = "Face";
     private static final String KEY_NETWORK = "Network";
@@ -210,9 +216,9 @@ public class PadFace {
         protected void onLoad() {
             // A pad saved with one Filter per channel spreads them out: each one was for items. One
             // saved with two per channel, items and fluids, moves them over to make room for the
-            // redstone tab's.
+            // redstone tab's. One saved with three has them where they are, and none for chemicals.
             if (stacks.size() < FILTER_SLOTS) {
-                int perChannel = stacks.size() >= CHANNELS * 2 ? 2 : 1;
+                int perChannel = Math.clamp(stacks.size() / CHANNELS, 1, FILTERS_PER_CHANNEL);
                 NonNullList<ItemStack> widened = NonNullList.withSize(FILTER_SLOTS, ItemStack.EMPTY);
                 for (int slot = 0; slot < stacks.size() && slot < CHANNELS * perChannel; slot++) {
                     widened.set((slot / perChannel) * FILTERS_PER_CHANNEL + slot % perChannel, stacks.get(slot));
@@ -230,6 +236,7 @@ public class PadFace {
     private @Nullable BlockCapabilityCache<IItemHandler, @Nullable Direction> itemTarget;
     private @Nullable BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluidTarget;
     private @Nullable BlockCapabilityCache<IEnergyStorage, @Nullable Direction> energyTarget;
+    private @Nullable Supplier<@Nullable ChemicalStore> chemicalTarget;
 
     /**
      * The block this pad was last seen on, and whether a block it stood on ever had anything
@@ -302,13 +309,14 @@ public class PadFace {
 
     /** Where a channel's Filter for a kind sits in {@link #filterHandler()}; -1 for energy, which has none. */
     public static int filterSlot(int channel, TransferKind kind) {
-        int column = switch (kind) {
-            case ITEM -> 0;
-            case FLUID -> 1;
-            case REDSTONE -> 2;
+        int row = Math.floorMod(channel, CHANNELS);
+        return switch (kind) {
+            case ITEM -> row * FILTERS_PER_CHANNEL;
+            case FLUID -> row * FILTERS_PER_CHANNEL + 1;
+            case REDSTONE -> row * FILTERS_PER_CHANNEL + 2;
+            case CHEMICAL -> CHEMICAL_FILTERS + row;
             case ENERGY -> -1;
         };
-        return column < 0 ? -1 : Math.floorMod(channel, CHANNELS) * FILTERS_PER_CHANNEL + column;
     }
 
     public ItemStack filter(int channel, TransferKind kind) {
@@ -355,10 +363,22 @@ public class PadFace {
         return seen(energyTarget.getCapability());
     }
 
+    /** The chemicals of the block behind this face; null for a block without any, and in a game without a mod that has them. */
+    public @Nullable ChemicalStore targetChemicals() {
+        if (!Chemicals.present() || !(level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (chemicalTarget == null) {
+            chemicalTarget = Chemicals.behind(serverLevel, targetPos(), direction.getOpposite());
+        }
+        return seen(chemicalTarget.get());
+    }
+
     public void invalidateTargets() {
         itemTarget = null;
         fluidTarget = null;
         energyTarget = null;
+        chemicalTarget = null;
     }
 
     // ------------------------------------------------------------------ the block it stands on
@@ -380,7 +400,8 @@ public class PadFace {
         boolean items = targetItems() != null;
         boolean fluids = targetFluids() != null;
         boolean energy = targetEnergy() != null;
-        return items || fluids || energy;
+        boolean chemicals = targetChemicals() != null;
+        return items || fluids || energy || chemicals;
     }
 
     /** A pad that was just put on looks at what it was put on. */
@@ -400,7 +421,7 @@ public class PadFace {
      * Looks again at the block behind the face a moment after it became a different block,
      * and says whether the pad has to come off. It comes off a block that is nothing to stand
      * on, and it comes off when it had something to move here and the new block offers
-     * nothing: no items, no fluid, no energy behind this face. A new block that does offer
+     * nothing: no items, no fluid, no energy, no chemical behind this face. A new block that does offer
      * something is the same machine under another name as far as a pad can tell (a cauldron
      * that was emptied is another block, and so is a barrel with a tier put into it), and a
      * pad that never served anything is on its block for a reason that is not the block's
@@ -556,6 +577,35 @@ public class PadFace {
                     carried += LinkTransfer.pushFluid(link, link.distribution(),
                             fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
                     if (action.simulate() && carried > 0) {
+                        break;
+                    }
+                }
+            }
+        } finally {
+            pushing--;
+        }
+        return carried;
+    }
+
+    /** @return how much of the pushed chemical went somewhere, in millibuckets */
+    public long pushChemical(ResourceLocation chemical, long amount, boolean simulate) {
+        LinkNetworkManager manager = manager();
+        if (manager == null || amount <= 0 || pushing > 0 || !inReach()) {
+            return 0;
+        }
+        long carried = 0;
+        pushing++;
+        try {
+            for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
+                PadChannel link = link(channel, TransferKind.CHEMICAL);
+                if (!pushesOn(link)) {
+                    continue;
+                }
+                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.CHEMICAL, simulate);
+                if (!receivers.isEmpty()) {
+                    carried += LinkTransfer.pushChemical(link, link.distribution(), chemical, amount - carried,
+                            receivers, channel, simulate);
+                    if (simulate && carried > 0) {
                         break;
                     }
                 }
@@ -1133,9 +1183,11 @@ public class PadFace {
             if (kind != null) {
                 link(channel, kind).load(linkTag);
             } else {
-                // Written when a link was per channel: the same roles for every kind, each its own count.
+                // Written when a link was per channel: the same roles for every kind there was, each its own count.
                 for (TransferKind each : TransferKind.all()) {
-                    link(channel, each).load(linkTag);
+                    if (each != TransferKind.CHEMICAL) {
+                        link(channel, each).load(linkTag);
+                    }
                 }
             }
         }

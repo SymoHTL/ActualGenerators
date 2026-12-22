@@ -54,6 +54,9 @@ The game's text is in English and German; the guide is in English.
   receivers of the highest priority are served first, and a lower one gets what they have no
   room for. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
+- With Mekanism installed the pads carry its chemicals too: a tab of their own that works like the
+  fluids tab, filters with chemicals and their tags, and tubes and ejecting machines that push
+  into a pad. Without Mekanism nothing of it shows, and it is not required.
 - Many pads, one setup: pads wearing one label on a network share their settings and their
   filters. A pad that could not get the label's filter, because you had none to give, is
   counted by a red banner in every window of the label until it has one, whether the label

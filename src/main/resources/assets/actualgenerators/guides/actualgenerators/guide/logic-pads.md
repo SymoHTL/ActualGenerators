@@ -9,7 +9,8 @@ item_ids:
 
 # Logic Pads
 
-Wireless logistics for items, fluids, energy and a redstone level, all four. No cables, no pipes: a
+Wireless logistics for items, fluids, energy and a redstone level, and for Mekanism's chemicals
+where that mod is installed. No cables, no pipes: a
 **Logic Pad** is a flat pad stuck onto a face, and pads on the same named network hand things to
 each other.
 
@@ -54,8 +55,8 @@ looks.
 
 ## Wireless costs FE for things, not for power
 
-An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items
-and fluids that network moves; the prices per item and per bucket are server config. Energy moves
+An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items,
+fluids and chemicals that network moves; the prices per item and per bucket are server config. Energy moves
 free, so a network whose injectors are flat still carries power, and nothing else. A network's
 reach is fitted in its injector too: without one it reaches sixteen blocks from its centre. An injector's window says what it
 paid a tick, over the last second.
@@ -70,7 +71,7 @@ holds nothing in between: no inventory, no tank, no buffer.
 What is pushed is free and unmetered: no FE, no Amount, no Delay and no keep-behind, since the
 pusher's own limits are the limits. Everything else still applies: the channel must carry the kind,
 Push's redstone mode, the filters at both ends, priority, the pad's spread and the receivers' keep. Items,
-fluids and energy all go through this way.
+fluids, energy and chemicals all go through this way.
 
 **Push** is its own switch beside In and Out. Out is the timed pull from the block behind the pad, and a
 hopper there would be pulled from as well as pushing, so leave Out off unless you want both.
@@ -88,6 +89,20 @@ provider's pad and **In** at the machine's, each on both kinds. A machine of one
 pad. A multiblock needs a pad on every input hatch its recipe uses, and all the hatches of one
 standing multiblock count as one machine, ours and Modern Industrialization's. Another mod's
 multiblock whose ports are separate blocks counts as one machine a port.
+
+A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
+items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.
+
+## Mekanism's chemicals
+
+With Mekanism installed a pad's window has a fifth tab, **Chemicals**, between Fluids and Energy:
+hydrogen, sulfuric acid, infuse types, slurries, everything that mod keeps in its chemical tanks. It
+works like the fluids tab in every way: In, Out and Push, a spread, a Filter slot, the four numbers in
+millibuckets, a fluid's rate for the pad's tier and a fluid's price from the injectors. A pad reads the
+sides of a Mekanism machine as a tube does, so a side set to give nothing gives a pad nothing. Its
+tubes and its ejecting machines push into a pad with **Push** on.
+
+Radioactive chemicals move like any other. What a tank refuses stays where it was.
 
 ## Pages
 
