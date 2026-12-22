@@ -18,6 +18,18 @@ face buttons in the window are a cross of six squares; a left click steps a face
 click steps it back. A face says what is *allowed* through it. A pipe or a pad on that face may pull
 or push whatever the mode allows, whenever it likes.
 
+## The Wrench
+
+Use the **Wrench** on a machine and it turns a quarter clockwise, its side settings going round with
+its front. Crouch and use it, and the machine comes down into your inventory with everything it
+held: upgrades, the items in its slots, a batch it was working on. What finds no room falls where
+the machine stood, and the FE in its buffer is lost, as under a pickaxe. A controller whose
+multiblock stands is not turned, since the structure needs it where it is; it can still be taken
+down.
+
+Any other mod's wrench does the same, and ours turns other mods' machines or takes them down
+where that mod lets any wrench do it. In somebody else's claim neither happens.
+
 ## Auto-input and auto-output
 
 Under the face cross sit two more switches per kind: **Auto-output** and **Auto-input**. These are

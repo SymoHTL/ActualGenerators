@@ -498,10 +498,11 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
-crouched and used on a hatch, flips its IN or OUT toggle, and so does any other mod's
-wrench. Ours turns another mod's machine or takes it down where that mod lets any wrench do
-it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
+card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**
+used on a machine turns it; used crouched it takes the machine down into your inventory with
+everything it held. A controller whose multiblock stands is not turned. Crouched and used on a
+hatch it flips the IN or OUT toggle. Any other mod's wrench does the same to ours, and ours turns
+another mod's machine or takes it down where that mod lets any wrench do it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
 Drilling Rig would bring up there.
 
 ### Crafting

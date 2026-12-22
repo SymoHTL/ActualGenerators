@@ -389,10 +389,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     private static void dropAll(Level level, BlockPos pos, ItemStackHandler handler) {
         for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
-            }
+            spill(level, pos, handler.getStackInSlot(slot));
         }
     }
 
