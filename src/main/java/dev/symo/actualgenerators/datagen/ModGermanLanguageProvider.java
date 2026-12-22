@@ -765,6 +765,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.hint", "Benutzen: liest die Hitzetasche und die Erze unter diesem Chunk");
         add("item.actualgenerators.thermal_probe.ores", "Für eine Bohranlage hier: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
+        add("item.actualgenerators.thermal_probe.no_ores", "Keine Erze für einen Bohrturm hier");
         add("item.actualgenerators.thermal_probe.none", "Keine Hitzetasche unter diesem Chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert mit dem Strukturboden auf y=%s oder tiefer");
         add("item.actualgenerators.thermal_sludge_bucket", "Thermalschlamm-Eimer");
@@ -830,6 +831,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.height", "Höhe %s");
         add("jei.actualgenerators.calculator.depth", "Tiefe %s");
         add("jei.actualgenerators.calculator.made_of", "Besteht aus");
+        add("jei.actualgenerators.calculator.made_of.more", "Aus (+%s)");
         add("jei.actualgenerators.calculator.count", "%s insgesamt");
         add("jei.actualgenerators.calculator.no_recipe", "Kein Rezept");
         add("jei.actualgenerators.calculator.needs_heat", "Braucht Hitze %s");
@@ -854,6 +856,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.depth.2", "im Boden ist");
         add("jei.actualgenerators.calculator.note.sky.1", "Alle Stäbe frei");
         add("jei.actualgenerators.calculator.note.sky.2", "zum Himmel");
+        add("jei.actualgenerators.calculator.note.share.1", "Bis zu %s%%");
+        add("jei.actualgenerators.calculator.note.share.2", "des Erzes");
         add("jei.actualgenerators.calculator.a_minute", "%s pro Minute");
         add("jei.actualgenerators.calculator.set.hint", "Rate eingeben, die kleinste Box dafür finden");
         add("jei.actualgenerators.calculator.boxes.hint", "Die größte Box schafft das Ziel nicht allein");

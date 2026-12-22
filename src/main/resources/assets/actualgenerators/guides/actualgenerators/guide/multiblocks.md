@@ -111,6 +111,10 @@ rate you want and the page turns to the smallest structure, coils and upgrades t
 says how many of the largest it takes. A click on the arrow in a controller's window opens its
 pages.
 
+A [Drilling Rig](drilling-rig.md) is reckoned over the best chunk for the ore you picked, one where
+it is the main ore: the page says up to how much of what comes up it is. Where the Thermal Probe
+reads less, so does the rig, and several rigs need a chunk each.
+
 ## Building it
 
 The tab on the right edge of a controller's window builds the structure for you. It lays the

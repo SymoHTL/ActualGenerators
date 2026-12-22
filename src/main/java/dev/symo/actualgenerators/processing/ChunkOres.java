@@ -76,6 +76,31 @@ public final class ChunkOres {
                 && !recipe.results().isEmpty() && recipe.fluidResults().isEmpty();
     }
 
+    /**
+     * The most of this ore a chunk can have, as a part of all that comes up there: where it is
+     * the chunk's first ore, in the dimension with the fewest others beside it.
+     */
+    public static double bestShare(List<RecipeHolder<ChemicalRecipe>> recipes, ChemicalRecipe recipe) {
+        if (!canBringUp(recipe)) {
+            return 0;
+        }
+        List<Integer> shares = shares();
+        double best = 0;
+        for (ResourceLocation dimension : recipe.vein().dimensions()) {
+            long there = recipes.stream().map(RecipeHolder::value)
+                    .filter(other -> canBringUp(other) && other.vein().dimensions().contains(dimension)).count();
+            int most = 0;
+            int whole = 0;
+            for (int index = 0; index < Math.min(shares.size(), there); index++) {
+                int share = Math.max(1, shares.get(index));
+                most = Math.max(most, share);
+                whole += share;
+            }
+            best = Math.max(best, whole == 0 ? 0 : (double) most / whole);
+        }
+        return best;
+    }
+
     private static int pick(List<RecipeHolder<ChemicalRecipe>> from, RandomSource random) {
         int whole = from.stream().mapToInt(holder -> holder.value().vein().weight()).sum();
         int left = random.nextInt(whole);

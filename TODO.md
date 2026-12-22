@@ -878,7 +878,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
-- [ ] **The Wrench on other mods' blocks (2026-12-22; only the server needs the new jar)**. With our
+- [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
+      server changed, the main line's jar every client too: its protocol is 3)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
       a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
       mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
@@ -901,7 +902,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       window counts up; a piston pushed or pulled back beside it: "Shaken", the arrow jumps back by a
       tenth, at most once in five seconds. A chamber of the first size on a floor laid for the
       second stands. (4) A Thermal Probe used in a chunk: under the heat line a chat
-      line with four ores and their percent. A rig there with FE and Drilling Mud: "Drilling: n of
+      line with four ores and their percent (in the End: "No ores for a Drilling Rig here"). A rig there with FE and Drilling Mud: "Drilling: n of
       m", then those ores in those shares; a second rig in the same chunk: "Shared by 2 rigs" and
       half the FE. (5) A collider with lead and nickel: "Beam: n of 2 TeV" climbs for a minute,
       then a Darmstadtium Ingot every 20 s; the power cut for a second costs five of the climb. An
@@ -940,7 +941,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       the Annihilation Furnace, Photovore, Enchantment Combustor, Geothermal Fissure Tap and
       the Crude Blast Furnace's fuel. What to look at in each: nothing over anything else, no
       black or purple block in the picture, no stutter while the size is stepped on the Tesla
-      Array (its largest is the worst).
+      Array (its largest is the worst). (7) A Drilling Rig's Output (2026-12-23): under the ore
+      stands "Up to 45% of the ore" beside the rate, and a Goal asks for more rigs than before.
 - [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
       with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
       Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,

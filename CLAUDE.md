@@ -821,6 +821,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   recipe out of has no page — gates `MultiblockPlanTests` (its walker finds every controller
   of the registry), the `plan` reading of `EnergyBalanceTests` and
   `RecipePageTests.everyCalculatorPageFitsInEveryState`; the viewer's half is a HAZARD above.
+  **What a machine makes a minute is the one thing it makes, not all of it**: a Drilling Rig brings up
+  four ores in turn and the page gave it all of them as the one picked, 1.5 to 10 times too much
+  (`Choice.share`, `ChunkOres.bestShare`) — gate `MultiblockPlanTests.
+  aRigIsReckonedAtWhatItsBestChunkBringsUp`. A recipe is shown only on a furnace that can be had
+  and runs it (`RecipePage.hasAPage`) — gate `RecipePageTests.
+  aFurnaceRecipeIsShownOnlyOnAFurnaceThatRunsIt`. A list the page cuts says how many it leaves out
+  — gate `RecipePageTests.aBillLongerThanThePageSaysHowManyItLeavesOut`.
   **A shorter way to write a number is still that number**: 810 mB was written "1B" where
   "810 mB" did not fit, and the text walkers were green — gate: the "a number" reading of
   `everyCalculatorPageFitsInEveryState` (every form a rate can take, read back, is the rate
@@ -1066,8 +1073,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   2026-12-22, "Build shopping list"). The walk is the client's, at most once a second and only
   while the list is shown — gate `MultiblockPlanTests.theShoppingListIsWhatBuildTakes` (every
   controller of the registry: a player with exactly what the list asks for builds the box, then
-  the next size, with nothing left over). That the tooltip shows it is client code (the HAZARD
-  on a screen drawing the menu's lines).
+  the next size, with nothing left over). Build takes what the list counts, a block with a name of
+  its own included — gate `MultiblockPlanTests.buildLaysTheBlocksAPlayerHasNamed`. That the tooltip
+  shows it is client code (the HAZARD on a screen drawing the menu's lines).
 - **What stands goes on standing while it is whole, and grows with what is laid beside it**
   (`MultiblockControllerBlockEntity.watches`, `validate`, `standsBetween`): a formed controller
   looked again only for a change inside its own box, so a tap resized or widened by hand stayed
@@ -1544,7 +1552,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
     `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank`, `aModThatMovedWhatWeAskIsNotAskedAgain`
     and, among the mods themselves (`-Pcompat` only), `ModernIndustrializationTests` and
-    `ForeignStructureTests` (his "AE2 for more mods" of 2026-12-22). HAZARD: a multiblock of any
+    `ForeignStructureTests` (his "AE2 for more mods" of 2026-12-22). **Two pads on two sides of one
+    block are two ways into ONE store** (`WholePush.Plan.slotsBehind` / `tanksBehind`,
+    `ForeignMachines.storeAt`): what is planned is kept by the block and not by the handler a side
+    hands out, or the one free slot is promised twice and half a pattern goes in (found by the
+    acceptance judge of 2026-12-22; nobody had reported it) — gates
+    `PatternPushTests.twoPadsOnOneBlockAreTwoWaysIntoOneStore` and, `-Pcompat` only,
+    `ForeignStructureTests.twoPadsOnOneOritechRefineryAreTwoWaysIntoOneStore` and
+    `...OnOneRocketryHatch...`. HAZARD: a block whose sides each show only a PART of its slots, two
+    of them the same part, is still planned as two; no gate, nothing a handler answers tells it
+    from a furnace. HAZARD: a multiblock of any
     other mod with ports on separate blocks is a machine a port, and nothing says which mods
     those are (TFMG's blast furnace is one: its hatch does not know its furnace);
     no gate, a class under `compat/` for each is the fix.

@@ -317,6 +317,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `PatternPushTests` (every run) and, among AE2 and Mekanism, `CompatTests.
       anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`; among AE2 and Modern
       Industrialization, `ModernIndustrializationTests`.
+      **Two pads on two sides of one block are two ways into ONE store** (2026-12-23). The plan
+      kept what it had promised by the handler, and most blocks hand out another handler a side:
+      with one slot free, a pattern of two items was planned one part a side, both into that slot,
+      and half of it went in (a barrel, our own item and fluid hatches, two of an Oritech
+      refinery's cores, two sides of an Advanced Rocketry hatch; found by an acceptance judge
+      reading the code, nobody had reported it). `Plan.slotsBehind` / `tanksBehind` share a plan
+      between two handlers of one position that each show as many slots as the block does when it
+      is asked for NO side; a furnace, whose top and side show one slot of three, stays two. A port
+      with no store of its own names the block that has it (`ForeignMachines.storeAt`; Oritech's
+      cores). Gates `PatternPushTests.twoPadsOnOneBlockAreTwoWaysIntoOneStore` and, `-Pcompat`
+      only, the two of that name in `ForeignStructureTests`. HAZARD, no gate: a block whose sides
+      each show a PART of its slots and two of them the same part is planned as two; the item
+      handler's contract has no question that tells it apart from a furnace.
     - **Nothing about the network is computed twice while nothing changes.** A network keeps
       its loaded pads and injectors (`Network.loaded`, `loadedInjectors`), its senders per
       channel and kind (`Network.senders`) and, on every sending link, that link's sorted

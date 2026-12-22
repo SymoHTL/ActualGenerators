@@ -14,13 +14,17 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Choice;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.Calculator;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.RawBill;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -34,6 +38,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -42,9 +48,13 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -305,6 +315,81 @@ public final class MultiblockPlanTests {
             // A tap's plate only grows; a box gives its old walls back.
             helper.assertTrue(handedBack[0] >= 4, "controllers whose list counts what a resize hands back, only " + handedBack[0]);
         }).thenSucceed();
+    }
+
+    /**
+     * Wall blocks somebody named on an anvil: the list counts them, so Build lays them. It looked
+     * for the block as it is crafted and said it had nothing to lay with.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void buildLaysTheBlocksAPlayerHasNamed(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        MultiblockPlan plan = MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        Structure box = plan.box();
+        BlockPos at = CORNER.subtract(box.min());
+        for (BlockPos pos : BlockPos.betweenClosed(CORNER, CORNER.offset(box.sizeX() - 1, box.sizeY() - 1, box.sizeZ() - 1))) {
+            helper.setBlock(pos, Blocks.AIR);
+        }
+        helper.setBlock(at, plan.block().defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+        player.setPos(helper.absoluteVec(Vec3.atCenterOf(at)));
+        MultiblockControllerBlockEntity standing = controller(helper, at);
+        for (var extent : plan.sliders()) {
+            standing.setPreviewSize(extent, plan.size(extent));
+        }
+        List<Need> needs = needs(plan, standing);
+        for (Need need : needs) {
+            ItemStack named = new ItemStack(need.block(), need.lay());
+            named.set(DataComponents.CUSTOM_NAME, Component.literal("My wall"));
+            helper.assertTrue(player.getInventory().add(named), "the rig: room for " + need);
+        }
+        colours(helper, "with every block named", needs, player, null);
+        standing.startBuild(player);
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertTrue(controller(helper, at).isFormed(), "blocks with a name of their own build the box, "
+                            + "the player was told " + LogicPadTests.heard(player));
+                    helper.assertTrue(player.getInventory().isEmpty(), "and every one of them was used");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A rig brings up its chunk's ores in turn, so an ore never comes up faster than in the chunk
+     * that has the most of it: what the calculator says a minute for every ore is what a rig over
+     * the best of thousands of chunks brings up, and not that ore on every turn.
+     */
+    @GameTest(template = EMPTY)
+    public static void aRigIsReckonedAtWhatItsBestChunkBringsUp(GameTestHelper helper) {
+        List<RecipeHolder<ChemicalRecipe>> recipes = helper.getLevel().getRecipeManager().getAllRecipesFor(ChemicalRecipe.Kind.DRILLING.type());
+        MultiblockPlan plan = MultiblockPlan.of(ModBlocks.DRILLING_RIG.get());
+        List<Choice> choices = plan.choices(helper.getLevel().getRecipeManager());
+        Set<ResourceLocation> dimensions = new HashSet<>();
+        recipes.forEach(holder -> dimensions.addAll(holder.value().vein().dimensions()));
+        Map<Item, Double> best = new HashMap<>();
+        for (ResourceLocation dimension : dimensions) {
+            for (int x = 0; x < 3_000; x++) {
+                List<ChunkOres.Ore> ores = ChunkOres.among(recipes, dimension, 5, new ChunkPos(x, 0));
+                int[] order = ChunkOres.order(ores);
+                for (int index = 0; index < ores.size(); index++) {
+                    int turn = index;
+                    double share = Arrays.stream(order).filter(next -> next == turn).count() / (double) order.length;
+                    best.merge(ores.get(index).recipe().value().results().getFirst().getItem(), share, Math::max);
+                }
+            }
+        }
+        helper.assertTrue(choices.size() >= 10, "ores a rig is reckoned on, only " + choices.size());
+        List<String> wrong = new ArrayList<>();
+        for (Choice choice : choices) {
+            ItemStack ore = choice.face().items().getFirst();
+            var figures = plan.figures(choice);
+            double brings = best.getOrDefault(ore.getItem(), 0.0) * ore.getCount() * figures.lot() * 1_200 / figures.ticks();
+            if (Math.abs(plan.rate(choice) - brings) > brings / 1_000) {
+                wrong.add(ore + ": " + plan.rate(choice) + " a minute where its best chunk brings " + brings);
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + choices.size() + " ores are reckoned wrong: " + String.join("; ", wrong));
+        helper.succeed();
     }
 
     private static List<Need> needs(MultiblockPlan plan, MultiblockControllerBlockEntity standing) {

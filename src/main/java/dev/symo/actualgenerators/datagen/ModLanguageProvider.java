@@ -151,6 +151,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket and the ores under this chunk");
         add("item.actualgenerators.thermal_probe.ores", "For a Drilling Rig here: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
+        add("item.actualgenerators.thermal_probe.no_ores", "No ores for a Drilling Rig here");
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
@@ -324,6 +325,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.height", "Height %s");
         add("jei.actualgenerators.calculator.depth", "Depth %s");
         add("jei.actualgenerators.calculator.made_of", "Made of");
+        add("jei.actualgenerators.calculator.made_of.more", "Made of (+%s)");
         add("jei.actualgenerators.calculator.count", "%s in all");
         add("jei.actualgenerators.calculator.no_recipe", "No recipe");
         add("jei.actualgenerators.calculator.needs_heat", "Needs heat %s");
@@ -348,6 +350,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.depth.2", "below it lasts");
         add("jei.actualgenerators.calculator.note.sky.1", "Every rod under");
         add("jei.actualgenerators.calculator.note.sky.2", "open sky");
+        add("jei.actualgenerators.calculator.note.share.1", "Up to %s%%");
+        add("jei.actualgenerators.calculator.note.share.2", "of the ore");
         add("jei.actualgenerators.calculator.a_minute", "%s a minute");
         add("jei.actualgenerators.calculator.set.hint", "Type a rate and get the smallest box that reaches it");
         add("jei.actualgenerators.calculator.boxes.hint", "The largest box does not reach the goal alone");

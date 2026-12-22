@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
@@ -14,9 +15,11 @@ import dev.symo.actualgenerators.recipe.Calculator.Tab;
 import dev.symo.actualgenerators.recipe.CalculatorPage;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
+import dev.symo.actualgenerators.recipe.RawBill;
 import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.recipe.Worth;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModRecipes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -109,6 +112,57 @@ public final class RecipePageTests {
         }
         helper.assertTrue(pages > 60, "recipe pages of ours to lay out, only " + pages);
         walk.report(helper, pages + " recipe pages");
+    }
+
+    /**
+     * A pack that took the Electric Blast Furnace out: the Crude Blast Furnace's page shows what
+     * that furnace makes and nothing hotter.
+     */
+    @GameTest(template = EMPTY)
+    public static void aFurnaceRecipeIsShownOnlyOnAFurnaceThatRunsIt(GameTestHelper helper) {
+        MultiblockPlan crude = MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        List<String> wrong = new ArrayList<>();
+        int hotter = 0;
+        for (RecipeHolder<BlastSmeltingRecipe> holder : helper.getLevel().getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get())) {
+            boolean runs = CrudeBlastFurnaceBlockEntity.runs(holder.value(), CrudeBlastFurnaceBlockEntity.heat());
+            hotter += runs ? 0 : 1;
+            if (RecipePage.byHand(holder.value(), crude) != runs || RecipePage.hasAPage(holder.value(), crude, null) != runs) {
+                wrong.add(holder.id().toString());
+            }
+        }
+        helper.assertTrue(hotter > 0, "furnace recipes too hot for the crude furnace");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " recipes stand on a page of the Crude Blast Furnace, which does not run them: " + String.join(", ", wrong));
+        helper.succeed();
+    }
+
+    /**
+     * A pack can make a wall out of more kinds of things than the page has slots for: the
+     * heading over them says how many it does not show, and nothing where it shows them all.
+     */
+    @GameTest(template = EMPTY)
+    public static void aBillLongerThanThePageSaysHowManyItLeavesOut(GameTestHelper helper) {
+        Walk walk = new Walk();
+        for (int blocks : new int[]{1, 4, 5, 12}) {
+            for (int materials : new int[]{0, 1, 15, 16, 17, 24, 25, 140}) {
+                List<CalculatorPage.Slot> slots = new ArrayList<>();
+                List<PadWindowText.Line> lines = new ArrayList<>();
+                CalculatorPage.bill(things(blocks), things(materials), slots, lines);
+                String what = blocks + " blocks of " + materials + " things";
+                walk.lines(what, lines, lines.stream().map(PadWindowText.Line::box).toList());
+                int leftOut = blocks + materials - slots.size();
+                Component said = lines.getFirst().forms().getFirst().apply(Component.empty());
+                int says = said.getContents() instanceof TranslatableContents text && text.getArgs().length == 1 ? (int) text.getArgs()[0] : 0;
+                if (says != leftOut || slots.size() > CalculatorPage.MOST_SLOTS) {
+                    walk.wrong("left out", what + ": " + leftOut + " have no slot and the heading says " + says);
+                }
+            }
+        }
+        walk.report(helper, "32 bills");
+    }
+
+    private static List<RawBill.Material> things(int count) {
+        return BuiltInRegistries.ITEM.stream().skip(1).limit(count)
+                .map(item -> new RawBill.Material(List.of(new ItemStack(item)), 64)).toList();
     }
 
     /**

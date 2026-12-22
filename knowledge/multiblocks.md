@@ -55,6 +55,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   five shapes are cached for it (`SHAPES_KEPT`) and all but the standing one are dropped. Gate
   `MultiblockPlanTests.theSmallestStopStandsOnTheFloorOfTheNext` (every controller that comes in
   stops, found by a walk; red: "growth_chamber does not stand, tesla_array does not stand").
+  A larger box laid round a smaller standing one by hand puts the smaller out first, always:
+  every controller's next size takes away a block of the standing one, but the tap's, whose plate
+  grows ring by ring and is seen from beside (asked by a judge on 2026-12-22, no bug).
   **Every block asks permission, or it is a griefing tool** (`placeFor`: `level.mayInteract`
   for spawn and the border, `player.mayUseItemAt` for adventure mode, then a `BlockSnapshot`,
   the `setBlock`, and `EventHooks.onBlockPlace` -- restoring the snapshot and counting

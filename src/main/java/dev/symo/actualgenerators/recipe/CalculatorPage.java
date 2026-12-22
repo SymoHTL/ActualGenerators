@@ -141,13 +141,20 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     private static void blocks(Calculator calculator, List<Slot> slots, List<Line> lines) {
         List<RawBill.Material> parts = new ArrayList<>();
         calculator.plan().blocks().forEach((item, count) -> parts.add(new RawBill.Material(List.of(new ItemStack(item)), count)));
+        bill(parts, calculator.materials(), slots, lines);
+    }
+
+    /** A box's blocks over what they are made of; the heading between them says how many materials there was no slot for. */
+    public static void bill(List<RawBill.Material> parts, List<RawBill.Material> materials, List<Slot> slots, List<Line> lines) {
         grid("block", parts, GRID_Y, GRID_ROWS, slots);
         // Seven rows of slots between them: what the blocks do not take is the materials'.
         int rows = (Math.min(parts.size(), GRID * GRID_ROWS) + GRID - 1) / GRID;
         int heading = GRID_Y + rows * GRID_PITCH + 2;
+        int leftOut = materials.size() - (MOST_SLOTS - rows * GRID);
         lines.add(PadWindowText.line(new Box("the materials' heading", RIGHT, heading, RIGHT_WIDTH, 9), Tone.TEXT,
-                Component.translatable("jei.actualgenerators.calculator.made_of")));
-        grid("material", calculator.materials(), heading + 9, MOST_SLOTS / GRID - rows, slots);
+                leftOut <= 0 ? Component.translatable("jei.actualgenerators.calculator.made_of")
+                        : Component.translatable("jei.actualgenerators.calculator.made_of.more", leftOut)));
+        grid("material", materials, heading + 9, MOST_SLOTS / GRID - rows, slots);
     }
 
     private static void grid(String name, List<RawBill.Material> parts, int top, int rows, List<Slot> slots) {
@@ -225,6 +232,13 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             streams(choice, figures, true, 44, slots, lines);
         } else {
             streams(choice, figures, true, 125, slots, lines);
+            if (choice.share() < 1) {
+                // Right of the one ore: how much of what a rig brings up it is, at the most.
+                for (int line = 1; line <= 2; line++) {
+                    lines.add(PadWindowText.line(new Box("share " + line, RIGHT + 31, 117 + line * 9, RIGHT_WIDTH - 31, 9), Tone.MUTED,
+                            Component.translatable("jei.actualgenerators.calculator.note.share." + line, Math.round(choice.share() * 100))));
+                }
+            }
         }
     }
 

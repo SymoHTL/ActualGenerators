@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -156,11 +157,12 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
 
     /**
      * A furnace recipe on the coolest furnace that runs it: the crude one where it can, else the
-     * electric one on the coolest coils that are hot enough. Either is null where a pack took it out.
+     * electric one on the coolest coils that are hot enough. Either is null where a pack took it out,
+     * and a recipe neither runs is not asked for ({@link #hasAPage}).
      */
     public static RecipePage of(BlastSmeltingRecipe recipe, @Nullable MultiblockPlan crude, @Nullable MultiblockPlan electric) {
         MultiblockPlan.Choice choice = MultiblockPlan.choice(recipe);
-        boolean byHand = byHand(recipe, crude, electric);
+        boolean byHand = byHand(recipe, crude);
         MultiblockPlan plan = (byHand ? crude : electric).bare();
         if (!byHand) {
             plan.coilFor(recipe.heat());
@@ -172,8 +174,14 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     }
 
     /** Whether a recipe's page is the Crude Blast Furnace's: where it can run there and the furnace can be had. */
-    public static boolean byHand(BlastSmeltingRecipe recipe, @Nullable Object crude, @Nullable Object electric) {
-        return crude != null && (electric == null || CrudeBlastFurnaceBlockEntity.runs(recipe, CrudeBlastFurnaceBlockEntity.heat()));
+    public static boolean byHand(BlastSmeltingRecipe recipe, @Nullable Object crude) {
+        return crude != null && CrudeBlastFurnaceBlockEntity.runs(recipe, CrudeBlastFurnaceBlockEntity.heat());
+    }
+
+    /** Whether a furnace that can be had runs a recipe at all: one no furnace runs has no page. */
+    public static boolean hasAPage(BlastSmeltingRecipe recipe, @Nullable Object crude, @Nullable Object electric) {
+        return byHand(recipe, crude)
+                || electric != null && ElectricBlastFurnaceBlockEntity.runs(recipe, MultiblockPlan.coils().getLast().heat());
     }
 
     public static RecipePage of(CrushingRecipe recipe) {

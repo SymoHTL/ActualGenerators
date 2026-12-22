@@ -1244,9 +1244,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return stack;
     }
 
-    /** Whether the player still has one of that block to give. */
+    /** Whether the player still has one of that block to give, whatever it is called: as {@link #take} takes it and the list counts it. */
     private boolean has(ServerPlayer player, Block wanted) {
-        return player.isCreative() || player.getInventory().contains(new ItemStack(wanted));
+        return player.isCreative() || player.getInventory().contains(stack -> stack.is(wanted.asItem()));
     }
 
     /** One of that block out of the player's inventory. */

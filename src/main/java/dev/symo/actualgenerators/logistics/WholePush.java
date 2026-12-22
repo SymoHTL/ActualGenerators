@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -249,8 +250,9 @@ public final class WholePush {
         private final Route[] chosen;
         private final int[][] slots;
         private final Map<Route, Integer> uses = new IdentityHashMap<>();
+        /** What is planned into a store, by every handler a route reached it through. */
         private final Map<IItemHandler, SlotPlan> planned = new IdentityHashMap<>();
-        private final Map<IFluidHandler, List<FluidStack>> poured = new IdentityHashMap<>();
+        private final Map<IFluidHandler, TankPlan> poured = new IdentityHashMap<>();
         private int tries;
 
         private Plan(List<ItemStack> items, List<FluidStack> fluids) {
@@ -339,7 +341,7 @@ public final class WholePush {
                 if (handler == null) {
                     return false;
                 }
-                int[] took = planned.computeIfAbsent(handler, SlotPlan::new).put(items.get(part));
+                int[] took = slotsBehind(route.receiver, handler).put(handler, items.get(part));
                 slots[part] = took;
                 return took != null;
             }
@@ -351,7 +353,7 @@ public final class WholePush {
             if (handler.fill(fluid.copy(), IFluidHandler.FluidAction.SIMULATE) < fluid.getAmount()) {
                 return false;
             }
-            List<FluidStack> here = poured.computeIfAbsent(handler, tanks -> new ArrayList<>());
+            List<FluidStack> here = tanksBehind(route.receiver, handler).fluids;
             here.add(fluid);
             if (here.size() > 1 && !eachHasATank(route.receiver, handler, here)) {
                 here.removeLast();
@@ -371,11 +373,68 @@ public final class WholePush {
                 return;
             }
             IFluidHandler handler = route.receiver.targetFluids();
-            List<FluidStack> here = handler == null ? null : poured.get(handler);
+            TankPlan here = handler == null ? null : poured.get(handler);
             if (here != null) {
                 FluidStack fluid = fluids.get(part - items.size());
-                here.removeIf(other -> other == fluid);
+                here.fluids.removeIf(other -> other == fluid);
             }
+        }
+
+        /**
+         * What is planned into the slots this handler shows. Many a block hands out another
+         * handler for every side with the same slots behind them, and two pads on two sides of
+         * it are two ways into one store: planned as two, the one free slot was promised twice
+         * and half a pattern went in. So two handlers of one block are one store where each
+         * shows as many slots as the block does when it is asked for no side; a furnace, whose
+         * top and side each show a slot of their own, stays two.
+         */
+        private SlotPlan slotsBehind(PadFace receiver, IItemHandler handler) {
+            SlotPlan plan = planned.get(handler);
+            if (plan == null) {
+                BlockPos store = storeBehind(receiver);
+                int slots = handler.getSlots();
+                for (SlotPlan other : planned.values()) {
+                    if (other.store.equals(store) && other.item.length == slots) {
+                        IItemHandler whole = receiver.level().getCapability(Capabilities.ItemHandler.BLOCK, store, null);
+                        plan = whole != null && whole.getSlots() == slots ? other : null;
+                        break;
+                    }
+                }
+                plan = plan == null ? new SlotPlan(store, slots) : plan;
+                planned.put(handler, plan);
+            }
+            return plan;
+        }
+
+        /** As {@link #slotsBehind}, for a store's tanks. */
+        private TankPlan tanksBehind(PadFace receiver, IFluidHandler handler) {
+            TankPlan plan = poured.get(handler);
+            if (plan == null) {
+                BlockPos store = storeBehind(receiver);
+                int tanks = handler.getTanks();
+                for (TankPlan other : poured.values()) {
+                    if (other.store.equals(store) && other.tanks == tanks) {
+                        IFluidHandler whole = receiver.level().getCapability(Capabilities.FluidHandler.BLOCK, store, null);
+                        plan = whole != null && whole.getTanks() == tanks ? other : null;
+                        break;
+                    }
+                }
+                plan = plan == null ? new TankPlan(store, tanks, new ArrayList<>()) : plan;
+                poured.put(handler, plan);
+            }
+            return plan;
+        }
+
+        /** The block whose store a pad's receiver shows: the one behind the pad, or the one that block hands on to. */
+        private static BlockPos storeBehind(PadFace receiver) {
+            BlockPos at = receiver.targetPos();
+            for (ForeignMachines foreign : FOREIGN) {
+                BlockPos store = foreign.storeAt(receiver.level(), at);
+                if (!store.equals(at)) {
+                    return store;
+                }
+            }
+            return at;
         }
 
         /** Puts every part where it was planned; what a store will not take after all goes back. */
@@ -469,24 +528,24 @@ public final class WholePush {
     }
 
     /**
-     * What is planned into one block's slots through one face. A simulated insert sees only what
+     * What is planned into one store's slots. A simulated insert sees only what
      * the block holds, so a slot planned for one item is closed to every other, and a slot planned
      * for the same item is asked with what is planned added: the block says how much of the lot
      * fits, and the plan takes what is left over that.
      */
     private static final class SlotPlan {
-        private final IItemHandler handler;
+        private final BlockPos store;
         private final ItemStack[] item;
         private final int[] count;
 
-        private SlotPlan(IItemHandler handler) {
-            this.handler = handler;
-            this.item = new ItemStack[handler.getSlots()];
-            this.count = new int[handler.getSlots()];
+        private SlotPlan(BlockPos store, int slots) {
+            this.store = store;
+            this.item = new ItemStack[slots];
+            this.count = new int[slots];
         }
 
         /** @return how many went into each slot, or null, with nothing planned, when the whole does not fit */
-        private int @Nullable [] put(ItemStack stack) {
+        private int @Nullable [] put(IItemHandler handler, ItemStack stack) {
             int slots = Math.min(item.length, handler.getSlots());
             int[] took = new int[item.length];
             int remaining = stack.getCount();
@@ -530,6 +589,10 @@ public final class WholePush {
                 }
             }
         }
+    }
+
+    /** The fluids planned into one store's tanks. */
+    private record TankPlan(BlockPos store, int tanks, List<FluidStack> fluids) {
     }
 
     // ------------------------------------------------------------------ what will not go
