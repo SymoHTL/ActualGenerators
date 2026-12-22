@@ -491,7 +491,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.full", "Full at %s: 15 there, 1 at the first");
         add("gui.actualgenerators.link.full.off", "Full at: any stock at all");
         add("gui.actualgenerators.link.source", "Reads: %s");
-        add("gui.actualgenerators.link.source.signal", "the signal into the pad or its block");
+        add("gui.actualgenerators.link.source.signal", "the signal into the pad's block");
         add("gui.actualgenerators.link.source.comparator", "the block's comparator reading");
         add("gui.actualgenerators.link.source.stock", "the block's stock, against Full");
         add("gui.actualgenerators.link.overlay.reach", "%s \u00b7 reach %s");
@@ -681,7 +681,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.nomatch", "No label starts like that");
         add("gui.actualgenerators.link.label.banner.filters", "%s pads: no filter");
         add("gui.actualgenerators.link.label.banner.filters.one", "%s pad: no filter");
-        add("gui.actualgenerators.link.label.banner.hint", "None in your inventory to give them \u00b7 Click: dismiss");
+        add("gui.actualgenerators.link.label.banner.hint", "No Filter was there to give them \u00b7 Click: dismiss");
         add("gui.actualgenerators.link.guide", "Guide: Logic Pads");
         add("gui.actualgenerators.link.guide.hint", "Click: open its page");
         add("gui.actualgenerators.link.export", "Export");
