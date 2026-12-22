@@ -3,6 +3,24 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## General improvements (Symo, 2026-12-22; `design/recipe-viewer.md`)
+
+His words: "ok, general improvements we need todo, 1 JEI multiblock tier calculator / 2 JEI
+genereally better UI, compare ours with like mekansim and so on / 3 Tier 2
+machienes/multiblocks / 4 more stuff"
+
+- [ ] 1, the calculator, his pick "One size + tabs (Recommended)": a page per multiblock with its
+  size, coils and upgrades, a Blocks and an Output tab. With it, from 4, the "Reverse
+  calculator": type a rate, get the smallest size and upgrades that reach it.
+- [ ] 2, the pages, his pick "A: our window (Recommended)": gauges, the energy bar, the size strip,
+  the arrow at the recipe's own time; a click on a window's arrow opens its recipes, a "+" for
+  the Resonance Crusher, pages for what the generators eat.
+- [ ] 3, tier 2, his pick "New machines" (`design/new-machines.md`): the candidates, his pick, a sheet, then
+  the build.
+- [ ] 4, more stuff: "idk we need more, maybe chemical support in the pads, generally more complete
+  of a mod". Mekanism's chemicals as a fifth kind of the pads; "Build shopping list" (the Build
+  tab says what is there and what is missing); "AE2 for more mods" (the entry on ports below).
+
 ## FTB Continuum 2 (Symo, 2026-12-20)
 
 His words: "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be able to
