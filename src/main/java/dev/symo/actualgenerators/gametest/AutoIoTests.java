@@ -33,6 +33,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -172,6 +174,22 @@ public final class AutoIoTests {
                     helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.INPUT, "the faces are the panel's business, not the wrench's");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Another mod knows a wrench by the shared tag, or by what the item says it can do (Symo,
+     * 2026-12-22: "also i think our wrench isnt really compatible with any other mod"). What the
+     * others then do with it is {@code WrenchTests}, among them.
+     */
+    @GameTest(template = ARENA)
+    public static void theWrenchSaysItIsAWrench(GameTestHelper helper) {
+        ItemStack wrench = ModItems.WRENCH.toStack();
+        helper.assertTrue(wrench.is(Tags.Items.TOOLS_WRENCH), "the Wrench is in c:tools/wrench");
+        for (String ability : List.of("wrench", "wrench_rotate", "wrench_dismantle")) {
+            helper.assertTrue(wrench.canPerformAction(ItemAbility.get(ability)), "the Wrench can " + ability);
+        }
+        helper.assertFalse(wrench.canPerformAction(ItemAbility.get("wrench_empty")), "it empties nothing");
+        helper.succeed();
     }
 
     /** Clicks one face of a block with what is in the main hand, crouching or not, as the game would. */

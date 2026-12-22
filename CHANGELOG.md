@@ -33,6 +33,8 @@ The game's text is in English and German; the guide is in English.
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
   ten times its size and rate) and the **Flux Coupler**.
+- The **Wrench** is a wrench to other mods: it turns and takes down their machines as their own
+  do, and their wrenches flip a hatch's IN or OUT toggle as ours does.
 - One chassis for every machine: input and output per side, redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,

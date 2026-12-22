@@ -43,6 +43,11 @@ machienes/multiblocks / 4 more stuff"
   is the game's own (the click in a window, blocks placed and broken, an upgrade fitted, a Filter
   taking a block's contents, Corium's burn, the Tesla Array's thunder and rain). Twelve samples went to him the same day, six
   moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`); his picks, then the build.
+- [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
+  any other mod". It works on their blocks and theirs on our hatches (`knowledge/
+  wrench-and-other-mods.md`); untested in game, on the click list.
+- [ ] His call: what a wrench, ours or another mod's, does on a machine or a controller of ours. Today
+  nothing. Other mods: a click turns the block, a crouched click takes it down into the inventory.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5. Next the sheet, his go, the build.
@@ -865,6 +870,11 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Wrench on other mods' blocks (2026-12-22; only the server needs the new jar)**. With our
+      Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
+      a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
+      mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
+      as our Wrench does.
 - [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
       client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
       at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the

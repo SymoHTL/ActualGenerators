@@ -26,7 +26,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   the same night ("why did you remove the auto output/input toggle for the hatches in the
   GUI?"): a hatch in a wall has one free face, and the toggle IS the panel he asked for. The
   **Wrench** (`WrenchItem`, `onItemUseFirst`, crouch-click, Symo's ask) flips the same flag
-  and answers on the action bar ("Auto input on"). A controller says which it takes, `acceptsHatch(kind, direction)` (default: every
+  and answers on the action bar ("Auto input on"); any item in `c:tools/wrench` does the same
+  (`MultiblockEvents.onWrenchClick`, [wrench](wrench-and-other-mods.md)). A controller says which it takes, `acceptsHatch(kind, direction)` (default: every
   direction of every kind it hands something out for; the furnace ITEM in / ENERGY out, the tap
   ENERGY and FLUID out, the array ENERGY out / FLUID in, the crude furnace ITEM both), and the
   hologram frames green only where the HELD hatch fits (`MultiblockPreviewRenderer.heldHatch`).

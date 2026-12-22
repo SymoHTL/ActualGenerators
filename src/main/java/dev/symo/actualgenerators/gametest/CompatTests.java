@@ -177,6 +177,7 @@ public final class CompatTests {
             event.register(ModernIndustrializationTests.class);
             event.register(MekanismChemicalTests.class);
             event.register(ForeignStructureTests.class);
+            event.register(WrenchTests.class);
         }
     }
 
@@ -3168,6 +3169,14 @@ public final class CompatTests {
      * the spot where there is one.
      */
     static void place(GameTestHelper helper, BlockPos pos, String id, Direction front) {
+        place(helper, aPlayerWhoCanBeToldThings(helper), pos, id, front);
+    }
+
+    /**
+     * The same by a player the rig already has. A connected test player among the pack's mods
+     * holds some megabytes, and eight hundred of them ran the server out of memory.
+     */
+    static void place(GameTestHelper helper, ServerPlayer player, BlockPos pos, String id, Direction front) {
         Block block = block(id);
         ItemStack stack = new ItemStack(block.asItem());
         if (stack.isEmpty()) {
@@ -3175,7 +3184,6 @@ public final class CompatTests {
         }
         ServerLevel level = helper.getLevel();
         aProfileCacheAsOnARealServer(level.getServer());
-        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
         helper.setBlock(pos, Blocks.AIR);
         Direction towards = null;
         for (Direction side : List.of(front.getOpposite(), Direction.DOWN, front.getClockWise(),
