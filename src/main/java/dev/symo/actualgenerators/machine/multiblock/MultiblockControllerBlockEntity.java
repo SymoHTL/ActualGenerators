@@ -1091,6 +1091,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (build.left().isEmpty()) {
             building = null;
+            // A resize that only adds (a wider plate under the same cap) lays every block outside
+            // what stands: nothing else tells the controller to look.
+            revalidate = true;
         }
         setChanged();
     }
@@ -1308,10 +1311,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         CLIENT.removeIf(controller -> controller.getLevel() == level);
     }
 
-    /** Formed: anything in the box. Unformed: anything a box of the largest size could reach. */
+    /**
+     * Formed: anything in the box or right beside it, since a plate can be widened round what
+     * stands. Unformed: anything a box of the largest size could reach.
+     */
     private boolean watches(BlockPos pos) {
         if (structure != null) {
-            return structure.contains(pos);
+            BlockPos min = structure.min();
+            BlockPos max = structure.max();
+            return pos.getX() >= min.getX() - 1 && pos.getX() <= max.getX() + 1
+                    && pos.getY() >= min.getY() - 1 && pos.getY() <= max.getY() + 1
+                    && pos.getZ() >= min.getZ() - 1 && pos.getZ() <= max.getZ() + 1;
         }
         int reach = reach();
         return Math.abs(pos.getX() - worldPosition.getX()) <= reach
@@ -1337,6 +1347,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         Structure found = find(level);
+        if (found == null && structure != null && allowed(structure)) {
+            // What stands goes on standing while it is whole, whatever is being laid beside it.
+            found = standsBetween(level, structure.min(), structure.max());
+        }
         if (found != null) {
             halfDown = null;
         }
@@ -1389,15 +1403,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     private @Nullable Structure find(ServerLevel level) {
         BlockPos[] corners = locate(level);
-        if (corners == null) {
-            return null;
-        }
-        if (!areaLoaded(level, corners[0], corners[1])) {
+        return corners == null ? null : standsBetween(level, corners[0], corners[1]);
+    }
+
+    /** Whether a box is a size this controller still takes: the config may have got smaller since it was built. */
+    private boolean allowed(Structure box) {
+        boolean acrossX = facing(getBlockState()).getAxis() == Direction.Axis.X;
+        int width = acrossX ? box.sizeZ() : box.sizeX();
+        int depth = acrossX ? box.sizeX() : box.sizeZ();
+        return width >= minSize(Extent.WIDTH) && width <= maxSize(Extent.WIDTH)
+                && box.sizeY() >= minSize(Extent.HEIGHT) && box.sizeY() <= maxSize(Extent.HEIGHT)
+                && depth >= minSize(Extent.DEPTH) && depth <= maxSize(Extent.DEPTH);
+    }
+
+    /** The structure between two corners, or null where a position is not what the shape wants there. */
+    private @Nullable Structure standsBetween(ServerLevel level, BlockPos min, BlockPos max) {
+        if (!areaLoaded(level, min, max)) {
             // Half of it is in a chunk nobody has loaded; the chunk load event brings us back.
             return null;
         }
-        BlockPos min = corners[0];
-        BlockPos max = corners[1];
         List<BlockPos> hatches = new ArrayList<>();
         List<BlockPos> redstone = new ArrayList<>();
         Shape shape = shapeOf(min, max);

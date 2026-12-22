@@ -3,6 +3,12 @@
 Novel energy generators + machines + wireless logistics. Rewrite of archived 1.19.4 Forge mod
 (https://github.com/SymoHTL/ActualGeneratorsOLD — reference for old concepts only, never copy code 1:1).
 
+**This branch, `continuum/fixes`, is the jar of the FTB Continuum 2 world and takes FIXES ONLY**
+(Symo, 2026-12-22: "nono this doesnt go into continuum no new stuff there only fixes"). It left the
+main line at 165560f. A fix is made on the main line first and brought over; nothing new is: no
+item, no recipe page, no pad kind, no recipe change he did not ask for in that pack. HAZARD: no
+gate, a judgment step (`frozen-ids.txt` growing here is the sign that something new came along).
+
 ## Commands
 
 - `./gradlew build` — jar into `build/libs`
@@ -1005,6 +1011,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   while anything foreign stands in the new footprint
   (`aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest`,
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened`). `knowledge/multiblocks.md`.
+- **What stands goes on standing while it is whole, and grows with what is laid beside it**
+  (`MultiblockControllerBlockEntity.watches`, `validate`, `standsBetween`): a tap widened by hand or
+  by Resize stayed the old size until its chunk was loaded again, and one half-laid row put it out
+  then — gate `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
 - **A build or a resize that loses its player stops, says why, and the next press finishes
   it**: `buildTick` stops for a player who is not alive (`build.stopped`), in another dimension
   or past `reach() + BUILD_REACH` (`build.tooFar`), and says nothing to one who has
