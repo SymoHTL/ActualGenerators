@@ -42,17 +42,22 @@ machienes/multiblocks / 4 more stuff"
   ours: no sound file, no registered sound, and every machine works without a noise. What is heard
   is the game's own (the click in a window, blocks placed and broken, an upgrade fitted, a Filter
   taking a block's contents, Corium's burn, the Tesla Array's thunder and rain). Twelve samples went to him the same day, six
-  moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`); his picks, then the build.
+  moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`). Picked that night
+  (section 3 there): Laboratory everywhere but the Electric Blast Furnace, which is Workshop. To build.
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/
   wrench-and-other-mods.md`); untested in game, on the click list.
-- [ ] His call: what a wrench, ours or another mod's, does on a machine or a controller of ours. Today
-  nothing. Other mods: a click turns the block, a crouched click takes it down into the inventory.
+- [ ] A wrench, ours or another mod's, on a machine or a controller of ours: today nothing. His pick
+  2026-12-22: "Turn + pick up": a click turns the block, a crouched click takes it down into the
+  inventory with what is in it; a controller whose multiblock stands is not turned; on a hatch the
+  crouched click stays the IN or OUT toggle. To build.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
-  `design/world-storage-tools.md`, section 5; the sheet is section 6. Next his picks off it, his go, the build.
+  `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
 - [ ] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
-  Options with numbers go on that sheet, before the Crystal Vault.
+  Picked that night (`design/world-storage-tools.md`, section 7): five tiers, Lead / Nickel / Silver /
+  Lithium / Darmstadtium, times four a step from 2M FE. To build, before the Flux Vault. A world that
+  has a config already keeps its old numbers for the three there are.
 
 ## FTB Continuum 2 (Symo, 2026-12-20)
 

@@ -6,7 +6,7 @@ No. There is no sound file and no registered sound of ours, and every machine wo
 What is heard is the game's own: the click in a window, blocks placed and broken (the autobuild's
 too), an upgrade or a tier fitted, a Filter taking a block's contents, Corium's burn, the Tesla
 Array's thunder and rain. Nothing below is built. His first answer the same
-day: "Mixed, I'll say which", a style a row; the rows are still to come.
+day: "Mixed, I'll say which", a style a row; the rows are section 3.
 
 ## 1. What there is to pick
 
@@ -38,3 +38,20 @@ nothing is recorded, nothing comes from another mod.
   every two seconds to the players within sixteen blocks, and the client plays the nearest few only.
   That is one small packet a machine every two seconds, and nothing for a machine nobody is near.
 - They do not go into FTB Continuum 2, which gets fixes only.
+
+## 3. His picks (2026-12-22, through the question tool)
+
+Asked which rows are Laboratory, he ticked five of the six; the one left is Workshop.
+
+| Moment | Style |
+|---|---|
+| A multiblock forms | Laboratory |
+| The Resonance Crusher | Laboratory |
+| The Electric Blast Furnace | Workshop |
+| The Particle Collider | Laboratory |
+| The Tesla Array | Laboratory |
+| The Linking Tool | Laboratory |
+
+The machines without a sample follow the row they are nearest to: the Crude Blast Furnace, the
+Annihilation Furnace, the Geothermal Tap and the Drilling Rig the Electric Blast Furnace's, the rest
+the Resonance Crusher's. That split is not his, and his to change.

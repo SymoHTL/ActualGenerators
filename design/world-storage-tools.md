@@ -189,3 +189,51 @@ work.
 - A tool's window opens on a crouched click at nothing, as the Config Card's gestures go.
 - Gun and arc field ask the claim and the server's rule for hurting players; the gun hits a player
   only where the server allows it.
+
+## 7. His picks off the sheet (2026-12-22, through the question tool)
+
+| | Pick |
+|---|---|
+| Names, world machines | "Block Shifter / Arc Pylon / Pump / Harvester" |
+| Names, stores | Set B: Stratum Tank / Flux Vault / Depot |
+| Names, tools | Set B: Tuning Drill / Arc Cutter / Arc Caster / Arc Suit |
+| Block Shifter | 3, blueprint |
+| Arc Pylon | 1, small coil |
+| Pump | "3 impeller but remove the copper pipe thingy" |
+| Harvester | 2, reel |
+| Largest area | Middle: 5 / 9 / 13 / 17 / 25 / 33 |
+| Shape of the stores | "C but the walls can be casing too (top and bottom have to be casings) hatches only allowed at teh top and the bottom" |
+| Flux Crystal as a block | "3 cell rack with connectable textures" |
+| Crate | 1, steel box with a window |
+| Tuning Drill | 2, tuning fork |
+| Arc Cutter | 3, arc in a bow |
+| Arc Caster | 1, long, three coils |
+| Arc Suit | 2, steel and copper |
+
+**The Flux Crystals.** Of the three sizes on the sheet: "maybe we need more crytal tiers". Asked again:
+five tiers, "5, with Silver": Lead / Nickel / Silver / Lithium / Darmstadtium, each made out of two of
+the one before, and "4x" a step: 2M / 8M / 32M / 128M / 512M FE, a hundredth of it a tick.
+
+**The Flux Vault.** Of 176 GFE for the largest: "idk 176 GFE is kinda low no?" It is: read off the
+pack's own files, one Ultimate Induction Cell holds 1.6 TFE there and Draconic Evolution's core 2.14
+TFE at tier 7 and no end at tier 8. Then, of a rack that holds many times its crystal: "hmm lets to 7
+TFE but the cost of 1 rack has to include smth that makes sense that the crystal then can store more
+energy, however i think so that anybody actually uses this we need like it having to scale
+eqponentially the more crystals are in if that makes sense, since the energy is getting denser and
+denser it can somehow hold more, because like everybody would chose appliedFlux or draconic evolution
+storage over this". So:
+
+- A rack is a block out of 4 crystals of its tier, 4 Polymer and a Capacitance Cage ("Polymer +
+  Capacitance Cage"). It holds 40 times one crystal of its tier: 80M / 320M / 1.28G / 5.12G / 20.48G.
+- **The whole vault's total doubles with every 50 racks in it** ("Double every 50"): the sum of the
+  racks times 2^(racks / 50). With the best racks 1 / 27 / 125 / 343 of them hold 0.02 / 0.8 / 14 /
+  816 TFE; 343 Lead racks 3.2 TFE.
+- The charge is the controller's and leaves on the controller's item; a rack is a block and carries
+  none. A vault made smaller keeps what it holds and takes nothing more until there is room.
+
+**The wrench on our own machines**: "Turn + pick up": a click turns the machine, a crouched click takes
+it down into the player's inventory with everything in it. On a hatch the crouched click stays the
+toggle. A controller whose multiblock stands is not turned.
+
+**Sounds** (`design/sounds.md`): Laboratory for a multiblock that forms, the Resonance Crusher, the
+Particle Collider, the Tesla Array and the Linking Tool; Workshop for the Electric Blast Furnace.
