@@ -1,0 +1,20 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "shares": [
+    66,
+    13,
+    9,
+    12
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/beam_magnet_formed",
+    "panel": "actualgenerators:block/beam_magnet_panel",
+    "particle": "actualgenerators:block/beam_magnet_formed",
+    "top": "actualgenerators:block/beam_magnet_top_formed",
+    "variant_1": "actualgenerators:block/beam_magnet_panel_1",
+    "variant_2": "actualgenerators:block/beam_magnet_panel_2",
+    "variant_3": "actualgenerators:block/beam_magnet_panel_3"
+  },
+  "top_map": "nw",
+  "variants": 3
+}

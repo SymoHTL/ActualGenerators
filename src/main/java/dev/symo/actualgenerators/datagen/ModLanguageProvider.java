@@ -73,6 +73,15 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.DISTILLATION_TRAY.get(), "Distillation Tray");
         add(ModBlocks.CHEMICAL_REACTOR.get(), "Chemical Reactor");
         add(ModBlocks.REACTOR_GLASS.get(), "Reactor Glass");
+        add(ModBlocks.GROWTH_CHAMBER.get(), "Growth Chamber");
+        add(ModBlocks.PRESSURE_CASING.get(), "Pressure Casing");
+        add(ModBlocks.DRILLING_RIG.get(), "Drilling Rig");
+        add(ModBlocks.DERRICK_FRAME.get(), "Derrick Frame");
+        add(ModBlocks.DRILL_PIPE.get(), "Drill Pipe");
+        add(ModBlocks.PARTICLE_COLLIDER.get(), "Particle Collider");
+        add(ModBlocks.BEAM_MAGNET.get(), "Beam Magnet");
+        add(ModBlocks.BEAM_TUBE.get(), "Beam Tube");
+        add(ModBlocks.DETECTOR.get(), "Detector");
         for (ModFluids.Chemical chemical : ModFluids.CHEMICALS) {
             String name = words(chemical.name());
             add("fluid_type.actualgenerators." + chemical.name(), name);
@@ -116,6 +125,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.LITHIUM_CARBONATE.get(), "Lithium Carbonate");
         add(ModItems.CIRCUIT_BOARD.get(), "Circuit Board");
         add(ModItems.CONSTANTAN_INGOT.get(), "Constantan Ingot");
+        add(ModItems.SCINTILLATOR_CRYSTAL.get(), "Scintillator Crystal");
+        add(ModItems.DARMSTADTIUM_INGOT.get(), "Darmstadtium Ingot");
         add(ModItems.MAGNET.get(), "Magnet");
         add(ModItems.HAMMER.get(), "Hammer");
         add(ModItems.WRENCH.get(), "Wrench");
@@ -137,7 +148,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModOres.SALT_BLOCK.get(), "Block of Salt");
         add(ModItems.LINKING_TOOL.get(), "Linking Tool");
         add("item.actualgenerators.linking_tool.hint", "Use on a pad or injector to pick its network");
-        add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket under this chunk");
+        add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket and the ores under this chunk");
+        add("item.actualgenerators.thermal_probe.ores", "For a Drilling Rig here: %s");
+        add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
@@ -192,6 +205,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_sky", "No coil sees the sky");
         add("gui.actualgenerators.halt.no_impact", "Nothing has landed");
         add("gui.actualgenerators.halt.no_crystal", "No crystal");
+        add("gui.actualgenerators.halt.no_ore", "Nothing to drill here");
+        add("gui.actualgenerators.halt.no_mud", "No Drilling Mud");
+        add("gui.actualgenerators.halt.ring_too_small", "Needs %s TeV");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
         add("gui.actualgenerators.leaking", "Leaking %s FE/t");
@@ -270,7 +286,19 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.ebf.size", "stop %s");
         add("gui.actualgenerators.chemical.making", "Making %s");
         add("jei.actualgenerators.refining", "Refining");
+        add("gui.actualgenerators.plant.shaken", "Shaken: growth set back");
+        add("gui.actualgenerators.plant.drilling_down", "Drilling: %s of %s");
+        add("gui.actualgenerators.plant.shared", "Shared by %s rigs");
+        add("gui.actualgenerators.plant.beam_too_slow", "Beam: %s of %s TeV");
         add("jei.actualgenerators.reacting", "Reacting");
+        add("jei.actualgenerators.growing", "Growing");
+        add("jei.actualgenerators.drilling", "Drilling");
+        add("jei.actualgenerators.colliding", "Colliding");
+        add("jei.actualgenerators.beam", "Beam of %s TeV");
+        add("jei.actualgenerators.under", "Under: %s");
+        add("jei.actualgenerators.dimension.minecraft.overworld", "Overworld");
+        add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");
+        add("jei.actualgenerators.dimension.minecraft.the_end", "End");
         add("gui.actualgenerators.ebf.preview.label", "Stop %s \u00b7 %s \u00b7 %s inside");
         add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
         add("gui.actualgenerators.blast.fuel.one", "Fuel for %s item");
@@ -299,6 +327,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.count", "%s in all");
         add("jei.actualgenerators.calculator.no_recipe", "No recipe");
         add("jei.actualgenerators.calculator.needs_heat", "Needs heat %s");
+        add("jei.actualgenerators.calculator.needs_beam", "Needs %s TeV");
         add("jei.actualgenerators.calculator.batch", "Batch of %s");
         add("jei.actualgenerators.calculator.every", "Every %s");
         add("jei.actualgenerators.calculator.coal", "%s coal/min");

@@ -42,7 +42,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
     /** The casing and the deck: bolts, a vent, a recessed panel, a pilot light. */
     private static final int[] CASING_SHARES = {55, 17, 12, 10, 6};
     /** The walls a hatch is let into besides the machine casing's, each rimming it with its own plate. */
-    private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing"};
+    private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing", "pressure_casing"};
     /** Cracked brick, scorched brick, band tensioner (the sight hole was sent back). */
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
     /** Clamp, lead, thermocouple; the glow comes in runs on top of them (ShellPattern.glows). */
@@ -55,6 +55,16 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final int[] TRAY_SHARES = {40, 15, 15, 15, 15};
     /** Rising bubbles, graduations, two bubbles, sensor port ("sensor port low probability"). */
     private static final int[] GLASS_SHARES = {55, 18, 13, 12, 2};
+    /** The Growth Chamber's drum: gauge, valve wheel, patched plate, pilot light. */
+    private static final int[] DRUM_SHARES = {62, 12, 10, 10, 6};
+    /** The derrick's lattice: a bolted gusset over the cross, a work lamp. Holes are what it is, so few. */
+    private static final int[] LATTICE_SHARES = {80, 13, 7};
+    /** The drill pipe: a painted ring, mud on it. */
+    private static final int[] PIPE_SHARES = {74, 12, 14};
+    /** The magnets' tanks: a cable port, a relief valve, frost. */
+    private static final int[] TANK_SHARES = {66, 13, 9, 12};
+    /** The detector's rack: crystals lit by a hit, a track through them, a readout board, a dead one. */
+    private static final int[] RACK_SHARES = {52, 16, 14, 12, 6};
     private static final int[] NO_DETAILS = {};
 
 
@@ -219,6 +229,17 @@ public class ModBlockStateProvider extends BlockStateProvider {
                     modLoc("block/machine_casing"));
             controller(plant, name, idle, name + "_front_formed", "machine_casing", NO_DETAILS);
         }
+        // The vessel, the derrick and the ring of design/new-machines.md; each controller wears the wall it is let into.
+        drum(ModBlocks.PRESSURE_CASING.get(), "pressure_casing", DRUM_SHARES);
+        lattice(ModBlocks.DERRICK_FRAME.get(), "derrick_frame", LATTICE_SHARES);
+        column(ModBlocks.DRILL_PIPE.get(), "drill_pipe", PIPE_SHARES, false);
+        drum(ModBlocks.BEAM_MAGNET.get(), "beam_magnet", TANK_SHARES);
+        tube(ModBlocks.BEAM_TUBE.get(), "beam_tube");
+        casing(ModBlocks.DETECTOR.get(), "detector", "detector", RACK_SHARES);
+        wallController(ModBlocks.GROWTH_CHAMBER.get(), "pressure_casing", "pressure_casing_top");
+        wallController(ModBlocks.DRILLING_RIG.get(), "extreme_temperature_casing", "extreme_temperature_casing");
+        wallController(ModBlocks.PARTICLE_COLLIDER.get(), "extreme_temperature_casing", "extreme_temperature_casing");
+
         // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
         // Formed, its sides wear detail tiles and glow in runs along the course.
         column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil", HEATING_COIL_SHARES, true);
@@ -235,6 +256,60 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/machine_casing"));
         // The array's controller stands in the deck, so it wears the deck: plate, detail tiles and all.
         controller(ModBlocks.TESLA_ARRAY.get(), "tesla_array", arrayIdle, "tesla_array_front_formed", "polymer_decking", CASING_SHARES);
+    }
+
+    /** A controller that wears one wall's plate all round and its own front: {@code <name>_front}, and {@code _front_formed}. */
+    private void wallController(Block block, String wall, String end) {
+        String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
+        ModelFile idle = models().orientableWithBottom(name, modLoc("block/" + wall), modLoc("block/" + name + "_front"),
+                modLoc("block/" + end), modLoc("block/" + end));
+        controller(block, name, idle, name + "_front_formed", wall, NO_DETAILS);
+    }
+
+    /**
+     * A shell block with a side that joins like any casing's and a lid of its own from above and
+     * below: the Growth Chamber's drum and the Particle Collider's magnets.
+     */
+    private void drum(Block block, String name, int[] shares) {
+        ModelFile loose = models().cubeColumn(name, modLoc("block/" + name), modLoc("block/" + name + "_top"));
+        ModelFile formed = connected(name + "_formed", name + "_formed", name + "_panel", name + "_top_formed", "nw", null, null, shares, null);
+        getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
+                .build());
+        simpleBlockItem(block, loose);
+    }
+
+    /**
+     * The Drilling Rig's girders: a block with holes, legs and beams along the edges where the
+     * derrick ends and the cross running on where it does not, seen from inside as well.
+     */
+    private void lattice(Block block, String name, int[] shares) {
+        ModelFile loose = models().cubeAll(name, modLoc("block/" + name)).renderType("cutout");
+        ModelFile formed = connected(name + "_formed", name + "_formed", name + "_panel", null, null, null, null, shares, null, false, true);
+        getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
+                .build());
+        simpleBlockItem(block, loose);
+    }
+
+    /** The Particle Collider's tube: the beam along its sides, and from above straight on or round the bend of its piece. */
+    private void tube(Block block, String name) {
+        ModelFile loose = models().cubeAll(name, modLoc("block/" + name));
+        String along = name + "_formed";
+        String bend = name + "_bend";
+        Map<CoilPiece, ModelFile> pieces = new EnumMap<>(CoilPiece.class);
+        pieces.put(CoilPiece.RING_X, connected(name + "_x", along, along, along, "nw", null, null, NO_DETAILS, null));
+        pieces.put(CoilPiece.RING_Z, connected(name + "_z", along, along, along, "swap", null, null, NO_DETAILS, null));
+        // The bend's texture goes round its top-left corner, the corner the middle of the turn is at.
+        pieces.put(CoilPiece.CORNER_SE, connected(name + "_se", along, along, bend, "nw", null, null, NO_DETAILS, null));
+        pieces.put(CoilPiece.CORNER_NE, connected(name + "_ne", along, along, bend, "sw", null, null, NO_DETAILS, null));
+        pieces.put(CoilPiece.CORNER_NW, connected(name + "_nw", along, along, bend, "se", null, null, NO_DETAILS, null));
+        pieces.put(CoilPiece.CORNER_SW, connected(name + "_sw", along, along, bend, "ne", null, null, NO_DETAILS, null));
+        getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(!state.getValue(MultiblockCasingBlock.FORMED) ? loose
+                        : pieces.getOrDefault(state.getValue(CoilPiece.COIL), pieces.get(CoilPiece.RING_X)))
+                .build());
+        simpleBlockItem(block, loose);
     }
 
     /**
@@ -336,13 +411,20 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                         @Nullable String top, @Nullable String topMap,
                                         @Nullable Direction front, @Nullable String frontTexture,
                                         int[] shares, @Nullable String glow, String... joins) {
-        return connected(model, frame, panel, top, topMap, front, frontTexture, shares, glow, false, joins);
+        return connected(model, frame, panel, top, topMap, front, frontTexture, shares, glow, false, false, joins);
     }
 
     private BlockModelBuilder connected(String model, String frame, String panel,
                                         @Nullable String top, @Nullable String topMap,
                                         @Nullable Direction front, @Nullable String frontTexture,
                                         int[] shares, @Nullable String glow, boolean lowestCourseOnly, String... joins) {
+        return connected(model, frame, panel, top, topMap, front, frontTexture, shares, glow, lowestCourseOnly, false, joins);
+    }
+
+    private BlockModelBuilder connected(String model, String frame, String panel,
+                                        @Nullable String top, @Nullable String topMap,
+                                        @Nullable Direction front, @Nullable String frontTexture,
+                                        int[] shares, @Nullable String glow, boolean lowestCourseOnly, boolean seeThrough, String... joins) {
         int variants = Math.max(0, shares.length - 1);
         String wrong = shares.length == 0 ? null : ShellPattern.wrongShares(shares, variants);
         if (wrong != null) {
@@ -372,6 +454,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
                         }
                         if (lowestCourseOnly) {
                             json.addProperty("lowest_course_only", true);
+                        }
+                        if (seeThrough) {
+                            json.addProperty("see_through", true);
                         }
                         if (joins.length > 0) {
                             JsonArray names = new JsonArray();

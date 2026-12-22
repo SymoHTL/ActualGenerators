@@ -24,8 +24,8 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   of its own, deleted and made again from the same seed on every launch, with a base south of
   the spawn where every machine runs on one pad network fed from chests and the Geothermal Tap
   on a heat pocket at the bottom of the world, and south of the base the other mods' rigs of
-  the click list on the base's power and stock (`/showroom go mods`); nothing of ours feeds
-  it. Dev only, `bench` package. `knowledge/showroom.md`.
+  the click list on the base's power and stock (`/showroom go mods`) and the five plants beside
+  them (`/showroom go plants`); nothing of ours feeds it. Dev only, `bench` package. `knowledge/showroom.md`.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
 - **Built on the pack's versions**: `neo_version`, `jei_version`, `jade_version` and
   `guideme_version` in `gradle.properties` are Infinity Legacy II's (read off the instance), and
@@ -47,8 +47,15 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   exactly one of the era script's lists, and a recipe it takes out is one datagen writes:
   gate `checkThePackScriptGivesEveryItemOneEra` in `./gradlew build` (red by mutation on
   2026-12-21, each with its own message: a list line deleted, a line commented out, an id the
-  mod does not register, an id in two lists, a misspelt recipe id). A new item gets its line
-  in one of the three lists in the same commit. **The pack unifies materials with FTB
+  mod does not register, an id in two lists, a misspelt recipe id). **That pack gets fixes only
+  since 2026-12-22** (Symo: "nono this doesnt go into continuum no new stuff there only
+  fixes"): its jar is built from the branch `continuum/fixes`, a fix is made on the main line
+  first and brought over, and a new item of ours gets its line in
+  `pack/continuum-2/not-in-this-pack.txt` in the same commit instead of an era, a unifier line or
+  a gate. RETIRED that day: "a new item gets its line in one of the three lists". Gate: the
+  three pack checks read that list (red for an item in neither an era list nor that file, for
+  one in both, for a line that names no item of the mod). That the branch holds fixes only is
+  HAZARD: a judgment step at every commit there. **The pack unifies materials with FTB
   Materials**: a recipe that takes a material by tag is rewritten to take the pack's one item,
   and what a recipe makes is swapped only for an item on its list, so an item of ours in such
   a tag that is not on the list is made by our machines and taken by nothing, our own recipes
@@ -280,8 +287,8 @@ client; and on each of the ten ticks it works again it still says what had stopp
 `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient` and
 `aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger`,
 `BenchStationTests` (every station of the bench world stands up
-and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
-tap seen working with nothing of ours feeding them, its Tesla Array never over half full
+and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base, tap
+and five plants seen working with nothing of ours feeding them, its Tesla Array never over half full
 while the Surge Bank has room for a second of what it makes, and `noShowroomStationIsFedByCode`;
 under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
 pulled, both AE2 jobs run, the pads seen sending before anything is finished and no machine
@@ -290,6 +297,12 @@ wearing a pad with nothing to do),
 formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
 the hologram's block, its course's block taken, the other three refused) and
 `onlyTheElectricControllersTakeUpgrades` (every registered controller),
+`NewMachineTests` (the Growth Chamber, the Drilling Rig and the Particle Collider: every shape
+against the counts of the sheet Symo picked from, each standing at every stop and facing, every
+recipe giving exactly its results, what shakes a chamber and what does not, a rig's way down, its
+chunk's ores by their shares and two rigs over one chunk, the beam's climb and fall, a faster ring
+at the same FE, each of the three broken mid-batch, a chamber's or a rig's fluid on its item back
+in its input hatches, a rig held or loaded mid-batch, a ring made too small for its batch),
 `Saves.survivesASave` on every balance row with the machine fitted and working and
 `MachineFrameworkTests.everyBlockEntityOfOursComesBackFromASave` (every block entity of ours
 fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
@@ -468,7 +481,8 @@ generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
 `art/mockups/generate_shell_variants.py` `check()` (the generated models' shares and glow,
 every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
 (fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
-`--selftest` (eight cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
+`--selftest` (eight cases, each RED), `art/mockups/generate_new_machine_textures.py` `check()` and
+`--selftest` (fifteen cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
 two texture scripts or other than committed) and `--selftest` (seven cases, five mutations RED)
 `art/mockups/generate_icon_candidates.py --selftest` (thirteen cases: a flat icon, the pad in a
 slot, the coupler's two pictures against his picks as first drawn; the bad ones each refused)
@@ -506,7 +520,7 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   reordered. A data component whose codec is a bare type
   (no field names) is frozen by its id alone. A save of every block entity read back with the
   old jar would be the gate.
-- *A changed wire form raises the protocol version* (`ModNetwork`, `registrar("2")`): a stream
+- *A changed wire form raises the protocol version* (`ModNetwork`, `registrar("3")`): a stream
   codec of an item component or a payload, or a window's container data, read by a client with
   the older jar is garbage in the middle of play; with the version raised NeoForge refuses that
   client at the door and names the mod. None; a list of the wire forms frozen like the save keys
@@ -1630,9 +1644,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `requirementAt`, `specialCasing`, `sizeStep`, `previewLabel`), and the finder, `markShell`, the
   hologram, the guide scenes and the test rigs (`gametest/MultiblockRigs`) all draw from those
   hooks. Interior volume is the batch (`workFactor()` scales buffer and hatch rate); controllers
-  refuse upgrades and the tier, EXCEPT the Electric Blast Furnace, the Refinery and the
-  Chemical Reactor, which take the four upgrade items and no tier (Symo's calls 3 b and, for the
-  plants, 9; gate `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`);
+  refuse upgrades and the tier, EXCEPT the Electric Blast Furnace, the Refinery, the Chemical
+  Reactor, the Growth Chamber, the Drilling Rig and the Particle Collider, which take the four
+  upgrade items and no tier (Symo's calls 3 b and, for the plants, 9; "multiblock non-energy
+  generators should also have the upgrades"; gate `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`);
   their own faces move nothing. Hatches are the only doors and
   HOLD what passes; the controller works from views (`HatchItemView`, `HatchFluidView`,
   `EnergyProxy`). Never polled: `revalidate` is a flag set by `shellChanged`,
@@ -1694,6 +1709,25 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `onRemovedFromWorld` BEFORE `super`, whose `detach` lets go of the hatches — gates
   `ChemicalPlantTests.everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults` and
   `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`.
+- **The Growth Chamber, the Drilling Rig and the Particle Collider are plants whose shape is
+  data** (`processing/PlantShape`, `ShapedPlantBlockEntity`; `knowledge/chamber-rig-collider.md`,
+  Symo's picks in `design/new-machines.md` section 4): a position of the shape is a part or free,
+  and everything else about them is the Refinery's. What each has of its own: the chamber hears the
+  game's events (`GameEventListener`, never a scan) and a shake costs it a tenth of its growth; the
+  rig keeps a depth and touches no block of the world, and what it brings up is its chunk's own,
+  worked out from the seed and the `drilling` recipes (`ChunkOres`); the collider's beam is a
+  count of ticks as of a game time, so an idle ring needs no tick to coast down. None of them
+  loses an item to its mechanic, only time — gate `NewMachineTests`. **What a controller carries
+  on its item goes to a door the machine HAS**: to the output hatches where it takes a fluid output
+  hatch, else back into the input hatches (`carried`, saved); as a finished lot for a door they
+  never take, a chamber and a rig said "no room" for good — gates `NewMachineTests.
+  aChambersFluidOnItsItemGoesBackIntoItsInputs`, `aRigsMudOnItsItemGoesBackIntoItsInputs`. **A
+  batch the machine can no longer make draws nothing** (a ring rebuilt smaller paid 50,000 FE a
+  tick for a beam it could not reach) — gate `aRingMadeTooSmallForItsBatchWaitsAndDrawsNothing`.
+  The formed blocks are
+  connected textures like every other wall ("also connected texture as always") — gate
+  `generate_new_machine_textures.py` `check()`, by hand. Drilling recipes are left out of the
+  bill (`BillTests`): ore out of a rig is no way to the first rig.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
   never makes new sources. It burns what LIVES and stands in it for ten times lava's hit

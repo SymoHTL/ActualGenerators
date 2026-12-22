@@ -15,7 +15,7 @@ Six files and one folder, and one line of the mod's own config is changed (secti
 
 | File | Where it comes from | Where it goes | Who needs it |
 |---|---|---|---|
-| `actualgenerators-1.21.1-0.1.0.jar` | `build/libs/` of this repository after `./gradlew build` | the `mods` folder | the server AND every player |
+| `actualgenerators-1.21.1-0.1.0.jar` | `build/libs/` of this repository after `./gradlew build` on the branch `continuum/fixes` (this pack gets fixes only since 2026-12-22, none of the machines the main line has since then) | the `mods` folder | the server AND every player |
 | `actualgenerators.js` | `pack/continuum-2/kubejs/server_scripts/` of this repository | `kubejs/server_scripts/` | the server only (single player: your own instance) |
 | `actualgenerators_eras.js` | the same folder | `kubejs/server_scripts/` | the server only (single player: your own instance) |
 | `actualgenerators_unify.js` | the same folder | `kubejs/server_scripts/` | the server only (single player: your own instance) |

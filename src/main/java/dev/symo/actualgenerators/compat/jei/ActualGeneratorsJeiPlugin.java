@@ -177,7 +177,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                     level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()));
         }
         for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
-            if (calculators.of(ChemicalCategory.plant(kind)) != null) {
+            if (calculators.of(ModBlocks.plant(kind)) != null) {
                 registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()));
             }
         }
@@ -212,8 +212,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), WorthCategory.FUEL);
         // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.
         registration.addRecipeCatalyst(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
-        registration.addRecipeCatalyst(ModBlocks.REFINERY.get(), ChemicalCategory.REFINING);
-        registration.addRecipeCatalyst(ModBlocks.CHEMICAL_REACTOR.get(), ChemicalCategory.REACTING);
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            registration.addRecipeCatalyst(ModBlocks.plant(kind), ChemicalCategory.type(kind));
+        }
         registration.addRecipeCatalyst(ModBlocks.ANNIHILATION_FURNACE.get(), WorthCategory.ANNIHILATION);
         registration.addRecipeCatalyst(ModBlocks.PHOTOVORE.get(), WorthCategory.PHOTOVORE);
         registration.addRecipeCatalyst(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), WorthCategory.COMBUSTOR);

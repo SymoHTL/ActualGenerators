@@ -16,9 +16,14 @@ machienes/multiblocks / 4 more stuff"
 - [x] 2, the pages, his pick "A: our window (Recommended)": gauges, the energy bar, the size strip,
   the arrow at the recipe's own time; a click on a window's arrow opens its recipes, a "+" for
   the Resonance Crusher, pages for what the generators eat. Built 2026-12-22, the same.
-- [ ] 3, tier 2, his pick "New machines" (`design/new-machines.md`): of six candidates "Autoclave",
-  "Deep Drill" and "Collider". Next a sheet with looks, names, recipes and FE, his go, then the
-  build.
+- [x] 3, tier 2, his pick "New machines" (`design/new-machines.md`): of six candidates "Autoclave",
+  "Deep Drill" and "Collider", on the sheet named "Growth Chamber", "Drilling Rig" and "Particle
+  Collider". Built 2026-12-22 (`knowledge/chamber-rig-collider.md`); untested in game, on the
+  click list.
+- [ ] His to change in the three machines: what differs from the sheet (`design/new-machines.md`,
+  section 6), the German names, the detail tiles of the new walls.
+- [x] None of it goes into FTB Continuum 2: "nono this doesnt go into continuum no new stuff there
+  only fixes" (2026-12-22). That pack's jar comes from the branch `continuum/fixes`.
 - [x] 4a, "Build shopping list": the Build tab's tooltip lists every block the size set still
   takes, how many you carry of how many, green or red; on a Resize what the old walls give back
   counts as carried. Built 2026-12-22 (`knowledge/multiblocks.md`); untested in game.
@@ -33,8 +38,16 @@ machienes/multiblocks / 4 more stuff"
   furnace: its hatch does not know its furnace.
 - [ ] His to change in the chemicals: an AE2 pattern with a chemical in it is refused whole, as
   before; the rate and the price are a fluid's; radioactive ones move like any other.
+- [ ] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" There is no sound of
+  ours: no sound file, no registered sound, and every machine works without a noise. What is heard
+  is the game's own (the click in a window, blocks placed and broken, an upgrade fitted, a Filter
+  taking a block's contents, Corium's burn, the Tesla Array's thunder and rain). Twelve samples went to him the same day, six
+  moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`); his picks, then the build.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
-  armour" (section 3 of that note says what each means). Each gets a note first.
+  armour". The candidates and his picks (all eleven, with changes in his words) are in
+  `design/world-storage-tools.md`, section 5. Next the sheet, his go, the build.
+- [ ] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
+  Options with numbers go on that sheet, before the Crystal Vault.
 
 ## FTB Continuum 2 (Symo, 2026-12-20)
 
@@ -852,6 +865,27 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
+      client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
+      at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the
+      eye pressed. (1) The hologram: an upright vessel with cut corners and a glass strip up each
+      side; a derrick that narrows to a crown with a pipe down the middle; a ring of arches with a
+      box in front. Step the size with `+`: no stutter on the largest ring (31 across). (2) Build
+      with the blocks in the inventory: the walls join into one surface with no block borders, the
+      controller and every hatch in it; the glass shows the inside, the tube shows a beam that
+      turns the corner where the ring does. (3) The chamber with an energy, an item and a fluid
+      input hatch and an item output hatch, sand, one Nether Quartz a batch and Thermal Brine: the
+      window counts up; a piston pushed or pulled back beside it: "Shaken", the arrow jumps back by a
+      tenth, at most once in five seconds. A chamber of the first size on a floor laid for the
+      second stands. (4) A Thermal Probe used in a chunk: under the heat line a chat
+      line with four ores and their percent. A rig there with FE and Drilling Mud: "Drilling: n of
+      m", then those ores in those shares; a second rig in the same chunk: "Shared by 2 rigs" and
+      half the FE. (5) A collider with lead and nickel: "Beam: n of 2 TeV" climbs for a minute,
+      then a Darmstadtium Ingot every 20 s; the power cut for a second costs five of the climb. An
+      Echo Shard and an Amethyst Shard in the smallest ring: "Needs 7 TeV". (6) The recipe viewer:
+      a page for each kind, the colliding one with its beam, and the three in the Multiblocks tab;
+      the guide's three pages with a structure each. (7) The Ultimate Tier Upgrade and the
+      ultimate hatches take a Nether Star and a Darmstadtium Ingot.
 - [ ] **Chemicals on the pads (2026-12-22; server and every client need the same jar)**: with
       Mekanism, a pad's window has five tabs, the third a violet flask, "Chemicals"; none of the
       five pictures touches its box or its triangles. A pad on a chemical tank's front with Out

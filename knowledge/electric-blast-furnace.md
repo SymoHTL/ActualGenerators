@@ -19,8 +19,8 @@ he said and what was built); the rules stand in CLAUDE.md beside their gates.
   `minSize`/`maxSize` answer in BLOCKS, because `reach()` is measured in them;
   `standingSize(WIDTH)` answers the stop. A check that compares the two (the bench's
   `notTheLargest`) reads the stop instead (`stop() == MAX_STOP`).
-- `locate` tries the stops biggest first and takes the first whose eight corners are shell: a
-  smaller box's corners are inside a bigger one's, never on them.
+- `locate` names every stop whose eight corners are shell, biggest first, and `find` takes the
+  first that stands whole.
 - Courses: `requirementAt` is SHELL in the bottom and top course (casing, the hatches it takes,
   the controller) and SPECIAL in every course between. `coilCourse` = an even course up from
   the casing, so brick first and brick last and stop N has N coil rings. `specialCasing(min,

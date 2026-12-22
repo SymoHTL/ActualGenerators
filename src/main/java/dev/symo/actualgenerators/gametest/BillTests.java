@@ -97,6 +97,10 @@ public final class BillTests {
     private static final BlockPos REACTOR_BARE = new BlockPos(0, 1, 2);
     private static final BlockPos REACTOR_MAXED = new BlockPos(4, 1, 2);
     private static final BlockPos CRUDE = new BlockPos(2, 3, 2);
+    private static final BlockPos CHAMBER_BARE = new BlockPos(0, 3, 0);
+    private static final BlockPos CHAMBER_MAXED = new BlockPos(4, 3, 0);
+    private static final BlockPos COLLIDER_BARE = new BlockPos(0, 3, 4);
+    private static final BlockPos COLLIDER_MAXED = new BlockPos(4, 3, 4);
 
     /** A millibucket counts as a thousandth of a gathered thing when the walk picks a route. */
     private static final double PER_MILLIBUCKET = 1 / 1000.0;
@@ -129,6 +133,9 @@ public final class BillTests {
             Map.entry("enchantment_combustor", 1), Map.entry("crystal_charger", 1),
             Map.entry("energy_injector", 1),
             Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
+            // The chamber grows in the tap's brine, the rig stands on the Annihilation Furnace's
+            // casing, and the ring takes what both of them bring.
+            Map.entry("growth_chamber", 3), Map.entry("drilling_rig", 4), Map.entry("particle_collider", 5),
             Map.entry("geothermal_tap", 3), Map.entry("surge_bank", 3), Map.entry("photovore", 3),
             Map.entry("flux_coupler", 3),
             Map.entry("annihilation_furnace", 4),
@@ -385,23 +392,26 @@ public final class BillTests {
 
     /** One column's machines: the smallest bare ones, or the largest fully fitted. */
     private record Makers(boolean maxed, MachineBlockEntity crusher, ElectricBlastFurnaceBlockEntity furnace,
-                          int furnaceInterior, ChemicalPlantBlockEntity refinery, int refineryInterior,
-                          ChemicalPlantBlockEntity reactor, int reactorInterior, int crudeInterior, int crudeHeight) {
+                          int furnaceInterior, Map<Kind, ChemicalPlantBlockEntity> plants, int crudeInterior, int crudeHeight) {
 
         static Makers place(GameTestHelper helper, boolean maxed) {
             MachineBlockEntity crusher = machine(helper, maxed ? CRUSHER_MAXED : CRUSHER_BARE,
                     ModBlocks.RESONANCE_CRUSHER.get(), maxed);
             ElectricBlastFurnaceBlockEntity furnace = (ElectricBlastFurnaceBlockEntity) machine(helper,
                     maxed ? EBF_MAXED : EBF_BARE, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), maxed);
-            ChemicalPlantBlockEntity refinery = (ChemicalPlantBlockEntity) machine(helper,
-                    maxed ? REFINERY_MAXED : REFINERY_BARE, ModBlocks.REFINERY.get(), maxed);
-            ChemicalPlantBlockEntity reactor = (ChemicalPlantBlockEntity) machine(helper,
-                    maxed ? REACTOR_MAXED : REACTOR_BARE, ModBlocks.CHEMICAL_REACTOR.get(), maxed);
+            Map<Kind, ChemicalPlantBlockEntity> plants = Map.of(
+                    Kind.REFINE, (ChemicalPlantBlockEntity) machine(helper,
+                            maxed ? REFINERY_MAXED : REFINERY_BARE, ModBlocks.REFINERY.get(), maxed),
+                    Kind.REACT, (ChemicalPlantBlockEntity) machine(helper,
+                            maxed ? REACTOR_MAXED : REACTOR_BARE, ModBlocks.CHEMICAL_REACTOR.get(), maxed),
+                    Kind.GROW, (ChemicalPlantBlockEntity) machine(helper,
+                            maxed ? CHAMBER_MAXED : CHAMBER_BARE, ModBlocks.GROWTH_CHAMBER.get(), maxed),
+                    Kind.COLLIDE, (ChemicalPlantBlockEntity) machine(helper,
+                            maxed ? COLLIDER_MAXED : COLLIDER_BARE, ModBlocks.PARTICLE_COLLIDER.get(), maxed));
             CrudeBlastFurnaceBlockEntity crude = (CrudeBlastFurnaceBlockEntity) machine(helper, CRUDE,
                     ModBlocks.CRUDE_BLAST_FURNACE.get(), false);
             Structure crudeBox = box(crude, false);
-            return new Makers(maxed, crusher, furnace, box(furnace, maxed).interior(), refinery,
-                    box(refinery, maxed).interior(), reactor, box(reactor, maxed).interior(),
+            return new Makers(maxed, crusher, furnace, box(furnace, maxed).interior(), plants,
                     crudeBox.interior(), crudeBox.sizeY());
         }
 
@@ -431,12 +441,24 @@ public final class BillTests {
                 case CRUSH -> new long[]{crusher.maxBatch(),
                         crusher.ticksForOperation(ResonanceCrusherBlockEntity.knownTicks((CrushingRecipe) recipe))};
                 case BLAST -> blast((BlastSmeltingRecipe) recipe);
-                case REFINE -> new long[]{refinery.batchFor(refineryInterior),
-                        refinery.ticksForOperation(ChemicalPlantBlockEntity.lotTicksFor((ChemicalRecipe) recipe))};
-                case REACT -> new long[]{reactor.batchFor(reactorInterior),
-                        reactor.ticksForOperation(ChemicalPlantBlockEntity.lotTicksFor((ChemicalRecipe) recipe))};
+                case REFINE, REACT, GROW, COLLIDE -> plant(plants.get(way.kind()), (ChemicalRecipe) recipe);
                 case CRAFT, SMELT -> new long[]{1, 0};
             };
+        }
+
+        /** The smallest box that runs it bare, the largest fitted: a small ring is too slow for some of a collider's recipes. */
+        private long[] plant(ChemicalPlantBlockEntity plant, ChemicalRecipe recipe) {
+            int stop = maxed ? ChemicalPlantBlockEntity.MAX_STOP : ChemicalPlantBlockEntity.MIN_STOP;
+            plant.setPreviewSize(Extent.WIDTH, stop);
+            while (!plant.reaches(recipe.beam())) {
+                if (stop == ChemicalPlantBlockEntity.MAX_STOP) {
+                    return null;
+                }
+                plant.setPreviewSize(Extent.WIDTH, ++stop);
+            }
+            int[] pace = plant.rateFor(recipe.beam());
+            return new long[]{plant.batchFor(plant.operationsAt(stop)), plant.ticksForOperation(
+                    ChemicalPlantBlockEntity.ticksAt(ChemicalPlantBlockEntity.lotTicksFor(recipe), pace[0], pace[1]))};
         }
 
         /**
@@ -472,7 +494,7 @@ public final class BillTests {
     // ------------------------------------------------------------------ the recipes
 
     private enum Kind {
-        CRAFT, SMELT, CRUSH, BLAST, REFINE, REACT
+        CRAFT, SMELT, CRUSH, BLAST, REFINE, REACT, GROW, COLLIDE
     }
 
     /** One choice among options (a tag, or a fluid tag), so many of it a run. */
@@ -601,7 +623,17 @@ public final class BillTests {
                 blast.results().forEach(result -> outputs.merge(result.getItem(), (long) result.getCount(), Long::sum));
                 blast.fluidResults().forEach(result -> outputs.merge(result.getFluid(), (long) result.getAmount(), Long::sum));
             } else if (recipe instanceof ChemicalRecipe chemical) {
-                kind = chemical.kind() == ChemicalRecipe.Kind.REFINING ? Kind.REFINE : Kind.REACT;
+                switch (chemical.kind()) {
+                    case REFINING -> kind = Kind.REFINE;
+                    case REACTING -> kind = Kind.REACT;
+                    case GROWING -> kind = Kind.GROW;
+                    case COLLIDING -> kind = Kind.COLLIDE;
+                    default -> {
+                        // An ore out of the ground is gathered whoever brings it up: a rig that
+                        // drills it for mud would make every bill nought.
+                        return null;
+                    }
+                }
                 sized(inputs, chemical.ingredients(), chemical.fluidIngredients());
                 chemical.results().forEach(result -> outputs.merge(result.getItem(), (long) result.getCount(), Long::sum));
                 chemical.fluidResults().forEach(result -> outputs.merge(result.getFluid(), (long) result.getAmount(), Long::sum));

@@ -85,7 +85,7 @@ The charge leaves the input hatches when a batch starts and the products land in
 hatches when it ends; room for them is kept first. Without FE the batch waits where it is and
 loses nothing. Break the controller in the middle of a batch and you get the charge back.
 
-It takes the four **upgrades**, as the Refinery and the Chemical Reactor do and no other box. Once it stands, its window has the
+It takes the four **upgrades**, as every electric box does. Once it stands, its window has the
 Upgrades tab at the top of its right edge and the ramp in its bottom row, as on any machine:
 Speed and Overclock make it faster at the usual extra FE, Stack multiplies the batch, Energy
 grows the buffer.

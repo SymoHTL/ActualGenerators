@@ -2,8 +2,12 @@ package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlock;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlock;
+import dev.symo.actualgenerators.processing.DrillingRigBlock;
+import dev.symo.actualgenerators.processing.GrowthChamberBlock;
+import dev.symo.actualgenerators.processing.ParticleColliderBlock;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlock;
 import dev.symo.actualgenerators.processing.RefineryBlock;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
@@ -13,7 +17,8 @@ import java.util.List;
 import java.util.EnumMap;
 import java.util.ArrayList;
 import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.machine.multiblock.GeothermalCasingBlock;
+import dev.symo.actualgenerators.machine.multiblock.LatticeBlock;
+import dev.symo.actualgenerators.machine.multiblock.RingCasingBlock;
 import dev.symo.actualgenerators.generator.CoriumBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import dev.symo.actualgenerators.generator.GeothermalTapBlock;
@@ -80,6 +85,7 @@ public final class ModBlocks {
     public static final DeferredBlock<LiquidBlock> ETHYLENE = chemical(ModFluids.ETHYLENE, MapColor.ICE);
     public static final DeferredBlock<LiquidBlock> THERMAL_BRINE = chemical(ModFluids.THERMAL_BRINE, MapColor.TERRACOTTA_BROWN);
     public static final DeferredBlock<LiquidBlock> THERMAL_SLUDGE = chemical(ModFluids.THERMAL_SLUDGE, MapColor.COLOR_BLACK);
+    public static final DeferredBlock<LiquidBlock> DRILLING_MUD = chemical(ModFluids.DRILLING_MUD, MapColor.CLAY);
 
     private static DeferredBlock<LiquidBlock> chemical(ModFluids.Chemical chemical, MapColor colour) {
         return BLOCKS.registerBlock(chemical.name(),
@@ -214,9 +220,9 @@ public final class ModBlocks {
             shell());
 
     /** The plate under a Geothermal Fissure Tap: the bore, laid on the ground. Same block, different look. */
-    public static final DeferredBlock<GeothermalCasingBlock> GEOTHERMAL_CASING = BLOCKS.registerBlock(
+    public static final DeferredBlock<RingCasingBlock> GEOTHERMAL_CASING = BLOCKS.registerBlock(
             "geothermal_casing",
-            GeothermalCasingBlock::new,
+            RingCasingBlock::new,
             shell());
 
     /**
@@ -374,6 +380,76 @@ public final class ModBlocks {
             "chemical_reactor",
             ChemicalReactorBlock::new,
             shell());
+
+    /**
+     * The Growth Chamber's wall, the third tier of the cost ladder beside the Geothermal Casing:
+     * bolted flanges (Symo's pick 1, design/new-machines.md section 4).
+     */
+    public static final DeferredBlock<MultiblockCasingBlock> PRESSURE_CASING = BLOCKS.registerBlock(
+            "pressure_casing",
+            properties -> new MultiblockCasingBlock(properties, "pressure_casing"),
+            shell());
+
+    /** Crystals grown round a seed in hot brine: the controller of a vessel of Pressure Casing. */
+    public static final DeferredBlock<GrowthChamberBlock> GROWTH_CHAMBER = BLOCKS.registerBlock(
+            "growth_chamber",
+            GrowthChamberBlock::new,
+            shell());
+
+    /** The Drilling Rig's legs and beams: an open lattice, orange (Symo's pick 3). */
+    public static final DeferredBlock<LatticeBlock> DERRICK_FRAME = BLOCKS.registerBlock(
+            "derrick_frame",
+            LatticeBlock::new,
+            shell().noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false));
+
+    /** The string of pipe down the middle of the derrick. */
+    public static final DeferredBlock<MultiblockCasingBlock> DRILL_PIPE = BLOCKS.registerBlock(
+            "drill_pipe",
+            MultiblockCasingBlock::new,
+            shell());
+
+    /** Raw ore from under the bedrock: the controller of a derrick. */
+    public static final DeferredBlock<DrillingRigBlock> DRILLING_RIG = BLOCKS.registerBlock(
+            "drilling_rig",
+            DrillingRigBlock::new,
+            shell());
+
+    /** The Particle Collider's arches: a magnet in a blue cryostat (Symo's pick 2). */
+    public static final DeferredBlock<MultiblockCasingBlock> BEAM_MAGNET = BLOCKS.registerBlock(
+            "beam_magnet",
+            MultiblockCasingBlock::new,
+            shell());
+
+    /** What the beam goes through; while the ring stands it shows the beam, straight or round a bend. */
+    public static final DeferredBlock<RingCasingBlock> BEAM_TUBE = BLOCKS.registerBlock(
+            "beam_tube",
+            RingCasingBlock::new,
+            shell().sound(SoundType.GLASS));
+
+    /** The faces of the box the beams meet in. */
+    public static final DeferredBlock<MultiblockCasingBlock> DETECTOR = BLOCKS.registerBlock(
+            "detector",
+            MultiblockCasingBlock::new,
+            shell());
+
+    /** One thing into another at close to the speed of light: the controller of a ring. */
+    public static final DeferredBlock<ParticleColliderBlock> PARTICLE_COLLIDER = BLOCKS.registerBlock(
+            "particle_collider",
+            ParticleColliderBlock::new,
+            shell());
+
+    /** The controller of the plant that runs a kind of recipe. */
+    public static net.minecraft.world.level.block.Block plant(ChemicalRecipe.Kind kind) {
+        return switch (kind) {
+            case REFINING -> REFINERY.get();
+            case REACTING -> CHEMICAL_REACTOR.get();
+            case GROWING -> GROWTH_CHAMBER.get();
+            case DRILLING -> DRILLING_RIG.get();
+            case COLLIDING -> PARTICLE_COLLIDER.get();
+        };
+    }
 
     /** Mass into energy: the controller of a box of casing that eats blocks by their hardness. */
     public static final DeferredBlock<AnnihilationFurnaceBlock> ANNIHILATION_FURNACE = BLOCKS.registerBlock(

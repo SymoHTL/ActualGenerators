@@ -589,6 +589,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return level != null && level.getGameTime() < saidUntil ? cutShort : Halt.NONE;
     }
 
+    /** The number the line of {@link #halt()} has in it, for a reason that has one: the beam a collision asks for. */
+    public int haltNumber() {
+        return 0;
+    }
+
     /**
      * Says why this tick does no work, and is {@code false}: a tick that gives up ends in
      * {@code return stop(why)}. The last one said in a tick stands; a tick that works after all

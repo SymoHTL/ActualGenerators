@@ -1,0 +1,17 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "see_through": true,
+  "shares": [
+    80,
+    13,
+    7
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/derrick_frame_formed",
+    "panel": "actualgenerators:block/derrick_frame_panel",
+    "particle": "actualgenerators:block/derrick_frame_formed",
+    "variant_1": "actualgenerators:block/derrick_frame_panel_1",
+    "variant_2": "actualgenerators:block/derrick_frame_panel_2"
+  },
+  "variants": 2
+}

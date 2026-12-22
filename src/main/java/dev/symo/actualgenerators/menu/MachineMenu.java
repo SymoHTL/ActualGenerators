@@ -470,6 +470,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Halt.byOrdinal(data.get(DATA_HALT));
     }
 
+    /** The number in that reason's line, in a window whose machine has such a reason. */
+    protected int haltNumber() {
+        return 0;
+    }
+
     /**
      * True when this machine's window draws the overclock ramp bar.
      *
@@ -670,7 +675,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         Halt halt = halt();
         if (halt != Halt.NONE) {
             boxed.add(new TextLine(MachineLayout.STATUS,
-                    Component.translatable(halt.key()).withStyle(style -> style.withColor(HALT_COLOUR))));
+                    halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR))));
         }
         return boxed;
     }

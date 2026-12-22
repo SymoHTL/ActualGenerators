@@ -194,7 +194,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         chooser(calculator, choice, buttons, slots, lines);
         if (!plan.runs(choice)) {
             lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD,
-                    Component.translatable("jei.actualgenerators.calculator.needs_heat", choice.heat())));
+                    Component.translatable(plan.hasBeam() ? "jei.actualgenerators.calculator.needs_beam"
+                            : "jei.actualgenerators.calculator.needs_heat", choice.heat())));
             return;
         }
         Figures figures = plan.figures(choice);

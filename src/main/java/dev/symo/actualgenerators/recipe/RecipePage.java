@@ -14,6 +14,8 @@ import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,12 +60,17 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
     }
 
-    /** The coil, or the furnace, a recipe needs. */
+    /** The coil, or the furnace, a recipe needs; the magnets of its ring, the pipe that goes down for it. */
     public record Tool(MachineLayout.Box icon, Block block) {
     }
 
-    /** The strip at the foot: a step down, the size, a step up, what the box does at that size. */
-    public record Strip(MachineLayout.Box divider, MachineLayout.Box minus, MachineLayout.Box plus, boolean down, boolean up) {
+    /**
+     * The strip at the foot: a step down, the size, a step up, what the box does at that size.
+     *
+     * @param choice the recipe the size is for: a step down stops at the smallest box that can do it
+     */
+    public record Strip(MachineLayout.Box divider, MachineLayout.Box minus, MachineLayout.Box plus, boolean down, boolean up,
+                        MultiblockPlan.Choice choice) {
         /** The sign on each step that is there: a step that would move nothing is not drawn. */
         List<Line> signs() {
             List<Line> signs = new ArrayList<>();
@@ -78,11 +85,11 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     }
 
     /** What a page is told by: its machine's price, time and size. */
-    private record Setting(int ticks, long fe, boolean energy, @Nullable Block tool, @Nullable Component heat,
+    private record Setting(int ticks, long fe, boolean energy, @Nullable Block tool, List<Component> needs,
                            @Nullable MultiblockPlan plan, MultiblockPlan.@Nullable Choice choice) {
         /** What a machine that eats a thing is told by: its time, and whether it is paid in FE. */
         static Setting eating(int ticks, boolean energy) {
-            return new Setting(ticks, 0, energy, null, null, null, null);
+            return new Setting(ticks, 0, energy, null, List.of(), null, null);
         }
 
         @Nullable Component draws() {
@@ -106,7 +113,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     private static final int TOP = 4;
     private static final int MIDDLE = 31;
     /** The column of the arrow and its two lines, and where its middle stands while both sides fit. */
-    private static final int CENTRE_WIDTH = 50;
+    private static final int CENTRE_WIDTH = 52;
     private static final int CENTRE_X = 75;
     private static final int LEFT = 4;
     /** Where the energy bar starts, and what stands left of it ends. */
@@ -118,9 +125,33 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     public static RecipePage of(ChemicalRecipe recipe, MultiblockPlan at) {
         MultiblockPlan plan = at.bare();
         MultiblockPlan.Choice choice = MultiblockPlan.choice(recipe);
+        plan.sizeFor(choice);
         MultiblockPlan.Figures figures = plan.figures(choice);
+        // What only this recipe asks for, beside the block it is asked of: the beam of the ring's
+        // magnets, the dimension the pipe has to go down in.
+        Block tool = null;
+        List<Component> needs = List.of();
+        if (recipe.beam() > 0) {
+            tool = ModBlocks.BEAM_MAGNET.get();
+            needs = List.of(Component.translatable("jei.actualgenerators.beam", recipe.beam()));
+        } else if (recipe.vein() != null) {
+            tool = ModBlocks.DRILL_PIPE.get();
+            Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);
+            needs = List.of(Component.translatable("jei.actualgenerators.under", names), names);
+        }
         return lay(amounts(choice, false), amounts(choice, true),
-                new Setting(figures.ticks(), figures.fe() / figures.lot(), true, null, null, plan, choice), TALL);
+                new Setting(figures.ticks(), figures.fe() / figures.lot(), true, tool, needs, plan, choice), TALL);
+    }
+
+    /** A dimension's name where we have one, else its id made readable: "the_bumblezone" as "The Bumblezone". */
+    static Component dimension(ResourceLocation id) {
+        StringBuilder words = new StringBuilder();
+        for (String word : id.getPath().split("[_/]")) {
+            if (!word.isEmpty()) {
+                words.append(words.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+            }
+        }
+        return Component.translatableWithFallback("jei.actualgenerators.dimension." + id.toLanguageKey(), words.toString());
     }
 
     /**
@@ -137,7 +168,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         MultiblockPlan.Figures figures = plan.figures(choice);
         return lay(amounts(choice, false), amounts(choice, true),
                 new Setting(figures.ticks(), figures.fe() / figures.lot(), !byHand, byHand ? ModBlocks.CRUDE_BLAST_FURNACE.get() : plan.coil(),
-                        Component.translatable("jei.actualgenerators.heat", recipe.heat()), plan, choice), TALL);
+                        List.of(Component.translatable("jei.actualgenerators.heat", recipe.heat())), plan, choice), TALL);
     }
 
     /** Whether a recipe's page is the Crude Blast Furnace's: where it can run there and the furnace can be had. */
@@ -148,7 +179,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     public static RecipePage of(CrushingRecipe recipe) {
         int ticks = recipe.ticks() > 0 ? recipe.ticks() : ServerConfig.valueOr(ServerConfig.CRUSHER_TICKS, 100);
         return lay(List.of(new Amount(false, recipe.inputCount())), List.of(new Amount(false, recipe.result().getCount())),
-                new Setting(ticks, EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1), true, null, null, null, null), SHORT);
+                new Setting(ticks, EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1), true, null, List.of(), null, null), SHORT);
     }
 
     /**
@@ -228,7 +259,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
         int up = setting.tool() == null ? 0 : -6;
         List<Cell> cells = new ArrayList<>();
-        shift(in.cells(), middle - CENTRE_WIDTH / 2 - in.width(), up, cells);
+        // A gauge stands down to where the tool is, so beside a tool it goes to the edge of the page.
+        boolean aside = setting.tool() != null && inputs.stream().anyMatch(Amount::fluid);
+        shift(in.cells(), aside ? LEFT : middle - CENTRE_WIDTH / 2 - in.width(), up, cells);
         shift(out.cells(), middle + CENTRE_WIDTH / 2, up, cells);
 
         List<Line> lines = new ArrayList<>();
@@ -241,8 +274,10 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
         Tool tool = null;
         if (setting.tool() != null) {
-            tool = new Tool(new MachineLayout.Box("the coil it needs", 26, 51, 16, 16), setting.tool());
-            lines.add(PadWindowText.line(new MachineLayout.Box("the heat it needs", 45, 56, ENERGY_X - 3 - 45, 9), Tone.TEXT, setting.heat()));
+            int x = aside ? LEFT + in.width() + 2 : 26;
+            tool = new Tool(new MachineLayout.Box("the coil it needs", x, 51, 16, 16), setting.tool());
+            lines.add(PadWindowText.line(new MachineLayout.Box("the heat it needs", x + 19, 56, ENERGY_X - 3 - x - 19, 9), Tone.TEXT,
+                    setting.needs().toArray(Component[]::new)));
         }
         Strip strip = setting.plan() == null ? null : strip(setting.plan(), setting.choice(), lines);
         return new RecipePage(WIDTH, height, List.copyOf(cells),
@@ -325,9 +360,11 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
                 : PadWindowText.aligned(lot, Align.RIGHT, 0, Tone.TEXT,
                         Component.translatable("jei.actualgenerators.batch.fuel", Numbers.grouped(figures.lot()))));
         Extent extent = plan.sliders()[0];
+        MultiblockPlan smaller = plan.copy();
+        smaller.step(extent, -1);
         return new Strip(new MachineLayout.Box("the line over the strip", 0, 73, WIDTH, 1),
                 new MachineLayout.Box("the step down", 4, 77, 11, 11), new MachineLayout.Box("the step up", 59, 77, 11, 11),
-                plan.canStep(extent, -1), plan.canStep(extent, 1));
+                plan.canStep(extent, -1) && (smaller.runs(choice) || !plan.runs(choice) || plan.hasCoils()), plan.canStep(extent, 1), choice);
     }
 
     // ------------------------------------------------------------------ for the drawing and the test

@@ -119,6 +119,9 @@ public final class BenchStations {
                 new ElectricFurnace(),
                 new ChemicalPlant(ChemicalRecipe.Kind.REFINING),
                 new ChemicalPlant(ChemicalRecipe.Kind.REACTING),
+                new ChemicalPlant(ChemicalRecipe.Kind.GROWING),
+                new ChemicalPlant(ChemicalRecipe.Kind.DRILLING),
+                new ChemicalPlant(ChemicalRecipe.Kind.COLLIDING),
                 new Tap(),
                 new Array(),
                 new MachineHall(),
@@ -1152,7 +1155,8 @@ public final class BenchStations {
     /**
      * A chemical plant at its largest stop with every upgrade in, its inputs kept full and its
      * outputs emptied every tick, its buffer held at half: the Refinery making ethanol in lots of
-     * 2,025, the Reactor Polymer in lots of 1,125.
+     * 2,025, the Reactor Polymer in lots of 1,125, the chamber quartz in lots of 1,134, the rig
+     * and the collider 81 at a time.
      */
     private static final class ChemicalPlant extends Station {
         private final EnergyBalanceTests.Meter meter = new EnergyBalanceTests.Meter();
@@ -1160,15 +1164,15 @@ public final class BenchStations {
         private @Nullable EnergyBalanceTests.Rig rig;
 
         ChemicalPlant(ChemicalRecipe.Kind kind) {
-            super(kind == ChemicalRecipe.Kind.REFINING ? "refinery" : "chemical_reactor",
-                    kind == ChemicalRecipe.Kind.REFINING ? "refining" : "reacting");
+            super(BuiltInRegistries.BLOCK.getKey(ModBlocks.plant(kind)).getPath(), kind.name().toLowerCase(Locale.ROOT));
             this.kind = kind;
         }
 
         @Override
         public Vec3i claim() {
             int across = MultiblockRigs.plantSide(kind, ChemicalPlantBlockEntity.MAX_STOP);
-            return new Vec3i(across + 4, MultiblockRigs.plantTall(kind, ChemicalPlantBlockEntity.MAX_STOP) + 2, across + 4);
+            return new Vec3i(across + 4, MultiblockRigs.plantTall(kind, ChemicalPlantBlockEntity.MAX_STOP) + 2,
+                    MultiblockRigs.plantDeep(kind, ChemicalPlantBlockEntity.MAX_STOP) + 4);
         }
 
         @Override

@@ -8,11 +8,15 @@ field BlastSmeltingRecipe heat
 field BlastSmeltingRecipe ingredients
 field BlastSmeltingRecipe results
 field BlastSmeltingRecipe ticks
+field ChemicalRecipe beam
+field ChemicalRecipe dimensions
 field ChemicalRecipe fluid_ingredients
 field ChemicalRecipe fluid_results
 field ChemicalRecipe ingredients
 field ChemicalRecipe results
 field ChemicalRecipe ticks
+field ChemicalRecipe vein
+field ChemicalRecipe weight
 field CrushingRecipe count
 field CrushingRecipe ingredient
 field CrushingRecipe result
@@ -43,6 +47,7 @@ key AnnihilationFurnaceBlockEntity Rate
 key ChannelSettings Kind
 key ChannelSettings Kinds
 key ChannelSettings Name
+key ChemicalPlantBlockEntity CarriedFluids
 key ChemicalPlantBlockEntity Charge
 key ChemicalPlantBlockEntity ChargeFluids
 key ChemicalPlantBlockEntity Lot
@@ -52,6 +57,8 @@ key ChemicalPlantBlockEntity MakingFluid
 key ChemicalPlantBlockEntity Pending
 key ChemicalPlantBlockEntity PendingFluids
 key ChemicalPlantBlockEntity Progress
+key ChemicalPlantBlockEntity RateDown
+key ChemicalPlantBlockEntity RateUp
 key CorrosionCellBlockEntity Input
 key CorrosionCellBlockEntity Output
 key CorrosionCellBlockEntity Processing
@@ -68,6 +75,9 @@ key CrystalChargerBlockEntity Needed
 key CrystalChargerBlockEntity Output
 key CrystalChargerBlockEntity Processing
 key CrystalChargerBlockEntity Started
+key DrillingRigBlockEntity Bore
+key DrillingRigBlockEntity Depth
+key DrillingRigBlockEntity Turn
 key ElectricBlastFurnaceBlockEntity Charge
 key ElectricBlastFurnaceBlockEntity Heat
 key ElectricBlastFurnaceBlockEntity Lot
@@ -85,6 +95,7 @@ key EnergyInjectorBlockEntity NetworkColour
 key EnergyInjectorBlockEntity NetworkName
 key EnergyInjectorBlockEntity Placer
 key GeothermalTapBlockEntity Fee
+key GrowthChamberBlockEntity QuietUntil
 key HatchBlockEntity Controller
 key HatchBlockEntity Emitted
 key HatchBlockEntity Items
@@ -189,6 +200,9 @@ key PadSnapshot Label
 key PadSnapshot Network
 key PadSnapshot Slot
 key PadSnapshot Upgrades
+key ParticleColliderBlockEntity Beam
+key ParticleColliderBlockEntity DrivenAt
+key ParticleColliderBlockEntity LotBeam
 key PhotovoreBlockEntity Placer
 key PhotovoreBlockEntity Progress
 key ResonanceCrusherBlockEntity Input

@@ -1,0 +1,28 @@
+package dev.symo.actualgenerators.machine.multiblock;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** A shell block you see through, the Drilling Rig's frame: no face between two of them, light and all goes through. */
+public class LatticeBlock extends MultiblockCasingBlock {
+    public LatticeBlock(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    protected boolean skipRendering(BlockState state, BlockState beside, Direction side) {
+        return beside.is(this) || super.skipRendering(state, beside, side);
+    }
+
+    @Override
+    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+        return 1.0F;
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return true;
+    }
+}

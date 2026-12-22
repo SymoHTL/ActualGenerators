@@ -10,42 +10,43 @@ import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.block.Block;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
-/** The Refinery's and the Chemical Reactor's pages, one category a machine over the one recipe record. */
+/** The pages of every plant, the Refinery's to the Particle Collider's: one category a machine over the one recipe record. */
 public class ChemicalCategory extends PageCategory<RecipeHolder<ChemicalRecipe>> {
-    public static final RecipeType<RecipeHolder<ChemicalRecipe>> REFINING = RecipeType.createRecipeHolderType(
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "refining"));
-    public static final RecipeType<RecipeHolder<ChemicalRecipe>> REACTING = RecipeType.createRecipeHolderType(
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "reacting"));
+    private static final Map<ChemicalRecipe.Kind, RecipeType<RecipeHolder<ChemicalRecipe>>> TYPES = new EnumMap<>(ChemicalRecipe.Kind.class);
+
+    static {
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            TYPES.put(kind, RecipeType.createRecipeHolderType(
+                    ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, kind.path())));
+        }
+    }
 
     private final ChemicalRecipe.Kind kind;
     private final Calculators calculators;
 
     public ChemicalCategory(IGuiHelper helper, ChemicalRecipe.Kind kind, Calculators calculators) {
-        super(helper, type(kind), Component.translatable("jei.actualgenerators." + kind.path()), plant(kind), RecipePage.TALL);
+        super(helper, type(kind), Component.translatable("jei.actualgenerators." + kind.path()), ModBlocks.plant(kind), RecipePage.TALL);
         this.kind = kind;
         this.calculators = calculators;
     }
 
     public static RecipeType<RecipeHolder<ChemicalRecipe>> type(ChemicalRecipe.Kind kind) {
-        return kind == ChemicalRecipe.Kind.REFINING ? REFINING : REACTING;
-    }
-
-    static Block plant(ChemicalRecipe.Kind kind) {
-        return kind == ChemicalRecipe.Kind.REFINING ? ModBlocks.REFINERY.get() : ModBlocks.CHEMICAL_REACTOR.get();
+        return TYPES.get(kind);
     }
 
     @Override
     protected Calculator calculator(RecipeHolder<ChemicalRecipe> holder) {
-        return calculators.of(plant(kind));
+        return calculators.of(ModBlocks.plant(kind));
     }
 
     @Override
     protected RecipePage lay(RecipeHolder<ChemicalRecipe> holder) {
-        return RecipePage.of(holder.value(), calculators.of(plant(kind)).plan());
+        return RecipePage.of(holder.value(), calculators.of(ModBlocks.plant(kind)).plan());
     }
 
     @Override

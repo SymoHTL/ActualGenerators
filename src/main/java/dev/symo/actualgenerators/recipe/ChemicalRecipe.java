@@ -9,6 +9,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
@@ -18,42 +19,81 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
- * One thing the Refinery or the Chemical Reactor makes (Symo's picks:
- * {@code design/refinery-and-reactor.md}, section 8): items and fluids with counts on both sides,
- * and how long one operation takes. The blast furnaces' shape without the heat, under two recipe
- * types, {@code actualgenerators:refining} and {@code actualgenerators:reacting}, so each machine
- * reads its own list and JEI gives each its own page. Which of the two a recipe is rides in
- * {@link #kind()}, set by the serializer it was read with and never written into the JSON.
+ * One thing a plant makes: items and fluids with counts on both sides, and how long one operation
+ * takes. The blast furnaces' shape without the heat, under a recipe type a machine
+ * ({@code actualgenerators:refining}, {@code reacting}, {@code growing}, {@code drilling},
+ * {@code colliding}), so each reads its own list and JEI gives each its own page. Which of them a
+ * recipe is rides in {@link #kind()}, set by the serializer it was read with and never written
+ * into the JSON. Symo's picks: {@code design/refinery-and-reactor.md} section 8 and
+ * {@code design/new-machines.md} section 4.
+ *
+ * @param beam the beam a collision asks for, in TeV; nought for every other kind
+ * @param vein where the Drilling Rig finds it and how often; null for every other kind
  */
 public record ChemicalRecipe(Kind kind,
                              List<SizedIngredient> ingredients,
                              List<SizedFluidIngredient> fluidIngredients,
                              List<ItemStack> results,
                              List<FluidStack> fluidResults,
-                             int ticks) implements Recipe<MultiblockRecipeInput> {
+                             int ticks,
+                             int beam,
+                             @Nullable Vein vein) implements Recipe<MultiblockRecipeInput> {
 
     public static final int DEFAULT_TICKS = 100;
 
+    public ChemicalRecipe(Kind kind, List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluidIngredients,
+                          List<ItemStack> results, List<FluidStack> fluidResults, int ticks) {
+        this(kind, ingredients, fluidIngredients, results, fluidResults, ticks, 0, null);
+    }
+
+    /**
+     * Where the Drilling Rig finds an ore.
+     *
+     * @param weight     how often a chunk has it, against the weights of the others there
+     * @param dimensions the dimensions it lies under
+     */
+    public record Vein(int weight, List<ResourceLocation> dimensions) {
+        static final Codec<Vein> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.intRange(1, 1_000_000).fieldOf("weight").forGetter(Vein::weight),
+                ResourceLocation.CODEC.listOf().fieldOf("dimensions").forGetter(Vein::dimensions)
+        ).apply(instance, Vein::new));
+        static final StreamCodec<RegistryFriendlyByteBuf, Vein> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Vein::weight,
+                ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list()), Vein::dimensions,
+                Vein::new);
+    }
+
     /** The machine a recipe runs in. */
     public enum Kind {
-        REFINING,
-        REACTING;
+        REFINING("refining"),
+        REACTING("reacting"),
+        GROWING("growing"),
+        DRILLING("drilling"),
+        COLLIDING("colliding");
+
+        private final String path;
+
+        Kind(String path) {
+            this.path = path;
+        }
 
         public RecipeType<ChemicalRecipe> type() {
-            return this == REFINING ? ModRecipes.REFINING.get() : ModRecipes.REACTING.get();
+            return ModRecipes.CHEMICAL.get(this).get();
         }
 
         public RecipeSerializer<ChemicalRecipe> serializer() {
-            return this == REFINING ? ModRecipes.REFINING_SERIALIZER.get() : ModRecipes.REACTING_SERIALIZER.get();
+            return ModRecipes.CHEMICAL_SERIALIZERS.get(this).get();
         }
 
-        /** The id path: {@code refining} or {@code reacting}. */
+        /** The id path: {@code refining}, {@code reacting} and so on. */
         public String path() {
-            return this == REFINING ? "refining" : "reacting";
+            return path;
         }
     }
 
@@ -117,17 +157,29 @@ public record ChemicalRecipe(Kind kind,
                     ItemStack.CODEC.listOf().optionalFieldOf("results", List.of()).forGetter(ChemicalRecipe::results),
                     FluidStack.CODEC.listOf().optionalFieldOf("fluid_results", List.of())
                             .forGetter(ChemicalRecipe::fluidResults),
-                    Codec.INT.optionalFieldOf("ticks", DEFAULT_TICKS).forGetter(ChemicalRecipe::ticks)
-            ).apply(instance, (ingredients, fluids, results, fluidResults, ticks) ->
-                    new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks)));
-            this.streamCodec = StreamCodec.composite(
-                    SizedIngredient.STREAM_CODEC.apply(ByteBufCodecs.list()), ChemicalRecipe::ingredients,
-                    SizedFluidIngredient.STREAM_CODEC.apply(ByteBufCodecs.list()), ChemicalRecipe::fluidIngredients,
-                    ItemStack.STREAM_CODEC.apply(ByteBufCodecs.list()), ChemicalRecipe::results,
-                    FluidStack.STREAM_CODEC.apply(ByteBufCodecs.list()), ChemicalRecipe::fluidResults,
-                    ByteBufCodecs.VAR_INT, ChemicalRecipe::ticks,
-                    (ingredients, fluids, results, fluidResults, ticks) ->
-                            new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks));
+                    Codec.INT.optionalFieldOf("ticks", DEFAULT_TICKS).forGetter(ChemicalRecipe::ticks),
+                    Codec.intRange(0, 1_000).optionalFieldOf("beam", 0).forGetter(ChemicalRecipe::beam),
+                    Vein.CODEC.optionalFieldOf("vein").forGetter(recipe -> Optional.ofNullable(recipe.vein()))
+            ).apply(instance, (ingredients, fluids, results, fluidResults, ticks, beam, vein) ->
+                    new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks, beam, vein.orElse(null))));
+            StreamCodec<RegistryFriendlyByteBuf, List<SizedIngredient>> items =
+                    SizedIngredient.STREAM_CODEC.apply(ByteBufCodecs.list());
+            StreamCodec<RegistryFriendlyByteBuf, List<SizedFluidIngredient>> fluids =
+                    SizedFluidIngredient.STREAM_CODEC.apply(ByteBufCodecs.list());
+            StreamCodec<RegistryFriendlyByteBuf, List<ItemStack>> stacks = ItemStack.STREAM_CODEC.apply(ByteBufCodecs.list());
+            StreamCodec<RegistryFriendlyByteBuf, List<FluidStack>> fluidStacks = FluidStack.STREAM_CODEC.apply(ByteBufCodecs.list());
+            StreamCodec<RegistryFriendlyByteBuf, Optional<Vein>> veins = ByteBufCodecs.optional(Vein.STREAM_CODEC);
+            // Written out: StreamCodec.composite stops at six fields and this has seven.
+            this.streamCodec = StreamCodec.of((buffer, recipe) -> {
+                items.encode(buffer, recipe.ingredients());
+                fluids.encode(buffer, recipe.fluidIngredients());
+                stacks.encode(buffer, recipe.results());
+                fluidStacks.encode(buffer, recipe.fluidResults());
+                buffer.writeVarInt(recipe.ticks());
+                buffer.writeVarInt(recipe.beam());
+                veins.encode(buffer, Optional.ofNullable(recipe.vein()));
+            }, buffer -> new ChemicalRecipe(kind, items.decode(buffer), fluids.decode(buffer), stacks.decode(buffer),
+                    fluidStacks.decode(buffer), buffer.readVarInt(), buffer.readVarInt(), veins.decode(buffer).orElse(null)));
         }
 
         @Override

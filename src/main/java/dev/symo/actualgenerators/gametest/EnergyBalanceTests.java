@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.registry.ModFluids;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -51,6 +50,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -147,6 +148,8 @@ public final class EnergyBalanceTests {
     private static final BlockPos NEIGHBOUR = new BlockPos(3, 1, 2);
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     private static final String FIELD = "field";
+    /** 34 by 7 by 35: the largest collider is thirty-one across. */
+    private static final String RING = "ring";
     /** The middle of the field template's floor: an array is laid out round its centre. */
     private static final BlockPos FIELD_CENTRE = new BlockPos(12, 1, 12);
 
@@ -1726,30 +1729,80 @@ public final class EnergyBalanceTests {
         chemicalPlantRow(helper, "reactor_largest", ChemicalRecipe.Kind.REACTING, ChemicalPlantBlockEntity.MAX_STOP);
     }
 
+    /** The Growth Chamber at its smallest, two operations of quartz grown out of quartz and sand. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void growthChamberRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "growth_chamber", ChemicalRecipe.Kind.GROWING, ChemicalPlantBlockEntity.MIN_STOP);
+    }
+
+    /** The same at its largest stop, 126 at a time. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void growthChamberLargestRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "chamber_largest", ChemicalRecipe.Kind.GROWING, ChemicalPlantBlockEntity.MAX_STOP);
+    }
+
+    /** The Drilling Rig at its smallest, drilled down: whatever its chunk has, one at a time. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void drillingRigRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "drilling_rig", ChemicalRecipe.Kind.DRILLING, ChemicalPlantBlockEntity.MIN_STOP);
+    }
+
+    /** The same at its largest stop, nine at a time. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void drillingRigLargestRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "rig_largest", ChemicalRecipe.Kind.DRILLING, ChemicalPlantBlockEntity.MAX_STOP);
+    }
+
+    /** The Particle Collider at its smallest, its beam at the top: Darmstadtium, one at a time. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void particleColliderRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "particle_collider", ChemicalRecipe.Kind.COLLIDING, ChemicalPlantBlockEntity.MIN_STOP);
+    }
+
+    /** The same at its largest stop, nine Nether Stars doubled at a time: what only that ring is fast enough for. */
+    @GameTest(template = RING, timeoutTicks = 1200)
+    public static void particleColliderLargestRate(GameTestHelper helper) {
+        chemicalPlantRow(helper, "collider_largest", ChemicalRecipe.Kind.COLLIDING, ChemicalPlantBlockEntity.MAX_STOP);
+    }
+
     private static void chemicalPlantRow(GameTestHelper helper, String name, ChemicalRecipe.Kind kind, int stop) {
         Rig rig = chemicalPlant(helper, CORNER, kind, stop);
-        BlockPos controller = MultiblockRigs.controllerPos(CORNER, MultiblockRigs.plantSide(kind, stop));
+        BlockPos controller = MultiblockRigs.plantController(CORNER, kind, stop);
         Supplier<ChemicalPlantBlockEntity> plant = () -> at(helper, controller, ChemicalPlantBlockEntity.class);
-        Outlet outlet = pastHatch(helper, MultiblockRigs.PlantHatches.of(CORNER, kind, stop).power(), Direction.SOUTH);
-        ChemicalRecipe recipe = plantRecipe(helper, kind);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        Outlet outlet = pastHatch(helper, hatches.power(), hatches.powerAway());
+        ResourceLocation making = plantRecipeId(kind, stop);
+        ChemicalRecipe recipe = plantRecipe(helper, kind, stop);
         measure(helper, helper.startSequence().thenExecute(rig.surround()),
                 name, WINDOW, plant, rig.place(), rig.upkeep(),
                 rate -> {
                     ChemicalPlantBlockEntity box = plant.get();
                     // The recipe's own ticks, through the plant's one sum.
                     int ticks = box.ticksForOperation(recipe.ticks());
-                    return "stop " + box.stop() + ", " + (recipe.results().isEmpty()
-                            ? "ethanol, " + perBucket(rate, box.maxBatch() * recipe.fluidResults().get(0).getAmount(), ticks)
-                            : "polymer, " + perItem(rate, box.maxBatch(), ticks));
+                    return "stop " + box.stop() + ", " + making.getPath() + ", " + (recipe.results().isEmpty()
+                            ? perBucket(rate, box.maxBatch() * recipe.fluidResults().get(0).getAmount(), ticks)
+                            : perItem(rate, box.maxBatch() * recipe.results().get(0).getCount(), ticks));
                 },
                 Expect.SPENDS, outlet)
                 .thenSucceed();
     }
 
-    /** The recipe a plant's rig runs: the first step of the loop each makes. */
-    private static ChemicalRecipe plantRecipe(GameTestHelper helper, ChemicalRecipe.Kind kind) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
-                kind == ChemicalRecipe.Kind.REFINING ? "refining/ethanol" : "reacting/polymer");
+    /**
+     * The recipe a plant's rig runs at a stop: the first step of the loop each makes. A Drilling
+     * Rig brings up what its chunk has, and every ore costs it the same.
+     */
+    private static ResourceLocation plantRecipeId(ChemicalRecipe.Kind kind, int stop) {
+        return ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, switch (kind) {
+            case REFINING -> "refining/ethanol";
+            case REACTING -> "reacting/polymer";
+            case GROWING -> "growing/quartz";
+            case DRILLING -> "drilling/iron";
+            case COLLIDING -> stop == ChemicalPlantBlockEntity.MAX_STOP ? "colliding/nether_star" : "colliding/darmstadtium_ingot";
+        });
+    }
+
+    static ChemicalRecipe plantRecipe(GameTestHelper helper, ChemicalRecipe.Kind kind, int stop) {
+        ResourceLocation id = plantRecipeId(kind, stop);
         return helper.getLevel().getRecipeManager().byKey(id)
                 .map(holder -> (ChemicalRecipe) holder.value())
                 .orElseThrow(() -> new GameTestAssertException("no recipe " + id));
@@ -1789,6 +1842,11 @@ public final class EnergyBalanceTests {
             "resonance_crusher", Tiered.on(ServerConfig.CRUSHER_ENERGY_TIER),
             "refinery", Tiered.on(ServerConfig.REFINERY_ENERGY_TIER),
             "chemical_reactor", Tiered.on(ServerConfig.REACTOR_ENERGY_TIER),
+            "growth_chamber", Tiered.on(ServerConfig.CHAMBER_ENERGY_TIER),
+            // One rig in its chunk: several at work there share what one brings up, and its price.
+            "drilling_rig", Tiered.on(ServerConfig.RIG_ENERGY_TIER),
+            // Each row collides what its ring is just fast enough for (NewMachineTests has the faster ones).
+            "particle_collider", Tiered.on(ServerConfig.COLLIDER_ENERGY_TIER),
             // The tier is the furnace on copper coils; a hotter coil runs a lot shorter and draws
             // more by the ratio of the heats, so an item costs the same on any coil.
             "electric_blast_furnace", new Tiered(ServerConfig.EBF_ENERGY_TIER,
@@ -1863,7 +1921,7 @@ public final class EnergyBalanceTests {
                         name + ": the ticks the calculator says a lot takes");
             }
             case ChemicalPlantBlockEntity plant -> {
-                choice = MultiblockPlan.choice(plantRecipe(helper, plant.recipeKind()));
+                choice = MultiblockPlan.choice(plantRecipe(helper, plant.recipeKind(), plant.stop()));
                 helper.assertValueEqual(plan.figures(choice).ticks(), plant.ticksForOperation(choice.ticks()),
                         name + ": the ticks the calculator says a lot takes");
             }
@@ -1936,49 +1994,117 @@ public final class EnergyBalanceTests {
     }
 
     /**
-     * A chemical plant at a stop from {@code corner}, running the first step of the loop it
-     * makes: the Refinery ethanol out of sugar and water, the Reactor Polymer out of ethylene.
-     * Netherite hatches where {@link MultiblockRigs.PlantHatches} puts them, the inputs kept full
-     * and the outputs emptied, and an energy input hatch in the back wall. Placing puts the
-     * controller and the hatches down fresh.
+     * A chemical plant at a stop from {@code corner}, running {@link #plantRecipeId}: a netherite
+     * hatch for everything that recipe takes and makes where {@link MultiblockRigs.PlantHatches}
+     * puts it, the inputs kept full and the outputs emptied, and an energy input hatch. Placing
+     * puts the controller and the hatches down fresh, and the plant is under way
+     * ({@link #underWay}).
      */
     static Rig chemicalPlant(GameTestHelper helper, BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
-        BlockPos controller = MultiblockRigs.controllerPos(corner, MultiblockRigs.plantSide(kind, stop));
-        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, kind, stop);
-        boolean refinery = kind == ChemicalRecipe.Kind.REFINING;
-        List<BlockPos> fresh = refinery
-                ? List.of(controller, hatches.itemIn(), hatches.fluidIn(), hatches.fluidOut(), hatches.power())
-                : List.of(controller, hatches.fluidIn(), hatches.itemOut(), hatches.power());
+        BlockPos controller = MultiblockRigs.plantController(corner, kind, stop);
+        List<MultiblockRigs.PlantDoor> doors = new ArrayList<>();
+        Supplier<ChemicalRecipe> recipe = com.google.common.base.Suppliers.memoize(() -> plantRecipe(helper, kind, stop));
         return new Rig(() -> at(helper, controller, ChemicalPlantBlockEntity.class), NOTHING,
                 () -> {
-                    for (BlockPos pos : fresh) {
-                        helper.setBlock(pos, Blocks.AIR);
+                    doors.clear();
+                    for (MultiblockRigs.PlantDoor door : MultiblockRigs.PlantHatches.of(corner, kind, stop).doors()) {
+                        boolean in = door.direction() == HatchDirection.INPUT;
+                        boolean used = switch (door.kind()) {
+                            case ITEM -> !(in ? recipe.get().ingredients() : recipe.get().results()).isEmpty();
+                            case FLUID -> !(in ? recipe.get().fluidIngredients() : recipe.get().fluidResults()).isEmpty();
+                            default -> true;
+                        };
+                        if (used) {
+                            doors.add(door);
+                            helper.setBlock(door.at(), Blocks.AIR);
+                        }
                     }
+                    helper.setBlock(controller, Blocks.AIR);
                     MultiblockRigs.buildPlant(helper, corner, kind, stop, pos -> true);
-                    helper.setBlock(hatches.fluidIn(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
-                    if (refinery) {
-                        helper.setBlock(hatches.itemIn(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
-                        helper.setBlock(hatches.fluidOut(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
-                    } else {
-                        helper.setBlock(hatches.itemOut(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    for (MultiblockRigs.PlantDoor door : doors) {
+                        helper.setBlock(door.at(), ModBlocks.hatch(door.kind(), door.direction(),
+                                door.kind() == HatchKind.ENERGY ? MachineTier.NONE : MachineTier.NETHERITE).get());
                     }
-                    helper.setBlock(hatches.power(), ModBlocks.ENERGY_INPUT_HATCH.get());
+                    underWay(helper, at(helper, controller, ChemicalPlantBlockEntity.class));
                 },
                 () -> {
-                    FluidTank in = at(helper, hatches.fluidIn(), HatchBlockEntity.class).tank();
-                    int room = in.getCapacity() - in.getFluidAmount();
-                    if (room > 0) {
-                        in.fill(new FluidStack(refinery ? Fluids.WATER : ModFluids.ETHYLENE.source().get(), room),
-                                IFluidHandler.FluidAction.EXECUTE);
-                    }
-                    if (refinery) {
-                        fill(at(helper, hatches.itemIn(), HatchBlockEntity.class).items(), Items.SUGAR);
-                        FluidTank out = at(helper, hatches.fluidOut(), HatchBlockEntity.class).tank();
-                        out.drain(out.getFluidAmount(), IFluidHandler.FluidAction.EXECUTE);
-                    } else {
-                        empty(at(helper, hatches.itemOut(), HatchBlockEntity.class).items());
+                    for (MultiblockRigs.PlantDoor door : doors) {
+                        if (door.kind() == HatchKind.ENERGY) {
+                            continue;
+                        }
+                        HatchBlockEntity hatch = at(helper, door.at(), HatchBlockEntity.class);
+                        boolean in = door.direction() == HatchDirection.INPUT;
+                        if (door.kind() == HatchKind.ITEM) {
+                            if (in) {
+                                stock(hatch.items(), recipe.get().ingredients());
+                            } else {
+                                empty(hatch.items());
+                            }
+                        } else if (in) {
+                            FluidTank tank = hatch.tank();
+                            int room = tank.getCapacity() - tank.getFluidAmount();
+                            if (room > 0) {
+                                tank.fill(new FluidStack(source(recipe.get().fluidIngredients().getFirst()), room),
+                                        IFluidHandler.FluidAction.EXECUTE);
+                            }
+                        } else {
+                            hatch.tank().drain(hatch.tank().getFluidAmount(), IFluidHandler.FluidAction.EXECUTE);
+                        }
                     }
                 });
+    }
+
+    /**
+     * A Drilling Rig at the bottom, a collider's beam at the top and a chamber no other test's
+     * piston or rig sets back: what is read of them is the work, and the way to it has its own
+     * tests ({@code NewMachineTests}).
+     */
+    static void underWay(GameTestHelper helper, ChemicalPlantBlockEntity plant) {
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag tag = plant.saveWithoutMetadata(registries);
+        long now = helper.getLevel().getGameTime();
+        switch (plant.recipeKind()) {
+            case GROWING -> tag.putLong("QuietUntil", now + 1_000_000);
+            case DRILLING -> tag.putInt("Depth", 1_000_000);
+            case COLLIDING -> {
+                tag.putInt("Beam", 1_000_000);
+                // It coasts down until it is driven, and the structure is found a tick or two from now.
+                tag.putLong("DrivenAt", now + 100);
+            }
+            default -> {
+                return;
+            }
+        }
+        plant.loadWithComponents(tag, registries);
+    }
+
+    /** Fills a hatch with everything a recipe takes, each ingredient in as many of the slots as its share. */
+    static void stock(IItemHandler slots, List<SizedIngredient> ingredients) {
+        int whole = ingredients.stream().mapToInt(SizedIngredient::count).sum();
+        int slot = 0;
+        int counted = 0;
+        for (SizedIngredient ingredient : ingredients) {
+            counted += ingredient.count();
+            int left = ingredients.size() - 1 - ingredients.indexOf(ingredient);
+            // At least one slot each, and one left for everything still to come.
+            int upTo = Math.min(slots.getSlots() - left, Math.max(slot + 1, slots.getSlots() * counted / whole));
+            for (; slot < upTo; slot++) {
+                int room = slots.getSlotLimit(slot) - slots.getStackInSlot(slot).getCount();
+                if (room > 0) {
+                    slots.insertItem(slot, ingredient.getItems()[0].copyWithCount(room), false);
+                }
+            }
+        }
+    }
+
+    /** The source of the first fluid an ingredient takes: a tag of water names flowing water too. */
+    static net.minecraft.world.level.material.Fluid source(SizedFluidIngredient ingredient) {
+        for (FluidStack option : ingredient.getFluids()) {
+            if (option.getFluid().isSource(option.getFluid().defaultFluidState())) {
+                return option.getFluid();
+            }
+        }
+        throw new GameTestAssertException("no source fluid in " + List.of(ingredient.getFluids()));
     }
 
     static Rig corrosionCell(GameTestHelper helper, BlockPos at) {

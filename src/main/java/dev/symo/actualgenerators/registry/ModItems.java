@@ -126,6 +126,7 @@ public final class ModItems {
     public static final DeferredItem<BucketItem> ETHYLENE_BUCKET = bucket(ModFluids.ETHYLENE);
     public static final DeferredItem<BucketItem> THERMAL_BRINE_BUCKET = bucket(ModFluids.THERMAL_BRINE);
     public static final DeferredItem<BucketItem> THERMAL_SLUDGE_BUCKET = bucket(ModFluids.THERMAL_SLUDGE);
+    public static final DeferredItem<BucketItem> DRILLING_MUD_BUCKET = bucket(ModFluids.DRILLING_MUD);
 
     private static DeferredItem<BucketItem> bucket(ModFluids.Chemical chemical) {
         return ITEMS.registerItem(chemical.name() + "_bucket",
@@ -253,11 +254,44 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> REACTOR_GLASS =
             ITEMS.registerSimpleBlockItem(ModBlocks.REACTOR_GLASS);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> GROWTH_CHAMBER =
+            ITEMS.registerSimpleBlockItem(ModBlocks.GROWTH_CHAMBER);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> PRESSURE_CASING =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PRESSURE_CASING);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DRILLING_RIG =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DRILLING_RIG);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DERRICK_FRAME =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DERRICK_FRAME);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DRILL_PIPE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DRILL_PIPE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> PARTICLE_COLLIDER =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PARTICLE_COLLIDER);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BEAM_MAGNET =
+            ITEMS.registerSimpleBlockItem(ModBlocks.BEAM_MAGNET);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BEAM_TUBE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.BEAM_TUBE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DETECTOR =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DETECTOR);
+
     public static final DeferredItem<net.minecraft.world.item.BlockItem> COPPER_HEATING_COIL =
             ITEMS.registerSimpleBlockItem(ModBlocks.COPPER_HEATING_COIL);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CONSTANTAN_HEATING_COIL =
             ITEMS.registerSimpleBlockItem(ModBlocks.CONSTANTAN_HEATING_COIL);
+
+    /** Lead tungstate, grown in the Growth Chamber: it lights up where a particle goes through it, and the Detector is full of it. */
+    public static final DeferredItem<Item> SCINTILLATOR_CRYSTAL = ITEMS.registerSimpleItem("scintillator_crystal");
+
+    /** Element 110, lead and nickel run into each other in the Particle Collider. Under {@code c:ingots/darmstadtium}. */
+    public static final DeferredItem<Item> DARMSTADTIUM_INGOT = ITEMS.registerSimpleItem("darmstadtium_ingot");
 
     /** Quartz reduced with carbon in the Electric Blast Furnace. Under {@code c:silicon}. */
     public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");

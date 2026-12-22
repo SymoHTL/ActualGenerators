@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 1000,
+      "tag": "minecraft:water"
+    }
+  ],
+  "fluid_results": [
+    {
+      "amount": 1000,
+      "id": "actualgenerators:drilling_mud"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:clay_ball"
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 
 Symo, 2026-12-22: "3 Tier 2 machienes/multiblocks", asked what he means: "New machines"; and "idk we
 need more, maybe chemical support in the pads, generally more complete of a mod". This note holds
-the candidates and his picks (section 3). Nothing is built or registered: an id is frozen from the day it
-ships, so a machine gets its look, its three names, its recipes and its FE on a sheet first.
+the candidates, his picks (section 3), the sheet and his picks on it (section 4). The three are built
+since 2026-12-22 (`knowledge/chamber-rig-collider.md`); where they differ from the sheet is section 6.
 
 ## 1. The holes they fill
 
@@ -36,7 +36,7 @@ FTB Continuum 2's route before its line goes into the pack's scripts.
   more pad features past Mekanism's chemicals.
 
 Section 4 is the sheet he was promised: each machine's look, three names, its recipes and its FE.
-Nothing of it is built, and every line of it is a proposal until he has picked.
+Every line of it was a proposal until he picked; what is built is section 6.
 
 ## 4. The sheet (2026-12-22)
 
@@ -175,9 +175,12 @@ The names replace Autoclave, Deep Drill and Collider everywhere from here on; th
 the working names it was drawn under. The vessel's largest lot is 126, so it draws 630,000 FE/t
 bare, which was in the option he picked.
 
-## 5. Read against FTB Continuum 2
+## 5. Not in FTB Continuum 2
 
-Read off the installed pack's scripts, not tried.
+Symo, 2026-12-22, while they were being built: "nono this doesnt go into continuum no new stuff there
+only fixes, also connected texture as always". The jar for that pack is built from `continuum/fixes`,
+which has none of this, and `pack/continuum-2/not-in-this-pack.txt` keeps their items out of the pack
+checks. What was read off the installed pack before he said so, for another pack like it:
 
 - The Deep Drill: the pack has Modern Industrialization's Electric Quarry, ore for power without a
   world, out of an MV hull and its second assembler. Ours comes after the pack's Advanced Machine
@@ -187,3 +190,25 @@ Read off the installed pack's scripts, not tried.
   recipe goes out there, as the furnace's did.
 - Echo Shards go into one endgame recipe of the pack (four of them) and Nether Stars into Draconic
   Evolution's; both only double what a player has, behind our dearest machine.
+
+## 6. As built, where it differs from the sheet
+
+The agent's calls inside his picks, his to change. The costs are the bill's, at the largest stop with
+every upgrade (`BillTests`, the `[ladder]` rows of 2026-12-22).
+
+| Machine | Costs, raw items | The rung it stands on |
+|---|---|---|
+| Growth Chamber | 4,847 | 3, beside the Geothermal Tap's 6,491 |
+| Drilling Rig | 16,718 | 4, beside the Annihilation Furnace's 26,041 |
+| Particle Collider | 67,644 | 5, beside the Tesla Array's 140,235 |
+
+- The Drill Pipe is 4 steel, 2 tungsten blocks and 2 Extreme Temperature Casings. With the sheet's 6
+  steel and 2 blocks the whole rig cost less than two and a half chambers.
+- A craft makes 2 Pressure Casings, 1 Derrick Frame, 1 Beam Magnet, 2 Beam Tubes.
+- The Beam Tube is a block of its own and not Reactor Glass: it draws the beam and turns with the
+  ring.
+- Redstone and lapis come up four at a time, as an ore gives more than one.
+- The window's lines are shorter, so they fit in both languages: "Needs 7 TeV", "Drilling: 37 of 124",
+  "Shared by 2 rigs", "Beam: 3 of 7 TeV".
+- The Thermal Probe says the chunk's ores in the chat, four names do not fit the action bar.
+- What a chamber grows out of charged Flux Crystals comes out empty.

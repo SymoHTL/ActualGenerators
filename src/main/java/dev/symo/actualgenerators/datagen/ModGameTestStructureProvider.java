@@ -41,6 +41,9 @@ public class ModGameTestStructureProvider implements DataProvider {
     /** A 24x22x24 floored box: a Tesla Array at its second size is twenty-one blocks across. */
     public static final String FIELD = "field";
 
+    /** A 34x7x35 floored field: the Particle Collider at its largest is a ring thirty-one across. */
+    public static final String RING = "ring";
+
     /**
      * The namespace of the comparison run ({@code ./gradlew runGameTestServer -Pbench}). A gametest
      * server runs the tests of the namespaces it is told, and telling it this one is how that run
@@ -67,6 +70,7 @@ public class ModGameTestStructureProvider implements DataProvider {
             write(output, TOWER, platformStructure(5, 24, 5));
             write(output, ARENA, platformStructure(10, 10, 10));
             write(output, FIELD, platformStructure(24, 22, 24));
+            write(output, RING, platformStructure(34, 7, 35));
             write(output, BENCH_NAMESPACE, HALL, platformStructure(24, 6, 8));
         });
     }

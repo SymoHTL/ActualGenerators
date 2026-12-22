@@ -46,6 +46,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   box, a finished build looks once more, and `validate` keeps the standing box when the finder
   finds nothing and the box is still whole (`standsBetween`) and still a size the config allows.
   Gates: that test and `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
+  **A box that only looks like the larger one does not hide the smaller one in it** (2026-12-22).
+  `locate` named ONE box, the largest whose landmarks stood, and where a machine's landmarks are
+  its floor, a small one built on a floor laid for the next size was never looked for: a Growth
+  Chamber and a Tesla Array of the first size did not stand (found by a review reading the code;
+  the array had it since it was built). `locate` is a lazy stream now, largest first, and `find`
+  takes the first box that stands; a controller whose first box stands asks for no other. Up to
+  five shapes are cached for it (`SHAPES_KEPT`) and all but the standing one are dropped. Gate
+  `MultiblockPlanTests.theSmallestStopStandsOnTheFloorOfTheNext` (every controller that comes in
+  stops, found by a walk; red: "growth_chamber does not stand, tesla_array does not stand").
   **Every block asks permission, or it is a griefing tool** (`placeFor`: `level.mayInteract`
   for spawn and the border, `player.mayUseItemAt` for adventure mode, then a `BlockSnapshot`,
   the `setBlock`, and `EventHooks.onBlockPlace` -- restoring the snapshot and counting

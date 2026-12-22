@@ -70,6 +70,7 @@ public final class OwnPassTests {
     private static final String PLATFORM = "platform";
     private static final String ARENA = "arena";
     private static final String FIELD = "field";
+    private static final String RING = "ring";
     private static final String TOWER = "tower";
     private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
@@ -124,7 +125,7 @@ public final class OwnPassTests {
                         + name + " to OwnPassTests");
             }
         }
-        helper.assertTrue(found >= 11, "the walk found the machines that move items or fluids: " + found);
+        helper.assertTrue(found >= 14, "the walk found the machines that move items or fluids: " + found);
         helper.succeed();
     }
 
@@ -379,6 +380,65 @@ public final class OwnPassTests {
         multiblock(helper, "chemical_reactor", rig.machine(), rig.place(),
                 List.of(new Door(hatches.fluidIn(), hatches.fluidIn().west(), tank(ModFluids.ETHYLENE.source().get())),
                         new Door(hatches.itemOut(), hatches.itemOut().east(), sink())),
+                () -> plant.get().lot(), () -> plant.get().maxBatch(), WINDOW);
+    }
+
+    /** Quartz from one store and sand from two, as it takes four times as much, the brine from a tank. */
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void growthChamberRunsOnItsOwnPass(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.GROWING;
+        int stop = ChemicalPlantBlockEntity.MAX_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        BlockPos sand = hatches.itemIn().south();
+        BlockPos moreSand = hatches.itemIn().north();
+        Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
+        multiblock(helper, "growth_chamber", rig.machine(),
+                () -> {
+                    rig.place().run();
+                    for (BlockPos inlet : List.of(sand, moreSand)) {
+                        helper.setBlock(inlet, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                    }
+                },
+                List.of(new Door(hatches.itemIn(), hatches.itemIn().west(), source(new ItemStack(Items.QUARTZ))),
+                        new Door(sand, sand.west(), source(new ItemStack(Items.SAND))),
+                        new Door(moreSand, moreSand.west(), source(new ItemStack(Items.SAND))),
+                        new Door(hatches.fluidIn(), hatches.fluidIn().west(), tank(ModFluids.THERMAL_BRINE.source().get())),
+                        new Door(hatches.itemOut(), hatches.itemOut().east(), sink())),
+                () -> plant.get().lot(), () -> plant.get().maxBatch(), WINDOW);
+    }
+
+    /** Mud from a tank, whatever its chunk has out into a store. */
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void drillingRigRunsOnItsOwnPass(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.DRILLING;
+        int stop = ChemicalPlantBlockEntity.MAX_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
+        multiblock(helper, "drilling_rig", rig.machine(), rig.place(),
+                List.of(new Door(hatches.fluidIn(), hatches.fluidIn().west(), tank(ModFluids.DRILLING_MUD.source().get())),
+                        new Door(hatches.itemOut(), hatches.itemOut().east(), sink())),
+                () -> plant.get().lot(), () -> plant.get().maxBatch(), WINDOW);
+    }
+
+    /** The largest ring doubling Nether Stars, each half of the charge from a store of its own. */
+    @GameTest(template = RING, timeoutTicks = 900)
+    public static void particleColliderRunsOnItsOwnPass(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.COLLIDING;
+        int stop = ChemicalPlantBlockEntity.MAX_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        BlockPos metal = hatches.itemIn().west();
+        Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
+        multiblock(helper, "particle_collider", rig.machine(),
+                () -> {
+                    rig.place().run();
+                    helper.setBlock(metal, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                },
+                List.of(new Door(hatches.itemIn(), hatches.itemIn().north(), source(new ItemStack(Items.NETHER_STAR))),
+                        new Door(metal, metal.north(), source(new ItemStack(ModItems.DARMSTADTIUM_INGOT.get()))),
+                        new Door(hatches.itemOut(), hatches.itemOut().north(), sink())),
                 () -> plant.get().lot(), () -> plant.get().maxBatch(), WINDOW);
     }
 

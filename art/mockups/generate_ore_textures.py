@@ -73,6 +73,8 @@ SALT = [(150, 112, 108), (192, 152, 146), (222, 190, 184), (240, 220, 214), (252
 TUNGSTEN = [(22, 27, 34), (40, 50, 62), (66, 80, 96), (102, 120, 138), (156, 176, 194)]
 ALUMINUM = [(102, 114, 122), (144, 158, 166), (182, 196, 202), (210, 222, 226), (236, 244, 246)]
 CONSTANTAN = [(92, 54, 46), (138, 86, 72), (182, 124, 104), (216, 164, 142), (240, 204, 186)]
+# The Particle Collider's metal (design/new-machines.md): a teal no other metal here wears.
+DARMSTADTIUM = [(14, 44, 48), (24, 78, 84), (44, 122, 126), (92, 172, 170), (172, 224, 214)]
 # Ramps drawn with before their lines are in art/palette.gpl: palette() lets their colours
 # through and says so on every run, with the lines to add, until the file has them.
 UNLISTED = {"Tungsten": TUNGSTEN, "Aluminium": ALUMINUM, "Constantan": CONSTANTAN}
@@ -82,9 +84,9 @@ RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "wolframite": WOLFRAM
 # and bauxite aluminum (the id spelt as the c: tag spells it). Each gets a dust, an ingot and a block.
 METAL_RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "tungsten": TUNGSTEN, "aluminum": ALUMINUM}
 INGOT_METALS = tuple(METAL_RAMPS)
-# Every ingot of the mod is one bar; steel and constantan have no ore, so they are here for
-# their ingot alone (no dust, no block).
-INGOT_RAMPS = {**METAL_RAMPS, "steel": STEEL, "constantan": CONSTANTAN}
+# Every ingot of the mod is one bar; steel, constantan and darmstadtium have no ore, so they are
+# here for their ingot alone (no dust, no block).
+INGOT_RAMPS = {**METAL_RAMPS, "steel": STEEL, "constantan": CONSTANTAN, "darmstadtium": DARMSTADTIUM}
 # lift and glints of a dust that would otherwise be another dust's twin
 DUST_LOOK = {"silver": (1, ((5, 7), (8, 9), (4, 10), (10, 11), (7, 6)))}
 
@@ -510,6 +512,7 @@ def everything():
         out[f"{metal}_dust"] = (ITEMS, dust(METAL_RAMPS[metal], *DUST_LOOK.get(metal, ())))
     out["steel_ingot"] = (ITEMS, ingot("steel"))
     out["constantan_ingot"] = (ITEMS, ingot("constantan"))
+    out["darmstadtium_ingot"] = (ITEMS, ingot("darmstadtium"))
     out["rock_salt"] = (BLOCKS, rock_salt())
     out["salt_block"] = (BLOCKS, salt_block())
     out["salt"] = (ITEMS, dust(SALT))

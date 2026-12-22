@@ -802,6 +802,7 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.plant.shared", "the rigs over one chunk, two at the least"),
             Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.multiblock.rebuild.plan", "two counts with no noun after them"),
             Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
@@ -1037,6 +1038,9 @@ public final class MachineFrameworkTests {
                 ModBlocks.ELECTRIC_BLAST_FURNACE,
                 ModBlocks.REFINERY,
                 ModBlocks.CHEMICAL_REACTOR,
+                ModBlocks.GROWTH_CHAMBER,
+                ModBlocks.DRILLING_RIG,
+                ModBlocks.PARTICLE_COLLIDER,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
@@ -1941,7 +1945,8 @@ public final class MachineFrameworkTests {
         fresh.put(ModBlocks.SPAWNER_SIPHON.get(), Halt.NO_SPAWNER);
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
                 ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
-                ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get())) {
+                ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
+                ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get())) {
             fresh.put(controller, Halt.NOT_FORMED);
         }
         // Stores: nothing they do stops, so there is nothing to say.
@@ -2062,7 +2067,7 @@ public final class MachineFrameworkTests {
             }
             helper.setBlock(spot, Blocks.AIR);
         }
-        helper.assertTrue(asked >= 15, "the walk found the machines that stand still fresh: " + asked);
+        helper.assertTrue(asked >= 18, "the walk found the machines that stand still fresh: " + asked);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " windows say why their machine stands still twice: " + wrong);
         helper.succeed();
     }
@@ -2086,8 +2091,16 @@ public final class MachineFrameworkTests {
                 dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity.class,
                 "ElectricBlastFurnaceTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
                 // The Refinery and the Chemical Reactor are one block entity with two shapes.
-                dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.class,
-                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack");
+                dev.symo.actualgenerators.processing.RefineryBlockEntity.class,
+                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity.class,
+                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                dev.symo.actualgenerators.processing.GrowthChamberBlockEntity.class,
+                "NewMachineTests.aChamberBrokenWhileItGrowsGivesBackWhatItTook",
+                dev.symo.actualgenerators.processing.DrillingRigBlockEntity.class,
+                "NewMachineTests.aRigBrokenWhileItDrillsGivesItsMudBackAndNoOre",
+                dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.class,
+                "NewMachineTests.aColliderBrokenWhileItRunsGivesBackWhatItTook");
         BlockPos spot = new BlockPos(1, 1, 1);
         List<String> wrong = new ArrayList<>();
         int found = 0;
@@ -2126,7 +2139,7 @@ public final class MachineFrameworkTests {
                 wrong.add(test + " is not there");
             }
         }
-        helper.assertTrue(found >= 4, "the walk found the controllers that take an item output hatch: " + found);
+        helper.assertTrue(found >= 7, "the walk found the controllers that take an item output hatch: " + found);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
         helper.succeed();
     }

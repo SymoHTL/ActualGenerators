@@ -23,6 +23,7 @@ lives. What a pack or another mod can change is on one page, [For pack makers](p
 - [Multiblocks](multiblocks.md): boxes of casing with hatches for doors. The box is the grade.
 - [Crude Blast Furnace](crude-blast-furnace.md): the first machine. Coal, bricks, steel, and the parts every other machine is built from.
 - [Ores](ores.md): lead, nickel, silver, wolframite, bauxite and Rock Salt. Where each is and which pickaxe takes it.
+- [The Growth Chamber](growth-chamber.md), [the Drilling Rig](drilling-rig.md) and [the Particle Collider](particle-collider.md): crystals from a seed, ore from under the bedrock, and the metal of the top tier.
 - [The Resonance Crusher](resonance-crusher.md): frequency-tuned ore processing.
 - [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Crystal Charger and the Flux Coupler.
 - [Logic Pads](logic-pads.md): wireless items, fluids and energy. Two clicks to a working link.

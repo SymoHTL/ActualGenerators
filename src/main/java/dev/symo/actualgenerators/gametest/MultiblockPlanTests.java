@@ -84,6 +84,61 @@ public final class MultiblockPlanTests {
                 + box.sizeZ() + " of " + block);
     }
 
+    /**
+     * The smallest size of a machine that comes in stops, on a floor laid for the next one: it
+     * stands, as the small one. The finder read the floor, took it for the larger size and gave up
+     * when the rest of that was not there.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void theSmallestStopStandsOnTheFloorOfTheNext(GameTestHelper helper) {
+        List<MultiblockPlan> stops = inStops().stream().filter(plan -> plan.sizes().get(1).box().sizeX() < 24).toList();
+        helper.assertTrue(stops.size() >= 7, "seven controllers come in stops, not " + stops.size());
+        GameTestSequence sequence = helper.startSequence();
+        List<String> wrong = new ArrayList<>();
+        for (MultiblockPlan plan : stops) {
+            MultiblockPlan small = plan.sizes().get(0);
+            MultiblockPlan next = plan.sizes().get(1);
+            Structure box = small.box();
+            Structure wide = next.box();
+            BlockPos controller = CORNER.subtract(wide.min());
+            BlockPos far = CORNER.offset(wide.max().subtract(wide.min()));
+            sequence.thenExecute(() -> {
+                        for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                            Block wanted = small.blockAt(box, pos);
+                            if (wanted != null && wanted != small.block()) {
+                                helper.setBlock(controller.offset(pos), wanted);
+                            }
+                        }
+                        for (BlockPos pos : BlockPos.betweenClosed(wide.min(), wide.max().atY(wide.min().getY()))) {
+                            Block wanted = next.blockAt(wide, pos);
+                            if (wanted != null && wanted != next.block() && helper.getBlockState(controller.offset(pos)).isAir()) {
+                                helper.setBlock(controller.offset(pos), wanted);
+                            }
+                        }
+                        helper.setBlock(controller, small.block().defaultBlockState()
+                                .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    })
+                    .thenExecuteAfter(3, () -> {
+                        Structure stands = controller(helper, controller).structure();
+                        if (stands == null || stands.sizeX() != box.sizeX() || stands.sizeY() != box.sizeY()) {
+                            wrong.add(BuiltInRegistries.BLOCK.getKey(small.block()).getPath() + (stands == null ? " does not stand"
+                                    : " stands " + stands.sizeX() + " across and " + stands.sizeY() + " tall"));
+                        }
+                        for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                    });
+        }
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), "on the floor of the next size " + String.join(", ", wrong)))
+                .thenSucceed();
+    }
+
+    /** The controllers whose one slider counts sizes and not blocks. */
+    private static List<MultiblockPlan> inStops() {
+        return MultiblockPlan.all().stream().filter(plan -> plan.sliders().length == 1
+                && plan.sizes().getFirst().size(plan.sliders()[0]) == 1).toList();
+    }
+
     /** The one recipe both blast furnaces run. */
     static Choice steel(GameTestHelper helper) {
         for (Choice choice : MultiblockPlan.of(dev.symo.actualgenerators.registry.ModBlocks.CRUDE_BLAST_FURNACE.get())

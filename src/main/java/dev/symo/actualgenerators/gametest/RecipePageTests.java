@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -67,8 +68,7 @@ public final class RecipePageTests {
         for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
             String what = holder.id().toString();
             if (holder.value() instanceof ChemicalRecipe chemical) {
-                MultiblockPlan plant = MultiblockPlan.of(chemical.kind() == ChemicalRecipe.Kind.REFINING
-                        ? ModBlocks.REFINERY.get() : ModBlocks.CHEMICAL_REACTOR.get());
+                MultiblockPlan plant = MultiblockPlan.of(ModBlocks.plant(chemical.kind()));
                 for (MultiblockPlan size : plant.sizes()) {
                     pages++;
                     walk.recipe(what, RecipePage.of(chemical, size), RecipePage.TALL, MultiblockPlan.choice(chemical));
@@ -218,6 +218,10 @@ public final class RecipePageTests {
             // A recipe that brought its coils leaves them in: the coil is a setting of its own.
             while (calculator.plan().hasCoils() && calculator.plan().coil() != was.coil()) {
                 calculator.press(Act.COIL, 0, calculator.plan().coil().heat() > was.coil().heat() ? -1 : 1);
+            }
+            // And one that brought the ring its beam needs leaves the ring.
+            while (calculator.plan().hasBeam() && calculator.plan().size(Extent.WIDTH) != was.size(Extent.WIDTH)) {
+                calculator.press(Act.SIZE, 0, calculator.plan().size(Extent.WIDTH) > was.size(Extent.WIDTH) ? -1 : 1);
             }
             if (!written(calculator.page()).equals(before)) {
                 walk.wrong("one way button", what + ": " + button.box().name() + " and its opposite do not bring the page back");

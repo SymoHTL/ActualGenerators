@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -45,10 +46,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.LongSupplier;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The Refinery and the Chemical Reactor (Symo's picks: {@code design/refinery-and-reactor.md},
- * section 8): the Electric Blast Furnace's lot without the heat, with fluids on both sides.
+ * section 8), and on the same work the Growth Chamber, the Drilling Rig and the Particle Collider
+ * ({@code design/new-machines.md}, section 4): the Electric Blast Furnace's lot without the heat,
+ * with fluids on both sides.
  *
  * <p><b>The shape</b> is one slider with three stops, the furnace's: stop N is {@link #sideAt}
  * square and {@link #tallAt} tall, the controller in the middle of the bottom course of the front
@@ -78,11 +83,14 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     private static final String KEY_PENDING_FLUIDS = "PendingFluids";
     private static final String KEY_CHARGE = "Charge";
     private static final String KEY_CHARGE_FLUIDS = "ChargeFluids";
+    private static final String KEY_CARRIED = "CarriedFluids";
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_LOT = "Lot";
     private static final String KEY_LOT_TICKS = "LotTicks";
     private static final String KEY_MAKING = "Making";
     private static final String KEY_MAKING_FLUID = "MakingFluid";
+    private static final String KEY_RATE_UP = "RateUp";
+    private static final String KEY_RATE_DOWN = "RateDown";
 
     /** What the running lot will put in the output hatches when it ends; empty between lots. */
     private final List<ItemStack> pending = new ArrayList<>();
@@ -90,6 +98,11 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** What the running lot took from the input hatches, until its work is done; then empty. */
     private final List<ItemStack> charge = new ArrayList<>();
     private final List<FluidStack> chargeFluids = new ArrayList<>();
+    /**
+     * What came on the controller's item to a machine with no hatch a fluid leaves by: it goes
+     * back into the input hatches as they have room.
+     */
+    private final List<FluidStack> carried = new ArrayList<>();
     private int progress;
     /** Operations in the running lot; zero between lots. */
     private int lot;
@@ -98,6 +111,15 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** What the running lot is for: its first fluid result (the stream it refines), or its first item when it makes no fluid. */
     private @Nullable ResourceLocation making;
     private boolean makingFluid;
+    /**
+     * How many times as fast as its recipe says the running lot goes, up over down, and that many
+     * times the FE a tick: an operation costs the same whatever the pace. One over one for a plant.
+     */
+    private int rateUp = 1;
+    private int rateDown = 1;
+    /** The number the reason it stands still for is about ({@link #haltNumber}). */
+    @NotSaved("said again by the tick that says the reason, which is not saved either")
+    private int haltNumber;
 
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.INPUT);
 
@@ -122,10 +144,103 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** The block of the machine's own courses or faces: the trays, the glass. */
     public abstract Block ownBlock();
 
-    /** Operations inside a box of this stop: the lot before stack upgrades. */
-    public int interiorOf(int stop) {
+    /** Blocks from the controller's wall to the back at a stop: as many as across, but for the ring. */
+    public int deepAt(int stop) {
+        return sideAt(stop);
+    }
+
+    /** Operations at a time at this stop, before stack upgrades: the blocks inside, unless the machine says otherwise. */
+    public int operationsAt(int stop) {
         int inside = sideAt(stop) - 2;
         return inside * inside * (tallAt(stop) - 2);
+    }
+
+    /** {@link #operationsAt} for a box, standing or on paper. */
+    public final int operationsIn(Structure box) {
+        return operationsAt(Math.max(MIN_STOP, stopOf(box)));
+    }
+
+    /**
+     * How fast a lot that asks for this beam goes, {@code {up, down}}: see {@link #rateUp}. Fixed
+     * for the lot when it starts, and asked of a controller on paper too.
+     */
+    public int[] rateFor(int beam) {
+        return new int[]{1, 1};
+    }
+
+    /** Whether the machine at its size gives the beam a recipe asks for: every one but the collider is asked for none. */
+    public boolean reaches(int beam) {
+        return true;
+    }
+
+    /** A tick of the running lot was paid: whether the work moves on by it. The collider's beam has to be fast enough first. */
+    protected boolean driven(ServerLevel level) {
+        return true;
+    }
+
+    /** The recipes the machine would run now on what the hatches hold, in the order the level gives them. */
+    protected List<RecipeHolder<ChemicalRecipe>> matching(ServerLevel level, MultiblockRecipeInput input) {
+        return level.getRecipeManager().getRecipesFor(recipeKind().type(), input, level).stream()
+                .filter(holder -> hasDoorsFor(holder.value())).toList();
+    }
+
+    /** Whether every result of a recipe has a kind of hatch here to leave through. */
+    protected final boolean hasDoorsFor(ChemicalRecipe recipe) {
+        return (recipe.results().isEmpty() || acceptsHatch(HatchKind.ITEM, HatchDirection.OUTPUT))
+                && (recipe.fluidResults().isEmpty() || acceptsHatch(HatchKind.FLUID, HatchDirection.OUTPUT));
+    }
+
+    /** Why none of {@link #matching} is there. */
+    protected Halt whyNothingToRun(ServerLevel level, MultiblockRecipeInput input) {
+        return whyNothingMatches(input, () -> level.getRecipeManager()
+                .getAllRecipesFor(recipeKind().type()).stream().anyMatch(holder ->
+                        input.holdsSomeOfEach(holder.value().ingredients(), holder.value().fluidIngredients())));
+    }
+
+    /** The lot is out of the machine and in the hatches. */
+    protected void delivered(ServerLevel level) {
+    }
+
+    /**
+     * What the window's third line and Jade say in place of what the lot makes, while there is
+     * something to say: a line of {@code gui.actualgenerators.plant.<name>} with two numbers.
+     */
+    public enum Note {
+        NONE,
+        /** The Growth Chamber was shaken a moment ago. */
+        SHAKEN,
+        /** The Drilling Rig is on its way down: blocks drilled, blocks to the bedrock. */
+        DRILLING_DOWN,
+        /** More rigs over the same ore: how many, this one with them. */
+        SHARED,
+        /** The collider's beam is still climbing: TeV now, TeV the lot asks for. */
+        BEAM_TOO_SLOW;
+
+        private static final Note[] VALUES = values();
+
+        public static Note byOrdinal(int ordinal) {
+            return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
+        }
+
+        public String key() {
+            return "gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public Component line(int first, int second) {
+            return Component.translatable(key(), first, second);
+        }
+    }
+
+    public Note note() {
+        return Note.NONE;
+    }
+
+    public int noteFirst() {
+        return 0;
+    }
+
+    public int noteSecond() {
+        return 0;
     }
 
     // ------------------------------------------------------------------ the shape
@@ -153,12 +268,20 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** In blocks: {@link #reach()} is measured in them and the slider is not. */
     @Override
     public int minSize(Extent extent) {
-        return extent == Extent.HEIGHT ? tallAt(MIN_STOP) : sideAt(MIN_STOP);
+        return extentAt(extent, MIN_STOP);
     }
 
     @Override
     protected int longestSize(Extent extent) {
-        return extent == Extent.HEIGHT ? tallAt(MAX_STOP) : sideAt(MAX_STOP);
+        return extentAt(extent, MAX_STOP);
+    }
+
+    private int extentAt(Extent extent, int stop) {
+        return switch (extent) {
+            case WIDTH -> sideAt(stop);
+            case HEIGHT -> tallAt(stop);
+            case DEPTH -> deepAt(stop);
+        };
     }
 
     /** The stop a box this many blocks across is, or 0 when it is none. */
@@ -171,10 +294,15 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         return 0;
     }
 
+    /** The stop of a box, or 0 for none: its front is never the longer of its two ways, whichever way it faces. */
+    public int stopOf(Structure box) {
+        return stopAcross(Math.min(box.sizeX(), box.sizeZ()));
+    }
+
     /** The stop that stands, or the one the slider is set to while nothing does. */
     public int stop() {
         Structure box = structure();
-        int found = box == null ? 0 : stopAcross(box.sizeX());
+        int found = box == null ? 0 : stopOf(box);
         return found == 0 ? previewSize(Extent.WIDTH) : found;
     }
 
@@ -190,7 +318,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
 
     @Override
     protected void rememberSize(Structure found) {
-        int stop = stopAcross(found.sizeX());
+        int stop = stopOf(found);
         if (stop > 0) {
             setPreviewSize(Extent.WIDTH, stop);
         }
@@ -200,44 +328,38 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     @Override
     public BlockPos[] bounds(int width, int height, int depth) {
         int stop = Math.clamp(width, MIN_STOP, MAX_STOP);
-        return super.bounds(sideAt(stop), tallAt(stop), sideAt(stop));
+        return super.bounds(sideAt(stop), tallAt(stop), deepAt(stop));
     }
 
     @Override
     public Component previewLabel(int width, int height, int depth) {
         int stop = Math.clamp(width, MIN_STOP, MAX_STOP);
         return Component.translatable("gui.actualgenerators.ebf.preview.label", stop,
-                sideAt(stop) + "×" + tallAt(stop) + "×" + sideAt(stop), interiorOf(stop));
+                sideAt(stop) + "×" + tallAt(stop) + "×" + deepAt(stop), operationsAt(stop));
     }
 
     /**
-     * Which stop stands here, biggest first: the eight corners of each stop's box are casing,
-     * hatches or a controller, and a smaller box's corners are inside a bigger one's, never on
-     * them; {@code find} checks everything else.
+     * Which stops could stand here, biggest first: each one's {@link #landmarks} are casing,
+     * hatches or a controller; {@code find} checks everything else.
      */
     @Override
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
-        for (int stop = MAX_STOP; stop >= MIN_STOP; stop--) {
-            BlockPos[] box = bounds(stop, 0, 0);
-            if (cornersStand(level, box[0], box[1])) {
-                return box;
-            }
-        }
-        return null;
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
+        return IntStream.iterate(MAX_STOP, stop -> stop >= MIN_STOP, stop -> stop - 1).mapToObj(stop -> bounds(stop, 0, 0))
+                .filter(box -> landmarks(box[0], box[1]).stream()
+                        .allMatch(spot -> level.isLoaded(spot) && isShell(level.getBlockState(spot))));
     }
 
-    private boolean cornersStand(ServerLevel level, BlockPos min, BlockPos max) {
+    /** A few spots that are wall in a box of this size: its eight corners, where it has them. */
+    protected List<BlockPos> landmarks(BlockPos min, BlockPos max) {
+        List<BlockPos> corners = new ArrayList<>(8);
         for (int x : new int[]{min.getX(), max.getX()}) {
             for (int y : new int[]{min.getY(), max.getY()}) {
                 for (int z : new int[]{min.getZ(), max.getZ()}) {
-                    BlockPos corner = new BlockPos(x, y, z);
-                    if (!level.isLoaded(corner) || !isShell(level.getBlockState(corner))) {
-                        return false;
-                    }
+                    corners.add(new BlockPos(x, y, z));
                 }
             }
         }
-        return true;
+        return corners;
     }
 
     @Override
@@ -263,7 +385,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** Its item input hatches pull what its recipes take, in their ratio. */
     @Override
     protected HatchIntake buildIntake(ServerLevel level) {
-        return HatchIntake.recipes(HatchIntake.ingredientsOf(level, recipeKind().type(), recipe -> true,
+        return HatchIntake.recipes(HatchIntake.ingredientsOf(level, recipeKind().type(), this::hasDoorsFor,
                 ChemicalRecipe::ingredients));
     }
 
@@ -273,15 +395,16 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         return true;
     }
 
-    /** The interior is the lot, and stack upgrades multiply it as they multiply a chassis' batch. */
+    /** The box is the lot, and stack upgrades multiply it as they multiply a chassis' batch. */
     @Override
     public int maxBatch() {
-        return batchFor(interiorVolume());
+        Structure box = structure();
+        return batchFor(box == null ? 0 : operationsIn(box));
     }
 
-    /** The lot of a box with this interior, with the upgrades in now. */
-    public int batchFor(int interior) {
-        return Math.max(1, interior) * tuning().maxBatch(stackUpgrades());
+    /** The lot of a box of this many operations, with the upgrades in now. */
+    public int batchFor(int operations) {
+        return Math.max(1, operations) * tuning().maxBatch(stackUpgrades());
     }
 
     /** Ticks a recipe's lot takes before upgrades, whatever its size. */
@@ -289,11 +412,21 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         return Math.max(1, recipe.ticks());
     }
 
+    /** Ticks a lot goes on for at {@code up} over {@code down} times the pace. */
+    public static int ticksAt(int ticks, int up, int down) {
+        return (int) Math.clamp((long) ticks * down / Math.max(1, up), 1, Integer.MAX_VALUE);
+    }
+
+    /** FE a tick at {@code up} over {@code down} times the pace. */
+    public static int energyAt(int energy, int up, int down) {
+        return (int) Math.clamp((long) energy * up / Math.max(1, down), 1, Integer.MAX_VALUE);
+    }
+
     // ------------------------------------------------------------------ work
 
     @Override
     protected int baseEnergyPerTick() {
-        return energyPerOperationTick();
+        return energyAt(energyPerOperationTick(), rateUp, rateDown);
     }
 
     /** Ticks the running lot takes with the upgrades in now; zero between lots. */
@@ -304,6 +437,16 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     /** Operations in the lot that is running; zero between lots. */
     public int lot() {
         return lot;
+    }
+
+    /** How many times as long as its recipe says the running lot takes: {@link #rateUp}'s other half. */
+    protected final int rateDown() {
+        return rateDown;
+    }
+
+    /** Whether the running lot still has work in it, as opposed to waiting for room. */
+    protected final boolean atWork() {
+        return lot > 0 && progress < WHOLE_OPERATION;
     }
 
     /** What the running lot is for, by its registry id; null between lots. */
@@ -321,10 +464,36 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         return lot > 0 ? shareDone(progress) : 0;
     }
 
+    /** The number in the line its reason for standing still reads as, for the ones that have one. */
+    @Override
+    public int haltNumber() {
+        return haltNumber;
+    }
+
+    protected final Halt about(Halt why, int number) {
+        haltNumber = number;
+        return why;
+    }
+
+    /** Sets the running lot's work back by a share of the whole; false when nothing was lost by it. */
+    protected final boolean setBack(double share) {
+        int lost = (int) (WHOLE_OPERATION * share);
+        if (lost <= 0 || lot == 0 || progress <= 0 || progress >= WHOLE_OPERATION) {
+            return false;
+        }
+        progress = Math.max(0, progress - lost);
+        setChanged();
+        return true;
+    }
+
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isFormed()) {
             return stop(Halt.NOT_FORMED);
+        }
+        if (!carried.isEmpty()) {
+            fillAndKeepTheRest(inputTanks(), carried);
+            setChanged();
         }
         if (lot == 0 && !commit(level)) {
             return false;
@@ -334,7 +503,9 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             if (!pay(currentEnergyPerTick(lot))) {
                 return stop(whyUnpaid());
             }
-            progress += tickOf(lotTicks);
+            if (driven(level)) {
+                progress += tickOf(lotTicks);
+            }
         }
         if (progress >= WHOLE_OPERATION) {
             // The work is paid for: from here what the lot owes is its products.
@@ -346,6 +517,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
                 setChanged();
                 return stop(Halt.NO_ROOM);
             }
+            delivered(level);
         }
         setChanged();
         return true;
@@ -363,8 +535,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             fluids.add(tanks.getFluidInTank(tank).copy());
         }
         MultiblockRecipeInput input = MultiblockRecipeInput.of(items, 0, items.getSlots(), fluids);
-        List<RecipeHolder<ChemicalRecipe>> matches = new ArrayList<>(
-                level.getRecipeManager().getRecipesFor(recipeKind().type(), input, level));
+        List<RecipeHolder<ChemicalRecipe>> matches = new ArrayList<>(matching(level, input));
         // The recipe asking for the most kinds of input first: sugar and water are ethanol, though
         // the water alone is salt's (gate: everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults).
         matches.sort(Comparator.comparingInt((RecipeHolder<ChemicalRecipe> holder) ->
@@ -402,12 +573,18 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
                     : recipe.results().isEmpty() ? null : BuiltInRegistries.ITEM.getKey(recipe.results().get(0).getItem());
             lot = batch;
             progress = 0;
-            lotTicks = lotTicksFor(recipe);
+            int[] rate = rateFor(recipe.beam());
+            rateUp = rate[0];
+            rateDown = rate[1];
+            lotTicks = ticksAt(lotTicksFor(recipe), rateUp, rateDown);
+            started(recipe);
             return true;
         }
-        return stop(why != null ? why : whyNothingMatches(input, () -> level.getRecipeManager()
-                .getAllRecipesFor(recipeKind().type()).stream().anyMatch(holder ->
-                        input.holdsSomeOfEach(holder.value().ingredients(), holder.value().fluidIngredients()))));
+        return stop(why != null ? why : whyNothingToRun(level, input));
+    }
+
+    /** A lot of this recipe was taken out of the hatches. */
+    protected void started(ChemicalRecipe recipe) {
     }
 
     /** Drains {@code amount} millibuckets of whatever the ingredient takes into the charge, tank by tank. */
@@ -506,6 +683,8 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             lotTicks = 0;
             making = null;
             makingFluid = false;
+            rateUp = 1;
+            rateDown = 1;
         }
     }
 
@@ -531,6 +710,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
      * cannot find them and hand them out as if they had been made. Twice is the same as once.
      */
     private void handBackFluids() {
+        fillAndKeepTheRest(inputTanks(), carried);
         if (!charge.isEmpty() || !chargeFluids.isEmpty()) {
             pending.clear();
             pendingFluids.clear();
@@ -551,8 +731,10 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     public List<FluidStack> fluidsLeavingWithTheBlock() {
         handBackFluids();
         List<FluidStack> rest = new ArrayList<>();
-        chargeFluids.forEach(stack -> rest.add(stack.copy()));
-        pendingFluids.forEach(stack -> rest.add(stack.copy()));
+        carried.forEach(stack -> merge(rest, stack));
+        chargeFluids.forEach(stack -> merge(rest, stack));
+        pendingFluids.forEach(stack -> merge(rest, stack));
+        carried.clear();
         chargeFluids.clear();
         pendingFluids.clear();
         setChanged();
@@ -563,20 +745,26 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
      * A controller placed from an item that carries fluids starts with them as a finished lot:
      * they go into its output hatches once the box stands, and wait there for room like any
      * product. A lot called off carried its CHARGE; it comes back out of the outputs too, since
-     * the inputs are where a recipe would take it again.
+     * the inputs are where a recipe would take it again. A machine that takes no fluid output
+     * hatch has only the inputs to put it in, and waited for good for a door it can never have.
      */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        List<SimpleFluidContent> carried = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
-        if (carried.isEmpty()) {
+        List<SimpleFluidContent> onTheItem = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+        if (onTheItem.isEmpty()) {
+            return;
+        }
+        if (!acceptsHatch(HatchKind.FLUID, HatchDirection.OUTPUT)) {
+            carried.clear();
+            onTheItem.forEach(content -> carried.add(content.copy()));
             return;
         }
         pending.clear();
         charge.clear();
         chargeFluids.clear();
         pendingFluids.clear();
-        carried.forEach(content -> pendingFluids.add(content.copy()));
+        onTheItem.forEach(content -> pendingFluids.add(content.copy()));
         lot = 1;
         lotTicks = 0;
         // Done: what is left of the lot is its delivery, which costs nothing.
@@ -604,9 +792,12 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         tag.put(KEY_CHARGE, OversizedStacks.writeAll(charge, registries));
         tag.put(KEY_PENDING_FLUIDS, writeFluids(pendingFluids, registries));
         tag.put(KEY_CHARGE_FLUIDS, writeFluids(chargeFluids, registries));
+        tag.put(KEY_CARRIED, writeFluids(carried, registries));
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_LOT, lot);
         tag.putInt(KEY_LOT_TICKS, lotTicks);
+        tag.putInt(KEY_RATE_UP, rateUp);
+        tag.putInt(KEY_RATE_DOWN, rateDown);
         if (making != null) {
             tag.putString(KEY_MAKING, making.toString());
             tag.putBoolean(KEY_MAKING_FLUID, makingFluid);
@@ -622,9 +813,13 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         OversizedStacks.readAll(tag.getList(KEY_CHARGE, Tag.TAG_COMPOUND), registries, charge::add);
         readFluids(tag.getList(KEY_PENDING_FLUIDS, Tag.TAG_COMPOUND), registries, pendingFluids);
         readFluids(tag.getList(KEY_CHARGE_FLUIDS, Tag.TAG_COMPOUND), registries, chargeFluids);
+        readFluids(tag.getList(KEY_CARRIED, Tag.TAG_COMPOUND), registries, carried);
         progress = tag.getInt(KEY_PROGRESS);
         lot = tag.getInt(KEY_LOT);
         lotTicks = tag.getInt(KEY_LOT_TICKS);
+        // A lot saved before there was a rate ran at its recipe's.
+        rateUp = Math.max(1, tag.getInt(KEY_RATE_UP));
+        rateDown = Math.max(1, tag.getInt(KEY_RATE_DOWN));
         making = tag.contains(KEY_MAKING) ? ResourceLocation.tryParse(tag.getString(KEY_MAKING)) : null;
         makingFluid = tag.getBoolean(KEY_MAKING_FLUID);
     }

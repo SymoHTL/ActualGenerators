@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -100,7 +101,7 @@ public final class HatchIntakeTests {
                         + name + " to HatchIntakeTests");
             }
         }
-        helper.assertTrue(found >= 5, "the walk found the controllers that take an item input hatch: " + found);
+        helper.assertTrue(found >= 7, "the walk found the controllers that take an item input hatch: " + found);
         helper.succeed();
     }
 
@@ -198,6 +199,44 @@ public final class HatchIntakeTests {
                             "chemical_reactor's hatch held %d Polymer, %d glass panes and %d copper ingots: its own "
                                     + "pull broke the circuit board's one to one to one (HatchIntake)", polymer, panes, copper);
                 },
+                300);
+    }
+
+    /**
+     * Beside a drawer of dirt, quartz, sand and a copper ingot: one quartz to four sand come in,
+     * as its quartz is grown, and nothing else. The brine is there from the start.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void growthChamberPullsOnlyWhatItUses(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.GROWING;
+        int stop = ChemicalPlantBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(Items.QUARTZ),
+                new ItemStack(Items.SAND), new ItemStack(Items.COPPER_INGOT));
+        pulls(helper, "growth_chamber", rig.machine(), rig.place(),
+                hatches.itemIn(), hatches.itemIn().west(), drawer,
+                List.of(new Door(hatches.fluidIn(), hatches.fluidIn().west(),
+                                new ForeignInventories.Tanks(TANK, new FluidStack(ModFluids.THERMAL_BRINE.source().get(), TANK))),
+                        new Door(hatches.itemOut(), hatches.itemOut().east(), sink())),
+                held -> ratio(held, Items.QUARTZ, 1, Items.SAND, 4, "growth_chamber"),
+                300);
+    }
+
+    /** Lead and nickel beside dirt and iron: one to one, as Darmstadtium is made, and neither of the others. */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void particleColliderPullsOnlyWhatItUses(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.COLLIDING;
+        int stop = ChemicalPlantBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        Item nickel = item("nickel_ingot");
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(nickel),
+                new ItemStack(item("lead_ingot")), new ItemStack(Items.IRON_INGOT));
+        pulls(helper, "particle_collider", rig.machine(), rig.place(),
+                hatches.itemIn(), hatches.itemIn().north(), drawer,
+                List.of(new Door(hatches.itemOut(), hatches.itemOut().north(), sink())),
+                held -> only(held, "particle_collider", item("lead_ingot"), nickel),
                 300);
     }
 

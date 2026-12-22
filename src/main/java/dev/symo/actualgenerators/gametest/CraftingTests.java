@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -531,24 +532,15 @@ public final class CraftingTests {
                     }
                 }
             } else if (recipe instanceof ChemicalRecipe chemical) {
-                boolean refining = chemical.kind() == ChemicalRecipe.Kind.REFINING;
-                String plant = refining ? "the Refinery" : "the Chemical Reactor";
-                List<ItemLike> parts = new ArrayList<>(List.of(refining ? ModItems.REFINERY : ModItems.CHEMICAL_REACTOR,
-                        ModItems.MACHINE_CASING, refining ? ModItems.DISTILLATION_TRAY : ModItems.REACTOR_GLASS,
-                        ModItems.ENERGY_INPUT_HATCH));
-                if (!chemical.ingredients().isEmpty()) {
-                    parts.add(ModItems.ITEM_INPUT_HATCH);
+                // Every block of the smallest one that runs it and a hatch of every kind it takes.
+                Block controller = ModBlocks.plant(chemical.kind());
+                String plant = "the " + controller.getName().getString();
+                MultiblockPlan plan = MultiblockPlan.of(controller);
+                plan.sizeFor(MultiblockPlan.choice(chemical));
+                if (!plan.runs(MultiblockPlan.choice(chemical))) {
+                    return "asks for more than " + plant + " gives at its largest";
                 }
-                if (!chemical.fluidIngredients().isEmpty()) {
-                    parts.add(ModItems.FLUID_INPUT_HATCH);
-                }
-                if (!chemical.results().isEmpty()) {
-                    parts.add(ModItems.ITEM_OUTPUT_HATCH);
-                }
-                if (!chemical.fluidResults().isEmpty()) {
-                    parts.add(ModItems.FLUID_OUTPUT_HATCH);
-                }
-                for (ItemLike part : parts) {
+                for (ItemLike part : plan.blocks().keySet()) {
                     if (!has(part.asItem())) {
                         return "needs " + plant + ", and " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " cannot be had";
                     }

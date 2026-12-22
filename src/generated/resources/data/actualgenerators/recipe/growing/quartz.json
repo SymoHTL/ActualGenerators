@@ -1,0 +1,26 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 10,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:gems/quartz"
+    },
+    {
+      "count": 4,
+      "tag": "c:sands"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:quartz"
+    }
+  ],
+  "ticks": 200
+}

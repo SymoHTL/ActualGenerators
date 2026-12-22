@@ -48,6 +48,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
@@ -169,15 +170,97 @@ public class ModRecipeProvider extends RecipeProvider {
                 List.of(SizedIngredient.of(ModItems.POLYMER.get(), 1), SizedIngredient.of(Tags.Items.GLASS_PANES, 1),
                         SizedIngredient.of(Tags.Items.INGOTS_COPPER, 1)), List.of(),
                 List.of(new ItemStack(ModItems.CIRCUIT_BOARD.get())), List.of(), 200);
+        chemical(output, ChemicalRecipe.Kind.REACTING, "drilling_mud",
+                List.of(SizedIngredient.of(Items.CLAY_BALL, 1)), List.of(SizedFluidIngredient.of(FluidTags.WATER, 1000)),
+                List.of(), List.of(new FluidStack(ModFluids.DRILLING_MUD.source().get(), 1000)), 100);
+
+        growing(output);
+        drilling(output);
+        colliding(output);
+    }
+
+    /**
+     * The Growth Chamber's (design/new-machines.md, section 4): each crystal round a seed of its
+     * own kind, or of the kind below for a Flux Crystal, in a little hot brine. The first of each
+     * is found; from one on they are grown.
+     */
+    private static void growing(RecipeOutput output) {
+        grow(output, "quartz", new ItemStack(Items.QUARTZ, 4), 10, 200,
+                SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 1), SizedIngredient.of(Tags.Items.SANDS, 4));
+        grow(output, "amethyst_shard", new ItemStack(Items.AMETHYST_SHARD, 4), 20, 400,
+                SizedIngredient.of(Tags.Items.GEMS_AMETHYST, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 4),
+                SizedIngredient.of(ModTags.Items.DUSTS_IRON, 1));
+        grow(output, "silicon", new ItemStack(ModItems.SILICON.get(), 6), 20, 400,
+                SizedIngredient.of(ModTags.Items.SILICON, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 3));
+        // Two of the kind below still, his pick of 2026-12-18; no Polymer and no board.
+        grow(output, "nickel_flux_crystal", new ItemStack(ModItems.NICKEL_FLUX_CRYSTAL.get()), 50, 800,
+                SizedIngredient.of(ModItems.LEAD_FLUX_CRYSTAL.get(), 2), SizedIngredient.of(ModOres.NICKEL.dusts(), 4));
+        grow(output, "lithium_flux_crystal", new ItemStack(ModItems.LITHIUM_FLUX_CRYSTAL.get()), 50, 800,
+                SizedIngredient.of(ModItems.NICKEL_FLUX_CRYSTAL.get(), 2), SizedIngredient.of(ModItems.LITHIUM_CARBONATE.get(), 2));
+        grow(output, "scintillator_crystal", new ItemStack(ModItems.SCINTILLATOR_CRYSTAL.get()), 50, 800,
+                SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 1), SizedIngredient.of(ModOres.LEAD.dusts(), 1),
+                SizedIngredient.of(ModOres.WOLFRAMITE.dusts(), 1));
+    }
+
+    private static void grow(RecipeOutput output, String name, ItemStack crystal, int brine, int ticks, SizedIngredient... from) {
+        chemical(output, ChemicalRecipe.Kind.GROWING, name, List.of(from),
+                List.of(SizedFluidIngredient.of(ModTags.Fluids.BRINE, brine)), List.of(crystal), List.of(), ticks);
+    }
+
+    /**
+     * The Drilling Rig's, one file an ore so a pack adds one or takes one out: how often a chunk
+     * has it against the others, and under which dimensions. No diamonds, no emeralds, no ancient
+     * debris (his sheet). Redstone and lapis come up four at a time, as an ore of theirs drops
+     * several.
+     */
+    private static void drilling(RecipeOutput output) {
+        ResourceLocation overworld = Level.OVERWORLD.location();
+        ResourceLocation nether = Level.NETHER.location();
+        drill(output, "iron", new ItemStack(Items.RAW_IRON), 10, overworld);
+        drill(output, "copper", new ItemStack(Items.RAW_COPPER), 10, overworld);
+        drill(output, "coal", new ItemStack(Items.COAL), 10, overworld);
+        drill(output, "bauxite", new ItemStack(ModOres.BAUXITE.raw().get()), 8, overworld);
+        drill(output, "lead", new ItemStack(ModOres.LEAD.raw().get()), 7, overworld);
+        drill(output, "nickel", new ItemStack(ModOres.NICKEL.raw().get()), 7, overworld);
+        drill(output, "redstone", new ItemStack(Items.REDSTONE, 4), 6, overworld);
+        drill(output, "gold", new ItemStack(Items.RAW_GOLD), 5, overworld, nether);
+        drill(output, "silver", new ItemStack(ModOres.SILVER.raw().get()), 5, overworld);
+        drill(output, "lapis", new ItemStack(Items.LAPIS_LAZULI, 4), 4, overworld);
+        drill(output, "wolframite", new ItemStack(ModOres.WOLFRAMITE.raw().get()), 4, overworld);
+        drill(output, "quartz", new ItemStack(Items.QUARTZ), 10, nether);
+    }
+
+    private static void drill(RecipeOutput output, String name, ItemStack ore, int weight, ResourceLocation... under) {
+        accept(output, name, new ChemicalRecipe(ChemicalRecipe.Kind.DRILLING, List.of(),
+                List.of(SizedFluidIngredient.of(ModFluids.DRILLING_MUD.source().get(), 50)), List.of(ore), List.of(), 100, 0,
+                new ChemicalRecipe.Vein(weight, List.of(under))));
+    }
+
+    /** The Particle Collider's: two things shot at each other, and the beam it takes, in TeV. */
+    private static void colliding(RecipeOutput output) {
+        collide(output, "darmstadtium_ingot", new ItemStack(ModItems.DARMSTADTIUM_INGOT.get()), 2, 400,
+                SizedIngredient.of(ModOres.LEAD.ingots(), 1), SizedIngredient.of(ModOres.NICKEL.ingots(), 1));
+        collide(output, "gold_ingot", new ItemStack(Items.GOLD_INGOT), 2, 400,
+                SizedIngredient.of(ModOres.LEAD.ingots(), 2));
+        collide(output, "echo_shard", new ItemStack(Items.ECHO_SHARD, 2), 7, 800,
+                SizedIngredient.of(Items.ECHO_SHARD, 1), SizedIngredient.of(Tags.Items.GEMS_AMETHYST, 1));
+        collide(output, "nether_star", new ItemStack(Items.NETHER_STAR, 2), 14, 1200,
+                SizedIngredient.of(Tags.Items.NETHER_STARS, 1), SizedIngredient.of(ModTags.Items.INGOTS_DARMSTADTIUM, 1));
+    }
+
+    private static void collide(RecipeOutput output, String name, ItemStack result, int beam, int ticks, SizedIngredient... from) {
+        accept(output, name, new ChemicalRecipe(ChemicalRecipe.Kind.COLLIDING, List.of(from), List.of(), List.of(result), List.of(),
+                ticks, beam, null));
     }
 
     private static void chemical(RecipeOutput output, ChemicalRecipe.Kind kind, String name,
                                  List<SizedIngredient> ingredients, List<SizedFluidIngredient> fluids,
                                  List<ItemStack> results, List<FluidStack> fluidResults, int ticks) {
-        output.accept(
-                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, kind.path() + "/" + name),
-                new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks),
-                null);
+        accept(output, name, new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks));
+    }
+
+    private static void accept(RecipeOutput output, String name, ChemicalRecipe recipe) {
+        output.accept(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, recipe.kind().path() + "/" + name), recipe, null);
     }
 
     private static void blast(RecipeOutput output, String name, List<SizedIngredient> ingredients, ItemStack result,
@@ -488,6 +571,84 @@ public class ModRecipeProvider extends RecipeProvider {
         machine(output, ModItems.CHEMICAL_REACTOR.get(), " G ", "KFK", " G ")
                 .define('G', ModItems.REACTOR_GLASS.get())
                 .define('K', Items.CAULDRON)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        // The machines of design/new-machines.md. The Growth Chamber's wall is the third tier of
+        // the cost ladder beside the tap's: a plate of it in steel and silver each.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.PRESSURE_CASING.get(), 2)
+                .pattern("SAS")
+                .pattern("GAG")
+                .pattern("SAS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('A', ModOres.SILVER.ingots())
+                .define('G', ModItems.GEOTHERMAL_CASING.get())
+                .unlockedBy("has_geothermal_casing", has(ModItems.GEOTHERMAL_CASING.get()))
+                .save(output);
+        machine(output, ModItems.GROWTH_CHAMBER.get(), " P ", "BFB", " P ")
+                .define('P', ModItems.PRESSURE_CASING.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        // The Drilling Rig is the fourth, on the Annihilation Furnace's wall: girders of steel and
+        // tungsten round it, the pipe the same wall with tungsten at its ends. A yield of three
+        // made the largest rig cheaper than the largest chamber, a tier below it (2026-12-22).
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DERRICK_FRAME.get())
+                .pattern("STS")
+                .pattern("TXT")
+                .pattern("STS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('T', ModOres.WOLFRAMITE.ingots())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .unlockedBy("has_extreme_casing", has(ModItems.EXTREME_TEMPERATURE_CASING.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DRILL_PIPE.get())
+                .pattern("SWS")
+                .pattern("X X")
+                .pattern("SWS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('W', ModOres.WOLFRAMITE.storage())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .unlockedBy("has_tungsten", has(ModOres.WOLFRAMITE.ingots()))
+                .save(output);
+        machine(output, ModItems.DRILLING_RIG.get(), " W ", "XFX", " P ")
+                .define('W', ModOres.WOLFRAMITE.storage())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('P', ModItems.DRILL_PIPE.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        // The Particle Collider is the fifth: magnets on constantan coils in the fourth tier's
+        // wall, a tube of the reactor's glass, detectors full of what the Growth Chamber grows,
+        // and the End-tier part once, in the controller, as on the Tesla Array.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BEAM_MAGNET.get())
+                .pattern("MKM")
+                .pattern("X X")
+                .pattern("MKM")
+                .define('M', ModItems.MAGNET.get())
+                .define('K', ModItems.CONSTANTAN_HEATING_COIL.get())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .unlockedBy("has_extreme_casing", has(ModItems.EXTREME_TEMPERATURE_CASING.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BEAM_TUBE.get(), 2)
+                .pattern("SGS")
+                .pattern("G G")
+                .pattern("SGS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('G', ModItems.REACTOR_GLASS.get())
+                .unlockedBy("has_reactor_glass", has(ModItems.REACTOR_GLASS.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DETECTOR.get())
+                .pattern("CGC")
+                .pattern("GXG")
+                .pattern("CGC")
+                .define('C', ModItems.SCINTILLATOR_CRYSTAL.get())
+                .define('G', ModItems.REACTOR_GLASS.get())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .unlockedBy("has_scintillator", has(ModItems.SCINTILLATOR_CRYSTAL.get()))
+                .save(output);
+        machine(output, ModItems.PARTICLE_COLLIDER.get(), " N ", "MFM", "D D")
+                .define('N', Tags.Items.NETHER_STARS)
+                .define('M', ModItems.BEAM_MAGNET.get())
+                .define('D', ModItems.DETECTOR.get())
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
         // The Tesla Array's deck: Polymer pressed round an Extreme Temperature Casing with
@@ -907,11 +1068,15 @@ public class ModRecipeProvider extends RecipeProvider {
         recipe.unlockedBy("has_core", has(core)).save(output);
     }
 
-    /** The rung past netherite: the netherite one and a Nether Star, the first boss's drop. */
+    /**
+     * The rung past netherite: the netherite one, a Nether Star, the first boss's drop, and the
+     * Particle Collider's metal (Symo, 2026-12-22: "Yes, both", design/new-machines.md section 4).
+     */
     private static void ultimate(RecipeOutput output, ItemLike result, ItemLike netherite) {
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result)
                 .requires(netherite)
                 .requires(Tags.Items.NETHER_STARS)
+                .requires(ModTags.Items.INGOTS_DARMSTADTIUM)
                 .unlockedBy("has_netherite_rung", has(netherite))
                 .save(output);
     }

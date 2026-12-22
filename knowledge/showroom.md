@@ -61,6 +61,16 @@ joins:
   fourteen) at the bottom of the world in the nearest chunk with a heat pocket (within eight
   chunks of the base), in a deepslate room with a walkway and glowstone in the ceiling, its
   power sent to the same network, a ladder in a stone brick shaft up to the flattened ground.
+- The five plants (`gametest/ShowroomPlants`, 2026-12-22), south of the base and east of the mods
+  area, each at its first stop with a hatch of every kind it takes: the Refinery boiling water down
+  to salt, the Chemical Reactor making Drilling Mud out of clay and water, the Drilling Rig on that
+  mud (from the ground it drills for about two minutes before the first ore), the Growth Chamber
+  growing quartz in the brine the tap sends up (channel 15 of the base's network) and the Particle
+  Collider making Darmstadtium. The collider runs on a second Crystal Charger that empties a chest of
+  filled Lithium Flux Crystals: off the base's network it stood at 0 TeV for 7,000 ticks (the base makes
+  about 100,000 FE a tick, and its own charger takes that much). The others' power off the base's network, everything else on a network of their
+  own, "Showroom Plants". The chamber stands forty blocks from the rig, which would shake it. The
+  water is poured into two netherite hatches once, as the Tesla Array's is.
 - The other mods' rigs (`gametest/ShowroomMods`, Symo's "can you also put all these test rigs
   into the one world?", 2026-12-13, his picks and my calls in `design/showroom-mods.md`), two
   blocks south of the base on a floor of smooth stone one block up, a sign at every rig:
@@ -91,6 +101,7 @@ ground and the tap's room had dark patches, its glowstone dark.
 
 - `/showroom go base`: flying, north of the base, looking at it.
 - `/showroom go tap`: onto the tap's plate, looking at its cap.
+- `/showroom go plants`: flying, south of the five plants, looking north at them.
 - `/showroom go mods`: flying, south of the other mods' rigs, looking north at them.
 
 The places are written to the level's `actualgenerators-showroom.marker` at the build.

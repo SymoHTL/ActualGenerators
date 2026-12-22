@@ -172,11 +172,23 @@ public final class Calculator {
         changed();
     }
 
-    /** A recipe hotter than the coils set brings the coils it needs with it. */
+    /**
+     * A step on the strip of a recipe's page. The page shows the smallest box from the one set
+     * here up that can do the recipe, so that is where the step starts, and it ends no lower.
+     */
+    public void stepFor(Choice shown, int by) {
+        plan.sizeFor(shown);
+        press(Act.SIZE, 0, by);
+        plan.sizeFor(shown);
+        changed();
+    }
+
+    /** A recipe hotter than the coils set brings the coils it needs with it, and one that needs a faster beam the ring. */
     private void makeRunnable() {
         Choice now = choice();
         if (now != null && !plan.runs(now)) {
             plan.coilFor(now.heat());
+            plan.sizeFor(now);
         }
     }
 

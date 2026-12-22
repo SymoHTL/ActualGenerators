@@ -80,7 +80,7 @@ public final class ChemicalPlantTests {
     @GameTest(template = FIELD, timeoutTicks = 400)
     public static void bothPlantsFormAtEveryStopWithEveryBlockWhereTheHologramLaysIt(GameTestHelper helper) {
         GameTestSequence sequence = helper.startSequence();
-        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+        for (ChemicalRecipe.Kind kind : List.of(REFINING, REACTING)) {
             for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
                 int at = stop;
                 sequence.thenExecute(() -> {
@@ -169,7 +169,7 @@ public final class ChemicalPlantTests {
     @GameTest(template = FIELD, timeoutTicks = 1000)
     public static void everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults(GameTestHelper helper) {
         List<RecipeHolder<ChemicalRecipe>> recipes = new ArrayList<>();
-        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+        for (ChemicalRecipe.Kind kind : List.of(REFINING, REACTING)) {
             recipes.addAll(helper.getLevel().getRecipeManager().getAllRecipesFor(kind.type()));
         }
         helper.assertTrue(recipes.size() >= 7, "every recipe of ours was found, " + recipes.size());

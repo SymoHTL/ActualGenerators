@@ -207,7 +207,7 @@ public final class PageDrawing {
         }
         if (!asking) {
             clicked();
-            calculator.press(Act.SIZE, 0, step * (big ? BIG_STEP : 1));
+            calculator.stepFor(page.strip().choice(), step * (big ? BIG_STEP : 1));
         }
         return true;
     }

@@ -35,7 +35,17 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.annihilation_furnace.floor_full", "Der Boden ist voll");
         add("block.actualgenerators.bauxite_ore", "Bauxiterz");
         add("block.actualgenerators.capacitance_cage", "Kapazitätskäfig");
+        add("block.actualgenerators.beam_magnet", "Strahlmagnet");
+        add("block.actualgenerators.beam_tube", "Strahlrohr");
         add("block.actualgenerators.chemical_reactor", "Chemiereaktor");
+        add("block.actualgenerators.derrick_frame", "Bohrturmgerüst");
+        add("block.actualgenerators.detector", "Detektor");
+        add("block.actualgenerators.drill_pipe", "Bohrgestänge");
+        add("block.actualgenerators.drilling_mud", "Bohrschlamm");
+        add("block.actualgenerators.drilling_rig", "Bohranlage");
+        add("block.actualgenerators.growth_chamber", "Kristallzuchtkammer");
+        add("block.actualgenerators.particle_collider", "Teilchenbeschleuniger");
+        add("block.actualgenerators.pressure_casing", "Druckgehäuse");
         add("block.actualgenerators.constantan_heating_coil", "Konstantan-Heizspule");
         add("block.actualgenerators.copper_heating_coil", "Kupfer-Heizspule");
         add("block.actualgenerators.corium", "Corium");
@@ -133,6 +143,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("fluid_type.actualgenerators.ethylene", "Ethylen");
         add("fluid_type.actualgenerators.thermal_brine", "Thermalsole");
         add("fluid_type.actualgenerators.thermal_sludge", "Thermalschlamm");
+        add("fluid_type.actualgenerators.drilling_mud", "Bohrschlamm");
         add("gui.actualgenerators.auto.hint", "Ob die Maschine das selbst bewegt. Seiten bleiben so oder so offen");
         add("gui.actualgenerators.auto.in", "Auto-Eingang: %s");
         add("gui.actualgenerators.auto.off", "aus");
@@ -147,7 +158,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.card.apply.this", "Dieses Pad");
         add("gui.actualgenerators.card.apply.title", "Pad-Setup anwenden auf");
         add("gui.actualgenerators.charge", "Ladung: %s%%");
-        add("gui.actualgenerators.chemical.making", "Erzeugt %s");
+        add("gui.actualgenerators.chemical.making", "Macht %s");
         add("gui.actualgenerators.coupler.crystals", "Restladung der Kristalle im Koppler");
         add("gui.actualgenerators.coupler.left", "%s FE übrig");
         add("gui.actualgenerators.coupler.progress", "Aktiver Kristall: %s%% verbraucht");
@@ -258,6 +269,13 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.furnace.load.hint", "Items im Ofen gegen die Charge. Darüber zahlt jedes Item weniger");
         add("gui.actualgenerators.halt.buffer_full", "Energiepuffer voll");
         add("gui.actualgenerators.halt.no_crystal", "Kein Kristall");
+        add("gui.actualgenerators.halt.no_ore", "Hier ist kein Erz");
+        add("gui.actualgenerators.halt.no_mud", "Kein Bohrschlamm");
+        add("gui.actualgenerators.halt.ring_too_small", "Nötig: %s TeV");
+        add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
+        add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");
+        add("gui.actualgenerators.plant.shared", "Geteilt: %s Anlagen");
+        add("gui.actualgenerators.plant.beam_too_slow", "Strahl: %s/%s TeV");
         add("gui.actualgenerators.halt.no_energy_hatch", "Keine Energieluke");
         add("gui.actualgenerators.halt.no_fluid_input_hatch", "Keine Fluid-Eingabe");
         add("gui.actualgenerators.halt.no_fluid_output_hatch", "Keine Fluid-Ausgabe");
@@ -744,10 +762,15 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.steel_ingot", "Stahlbarren");
         add("item.actualgenerators.thermal_brine_bucket", "Thermalsole-Eimer");
         add("item.actualgenerators.thermal_probe", "Thermosonde");
-        add("item.actualgenerators.thermal_probe.hint", "Benutzen: liest die Hitzetasche unter diesem Chunk");
+        add("item.actualgenerators.thermal_probe.hint", "Benutzen: liest die Hitzetasche und die Erze unter diesem Chunk");
+        add("item.actualgenerators.thermal_probe.ores", "Für eine Bohranlage hier: %s");
+        add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
         add("item.actualgenerators.thermal_probe.none", "Keine Hitzetasche unter diesem Chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert mit dem Strukturboden auf y=%s oder tiefer");
         add("item.actualgenerators.thermal_sludge_bucket", "Thermalschlamm-Eimer");
+        add("item.actualgenerators.drilling_mud_bucket", "Bohrschlamm-Eimer");
+        add("item.actualgenerators.scintillator_crystal", "Szintillatorkristall");
+        add("item.actualgenerators.darmstadtium_ingot", "Darmstadtiumbarren");
         add("item.actualgenerators.tier_upgrade.hint", "Geduckt an Maschine oder Pad benutzen; eine höhere Stufe tauscht die eingebaute aus");
         add("item.actualgenerators.tier_upgrade.installed", "Jetzt Stufe %s");
         add("item.actualgenerators.tier_upgrade.lower", "Schon Stufe %s oder besser");
@@ -810,6 +833,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.count", "%s insgesamt");
         add("jei.actualgenerators.calculator.no_recipe", "Kein Rezept");
         add("jei.actualgenerators.calculator.needs_heat", "Braucht Hitze %s");
+        add("jei.actualgenerators.calculator.needs_beam", "Braucht %s TeV");
         add("jei.actualgenerators.calculator.batch", "Charge %s");
         add("jei.actualgenerators.calculator.every", "Alle %s");
         add("jei.actualgenerators.calculator.coal", "%s Kohle/min");
@@ -842,6 +866,14 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.flux_crystal", "Eine Batterie als Item. Jede Maschine und jedes Ladegerät, das eine Batterie nimmt, nimmt auch diese; so lässt sich Energie craften, ins Regal legen oder als Item verschicken.");
         add("jei.actualgenerators.linking_tool", "An einem Logik-Pad oder Energieinjektor benutzen, um ihn in ein Netzwerk zu setzen: ein neues benennen oder eins aus der Liste wählen. In der Hand zeigt es jedes Pad in Sicht, sein Netzwerk und das Zentrum des Netzwerks.");
         add("jei.actualgenerators.reacting", "Reagieren");
+        add("jei.actualgenerators.growing", "Züchten");
+        add("jei.actualgenerators.drilling", "Bohren");
+        add("jei.actualgenerators.colliding", "Kollidieren");
+        add("jei.actualgenerators.beam", "Strahl mit %s TeV");
+        add("jei.actualgenerators.under", "Unter: %s");
+        add("jei.actualgenerators.dimension.minecraft.overworld", "Oberwelt");
+        add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");
+        add("jei.actualgenerators.dimension.minecraft.the_end", "Ende");
     }
 
     private void part6() {
