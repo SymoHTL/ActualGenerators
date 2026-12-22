@@ -50,7 +50,7 @@ machienes/multiblocks / 4 more stuff"
   nothing. Other mods: a click turns the block, a crouched click takes it down into the inventory.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
-  `design/world-storage-tools.md`, section 5. Next the sheet, his go, the build.
+  `design/world-storage-tools.md`, section 5; the sheet is section 6. Next his picks off it, his go, the build.
 - [ ] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
   Options with numbers go on that sheet, before the Crystal Vault.
 
