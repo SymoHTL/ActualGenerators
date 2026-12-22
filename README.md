@@ -145,8 +145,9 @@ tick.
   it takes down only its own blocks, hands them back, and lays the new shape. The buffer keeps
   what it held. Eight thousand blocks is what the biggest Tesla Array asks for; placing those by hand is
   not a design.
-- **The size is the grade.** No tier, and no upgrades on the generators (the Electric Blast
-  Furnace and the two plants take the four upgrades as well): every block of air inside the
+- **The size is the grade.** No tier, and no upgrades either, except on the Electric Blast
+  Furnace, the Refinery, the Chemical Reactor, the Growth Chamber, the Drilling Rig and the
+  Particle Collider, which take the four upgrades once they stand: every block of air inside the
   Annihilation Furnace is one more item per operation, every block in the tap's plate one more share of the rating,
   every Tesla Coil of the array under open sky another share again, and the buffer and the hatch rate grow with
   it. Want more, build bigger.
@@ -499,8 +500,8 @@ once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
 card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
 crouched and used on a hatch, flips its IN or OUT toggle, and so does any other mod's
-wrench; on other mods' machines ours does what their own wrenches do. The **Hammer** makes the
-first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
+wrench. Ours turns another mod's machine or takes it down where that mod lets any wrench do
+it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
 Drilling Rig would bring up there.
 
 ### Crafting
