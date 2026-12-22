@@ -3,11 +3,9 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.menu.MachineLayout;
-import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
-import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.registry.ModFluids;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.material.Fluid;
@@ -534,24 +532,15 @@ public final class CraftingTests {
                     }
                 }
             } else if (recipe instanceof ChemicalRecipe chemical) {
-                boolean refining = chemical.kind() == ChemicalRecipe.Kind.REFINING;
-                String plant = refining ? "the Refinery" : "the Chemical Reactor";
-                List<ItemLike> parts = new ArrayList<>(List.of(refining ? ModItems.REFINERY : ModItems.CHEMICAL_REACTOR,
-                        ModItems.MACHINE_CASING, refining ? ModItems.DISTILLATION_TRAY : ModItems.REACTOR_GLASS,
-                        ModItems.ENERGY_INPUT_HATCH));
-                if (!chemical.ingredients().isEmpty()) {
-                    parts.add(ModItems.ITEM_INPUT_HATCH);
+                // Every block of the smallest one that runs it and a hatch of every kind it takes.
+                Block controller = ModBlocks.plant(chemical.kind());
+                String plant = "the " + controller.getName().getString();
+                MultiblockPlan plan = MultiblockPlan.of(controller);
+                plan.sizeFor(MultiblockPlan.choice(chemical));
+                if (!plan.runs(MultiblockPlan.choice(chemical))) {
+                    return "asks for more than " + plant + " gives at its largest";
                 }
-                if (!chemical.fluidIngredients().isEmpty()) {
-                    parts.add(ModItems.FLUID_INPUT_HATCH);
-                }
-                if (!chemical.results().isEmpty()) {
-                    parts.add(ModItems.ITEM_OUTPUT_HATCH);
-                }
-                if (!chemical.fluidResults().isEmpty()) {
-                    parts.add(ModItems.FLUID_OUTPUT_HATCH);
-                }
-                for (ItemLike part : parts) {
+                for (ItemLike part : plan.blocks().keySet()) {
                     if (!has(part.asItem())) {
                         return "needs " + plant + ", and " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " cannot be had";
                     }
@@ -606,72 +595,5 @@ public final class CraftingTests {
         private static boolean ours(ResourceLocation id) {
             return id.getNamespace().equals(ActualGenerators.MODID);
         }
-    }
-
-    /**
-     * Every page of ours in the recipe viewer, laid out for every recipe a world has (ours and a
-     * pack's): each ingredient and result says its amount beside it, in a box the amount fits,
-     * nothing stands in anything else, nothing leaves the page, and the page is the size the
-     * viewer is told. The pages draw from {@link RecipePage} alone, which names no class of the
-     * viewer, so this runs on a server without it (Symo, 2026-12-15: "the output slot thingies
-     * are cooked for multiple outputs ... also it doesnt say how much input and output is needed
-     * for a recepie").
-     *
-     * <p>Seen red on 2026-12-16 with the pages laid as they were: "142 wrong on 41 recipe pages".
-     */
-    @GameTest(template = EMPTY)
-    public static void everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything(GameTestHelper helper) {
-        List<String> wrong = new ArrayList<>();
-        int pages = 0;
-        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
-            RecipePage page;
-            int rows;
-            if (holder.value() instanceof ChemicalRecipe chemical) {
-                page = RecipePage.of(chemical);
-                rows = RecipePage.CHEMICAL_ROWS;
-            } else if (holder.value() instanceof BlastSmeltingRecipe blast) {
-                page = RecipePage.of(blast);
-                rows = RecipePage.BLAST_ROWS;
-            } else if (holder.value() instanceof CrushingRecipe crushing) {
-                page = RecipePage.of(crushing);
-                rows = RecipePage.CRUSHING_ROWS;
-            } else {
-                continue;
-            }
-            pages++;
-            String what = holder.id().toString();
-            RecipePage told = RecipePage.empty(rows);
-            if (page.width() != told.width() || page.height() != told.height()) {
-                wrong.add(what + ": the page is " + page.width() + "x" + page.height() + " and the viewer is told "
-                        + told.width() + "x" + told.height());
-            }
-            List<MachineLayout.Box> boxes = page.boxes();
-            for (int first = 0; first < boxes.size(); first++) {
-                MachineLayout.Box box = boxes.get(first);
-                if (!box.fitsInWindow(page.width(), page.height())) {
-                    wrong.add(what + ": " + box.name() + " leaves the page");
-                }
-                for (int second = first + 1; second < boxes.size(); second++) {
-                    if (box.overlaps(boxes.get(second))) {
-                        wrong.add(what + ": " + box.name() + " stands in " + boxes.get(second).name());
-                    }
-                }
-            }
-            for (RecipePage.Cell cell : page.cells()) {
-                String which = (cell.fluid() ? "a fluid" : "an item") + (cell.output() ? " it gives" : " it takes");
-                if (cell.amount().isEmpty()) {
-                    wrong.add(what + ": " + which + " says no amount");
-                } else if (TextWidth.width(cell.amount()) > cell.label().width()) {
-                    wrong.add(what + ": \"" + cell.amount() + "\" is " + TextWidth.width(cell.amount())
-                            + " pixels wide and its box is " + cell.label().width());
-                }
-            }
-        }
-        helper.assertTrue(pages > 0, "no recipe of ours to lay a page out for");
-        if (!wrong.isEmpty()) {
-            helper.fail(wrong.size() + " wrong on " + pages + " recipe pages: "
-                    + String.join("; ", wrong.subList(0, Math.min(12, wrong.size()))));
-        }
-        helper.succeed();
     }
 }

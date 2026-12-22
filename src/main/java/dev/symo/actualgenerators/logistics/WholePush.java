@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A pattern pushed into a pad whole: every part of it to ONE machine, or nothing at all
@@ -33,13 +34,15 @@ import java.util.UUID;
  * pad what that pad could place and left the rest; with twenty machines the iron and the redstone
  * of one pattern could land in two of them, and with the parts on two networks nothing landed.
  *
- * <p>A machine is the block behind a receiving pad, and a hatch of ours counts as its
- * controller. The doors are the asked pad and every linked pad in reach on another face of the
+ * <p>A machine is the block behind a receiving pad; a hatch of ours counts as its controller, and
+ * a port of another mod's multiblock as its structure where that mod is known ({@link
+ * ForeignMachines}), so a pattern of items and fluids goes in through an item hatch and a fluid
+ * hatch of one structure. The doors are the asked pad and every linked pad in reach on another face of the
  * pusher that pushes the same patterns. A route is a door, a channel it pushes on, and one
  * receiver on it; a part goes whole through one route that the door's filter, the receiver's
  * filter and the receiver's Keep all let it through, and two parts through one receiver are
  * planned slot by slot so they do not both count the same empty slot. A fluid part takes a tank
- * of its own. Machines are tried in the order of the first door's spread: nearest first as
+ * of its own, one that holds the fluid or an empty one a pipe may fill. Machines are tried in the order of the first door's spread: nearest first as
  * sorted, round robin and even split from the machine after the last one served (kept on the
  * doors, never saved), random from anywhere. A blocking pusher skips a machine whose receivers'
  * blocks still hold an input of any of its patterns, which is how AE2 reads its own switch.
@@ -61,7 +64,15 @@ public final class WholePush {
      */
     static final int TRIES_A_MACHINE = 512;
 
+    /** The other mods whose machines are known, each added once while the mods load. */
+    private static final List<ForeignMachines> FOREIGN = new CopyOnWriteArrayList<>();
+
     private WholePush() {
+    }
+
+    /** Has every later push ask this mod about its machines too. */
+    public static void ask(ForeignMachines machines) {
+        FOREIGN.add(machines);
     }
 
     /** What a blocking pusher counts as a machine still busy with: an input of any of its patterns. */
@@ -205,20 +216,26 @@ public final class WholePush {
         return 0;
     }
 
-    /** The block a receiver's pad serves, or the controller of the structure when it is a hatch of ours. */
+    /** The machine a receiver's pad serves, or null while its block is not loaded. */
     private static @Nullable GlobalPos machineOf(PadFace receiver) {
         Level level = receiver.level();
         BlockPos at = receiver.targetPos();
-        if (level == null || !level.isLoaded(at)) {
-            return null;
-        }
+        return level == null || !level.isLoaded(at) ? null : GlobalPos.of(level.dimension(), machineAt(level, at));
+    }
+
+    /** The position that stands for the machine a block belongs to: the block itself, or its whole structure's where it is a port of one. */
+    public static BlockPos machineAt(Level level, BlockPos at) {
         if (level.getBlockEntity(at) instanceof HatchBlockEntity hatch) {
             MultiblockControllerBlockEntity controller = hatch.controller();
-            if (controller != null) {
-                at = controller.getBlockPos();
+            return controller == null ? at : controller.getBlockPos();
+        }
+        for (ForeignMachines foreign : FOREIGN) {
+            BlockPos structure = foreign.structureOf(level, at);
+            if (structure != null) {
+                return structure;
             }
         }
-        return GlobalPos.of(level.dimension(), at);
+        return at;
     }
 
     // ------------------------------------------------------------------ fitting a pattern into one machine
@@ -233,7 +250,7 @@ public final class WholePush {
         private final int[][] slots;
         private final Map<Route, Integer> uses = new IdentityHashMap<>();
         private final Map<IItemHandler, SlotPlan> planned = new IdentityHashMap<>();
-        private final Map<IFluidHandler, Integer> tanksTaken = new IdentityHashMap<>();
+        private final Map<IFluidHandler, List<FluidStack>> poured = new IdentityHashMap<>();
         private int tries;
 
         private Plan(List<ItemStack> items, List<FluidStack> fluids) {
@@ -331,11 +348,15 @@ public final class WholePush {
             if (handler == null) {
                 return false;
             }
-            int taken = tanksTaken.getOrDefault(handler, 0);
-            if (taken >= handler.getTanks() || handler.fill(fluid.copy(), IFluidHandler.FluidAction.SIMULATE) < fluid.getAmount()) {
+            if (handler.fill(fluid.copy(), IFluidHandler.FluidAction.SIMULATE) < fluid.getAmount()) {
                 return false;
             }
-            tanksTaken.put(handler, taken + 1);
+            List<FluidStack> here = poured.computeIfAbsent(handler, tanks -> new ArrayList<>());
+            here.add(fluid);
+            if (here.size() > 1 && !eachHasATank(route.receiver, handler, here)) {
+                here.removeLast();
+                return false;
+            }
             return true;
         }
 
@@ -350,8 +371,10 @@ public final class WholePush {
                 return;
             }
             IFluidHandler handler = route.receiver.targetFluids();
-            if (handler != null) {
-                tanksTaken.merge(handler, -1, Integer::sum);
+            List<FluidStack> here = handler == null ? null : poured.get(handler);
+            if (here != null) {
+                FluidStack fluid = fluids.get(part - items.size());
+                here.removeIf(other -> other == fluid);
             }
         }
 
@@ -393,6 +416,56 @@ public final class WholePush {
                 }
             }
         }
+    }
+
+    /**
+     * Whether these fluids can stand in the block side by side, each in a tank of its own. A
+     * simulated fill answers for one fluid alone: with one tank left, two fluids each fit, and
+     * the second was refused once the first was in, half a pattern in the machine and the other
+     * half back in the network. A block does not say which tank a fill would take, so a fluid's
+     * tanks are those that hold it and the empty ones that call it valid and that a pipe may
+     * fill, and the fluids are seated among them.
+     */
+    private static boolean eachHasATank(PadFace receiver, IFluidHandler handler, List<FluidStack> fluids) {
+        int tanks = handler.getTanks();
+        if (tanks < fluids.size()) {
+            return false;
+        }
+        boolean[][] takes = new boolean[fluids.size()][tanks];
+        for (int tank = 0; tank < tanks; tank++) {
+            FluidStack held = handler.getFluidInTank(tank);
+            boolean fromOutside = true;
+            for (ForeignMachines foreign : FOREIGN) {
+                fromOutside &= foreign.fillsFromOutside(receiver.level(), receiver.targetPos(), tank);
+            }
+            for (int fluid = 0; fluid < takes.length && fromOutside; fluid++) {
+                takes[fluid][tank] = held.isEmpty() ? handler.isFluidValid(tank, fluids.get(fluid))
+                        : FluidStack.isSameFluidSameComponents(held, fluids.get(fluid));
+            }
+        }
+        int[] seated = new int[tanks];
+        Arrays.fill(seated, -1);
+        for (int fluid = 0; fluid < takes.length; fluid++) {
+            if (!seat(fluid, takes, seated, new boolean[tanks])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Finds a fluid a tank, moving the fluids already seated on where one of them has another tank to go to. */
+    private static boolean seat(int fluid, boolean[][] takes, int[] seated, boolean[] tried) {
+        for (int tank = 0; tank < seated.length; tank++) {
+            if (!takes[fluid][tank] || tried[tank]) {
+                continue;
+            }
+            tried[tank] = true;
+            if (seated[tank] < 0 || seat(seated[tank], takes, seated, tried)) {
+                seated[tank] = fluid;
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

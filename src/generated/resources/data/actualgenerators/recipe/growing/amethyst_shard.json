@@ -1,0 +1,30 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 20,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:gems/amethyst"
+    },
+    {
+      "count": 4,
+      "tag": "c:gems/quartz"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/iron"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:amethyst_shard"
+    }
+  ],
+  "ticks": 400
+}

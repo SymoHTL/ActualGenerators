@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -23,9 +24,10 @@ import java.util.List;
  * <p>A send carries the sender's Amount and no more; how often one happens is the sender's Delay.
  * Those two numbers are the whole rate, so there is no rate here and no interval to carry between.
  *
- * <p>The three kinds are deliberately separate methods over plain capabilities rather than one
+ * <p>The kinds are deliberately separate methods over plain capabilities rather than one
  * clever generic one: items have slots and stack sizes, fluid has a type that has to match, and
- * energy has neither. The one thing they share is the shape: offer, simulate, move, and put back
+ * energy has neither, and a chemical is told apart by its id alone. The one thing they share is the
+ * shape: offer, simulate, move, and put back
  * anything the destination changed its mind about, so nothing is ever created or destroyed by a
  * transfer that half succeeded.
  *
@@ -82,6 +84,19 @@ public final class LinkTransfer {
                 int budget = clampToInt(Math.min(link.amount(), affordable));
                 int carried = moveFluid(link, distribution, fluids, receivers, channel, budget);
                 power.spend(Math.ceilDiv((long) carried * fee, 1000L));
+                yield carried > 0;
+            }
+            case CHEMICAL -> {
+                ChemicalStore chemicals = sender.targetChemicals();
+                if (chemicals == null) {
+                    yield false;
+                }
+                // A fluid's price, charged the way a fluid's is.
+                int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
+                long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
+                long carried = moveChemical(link, distribution, chemicals, receivers, channel,
+                        Math.min(link.amount(), affordable), link.delayTicks());
+                power.spend(Math.ceilDiv(carried * fee, 1000L));
                 yield carried > 0;
             }
             // Redstone is not moved; the network reads and writes it itself, before the fee.
@@ -570,6 +585,135 @@ public final class LinkTransfer {
         return carried;
     }
 
+    // ------------------------------------------------------------------ chemicals
+
+    /**
+     * A fluid's send over a {@link ChemicalStore}: chemical by chemical, by its id and never by
+     * "whatever comes out". A store may be held to a rate a call and give a tick's
+     * worth however much it holds, so a receiver is served over as many calls
+     * as the sender's Delay has ticks, the way an energy send is.
+     *
+     * @return how many millibuckets actually arrived somewhere
+     */
+    public static long moveChemical(PadChannel sender,
+                                    Distribution distribution,
+                                    ChemicalStore source,
+                                    List<PadFace> receivers,
+                                    int channel,
+                                    long budget,
+                                    int calls) {
+        budget = Math.min(budget, sender.amount());
+        if (budget <= 0 || receivers.isEmpty()) {
+            return 0;
+        }
+        int sinks = chemicalSinks(distribution, receivers);
+        if (sinks == 0) {
+            return 0;
+        }
+        long carried = 0;
+        for (int tank = 0; tank < source.tanks() && budget > 0; tank++) {
+            ResourceLocation chemical = source.chemicalIn(tank);
+            if (chemical == null || heldEarlier(source, tank, chemical)) {
+                continue;
+            }
+            long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
+                    Math.max(calls, 1), sinks);
+            budget -= moved;
+            carried += moved;
+        }
+        return carried;
+    }
+
+    /** Whether an earlier tank of the block holds this same chemical, which an extract by id has reached already. */
+    private static boolean heldEarlier(ChemicalStore source, int tank, ResourceLocation chemical) {
+        for (int earlier = 0; earlier < tank; earlier++) {
+            if (chemical.equals(source.chemicalIn(earlier))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** One chemical of a send, to the receivers in order. */
+    private static long sendChemical(PadChannel sender,
+                                     Distribution distribution,
+                                     ChemicalStore source,
+                                     ResourceLocation chemical,
+                                     List<PadFace> receivers,
+                                     int channel,
+                                     long budget,
+                                     int calls,
+                                     int sinks) {
+        if (!sender.allowsChemical(chemical, false)) {
+            return 0;
+        }
+        budget = Math.min(budget, sender.surplusAmount(chemical, source));
+        long aCall = budget <= 0 ? 0 : source.extract(chemical, budget, true);
+        if (aCall <= 0) {
+            return 0;
+        }
+        // What there is to share: no more than the store holds, nor than its calls can give.
+        budget = Math.min(budget, Math.min(Math.max(aCall, PadChannel.amountOf(chemical, source)), aCall * calls));
+        long share = distribution.splits() ? Math.max(1, ceilDiv(budget, sinks)) : budget;
+        Split split = Split.of(distribution, receivers, TransferKind.CHEMICAL);
+        long carried = 0;
+
+        for (int index = 0; index < receivers.size(); index++) {
+            if (budget <= 0) {
+                break;
+            }
+            if (split != null) {
+                if (!split.reaches(index, budget)) {
+                    break;
+                }
+                share = split.share;
+            }
+            PadFace receiver = receivers.get(index);
+            ChemicalStore store = receiver.targetChemicals();
+            if (store == null) {
+                continue;
+            }
+            PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
+            if (!link.allowsChemical(chemical, true)) {
+                continue;
+            }
+            // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
+            long due = Math.min(budget, share);
+            long left = Math.min(due, link.acceptableAmount(chemical, store));
+            long arrived = 0;
+            for (int call = 0; call < calls && left > 0; call++) {
+                long accepted = handOver(source, store, chemical, left);
+                if (accepted <= 0) {
+                    break;
+                }
+                left -= accepted;
+                arrived += accepted;
+            }
+            budget -= arrived;
+            carried += arrived;
+            if (split != null) {
+                split.offered(due, arrived);
+            }
+        }
+        return carried;
+    }
+
+    /** One call of a chemical from one store to another: what would come out, what would go in, then that and no more. */
+    private static long handOver(ChemicalStore source, ChemicalStore store, ResourceLocation chemical, long most) {
+        long offered = source.extract(chemical, most, true);
+        long fits = offered <= 0 ? 0 : store.insert(chemical, offered, true);
+        long taken = fits <= 0 ? 0 : source.extract(chemical, fits, false);
+        if (taken <= 0) {
+            return 0;
+        }
+        long accepted = store.insert(chemical, taken, false);
+        if (accepted < taken) {
+            // As for a fluid: only a block that breaks the promise of its own simulated insert gets here.
+            source.insert(chemical, taken - accepted, false);
+        }
+        return accepted;
+    }
+
     // ------------------------------------------------------------------ energy
 
     /**
@@ -804,6 +948,58 @@ public final class LinkTransfer {
         return carried;
     }
 
+    /** @return how many millibuckets of the pushed chemical went somewhere */
+    public static long pushChemical(PadChannel sender,
+                                    Distribution distribution,
+                                    ResourceLocation chemical,
+                                    long amount,
+                                    List<PadFace> receivers,
+                                    int channel,
+                                    boolean simulate) {
+        if (amount <= 0 || receivers.isEmpty() || !sender.allowsChemical(chemical, false)) {
+            return 0;
+        }
+        int sinks = chemicalSinks(distribution, receivers);
+        if (sinks == 0) {
+            return 0;
+        }
+        long remaining = amount;
+        long share = distribution.splits() ? Math.max(1, ceilDiv(remaining, sinks)) : remaining;
+        Split split = Split.of(distribution, receivers, TransferKind.CHEMICAL);
+        LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
+        for (int index = 0; index < receivers.size(); index++) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (split != null) {
+                if (!split.reaches(index, remaining)) {
+                    break;
+                }
+                share = split.share;
+            }
+            PadFace receiver = receivers.get(index);
+            ChemicalStore store = receiver.targetChemicals();
+            if (store == null) {
+                continue;
+            }
+            PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
+            if (!link.allowsChemical(chemical, true)) {
+                continue;
+            }
+            long due = Math.min(share, remaining);
+            long offered = Math.min(due, link.acceptableAmount(chemical, store));
+            if (offered <= 0 || asked != null && !asked.add(receiver.targetPos().asLong())) {
+                continue;
+            }
+            long accepted = store.insert(chemical, offered, simulate);
+            if (split != null) {
+                split.offered(due, accepted);
+            }
+            remaining -= accepted;
+        }
+        return amount - remaining;
+    }
+
     /** @return how much of the pushed FE went somewhere */
     public static int pushEnergy(Distribution distribution,
                                  int amount,
@@ -875,6 +1071,19 @@ public final class LinkTransfer {
         int found = 0;
         for (PadFace receiver : receivers) {
             if (receiver.targetFluids() != null) {
+                found++;
+            }
+        }
+        return found;
+    }
+
+    private static int chemicalSinks(Distribution distribution, List<PadFace> receivers) {
+        if (!distribution.splits()) {
+            return receivers.size();
+        }
+        int found = 0;
+        for (PadFace receiver : receivers) {
+            if (receiver.targetChemicals() != null) {
                 found++;
             }
         }
@@ -972,7 +1181,8 @@ public final class LinkTransfer {
                 case ITEM -> receiver.targetItems() != null;
                 case FLUID -> receiver.targetFluids() != null;
                 case ENERGY -> receiver.targetEnergy() != null;
-                default -> false;
+                case CHEMICAL -> receiver.targetChemicals() != null;
+                case REDSTONE -> false;
             };
         }
 

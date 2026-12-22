@@ -42,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The second furnace (Symo's picks: {@code design/electric-blast-furnace.md}, section 8): the
@@ -203,20 +205,13 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     }
 
     /**
-     * Which stop stands here, biggest first: the eight corners of each stop's box are casing,
-     * hatches or a controller. A smaller furnace's corners are inside a bigger one's box, never on
-     * them, so the first stop whose corners all stand is the one to walk; {@code find} checks
-     * everything else.
+     * Which stops could stand here, biggest first: the eight corners of each one's box are casing,
+     * hatches or a controller; {@code find} checks everything else.
      */
     @Override
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
-        for (int stop = MAX_STOP; stop >= MIN_STOP; stop--) {
-            BlockPos[] box = bounds(stop, 0, 0);
-            if (cornersStand(level, box[0], box[1])) {
-                return box;
-            }
-        }
-        return null;
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
+        return IntStream.iterate(MAX_STOP, stop -> stop >= MIN_STOP, stop -> stop - 1).mapToObj(stop -> bounds(stop, 0, 0))
+                .filter(box -> cornersStand(level, box[0], box[1]));
     }
 
     private boolean cornersStand(ServerLevel level, BlockPos min, BlockPos max) {
@@ -363,9 +358,13 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     /** FE a tick for one item at this heat (the running lot's own), before upgrades. */
     @Override
     protected int baseEnergyPerTick() {
-        int at = Math.max(1, lot > 0 ? lotHeat : heat);
+        return energyPerItemTickAt(lot > 0 ? lotHeat : heat);
+    }
+
+    /** The same for a furnace of the given heat: the hotter, the more a tick and the fewer ticks. */
+    public static int energyPerItemTickAt(int heat) {
         int copper = Math.max(1, ServerConfig.valueOr(ServerConfig.EBF_COPPER_COIL_HEAT, 2));
-        return (int) Math.min(Integer.MAX_VALUE, (long) energyPerItemTickOnCopper() * at / copper);
+        return (int) Math.min(Integer.MAX_VALUE, (long) energyPerItemTickOnCopper() * Math.max(1, heat) / copper);
     }
 
     /** Ticks the running lot takes with the upgrades in now; zero between lots. */

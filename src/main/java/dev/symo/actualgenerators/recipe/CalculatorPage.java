@@ -1,0 +1,330 @@
+package dev.symo.actualgenerators.recipe;
+
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Choice;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Figures;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Stream;
+import dev.symo.actualgenerators.menu.MachineLayout.Box;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.PadWindowText.Align;
+import dev.symo.actualgenerators.menu.PadWindowText.Line;
+import dev.symo.actualgenerators.menu.PadWindowText.Tone;
+import dev.symo.actualgenerators.recipe.Calculator.Act;
+import dev.symo.actualgenerators.recipe.Calculator.Tab;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Where everything on a calculator page goes, for one state of a {@link Calculator}: the picture
+ * of the box with the steppers under it on the left, the Blocks or the Output tab on the right
+ * (Symo's pick of 2026-12-22, "One size + tabs"). Every line is in a box, every button and slot
+ * is one, so the test reads the page on a server in both languages.
+ */
+public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons, List<Slot> slots, List<Line> lines) {
+    public static final int WIDTH = 174;
+    public static final int HEIGHT = 158;
+    /** The most slots any state has: a pool the viewer makes once and deals out. */
+    public static final int MOST_SLOTS = 28;
+
+    /** A button: what is written on it, what it does and by how much, and whether it is the tab in use. */
+    public record Button(Box box, Component label, Act act, int index, int by, boolean lit) {
+        public Line line() {
+            return onButton(box, label);
+        }
+    }
+
+    private static Line onButton(Box box, Component label) {
+        return PadWindowText.aligned(PadWindowText.part(box, "text", 1, (box.height() - 7) / 2, box.width() - 2, 9),
+                Align.CENTRE, 0, Tone.LIGHT, label);
+    }
+
+    /** The sign on a step of a recipe page's strip, the same as on the steps here. */
+    static Line sign(Box box, String sign) {
+        return onButton(box, Component.literal(sign));
+    }
+
+    /** A picture that is no slot: the upgrade or the coil a stepper is for. */
+    public record Icon(Box box, ItemStack stack) {
+    }
+
+    /** Something with a recipe of its own, the number written at it, and the whole number for its tooltip. */
+    public record Slot(Box frame, List<ItemStack> items, List<FluidStack> fluids, Line label, Component exact) {
+    }
+
+    private static final int LEFT = 4;
+    private static final int LEFT_WIDTH = 74;
+    private static final int RIGHT = 84;
+    private static final int RIGHT_WIDTH = 86;
+    private static final int ROWS_Y = 64;
+    private static final int ROW = 16;
+    private static final int STEP = 11;
+    private static final int GRID = 4;
+    /** The most rows the blocks take, and how far one row is from the next. */
+    private static final int GRID_ROWS = 3;
+    private static final int GRID_PITCH = 18;
+    private static final int GRID_Y = 19;
+    private static final int STREAMS = 3;
+
+    static CalculatorPage of(Calculator calculator) {
+        List<Button> buttons = new ArrayList<>();
+        List<Icon> icons = new ArrayList<>();
+        List<Slot> slots = new ArrayList<>();
+        List<Line> lines = new ArrayList<>();
+        steppers(calculator, buttons, icons, lines);
+        int half = RIGHT_WIDTH / 2;
+        for (Tab tab : Tab.values()) {
+            buttons.add(new Button(new Box("the " + tab.name().toLowerCase(Locale.ROOT) + " tab", RIGHT + tab.ordinal() * half, LEFT,
+                    half - tab.ordinal(), 13), Component.translatable("jei.actualgenerators.calculator." + tab.name().toLowerCase(Locale.ROOT)),
+                    Act.TAB, tab.ordinal(), 1, tab == calculator.tab()));
+        }
+        if (calculator.tab() == Tab.BLOCKS) {
+            blocks(calculator, slots, lines);
+        } else {
+            output(calculator, buttons, slots, lines);
+        }
+        return new CalculatorPage(new Box("the picture", LEFT, LEFT, LEFT_WIDTH, 58), List.copyOf(buttons), List.copyOf(icons),
+                List.copyOf(slots), List.copyOf(lines));
+    }
+
+    // ------------------------------------------------------------------ the left side
+
+    private static void steppers(Calculator calculator, List<Button> buttons, List<Icon> icons, List<Line> lines) {
+        MultiblockPlan plan = calculator.plan();
+        int row = 0;
+        Extent[] sliders = plan.sliders();
+        for (int index = 0; index < sliders.length; index++, row++) {
+            Component size = sliders.length == 1 ? plan.sizeName()
+                    : Component.translatable("jei.actualgenerators.calculator." + sliders[index].name().toLowerCase(Locale.ROOT),
+                            plan.size(sliders[index]));
+            stepper(calculator, buttons, lines, row, 0, Act.SIZE, index, size);
+        }
+        if (plan.hasCoils()) {
+            icons.add(new Icon(new Box("the coil", LEFT, ROWS_Y + row * ROW, 16, 16), new ItemStack(plan.coil())));
+            stepper(calculator, buttons, lines, row++, 18, Act.COIL, 0, Component.translatable("jei.actualgenerators.heat", plan.coil().heat()),
+                    Component.literal(Integer.toString(plan.coil().heat())));
+        }
+        for (UpgradeType type : plan.upgradesTaken()) {
+            icons.add(new Icon(new Box("the " + type.name().toLowerCase(Locale.ROOT) + " upgrade", LEFT, ROWS_Y + row * ROW, 16, 16),
+                    new ItemStack(ModItems.upgradeItem(type).get())));
+            stepper(calculator, buttons, lines, row++, 18, Act.UPGRADE, type.ordinal(),
+                    Component.literal(plan.upgrades(type) + " / " + plan.maxUpgrades(type)));
+        }
+    }
+
+    /** Two buttons, each there only while a press moves the number, and the number between them. */
+    private static void stepper(Calculator calculator, List<Button> buttons, List<Line> lines, int row, int indent,
+                                Act act, int index, Component... value) {
+        int y = ROWS_Y + row * ROW + 2;
+        String name = act.name().toLowerCase(Locale.ROOT) + " " + index;
+        if (calculator.can(act, index, -1)) {
+            buttons.add(new Button(new Box("less " + name, LEFT + indent, y, STEP, STEP), Component.literal("-"), act, index, -1, false));
+        }
+        if (calculator.can(act, index, 1)) {
+            buttons.add(new Button(new Box("more " + name, LEFT + LEFT_WIDTH - STEP, y, STEP, STEP), Component.literal("+"), act, index, 1, false));
+        }
+        int x = LEFT + indent + STEP + 1;
+        lines.add(PadWindowText.aligned(new Box("the value of " + name, x, y + 2, LEFT + LEFT_WIDTH - STEP - 1 - x, 9),
+                Align.CENTRE, 0, Tone.TEXT, value));
+    }
+
+    // ------------------------------------------------------------------ the Blocks tab
+
+    private static void blocks(Calculator calculator, List<Slot> slots, List<Line> lines) {
+        List<RawBill.Material> parts = new ArrayList<>();
+        calculator.plan().blocks().forEach((item, count) -> parts.add(new RawBill.Material(List.of(new ItemStack(item)), count)));
+        grid("block", parts, GRID_Y, GRID_ROWS, slots);
+        // Seven rows of slots between them: what the blocks do not take is the materials'.
+        int rows = (Math.min(parts.size(), GRID * GRID_ROWS) + GRID - 1) / GRID;
+        int heading = GRID_Y + rows * GRID_PITCH + 2;
+        lines.add(PadWindowText.line(new Box("the materials' heading", RIGHT, heading, RIGHT_WIDTH, 9), Tone.TEXT,
+                Component.translatable("jei.actualgenerators.calculator.made_of")));
+        grid("material", calculator.materials(), heading + 9, MOST_SLOTS / GRID - rows, slots);
+    }
+
+    private static void grid(String name, List<RawBill.Material> parts, int top, int rows, List<Slot> slots) {
+        for (int index = 0; index < Math.min(parts.size(), GRID * rows); index++) {
+            RawBill.Material part = parts.get(index);
+            Box frame = new Box(name + " " + (index + 1), RIGHT + index % GRID * 22, top + index / GRID * GRID_PITCH, 18, 18);
+            // Over the stack's lower right corner, as a count is; the gap between two slots is its room to the left.
+            Line count = PadWindowText.aligned(new Box(frame.name() + "'s count", frame.x() - 3, frame.y() + 10, 22, 8),
+                    Align.RIGHT, 0, Tone.LIGHT, Component.literal(part.count() == 1 ? "" : shortCount(part.count())));
+            slots.add(new Slot(frame, part.anyOf().stream().map(stack -> stack.copyWithCount(1)).toList(), List.of(), count,
+                    Component.translatable("jei.actualgenerators.calculator.count", Numbers.grouped(part.count()))));
+        }
+    }
+
+    /** "999", "1.2k", "12k": what the corner of a slot has room for. */
+    static String shortCount(long count) {
+        if (count < 1000) {
+            return Long.toString(count);
+        }
+        if (count < 9_950) {
+            return Numbers.multiplier(Math.round(count / 100.0) / 10.0) + "k";
+        }
+        return PadWindowText.compact(Math.max(count, 10_000));
+    }
+
+    /** "0.81B" for the 810 mB there was no room for, "12.5B", "1.2kB": never rounded to another amount. */
+    static String shortBuckets(long millibuckets) {
+        if (millibuckets >= 100 && millibuckets < 1000) {
+            return String.format(Locale.ROOT, "%.2f", millibuckets / 1000.0) + "B";
+        }
+        return millibuckets < 1_000_000 ? PadWindowText.buckets(millibuckets) : shortCount(Math.round(millibuckets / 1000.0)) + "B";
+    }
+
+    // ------------------------------------------------------------------ the Output tab
+
+    private static void output(Calculator calculator, List<Button> buttons, List<Slot> slots, List<Line> lines) {
+        MultiblockPlan plan = calculator.plan();
+        Choice choice = calculator.choice();
+        if (choice == null) {
+            lines.add(PadWindowText.line(new Box("no recipe", RIGHT, 24, RIGHT_WIDTH, 9), Tone.BAD,
+                    Component.translatable("jei.actualgenerators.calculator.no_recipe")));
+            return;
+        }
+        chooser(calculator, choice, buttons, slots, lines);
+        if (!plan.runs(choice)) {
+            lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD,
+                    Component.translatable(plan.hasBeam() ? "jei.actualgenerators.calculator.needs_beam"
+                            : "jei.actualgenerators.calculator.needs_heat", choice.heat())));
+            return;
+        }
+        Figures figures = plan.figures(choice);
+        int y = 42;
+        if (!plan.continuous()) {
+            y = fact(lines, y, Component.translatable("jei.actualgenerators.calculator.batch", Numbers.grouped(figures.lot())));
+            y = fact(lines, y, Component.translatable("jei.actualgenerators.calculator.every", RecipePage.seconds(figures.ticks())));
+        }
+        if (plan.burnsFuel()) {
+            fact(lines, y, Component.translatable("jei.actualgenerators.calculator.coal",
+                    perMinute(plan.fuelTicksAMinute(figures) / MultiblockPlan.coalTicks())));
+        } else if (!plan.generates()) {
+            fact(lines, y, Component.translatable("jei.actualgenerators.calculator.draws", PadWindowText.compact(figures.fe())));
+        }
+        streams(choice, figures, false, 74, slots, lines);
+        boolean tooFew = calculator.boxesWanted() > 1;
+        lines.add(PadWindowText.line(new Box("the products' heading", RIGHT, 115, 54, 9), tooFew ? Tone.BAD : Tone.MUTED,
+                tooFew ? Component.translatable("jei.actualgenerators.calculator.boxes", calculator.boxesWanted())
+                        : Component.translatable(plan.generates() ? "jei.actualgenerators.calculator.makes_fe" : "jei.actualgenerators.calculator.makes")));
+        buttons.add(new Button(new Box("the rate button", RIGHT + 56, 113, 30, 11),
+                Component.translatable("jei.actualgenerators.calculator.set"), Act.RATE, 0, 1, false));
+        if (plan.generates()) {
+            lines.add(PadWindowText.line(new Box("what it makes", RIGHT, 126, RIGHT_WIDTH, 9), Tone.TEXT,
+                    Component.literal(Numbers.grouped(figures.fe()))));
+            note(choice, lines);
+            // What a tap brings up beside its FE stands where a consumer says its batch.
+            streams(choice, figures, true, 44, slots, lines);
+        } else {
+            streams(choice, figures, true, 125, slots, lines);
+        }
+    }
+
+    private static int fact(List<Line> lines, int y, Component text) {
+        lines.add(PadWindowText.line(new Box("a fact at " + y, RIGHT, y, RIGHT_WIDTH, 9), Tone.TEXT, text));
+        return y + 10;
+    }
+
+    /** What the figure stands on, in two lines under it: the floor's heat, the ground's or the sky. */
+    private static void note(Choice choice, List<Line> lines) {
+        String of = choice.key().isEmpty() ? "heat" : choice.key().equals("depth") ? "depth" : "sky";
+        for (int line = 1; line <= 2; line++) {
+            lines.add(PadWindowText.line(new Box("note " + line, RIGHT, 127 + line * 9, RIGHT_WIDTH, 9), Tone.MUTED,
+                    Component.translatable("jei.actualgenerators.calculator.note." + of + "." + line)));
+        }
+    }
+
+    /** The thing it is reckoned with, a step to either side, and which of how many it is. */
+    private static void chooser(Calculator calculator, Choice choice, List<Button> buttons, List<Slot> slots, List<Line> lines) {
+        Stream face = choice.face();
+        int x = RIGHT;
+        if (face != null) {
+            slots.add(new Slot(new Box("the recipe", x, 20, 18, 18), one(face), of(face, face.amount()),
+                    PadWindowText.line(new Box("nothing", x, 30, 0, 0), Tone.LIGHT, Component.empty()), Component.empty()));
+            x += 21;
+        }
+        if (calculator.can(Act.CHOICE, 0, 1)) {
+            buttons.add(new Button(new Box("the one before", x, 24, STEP, STEP), Component.literal("<"), Act.CHOICE, 0, -1, false));
+            buttons.add(new Button(new Box("the next one", x + STEP + 2, 24, STEP, STEP), Component.literal(">"), Act.CHOICE, 0, 1, false));
+            x += 2 * STEP + 5;
+        }
+        Component which = !choice.key().isEmpty() ? Component.translatable("jei.actualgenerators.calculator.choice." + choice.key())
+                : Component.translatable("jei.actualgenerators.calculator.of", calculator.choiceIndex() + 1, calculator.choices().size());
+        lines.add(PadWindowText.line(new Box("which of them", x, 26, RIGHT + RIGHT_WIDTH - x, 9), Tone.MUTED, which));
+    }
+
+    private static void streams(Choice choice, Figures figures, boolean made, int top, List<Slot> slots, List<Line> lines) {
+        List<Stream> streams = choice.streams().stream().filter(stream -> stream.made() == made).toList();
+        if (!made && !streams.isEmpty()) {
+            lines.add(PadWindowText.line(new Box("the ingredients' heading", RIGHT, top, RIGHT_WIDTH, 9), Tone.MUTED,
+                    Component.translatable("jei.actualgenerators.calculator.takes")));
+            top += 10;
+        }
+        for (int index = 0; index < Math.min(streams.size(), STREAMS); index++) {
+            Stream stream = streams.get(index);
+            Box frame = new Box((made ? "product " : "ingredient ") + (index + 1), RIGHT + index * 29 + 5, top, 18, 18);
+            double rate = figures.perMinute(stream);
+            Line label = PadWindowText.aligned(new Box(frame.name() + "'s rate", frame.x() - 5, top + 19, 29, 9), Align.CENTRE, 0, Tone.TEXT,
+                    stream.fluid()
+                            ? new Component[]{Component.literal(RecipePage.fluidAmount(Math.round(rate))),
+                                    Component.literal(shortBuckets(Math.round(rate)))}
+                            : rate < 10 ? new Component[]{Component.literal(perMinute(rate))}
+                            : new Component[]{Component.literal(perMinute(rate)), Component.literal(shortCount(Math.round(rate)))});
+            slots.add(new Slot(frame, one(stream), of(stream, rate), label, Component.translatable("jei.actualgenerators.calculator.a_minute",
+                    stream.fluid() ? exactly(rate) + " mB" : exactly(rate))));
+        }
+    }
+
+    private static List<ItemStack> one(Stream stream) {
+        return stream.items().stream().map(stack -> stack.copyWithCount(1)).toList();
+    }
+
+    /** The fluids of a stream at an amount, which is what the viewer's tooltip says of them. */
+    private static List<FluidStack> of(Stream stream, double millibuckets) {
+        int amount = (int) Math.clamp(Math.round(millibuckets), 1, Integer.MAX_VALUE);
+        return stream.fluids().stream().map(fluid -> fluid.copyWithAmount(amount)).toList();
+    }
+
+    /** "4,536", "45k", and under ten with a decimal: "2.5". */
+    static String perMinute(double rate) {
+        return rate < 10 && Math.abs(rate - Math.rint(rate)) > 0.049 ? String.format(Locale.ROOT, "%.1f", rate) : PadWindowText.compact(Math.round(rate));
+    }
+
+    private static String exactly(double rate) {
+        return rate < 10 && Math.abs(rate - Math.rint(rate)) > 0.0049 ? String.format(Locale.ROOT, "%.2f", rate) : Numbers.grouped(Math.round(rate));
+    }
+
+    // ------------------------------------------------------------------ for the drawing and the test
+
+    /** Everything that stands on the page, but the counts that sit on their slots. */
+    public List<Box> boxes() {
+        List<Box> boxes = new ArrayList<>();
+        boxes.add(picture);
+        buttons.forEach(button -> boxes.add(button.box()));
+        icons.forEach(icon -> boxes.add(icon.box()));
+        slots.forEach(slot -> {
+            boxes.add(slot.frame());
+            if (!slot.label().box().overlaps(slot.frame()) && slot.label().box().width() > 0) {
+                boxes.add(slot.label().box());
+            }
+        });
+        lines.forEach(line -> boxes.add(line.box()));
+        return boxes;
+    }
+
+    /** Every line on the page, the buttons' and the slots' included. */
+    public List<Line> text() {
+        List<Line> all = new ArrayList<>(lines);
+        buttons.forEach(button -> all.add(button.line()));
+        slots.forEach(slot -> all.add(slot.label()));
+        return all;
+    }
+}

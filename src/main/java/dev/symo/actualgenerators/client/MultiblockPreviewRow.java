@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +55,9 @@ final class MultiblockPreviewRow {
             "...##...",
     };
 
+    /** Ticks a shopping list is good for. */
+    private static final int NEEDS_KEPT = 20;
+
     private final MachineScreen<?> screen;
     private final MultiblockControllerMenu<?> menu;
     /**
@@ -60,6 +65,14 @@ final class MultiblockPreviewRow {
      * the window was last closed comes up again, over a plan worked out now.
      */
     private boolean planAsked;
+    /**
+     * What the size still takes, kept while the list is shown: the walk is as long as the box
+     * (about fifty thousand positions for the largest array), so it is made anew when the size
+     * changes and once a second, never per frame.
+     */
+    private List<MultiblockControllerBlockEntity.Need> needs = List.of();
+    private @Nullable MultiblockPreview.Size needsFor;
+    private long needsUntil;
 
     MultiblockPreviewRow(MachineScreen<?> screen, MultiblockControllerMenu<?> menu) {
         this.screen = screen;
@@ -157,9 +170,28 @@ final class MultiblockPreviewRow {
             lines.add(Component.translatable("gui.actualgenerators.multiblock.build.refused", menu.buildRefused())
                     .withStyle(ChatFormatting.DARK_RED));
         }
+        if (!formed || menu.rebuildWanted()) {
+            lines.addAll(needLines());
+        }
         graphics.renderTooltip(Minecraft.getInstance().font, lines(lines.toArray(new Component[0])),
                 mouseX, mouseY);
         return true;
+    }
+
+    /** The shopping list for the size on the steppers, over a walk no older than a second. */
+    private List<Component> needLines() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null) {
+            return List.of();
+        }
+        long now = minecraft.level.getGameTime();
+        MultiblockPreview.Size size = size();
+        if (!size.equals(needsFor) || now >= needsUntil || now < needsUntil - NEEDS_KEPT) {
+            needs = menu.machine().needs(size.width(), size.height(), size.depth());
+            needsFor = size;
+            needsUntil = now + NEEDS_KEPT;
+        }
+        return MultiblockControllerMenu.needLines(needs, minecraft.player);
     }
 
     /**
@@ -295,9 +327,12 @@ final class MultiblockPreviewRow {
             }
         }
         if (resizing() && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
-            graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.multiblock.rebuild.hint").withStyle(ChatFormatting.GRAY)),
-                    mouseX, mouseY);
+            List<Component> said = new java.util.ArrayList<>();
+            said.add(Component.translatable("gui.actualgenerators.multiblock.rebuild.hint").withStyle(ChatFormatting.GRAY));
+            if (canRebuild()) {
+                said.addAll(needLines());
+            }
+            graphics.renderTooltip(font, lines(said.toArray(new Component[0])), mouseX, mouseY);
             return true;
         }
         return resizing();

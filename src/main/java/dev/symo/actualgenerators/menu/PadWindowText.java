@@ -132,11 +132,11 @@ public final class PadWindowText {
         }
     }
 
-    static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
+    public static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
         return aligned(box, Align.LEFT, 0, tone, forms);
     }
 
-    static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
+    public static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
         List<Function<Component, Component>> fixed = new java.util.ArrayList<>(forms.length);
         for (Component form : forms) {
             fixed.add(ignored -> form);
@@ -160,7 +160,7 @@ public final class PadWindowText {
     }
 
     /** A box inside another: {@code dx}, {@code dy} from its corner, for a piece of text set into it. */
-    static MachineLayout.Box part(MachineLayout.Box box, String name, int dx, int dy, int width, int height) {
+    public static MachineLayout.Box part(MachineLayout.Box box, String name, int dx, int dy, int width, int height) {
         return new MachineLayout.Box(box.name() + " " + name, box.x() + dx, box.y() + dy, width, height);
     }
 
@@ -361,7 +361,7 @@ public final class PadWindowText {
         if (field == LogicPadMenu.FIELD_KEEP && value == 0) {
             return tr(kind == TransferKind.REDSTONE ? "value.any" : "value.off");
         }
-        return literal(kind == TransferKind.FLUID ? buckets(value) : compact(value));
+        return literal(kind.inMillibuckets() ? buckets(value) : compact(value));
     }
 
     /** What the open link does, for the rate line: the state words, or the flow it moves. */
@@ -395,7 +395,7 @@ public final class PadWindowText {
             return line(box, Tone.MUTED, tr("rate." + state));
         }
         int delay = Math.max(1, flow.delay());
-        String amount = kind == TransferKind.FLUID ? buckets(flow.amount()) : compact(flow.amount());
+        String amount = kind.inMillibuckets() ? buckets(flow.amount()) : compact(flow.amount());
         return line(box, Tone.TEXT, tr("rate." + kind.name().toLowerCase(Locale.ROOT),
                 literal(rate(flow.amount() / (double) delay)), literal(amount), literal(String.valueOf(delay))));
     }

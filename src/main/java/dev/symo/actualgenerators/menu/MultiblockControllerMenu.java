@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -128,6 +130,11 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return formed() && showsProgress();
     }
 
+    @Override
+    public boolean arrowOpensRecipes() {
+        return true;
+    }
+
     /** Whether this controller has work to show at all; the arrow is drawn once it is formed. */
     protected boolean showsProgress() {
         return false;
@@ -177,6 +184,26 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     /** The size the sliders show, named the same way. */
     public Component targetLabel() {
         return machine.sizeName(previewSize(Extent.WIDTH), previewSize(Extent.HEIGHT), previewSize(Extent.DEPTH));
+    }
+
+    /**
+     * The shopping list under the Build tab's name: a line a block the size still takes, how
+     * many the player carries of how many it takes, green once that is enough and red until
+     * then. What a resize takes down first is as good as carried. Nothing for a player who
+     * lays out of nothing (creative).
+     */
+    public static List<Component> needLines(List<MultiblockControllerBlockEntity.Need> needs, Player player) {
+        List<Component> lines = new java.util.ArrayList<>();
+        if (player.hasInfiniteMaterials()) {
+            return lines;
+        }
+        for (MultiblockControllerBlockEntity.Need need : needs) {
+            int has = player.getInventory().countItem(need.block().asItem()) + Math.min(need.lay(), need.back());
+            lines.add(Component.translatable("gui.actualgenerators.multiblock.needs", need.block().getName(),
+                            Numbers.grouped(has), Numbers.grouped(need.lay()))
+                    .withStyle(has >= need.lay() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        }
+        return lines;
     }
 
     /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */

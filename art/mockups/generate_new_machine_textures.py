@@ -1,0 +1,645 @@
+"""Mockup textures for the Growth Chamber, the Drilling Rig and the Particle Collider
+(design/new-machines.md): their walls loose, formed, as the plate that runs on into the next
+block and with details, the three controllers' fronts, and the Scintillator Crystal. The
+Darmstadtium Ingot is generate_ore_textures.py's, with every other ingot. Run from the repo root:
+
+    python art/mockups/generate_new_machine_textures.py             the textures, after check(), and a sheet to read
+    python art/mockups/generate_new_machine_textures.py --selftest  check() seen failing on broken textures
+
+The looks are Symo's picks of 2026-12-22: the vessel's bolted flanges ("1: bolted flanges"), the
+derrick in orange ("3: orange"), the magnets in a blue cryostat ("2: blue cryostat"), drawn by
+generate_new_machine_candidates.py and imported from there, not copied. What this script adds is
+what the sheet did not show: "also connected texture as always" (the same day). Every face of a
+formed shell is nine quads (client/ConnectedCasingModel): the rim two pixels wide comes from the
+PANEL where a formed block stands past that edge and from the block's own FORMED texture where
+nothing does; its middle is the panel or one of the detail tiles, picked by position as often as
+ModBlockStateProvider's shares say. So:
+- the drum and the magnets run on sideways as the bands they are, with a strap down the side
+  where the wall ends, and wear a lid of their own from above;
+- the derrick's panel is the cross alone, which runs on corner to corner into the next block;
+  legs and beams are the rim, so they stand along the edges of the lattice and nowhere inside it;
+- the detector is a rack of crystals four pixels apart, so it has no seam;
+- the drill pipe is a column (a side and an end, no rim);
+- the beam tube is laid in pieces like the tap's rings: a straight and a bend, each a whole face.
+
+check() is run before anything is written:
+- every texture is 16x16 and on its own ramps, and every ramp is in art/palette.gpl;
+- only the lattice has holes, its rim has none, and at least a third of its panel is open;
+- the drum, the magnet and the detector close their frame while they are loose;
+- a panel meets the next block: the bands repeat sideways, the cross and the rack both ways, the
+  pipe upwards;
+- a detail tile is its panel outside the middle ten pixels, shows something, and no two are alike;
+- the tube's straight reads the same from both of its long sides and the bend's two ends are the
+  straight's end, so the beam has no step however the pieces are turned;
+- the fronts carry their wall's two-pixel rim.
+
+--selftest breaks a texture in code for each check and prints RED when check() failed on the
+assertion meant for it.
+"""
+
+import sys
+from math import hypot
+from pathlib import Path
+
+from PIL import Image
+
+from generate_ebf_textures import check_item_alpha, check_on_ramps, check_opaque, check_size
+from generate_new_machine_candidates import (BLUE, KEY, RAMPS, autoclave_front, collider_front, cryostat, detector, drill_front,
+                                             drill_pipe, flanged, lid, red_lattice)
+from generate_blast_furnace_textures import STEEL
+from generate_item_mockups import CASING, COPPER, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID, Canvas
+from generate_ore_textures import palette
+from generate_refinery_reactor_candidates import GLASS
+
+ROOT = Path(__file__).resolve().parents[2]
+BLOCKS = ROOT / "src/main/resources/assets/actualgenerators/textures/block"
+ITEMS = ROOT / "src/main/resources/assets/actualgenerators/textures/item"
+SHEET = ROOT / "art/mockups/candidates/new_machine_textures.png"
+SIZE = 16
+CLEAR = (0, 0, 0, 0)
+INNER = range(3, 13)
+
+
+def rgba(image):
+    return image.convert("RGBA")
+
+
+def dot(image, x, y, colour):
+    image.putpixel((x, y), tuple(colour) + (255,))
+
+
+def ringed(tile, colour):
+    """A loose block: the tile with a dark line round it."""
+    out = tile.copy()
+    for n in range(SIZE):
+        for x, y in ((n, 0), (n, SIZE - 1), (0, n), (SIZE - 1, n)):
+            dot(out, x, y, colour)
+    return out
+
+
+def strapped(tile, light, dark):
+    """The end of a wall of bands: a strap down either side, lit from the left. It stops short of
+    the corners, which the model also draws along a top edge whose neighbours go on."""
+    out = tile.copy()
+    for y in range(2, SIZE - 2):
+        dot(out, 0, y, light)
+        dot(out, 1, y, dark)
+        dot(out, SIZE - 2, y, light)
+        dot(out, SIZE - 1, y, dark)
+    return out
+
+
+def detail(base, ox, oy, rows):
+    """The base with a detail drawn on it from a map; '.' keeps what is there."""
+    out = base.copy()
+    for y, row in enumerate(rows):
+        for x, char in enumerate(row):
+            if char != ".":
+                dot(out, ox + x, oy + y, KEY[char])
+    return out
+
+
+# ---------------------------------------------------------------- the vessel
+
+def drum():
+    return rgba(flanged())
+
+
+def drum_details():
+    """A pressure gauge, a valve wheel, a patch riveted over the plate, a pilot light."""
+    base = drum()
+    return [
+        detail(base, 5, 7, (".aeea.",
+                            "eYYYYd",
+                            "eYaYYd",
+                            "eYYBYd",
+                            "dYYYYb",
+                            ".dbba.")),
+        detail(base, 5, 7, (".DDDD.",
+                            "D.dc.C",
+                            "Ddeedb",
+                            "DcddcB",
+                            "C.cb.B",
+                            ".CBBB.")),
+        detail(base, 3, 7, ("eeeeeeeeed",
+                            "edccccccda",
+                            "ecbccccbca",
+                            "ecccccccca",
+                            "edccccccda",
+                            "daaaaaaaaa")),
+        detail(base, 6, 8, ("aaaa",
+                            "aDEa",
+                            "aCDa",
+                            "aaaa")),
+    ]
+
+
+# ---------------------------------------------------------------- the derrick
+
+def cross():
+    """The lattice with neither leg nor beam: two bars from corner to corner and a bolt where they meet."""
+    out = Image.new("RGBA", (SIZE, SIZE), CLEAR)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if (x + y) % SIZE in (SIZE - 1, 0):
+                dot(out, x, y, HEAT[2] if (x + y) % SIZE else HEAT[0])
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if (x - y) % SIZE in (0, 1):
+                dot(out, x, y, HEAT[0] if (x - y) % SIZE else HEAT[3])
+    for x, y, colour in ((7, 7, STEEL[4]), (8, 7, STEEL[3]), (7, 8, STEEL[3]), (8, 8, STEEL[1])):
+        dot(out, x, y, colour)
+    return out
+
+
+def girder():
+    """The cross in its legs and beams: what a block of the derrick shows where nothing stands beside it."""
+    out = cross()
+    for n in range(SIZE):
+        for x, y, colour in ((0, n, HEAT[3]), (1, n, HEAT[0]), (SIZE - 2, n, HEAT[2]), (SIZE - 1, n, HEAT[0])):
+            dot(out, x, y, colour)
+    # The beams over the legs: a corner is drawn along a beam that goes on, too, and has to be beam there.
+    for n in range(SIZE):
+        for x, y, colour in ((n, 1, HEAT[0]), (n, SIZE - 2, HEAT[2]), (n, SIZE - 1, HEAT[0]), (n, 0, HEAT[3])):
+            dot(out, x, y, colour)
+    return out
+
+
+def girder_details():
+    """A gusset plate bolted over the crossing, and a work lamp hung in it."""
+    base = cross()
+    return [
+        detail(base, 4, 4, (".DDDDDD.",
+                            "DDDDDDDC",
+                            "DDeDDeDC",
+                            "DDDDDDDC",
+                            "DDDDDDDC",
+                            "DDeDDeDC",
+                            "DDDDDDCB",
+                            ".CCCCCB.")),
+        detail(base, 5, 5, (".aaaa.",
+                            "abJJba",
+                            "aJJJJa",
+                            "aJJJIa",
+                            "abIIba",
+                            ".aaaa.")),
+    ]
+
+
+# ---------------------------------------------------------------- the pipe
+
+def pipe():
+    return rgba(drill_pipe())
+
+
+def pipe_details():
+    """A painted ring on the pipe, and mud run down it."""
+    base = pipe()
+    return [
+        detail(base, 5, 2, ("DEEDCB", "CDDCBA")),
+        detail(base, 5, 3, ("n.nm..", "nnnm..", ".nmm..")),
+    ]
+
+
+def pipe_end():
+    """The pipe from above: its wall round the bore, on the dark ground of its side."""
+    out = Image.new("RGBA", (SIZE, SIZE), CASING[0] + (255,))
+    for y in range(SIZE):
+        for x in range(SIZE):
+            away = hypot(x - 7.5, y - 7.5)
+            if away < 2:
+                dot(out, x, y, STEEL[0])
+            elif away < 4.6:
+                dot(out, x, y, STEEL[3] if x + y < 14 else STEEL[2] if x + y < 17 else STEEL[1])
+    return out
+
+
+# ---------------------------------------------------------------- the ring
+
+def tank():
+    return rgba(cryostat())
+
+
+def tank_details():
+    """A cable port, a relief valve, frost on the cold side."""
+    base = tank()
+    frost = base.copy()
+    for x, y in ((3, 11), (4, 11), (5, 11), (6, 11), (8, 11), (9, 11), (10, 11), (12, 11), (4, 12), (5, 12), (9, 12), (10, 12), (5, 10), (10, 10)):
+        dot(frost, x, y, BLUE[4])
+    for x, y in ((4, 10), (9, 10), (6, 12), (11, 11)):
+        dot(frost, x, y, BLUE[3])
+    return [
+        detail(base, 5, 3, (".YYYX.",
+                            "YaaaaV",
+                            "YaonaV",
+                            "XanmaV",
+                            "XaaaaU",
+                            ".VVUU.")),
+        detail(base, 6, 9, (".YX.", "YYXV", ".XV.", "XWVU")),
+        frost,
+    ]
+
+
+LIT = {"O": "J", "N": "J", "M": "I", "L": "H"}  # a crystal of the rack a particle went through
+DEAD = {"O": "3", "N": "2", "M": "1", "L": "1"}
+
+
+def rack():
+    return rgba(detector())
+
+
+def crystals(cells, shades):
+    """The rack with some of its crystals in other shades; a cell is one crystal, 0 to 3 either way."""
+    out = rack()
+    swap = {KEY[a]: KEY[b] for a, b in shades.items()}
+    for cx, cy in cells:
+        for y in range(4 * cy + 1, 4 * cy + 4):
+            for x in range(4 * cx + 1, 4 * cx + 4):
+                colour = out.getpixel((x, y))[:3]
+                dot(out, x, y, swap.get(colour, colour))
+    return out
+
+
+def rack_details():
+    """A shower caught by four crystals, a track through two, a readout board, one crystal gone dark."""
+    board = detail(rack(), 4, 5, ("33333332",
+                                  "32222221",
+                                  "32N2N2N1",
+                                  "32222221",
+                                  "32oo2oo1",
+                                  "21111111"))
+    return [crystals(((1, 1), (2, 1), (1, 2), (2, 2)), LIT), crystals(((1, 2), (2, 1)), LIT), board, crystals(((2, 2),), DEAD)]
+
+
+def rack_framed():
+    """The rack where the wall ends: a steel edge round it."""
+    out = rack()
+    for n in range(SIZE):
+        dot(out, n, 0, STEEL[3])
+        dot(out, 0, n, STEEL[3])
+    for n in range(SIZE):
+        dot(out, n, SIZE - 1, STEEL[0])
+        dot(out, SIZE - 1, n, STEEL[0])
+    return out
+
+
+BEAM = {6: FLUX[2], 7: FLUX[4], 8: FLUX[4], 9: FLUX[2]}
+
+
+def tube_shade(across, along):
+    """The tube's shade so far across it, counted from a rail: rail, glass, the beam in the middle, glass, rail."""
+    if across <= 0 or across >= SIZE - 1:
+        return STEEL[3]
+    if across in (1, SIZE - 2):
+        return STEEL[1]
+    if across in BEAM:
+        return BEAM[across]
+    if across in (5, 10):
+        return GLASS[3]
+    # A glint on the glass, away from the ends so that no two pieces have to agree on it.
+    return GLASS[2] if 4 <= along <= 6 and across in (3, 12) else GLASS[1]
+
+
+def tube_straight(lit=True):
+    out = Image.new("RGBA", (SIZE, SIZE), CLEAR)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            colour = tube_shade(y, x)
+            dot(out, x, y, colour if lit or colour not in BEAM.values() else GLASS[0])
+    return out
+
+
+def tube_bend():
+    """From the left edge to the top one, round the top-left corner."""
+    out = Image.new("RGBA", (SIZE, SIZE), CLEAR)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if x == 0 or y == 0:
+                colour = tube_shade(max(x, y), 0)
+            elif max(x, y) == SIZE - 1:
+                colour = STEEL[3]
+            else:
+                colour = tube_shade(min(SIZE - 3, int(hypot(x + 0.5, y + 0.5))), 0)
+            dot(out, x, y, colour)
+    dot(out, SIZE - 2, 0, STEEL[1])
+    dot(out, 0, SIZE - 2, STEEL[1])
+    return out
+
+
+# ---------------------------------------------------------------- the controllers' fronts
+
+WINDOW = (4, 3, 11, 10)  # what front() draws its picture in, and the bar under it at y 12
+
+
+def switched_off(colour):
+    """The same shade two steps down its ramp: a picture nobody has switched on."""
+    for ramp in RAMPS.values():
+        if colour in ramp:
+            return ramp[max(0, ramp.index(colour) - 2)]
+    return colour
+
+
+def on_wall(drawn, wall, lit):
+    """A front of the sheet, its window and its bar, let into the wall its controller stands in."""
+    out = wall.copy()
+    x0, y0, x1, y1 = WINDOW
+    for y in list(range(y0, y1 + 1)) + [12]:
+        for x in range(x0, x1 + 1):
+            if y == 12 and x == x1:
+                continue
+            colour = drawn.getpixel((x, y))[:3]
+            dot(out, x, y, colour if lit else switched_off(colour))
+    return out
+
+
+# ---------------------------------------------------------------- the crystal
+
+def scintillator():
+    """A square bar of lead tungstate standing aslant, clear as glass, a spark of what went through it."""
+    c = Canvas()
+    rows = (
+        "................",
+        "..........bb....",
+        ".........bNNb...",
+        "........bNOOMb..",
+        ".......bNOONMb..",
+        "......bNOONMLb..",
+        ".....bNOJNMLb...",
+        "....bNOJJILb....",
+        "...bNOONJLb.....",
+        "..bNOONMLb......",
+        "..bOONMLb.......",
+        "..bMNMLb........",
+        "...bLLb.........",
+        "....bb..........",
+        "................",
+        "................",
+    )
+    for y, row in enumerate(rows):
+        assert len(row) == SIZE, f"row {y} of the crystal is {len(row)} wide"
+        for x, char in enumerate(row):
+            if char != ".":
+                c.dot(x, y, FLUX[0] if char == "b" else KEY[char])
+    return rgba(c.img)
+
+
+# ---------------------------------------------------------------- the list, and its checks
+
+DRUM = (STEEL, SILVER, HEAT, COPPER)
+LATTICE = (HEAT, STEEL, GOLD)
+PIPE = (CASING, STEEL, HEAT, COPPER)
+TANK = (BLUE, SILVER, STEEL, COPPER)
+RACK = (CASING, FLUX, GOLD, STEEL, COPPER)
+TUBE = (GLASS, STEEL, FLUX)
+FRONT = (STEEL, SILVER, HEAT, COPPER, CASING, FLUX, VOID, GOLD, SCORCH)
+
+
+def wall(name):
+    return rgba(Image.open(BLOCKS / f"{name}.png"))
+
+
+def everything():
+    """name -> (directory, image, the ramps it may wear)."""
+    out = {}
+
+    def block(name, image, ramps):
+        out[name] = (BLOCKS, image, ramps)
+
+    drum_loose, drum_formed = ringed(drum(), STEEL[0]), strapped(drum(), STEEL[3], STEEL[0])
+    block("pressure_casing", drum_loose, DRUM)
+    block("pressure_casing_formed", drum_formed, DRUM)
+    block("pressure_casing_panel", drum(), DRUM)
+    block("pressure_casing_top", ringed(rgba(lid(STEEL)), STEEL[0]), DRUM)
+    block("pressure_casing_top_formed", rgba(lid(STEEL)), DRUM)
+    block("derrick_frame", rgba(red_lattice()), LATTICE)
+    block("derrick_frame_formed", girder(), LATTICE)
+    block("derrick_frame_panel", cross(), LATTICE)
+    block("drill_pipe", ringed(pipe(), CASING[1]), PIPE)
+    block("drill_pipe_formed", pipe(), PIPE)
+    block("drill_pipe_top", ringed(pipe_end(), CASING[1]), PIPE)
+    block("drill_pipe_top_formed", pipe_end(), PIPE)
+    block("beam_magnet", ringed(tank(), BLUE[0]), TANK)
+    block("beam_magnet_formed", strapped(tank(), SILVER[3], SILVER[0]), TANK)
+    block("beam_magnet_panel", tank(), TANK)
+    block("beam_magnet_top", ringed(rgba(lid(BLUE)), BLUE[0]), TANK)
+    block("beam_magnet_top_formed", rgba(lid(BLUE)), TANK)
+    block("detector", rack_framed(), RACK)
+    block("detector_formed", rack_framed(), RACK)
+    block("detector_panel", rack(), RACK)
+    block("beam_tube", tube_straight(False), TUBE)
+    block("beam_tube_formed", tube_straight(), TUBE)
+    block("beam_tube_bend", tube_bend(), TUBE)
+    for name, details, ramps in (("pressure_casing_panel", drum_details(), DRUM), ("derrick_frame_panel", girder_details(), LATTICE),
+                                 ("drill_pipe_formed", pipe_details(), PIPE), ("beam_magnet_panel", tank_details(), TANK),
+                                 ("detector_panel", rack_details(), RACK)):
+        for number, image in enumerate(details, 1):
+            block(f"{name}_{number}", image, ramps)
+    extreme, extreme_formed = wall("extreme_temperature_casing"), wall("extreme_temperature_casing_formed")
+    for name, drawn, loose, formed in (("growth_chamber", autoclave_front(), drum_loose, drum_formed),
+                                       ("drilling_rig", drill_front(), extreme, extreme_formed),
+                                       ("particle_collider", collider_front(), extreme, extreme_formed)):
+        block(f"{name}_front", on_wall(rgba(drawn), loose, False), FRONT)
+        block(f"{name}_front_formed", on_wall(rgba(drawn), formed, True), FRONT)
+    out["scintillator_crystal"] = (ITEMS, scintillator(), (FLUX, GOLD))
+    return out
+
+
+HOLED = ("derrick_frame",)
+CLOSED = {"pressure_casing": STEEL, "beam_magnet": BLUE, "detector": STEEL, "drill_pipe": CASING}
+SIDEWAYS = ("pressure_casing_panel", "beam_magnet_panel", "detector_panel", "derrick_frame_panel")
+FRONTS = {"growth_chamber": "pressure_casing", "drilling_rig": "extreme_temperature_casing", "particle_collider": "extreme_temperature_casing"}
+
+
+def pixels():
+    return [(x, y) for y in range(SIZE) for x in range(SIZE)]
+
+
+def details_of(textures):
+    """panel name -> its detail tiles' names."""
+    found = {}
+    for name in textures:
+        base, _, number = name.rpartition("_")
+        if number.isdigit():
+            found.setdefault(base, []).append(name)
+    return found
+
+
+def check_meets(textures):
+    """A panel's edge is what the next block's edge runs on from: the bands and the rack repeat, the
+    cross reaches the corner it leaves by at the corner it comes in."""
+    for name in ("pressure_casing_panel", "beam_magnet_panel", "detector_panel"):
+        image = textures[name][1]
+        for x, y in pixels():
+            assert image.getpixel((x, y)) == image.getpixel(((x + 8) % SIZE, y)), f"{name} does not repeat sideways at {x},{y}"
+    image = textures["detector_panel"][1]
+    for x, y in pixels():
+        assert image.getpixel((x, y)) == image.getpixel((x, (y + 8) % SIZE)), f"detector_panel does not repeat upwards at {x},{y}"
+    image = textures["derrick_frame_panel"][1]
+    for x, y in pixels():
+        inside = 7 <= x <= 8 and 7 <= y <= 8
+        on = (x - y) % SIZE in (0, 1) or (x + y) % SIZE in (SIZE - 1, 0)
+        assert (image.getpixel((x, y))[3] > 0) == (on or inside), f"derrick_frame_panel: the cross is broken at {x},{y}"
+    image = textures["drill_pipe_formed"][1]
+    for x in range(SIZE):
+        assert image.getpixel((x, 0))[:3] in CASING or image.getpixel((x, SIZE - 1))[:3] in STEEL, f"drill_pipe_formed breaks at column {x}"
+
+
+def check_tube(textures):
+    straight, bend = textures["beam_tube_formed"][1], textures["beam_tube_bend"][1]
+    for x, y in pixels():
+        assert straight.getpixel((x, y)) == straight.getpixel((x, SIZE - 1 - y)), f"beam_tube_formed is not its own mirror image at {x},{y}"
+    for n in range(SIZE):
+        end = straight.getpixel((0, n))
+        assert end == straight.getpixel((SIZE - 1, n)), f"beam_tube_formed's two ends differ at {n}"
+        assert bend.getpixel((0, n)) == end, f"beam_tube_bend's left end is not the straight's at {n}"
+        assert bend.getpixel((n, 0)) == end, f"beam_tube_bend's top end is not the straight's at {n}"
+
+
+def check(textures=None, colours=None):
+    textures = textures or everything()
+    colours = colours or palette()
+    for name, (directory, image, ramps) in textures.items():
+        check_size(name, image)
+        check_on_ramps(name, image, ramps)
+        for ramp in ramps:
+            missing = [colour for colour in ramp if colour not in colours]
+            assert not missing, f"{name}: a ramp with {missing[0]} is not in art/palette.gpl"
+        if directory == ITEMS:
+            check_item_alpha(name, image)
+        elif not name.startswith(HOLED):
+            check_opaque(name, image)
+    for name in ("derrick_frame", "derrick_frame_formed"):
+        image = textures[name][1]
+        shut = [p for p in pixels() if min(p) < 2 or max(p) > SIZE - 3]
+        assert all(image.getpixel(p)[3] == 255 for p in shut if name != "derrick_frame" or p[0] < 2 or p[0] > SIZE - 3), \
+            f"{name}: a hole in a leg"
+    for name in ("derrick_frame", "derrick_frame_formed", "derrick_frame_panel"):
+        open_ = sum(1 for p in pixels() if textures[name][1].getpixel(p)[3] == 0)
+        assert open_ * 3 >= SIZE * SIZE, f"{name} is no lattice: {open_} pixels open"
+    for name, ramp in CLOSED.items():
+        image = textures[name][1]
+        stray = [p for p in pixels() if (min(p) == 0 or max(p) == SIZE - 1) and image.getpixel(p)[:3] not in ramp]
+        assert not stray, f"{name} does not close its frame at {stray[0]}"
+    check_meets(textures)
+    for panel, names in details_of(textures).items():
+        plain = textures[panel][1]
+        seen = []
+        for name in names:
+            image = textures[name][1]
+            changed = [p for p in pixels() if image.getpixel(p) != plain.getpixel(p)]
+            outside = [p for p in changed if p[0] not in INNER or p[1] not in INNER]
+            # A column is drawn whole, so its details only keep off its ends.
+            assert not outside or panel == "drill_pipe_formed" and all(0 < y < SIZE - 1 for _, y in outside), \
+                f"{name} is not {panel} at {outside[0]}"
+            assert len(changed) >= 6, f"{name} shows nothing: {len(changed)} pixels"
+            assert image.tobytes() not in seen, f"{name} is another detail over again"
+            seen.append(image.tobytes())
+    check_tube(textures)
+    for machine, casing in FRONTS.items():
+        for suffix in ("", "_formed"):
+            front = textures[f"{machine}_front{suffix}"][1]
+            around = textures[f"{casing}{suffix}"][1] if f"{casing}{suffix}" in textures else wall(f"{casing}{suffix}")
+            for p in pixels():
+                if min(p) < 2 or max(p) > SIZE - 3:
+                    assert front.getpixel(p) == around.getpixel(p), f"{machine}_front{suffix}: rim is not {casing}{suffix}'s at {p}"
+    return textures
+
+
+def selftest():
+    """Every check on a texture broken on purpose, red for the reason the case is about."""
+
+    def broken(name, change):
+        textures = everything()
+        directory, image, ramps = textures[name]
+        image = image.copy()
+        image = change(image) or image
+        textures[name] = (directory, image, ramps)
+        return dict(textures=textures)
+
+    def spot(x, y, colour):
+        return lambda image: image.putpixel((x, y), tuple(colour) + (255,) if len(colour) == 3 else colour)
+
+    cases = [
+        ("a colour of nobody's on the drum", broken("pressure_casing_panel", spot(8, 8, (1, 2, 3))), "off its ramps"),
+        ("a hole in the magnet", broken("beam_magnet_formed", spot(5, 5, CLEAR)), "a hole in a block"),
+        ("a hole in the derrick's leg", broken("derrick_frame_formed", spot(0, 9, CLEAR)), "a hole in a leg"),
+        ("the lattice filled in", broken("derrick_frame_panel", lambda image: Image.new("RGBA", (SIZE, SIZE), HEAT[2] + (255,))), "is no lattice"),
+        ("the loose drum without its line", broken("pressure_casing", spot(0, 8, SILVER[4])), "does not close its frame"),
+        ("a bolt more on one side of the flange", broken("pressure_casing_panel", spot(1, 2, STEEL[4])), "does not repeat sideways"),
+        ("a pixel out of the cross", broken("derrick_frame_panel", spot(3, 3, CLEAR)), "the cross is broken"),
+        ("a detail over the rim", broken("pressure_casing_panel_1", spot(1, 8, STEEL[4])), "is not pressure_casing_panel at"),
+        ("a detail that shows nothing", broken("detector_panel_4", lambda image: rack()), "shows nothing"),
+        ("one detail twice", broken("beam_magnet_panel_2", lambda image: tank_details()[0]), "over again"),
+        ("the beam a pixel off in the straight", broken("beam_tube_formed", spot(8, 6, GLASS[1])), "not its own mirror image"),
+        ("the bend's beam a pixel out at its end", broken("beam_tube_bend", spot(0, 6, GLASS[1])), "left end is not the straight's"),
+        ("a front over the wall's rim", broken("drilling_rig_front_formed", spot(1, 1, STEEL[4])), "rim is not extreme_temperature_casing_formed's"),
+        ("the crystal at half alpha", broken("scintillator_crystal", spot(8, 6, FLUX[3] + (128,))), "half-clear"),
+        ("a ramp the palette does not hold", dict(colours=[c for c in palette() if c != BLUE[2]]), "is not in art/palette.gpl"),
+    ]
+    green = True
+    for label, arguments, meant in cases:
+        try:
+            check(**arguments)
+        except AssertionError as error:
+            red = meant in str(error)
+            print(f"{'RED' if red else 'WRONG RED'}: {label}: {error}")
+            green &= red
+            continue
+        print(f"GREEN (should be red): {label}")
+        green = False
+    return green
+
+
+# ---------------------------------------------------------------- the sheet: walls as the game joins them
+
+def joined(textures, name, left, right, up, down, middle=0, frame=None):
+    """A formed face: the panel's rim where a block stands, the block's own where none does."""
+    panel = textures[f"{name}_panel"][1]
+    own = frame or textures[f"{name}_formed"][1]
+    centre = frame or (panel if middle == 0 else textures[f"{name}_panel_{middle}"][1])
+    out = Image.new("RGBA", (SIZE, SIZE), CLEAR)
+    for x, y in pixels():
+        u = left if x < 2 else right if x > 13 else None
+        v = up if y < 2 else down if y > 13 else None
+        source = own if u is False or v is False else centre if u is None and v is None else panel
+        out.putpixel((x, y), source.getpixel((x, y)))
+    return out
+
+
+def sheet(textures):
+    scale, back = 6, (40, 40, 46, 255)
+    names = list(textures)
+    columns = 12
+    rows = (len(names) + columns - 1) // columns
+    wall_tall = 4
+    image = Image.new("RGBA", (columns * 18, rows * 18 + 4 + wall_tall * 18), back)
+    for index, name in enumerate(names):
+        image.alpha_composite(textures[name][1], (index % columns * 18 + 1, index // columns * 18 + 1))
+    top = rows * 18 + 4
+    x = 1
+    for name, across in (("pressure_casing", 3), ("beam_magnet", 3), ("detector", 3), ("derrick_frame", 3)):
+        details = len(details_of(textures)[f"{name}_panel"])
+        for column in range(across):
+            for row in range(4):
+                middle = (column * 3 + row * 5) % 7
+                tile = joined(textures, name, column > 0, column < across - 1, row > 0, row < 3, middle if middle <= details else 0)
+                image.alpha_composite(tile, (x + column * SIZE, top + row * SIZE))
+        x += across * SIZE + 3
+    image = image.resize((image.width * scale, image.height * scale), Image.NEAREST)
+    SHEET.parent.mkdir(parents=True, exist_ok=True)
+    image.convert("RGB").save(SHEET)
+
+
+def main():
+    if "--selftest" in sys.argv:
+        sys.exit(0 if selftest() else 1)
+    textures = check()
+    for name, (directory, image, _) in textures.items():
+        directory.mkdir(parents=True, exist_ok=True)
+        image.save(directory / f"{name}.png")
+    sheet(textures)
+    print(f"checked and wrote {len(textures)} textures and {SHEET.relative_to(ROOT).as_posix()}")
+
+
+if __name__ == "__main__":
+    main()

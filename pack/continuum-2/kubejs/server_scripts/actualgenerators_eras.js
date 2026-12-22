@@ -18,9 +18,9 @@
 // Every item of the mod stands in exactly ONE of the three lists.
 // To move an item: cut its line out of one list and paste it into another, then /reload.
 //
-// Prehistoric: what the first age can make and use with nothing of a later one: the Hammer,
-// the dusts, the Magnet and the Refractory Bricks. (The Crude Blast Furnace, the Calcite
-// Blend and the mod's own steel have a line here too: actualgenerators_gates.js takes their
+// Prehistoric: what the first age can make and use with nothing of a later one: the Magnet
+// and the Refractory Bricks. (The Hammer, the Crude Blast Furnace, the Calcite Blend, four
+// dusts and the mod's own steel have a line here too: actualgenerators_gates.js takes their
 // recipes out, and what was made before stays where it is.)
 // Modern: everything else. Every machine of the mod is built on the Machine Casing, which
 // in this pack takes a Basic Machine Hull (actualgenerators_gates.js), so the machines, and
@@ -31,7 +31,6 @@
 // ---------------------------------------------------------------------------------------
 const actualGeneratorsPrehistoric = [
   'actualgenerators:calcite_blend',
-  'actualgenerators:calcite_dust',
   'actualgenerators:coal_dust',
   'actualgenerators:copper_dust',
   'actualgenerators:crude_blast_furnace',
@@ -49,6 +48,7 @@ const actualGeneratorsModern = [
   'actualgenerators:aluminum_ingot',
   'actualgenerators:annihilation_furnace',
   'actualgenerators:bauxite_ore',
+  'actualgenerators:calcite_dust',
   'actualgenerators:capacitance_cage',
   'actualgenerators:chemical_reactor',
   'actualgenerators:circuit_board',

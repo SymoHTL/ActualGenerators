@@ -191,15 +191,27 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // And the jar is ALL of the mod: every class and resource the build made that is not one of
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
 // the classes directory), so an exclude that took one class too many would first show there.
-// And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2 or
-// spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2,
+// Modern Industrialization, Mekanism or spark, and names a class of compat/ only where it is one of the doors listed here, each of
 // which asks ModList first. The gametests without those mods (-Pbare) run a server, which
 // loads no screen; a screen that named JEI would first fail in a player's game without JEI.
 def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
+                 'aztech/modern_industrialization/', 'aztech.modern_industrialization.',
+                 // Not 'mekanism/' alone: our own compat/mekanism/ has that in its path.
+                 'mekanism/api/', 'mekanism.api.', 'mekanism/common/', 'mekanism.common.',
+                 'mekanism/client/', 'mekanism.client.',
+                 'blusunrize/', 'blusunrize.', 'rearth/oritech/', 'rearth.oritech.',
+                 'igentuman/', 'igentuman.', 'advRocketry/', 'advRocketry.',
                  'me/lucko/spark/', 'me.lucko.spark.']
 def compatDoors = [
-        'dev/symo/actualgenerators/ActualGenerators.class'        : 'dev/symo/actualgenerators/compat/ae2/Ae2Compat',
-        'dev/symo/actualgenerators/client/LogicPadScreen.class'   : 'dev/symo/actualgenerators/compat/guideme/GuideCompat',
+        'dev/symo/actualgenerators/ActualGenerators.class'        : ['dev/symo/actualgenerators/compat/ae2/Ae2Compat',
+                                                                     'dev/symo/actualgenerators/compat/mi/MiCompat',
+                                                                     'dev/symo/actualgenerators/compat/immersiveengineering/IeCompat',
+                                                                     'dev/symo/actualgenerators/compat/oritech/OritechCompat',
+                                                                     'dev/symo/actualgenerators/compat/nuclearcraft/NuclearCraftCompat',
+                                                                     'dev/symo/actualgenerators/compat/advancedrocketry/AdvancedRocketryCompat',
+                                                                     'dev/symo/actualgenerators/compat/mekanism/MekanismCompat'],
+        'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
 def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
@@ -254,9 +266,9 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
                         if (other != null) {
                             offenders << "${entry.name} names a class of another mod (${other}) outside compat/: a game without that mod cannot load it"
                         }
-                        def door = doors[entry.name]
+                        def open = doors[entry.name] ?: []
                         (body =~ /dev[\/.]symo[\/.]actualgenerators[\/.]compat[\/.][A-Za-z0-9_\/.$]+/).collect { it.replace('.', '/') }.unique().each { reached ->
-                            if (door == null || !(reached == door || reached.startsWith(door + '$'))) {
+                            if (!open.any { door -> reached == door || reached.startsWith(door + '$') }) {
                                 offenders << "${entry.name} names ${reached}: a class of compat/ is reached only through a door that asks ModList first (compatDoors in build.gradle)"
                             }
                         }
@@ -1017,12 +1029,20 @@ tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
 // pack's own era tag), so a misspelt id would leave its item in the Future without a word; and a
 // recipe taken out under a name datagen no longer writes leaves the mod's recipe beside the
 // pack's. design/continuum-2-balance.md, section 9.
+// Since 2026-12-22 that pack gets fixes only (Symo: "nono this doesnt go into continuum no new stuff
+// there only fixes"), from the branch continuum/fixes. What the main line has beyond it is
+// pack/continuum-2/not-in-this-pack.txt: the checks below leave those items out, and are red for one
+// the mod does not register and for one a script or the unifier file of that pack names anyway.
+def notInContinuum2 = file('pack/continuum-2/not-in-this-pack.txt')
+def readNotInContinuum2 = { File list -> list.readLines('UTF-8').collect { it.trim() }.findAll { it && !it.startsWith('#') } as Set }
+
 def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptGivesEveryItemOneEra') {
     def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js')
     def frozen = file('frozen-ids.txt')
     def recipes = file('src/generated/resources/data/actualgenerators/recipe')
     inputs.file(script)
     inputs.file(frozen)
+    inputs.file(notInContinuum2)
     inputs.dir(recipes)
     doLast {
         def items = frozen.readLines('UTF-8').collect { it.trim() }
@@ -1035,6 +1055,7 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
         // A line commented out tags nothing, so it is not read as part of a list.
         def text = script.readLines('UTF-8').collect { it.replaceFirst(/\/\/.*$/, '') }.join('\n')
         def wrong = []
+        def notThere = readNotInContinuum2(notInContinuum2)
         def listOf = [:]
         ['actualGeneratorsPrehistoric', 'actualGeneratorsModern', 'actualGeneratorsFuture'].each { name ->
             def list = (text =~ ('(?s)const ' + name + ' = \\[(.*?)\\]'))
@@ -1050,6 +1071,9 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
                 if (!items.contains(id)) {
                     wrong << "${name} names ${id}, which is no item of the mod"
                 }
+                if (notThere.contains(id)) {
+                    wrong << "${name} names ${id}, which is in ${notInContinuum2.name}"
+                }
                 if (listOf.containsKey(id)) {
                     wrong << "${id} is in ${listOf[id]} and in ${name}"
                 } else {
@@ -1057,7 +1081,8 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
                 }
             }
         }
-        (items - listOf.keySet()).sort().each { wrong << "${it} is in no era list" }
+        (items - listOf.keySet() - notThere).sort().each { wrong << "${it} is in no era list and not in ${notInContinuum2.name}" }
+        (notThere - items).sort().each { wrong << "${notInContinuum2.name} names ${it}, which is no item of the mod" }
         def removed = (text =~ /remove\(\{\s*id\s*:\s*'actualgenerators:([^']+)'/).collect { it[1] }
         if (removed.isEmpty()) {
             wrong << "the script takes out no recipe by its id; the recipe check read nothing"
@@ -1071,8 +1096,8 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
             throw new GradleException("checkThePackScriptGivesEveryItemOneEra: ${wrong.size()} thing(s) wrong in "
                     + "${script.name}:\n  " + wrong.join('\n  '))
         }
-        logger.lifecycle("checkThePackScriptGivesEveryItemOneEra: ${items.size()} items, each in one era list; "
-                + "${removed.size()} recipes taken out, each one datagen writes")
+        logger.lifecycle("checkThePackScriptGivesEveryItemOneEra: ${items.size() - notThere.size()} items, each in one "
+                + "era list, and ${notThere.size()} the pack does not get; ${removed.size()} recipes taken out, each one datagen writes")
     }
 }
 tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
@@ -1088,7 +1113,10 @@ tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
 // modifier datagen writes has its "neoforge:none" in the data pack and the data pack holds no
 // other; and nothing that can only be made out of a gated item is in the era script's
 // Prehistoric list (the Resonance Crusher was: two dust an ore before the pack's first
-// macerator).
+// macerator); and what a recipe taken out made is still made by a recipe left in, is one of
+// the unifier file's items (the pack's item stands for it) or is hidden, so no removal
+// leaves an item of the mod on show that nothing makes (the Hammer, once its sixteen
+// recipes and its own went out on 2026-12-22).
 def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
     def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_gates.js')
     def eras = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js')
@@ -1096,7 +1124,8 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
     def frozen = file('frozen-ids.txt')
     def recipes = file('src/generated/resources/data/actualgenerators/recipe')
     def modifiers = file('src/generated/resources/data/actualgenerators/neoforge/biome_modifier')
-    inputs.files(script, eras, frozen)
+    def unifier = file('pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json')
+    inputs.files(script, eras, frozen, unifier, notInContinuum2)
     inputs.dir(dataPack)
     inputs.dir(recipes)
     inputs.dir(modifiers)
@@ -1126,6 +1155,10 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
         }
 
         // The recipes taken out.
+        def notThere = readNotInContinuum2(notInContinuum2)
+        (text =~ /'(actualgenerators:[a-z_0-9]+)'/).collect { it[1] }.toSet().findAll { notThere.contains(it) }.each {
+            wrong << "the script names ${it}, which is in ${notInContinuum2.name}"
+        }
         def out = listIn(text, 'actualGeneratorsRecipesOut')
         out.countBy { it }.findAll { it.value > 1 }.each { wrong << "${it.key} is taken out twice" }
         out.each { id ->
@@ -1187,7 +1220,8 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
         }
 
         // What is hidden can no longer be made.
-        listIn(text, 'actualGeneratorsNoLongerMade').each { id ->
+        def hidden = listIn(text, 'actualGeneratorsNoLongerMade')
+        hidden.each { id ->
             if (!items.contains(id)) {
                 wrong << "the script hides ${id}, which is no item of the mod"
             } else if (!out.contains(id)) {
@@ -1248,13 +1282,51 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
             wrong << "${it} is in the era script's Prehistoric list and is made only out of what this script gates"
         }
 
+        // What a recipe taken out made is still made, the pack's, or hidden.
+        def resultsOf = { parsed ->
+            def ids = []
+            if (parsed.result instanceof Map && parsed.result.id) {
+                ids << parsed.result.id.toString()
+            }
+            if (parsed.results instanceof List) {
+                parsed.results.findAll { it instanceof Map && it.id }.each { ids << it.id.toString() }
+            }
+            return ids.findAll { it.startsWith('actualgenerators:') }
+        }
+        def unified = (slurper.parse(unifier).items ?: [:]).keySet()
+        if (unified.isEmpty()) {
+            wrong << "${unifier.name} names no item; what a removal leaves unmade was checked against nothing"
+        }
+        def stillMade = rewritten.collect { "actualgenerators:${it}".toString() } as Set
+        def lost = [:]
+        recipes.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (!f.name.endsWith('.json')) {
+                return
+            }
+            def id = 'actualgenerators:' + recipes.toPath().relativize(f.toPath()).toString().replace('\\', '/').replaceAll(/\.json$/, '')
+            def made = resultsOf(slurper.parse(f))
+            if (out.contains(id)) {
+                made.each { lost[it] = id }
+            } else {
+                stillMade.addAll(made)
+            }
+        }
+        if (out && lost.isEmpty()) {
+            wrong << "no recipe taken out makes an item of the mod; what a removal leaves unmade was checked against nothing"
+        }
+        lost.findAll { item, id -> !stillMade.contains(item) && !unified.contains(item) && !hidden.contains(item) }.each { item, id ->
+            wrong << ("${item} can no longer be made (${id} is taken out and no recipe left in makes it) "
+                    + "and is neither one of ${unifier.name}'s items nor hidden")
+        }
+
         if (wrong) {
             throw new GradleException("checkThePackGatesFitTheMod: ${wrong.size()} thing(s) wrong in pack/continuum-2 "
                     + "(${script.name}, the data pack, ${eras.name}):\n  " + wrong.join('\n  '))
         }
         logger.lifecycle("checkThePackGatesFitTheMod: ${out.size()} recipes taken out and ${rewritten.size()} written "
                 + "again, each one datagen writes; ${off.size()} ores switched off, all datagen lays; ${gated.size()} "
-                + "items gated, none of them Prehistoric")
+                + "items gated, none of them Prehistoric; ${lost.size()} items a removal made, each still made, the "
+                + "pack's or hidden")
     }
 }
 tasks.named('check') { dependsOn checkThePackGatesFitTheMod }
@@ -1277,7 +1349,7 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
     def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_unify.js')
     def frozen = file('frozen-ids.txt')
     def tagRoot = file('src/generated/resources/data/c/tags/item')
-    inputs.files(unifier, unifiedTags, script, frozen)
+    inputs.files(unifier, unifiedTags, script, frozen, notInContinuum2)
     inputs.dir(tagRoot)
     doLast {
         def slurper = new groovy.json.JsonSlurper()
@@ -1291,6 +1363,7 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
         }
         def ourItems = idsOf('item')
         def ourBlocks = idsOf('block')
+        def notThere = readNotInContinuum2(notInContinuum2)
         def wrong = []
         if (items.isEmpty()) {
             wrong << "${unifier.name} has no \"items\""
@@ -1298,6 +1371,9 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
         items.each { ours, theirs ->
             if (!ourItems.contains(ours)) {
                 wrong << "\"items\" names ${ours}, which is no item of the mod"
+            }
+            if (notThere.contains(ours)) {
+                wrong << "\"items\" names ${ours}, which is in ${notInContinuum2.name}"
             }
             if (theirs.toString().startsWith('actualgenerators:')) {
                 wrong << "\"items\" turns ${ours} into ${theirs}, an item of the mod"
@@ -1320,7 +1396,7 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
             tagsSeen << tag
             slurper.parse(f).values.each { v ->
                 def id = (v instanceof Map ? v.id : v).toString()
-                if (!id.startsWith('actualgenerators:')) {
+                if (!id.startsWith('actualgenerators:') || notThere.contains(id)) {
                     return
                 }
                 if (!items.containsKey(id)) {
@@ -1381,6 +1457,18 @@ dependencies {
     // AE2's crafting-machine hook (compat/ae2): the AE2 of the pack's list, compiled against and
     // never a dependency; the mod loads it only when AE2 is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
+    // Modern Industrialization's multiblock hatches (compat/mi), the same way: a pattern pushed
+    // through the pads asks which structure a hatch belongs to, only when that mod is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('modern-industrialization:') }}"
+    // Four more mods whose multiblocks have their ports on blocks of their own (compat/StructurePorts),
+    // the same way; three of them are on CurseForge's list alone.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('immersiveengineering:') }}"
+    ['oritech-', 'nuclearcraft-neoteric-', 'advanced-rocketry-beyond-'].each { slug ->
+        compileOnly "curse.maven:${project.compat_curse_mods.split(',').collect { it.trim() }.find { it.startsWith(slug) }}"
+    }
+    // Mekanism's chemicals (compat/mekanism), the same way: a kind the pads carry only when that
+    // mod is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('mekanism:') }}"
 
     // GuideME's open-a-page call (compat/guideme): what the pad window's Guide tab presses,
     // compiled against and never a dependency; a screen asks for it only when GuideME is there.
@@ -1400,7 +1488,7 @@ dependencies {
     }
 
     // The pack's mods: at run time only, and on no classpath without -Pcompat or -Pbench (AE2's
-    // API is compiled against above).
+    // API and Modern Industrialization are compiled against above).
     if (compat || bench) {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
     }

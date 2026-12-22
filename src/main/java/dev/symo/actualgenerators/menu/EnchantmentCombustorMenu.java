@@ -79,6 +79,11 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
         return true;
     }
 
+    @Override
+    public boolean arrowOpensRecipes() {
+        return true;
+    }
+
     /** 0 to 1 through the current burn. */
     @Override
     public double progress() {

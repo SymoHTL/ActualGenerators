@@ -3,6 +3,62 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## General improvements (Symo, 2026-12-22; `design/recipe-viewer.md`)
+
+His words: "ok, general improvements we need todo, 1 JEI multiblock tier calculator / 2 JEI
+genereally better UI, compare ours with like mekansim and so on / 3 Tier 2
+machienes/multiblocks / 4 more stuff"
+
+- [x] 1, the calculator, his pick "One size + tabs (Recommended)": a page per multiblock with its
+  size, coils and upgrades, a Blocks and an Output tab. With it, from 4, the "Reverse
+  calculator": type a rate, get the smallest size and upgrades that reach it. Built 2026-12-22
+  (`knowledge/recipe-viewer.md`); untested in game, on the click list.
+- [x] 2, the pages, his pick "A: our window (Recommended)": gauges, the energy bar, the size strip,
+  the arrow at the recipe's own time; a click on a window's arrow opens its recipes, a "+" for
+  the Resonance Crusher, pages for what the generators eat. Built 2026-12-22, the same.
+- [x] 3, tier 2, his pick "New machines" (`design/new-machines.md`): of six candidates "Autoclave",
+  "Deep Drill" and "Collider", on the sheet named "Growth Chamber", "Drilling Rig" and "Particle
+  Collider". Built 2026-12-22 (`knowledge/chamber-rig-collider.md`); untested in game, on the
+  click list.
+- [ ] His to change in the three machines: what differs from the sheet (`design/new-machines.md`,
+  section 6), the German names, the detail tiles of the new walls.
+- [x] None of it goes into FTB Continuum 2: "nono this doesnt go into continuum no new stuff there
+  only fixes" (2026-12-22). That pack's jar comes from the branch `continuum/fixes`.
+- [x] 4a, "Build shopping list": the Build tab's tooltip lists every block the size set still
+  takes, how many you carry of how many, green or red; on a Resize what the old walls give back
+  counts as carried. Built 2026-12-22 (`knowledge/multiblocks.md`); untested in game.
+- [x] 4b, more stuff: "idk we need more, maybe chemical support in the pads, generally more complete
+  of a mod". Mekanism's chemicals as a fifth kind of the pads, built 2026-12-22
+  (`design/pads-chemicals.md`, its calls his to change; `knowledge/pads-chemicals.md`); untested
+  in game, on the click list.
+- [x] 4c, "AE2 for more mods": the ports of one standing multiblock of Immersive Engineering, Oritech,
+  NuclearCraft and Advanced Rocketry are one machine to a pattern, as Modern Industrialization's
+  are (`compat/StructurePorts`, `design/pads-and-ae2-patterns.md`, the last section). Built
+  2026-12-22, run among those mods; untested in game, on the click list. Not TFMG's blast
+  furnace: its hatch does not know its furnace.
+- [ ] His to change in the chemicals: an AE2 pattern with a chemical in it is refused whole, as
+  before; the rate and the price are a fluid's; radioactive ones move like any other.
+- [ ] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" There is no sound of
+  ours: no sound file, no registered sound, and every machine works without a noise. What is heard
+  is the game's own (the click in a window, blocks placed and broken, an upgrade fitted, a Filter
+  taking a block's contents, Corium's burn, the Tesla Array's thunder and rain). Twelve samples went to him the same day, six
+  moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`). Picked that night
+  (section 3 there): Laboratory everywhere but the Electric Blast Furnace, which is Workshop. To build.
+- [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
+  any other mod". It works on their blocks and theirs on our hatches (`knowledge/
+  wrench-and-other-mods.md`); untested in game, on the click list.
+- [ ] A wrench, ours or another mod's, on a machine or a controller of ours: today nothing. His pick
+  2026-12-22: "Turn + pick up": a click turns the block, a crouched click takes it down into the
+  inventory with what is in it; a controller whose multiblock stands is not turned; on a hatch the
+  crouched click stays the IN or OUT toggle. To build.
+- [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
+  armour". The candidates and his picks (all eleven, with changes in his words) are in
+  `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
+- [ ] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
+  Picked that night (`design/world-storage-tools.md`, section 7): five tiers, Lead / Nickel / Silver /
+  Lithium / Darmstadtium, times four a step from 2M FE. To build, before the Flux Vault. A world that
+  has a config already keeps its old numbers for the three there are.
+
 ## FTB Continuum 2 (Symo, 2026-12-20)
 
 His words: "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be able to
@@ -53,14 +109,33 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   of the materials fix put right, the build gate `checkThePackGatesFitTheMod`
   (`design/continuum-2-balance.md`, section 11; the run guide, section 6). NOT RUN in a
   server or a game.
+- [x] The crusher's gems, its bonus and the Hammer. His words of 2026-12-22: "remove diamond and emerald and set the bonus to 0, also remove hammer recepies".
+  Built beside the jar: `actualgenerators_gates.js` takes nineteen more recipes out (49:
+  the crusher's diamond and emerald ore, the Hammer's sixteen and the Hammer's own, the
+  Hammer hidden), Calcite Dust moved to the Modern list (10 / 131 / 2), the bonus as one
+  line of the server's config in the run guide (section 2, step 6b), the build gate reading
+  that nothing a removal made is left with no recipe (`design/continuum-2-balance.md`,
+  section 11, the addendum). NOT RUN in a server or a game.
+- [x] AE2 patterns of items and fluids. His question of 2026-12-22: "1 thing i just notices we have
+  passthourgh and good support for ae2 but what about recepies that hav eitems and fluids? (modern
+  industrialization?)"; his pick "Yes, always one machine (Recommended)". The hatches of one
+  standing Modern Industrialization multiblock are one machine to a pattern
+  (`compat/mi/MiCompat`), and two fluids at one machine need an input tank each
+  (`design/pads-and-ae2-patterns.md`, the last section). Needs a new jar on the server.
+- [x] Another mod's multiblock with ports on separate blocks was still a machine a port. Looked up
+  and built the same day: 4c above.
+- [ ] His to change in the crusher and Hammer change (the agent's calls): the Hammer's own recipe out and the Hammer
+  hidden; Calcite Dust Modern; the crusher's other yields as they are (two dust a raw ore
+  against the pack's one and a half, redstone 8, lapis 12, quartz 2, coal 2).
 - [ ] His to change in the ladder fix (the agent's calls, section 11 there): one hull for
   four casings; where the pack's part sits in each recipe; the hatches, upgrades and Wrench
   Modern; the Crude Blast Furnace and Calcite Blend hidden and not removed; constantan and
-  aluminium still out of our Electric Blast Furnace; Calcite Dust left ours and Prehistoric;
-  the Hammer and every FE figure as they were.
+  aluminium still out of our Electric Blast Furnace; every FE figure as it was. (Calcite
+  Dust Prehistoric and the Hammer as it was: overtaken on 2026-12-22, the entry above.)
 - [ ] The in-game guide still gives the mod's own steel and tungsten recipes
   (`crude-blast-furnace.md`, `electric-blast-furnace.md`, the crusher page's recipes for
-  iron dust), which the pack script takes out. Only a new jar changes a guide page; his call
+  iron dust), which the pack script takes out, and since 2026-12-22 the Hammer's page and
+  the crusher's gems. Only a new jar changes a guide page; his call
   whether the guide says so for packs, or stays as it is.
 - [ ] The proof run of the pack files, owed since 2026-12-21 and not started while a game
   ran on the PC: the whole server set at the pack's versions with the instance's
@@ -800,6 +875,79 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Wrench on other mods' blocks (2026-12-22; only the server needs the new jar)**. With our
+      Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
+      a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
+      mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
+      as our Wrench does.
+- [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
+      client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
+      at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the
+      eye pressed. (1) The hologram: an upright vessel with cut corners and a glass strip up each
+      side; a derrick that narrows to a crown with a pipe down the middle; a ring of arches with a
+      box in front. Step the size with `+`: no stutter on the largest ring (31 across). (2) Build
+      with the blocks in the inventory: the walls join into one surface with no block borders, the
+      controller and every hatch in it; the glass shows the inside, the tube shows a beam that
+      turns the corner where the ring does. (3) The chamber with an energy, an item and a fluid
+      input hatch and an item output hatch, sand, one Nether Quartz a batch and Thermal Brine: the
+      window counts up; a piston pushed or pulled back beside it: "Shaken", the arrow jumps back by a
+      tenth, at most once in five seconds. A chamber of the first size on a floor laid for the
+      second stands. (4) A Thermal Probe used in a chunk: under the heat line a chat
+      line with four ores and their percent. A rig there with FE and Drilling Mud: "Drilling: n of
+      m", then those ores in those shares; a second rig in the same chunk: "Shared by 2 rigs" and
+      half the FE. (5) A collider with lead and nickel: "Beam: n of 2 TeV" climbs for a minute,
+      then a Darmstadtium Ingot every 20 s; the power cut for a second costs five of the climb. An
+      Echo Shard and an Amethyst Shard in the smallest ring: "Needs 7 TeV". (6) The recipe viewer:
+      a page for each kind, the colliding one with its beam, and the three in the Multiblocks tab;
+      the guide's three pages with a structure each. (7) The Ultimate Tier Upgrade and the
+      ultimate hatches take a Nether Star and a Darmstadtium Ingot.
+- [ ] **Chemicals on the pads (2026-12-22; server and every client need the same jar)**: with
+      Mekanism, a pad's window has five tabs, the third a violet flask, "Chemicals"; none of the
+      five pictures touches its box or its triangles. A pad on a chemical tank's front with Out
+      (its redstone button on Ignored), one on another tank's back with In, a charged Energy
+      Injector: the gas crosses, the line under the numbers says mB/t. A Filter in that tab's
+      slot: right click its entry slot with a filled tank, or drag a chemical in from JEI, and
+      the entry shows the chemical's picture in its colour and its name; crouch and use a Filter
+      on a tank and its chemical is listed. Push on, Out off, and the tank set to eject: the gas
+      crosses with nothing configured but the door. A pad set up before today still has every
+      Filter on the tab it was on. A client with an older jar is refused at the door with a
+      message naming the mod.
+- [ ] **The Build tab's shopping list (2026-12-22)**: hover the Build tab of a controller that
+      does not stand: a line for each block with "carried / needed", red where some are missing,
+      green where there are enough; step the size and the numbers follow; put a stack of Machine
+      Casing into the inventory and its line goes up. On a standing box, open Resize, set a
+      bigger size and hover Rebuild or the tab: the same list, with the old walls counted in.
+- [ ] **The recipe viewer (2026-12-22; no test loads the viewer's side)**. (1) Look up a Refinery's
+      uses: its recipes show tall gauges with the amount under each, an energy bar on the right,
+      an arrow with the seconds over it; under the line a size with a `+`, and a click on it
+      steps 3×7×3 to 5×9×5 and changes the batch and the FE/t. (2) The **Multiblocks** tab of the
+      same lookup: the structure stands in the picture, casings joined; `+` makes it larger;
+      Blocks lists blocks and "Made of", a click on a slot opens that item's recipe; Output shows
+      batch, seconds, FE/t, takes and makes a minute; `<` and `>` change the recipe. (3) **Goal**:
+      a small window with a number field; type `500`, Enter: the page is back with the smallest
+      box that makes 500 a minute; `100M` gives the largest and says how many in red. (4) In a
+      Resonance Crusher's window a click on the arrow opens the crushing pages; the `+` on one
+      puts the ore from your inventory into the crusher. (5) A click on the arrow in a formed
+      Electric Blast Furnace's window opens its recipes and its calculator. (6) Pages exist for
+      the Annihilation Furnace, Photovore, Enchantment Combustor, Geothermal Fissure Tap and
+      the Crude Blast Furnace's fuel. What to look at in each: nothing over anything else, no
+      black or purple block in the picture, no stutter while the size is stepped on the Tesla
+      Array (its largest is the worst).
+- [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
+      with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
+      Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,
+      In on for both kinds on that channel; a processing pattern with an item and a fluid. The
+      items and the fluid arrive in the two hatches of one furnace and the job finishes. A
+      Chemical Reactor needs one pad with both kinds on. The same with an Immersive Engineering
+      Mixer (sand, gravel, clay and water: a pad on its item side and one on its fluid input), an
+      Oritech Refinery (two of its Machine Cores) or an Advanced Rocketry Chemical Reactor.
+- [ ] **FTB Continuum 2, the crusher and the Hammer (2026-12-22), NOT RUN anywhere**: with
+      the new `actualgenerators_gates.js` and `actualgenerators_eras.js` in the server and
+      `tunedBonusPermille = 0` in its `config/actualgenerators-server.toml`: the Hammer is
+      not listed in the recipe viewer and no dust has a recipe with one; the Resonance
+      Crusher has no recipe for diamond ore or emerald ore; 64 raw ore through a crusher
+      that says Tuned give exactly 128 dust; Refractory Bricks can be made with Modern
+      Industrialization's Calcite Dust; `/continuum2 era` on our Calcite Dust says Modern.
 - [ ] **FTB Continuum 2, the ladder fix (2026-12-21), NOT RUN anywhere**: with
       `actualgenerators_gates.js`, the new `actualgenerators_eras.js`, the corrected unifier
       file and unify script and the data pack `actualgenerators_no_ores` in the server and
@@ -814,9 +962,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       blend in its hatch, says "No recipe for this".
 - [ ] **FTB Continuum 2, the materials fix (2026-12-21), NOT RUN anywhere**: with
       `config/ftbmaterials/unifier/actualgenerators.json` and `actualgenerators_unify.js` in the
-      server and the server restarted, the Hammer on raw iron gives Modern Industrialization's
-      Iron Dust, the Crude Blast Furnace its Steel Ingot, four of those and a Refractory Bricks
-      block make the Machine Casing, our own dusts and ingots are gone from the recipe viewer,
+      server and the server restarted, the Resonance Crusher on raw iron gives Modern
+      Industrialization's Iron Dust, our own dusts and ingots are gone from the recipe viewer,
       and an old dust of ours in a crafting grid becomes the pack's. Owed with it: the
       whole-server-set run with the pack's `config/ftbmaterials/` copied in
       (`knowledge/pack-compat-run.md`), not started while a game ran on the PC.
@@ -857,7 +1004,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     other pads' windows goes down by one. Pasted somewhere else: it is counted once, and a
     blank Filter put into it takes the count to nought.
   - In FTB Continuum 2 with both pack scripts in (the run guide's checks 5 and 6): with the
-    item in hand `/continuum2 era` says Prehistoric for a Hammer, Modern for a Logic Pad and
+    item in hand `/continuum2 era` says Prehistoric for Refractory Bricks, Modern for a Logic
+    Pad and
     Future for a Tesla Array; the recipe viewer shows the pad with an Eye of Ender, the
     Spawner Siphon with two Blaze Rods and the Tesla Array with a Draconium Ingot, one recipe
     each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;

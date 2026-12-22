@@ -62,6 +62,15 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.DISTILLATION_TRAY.get());
         dropSelf(ModBlocks.CHEMICAL_REACTOR.get());
         dropSelf(ModBlocks.REACTOR_GLASS.get());
+        dropSelf(ModBlocks.GROWTH_CHAMBER.get());
+        dropSelf(ModBlocks.PRESSURE_CASING.get());
+        dropSelf(ModBlocks.DRILLING_RIG.get());
+        dropSelf(ModBlocks.DERRICK_FRAME.get());
+        dropSelf(ModBlocks.DRILL_PIPE.get());
+        dropSelf(ModBlocks.PARTICLE_COLLIDER.get());
+        dropSelf(ModBlocks.BEAM_MAGNET.get());
+        dropSelf(ModBlocks.BEAM_TUBE.get());
+        dropSelf(ModBlocks.DETECTOR.get());
         add(ModBlocks.TESLA_ARRAY.get(), block -> itselfCarrying(block, ModDataComponents.NEXT_SEED.get()));
         dropSelf(ModBlocks.POLYMER_DECKING.get());
         dropSelf(ModBlocks.TESLA_COIL.get());

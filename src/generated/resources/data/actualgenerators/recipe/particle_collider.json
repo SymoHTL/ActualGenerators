@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": {
+      "item": "actualgenerators:detector"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "M": {
+      "item": "actualgenerators:beam_magnet"
+    },
+    "N": {
+      "tag": "c:nether_stars"
+    }
+  },
+  "pattern": [
+    " N ",
+    "MFM",
+    "D D"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:particle_collider"
+  }
+}

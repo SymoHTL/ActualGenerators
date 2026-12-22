@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -129,11 +130,11 @@ public class PadChannel {
 
     /** What one step of a count means for a kind: an item, a bucket, a thousand FE, an item again for stock. */
     public static int unitFor(@Nullable TransferKind kind) {
-        return kind == TransferKind.FLUID || kind == TransferKind.ENERGY ? 1000 : 1;
+        return kind == TransferKind.ENERGY || kind != null && kind.inMillibuckets() ? 1000 : 1;
     }
 
     public static int ceilingFor(@Nullable TransferKind kind) {
-        if (kind == TransferKind.FLUID) {
+        if (kind != null && kind.inMillibuckets()) {
             return MAX_MILLIBUCKETS;
         }
         return kind == TransferKind.ENERGY ? MAX_ENERGY : MAX_ITEMS;
@@ -431,6 +432,10 @@ public class PadChannel {
         return FilterItem.allowsFluid(filter(), fluid, receiving);
     }
 
+    public boolean allowsChemical(ResourceLocation chemical, boolean receiving) {
+        return FilterItem.allowsChemical(filter(), chemical, receiving);
+    }
+
     // ------------------------------------------------------------------ keep, both ways
 
     /** How many more of this item a receiving pad may put into its block. */
@@ -468,6 +473,16 @@ public class PadChannel {
         return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(amountOf(fluid, source) - keep, 0, Integer.MAX_VALUE);
     }
 
+    /** How much more of this chemical a receiving pad may put into its block, in millibuckets. */
+    public long acceptableAmount(ResourceLocation chemical, ChemicalStore target) {
+        return keep <= 0 ? Long.MAX_VALUE : Math.max(0, keep - amountOf(chemical, target));
+    }
+
+    /** How much of this chemical a sending pad may still take out of its block. */
+    public long surplusAmount(ResourceLocation chemical, ChemicalStore source) {
+        return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
+    }
+
     /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */
     void spill(ItemStack stack) {
         pad.spill(stack);
@@ -491,6 +506,16 @@ public class PadChannel {
             FluidStack inTank = handler.getFluidInTank(tank);
             if (FluidStack.isSameFluidSameComponents(inTank, fluid)) {
                 held += inTank.getAmount();
+            }
+        }
+        return held;
+    }
+
+    static long amountOf(ResourceLocation chemical, ChemicalStore store) {
+        long held = 0;
+        for (int tank = 0; tank < store.tanks(); tank++) {
+            if (chemical.equals(store.chemicalIn(tank))) {
+                held += store.amountIn(tank);
             }
         }
         return held;
@@ -542,7 +567,7 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ persistence
 
-    /** Whether there is anything here worth writing down. Most of a pad's forty-eight are blank. */
+    /** Whether there is anything here worth writing down. Most of a pad's are blank. */
     public boolean isBlank() {
         return !insert && !extract && !push && priority == 0 && keep == 0 && amount == 0 && delay == 0
                 && redstoneIn == PadAction.IN.startsWith(kind) && redstoneOut == PadAction.OUT.startsWith(kind)

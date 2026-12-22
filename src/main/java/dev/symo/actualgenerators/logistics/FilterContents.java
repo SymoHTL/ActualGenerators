@@ -10,6 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
@@ -31,8 +32,8 @@ import java.util.Optional;
  * What a Filter item holds: one list of entries, each saying what it stands for, which way it
  * counts, and whether it lets its match through or stops it.
  *
- * <p>An entry pictures an item or a fluid, never both; the click that set it decided which, a
- * left click the bucket, a right click the water. It stands for that thing exactly, or for
+ * <p>An entry pictures an item, a fluid or a chemical ({@link Chemicals}), one of them; the click
+ * that set it decided which, a left click the bucket, a right click the water. It stands for that thing exactly, or for
  * everything with one of its tags (and, from older saves, everything from its mod, any damaged
  * item or any enchanted one; {@link Kind}). Which way it counts is its own two switches: the
  * receiving list, the sending list, or both. A pad reads only the entries of the kind its channel
@@ -154,14 +155,23 @@ public record FilterContents(List<Entry> entries) {
      * <p>The key is the tag for a tag entry, and for a mod entry the namespace with an empty path;
      * one typed field for both, so a tag check is an interned {@link TagKey} lookup and no parse.
      */
-    public record Entry(ItemStack item, FluidStack fluid, Kind kind, Optional<ResourceLocation> key,
+    public record Entry(ItemStack item, FluidStack fluid, Optional<ResourceLocation> chemical, Kind kind,
+                        Optional<ResourceLocation> key,
                         boolean matchComponents, boolean receive, boolean send, boolean blacklist) {
+        /** An item's or a fluid's entry: no chemical in it. */
+        public Entry(ItemStack item, FluidStack fluid, Kind kind, Optional<ResourceLocation> key,
+                     boolean matchComponents, boolean receive, boolean send, boolean blacklist) {
+            this(item, fluid, Optional.empty(), kind, key, matchComponents, receive, send, blacklist);
+        }
+
         public static final Entry EMPTY = new Entry(ItemStack.EMPTY, FluidStack.EMPTY, Kind.EXACT, Optional.empty(),
                 false, true, true, false);
 
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ItemStack.OPTIONAL_CODEC.optionalFieldOf("item", ItemStack.EMPTY).forGetter(Entry::item),
                 FluidStack.OPTIONAL_CODEC.optionalFieldOf("fluid", FluidStack.EMPTY).forGetter(Entry::fluid),
+                // By its id and never looked up: a filter keeps the entry in a game without the mod.
+                ResourceLocation.CODEC.optionalFieldOf("chemical").forGetter(Entry::chemical),
                 Kind.CODEC.optionalFieldOf("kind", Kind.EXACT).forGetter(Entry::kind),
                 ResourceLocation.CODEC.optionalFieldOf("key").forGetter(Entry::key),
                 Codec.BOOL.optionalFieldOf("match_components", false).forGetter(Entry::matchComponents),
@@ -176,11 +186,12 @@ public record FilterContents(List<Entry> entries) {
         private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> KEY_STREAM_CODEC =
                 ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
 
-        // Eight fields: more than vanilla's composite takes, so written out.
+        // Nine fields: more than vanilla's composite takes, so written out.
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.of(
                 (buffer, entry) -> {
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, entry.item);
                     FluidStack.OPTIONAL_STREAM_CODEC.encode(buffer, entry.fluid);
+                    KEY_STREAM_CODEC.encode(buffer, entry.chemical);
                     Kind.STREAM_CODEC.encode(buffer, entry.kind);
                     KEY_STREAM_CODEC.encode(buffer, entry.key);
                     buffer.writeBoolean(entry.matchComponents);
@@ -191,6 +202,7 @@ public record FilterContents(List<Entry> entries) {
                 buffer -> new Entry(
                         ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
                         FluidStack.OPTIONAL_STREAM_CODEC.decode(buffer),
+                        KEY_STREAM_CODEC.decode(buffer),
                         Kind.STREAM_CODEC.decode(buffer),
                         KEY_STREAM_CODEC.decode(buffer),
                         buffer.readBoolean(),
@@ -198,10 +210,11 @@ public record FilterContents(List<Entry> entries) {
                         buffer.readBoolean(),
                         buffer.readBoolean()));
 
-        private static Entry load(ItemStack item, FluidStack fluid, Kind kind, Optional<ResourceLocation> key,
+        private static Entry load(ItemStack item, FluidStack fluid, Optional<ResourceLocation> chemical, Kind kind,
+                                  Optional<ResourceLocation> key,
                                   boolean matchComponents, boolean receive, boolean send, boolean blacklist,
                                   Optional<ResourceLocation> legacyTag, Optional<String> legacyMod) {
-            Entry entry = new Entry(item, fluid, kind, key, matchComponents, receive, send, blacklist);
+            Entry entry = new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist);
             if (legacyTag.isPresent()) {
                 return entry.withTag(legacyTag.get());
             }
@@ -213,7 +226,7 @@ public record FilterContents(List<Entry> entries) {
 
         /**
          * An entry as a client sent it, made into one the server keeps: one of the item, a
-         * bucket of the fluid, and {@link #EMPTY} for anything the save could not write (a count
+         * bucket of the fluid, a chemical this game has, and {@link #EMPTY} for anything the save could not write (a count
          * past 99, a component value its codec refuses). An honest window sends {@link #ofItem}'s
          * one; a modified client sent 100, which went into a pad and threw every time its chunk was
          * sent to a player, and the server stopped. Every entry that comes over the wire passes
@@ -222,7 +235,7 @@ public record FilterContents(List<Entry> entries) {
         public Entry asSentByAClient(HolderLookup.Provider registries) {
             Entry entry = new Entry(item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1),
                     fluid.isEmpty() ? FluidStack.EMPTY : fluid.copyWithAmount(1000),
-                    kind, key, matchComponents, receive, send, blacklist);
+                    chemical.filter(Chemicals::knows), kind, key, matchComponents, receive, send, blacklist);
             return CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), entry).result().isPresent()
                     ? entry : EMPTY;
         }
@@ -236,6 +249,12 @@ public record FilterContents(List<Entry> entries) {
         public static Entry ofFluid(FluidStack fluid) {
             return fluid.isEmpty() ? EMPTY : new Entry(ItemStack.EMPTY, fluid.copyWithAmount(1000), Kind.EXACT, Optional.empty(),
                     false, true, true, false);
+        }
+
+        /** A chemical's entry, on both lists, letting exactly it through; nothing for none. */
+        public static Entry ofChemical(@Nullable ResourceLocation chemical) {
+            return chemical == null ? EMPTY : new Entry(ItemStack.EMPTY, FluidStack.EMPTY, Optional.of(chemical), Kind.EXACT,
+                    Optional.empty(), false, true, true, false);
         }
 
         /**
@@ -253,12 +272,13 @@ public record FilterContents(List<Entry> entries) {
 
         /** Only an exact entry reads its data; for the rest the picture is only a picture. */
         public Entry withMatchComponents(boolean match) {
-            return isEmpty() || kind.isGroup() ? this : new Entry(item, fluid, kind, key, match, receive, send, blacklist);
+            return isEmpty() || kind.isGroup() || isChemical() ? this
+                    : new Entry(item, fluid, chemical, kind, key, match, receive, send, blacklist);
         }
 
         /** The same picture and the same switches, standing for something else. */
         public Entry withKind(Kind kind, @Nullable ResourceLocation key) {
-            return isEmpty() ? EMPTY : new Entry(item, fluid, kind, Optional.ofNullable(key),
+            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, Optional.ofNullable(key),
                     kind == Kind.EXACT && matchComponents, receive, send, blacklist);
         }
 
@@ -279,17 +299,17 @@ public record FilterContents(List<Entry> entries) {
 
         /** The same entry on the lists asked for. Off both is allowed, and does nothing, like a switched-off pad. */
         public Entry withDirections(boolean receive, boolean send) {
-            return isEmpty() ? EMPTY : new Entry(item, fluid, kind, key, matchComponents, receive, send, blacklist);
+            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist);
         }
 
         /** The same entry stopping its match (a blacklist entry) or letting it through (a whitelist one). */
         public Entry withBlacklist(boolean blacklist) {
-            return isEmpty() ? EMPTY : new Entry(item, fluid, kind, key, matchComponents, receive, send, blacklist);
+            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist);
         }
 
         /** A new picture with this entry's switches: what a drop onto an existing row keeps. */
         public Entry repictured(Entry picture) {
-            return picture.isEmpty() ? EMPTY : new Entry(picture.item, picture.fluid, picture.kind, picture.key,
+            return picture.isEmpty() ? EMPTY : new Entry(picture.item, picture.fluid, picture.chemical, picture.kind, picture.key,
                     picture.matchComponents, receive, send, blacklist);
         }
 
@@ -300,11 +320,30 @@ public record FilterContents(List<Entry> entries) {
 
         /** Nothing in it. A tag typed by name is an entry with no picture, not an empty one. */
         public boolean isEmpty() {
-            return item.isEmpty() && fluid.isEmpty() && !(kind == Kind.TAG && key.isPresent());
+            return !hasPicture() && !(kind == Kind.TAG && key.isPresent());
+        }
+
+        /** Whether there is a thing to show for the entry; a tag typed by name with nothing under it has none. */
+        public boolean hasPicture() {
+            return !item.isEmpty() || !fluid.isEmpty() || chemical.isPresent();
         }
 
         public boolean isFluid() {
             return !fluid.isEmpty();
+        }
+
+        public boolean isChemical() {
+            return chemical.isPresent();
+        }
+
+        /** Whether the entry is about items: whatever is neither a fluid's nor a chemical's. */
+        public boolean isItem() {
+            return !isFluid() && !isChemical();
+        }
+
+        /** What the entry's picture is called. */
+        public Component pictureName() {
+            return isChemical() ? Chemicals.name(chemical.get()) : isFluid() ? fluid.getHoverName() : item.getHoverName();
         }
 
         /** Whether the entry stands for a tag, a mod or a trait rather than for the thing pictured. */
@@ -352,6 +391,18 @@ public record FilterContents(List<Entry> entries) {
             };
         }
 
+        public boolean matches(ResourceLocation other) {
+            if (chemical.isEmpty()) {
+                return false;
+            }
+            return switch (kind) {
+                case EXACT -> chemical.get().equals(other);
+                case TAG -> key.isPresent() && Chemicals.isIn(other, key.get());
+                case MOD -> key.isPresent() && other.getNamespace().equals(key.get().getNamespace());
+                case DAMAGED, ENCHANTED -> false;
+            };
+        }
+
         /**
          * Whether a thing carries every component this entry was set with, whatever else it has:
          * a component the entry sets must be equal, one the entry removed must be absent.
@@ -381,13 +432,14 @@ public record FilterContents(List<Entry> entries) {
                     && receive == entry.receive
                     && send == entry.send
                     && blacklist == entry.blacklist
+                    && chemical.equals(entry.chemical)
                     && ItemStack.isSameItemSameComponents(item, entry.item)
                     && FluidStack.isSameFluidSameComponents(fluid, entry.fluid);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(item.getItem(), fluid.getFluid(), kind, key, matchComponents, receive, send, blacklist);
+            return Objects.hash(item.getItem(), fluid.getFluid(), chemical, kind, key, matchComponents, receive, send, blacklist);
         }
     }
 
@@ -426,7 +478,7 @@ public record FilterContents(List<Entry> entries) {
             if (copy.size() >= MAX_ENTRIES) {
                 break;
             }
-            if (!stack.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && !entry.isFluid() && entry.matches(stack))) {
+            if (!stack.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && entry.isItem() && entry.matches(stack))) {
                 copy.add(Entry.ofItem(stack));
             }
         }
@@ -442,6 +494,20 @@ public record FilterContents(List<Entry> entries) {
             }
             if (!fluid.isEmpty() && copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && entry.isFluid() && entry.matches(fluid))) {
                 copy.add(Entry.ofFluid(fluid));
+            }
+        }
+        return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
+    /** {@link #withItemsOf} for the chemicals in a block's tanks: each an exact entry on both lists. */
+    public FilterContents withChemicalsOf(Iterable<ResourceLocation> chemicals) {
+        List<Entry> copy = new ArrayList<>(entries);
+        for (ResourceLocation chemical : chemicals) {
+            if (copy.size() >= MAX_ENTRIES) {
+                break;
+            }
+            if (copy.stream().noneMatch(entry -> entry.kind() == Kind.EXACT && entry.matches(chemical))) {
+                copy.add(Entry.ofChemical(chemical));
             }
         }
         return copy.size() == entries.size() ? this : new FilterContents(copy);
@@ -508,7 +574,7 @@ public record FilterContents(List<Entry> entries) {
         boolean anyWhitelisted = false;
         boolean listed = false;
         for (Entry entry : entries) {
-            if (entry.isFluid() || !entry.on(receiving)) {
+            if (!entry.isItem() || !entry.on(receiving)) {
                 continue;
             }
             if (entry.blacklist()) {
@@ -538,6 +604,25 @@ public record FilterContents(List<Entry> entries) {
             }
             anyWhitelisted = true;
             listed |= entry.matches(fluid);
+        }
+        return !anyWhitelisted || listed;
+    }
+
+    public boolean allowsChemical(ResourceLocation chemical, boolean receiving) {
+        boolean anyWhitelisted = false;
+        boolean listed = false;
+        for (Entry entry : entries) {
+            if (!entry.isChemical() || !entry.on(receiving)) {
+                continue;
+            }
+            if (entry.blacklist()) {
+                if (entry.matches(chemical)) {
+                    return false;
+                }
+                continue;
+            }
+            anyWhitelisted = true;
+            listed |= entry.matches(chemical);
         }
         return !anyWhitelisted || listed;
     }

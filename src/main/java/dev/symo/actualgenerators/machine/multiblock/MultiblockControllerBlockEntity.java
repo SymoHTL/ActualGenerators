@@ -30,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Collection;
+import java.util.Collections;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -63,6 +64,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
 
 /**
  * A machine that is the controller of a structure of casings: a hollow box, unless the machine
@@ -905,6 +907,58 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
+     * One kind of block the size on the sliders still takes.
+     *
+     * @param lay  how many are still to be laid
+     * @param back how many of them the resize hands back first, out of the walls it takes down
+     */
+    public record Need(Block block, int lay, int back) {
+        /** How many a player has to bring. */
+        public int bring() {
+            return Math.max(0, lay - back);
+        }
+    }
+
+    /**
+     * What the size on the sliders still takes, block by block, as the world stands: nothing
+     * for a wall that is right already, and what a resize would take down first counted as
+     * coming back (Symo's pick of 2026-12-22, "Build shopping list"). A spot with something
+     * foreign in it is counted too, since the wall goes there once it is dug out. Reads the
+     * same positions Build does, on either side. The sizes are handed in because a client's copy
+     * of the controller does not follow the sliders, only its window does; the window asks at
+     * most once a second, and only while it shows the list.
+     */
+    public List<Need> needs(int width, int height, int depth) {
+        if (level == null) {
+            return List.of();
+        }
+        BlockPos[] corners = bounds(width, height, depth);
+        Structure old = structure != null ? structure : halfDown;
+        Set<BlockPos> clearing = new HashSet<>();
+        Map<Block, Integer> back = new HashMap<>();
+        if (old != null) {
+            for (BlockPos pos : BlockPos.betweenClosed(old.min(), old.max())) {
+                BlockState there = level.getBlockState(pos);
+                if (partOf(old, pos, there) && !keepsInRebuild(corners[0], corners[1], pos, there)) {
+                    clearing.add(pos.immutable());
+                    back.merge(there.getBlock(), 1, Integer::sum);
+                }
+            }
+        }
+        Map<Block, Integer> lay = new java.util.LinkedHashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
+            Block wanted = pos.equals(worldPosition) ? null : wantedAt(corners[0], corners[1], pos);
+            if (wanted != null && (clearing.contains(pos)
+                    || !alreadyRight(corners[0], corners[1], pos, level.getBlockState(pos)))) {
+                lay.merge(wanted, 1, Integer::sum);
+            }
+        }
+        List<Need> needs = new ArrayList<>();
+        lay.forEach((block, count) -> needs.add(new Need(block, count, back.getOrDefault(block, 0))));
+        return needs;
+    }
+
+    /**
      * Whether a block is one the standing structure {@code box} is built of at {@code pos}: its
      * shell, a hatch, or what its special spots take (the array's copper core). Never a
      * controller, and never anything that merely stands inside.
@@ -1091,6 +1145,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (build.left().isEmpty()) {
             building = null;
+            // A resize that only adds (a wider plate under the same cap) lays every block outside
+            // what stands: nothing else tells the controller to look.
+            revalidate = true;
         }
         setChanged();
     }
@@ -1221,6 +1278,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
     }
 
+    /** Every controller loaded in a level, for a machine that has to know its own kind near it (rigs over one chunk). */
+    protected static Collection<MultiblockControllerBlockEntity> loadedControllers(ServerLevel level) {
+        Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(level);
+        return controllers == null ? List.of() : Collections.unmodifiableCollection(controllers.values());
+    }
+
     /** Every controller the client has loaded, for the overlay; never scan chunks for them. */
     public static Collection<MultiblockControllerBlockEntity> clientControllers() {
         return CLIENT;
@@ -1279,7 +1342,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * A block beside a shell block changed. Air appearing matters to a box waiting to form — the
      * torch a player left inside and has just picked up — and anything at all changing inside a
-     * standing box matters to it: a fluid poured on the floor is what a furnace runs on. Nothing
+     * standing box matters to it, unless the shape has nothing there (the court of the
+     * collider's ring): a fluid poured on the floor is what a furnace runs on. Nothing
      * else does, so a redstone clock against a casing costs nothing.
      */
     public static void besideShellChanged(Level level, BlockPos changed) {
@@ -1294,7 +1358,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         for (MultiblockControllerBlockEntity controller : controllers.values()) {
             boolean matters = controller.structure == null
                     ? air && controller.watches(changed)
-                    : controller.structure.isInside(changed);
+                    : controller.structure.isInside(changed) && controller.requirementAt(
+                            controller.structure.min(), controller.structure.max(), changed) != Requirement.FREE;
             if (matters) {
                 controller.requestRevalidation();
             }
@@ -1308,10 +1373,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         CLIENT.removeIf(controller -> controller.getLevel() == level);
     }
 
-    /** Formed: anything in the box. Unformed: anything a box of the largest size could reach. */
+    /**
+     * Formed: anything in the box or right beside it, since a plate can be widened round what
+     * stands. Unformed: anything a box of the largest size could reach.
+     */
     private boolean watches(BlockPos pos) {
         if (structure != null) {
-            return structure.contains(pos);
+            BlockPos min = structure.min();
+            BlockPos max = structure.max();
+            return pos.getX() >= min.getX() - 1 && pos.getX() <= max.getX() + 1
+                    && pos.getY() >= min.getY() - 1 && pos.getY() <= max.getY() + 1
+                    && pos.getZ() >= min.getZ() - 1 && pos.getZ() <= max.getZ() + 1;
         }
         int reach = reach();
         return Math.abs(pos.getX() - worldPosition.getX()) <= reach
@@ -1337,8 +1409,15 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         Structure found = find(level);
+        if (found == null && structure != null && allowed(structure)) {
+            // What stands goes on standing while it is whole, whatever is being laid beside it.
+            found = standsBetween(level, structure.min(), structure.max());
+        }
         if (found != null) {
             halfDown = null;
+            BlockPos min = found.min();
+            BlockPos max = found.max();
+            shapes.removeIf(known -> !known.covers(min, max));
         }
         if (Objects.equals(found, structure)) {
             if (found != null) {
@@ -1384,20 +1463,30 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /**
      * The structure this controller is part of, or null when there is none: {@link #locate} says
-     * where one would stand from the shell round the controller, and one walk over it checks
-     * every position against {@link #requirementAt}.
+     * where one could stand from the shell round the controller, and a walk over each checks
+     * every position against {@link #requirementAt} until one stands. A box that looks like the
+     * larger one and is not whole does not hide the smaller one inside it.
      */
     private @Nullable Structure find(ServerLevel level) {
-        BlockPos[] corners = locate(level);
-        if (corners == null) {
-            return null;
-        }
-        if (!areaLoaded(level, corners[0], corners[1])) {
+        return locate(level).map(box -> standsBetween(level, box[0], box[1])).filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** Whether a box is a size this controller still takes: the config may have got smaller since it was built. */
+    private boolean allowed(Structure box) {
+        boolean acrossX = facing(getBlockState()).getAxis() == Direction.Axis.X;
+        int width = acrossX ? box.sizeZ() : box.sizeX();
+        int depth = acrossX ? box.sizeX() : box.sizeZ();
+        return width >= minSize(Extent.WIDTH) && width <= maxSize(Extent.WIDTH)
+                && box.sizeY() >= minSize(Extent.HEIGHT) && box.sizeY() <= maxSize(Extent.HEIGHT)
+                && depth >= minSize(Extent.DEPTH) && depth <= maxSize(Extent.DEPTH);
+    }
+
+    /** The structure between two corners, or null where a position is not what the shape wants there. */
+    private @Nullable Structure standsBetween(ServerLevel level, BlockPos min, BlockPos max) {
+        if (!areaLoaded(level, min, max)) {
             // Half of it is in a chunk nobody has loaded; the chunk load event brings us back.
             return null;
         }
-        BlockPos min = corners[0];
-        BlockPos max = corners[1];
         List<BlockPos> hatches = new ArrayList<>();
         List<BlockPos> redstone = new ArrayList<>();
         Shape shape = shapeOf(min, max);
@@ -1444,7 +1533,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * The positions a box of one size cares about and what it wants at each, the controller's
      * own spot left out: packed positions and the requirement's ordinal, worked out once per box
-     * and kept until the box is another one.
+     * and kept while that box is one the looks come to ({@link #SHAPES_KEPT}), and alone once it stands.
      *
      * <p>The finder and the shell marker walk this rather than the bounding box. The biggest
      * array is eight thousand blocks in a box of fifty-seven thousand positions, and a standing
@@ -1462,12 +1551,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
     }
 
-    private @Nullable Shape shape;
+    /** As many boxes as one look can try: the Tesla Array's five sizes, whose floors lie in one another. */
+    private static final int SHAPES_KEPT = 5;
+    @NotSaved("a cache: worked out again by the first look at a box")
+    private final List<Shape> shapes = new ArrayList<>();
 
     private Shape shapeOf(BlockPos min, BlockPos max) {
-        Shape cached = shape;
-        if (cached != null && cached.covers(min, max)) {
-            return cached;
+        for (Shape known : shapes) {
+            if (known.covers(min, max)) {
+                return known;
+            }
         }
         long[] positions = new long[1024];
         byte[] needs = new byte[1024];
@@ -1490,7 +1583,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         Shape built = new Shape(min.immutable(), max.immutable(),
                 java.util.Arrays.copyOf(positions, count), java.util.Arrays.copyOf(needs, count));
-        shape = built;
+        if (shapes.size() >= SHAPES_KEPT) {
+            shapes.removeFirst();
+        }
+        shapes.add(built);
         return built;
     }
 
@@ -1500,12 +1596,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * Where the structure round this controller would stand, {@code [min, max]}, or null when
-     * the shell does not add up to one. The controller sits somewhere in a box's front wall, so
-     * the row and the column through it span that wall, and a corner of the wall then gives the
-     * depth; another shape walks its own way.
+     * Where the structure round this controller could stand, each {@code [min, max]}, the largest
+     * first; none when the shell does not add up to one. Asked one box at a time, so a controller
+     * whose first box stands looks for no other. The controller sits somewhere in a box's front
+     * wall, so the row and the column through it span that wall, and a corner of the wall then
+     * gives the depth; another shape walks its own way.
      */
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
         int maxWidth = maxSize(Extent.WIDTH);
         int maxHeight = maxSize(Extent.HEIGHT);
         int maxDepth = maxSize(Extent.DEPTH);
@@ -1524,10 +1621,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (width < minSize(Extent.WIDTH) || width > maxWidth
                 || height < minSize(Extent.HEIGHT) || height > maxHeight
                 || depth < minSize(Extent.DEPTH) || depth > maxDepth) {
-            return null;
+            return Stream.empty();
         }
         BlockPos far = corner.relative(right, width - 1).above(height - 1).relative(back, depth - 1);
-        return corners(corner, far);
+        return Stream.<BlockPos[]>of(corners(corner, far));
     }
 
     /** How many shell blocks run on from {@code from} in {@code direction}, up to {@code max}. */

@@ -14,7 +14,9 @@ was redesigned from scratch.
 > wolframite, bauxite and Rock Salt are in the ground, and Logic Pads carry
 > items, fluids, energy and a redstone signal between machines without a cable.
 > The Refinery and the Chemical Reactor turn sugar, water and geothermal brine
-> into Polymer, Corium and Circuit Boards. Everything has a recipe and is covered
+> into Polymer, Corium and Circuit Boards. The Growth Chamber grows crystals, the
+> Drilling Rig brings ore up from under the bedrock and the Particle Collider makes
+> the metal of the top tier. Everything has a recipe and is covered
 > by gametests. The textures are placeholders until they are redrawn by hand.
 
 ## Design pillars
@@ -25,7 +27,8 @@ was redesigned from scratch.
 - **A full progression.** Early, mid, late and endgame, capped by the Tesla
   Array reactor. Each stage is gated by what the machine before it makes: steel
   from the Crude Blast Furnace, tungsten and aluminium from the Electric Blast
-  Furnace, Polymer and Circuit Boards from the Chemical Reactor. The Tesla Array
+  Furnace, Polymer and Circuit Boards from the Chemical Reactor, Darmstadtium from
+  the Particle Collider. The Tesla Array
   asks for a Nether Star and a bottle of Dragon's Breath besides.
 - **Performance is a feature.** Full feature set, minimal cost: event-driven
   logic instead of per-tick world scans, no ticking cable networks, idle
@@ -91,13 +94,14 @@ Every machine in the mod ships with the same chassis:
   with speed upgrades. Processing machines only; a generator has no fuel to
   trade for it. A higher tier, used on the block while crouching, swaps in and hands the
   old one back. Each rung up to netherite is four of its material round the rung
-  below, plus a gate item from gold up; ultimate is a netherite tier and a nether
-  star.
+  below, plus a gate item from gold up; ultimate is a netherite tier, a Nether
+  Star and a Darmstadtium Ingot.
 - **Five energy tiers** — a machine that makes things draws 20, 100, 500,
   5,000 or 50,000 FE a tick for one operation bare, the simplest machines on
   the first tier and the hardest on the fifth, a multiblock for every item of its
   batch; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
-  Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3.
+  Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3, the
+  Growth Chamber and the Drilling Rig tier 4, the Particle Collider tier 5.
 - **Persistent overclock** — the overclock ramps up while the machine works and
   does **not** reset between recipes; it only decays when the machine runs out
   of work or power. Keep the supply chain fed and the machine stays hot.
@@ -120,9 +124,9 @@ Every machine in the mod ships with the same chassis:
 
 ### Multiblocks
 
-Seven machines are structures, not blocks, built the way Modern Industrialization and
+Ten machines are structures, not blocks, built the way Modern Industrialization and
 Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical Reactor, the
-Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
+Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
 a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
 is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
@@ -141,8 +145,9 @@ tick.
   it takes down only its own blocks, hands them back, and lays the new shape. The buffer keeps
   what it held. Eight thousand blocks is what the biggest Tesla Array asks for; placing those by hand is
   not a design.
-- **The size is the grade.** No tier, and no upgrades on the generators (the Electric Blast
-  Furnace and the two plants take the four upgrades as well): every block of air inside the
+- **The size is the grade.** No tier, and no upgrades either, except on the Electric Blast
+  Furnace, the Refinery, the Chemical Reactor, the Growth Chamber, the Drilling Rig and the
+  Particle Collider, which take the four upgrades once they stand: every block of air inside the
   Annihilation Furnace is one more item per operation, every block in the tap's plate one more share of the rating,
   every Tesla Coil of the array under open sky another share again, and the buffer and the hatch rate grow with
   it. Want more, build bigger.
@@ -170,8 +175,8 @@ tick.
   hatch used on a casing while crouching takes its place. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
 - **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
-  fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch and a
-  Nether Star): an energy hatch lends the buffer FE (a netherite one
+  fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch, a
+  Nether Star and a Darmstadtium Ingot): an energy hatch lends the buffer FE (a netherite one
   8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
   hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
   a bigger tank (eight buckets to 4,096). The buffer is the controller's and is never clamped
@@ -237,6 +242,22 @@ tick.
   Boards. Everything passes through the hatches, the box is the batch, and both
   take the four upgrades. Recipes are datapack types
   (`actualgenerators:refining`, `actualgenerators:reacting`).
+- **Growth Chamber** — **Built.** An upright vessel of Pressure Casing and Reactor
+  Glass (3×4×3 to 7×8×7) that grows crystals round a seed in hot brine: Nether
+  Quartz, Amethyst, Silicon, Flux Crystals and the Scintillator Crystals of a
+  collider's detector. It wants quiet: a piston, an explosion, a falling block or a
+  Drilling Rig at work within 16 blocks sets the growth back by a tenth.
+- **Drilling Rig** — **Built.** A derrick of three sizes (5×8×5 to 9×14×9) that
+  drills down to the bedrock, a number in its window and never a block of the
+  world, and then brings raw ore up for as long as it has FE and Drilling Mud.
+  Every chunk has four ores of its own, which the Thermal Probe reads; rigs in
+  one chunk share it.
+- **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
+  whose size is the speed of its beam: 2, 7 or 14 TeV. Lead and nickel make
+  Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
+  Shards and Nether Stars. The beam climbs over a minute of full power and falls
+  five times as fast when the power dips. Recipes of all three are datapack types
+  (`actualgenerators:growing`, `drilling`, `colliding`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
   resonant frequency, and a crusher does not know it until it has taken that
   material apart the slow way. The first run on anything unfamiliar is a
@@ -292,14 +313,14 @@ tick.
 
 No pipes, no cables. **Logic Pads** are flat pads placed on the face of
 anything and put on named networks with the Linking Tool, carrying items,
-fluids, energy and a redstone level — all four, and **built**.
+fluids, energy and a redstone level — and, with Mekanism installed, its chemicals. **Built**.
 
 A pad is a *face*, not a block: one pad block holds up to six of them, so a
 single block in the gap between two machines serves both. A network is sixteen
 colour-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
 per channel *and per kind* whether it sends, receives, or stays out. The pad's
-window is three levels: pick a colour on the palette, pick a kind on its four
+window is three levels: pick a colour on the palette, pick a kind on its
 tabs, and everything on the open tab is that one link. Nothing is set up for
 you: a pad does nothing until you press In or Out on a kind, and that one click
 also switches the kind on for the channel if nobody had (the box on each tab
@@ -326,10 +347,10 @@ the stack carries what the entry carries and may carry more), IN and OUT for
 which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
 Block entries always win. Crouch and use a filter on a chest, a tank or a machine to
-put every item and fluid in it on the list. Craft a set filter with a blank one to copy it, alone
+put every item, fluid and chemical in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
 
-Redstone crosses the network too, and for free: on the fourth tab a sending
+Redstone crosses the network too, and for free: on the last tab a sending
 pad reads a level (the power reaching the pad's own block from any side, the comparator
 reading of the block behind it, or a count of what the tab's filter lets
 through against a number you set) and every receiving pad on the channel
@@ -338,6 +359,14 @@ sender read. A lever beside one pad reaches a lamp beside another the same
 tick; a button's pulse is not missed. The held tool also draws each network's
 reach as a globe round its centre, hidden by walls; crouch and use the tool to
 choose what it draws.
+
+**Mekanism's chemicals** are one more kind, there only while Mekanism is
+installed: a tab of their own between Fluids and Energy that works like the
+fluids tab in every way, at a fluid's rate and a fluid's price. A pad serves its
+tanks and machines through the sides they are set to, a tube or an ejecting
+machine pushes into a pad, and a Filter takes a chemical dragged from JEI, by a
+right click with something that holds it, or by a tag. An AE2 pattern with a
+chemical in it is still refused whole.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
@@ -350,7 +379,10 @@ An AE2 pattern provider's pattern goes whole to one machine. Every pad on the
 provider's faces is one door, and all of a pattern's ingredients go to a single
 block whose pads take every one of them (a hatch counts as its structure's
 controller): a Metallurgic Infuser with one pad for the metal and one for the
-infusing item gets both. A pattern no machine can take whole is refused and
+infusing item gets both. Items and fluids go together, and the hatches of one
+standing multiblock of Modern Industrialization, Immersive Engineering, Oritech,
+NuclearCraft or Advanced Rocketry count as one machine too, a pad on each input
+hatch. A pattern no machine can take whole is refused and
 AE2 keeps the ingredients; with blocking mode on, a machine still holding a
 pattern's ingredients gets no second one.
 
@@ -394,9 +426,9 @@ upgrades back to you. A channel can be **named** in the band over the tabs, for
 the whole network, by anyone who may change it.
 
 Moving things is not free. An **Energy Injector** is linked onto a network the
-same way a pad is, and pays FE for every send of items or fluids the network
-makes; energy, redstone and what a block pushes into a pad are free. A network
-whose injectors are flat sends no items and no fluids, and still carries power.
+same way a pad is, and pays FE for every send of items, fluids or chemicals the
+network makes; energy, redstone and what a block pushes into a pad are free. A network
+whose injectors are flat sends none of those, and still carries power.
 An injector's window says what it paid a tick, over the last second.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)
@@ -467,8 +499,10 @@ see every network in view. It does nothing else — the wrench and pickup modes 
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
 card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
-crouched and used on a hatch, flips its IN or OUT toggle. The **Hammer** makes the
-first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket.
+crouched and used on a hatch, flips its IN or OUT toggle, and so does any other mod's
+wrench. Ours turns another mod's machine or takes it down where that mod lets any wrench do
+it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
+Drilling Rig would bring up there.
 
 ### Crafting
 
@@ -487,7 +521,7 @@ network comes with the first steel: the pads, the injector and the tool take
 copper, amethyst and an ender pearl. Upgrades are single-row recipes because they are made by the
 handful; a tier is four of its material round the rung below it, iron round a
 casing, and from gold up one gate item besides (Polymer, a Circuit Board, a
-tungsten ingot), and ultimate a Nether Star. Ingredients come from `c:` common tags wherever a tag exists, so
+tungsten ingot), and ultimate a Nether Star and a Darmstadtium Ingot. Ingredients come from `c:` common tags wherever a tag exists, so
 another mod's copper is the same as vanilla's.
 Each tier of machine costs about five times the one below it: a tier's wall
 blocks are crafted out of the tier below's and the tier's own product (Machine
@@ -504,7 +538,8 @@ if a tier of machine costs under two and a half times the one below.
 A lean, need-driven set, each added only once a recipe actually calls for it:
 lead, nickel, silver, wolframite (tungsten), bauxite (aluminium) and Rock Salt
 are in the ground; steel, constantan and silicon come out of the furnaces,
-Polymer, Lithium Carbonate and Circuit Boards out of the plants. All of it is
+Polymer, Lithium Carbonate and Circuit Boards out of the plants, Scintillator
+Crystals out of the Growth Chamber and Darmstadtium out of the Particle Collider. All of it is
 registered under `c:` common tags. Recipes are tag-based, so any other mod's
 nickel works, and ore generation can be disabled per-datapack for packs that
 already have them.
@@ -514,12 +549,18 @@ already have them.
 None of these is required, and none of them is a compile-time dependency of the
 mod's own logic — install what you like.
 
-- **JEI** — a Resonance Crusher page for every crushing recipe, showing the
-  frequency the material rings at, a Blast Smelting page for every furnace recipe
-  with its heat and time, a Refining and a Reacting page for the plants, plus
-  notes on the Flux Crystals, the Linking
-  Tool and the Filter. Ingredients drag out of JEI straight into a Filter, or
-  onto the filter slot of a pad's window to put them on the Filter there.
+- **JEI** — a page for every recipe of every machine that looks like the machine's
+  window, with fluids in gauges, the energy bar and the arrow at the recipe's own
+  time. Under a multiblock's recipe a strip steps through its sizes and says the
+  batch and the FE/t of each. Pages say what the Annihilation Furnace, the
+  Photovore, the Enchantment Combustor and the Crude Blast Furnace make of what
+  they burn. A **Multiblocks** page for each multiblock is a calculator: set the
+  size, coils and upgrades, read the blocks and materials it takes and what it
+  makes a minute, or press **Goal**, type a rate and get the smallest box that
+  reaches it. A click on the arrow in a machine's window opens its pages, and the
+  "+" on a crushing page fills the Resonance Crusher. Ingredients drag out of JEI
+  straight into a Filter, or onto the filter slot of a pad's window to put them on
+  the Filter there.
 - **Jade** — progress and the ramp, whether a structure stands, the furnace's
   heat, what a plant makes, the Annihilation Furnace's efficiency and the
   Crusher's calibration; hatches and pads say what their face does. The energy

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "W": {
+      "tag": "c:storage_blocks/tungsten"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    "SWS",
+    "X X",
+    "SWS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:drill_pipe"
+  }
+}

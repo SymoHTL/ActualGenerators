@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/pressure_casing"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/pressure_casing_formed"
+    }
+  }
+}

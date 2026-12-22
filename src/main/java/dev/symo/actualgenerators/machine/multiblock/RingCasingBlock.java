@@ -5,12 +5,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
 /**
- * The plate block under a Geothermal Fissure Tap: a casing that also knows which piece of the
- * coil it is while the plate stands ({@link CoilPiece#COIL}), set by the tap along with
- * {@code FORMED}.
+ * A casing that also knows which piece of a ring it is while its structure stands
+ * ({@link CoilPiece#COIL}), set by the controller along with {@code FORMED}: the plate under a
+ * Geothermal Fissure Tap, and the tube the Particle Collider's beam goes through.
  */
-public class GeothermalCasingBlock extends MultiblockCasingBlock {
-    public GeothermalCasingBlock(Properties properties) {
+public class RingCasingBlock extends MultiblockCasingBlock {
+    public RingCasingBlock(Properties properties) {
         super(properties);
         registerDefaultState(getStateDefinition().any().setValue(FORMED, false).setValue(CoilPiece.COIL, CoilPiece.NONE));
     }

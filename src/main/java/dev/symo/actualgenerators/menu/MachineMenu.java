@@ -470,6 +470,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Halt.byOrdinal(data.get(DATA_HALT));
     }
 
+    /** The number in that reason's line, in a window whose machine has such a reason. */
+    protected int haltNumber() {
+        return 0;
+    }
+
     /**
      * True when this machine's window draws the overclock ramp bar.
      *
@@ -531,6 +536,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
+     * True when the recipe viewer has pages for this machine: a click on the arrow opens them, and
+     * the arrow's tooltip says so where a viewer is installed.
+     */
+    public boolean arrowOpensRecipes() {
+        return false;
+    }
+
+    /**
      * True when this machine's window has the side configuration button and panel.
      *
      * <p>False for a multiblock controller: its own faces move nothing, the hatches in its shell
@@ -577,7 +590,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             case ITEM -> machine.itemsForSide(null) != null;
             case FLUID -> machine.fluidsForSide(null) != null;
             case ENERGY -> true;
-            case REDSTONE -> false;
+            case REDSTONE, CHEMICAL -> false;
         };
     }
 
@@ -662,7 +675,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         Halt halt = halt();
         if (halt != Halt.NONE) {
             boxed.add(new TextLine(MachineLayout.STATUS,
-                    Component.translatable(halt.key()).withStyle(style -> style.withColor(HALT_COLOUR))));
+                    halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR))));
         }
         return boxed;
     }

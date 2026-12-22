@@ -2,7 +2,8 @@
   "joins": [
     "polymer_decking",
     "refractory_bricks",
-    "extreme_temperature_casing"
+    "extreme_temperature_casing",
+    "pressure_casing"
   ],
   "loader": "actualgenerators:connected_casing",
   "textures": {
@@ -10,6 +11,7 @@
     "panel": "actualgenerators:block/machine_casing_panel",
     "panel_extreme_temperature_casing": "actualgenerators:block/extreme_temperature_casing_panel",
     "panel_polymer_decking": "actualgenerators:block/polymer_decking_panel",
+    "panel_pressure_casing": "actualgenerators:block/pressure_casing_panel",
     "panel_refractory_bricks": "actualgenerators:block/refractory_bricks_panel",
     "particle": "actualgenerators:block/netherite_item_input_hatch_formed"
   }

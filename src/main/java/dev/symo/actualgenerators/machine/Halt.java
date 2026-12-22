@@ -1,5 +1,8 @@
 package dev.symo.actualgenerators.machine;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
 /**
  * Why a machine is not working, one fact a value: what its window, its tooltips and Jade say in
  * place of "Idle" (Symo, 2026-12-15, at a Crude Blast Furnace that said "No fire" with coal, dust
@@ -49,7 +52,13 @@ public enum Halt {
     POCKET_SPENT,
     NO_SKY,
     NO_IMPACT,
-    NO_CRYSTAL;
+    NO_CRYSTAL,
+    /** A Drilling Rig over a dimension with no ore in the drilling recipes. */
+    NO_ORE,
+    /** A Drilling Rig whose input hatches hold none of what the drill is washed with. */
+    NO_MUD,
+    /** What is in the collider wants a faster beam than its ring can give; the number is that beam's. */
+    RING_TOO_SMALL;
 
     private static final Halt[] VALUES = values();
 
@@ -60,5 +69,10 @@ public enum Halt {
     /** The lang key of the line this reason reads as. */
     public String key() {
         return "gui.actualgenerators.halt." + name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
+    public MutableComponent line(int number) {
+        return Component.translatable(key(), number);
     }
 }

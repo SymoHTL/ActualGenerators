@@ -3,6 +3,9 @@ package dev.symo.actualgenerators.registry;
 import java.util.stream.Stream;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
+import dev.symo.actualgenerators.processing.DrillingRigBlockEntity;
+import dev.symo.actualgenerators.processing.GrowthChamberBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -105,6 +108,15 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChemicalReactorBlockEntity>>
             CHEMICAL_REACTOR = registerMachine("chemical_reactor", ChemicalReactorBlockEntity::new, ModBlocks.CHEMICAL_REACTOR);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GrowthChamberBlockEntity>>
+            GROWTH_CHAMBER = registerMachine("growth_chamber", GrowthChamberBlockEntity::new, ModBlocks.GROWTH_CHAMBER);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DrillingRigBlockEntity>>
+            DRILLING_RIG = registerMachine("drilling_rig", DrillingRigBlockEntity::new, ModBlocks.DRILLING_RIG);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ParticleColliderBlockEntity>>
+            PARTICLE_COLLIDER = registerMachine("particle_collider", ParticleColliderBlockEntity::new, ModBlocks.PARTICLE_COLLIDER);
 
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>

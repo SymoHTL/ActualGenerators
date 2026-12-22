@@ -1,0 +1,22 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "shares": [
+    62,
+    12,
+    10,
+    10,
+    6
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/pressure_casing_formed",
+    "panel": "actualgenerators:block/pressure_casing_panel",
+    "particle": "actualgenerators:block/pressure_casing_formed",
+    "top": "actualgenerators:block/pressure_casing_top_formed",
+    "variant_1": "actualgenerators:block/pressure_casing_panel_1",
+    "variant_2": "actualgenerators:block/pressure_casing_panel_2",
+    "variant_3": "actualgenerators:block/pressure_casing_panel_3",
+    "variant_4": "actualgenerators:block/pressure_casing_panel_4"
+  },
+  "top_map": "nw",
+  "variants": 4
+}

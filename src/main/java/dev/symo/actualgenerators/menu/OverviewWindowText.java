@@ -127,7 +127,7 @@ public final class OverviewWindowText {
     private static Component channelText(NetworkOverview.Channel channel, int brevity) {
         MutableComponent text = brevity < 3 ? PadWindowText.colourName(channel.channel()).copy() : Component.empty();
         String joiner = brevity < 3 ? DOT : "";
-        for (TransferKind kind : TransferKind.all()) {
+        for (TransferKind kind : TransferKind.listed()) {
             if (!channel.carries(kind)) {
                 continue;
             }
@@ -141,7 +141,7 @@ public final class OverviewWindowText {
     public static Component kindsOf(NetworkOverview.Channel channel) {
         MutableComponent text = Component.empty();
         String joiner = "";
-        for (TransferKind kind : TransferKind.all()) {
+        for (TransferKind kind : TransferKind.listed()) {
             if (channel.carries(kind)) {
                 text.append(joiner).append(kindName(kind));
                 joiner = ", ";
@@ -203,6 +203,7 @@ public final class OverviewWindowText {
             case FLUID -> "F";
             case ENERGY -> "E";
             case REDSTONE -> "R";
+            case CHEMICAL -> "C";
         };
     }
 

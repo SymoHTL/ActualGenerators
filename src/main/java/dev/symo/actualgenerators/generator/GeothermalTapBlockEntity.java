@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import net.minecraft.core.SectionPos;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.stream.Stream;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
@@ -160,13 +161,13 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
      * ring nobody counts.
      */
     @Override
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
         Direction facing = facing(getBlockState());
         Direction right = facing.getClockWise();
         Block plate = ModBlocks.GEOTHERMAL_CASING.get();
         BlockPos plateCentre = worldPosition.relative(facing.getOpposite()).below();
         if (!level.getBlockState(plateCentre).is(plate)) {
-            return null;
+            return Stream.empty();
         }
         int halfWidth = maxSize(Extent.WIDTH) / 2;
         int halfDepth = maxSize(Extent.DEPTH) / 2;
@@ -176,11 +177,11 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         int backward = run(level, plateCentre, facing.getOpposite(), plate, halfDepth);
         if (rightward != leftward || forward != backward
                 || 2 * rightward + 1 < minSize(Extent.WIDTH) || 2 * forward + 1 < minSize(Extent.DEPTH)) {
-            return null;
+            return Stream.empty();
         }
         BlockPos near = plateCentre.relative(right.getOpposite(), leftward).relative(facing, forward);
         BlockPos far = plateCentre.relative(right, rightward).relative(facing.getOpposite(), backward).above();
-        return corners(near, far);
+        return Stream.<BlockPos[]>of(corners(near, far));
     }
 
     /** How many of {@code block} run on from {@code from} in {@code direction}, up to {@code max}. */
@@ -363,10 +364,15 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return List.copyOf(found);
     }
 
+    /** FE a tap makes for every millibucket of brine it brings up. */
+    public static long energyPerBrineMillibucket() {
+        return Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
+    }
+
     /** A millibucket of brine for every configured FE made, into the fluid output hatches; what they cannot hold is lost. */
     private void collectBrine(long made) {
         fee += made;
-        long perMillibucket = Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
+        long perMillibucket = energyPerBrineMillibucket();
         if (fee < perMillibucket) {
             return;
         }

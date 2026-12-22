@@ -102,6 +102,20 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue REACTOR_CAPACITY;
     public static final ModConfigSpec.IntValue REACTOR_ENERGY_PER_OPERATION_TICK;
     public static final ModConfigSpec.IntValue REACTOR_ENERGY_TIER;
+    public static final ModConfigSpec.LongValue CHAMBER_CAPACITY;
+    public static final ModConfigSpec.IntValue CHAMBER_ENERGY_TIER;
+    public static final ModConfigSpec.IntValue CHAMBER_QUIET_RADIUS;
+    public static final ModConfigSpec.IntValue CHAMBER_SHAKE_PERCENT;
+    public static final ModConfigSpec.IntValue CHAMBER_SHAKE_INTERVAL;
+    public static final ModConfigSpec.LongValue RIG_CAPACITY;
+    public static final ModConfigSpec.IntValue RIG_ENERGY_TIER;
+    public static final ModConfigSpec.IntValue RIG_TICKS_PER_BLOCK;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> RIG_ORE_SHARES;
+    public static final ModConfigSpec.LongValue COLLIDER_CAPACITY;
+    public static final ModConfigSpec.IntValue COLLIDER_ENERGY_TIER;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> COLLIDER_BEAM_TOPS;
+    public static final ModConfigSpec.IntValue COLLIDER_CLIMB_TICKS;
+    public static final ModConfigSpec.IntValue COLLIDER_FALL_FACTOR;
 
     public static final ModConfigSpec.IntValue MULTIBLOCK_BUILD_PER_TICK;
     /** What a hatch of each grade lends the controller behind it, by tier ordinal. */
@@ -567,6 +581,71 @@ public final class ServerConfig {
                 "Its tier in energy_tiers: the tier's FE a tick for every operation in the lot. An",
                 "operation's FE is that times its recipe's ticks, whatever the stop.");
         REACTOR_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
+
+        BUILDER.pop();
+
+        BUILDER.push("growth_chamber");
+
+        BUILDER.comment("Internal FE buffer per operation the vessel holds.");
+        CHAMBER_CAPACITY = BUILDER.defineInRange("capacityPerOperation", 4_000_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment(
+                "Its tier in energy_tiers: the tier's FE a tick for every operation at a time. An",
+                "operation's FE is that times its recipe's ticks, whatever the stop.");
+        CHAMBER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 4, 1, 5);
+
+        BUILDER.comment(
+                "It wants quiet: a piston, an explosion, a falling block landing or a Drilling Rig at",
+                "work within quietRadius blocks sets the growth back by shakePercent of the whole, at",
+                "most once in shakeIntervalTicks. 0 in either of the first two and nothing disturbs it.");
+        CHAMBER_QUIET_RADIUS = BUILDER.defineInRange("quietRadius", 16, 0, 16);
+        CHAMBER_SHAKE_PERCENT = BUILDER.defineInRange("shakePercent", 10, 0, 100);
+        CHAMBER_SHAKE_INTERVAL = BUILDER.defineInRange("shakeIntervalTicks", 100, 1, 72_000);
+
+        BUILDER.pop();
+
+        BUILDER.push("drilling_rig");
+
+        BUILDER.comment("Internal FE buffer per operation at a time.");
+        RIG_CAPACITY = BUILDER.defineInRange("capacityPerOperation", 4_000_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment(
+                "Its tier in energy_tiers: the tier's FE a tick for every operation at a time, drilling",
+                "down and bringing ore up alike.");
+        RIG_ENERGY_TIER = BUILDER.defineInRange("energyTier", 4, 1, 5);
+
+        BUILDER.comment("Ticks a block of the way down to the bedrock takes, before speed upgrades.");
+        RIG_TICKS_PER_BLOCK = BUILDER.defineInRange("ticksPerBlock", 20, 1, 72_000);
+
+        BUILDER.comment(
+                "How much of what a chunk gives is its first ore, its second and so on: as many ores a",
+                "chunk as numbers here. Which ores there are to pick from, in which dimension and how",
+                "often, is the drilling recipes' to say, which a data pack can change.");
+        RIG_ORE_SHARES = BUILDER.<Number>defineList("oreShares",
+                dev.symo.actualgenerators.processing.ChunkOres.shippedShares(), entry -> entry instanceof Number number && number.intValue() > 0);
+
+        BUILDER.pop();
+
+        BUILDER.push("particle_collider");
+
+        BUILDER.comment("Internal FE buffer per collision at a time.");
+        COLLIDER_CAPACITY = BUILDER.defineInRange("capacityPerOperation", 100_000_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment(
+                "Its tier in energy_tiers: the tier's FE a tick for every collision at a time, on a ring",
+                "whose top beam is the one the recipe asks for. A faster ring draws more and is done",
+                "sooner by the same ratio, so a collision costs the same on any ring.");
+        COLLIDER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 5, 1, 5);
+
+        BUILDER.comment("The fastest beam of the small, the middle and the large ring, in TeV:");
+        COLLIDER_BEAM_TOPS = BUILDER.<Number>defineList("topBeam",
+                dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.shippedTops(), entry -> entry instanceof Number number && number.intValue() > 0);
+
+        BUILDER.comment(
+                "Ticks at full power from a standing beam to the ring's top, and how many times as fast",
+                "the beam slows down in the ticks it is not driven.");
+        COLLIDER_CLIMB_TICKS = BUILDER.defineInRange("climbTicks", 1200, 1, 72_000);
+        COLLIDER_FALL_FACTOR = BUILDER.defineInRange("fallFactor", 5, 0, 1000);
 
         BUILDER.pop();
 
@@ -1047,6 +1126,15 @@ public final class ServerConfig {
     /** Millibuckets a fluid hatch of this grade holds. */
     public static int hatchFluidCapacity(MachineTier tier) {
         return Math.max(1, tierValue(HATCH_FLUID_CAPACITY, tier.ordinal(), HATCH_FLUID));
+    }
+
+    /** A whole list of numbers as ints, falling back before the config has loaded. */
+    public static List<Integer> listOr(ModConfigSpec.ConfigValue<List<? extends Number>> value, List<Integer> fallback) {
+        try {
+            return value.get().stream().map(Number::intValue).toList();
+        } catch (IllegalStateException notLoadedYet) {
+            return fallback;
+        }
     }
 
     private static @Nullable Number tierEntry(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier) {

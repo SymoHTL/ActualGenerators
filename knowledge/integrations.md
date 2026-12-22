@@ -44,6 +44,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   machines (the whole-pattern push, `knowledge/logic-pads.md`) from the mod's constructor
   behind `ModList.get().isLoaded("ae2")`, so no class that names AE2 loads without it; AE2's jar
   is `compileOnly` (the pack's version, read out of `compat_mods`), never shipped.
+  `compat/mi/MiCompat` is loaded the same way behind `modern_industrialization` (since
+  2026-12-22): it tells a pattern push which hatches are one multiblock and which tanks are
+  inputs. What it asks is not an API of that mod (`ChunkEventListeners.listeners`,
+  `ShapeMatcher.getMatchedHatches`, `ConfigurableFluidStack.canPipesInsert`, read off 2.5.14), so
+  every call is guarded (`compat/StructurePorts`): a `LinkageError` is logged once and its hatches are
+  machines of their own again — gate `PatternPushTests.aModThatMovedWhatWeAskIsNotAskedAgain`.
+  Four more mods since the same day, each a `StructurePorts` of its own, read off the pack's jars:
+  Immersive Engineering 12.4.2 (its API: a block's place in its multiblock, so the structure is
+  the master block), Oritech 1.2.14 (a used `MachineCoreEntity` gives its controller), NuclearCraft
+  1.3.15 (`MultiblockPortBE.controller()` while the structure is formed) and Advanced Rocketry
+  1.1.4, whose hatch knows nothing: the controller that lists it (`MultiblockMachine.menuPorts`)
+  is looked for in the nine chunks round it once, and kept while it still lists it.
+  `compat/mekanism/MekanismCompat` the same way behind `mekanism` (since 2026-12-22): the pads'
+  chemicals (`knowledge/pads-chemicals.md`). It uses that mod's API package and one class outside
+  it, `mekanism.common.capabilities.Capabilities`, which is where its block capability is kept.
   Checked by `./gradlew runGameTestServer -Pbare`: the run with JEI, Jade, GuideME and spark
   left off, every gametest on a server that has our jar alone (a CI step since 2026-12-08;
   seen red with a `new ActualGeneratorsJadePlugin()` in the mod's constructor).
@@ -92,9 +107,9 @@ JEI's pages for the crusher, the furnaces and the plants were laid out by hand i
 the Refinery's two results stood on one another and no slot said an amount (Symo, 2026-12-15:
 "the output slot thingies are cooked for multiple outputs, in basically every machine with
 multiple outputs in jei, also it doesnt say how much input and output is needed for a recepie").
-The layout is `recipe/RecipePage` now, which names no class of JEI: rows of slots, each with its
-amount in a box beside it that the amount fits, the arrow, one line of cost, and the page's size.
-`compat/jei/Pages` draws what it lays and tells JEI that size. Because it is JEI-free, the gate
-runs on the bare server: `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`
+The layout is `recipe/RecipePage` now, which names no class of JEI, so the gate runs on the bare
+server: `RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`
 (red before: "142 wrong on 41 recipe pages"). The crusher's page says FE/t and seconds where the
 frequency stood: a player has no control over it ("we should also hide the frequency from JEI").
+Since 2026-12-22 the pages look like the machines' windows and there is a calculator for the
+multiblocks: `knowledge/recipe-viewer.md`.

@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 7,
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:echo_shard"
+    },
+    {
+      "count": 1,
+      "tag": "c:gems/amethyst"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:echo_shard"
+    }
+  ],
+  "ticks": 800
+}

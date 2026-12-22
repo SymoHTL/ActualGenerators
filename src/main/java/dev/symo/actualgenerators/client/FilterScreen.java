@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterWindowText;
@@ -102,7 +103,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         }
         dataStatus = Component.empty();
         FilterContents.Entry entry = menu.entry(index);
-        if (page == Page.ITEM) {
+        if (page == Page.ITEM && !entry.isChemical()) {
             MachineLayout.Box box = FilterMenu.ENTRY_DATA;
             MultiLineEditBox editor = new MultiLineEditBox(font, leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
                     Component.translatable("gui.actualgenerators.filter.entry.data.placeholder"),
@@ -130,6 +131,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     protected void containerTick() {
         super.containerTick();
         FilterContents.Entry entry = menu.entry(index);
+        if (page == Page.ITEM && (dataEditor == null) != entry.isChemical()) {
+            // The picture became a chemical, which has no data to edit, or stopped being one.
+            refreshEditors();
+        }
         if (dataEditor != null && !dataEditor.isFocused()) {
             String text = dataText(entry);
             if (!text.equals(dataShown)) {
@@ -272,9 +277,18 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         return menu.contents().size() > 0;
     }
 
+    /** What a click with an item on the cursor writes; a chemical is named only where there are any. */
+    private static final String ADD_HINT = Chemicals.present()
+            ? "gui.actualgenerators.filter.add.hint.chemicals" : "gui.actualgenerators.filter.add.hint";
+
     /** Whether Match / Ignore switches anything: a single item's data, never a group's or nothing's. */
     private static boolean canMatch(FilterContents.Entry entry) {
-        return !entry.isEmpty() && !entry.isGroup();
+        return takesData(entry) && !entry.isGroup();
+    }
+
+    /** Whether the entry's picture can carry data at all: an item's and a fluid's can, a chemical's cannot. */
+    private static boolean takesData(FilterContents.Entry entry) {
+        return !entry.isEmpty() && !entry.isChemical();
     }
 
     private boolean resetArmed() {
@@ -310,7 +324,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
         if (page == Page.ITEM) {
             // The data box itself is the editor widget, drawn with the other widgets.
-            if (set) {
+            if (takesData(entry)) {
                 button(graphics, FilterMenu.ENTRY_APPLY_BUTTON, Chrome.ACCENT, FilterWindowText.apply(), mouseX, mouseY);
             }
             if (!dataStatus.getString().isEmpty()) {
@@ -381,7 +395,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
      */
     private void applyData() {
         FilterContents.Entry entry = menu.entry(index);
-        if (dataEditor == null || entry.isEmpty() || minecraft == null || minecraft.level == null) {
+        if (dataEditor == null || !takesData(entry) || minecraft == null || minecraft.level == null) {
             return;
         }
         String text = dataEditor.getValue().strip();
@@ -452,13 +466,17 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     /** Whether the entry has nothing to show in the slot: a tag typed by name with no item under it. */
     private static boolean pictureless(FilterContents.Entry entry) {
-        return entry.item().isEmpty() && entry.fluid().isEmpty();
+        return !entry.hasPicture();
     }
 
     /** The pictured thing's tags, by name. */
     private static List<ResourceLocation> tagsOf(FilterContents.Entry entry) {
         if (pictureless(entry)) {
             return List.of();
+        }
+        if (entry.isChemical()) {
+            return Chemicals.tags(entry.chemical().orElseThrow()).stream()
+                    .sorted(Comparator.comparing(ResourceLocation::toString)).toList();
         }
         List<ResourceLocation> tags = new ArrayList<>();
         (entry.isFluid() ? entry.fluid().getFluidHolder().tags() : entry.item().getTags())
@@ -493,7 +511,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
         } else if (over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.add.tip"),
-                    Component.translatable("gui.actualgenerators.filter.add.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable(ADD_HINT).withStyle(ChatFormatting.DARK_GRAY));
         }
         for (int row = 0; row < FilterMenu.ROWS; row++) {
             FilterContents.Entry entry = menu.entry(first + row);
@@ -528,12 +546,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         FilterContents.Entry entry = menu.entry(index);
         if (over(mouseX, mouseY, FilterMenu.ENTRY_SLOT)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.slot"),
-                    Component.translatable("gui.actualgenerators.filter.add.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable(ADD_HINT).withStyle(ChatFormatting.DARK_GRAY));
         }
         if (page == Page.ITEM && canMatch(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.hint"));
         }
-        if (page == Page.ITEM && !entry.isEmpty() && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
+        if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.data.apply.tip"));
         }
         if (page == Page.TAG && over(mouseX, mouseY, FilterMenu.ENTRY_TAG_BOX) && (tagEditor == null || !tagEditor.isFocused())) {
@@ -659,13 +677,13 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (entry.isEmpty()) {
             return false;
         }
-        if (page == Page.ITEM && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON)) {
-            if (!entry.isGroup()) {
+        if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON)) {
+            if (canMatch(entry)) {
                 press(FilterMenu.entryButton(index, FilterMenu.ENTRY_MATCH));
             }
             return true;
         }
-        if (page == Page.ITEM && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
+        if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
             applyData();
             return true;
         }

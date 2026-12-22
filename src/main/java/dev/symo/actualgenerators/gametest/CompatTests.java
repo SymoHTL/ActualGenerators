@@ -174,6 +174,10 @@ public final class CompatTests {
             event.register(CompatTests.class);
             event.register(FtbChunksClaimTests.class);
             event.register(BuildersToolTests.class);
+            event.register(ModernIndustrializationTests.class);
+            event.register(MekanismChemicalTests.class);
+            event.register(ForeignStructureTests.class);
+            event.register(WrenchTests.class);
         }
     }
 
@@ -2546,7 +2550,7 @@ public final class CompatTests {
      * jobs asked for at the terminal, each delivered. Three slots past the plain showroom's, so
      * the two never share a heat pocket.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 6000)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 8000)
     public static void theShowroomsModsRunOnTheirOwn(GameTestHelper helper) {
         ShowroomStations.prove(helper, (BenchStations.all().size() + 3) * BenchStations.FAR_STEP, true);
     }
@@ -3165,6 +3169,14 @@ public final class CompatTests {
      * the spot where there is one.
      */
     static void place(GameTestHelper helper, BlockPos pos, String id, Direction front) {
+        place(helper, aPlayerWhoCanBeToldThings(helper), pos, id, front);
+    }
+
+    /**
+     * The same by a player the rig already has. A connected test player among the pack's mods
+     * holds some megabytes, and eight hundred of them ran the server out of memory.
+     */
+    static void place(GameTestHelper helper, ServerPlayer player, BlockPos pos, String id, Direction front) {
         Block block = block(id);
         ItemStack stack = new ItemStack(block.asItem());
         if (stack.isEmpty()) {
@@ -3172,7 +3184,6 @@ public final class CompatTests {
         }
         ServerLevel level = helper.getLevel();
         aProfileCacheAsOnARealServer(level.getServer());
-        ServerPlayer player = aPlayerWhoCanBeToldThings(helper);
         helper.setBlock(pos, Blocks.AIR);
         Direction towards = null;
         for (Direction side : List.of(front.getOpposite(), Direction.DOWN, front.getClockWise(),
@@ -3281,6 +3292,7 @@ public final class CompatTests {
     static final String AE2_INVENTORY = "appeng.api.inventories.InternalInventory";
     static final String AE2_STACK = "appeng.api.stacks.GenericStack";
     static final String AE2_ITEM_KEY = "appeng.api.stacks.AEItemKey";
+    static final String AE2_FLUID_KEY = "appeng.api.stacks.AEFluidKey";
     static final String AE2_COUNTER = "appeng.api.stacks.KeyCounter";
     static final String AE2_DRIVE = "appeng.blockentity.storage.DriveBlockEntity";
     static final String AE2_GRID = "appeng.api.networking.IGrid";
@@ -3335,9 +3347,14 @@ public final class CompatTests {
      * @return what the provider answered: whether it took the job
      */
     private static boolean pushAPattern(GameTestHelper helper, Object provider, ItemStack... ingredients) {
-        Object pattern = putAPattern(helper, provider, List.of(ingredients), List.of(new ItemStack(Items.DIAMOND)));
+        return pushAPattern(helper, provider, ae2Stacks(List.of(ingredients)));
+    }
+
+    /** {@code pushAPattern}, of AE2's own stacks: items and fluids in one pattern. */
+    static boolean pushAPattern(GameTestHelper helper, Object provider, List<Object> ingredients) {
+        Object pattern = putAPatternOf(helper, provider, ingredients, ae2Stacks(List.of(new ItemStack(Items.DIAMOND))));
         Object[] inputs = (Object[]) call(AE2_PATTERN, pattern, "getInputs");
-        helper.assertValueEqual(inputs.length, ingredients.length, "the rig: the pattern has an input for each ingredient");
+        helper.assertValueEqual(inputs.length, ingredients.size(), "the rig: the pattern has an input for each ingredient");
         Object holder = Array.newInstance(foreign(AE2_COUNTER), inputs.length);
         for (int index = 0; index < inputs.length; index++) {
             Object one = ((Object[]) call(AE2_PATTERN_INPUT, inputs[index], "getPossibleInputs"))[0];
@@ -3356,7 +3373,11 @@ public final class CompatTests {
      * @return the pattern as the provider knows it
      */
     static Object putAPattern(GameTestHelper helper, Object provider, List<ItemStack> ingredients, List<ItemStack> results) {
-        Object encoded = call(AE2_PATTERNS, null, "encodeProcessingPattern", ae2Stacks(ingredients), ae2Stacks(results));
+        return putAPatternOf(helper, provider, ae2Stacks(ingredients), ae2Stacks(results));
+    }
+
+    private static Object putAPatternOf(GameTestHelper helper, Object provider, List<Object> ingredients, List<Object> results) {
+        Object encoded = call(AE2_PATTERNS, null, "encodeProcessingPattern", ingredients, results);
         call(AE2_INVENTORY, call(AE2_PROVIDER_LOGIC, provider, "getPatternInv"), "setItemDirect", 0, encoded);
         call(AE2_PROVIDER_LOGIC, provider, "updatePatterns");
         List<?> known = (List<?>) call(AE2_PROVIDER_LOGIC, provider, "getAvailablePatterns");
@@ -3364,7 +3385,12 @@ public final class CompatTests {
         return known.get(0);
     }
 
-    private static List<Object> ae2Stacks(List<ItemStack> stacks) {
+    /** A fluid as AE2 lists it in a pattern. */
+    static Object ae2Fluid(FluidStack fluid) {
+        return make(AE2_STACK, call(AE2_FLUID_KEY, null, "of", fluid.getFluid()), (long) fluid.getAmount());
+    }
+
+    static List<Object> ae2Stacks(List<ItemStack> stacks) {
         List<Object> generic = new ArrayList<>();
         for (ItemStack stack : stacks) {
             generic.add(make(AE2_STACK, key(stack.getItem()), (long) stack.getCount()));
@@ -3372,12 +3398,12 @@ public final class CompatTests {
         return generic;
     }
 
-    private static boolean busy(Object provider) {
+    static boolean busy(Object provider) {
         return (Boolean) call(AE2_PROVIDER_LOGIC, provider, "isBusy");
     }
 
     /** What a provider has not handed out yet, counted the way it would drop it if it were broken. */
-    private static int stillInTheProvider(Object provider, Item item) {
+    static int stillInTheProvider(Object provider, Item item) {
         List<ItemStack> drops = new ArrayList<>();
         call(AE2_PROVIDER_LOGIC, provider, "addDrops", drops);
         int found = 0;

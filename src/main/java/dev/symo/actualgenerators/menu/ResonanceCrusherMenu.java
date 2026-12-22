@@ -32,6 +32,8 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
     public static final int OUTPUT_SLOT_X = 116;
     public static final int OUTPUT_SLOT_Y = 34;
 
+    /** The input is the first slot of the window: a machine's own are added before any other. */
+    public static final int INPUT_SLOT = 0;
     private static final int MACHINE_SLOTS = 2;
 
     /** Server side: reads live values straight off the machine. */
@@ -79,6 +81,11 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
 
     @Override
     public boolean hasProgressArrow() {
+        return true;
+    }
+
+    @Override
+    public boolean arrowOpensRecipes() {
         return true;
     }
 

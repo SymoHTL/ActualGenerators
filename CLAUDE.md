@@ -24,8 +24,8 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   of its own, deleted and made again from the same seed on every launch, with a base south of
   the spawn where every machine runs on one pad network fed from chests and the Geothermal Tap
   on a heat pocket at the bottom of the world, and south of the base the other mods' rigs of
-  the click list on the base's power and stock (`/showroom go mods`); nothing of ours feeds
-  it. Dev only, `bench` package. `knowledge/showroom.md`.
+  the click list on the base's power and stock (`/showroom go mods`) and the five plants beside
+  them (`/showroom go plants`); nothing of ours feeds it. Dev only, `bench` package. `knowledge/showroom.md`.
 - Requires JDK 21 toolchain (auto-provisioned via foojay).
 - **Built on the pack's versions**: `neo_version`, `jei_version`, `jade_version` and
   `guideme_version` in `gradle.properties` are Infinity Legacy II's (read off the instance), and
@@ -47,8 +47,15 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   exactly one of the era script's lists, and a recipe it takes out is one datagen writes:
   gate `checkThePackScriptGivesEveryItemOneEra` in `./gradlew build` (red by mutation on
   2026-12-21, each with its own message: a list line deleted, a line commented out, an id the
-  mod does not register, an id in two lists, a misspelt recipe id). A new item gets its line
-  in one of the three lists in the same commit. **The pack unifies materials with FTB
+  mod does not register, an id in two lists, a misspelt recipe id). **That pack gets fixes only
+  since 2026-12-22** (Symo: "nono this doesnt go into continuum no new stuff there only
+  fixes"): its jar is built from the branch `continuum/fixes`, a fix is made on the main line
+  first and brought over, and a new item of ours gets its line in
+  `pack/continuum-2/not-in-this-pack.txt` in the same commit instead of an era, a unifier line or
+  a gate. RETIRED that day: "a new item gets its line in one of the three lists". Gate: the
+  three pack checks read that list (red for an item in neither an era list nor that file, for
+  one in both, for a line that names no item of the mod). That the branch holds fixes only is
+  HAZARD: a judgment step at every commit there. **The pack unifies materials with FTB
   Materials**: a recipe that takes a material by tag is rewritten to take the pack's one item,
   and what a recipe makes is swapped only for an item on its list, so an item of ours in such
   a tag that is not on the list is made by our machines and taken by nothing, our own recipes
@@ -66,9 +73,11 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   steel, before the pack's first Bronze Macerator (Symo, first session, 2026-12-21: "our
   steel is way easier, the resonance crusher is also broken (in terms of gating/easy access
   earlier)"; `design/continuum-2-balance.md` section 8 had compared the steel ITEM'S era and
-  called it "nothing to do"). `actualgenerators_gates.js` takes thirty recipes of ours out
+  called it "nothing to do"). `actualgenerators_gates.js` takes forty-nine recipes of ours out
   (steel, the Crude Blast Furnace, tungsten, silicon, every furnace recipe for a dust or an
-  ore) and writes seven again: the four casings each with a part of Modern
+  ore, and since 2026-12-22 the Resonance Crusher's two for diamond and emerald ore, the
+  Hammer's sixteen and the Hammer's own; Symo that day: "remove diamond and emerald and set the bonus to 0, also remove hammer recepies")
+  and writes seven again: the four casings each with a part of Modern
   Industrialization's ladder (Basic Machine Hull, Cupronickel Coil, Advanced and Turbo
   Machine Hull) and three with the pack's Silicon Ingot; the data pack
   `datapacks/actualgenerators_no_ores/` switches our six ores off (his picks, section 11
@@ -77,14 +86,23 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   count, a pattern that fits its key, every ingredient of ours kept and one the mod's does
   not take; what is hidden has its recipe out; the data pack has a `neoforge:none` file for
   every biome modifier datagen writes and no other; nothing made only out of a gated item is
-  in the era script's Prehistoric list. Green on its first run, so red by mutation on
+  in the era script's Prehistoric list; what a recipe taken out made is still made by a
+  recipe left in, is an item of the unifier file or is hidden, red by mutation on 2026-12-22,
+  two: the Hammer off the hidden list, `crushing/calcite` taken out as well. The rest was
+  green on its first run, so red by mutation on
   2026-12-21, ten, each with its own message: a removed id misspelt, a count changed, an
   ingredient of ours dropped, an id the mod does not register, an ore's file deleted, the
   crusher back in the Prehistoric list, a pattern letter without a key, an item hidden with
   its recipe left in, a file of another type, a rewrite that adds nothing). A new machine
   whose recipe takes no casing of ours is NOT seen by it: HAZARD, a judgment step, a new
   recipe is read against the pack's route before its era line is written. A new ore gets
-  its file in the data pack in the same commit (the gate is red without it). The pack's
+  its file in the data pack in the same commit (the gate is red without it). **The
+  crusher's bonus for a tuned material is 0 in that pack by one line of the SERVER'S
+  config** (`tunedBonusPermille` under `[resonance_crusher]` in
+  `config/actualgenerators-server.toml`; the run guide's step 6b), which no script and no
+  file of `pack/continuum-2/` sets: HAZARD (no gate; a line he edits, and a comparison of
+  a machine of ours with the pack's reads the config keys that multiply a recipe, not the
+  recipe alone). The pack's
   silicon is Modern Industrialization's Silicon Ingot and not FTB Materials' gem (the
   pack's `silicon.js`): the unifier file, the unify script and `unified-tags.json` say the
   ingot. HAZARD: a NEW material tag is not seen (the tag list is read off the pack's
@@ -239,6 +257,9 @@ takes none of an item is asked about it once a send, a store keeps one part-fill
 item whether it is sent to or pushed into, a fluid send worth less than one FE of toll pays
 one, an energy send costs the injector nothing and a flat injector still carries energy,
 a block that offers another store after a block update is asked again),
+`PadChemicalTests` (a chemical on the pads, on stand-in tanks: a fluid's rate and price, tanks held
+to a rate a call, its Filter, Keep, spread, push and window tab; an older pad's save keeps every
+Filter in its slot),
 `PatternPushTests` (a pattern pushed into a pad goes whole to one machine or nowhere, over two
 networks, blocking per machine, two parts packed slot by slot, the spread's turn kept),
 `PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
@@ -266,8 +287,8 @@ client; and on each of the ten ticks it works again it still says what had stopp
 `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient` and
 `aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger`,
 `BenchStationTests` (every station of the bench world stands up
-and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base and
-tap seen working with nothing of ours feeding them, its Tesla Array never over half full
+and does its job, each at its largest size; `theShowroomRunsOnItsOwn`, the showroom's base, tap
+and five plants seen working with nothing of ours feeding them, its Tesla Array never over half full
 while the Surge Bank has room for a second of what it makes, and `noShowroomStationIsFedByCode`;
 under `-Pcompat` `CompatTests.theShowroomsModsRunOnTheirOwn`, the mods area too, its lever
 pulled, both AE2 jobs run, the pads seen sending before anything is finished and no machine
@@ -276,6 +297,12 @@ wearing a pad with nothing to do),
 formsAtEveryStopWithItsCoursesAndTheWorstCoilIsItsHeat` (every position of every stop's box:
 the hologram's block, its course's block taken, the other three refused) and
 `onlyTheElectricControllersTakeUpgrades` (every registered controller),
+`NewMachineTests` (the Growth Chamber, the Drilling Rig and the Particle Collider: every shape
+against the counts of the sheet Symo picked from, each standing at every stop and facing, every
+recipe giving exactly its results, what shakes a chamber and what does not, a rig's way down, its
+chunk's ores by their shares and two rigs over one chunk, the beam's climb and fall, a faster ring
+at the same FE, each of the three broken mid-batch, a chamber's or a rig's fluid on its item back
+in its input hatches, a rig held or loaded mid-batch, a ring made too small for its batch),
 `Saves.survivesASave` on every balance row with the machine fitted and working and
 `MachineFrameworkTests.everyBlockEntityOfOursComesBackFromASave` (every block entity of ours
 fresh, every item hatch full: saved, sent to a player, loaded the way a chunk loads it, and
@@ -375,8 +402,15 @@ Flux Coupler, and another kind of crystal in an output slot waited for with noth
 `theCouplerShowsEveryCrystalItHolds`, every crystal in each of the coupler's three slots against
 the override the game would pick off the coupler's item model, and that picture: the empty
 coupler's bar, a crystal in that crystal's own colours, no two alike and none the empty one),
-`CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
-every page of ours in the recipe viewer),
+`RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything` (every recipe of
+every page of ours in the recipe viewer, at every size its strip steps through, and every page
+of what a machine eats) and `everyCalculatorPageFitsInEveryState` (every multiblock's
+calculator at every stop of every stepper: lines, boxes, slots, no dead button, every short
+form of a rate still that rate), `MultiblockPlanTests` (the calculator against the world: Build
+with exactly what a page lists, a goal's box the smallest that reaches it, the bill worked by
+hand, `theShoppingListIsWhatBuildTakes`: the Build tab's list, bare ground, a wall short and a
+resize) with the `plan` reading of every multiblock's `EnergyBalanceTests` row (the FE/t a page
+says against what the running machine's buffer saw, bare and fitted),
 `SpeedSwapTests` (every machine that takes speed upgrades, found by a walk over the registry,
 moves on by no more than a tick at its new speed when they go in or come out, and a burn
 fitted then bare is paid each share at its own rate), `OwnPassTests` (every machine that moves
@@ -409,7 +443,7 @@ in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gamet
 package in the jar and none named by a class that is, none of datagen's cache, the gametests'
 structure templates or the bench hall, the licence there, every other class and resource
 the build made in it, and no class outside `compat/` naming another mod's class or a class of
-`compat/` past its two doors), `checkStacksAreSavedOneWay` (no stack read from a save
+`compat/` past its doors), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (in every file of `client/` but `Chrome`: no `drawString`,
 `drawCenteredString`, `drawWordWrap` or `drawScrollingString`, no `Chrome.text`, `centred` or
 `button`, no `Button.builder(Component`, and no container screen left with the game's own
@@ -447,7 +481,8 @@ generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
 `art/mockups/generate_shell_variants.py` `check()` (the generated models' shares and glow,
 every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
 (fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
-`--selftest` (eight cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
+`--selftest` (eight cases, each RED), `art/mockups/generate_new_machine_textures.py` `check()` and
+`--selftest` (fifteen cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
 two texture scripts or other than committed) and `--selftest` (seven cases, five mutations RED)
 `art/mockups/generate_icon_candidates.py --selftest` (thirteen cases: a flat icon, the pad in a
 slot, the coupler's two pictures against his picks as first drawn; the bad ones each refused)
@@ -471,8 +506,13 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
 - *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
-  claims under FTB Chunks itself) and `BuildersToolTests` (a wall of pads laid by the pack's
-  Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
+  claims under FTB Chunks itself), `MekanismChemicalTests` (Mekanism's tanks, tube and infuser at
+  the pads), `ForeignStructureTests` (a pattern of an item and a fluid into the mixers, refineries
+  and reactors of Immersive Engineering, Oritech and Advanced Rocketry, and NuclearCraft's ports),
+  `ModernIndustrializationTests` (AE2 patterns of items and
+  fluids into its multiblocks and its Chemical Reactor) and `BuildersToolTests` (a wall of pads laid by the pack's
+  Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) and
+  `WrenchTests` (the Wrench on other mods' blocks and their wrenches on our hatches) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
@@ -481,6 +521,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   reordered. A data component whose codec is a bare type
   (no field names) is frozen by its id alone. A save of every block entity read back with the
   old jar would be the gate.
+- *A changed wire form raises the protocol version* (`ModNetwork`, `registrar("3")`): a stream
+  codec of an item component or a payload, or a window's container data, read by a client with
+  the older jar is garbage in the middle of play; with the version raised NeoForge refuses that
+  client at the door and names the mod. None; a list of the wire forms frozen like the save keys
+  would be the gate (`knowledge/pads-chemicals.md`).
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
   walker `everyMenuButtonHasItsOwnId` sees the bases only. A range constant that names its
   width, read by that walker, would be the gate (`knowledge/windows-and-ui.md`).
@@ -563,6 +608,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   (`LinkOverlayRenderer`, `drawInBatch`) are placed by `PadOverlayLayout`. A client gametest
   would be the gate. (The list of screens that still placed their own text, which stood here
   until 2026-12-18, is gone: they are gated, the rule under "Text is drawn in a BOX".)
+- *The recipe viewer shows the page as it was laid out*: half a gate. What stands on a page,
+  where, and what a press does to it are `RecipePageTests`; the categories (`compat/jei/`), the
+  drawing (`PageDrawing`), the box in 3D (`BoxPicture`), a click on a window's arrow, the "+"
+  on a crushing page and the Goal's window (`RateScreen`) are client code no gametest loads. A
+  client gametest would be the gate (`knowledge/recipe-viewer.md`).
 - *The pad window's Guide tab opens the guide and the window is still there after*: half a
   gate. That its page is a page and its place is kept is `theGuideTabOpensAPageTheGuideHas`;
   that the tab is drawn only where GuideME is loaded, that the click opens the page and that
@@ -756,8 +806,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **A recipe page of ours is laid out by `recipe/RecipePage`**, which names no class of the
   recipe viewer: every slot with its amount beside it in a box it fits, nothing over anything,
   the page the size the viewer is told; the JEI categories only draw what it lays (`compat/jei/
-  Pages`). The plants' two results stood on one another and no page said an amount — gate
-  `CraftingTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`.
+  PageCategory`). It looks like the machine's window (Symo's pick of 2026-12-22, "A: our
+  window"): gauges, an energy bar, the arrow at the recipe's own time, a strip that steps
+  through a multiblock's sizes. The plants' two results stood on one another and no page said
+  an amount — gate `RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`.
+- **A figure of a multiblock on a recipe page or in the calculator is asked of the machine**
+  (`machine/multiblock/MultiblockPlan`: a controller that stands in no world), never worked out
+  a second time: its blocks through `wantedAt`, its batch, ticks and FE through the methods
+  the machine runs on. A new controller gets its branch in `MultiblockPlan.figures` and
+  `choices`, and its row in `EnergyBalanceTests` hands the plan in. What a box is made of goes
+  through the world's own crafting recipes (`recipe/RawBill`), and a controller a pack took the
+  recipe out of has no page — gates `MultiblockPlanTests` (its walker finds every controller
+  of the registry), the `plan` reading of `EnergyBalanceTests` and
+  `RecipePageTests.everyCalculatorPageFitsInEveryState`; the viewer's half is a HAZARD above.
+  **A shorter way to write a number is still that number**: 810 mB was written "1B" where
+  "810 mB" did not fit, and the text walkers were green — gate: the "a number" reading of
+  `everyCalculatorPageFitsInEveryState` (every form a rate can take, read back, is the rate
+  to a tenth). `knowledge/recipe-viewer.md`.
 - **An operation's size is fixed when it starts**: a machine that sizes its batch again each
   tick finishes at the last tick's size for what the smaller ones paid (the crusher's `KEY_LOT`)
   — gate `ResonanceCrusherTests.anOperationCrushesTheBatchItStartedWith`. **A lot is sized by
@@ -993,6 +1058,21 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   while anything foreign stands in the new footprint
   (`aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest`,
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened`). `knowledge/multiblocks.md`.
+- **The Build tab says what the size still takes** (`MultiblockControllerBlockEntity.needs`,
+  which reads the positions Build reads; `MultiblockControllerMenu.needLines`: carried of
+  needed, green or red, what a resize hands back counted as carried; Symo's pick of
+  2026-12-22, "Build shopping list"). The walk is the client's, at most once a second and only
+  while the list is shown — gate `MultiblockPlanTests.theShoppingListIsWhatBuildTakes` (every
+  controller of the registry: a player with exactly what the list asks for builds the box, then
+  the next size, with nothing left over). That the tooltip shows it is client code (the HAZARD
+  on a screen drawing the menu's lines).
+- **What stands goes on standing while it is whole, and grows with what is laid beside it**
+  (`MultiblockControllerBlockEntity.watches`, `validate`, `standsBetween`): a formed controller
+  looked again only for a change inside its own box, so a tap resized or widened by hand stayed
+  the old size until its chunk was loaded again, and one half-laid row put it out then — gates
+  `MultiblockPlanTests.theShoppingListIsWhatBuildTakes` (every controller resized to its next
+  size) and `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
+  `knowledge/multiblocks.md`.
 - **A build or a resize that loses its player stops, says why, and the next press finishes
   it**: `buildTick` stops for a player who is not alive (`build.stopped`), in another dimension
   or past `reach() + BUILD_REACH` (`build.tooFar`), and says nothing to one who has
@@ -1211,6 +1291,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     Symo, 2026-12-15: "we have to be able to make the delay only 1t, some setups require 1 tick
     stuff" — gate `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`.
   - Sixteen channels, each carrying any set of kinds, every setting per kind (`PadChannel`);
+    **Mekanism's chemicals are one of the kinds, only in a game with a mod that has them**
+    (`logistics/Chemicals.present()`; Symo, 2026-12-22: "maybe chemical support in the pads"):
+    a tab, a Filter slot, the fluid's rate, price and steps, nothing of its own. The pads ask
+    `ChemicalStore` and `Chemicals` and never name that mod (`compat/mekanism/MekanismCompat`
+    registers itself). `TransferKind` constants and Filter slots are saved by number: a new one
+    goes LAST. An AE2 pattern with a chemical is refused whole — gates `PadChemicalTests`, the two
+    chemical cases of `PadPriorityTests`, and among Mekanism itself (`-Pcompat` only)
+    `MekanismChemicalTests`; what the client draws of it is the HAZARD "A screen draws the
+    picture the menu names". `knowledge/pads-chemicals.md`;
     redstone is the fourth kind, free, read on every pass, every pad block muted while any one
     reads (pads never see pads, a repeater between them does). **A pad hears redstone at its
     OWN block and nowhere else** (`LogicPadBlockEntity.hearRedstone`, one read for every face
@@ -1440,7 +1529,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     path asked each face alone for every ingredient, so an infuser fed by one pad for iron and one
     for redstone never got a pattern (Symo's pick of 2026-12-13, `design/pads-and-ae2-patterns.md`)
     — gates `PatternPushTests` and, among AE2 and Mekanism (`-Pcompat`), `CompatTests.
-    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
+    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`. **The ports of one
+    standing multiblock of a mod we know are one machine too, and two fluids of a
+    pattern need a tank each**: Modern Industrialization, Immersive Engineering, Oritech,
+    NuclearCraft and Advanced Rocketry are each asked which structure a port is of, and the first
+    which tanks a pipe may fill (`logistics/ForeignMachines`, a `compat/StructurePorts` a mod),
+    never a guess by distance or by touching. Modern Industrialization came first: its item hatch and its fluid hatch were two machines, so a
+    pattern of items and fluids went nowhere and the job waited for good; and two fluids that
+    each fit the one free tank were both planned into it (Symo, 2026-12-22: "what about recepies
+    that hav eitems and fluids? (modern industrialization?)"; his pick "Yes, always one
+    machine") — gates `PatternPushTests.aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
+    `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
+    `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank`, `aModThatMovedWhatWeAskIsNotAskedAgain`
+    and, among the mods themselves (`-Pcompat` only), `ModernIndustrializationTests` and
+    `ForeignStructureTests` (his "AE2 for more mods" of 2026-12-22). HAZARD: a multiblock of any
+    other mod with ports on separate blocks is a machine a port, and nothing says which mods
+    those are (TFMG's blast furnace is one: its hatch does not know its furnace);
+    no gate, a class under `compat/` for each is the fix.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression
@@ -1452,7 +1557,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - Player tools: the **Linking Tool** (linking only — the wrench and pickup modes were removed as
   "useless as fuck", and a mode switch went with them) + separate cheap early-game config card for
   machine AND pad config copy/paste (one component at a time, `MACHINE_CONFIG` or `PAD_CONFIG`;
-  use at nothing blanks it). Breaking a machine spills everything it held, always
+  use at nothing blanks it). **The Wrench is a wrench to every other mod, and theirs is one to
+  us**: it is in `c:tools/wrench` and says `wrench`, `wrench_rotate` and `wrench_dismantle`
+  (`WrenchItem.ABILITIES`, by name, no class of another mod), and an item of that tag, crouched
+  and used on a hatch, flips its toggle (`MultiblockEvents.onWrenchClick`). It was in no tag and
+  did what a stick does on 32 blocks of thirteen mods (Symo, 2026-12-22: "also i think our wrench
+  isnt really compatible with any other mod") — gates `AutoIoTests.theWrenchSaysItIsAWrench`
+  and, among the mods (`-Pcompat` only), `WrenchTests` (where four other mods' wrenches agree on
+  something a stick does not do ours does it too; every wrench of the tag on a hatch of ours). A
+  new tool of ours that another mod has a tag for goes into it: HAZARD, no gate.
+  `knowledge/wrench-and-other-mods.md`. Breaking a machine spills everything it held, always
   (`MachineBlock.onRemove`); a pickaxe that ate a player's upgrades would be a bug.
 - Textures = **two-stage pipeline**: Claude writes scripted 16x PNG *mockups* (shared palette,
   single light direction, correct dimensions) so code/datagen never block on art; Symo redraws
@@ -1484,11 +1598,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
   a server without them, a CI step; and for what a server never loads (screens, renderers),
   `checkJarShipsOnlyTheMod` in `./gradlew build`: a class outside `compat/` names no class of
-  JEI, Jade, GuideME, AE2 or spark, and names a class of `compat/` only as one of the doors
-  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, the pad screen to
+  JEI, Jade, GuideME, AE2, Mekanism, spark or a mod whose multiblocks we know, and names a class of `compat/` only as one of the doors
+  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, `MekanismCompat` and the five `StructurePorts`, the pad screen to
   `GuideCompat`), each of which asks `ModList` first. That a door asks first is HAZARD (no
-  gate; a new door is read). AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
-  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
+  gate; a new door is read). Seven mods are loaded by our own code from the constructor, each behind its `ModList.isLoaded`,
+  their jars `compileOnly`: AE2 (`compat/ae2/Ae2Compat`), Mekanism (`compat/mekanism/MekanismCompat`)
+  and the five of `compat/StructurePorts` (`mi`, `immersiveengineering`, `oritech`, `nuclearcraft`,
+  `advancedrocketry`). GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
   (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
   opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate
   `checkTheGuideNamesEveryItem`) and every page's tags are read as GuideME reads them (gate
@@ -1538,9 +1654,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `requirementAt`, `specialCasing`, `sizeStep`, `previewLabel`), and the finder, `markShell`, the
   hologram, the guide scenes and the test rigs (`gametest/MultiblockRigs`) all draw from those
   hooks. Interior volume is the batch (`workFactor()` scales buffer and hatch rate); controllers
-  refuse upgrades and the tier, EXCEPT the Electric Blast Furnace, the Refinery and the
-  Chemical Reactor, which take the four upgrade items and no tier (Symo's calls 3 b and, for the
-  plants, 9; gate `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`);
+  refuse upgrades and the tier, EXCEPT the Electric Blast Furnace, the Refinery, the Chemical
+  Reactor, the Growth Chamber, the Drilling Rig and the Particle Collider, which take the four
+  upgrade items and no tier (Symo's calls 3 b and, for the plants, 9; "multiblock non-energy
+  generators should also have the upgrades"; gate `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`);
   their own faces move nothing. Hatches are the only doors and
   HOLD what passes; the controller works from views (`HatchItemView`, `HatchFluidView`,
   `EnergyProxy`). Never polled: `revalidate` is a flag set by `shellChanged`,
@@ -1602,6 +1719,25 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `onRemovedFromWorld` BEFORE `super`, whose `detach` lets go of the hatches — gates
   `ChemicalPlantTests.everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults` and
   `aLotWaitsWithoutPowerAndABreakGivesTheChargeBack`.
+- **The Growth Chamber, the Drilling Rig and the Particle Collider are plants whose shape is
+  data** (`processing/PlantShape`, `ShapedPlantBlockEntity`; `knowledge/chamber-rig-collider.md`,
+  Symo's picks in `design/new-machines.md` section 4): a position of the shape is a part or free,
+  and everything else about them is the Refinery's. What each has of its own: the chamber hears the
+  game's events (`GameEventListener`, never a scan) and a shake costs it a tenth of its growth; the
+  rig keeps a depth and touches no block of the world, and what it brings up is its chunk's own,
+  worked out from the seed and the `drilling` recipes (`ChunkOres`); the collider's beam is a
+  count of ticks as of a game time, so an idle ring needs no tick to coast down. None of them
+  loses an item to its mechanic, only time — gate `NewMachineTests`. **What a controller carries
+  on its item goes to a door the machine HAS**: to the output hatches where it takes a fluid output
+  hatch, else back into the input hatches (`carried`, saved); as a finished lot for a door they
+  never take, a chamber and a rig said "no room" for good — gates `NewMachineTests.
+  aChambersFluidOnItsItemGoesBackIntoItsInputs`, `aRigsMudOnItsItemGoesBackIntoItsInputs`. **A
+  batch the machine can no longer make draws nothing** (a ring rebuilt smaller paid 50,000 FE a
+  tick for a beam it could not reach) — gate `aRingMadeTooSmallForItsBatchWaitsAndDrawsNothing`.
+  The formed blocks are
+  connected textures like every other wall ("also connected texture as always") — gate
+  `generate_new_machine_textures.py` `check()`, by hand. Drilling recipes are left out of the
+  bill (`BillTests`): ore out of a rig is no way to the first rig.
 - **Corium and the Geothermal Fissure Tap** (`ModFluids`, `generator/GeothermalTapBlockEntity`,
   `HeatPockets`; `knowledge/corium-and-geothermal-tap.md`): Corium is a lava-like fluid that
   never makes new sources. It burns what LIVES and stands in it for ten times lava's hit

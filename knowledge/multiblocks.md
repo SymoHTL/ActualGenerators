@@ -26,6 +26,35 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `ServerPlayer` rather than a UUID, because a gametest's player is in no player list. The list is
   sorted by height and worked from its end, so a box goes up **course by course from the ground**
   the way anybody builds one (Symo's ask, 2026-09-08).
+  **The tab says what the size still takes** (Symo's pick of 2026-12-22, "Build shopping list"):
+  `needs(width, height, depth)` reads the positions Build reads and counts what is not right yet
+  a block kind, foreign blocks in the way included, and what a resize would take down first as
+  coming back; `MultiblockControllerMenu.needLines` writes "carried / needed", green or red. The
+  sizes are handed in because the CLIENT asks (its copy of the controller has the structure and
+  the half-down box, and does not follow the sliders: only the window's data does). The walk is
+  fifty thousand positions for the biggest array, so `MultiblockPreviewRow` keeps the answer for
+  a second and only while the tooltip is up. Gate `MultiblockPlanTests.
+  theShoppingListIsWhatBuildTakes`: a player with exactly what it asks for builds the smallest
+  box and then resizes it, on every controller, with an empty inventory at the end of both.
+  **What stands stays while it is whole, and is looked at again when something is laid beside
+  it** (2026-12-22). A formed controller looked only at changes INSIDE its box, so a resize that
+  takes nothing down (the tap: a wider plate under the same cap) laid its last plate, said it was
+  done and stayed the old size until the chunk was loaded again; and a chunk loaded with a row
+  half laid put the tap out, because `locate` found no even plate. Nobody had reported it; the
+  shopping list's walk over every controller did ("geothermal_tap: the next size does not stand
+  out of what the list asked for, 0 left to lay"). `watches` takes in the blocks right beside the
+  box, a finished build looks once more, and `validate` keeps the standing box when the finder
+  finds nothing and the box is still whole (`standsBetween`) and still a size the config allows.
+  Gates: that test and `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
+  **A box that only looks like the larger one does not hide the smaller one in it** (2026-12-22).
+  `locate` named ONE box, the largest whose landmarks stood, and where a machine's landmarks are
+  its floor, a small one built on a floor laid for the next size was never looked for: a Growth
+  Chamber and a Tesla Array of the first size did not stand (found by a review reading the code;
+  the array had it since it was built). `locate` is a lazy stream now, largest first, and `find`
+  takes the first box that stands; a controller whose first box stands asks for no other. Up to
+  five shapes are cached for it (`SHAPES_KEPT`) and all but the standing one are dropped. Gate
+  `MultiblockPlanTests.theSmallestStopStandsOnTheFloorOfTheNext` (every controller that comes in
+  stops, found by a walk; red: "growth_chamber does not stand, tesla_array does not stand").
   **Every block asks permission, or it is a griefing tool** (`placeFor`: `level.mayInteract`
   for spawn and the border, `player.mayUseItemAt` for adventure mode, then a `BlockSnapshot`,
   the `setBlock`, and `EventHooks.onBlockPlace` -- restoring the snapshot and counting

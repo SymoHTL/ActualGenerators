@@ -14,7 +14,7 @@ item_ids:
 # Tiers
 
 A tier upgrades the block itself. Iron, gold, diamond, netherite, and ultimate past them, made
-with a Nether Star: one tier item goes into the
+with a Nether Star and Darmstadtium: one tier item goes into the
 machine's tier slot (the first row behind its window's Upgrades tab) or a pad's tier slot, and the
 block is a better block.
 
@@ -59,8 +59,8 @@ there is nothing on them for a tier to speed up.
 
 ## On a pad
 
-| Tier | Items | Fluids | Energy |
-|------|-------|--------|--------|
+| Tier | Items | Fluids, chemicals | Energy |
+|------|-------|-------------------|--------|
 | none | 0.4 /t | 256 mB/t | 2,048 FE/t |
 | iron | 2 /t | 1,024 mB/t | 32,768 FE/t |
 | gold | 8 /t | 4,096 mB/t | 524,288 FE/t |
@@ -84,7 +84,8 @@ Each rung is four of the material round the rung below, so the metal in an iron 
 lost when a machine goes up to gold. Iron sits round a Machine Casing. From gold up a rung also
 takes one thing a later machine makes: gold a Polymer, diamond a Circuit Board, netherite a
 tungsten ingot (see [the Refinery and the Reactor](refinery-and-reactor.md)). Ultimate is the
-netherite tier and a Nether Star.
+netherite tier, a Nether Star and a Darmstadtium Ingot out of the
+[Particle Collider](particle-collider.md).
 
 <RecipeFor id="actualgenerators:iron_tier_upgrade" />
 <RecipeFor id="actualgenerators:gold_tier_upgrade" />

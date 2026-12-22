@@ -18,6 +18,10 @@
 //   3. The mod makes no tungsten ingot.
 //   4. The mod makes no silicon; its recipes take the pack's Silicon Ingot.
 //   5. Nothing of the mod's smelts in a furnace.
+//   6. The Resonance Crusher crushes no diamond ore and no emerald ore.
+//   7. The Hammer makes no dust, and is no longer made.
+// The crusher's bonus for a tuned material is a line of the mod's config, not of this
+// file (RUN_GUIDE.md, section 2).
 // The mod's ores are switched off by the data pack beside this file, not here.
 //
 // What is already made or built stays as it is: this file takes recipes out, it takes
@@ -70,6 +74,33 @@ const actualGeneratorsRecipesOut = [
   'actualgenerators:blasting/silver_ingot_from_dust',
   'actualgenerators:blasting/silver_ingot_from_ore',
   'actualgenerators:blasting/silver_ingot_from_raw',
+
+  // 6. Gems out of the Resonance Crusher: a diamond or an emerald ore gave two, and a
+  //    quarter more from a tuned crusher, where the pack's macerator gives two.
+  'actualgenerators:crushing/diamond_ore',
+  'actualgenerators:crushing/emerald_ore',
+
+  // 7. The Hammer: a dust out of an ingot or a raw ore by hand, before the pack's first
+  //    macerator. Its sixteen recipes are out, and its own, since it does nothing else.
+  //    The mod's Refractory Bricks take any calcite dust; the pack's comes out of its
+  //    macerator (Calcite Ore).
+  'actualgenerators:hammer',
+  'actualgenerators:hammer/aluminum_dust_from_ingot',
+  'actualgenerators:hammer/aluminum_dust_from_raw',
+  'actualgenerators:hammer/calcite_dust',
+  'actualgenerators:hammer/coal_dust',
+  'actualgenerators:hammer/copper_dust_from_ingot',
+  'actualgenerators:hammer/gold_dust_from_ingot',
+  'actualgenerators:hammer/iron_dust_from_ingot',
+  'actualgenerators:hammer/iron_dust_from_raw',
+  'actualgenerators:hammer/lead_dust_from_ingot',
+  'actualgenerators:hammer/lead_dust_from_raw',
+  'actualgenerators:hammer/nickel_dust_from_ingot',
+  'actualgenerators:hammer/nickel_dust_from_raw',
+  'actualgenerators:hammer/silver_dust_from_ingot',
+  'actualgenerators:hammer/silver_dust_from_raw',
+  'actualgenerators:hammer/tungsten_dust_from_ingot',
+  'actualgenerators:hammer/tungsten_dust_from_raw',
 ]
 
 // What can no longer be made is hidden in the recipe viewer. (The mod's steel, its silicon
@@ -77,6 +108,7 @@ const actualGeneratorsRecipesOut = [
 const actualGeneratorsNoLongerMade = [
   'actualgenerators:crude_blast_furnace',
   'actualgenerators:calcite_blend',
+  'actualgenerators:hammer',
 ]
 
 ServerEvents.tags('item', (event) => {

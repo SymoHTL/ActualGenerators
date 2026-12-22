@@ -802,6 +802,7 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.plant.shared", "the rigs over one chunk, two at the least"),
             Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.multiblock.rebuild.plan", "two counts with no noun after them"),
             Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
@@ -1037,6 +1038,9 @@ public final class MachineFrameworkTests {
                 ModBlocks.ELECTRIC_BLAST_FURNACE,
                 ModBlocks.REFINERY,
                 ModBlocks.CHEMICAL_REACTOR,
+                ModBlocks.GROWTH_CHAMBER,
+                ModBlocks.DRILLING_RIG,
+                ModBlocks.PARTICLE_COLLIDER,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
@@ -1941,7 +1945,8 @@ public final class MachineFrameworkTests {
         fresh.put(ModBlocks.SPAWNER_SIPHON.get(), Halt.NO_SPAWNER);
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
                 ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
-                ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get())) {
+                ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
+                ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get())) {
             fresh.put(controller, Halt.NOT_FORMED);
         }
         // Stores: nothing they do stops, so there is nothing to say.
@@ -2062,7 +2067,7 @@ public final class MachineFrameworkTests {
             }
             helper.setBlock(spot, Blocks.AIR);
         }
-        helper.assertTrue(asked >= 15, "the walk found the machines that stand still fresh: " + asked);
+        helper.assertTrue(asked >= 18, "the walk found the machines that stand still fresh: " + asked);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " windows say why their machine stands still twice: " + wrong);
         helper.succeed();
     }
@@ -2086,8 +2091,16 @@ public final class MachineFrameworkTests {
                 dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity.class,
                 "ElectricBlastFurnaceTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
                 // The Refinery and the Chemical Reactor are one block entity with two shapes.
-                dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.class,
-                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack");
+                dev.symo.actualgenerators.processing.RefineryBlockEntity.class,
+                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity.class,
+                "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                dev.symo.actualgenerators.processing.GrowthChamberBlockEntity.class,
+                "NewMachineTests.aChamberBrokenWhileItGrowsGivesBackWhatItTook",
+                dev.symo.actualgenerators.processing.DrillingRigBlockEntity.class,
+                "NewMachineTests.aRigBrokenWhileItDrillsGivesItsMudBackAndNoOre",
+                dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.class,
+                "NewMachineTests.aColliderBrokenWhileItRunsGivesBackWhatItTook");
         BlockPos spot = new BlockPos(1, 1, 1);
         List<String> wrong = new ArrayList<>();
         int found = 0;
@@ -2126,7 +2139,7 @@ public final class MachineFrameworkTests {
                 wrong.add(test + " is not there");
             }
         }
-        helper.assertTrue(found >= 4, "the walk found the controllers that take an item output hatch: " + found);
+        helper.assertTrue(found >= 7, "the walk found the controllers that take an item output hatch: " + found);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
         helper.succeed();
     }
@@ -2378,9 +2391,10 @@ public final class MachineFrameworkTests {
                 "the walk found the side panels' faces: " + cycles);
         helper.assertTrue(cycles.getOrDefault("hatch face", 0) > 5, "the walk found the hatches' faces: " + cycles);
         helper.assertValueEqual(cycles.getOrDefault("seed mode", 0), 1, "seed mode buttons the walk found");
-        helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 11,
-                "redstone buttons the walk found in the pad window (three on three tabs, In and Out on the redstone tab)");
-        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), 3,
+        int moved = TransferKind.moved().length;
+        helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 3 * moved + 2,
+                "redstone buttons the walk found in the pad window (three on every tab but the redstone one, which has In and Out)");
+        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), moved,
                 "spread buttons the walk found in the pad window (none on the redstone tab)");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " cycling buttons went wrong, every one in the log as [cycle]; the first: "
@@ -2616,8 +2630,8 @@ public final class MachineFrameworkTests {
      * meeting, every letter inside its own cell), the redstone hatch's name, mode names and
      * the level it gives off (a name and a level never meeting on a row), the Tesla Array's
      * weather figure over the config's whole range, the Flux Coupler's rate up to no cap at
-     * all, and the two windows made of the game's buttons (the config card's question, the
-     * Linking Tool's overlay switches): every word whole on its button, the dialog on the
+     * all, and the three windows made of the game's buttons (the config card's question, the
+     * Linking Tool's overlay switches, the calculator's goal): every word whole on its button, the dialog on the
      * smallest screen the game has. Every line is the menu's, measured in every shipped
      * language; that a screen draws nothing else is {@code checkPadWindowTextIsFitted}.
      */
@@ -2692,9 +2706,17 @@ public final class MachineFrameworkTests {
                         DialogText.overlaySwitchWord(index));
             }
             overlay.fitsAsWritten("the overlay's done", DialogText.overlayDone());
+            PadWindowTests.LineCheck goal = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                    DialogText.rateChrome(), failures, measured);
+            for (String unit : DialogText.RATE_UNITS) {
+                goal.fitsAsWritten("the goal in " + unit, DialogText.rateTitle(unit));
+            }
+            goal.fitsAsWritten("the goal's find", DialogText.rateFind());
+            goal.fitsAsWritten("the goal's cancel", DialogText.rateCancel());
         }
         apart("the card's question", DialogText.applyChrome(), failures);
         apart("the overlay's switches", DialogText.overlayChrome(), failures);
+        apart("the calculator's goal", DialogText.rateChrome(), failures);
         // The smallest screen the game gives a window is 320 by 240.
         if (DialogText.APPLY_WIDTH > 320 || DialogText.APPLY_HEIGHT > 240 || DialogText.OVERLAY_WIDTH > 320
                 || DialogText.OVERLAY_HEIGHT > 240) {

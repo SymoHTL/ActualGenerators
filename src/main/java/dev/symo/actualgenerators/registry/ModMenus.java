@@ -74,7 +74,7 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ElectricBlastFurnaceMenu>> ELECTRIC_BLAST_FURNACE =
             MENUS.register("electric_blast_furnace", () -> IMenuTypeExtension.create(ElectricBlastFurnaceMenu::new));
 
-    /** One window for both: the type says which machine it is. */
+    /** One window for all five: the type says which machine it is. */
     public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> REFINERY =
             MENUS.register("refinery", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.REFINERY.get(), id, inventory, data)));
@@ -82,6 +82,18 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> CHEMICAL_REACTOR =
             MENUS.register("chemical_reactor", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.CHEMICAL_REACTOR.get(), id, inventory, data)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> GROWTH_CHAMBER =
+            MENUS.register("growth_chamber", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.GROWTH_CHAMBER.get(), id, inventory, data)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> DRILLING_RIG =
+            MENUS.register("drilling_rig", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.DRILLING_RIG.get(), id, inventory, data)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> PARTICLE_COLLIDER =
+            MENUS.register("particle_collider", () -> IMenuTypeExtension.create(
+                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.PARTICLE_COLLIDER.get(), id, inventory, data)));
 
     public static final DeferredHolder<MenuType<?>, MenuType<EnergyInjectorMenu>> ENERGY_INJECTOR =
             MENUS.register("energy_injector",

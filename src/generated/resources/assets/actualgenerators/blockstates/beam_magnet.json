@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/beam_magnet"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/beam_magnet_formed"
+    }
+  }
+}

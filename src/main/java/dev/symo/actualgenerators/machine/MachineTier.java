@@ -83,10 +83,11 @@ public enum MachineTier {
 
     /**
      * What a pad of this grade moves of a kind at its fastest: items a SECOND, millibuckets or FE
-     * a TICK, the units each kind's pipes are rated in. Redstone is not moved and reads as items.
+     * a TICK, the units each kind's pipes are rated in. A chemical moves at a fluid's rate.
+     * Redstone is not moved and reads as items.
      */
     public int linkRate(@Nullable TransferKind kind) {
-        if (kind == TransferKind.FLUID) {
+        if (kind != null && kind.inMillibuckets()) {
             return Math.max(1, ServerConfig.tierValue(ServerConfig.LINK_TIER_MILLIBUCKETS_PER_TICK, ordinal(), LINK_MILLIBUCKETS_PER_TICK));
         }
         if (kind == TransferKind.ENERGY) {

@@ -18,8 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Refinery's and the Chemical Reactor's window (design section 6): the Electric Blast
- * Furnace's without the heat line. The lot, the box, and what the running lot makes; the arrow,
+ * The Refinery's and the Chemical Reactor's window (design section 6), and the Growth Chamber's,
+ * the Drilling Rig's and the Particle Collider's: the Electric Blast Furnace's without the heat
+ * line. The lot, the box, and what the running lot makes or what the machine has to say in its
+ * place ({@link ChemicalPlantBlockEntity.Note}); the arrow,
  * the energy bar, and once the box stands the upgrade row and the ramp. No slots and no tank: the
  * hatches are the doors and each has its own window.
  */
@@ -30,7 +32,13 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     public static final int DATA_MAKING = MULTIBLOCK_DATA_SIZE + 2;
     /** One when {@link #DATA_MAKING} counts in the fluid registry. */
     public static final int DATA_MAKING_FLUID = MULTIBLOCK_DATA_SIZE + 4;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 5;
+    /** The number in the reason the machine stands still for ({@code Halt.line}). */
+    public static final int DATA_HALT_NUMBER = MULTIBLOCK_DATA_SIZE + 5;
+    /** What the third line says instead of what the lot makes, and the two numbers in it. */
+    public static final int DATA_NOTE = MULTIBLOCK_DATA_SIZE + 6;
+    public static final int DATA_NOTE_FIRST = MULTIBLOCK_DATA_SIZE + 7;
+    public static final int DATA_NOTE_SECOND = MULTIBLOCK_DATA_SIZE + 8;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 9;
 
     /** Server side: reads live values straight off the machine. */
     public ChemicalPlantMenu(MenuType<?> type, int containerId, Inventory playerInventory, ChemicalPlantBlockEntity machine) {
@@ -55,7 +63,7 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         if (playerInventory.player.level().getBlockEntity(pos) instanceof ChemicalPlantBlockEntity plant) {
             return plant;
         }
-        throw new IllegalStateException("no refinery or chemical reactor at " + pos);
+        throw new IllegalStateException("no plant at " + pos);
     }
 
     @Override
@@ -94,9 +102,19 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         return data.get(DATA_LOT);
     }
 
-    /** Operations at a time: the interior, times the stack upgrades. */
+    /** Operations at a time: the box's, times the stack upgrades. */
     public int batch() {
         return machine.maxBatch();
+    }
+
+    @Override
+    protected int haltNumber() {
+        return data.get(DATA_HALT_NUMBER);
+    }
+
+    /** What the machine has to say beside its status, if anything. */
+    public ChemicalPlantBlockEntity.Note note() {
+        return ChemicalPlantBlockEntity.Note.byOrdinal(data.get(DATA_NOTE));
     }
 
     /** What the running lot makes, by name; null between lots. */
@@ -130,6 +148,10 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
                 case DATA_MAKING -> low(makingNumber());
                 case DATA_MAKING + 1 -> high(makingNumber());
                 case DATA_MAKING_FLUID -> machine.makingFluid() ? 1 : 0;
+                case DATA_HALT_NUMBER -> machine.haltNumber();
+                case DATA_NOTE -> machine.note().ordinal();
+                case DATA_NOTE_FIRST -> machine.noteFirst();
+                case DATA_NOTE_SECOND -> machine.noteSecond();
                 default -> 0;
             };
         }
@@ -158,7 +180,10 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", batch()));
         lines.add(Component.literal(structure.describe()));
         Component making = making();
-        if (making != null) {
+        ChemicalPlantBlockEntity.Note note = note();
+        if (note != ChemicalPlantBlockEntity.Note.NONE) {
+            lines.add(note.line(data.get(DATA_NOTE_FIRST), data.get(DATA_NOTE_SECOND)));
+        } else if (making != null) {
             lines.add(Component.translatable("gui.actualgenerators.chemical.making", making));
         }
         return lines;

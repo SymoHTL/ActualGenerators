@@ -129,6 +129,34 @@ public final class GeothermalTapTests {
         helper.succeed();
     }
 
+    /**
+     * A plate widened by hand round a tap that stands: the tap goes on as it is while the new
+     * rows are half laid, and is the wider one on the block that finishes them. It noticed
+     * neither: a formed controller looked again only for a block inside its own box, so a plate
+     * widened by hand or by Resize stayed the old size until its chunk was loaded again, and a
+     * half-laid row then put it out. Found on 2026-12-22 by {@code
+     * MultiblockPlanTests.theShoppingListIsWhatBuildTakes}.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aStandingTapGrowsWithAPlateWidenedByHand(GameTestHelper helper) {
+        BlockPos corner = CORNER.offset(1, 0, 0);
+        BlockPos tap = MultiblockRigs.tapPos(corner, 5, 5);
+        var sequence = helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildTap(helper, corner, 5, 5, pos -> true))
+                .thenExecuteAfter(5, () -> helper.assertValueEqual(tap(helper, tap).plates(), 25, "plates of the tap as built"));
+        for (int laid = 1; laid <= 10; laid++) {
+            int count = laid;
+            sequence.thenExecute(() -> helper.setBlock(corner.offset(count <= 5 ? -1 : 5, 0, (count - 1) % 5), ModBlocks.GEOTHERMAL_CASING.get()))
+                    .thenExecuteAfter(2, () -> {
+                        helper.assertTrue(tap(helper, tap).isFormed(), "it stands with " + count + " of the ten new plates laid");
+                        helper.assertValueEqual(tap(helper, tap).plates(), count < 10 ? 25 : 35, "its plates with " + count + " of the ten new ones laid");
+                    });
+        }
+        sequence.thenExecute(() -> helper.setBlock(corner.offset(-1, 0, 0), Blocks.AIR))
+                .thenExecuteAfter(2, () -> helper.assertFalse(tap(helper, tap).isFormed(), "and a plate broken out of the wider one puts it out"))
+                .thenSucceed();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void nothingFormsWithoutThePlateTheCapOrTheCapCentredOnIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

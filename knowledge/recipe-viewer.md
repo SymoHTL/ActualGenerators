@@ -1,0 +1,75 @@
+---
+name: recipe-viewer
+description: "The JEI pages as built on 2026-12-22: pages that look like the machine's window, the multiblock calculator and its goal, what each figure is read off, the viewer's slot pool, and what no gametest sees"
+---
+
+# The recipe viewer's pages and the calculator
+
+Symo, 2026-12-22: "1 JEI multiblock tier calculator / 2 JEI genereally better UI, compare ours
+with like mekansim and so on". The comparison, the sheet and the picks ("A: our window", "One size
++ tabs", "Reverse calculator") are `design/recipe-viewer.md`.
+
+## Who does what
+
+| Class | What it is |
+|---|---|
+| `recipe/RecipePage` | the layout of a recipe's page: gauges for fluids, an energy bar, the arrow, the size strip under a multiblock's |
+| `recipe/Worth` | the pages of the machines that eat things: Annihilation Furnace, Photovore, Enchantment Combustor, the Crude Blast Furnace's fuel, the tap's brine |
+| `machine/multiblock/MultiblockPlan` | a multiblock on paper: a size, coils, upgrades; its blocks and its figures |
+| `recipe/RawBill` | what a box's blocks are crafted out of, down to ingots and bricks |
+| `recipe/Calculator`, `recipe/CalculatorPage` | what a player has set, and the layout of it |
+| `client/PageDrawing`, `client/BoxPicture`, `client/RateScreen` | the drawing, the box in 3D, the Goal's window |
+| `compat/jei/` | puts ingredients into the cells and passes clicks on; no figure and no coordinate of its own |
+
+Everything above `client/` names no class of the viewer, so gametests lay out every page on a
+server.
+
+## The plan asks the machine
+
+`MultiblockPlan` holds a controller that stands in no world and asks it: `previewBounds`,
+`wantedAt`, `shellState`, `batchFor`, `ticksAtHeat`, `MachineTuning`. No figure is written a
+second time. Two gates hold it to the world: `MultiblockPlanTests.
+everyBoxIsBuiltOfExactlyWhatItsPageLists` gives a player exactly the listed blocks and presses
+Build, and the `plan` reading of `EnergyBalanceTests` compares the page's FE/t with what the
+running machine's buffer saw, bare and fitted.
+
+"Made of" goes through the crafting recipes the WORLD has, so a pack's rewritten recipe shows
+the pack's ingredient. Whole crafts, and what a craft leaves over goes into the next one. A
+controller whose recipe a pack took out has no calculator, and a page only it runs is not
+registered.
+
+The goal (`MultiblockPlan.smallestFor`): the smallest box that reaches the rate with everything
+in it, then the coolest coils, then the least FE a tick, then the fewest upgrades. Past the
+largest box the page says how many of them it takes.
+
+Left out on purpose: energy upgrades (they widen a buffer and change no rate) and a chunk's own
+heat pocket (that is the Thermal Probe's to tell; the page says "while the heat below it lasts").
+
+## Traps met
+
+- **A rounded unit is another number.** 810 mB a minute was written "1B" once "810 mB" did not
+  fit its 29 pixels: the short form rounded to whole buckets. The text walkers were green, since
+  the line fitted; it was seen in a picture of the page. `RecipePageTests` now reads every form a
+  rate can take back as a number and asks that it is the rate to a tenth (red before the fix,
+  2026-12-22: "product 1 may read "0B" and is 10 mB").
+- **A JEI page is fixed once it is laid out**, and the calculator's is not. Its slots are a pool
+  of `CalculatorPage.MOST_SLOTS`, made once with nothing in them and dealt out again after each
+  press (`CalculatorCategory.Dealt`): `clearDisplayOverrides()` BEFORE `createDisplayOverrides()`,
+  which keeps an acceptor that is there; a slot out of use is moved off the page.
+- **JEI asks before it presses** (`IJeiUserInput.isSimulate`): an input handler that acts on the
+  question acts twice.
+- German is wider: "Solange Wärme / im Boden ist" stands for a sentence that did not fit, and the
+  rate boxes grew from 26 to 29 pixels.
+
+## Cost
+
+A page is laid out after a press and kept. `BoxPicture` walks the box once a press (the largest
+Tesla Array is the worst, about fifty thousand positions) and bakes it into one `VertexBuffer`; a
+frame is one draw call. The buffers go on logout and when the models are baked again. Nothing
+runs while no page is open, and nothing is sent.
+
+## Not seen by any test
+
+The viewer's side: `compat/jei`, the drawing, the box picture, a click on a window's arrow, the
+"+" on a crushing page and the Goal's window are client code no gametest loads. The clicks are in
+`TODO.md`, "In game, not yet seen".

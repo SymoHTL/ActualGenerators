@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 2,
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:ingots/lead"
+    },
+    {
+      "count": 1,
+      "tag": "c:ingots/nickel"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:darmstadtium_ingot"
+    }
+  ],
+  "ticks": 400
+}

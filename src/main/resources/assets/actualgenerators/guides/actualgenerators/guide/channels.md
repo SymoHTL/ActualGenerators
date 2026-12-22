@@ -8,7 +8,8 @@ navigation:
 # Channels
 
 A network has sixteen channels, one per dye colour. Each channel carries **any set** of items,
-fluids, energy and redstone for the whole network: one kind, two, or all four. A pad's window shows
+fluids, energy and redstone for the whole network: one kind, two, or all of them. With Mekanism
+installed there is one more, its **chemicals**. A pad's window shows
 the sixteen as a palette along the top: the colour, faded while the channel carries nothing, and
 an arrow up or down when this pad sends or receives on it. Click a cell to pick the channel.
 
@@ -17,8 +18,8 @@ an arrow up or down when this pad sends or receives on it. Click a cell to pick 
 The window is three levels, one band each:
 
 1. **The palette** picks a channel.
-2. **The tabs** under it pick a kind: Items, Fluids, Energy or Redstone. The tabs are pictures,
-   since four names do not fit; the band above them names the channel. The small box on a tab is
+2. **The tabs** under it pick a kind: Items, Fluids, Energy or Redstone, and with Mekanism
+   Chemicals after the fluids. The tabs are pictures, since the names do not fit; the band above them names the channel. The small box on a tab is
    filled in the network's colour and ticked when the channel carries that kind, and dark when
    it does not.
 3. **The open tab** is everything this pad does with that kind on that channel: whether the
@@ -27,7 +28,7 @@ The window is three levels, one band each:
 
 Nothing on a tab is shared with another tab. A pad can pour energy on white while it trickles
 items on white, each with its own numbers, its own spread and its own redstone modes. Items,
-fluids and the redstone tab have a Filter slot each; energy has none, and no Keep.
+fluids, chemicals and the redstone tab have a Filter slot each; energy has none, and no Keep.
 
 ## What a channel carries
 

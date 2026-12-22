@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -48,7 +49,7 @@ import java.util.UUID;
 
 /**
  * One pad's window: sixteen channels along the top, the chosen channel's name under them, its
- * four kinds as tabs, and on the open tab everything this pad does with that kind on that channel.
+ * kinds as tabs, and on the open tab everything this pad does with that kind on that channel.
  *
  * <p>Three levels, each in its own band. The palette picks a channel; the band under it names it
  * for the whole network. The tabs pick a kind, and each carries a box that says whether the
@@ -84,10 +85,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int DATA_CHANNEL = 0;
     /** The kind whose tab is open, as an ordinal. */
     public static final int DATA_KIND = 1;
-    /** A nibble per channel, four channels per slot: one bit per kind the channel carries. */
+    /** Five bits per channel, three channels per slot (a slot is sixteen bits on the wire): one bit per kind the channel carries. */
     public static final int DATA_KINDS_BASE = 2;
-    private static final int CHANNELS_PER_KIND_SLOT = 4;
-    private static final int KIND_SLOTS = PadFace.CHANNELS / CHANNELS_PER_KIND_SLOT;
+    private static final int BITS_PER_CHANNEL = 5;
+    private static final int CHANNELS_PER_KIND_SLOT = 3;
+    private static final int KIND_SLOTS = (PadFace.CHANNELS + CHANNELS_PER_KIND_SLOT - 1) / CHANNELS_PER_KIND_SLOT;
     public static final int DATA_PADS = DATA_KINDS_BASE + KIND_SLOTS;
     public static final int DATA_INJECTORS = DATA_PADS + 1;
     /** Whether the viewer may use the window at all: the network's owner, the invited, or anyone on a public one. */
@@ -103,8 +105,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int BUTTON_NETWORK_LEAVE = 8;
     /** Export: the pad's settings, as text, onto the player's clipboard. Import comes up as a payload with the text. */
     public static final int BUTTON_EXPORT = 11;
-    /** {@code BUTTON_TAB_BASE + kind.ordinal()} opens that kind's tab. */
-    public static final int BUTTON_TAB_BASE = 12;
     /** {@code BUTTON_CHANNEL_BASE + n} picks channel n, straight off the palette. */
     public static final int BUTTON_CHANNEL_BASE = 16;
     /** See {@link #nudgeButton}: which number, how far, and which way. */
@@ -116,13 +116,15 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** {@code BUTTON_CARRY_BASE + kind.ordinal()}: the chosen channel carries that kind, for the whole network; again stops it. */
     public static final int BUTTON_CARRY_BASE = BUTTON_RESET + 1;
     /** See {@link #redstonePress}: In's, Out's or Push's redstone mode on the open link, one on or one back. */
-    public static final int BUTTON_REDSTONE_BASE = BUTTON_CARRY_BASE + 4;
+    public static final int BUTTON_REDSTONE_BASE = BUTTON_CARRY_BASE + TransferKind.all().length;
     /** {@code BUTTON_SOURCE_BASE + source.ordinal()}: what a redstone sender reads; the redstone tab only. */
     public static final int BUTTON_SOURCE_BASE = BUTTON_REDSTONE_BASE + PadAction.values().length * 2;
     /** How the open link spreads what it sends, one on; not on the redstone tab. */
     public static final int BUTTON_SPREAD = BUTTON_SOURCE_BASE + 3;
     /** The same, one back: a right click. */
     public static final int BUTTON_SPREAD_BACK = BUTTON_SPREAD + 1;
+    /** {@code BUTTON_TAB_BASE + kind.ordinal()} opens that kind's tab. */
+    public static final int BUTTON_TAB_BASE = BUTTON_SPREAD_BACK + 1;
 
     public static final int FIELD_KEEP = 0;
     public static final int FIELD_AMOUNT = 1;
@@ -183,12 +185,20 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box CHANNEL_BAND = new MachineLayout.Box("channel band", 8, 40, 160, 11);
     public static final MachineLayout.Box BAND_TEXT = new MachineLayout.Box("channel band text", 16, 42, 141, 8);
 
-    /** One tab per kind, side by side, joined to the panel below when open. */
+    /**
+     * One tab per kind, side by side, joined to the panel below when open: four with room to
+     * spare, and in a game with another mod's chemicals five, each eight pixels narrower.
+     */
     private static final int TAB_X = 8;
     private static final int TAB_Y = 53;
     private static final int TAB_WIDTH = 38;
-    private static final int TAB_PITCH = 40;
+    private static final int TAB_WIDTH_OF_FIVE = 30;
+    private static final int TAB_GAP = 2;
     private static final int TAB_HEIGHT = 13;
+    /** A tab's carry box, then its picture, then its triangles: from the tab's left edge, of four and of five. */
+    private static final int CARRY_WIDTH = 9;
+    public static final int GLYPH_WIDTH = 7;
+    public static final int ARROW_WIDTH = 5;
 
     /** The panel the open tab joins: drawn behind the link's boxes, never listed, since it holds them all. */
     public static final MachineLayout.Box LINK_PANEL = new MachineLayout.Box("link panel", 8, 65, 160, 76);
@@ -239,16 +249,52 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 CELL_WIDTH, CELL_HEIGHT);
     }
 
+    /** The kinds the window has a tab for, in their order: chemicals only in a game with a mod that has them. */
+    public static List<TransferKind> tabs() {
+        return tabs(Chemicals.present());
+    }
+
+    public static List<TransferKind> tabs(boolean chemicals) {
+        List<TransferKind> tabs = new ArrayList<>(List.of(TransferKind.listed()));
+        if (!chemicals) {
+            tabs.remove(TransferKind.CHEMICAL);
+        }
+        return tabs;
+    }
+
     /** The tab that opens one kind: a carry box, the kind's picture, this pad's part in it. */
     public static MachineLayout.Box tabButton(TransferKind kind) {
+        return tabButton(kind, Chemicals.present());
+    }
+
+    public static MachineLayout.Box tabButton(TransferKind kind, boolean chemicals) {
+        int width = chemicals ? TAB_WIDTH_OF_FIVE : TAB_WIDTH;
         return new MachineLayout.Box("tab " + kind.name().toLowerCase(Locale.ROOT),
-                TAB_X + kind.ordinal() * TAB_PITCH, TAB_Y, TAB_WIDTH, TAB_HEIGHT);
+                TAB_X + tabs(chemicals).indexOf(kind) * (width + TAB_GAP), TAB_Y, width, TAB_HEIGHT);
+    }
+
+    /** Where a tab's picture begins, from the tab's left edge. */
+    public static int tabGlyph() {
+        return tabGlyph(Chemicals.present());
+    }
+
+    public static int tabGlyph(boolean chemicals) {
+        return chemicals ? 13 : 15;
+    }
+
+    /** Where a tab's triangles begin, from the tab's left edge. */
+    public static int tabArrow() {
+        return tabArrow(Chemicals.present());
+    }
+
+    public static int tabArrow(boolean chemicals) {
+        return chemicals ? 22 : 28;
     }
 
     /** The box on a tab that says, and sets, whether the channel carries its kind. Inside its tab, so not in {@link #chrome}. */
     public static MachineLayout.Box carryBox(TransferKind kind) {
         MachineLayout.Box tab = tabButton(kind);
-        return new MachineLayout.Box("carry " + kind.name().toLowerCase(Locale.ROOT), tab.x() + 2, tab.y() + 2, 9, 9);
+        return new MachineLayout.Box("carry " + kind.name().toLowerCase(Locale.ROOT), tab.x() + 2, tab.y() + 2, CARRY_WIDTH, 9);
     }
 
     /** The role button a button id stands for. */
@@ -339,6 +385,10 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
     /** Everything the window draws on a kind's tab that is not a slot, so the layout test can see all of it. */
     public static List<MachineLayout.Box> chrome(TransferKind kind) {
+        return chrome(kind, Chemicals.present());
+    }
+
+    public static List<MachineLayout.Box> chrome(TransferKind kind, boolean chemicals) {
         List<MachineLayout.Box> boxes = new ArrayList<>();
         boxes.add(LABEL_BOX);
         boxes.add(EXPORT_TAB);
@@ -350,8 +400,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
             boxes.add(channelCell(channel));
         }
         boxes.add(CHANNEL_BAND);
-        for (TransferKind tab : TransferKind.all()) {
-            boxes.add(tabButton(tab));
+        for (TransferKind tab : tabs(chemicals)) {
+            boxes.add(tabButton(tab, chemicals));
         }
         boxes.add(INSERT_BUTTON);
         boxes.add(EXTRACT_BUTTON);
@@ -427,13 +477,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
         // Where the player left it, while the server has not been restarted; else the link a
         // player most likely came for: the first one this pad does anything on.
         PadFace face = face();
-        if (face != null && face.lastChannel() >= 0 && face.lastKind() != null) {
+        if (face != null && face.lastChannel() >= 0 && face.lastKind() != null && tabs().contains(face.lastKind())) {
             channel = face.lastChannel();
             tab = face.lastKind();
         } else if (face != null) {
             search:
             for (int index = 0; index < PadFace.CHANNELS; index++) {
-                for (TransferKind kind : TransferKind.all()) {
+                for (TransferKind kind : tabs()) {
                     if (face.link(index, kind).participates()) {
                         channel = index;
                         tab = kind;
@@ -448,6 +498,9 @@ public class LogicPadMenu extends AbstractContainerMenu {
             addSlot(new FilterSlot(filters, index, TransferKind.ITEM, FILTER_SLOT_X, FILTER_SLOT_Y));
             addSlot(new FilterSlot(filters, index, TransferKind.FLUID, FILTER_SLOT_X, FILTER_SLOT_Y));
             addSlot(new FilterSlot(filters, index, TransferKind.REDSTONE, FILTER_SLOT_X, FILTER_SLOT_Y));
+        }
+        for (int index = 0; index < PadFace.CHANNELS; index++) {
+            addSlot(new FilterSlot(filters, index, TransferKind.CHEMICAL, FILTER_SLOT_X, FILTER_SLOT_Y));
         }
         IItemHandler upgrades = face != null ? face.upgradeHandler() : new ItemStackHandler(PadFace.UPGRADE_SLOTS);
         addSlot(new UpgradeSlot(upgrades, PadFace.SLOT_TIER, TIER_SLOT_X, UPGRADE_SLOT_Y));
@@ -735,7 +788,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
      */
     public int channelKinds(int channel) {
         int packed = data.get(DATA_KINDS_BASE + channel / CHANNELS_PER_KIND_SLOT);
-        return (packed >> ((channel % CHANNELS_PER_KIND_SLOT) * 4)) & ChannelSettings.ALL_KINDS;
+        return (packed >> ((channel % CHANNELS_PER_KIND_SLOT) * BITS_PER_CHANNEL)) & ChannelSettings.ALL_KINDS;
     }
 
     public boolean channelCarries(int channel, TransferKind kind) {
@@ -998,7 +1051,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return true;
         }
         if (id >= BUTTON_TAB_BASE && id < BUTTON_TAB_BASE + TransferKind.all().length) {
-            tab = TransferKind.byOrdinal(id - BUTTON_TAB_BASE);
+            TransferKind picked = TransferKind.byOrdinal(id - BUTTON_TAB_BASE);
+            if (!tabs().contains(picked)) {
+                return false;
+            }
+            tab = picked;
             face.rememberView(channel, tab);
             return true;
         }
@@ -1052,6 +1109,9 @@ public class LogicPadMenu extends AbstractContainerMenu {
         int chosen = channel;
         if (id >= BUTTON_CARRY_BASE && id < BUTTON_CARRY_BASE + TransferKind.all().length) {
             TransferKind carried = TransferKind.byOrdinal(id - BUTTON_CARRY_BASE);
+            if (!tabs().contains(carried)) {
+                return false;
+            }
             setKind(face, carried, !carries(face, carried));
             return true;
         }
@@ -1249,8 +1309,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
         private static int packedKinds(PadFace face, @Nullable LinkNetworkManager manager, int first) {
             int packed = 0;
-            for (int offset = 0; offset < CHANNELS_PER_KIND_SLOT; offset++) {
-                packed |= kindsOf(face, first + offset, manager) << (offset * 4);
+            for (int offset = 0; offset < CHANNELS_PER_KIND_SLOT && first + offset < PadFace.CHANNELS; offset++) {
+                packed |= kindsOf(face, first + offset, manager) << (offset * BITS_PER_CHANNEL);
             }
             return packed;
         }

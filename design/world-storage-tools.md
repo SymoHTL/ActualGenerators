@@ -1,0 +1,239 @@
+# World machines, storage, tools and armour (2026-12-22)
+
+Symo, 2026-12-22: "idk we need more, maybe chemical support in the pads, generally more complete of a
+mod", and through the question tool, for what comes after the Growth Chamber, the Drilling Rig and the
+Particle Collider: "World machines", "Storage", "Tools and armour". This note holds the candidates.
+Nothing of it is built or registered. His picks here lead to a sheet with looks, names, recipes and
+FE for each, and the build comes after his go on that sheet.
+
+None of it goes into FTB Continuum 2 ("no new stuff there only fixes", the same day).
+
+## 1. What holds for all of them
+
+- The chassis every machine has: sides, redstone modes, the Config Card, upgrades where they buy
+  something, a reason when it stands still, the numbers in the server config.
+- A machine that breaks, places, takes or hurts asks the claim as the player who placed it, block by
+  block, as the Photovore does. In a claim that says no it does nothing and says so.
+- Nothing scans the world every tick. Each candidate says what wakes it.
+- No fake player swings a tool, and no drone flies.
+
+## 2. World machines
+
+One block each, cost tier 1 to 3.
+
+| Candidate | What it does | What only it has | What wakes it | Energy tier |
+|---|---|---|---|---|
+| **Breaker and placer** | One machine, a button for its mode: breaks what stands before it, places out of its slots, or swaps one for the other in one go. Up to 16 blocks in a line | It learns a block as the Resonance Crusher learns a material: the first of a kind is slow, every one after it fast. Silk Touch or Fortune from a book in its slot, burnt up slowly | A block update in its line | 1 |
+| **Arc field** (mobs) | Tesla arcs strike the mobs round it. Drops as if a player killed them, experience as a fluid | An arc jumps on from mob to mob for less each time, so a crowd costs a tenth a head of what one alone does | A mob entering the chunk sections round it | 2 |
+| **Pump** | Drinks the pool under it, source by source, and leaves air or stone, your choice | It measures the pool once: one of over 10,000 sources counts as a sea and never goes down | A block update at the pool | 1 |
+| **Harvester** | Cuts and replants what is ripe on 9×9, and takes in what lies on the ground there | It never looks at the field: the game tells it when a plant grows | A plant's own growth | 1 |
+
+The item collector of the first list is part of the Harvester and of the Arc field. If he wants it as a
+machine of its own it is the smallest of all.
+
+## 3. Storage
+
+Multiblocks, through hatches as everything else, connected walls, the inside visible.
+
+| Candidate | What it holds | What only it has | Cost tier |
+|---|---|---|---|
+| **Layered tank** | One tank from 3×3×3 to 9×9×9, 64 buckets for each block inside; the fluid stands in it as high as it is full | Several fluids at once, in layers, the light on the heavy one, as oil lies on water. A hatch gives what stands at its own height, so where the hatch sits is the filter | 2 |
+| **Crystal vault** (FE) | A room whose inside is filled with Flux Crystals set as blocks: what it holds and how fast it moves it are the crystals'. No loss | It grows crystal by crystal without a new shell, and Lead, Nickel and Lithium may stand beside each other. The Surge Bank stays the fast one that leaks | 3 |
+| **Warehouse** (items) | One kind of item for each block inside, 65,536 of it | Nuggets, ingots and blocks of one metal are one number in it, and it hands out whichever is asked for. AE2 and the pads see one store | 3 |
+
+## 4. Tools and armour
+
+Items that run on a Flux Crystal set into them, as the Flux Coupler does: a better crystal is more
+range and more speed, and an empty one is swapped by hand or filled by the coupler.
+
+| Candidate | What it does | What only it has |
+|---|---|---|
+| **Resonant drill** | Pickaxe and shovel in one, 1×1, 3×3 or a vein, chosen in its window | It tunes itself: the more of a stone you have mined, the faster it goes through that stone |
+| **Arc saw** | Axe and shears, takes a tree down whole | The arc runs along the wood: the trunk and what hangs on it, never the house beside it |
+| **Flux armour** | Four pieces, one crystal in the chestplate for all of them. Hits are paid in FE while there is some | Modules made from what our machines make: steps and speed, no fall damage, night sight, breath under water, and flight at the Particle Collider's end |
+| **Coil gun** | A weapon that fires one arc | The arc jumps on to what stands near the target; in a storm of a Tesla Array it costs nothing |
+
+## 5. His picks (2026-12-22, through the question tool)
+
+- World machines: all four, and in his words: "every arere is tied with an upgrade tier, they all have
+  configurable ranges (x,y,z), speed is also ties to upgrade/augments, the pumpt however needs to work
+  with a 2x2 or 3x1 infinite waterpool too (maybe a setting in the UI (Drain water / Pump)), also the
+  harvester should directly replant the stuff it harvested (crops, kinda hard for trees maybe we can
+  make it based on the last stem/log?)"
+- Storage: all three, and in his words: "for the layered tank i dont like the only extrract at the
+  height, every face needs to be able to pull any liquid, hatches should be able to specify which fluids
+  they output/insert, crystal vault good idea we need to be careful with balancing tho (i think the
+  current crystals also scale too fast/high), warehouse, hmm thats hard, 1 item type per block is kinda
+  little but built it like this and i test and see if i like it"
+- Tools: "Resonant drill", "Arc saw", "Flux armour", "Coil gun", all four.
+
+What that changes against sections 2 and 3:
+
+- Every world machine has a range of its own in x, y and z, set in its window. The largest area is the
+  machine's tier, the speed its upgrades.
+- The pump has two settings, "Drain" and "Pump". Pump works on the small endless pool a player digs
+  (2×2, 3×1) and leaves it standing; Drain takes the water away.
+- The harvester replants what it cut, in the same tick, from what it cut. For a tree: a sapling where
+  the lowest log stood.
+- The tank's layers are only how it looks. Any hatch and any face gives any fluid; each hatch can be
+  set to the fluids it lets in or out.
+- The crystals' sizes are looked at again before the vault is built: they go up ten times a rung
+  (5M, 50M, 500M), his pick of 2026-12-18, and he now finds that too fast and too high.
+- The warehouse is built as section 3 has it, and he tries it.
+
+Next: the sheet, with looks, names, recipes and FE for each.
+
+## 6. The sheet (2026-12-22)
+
+Pictures, each drawn and checked by the script beside it (`--selftest`, one case GREEN and the rest
+RED on 2026-12-22):
+
+- `art/mockups/candidates/world_machines.png`, `generate_world_machine_candidates.py` (eight RED)
+- `art/mockups/candidates/stores.png`, `generate_storage_candidates.py` (nine RED)
+- `art/mockups/candidates/gear.png`, `generate_gear_candidates.py` (nine RED)
+
+"Raw" is a rough count of what one costs in dug-up items, set beside the machines of its cost tier.
+"Fitted" is with every upgrade slot full.
+
+### The four world machines
+
+What they share: one block with the chassis of every machine (sides, redstone, Config Card, the four
+upgrades and the tier). **The tier sets the largest area and nothing else, the upgrades set the
+speed.** The window has a size and an offset for x, y and z, and an eye that draws the box in the
+world. The longest edge by tier, none / iron / gold / diamond / netherite / ultimate:
+
+| | Edges |
+|---|---|
+| Small | 3 / 5 / 7 / 9 / 13 / 17 |
+| **Middle** (recommended) | 5 / 9 / 13 / 17 / 25 / 33 |
+| Large | 9 / 17 / 25 / 33 / 49 / 65 |
+
+A machine goes through its box a bounded number of blocks a tick and sleeps after a pass that found
+nothing, until the game tells it that something in the box changed. It asks the claim as its placer
+for every block. What it takes goes into its own slots; with those full it stands still and says so.
+
+| Machine | Names | Recipe | Raw | Cost tier | Energy tier |
+|---|---|---|---|---|---|
+| breaks and places | Block Shifter / Mason / Fracture Press | Machine Casing, 2 Droppers, 2 Pistons | 55 | 1 | 1 |
+| strikes mobs | Arc Field / Arc Pylon / Mob Grounder | Machine Casing, 4 Geothermal Casings, 2 Lightning Rods, 2 Copper Heating Coils | 155 | 3 | 2 |
+| pump | Pump / Fluid Siphon / Sump Pump | Machine Casing, 2 buckets, 2 copper blocks | 46 | 1 | 1 |
+| harvester | Harvester / Field Reaper / Crop Cutter | Machine Casing, 2 iron hoes, 2 hoppers | 42 | 1 | 1 |
+
+| Machine | One operation, bare | What it does | What only it has |
+|---|---|---|---|
+| breaks and places | 10 ticks, 200 FE a block; 40 ticks, 800 FE for the first of a kind. Fitted about 90 blocks a second for 14,580 FE/t | Break, Place or Swap, a button | It learns a kind of block and keeps it. A Silk Touch or Fortune book in its slot is used up slowly |
+| strikes mobs | 20 ticks, 2,000 FE an arc: 10 damage, a jump to the next mob for 80 % of it, 8 mobs at most (Stack: more) | Drops as if its placer had killed them, no swinging and no fake player | Experience comes out as a fluid, Liquid Experience, 20 mB a point (`c:experience`), and a click on its tank drinks it |
+| pump | 20 ticks, 400 FE a bucket | **Pump**: takes only from a source that comes back (2×2, 3×1) or from a pool of over 10,000 sources, and leaves it standing. **Drain**: takes the pool away and leaves air, or a block out of its slot | One look decides which of the two pools it stands over |
+| harvester | 10 ticks, 200 FE a plant | Cuts what is ripe and sets it again in the same tick out of what it cut | A tree comes down whole and a sapling stands where the lowest log was, four for a 2×2 trunk |
+
+### The three stores
+
+One slider of four stops, 3³ / 5³ / 7³ / 9³, so 1 / 27 / 125 / 343 blocks inside. Build, Resize, the
+hologram, the calculator page and connected walls as every other multiblock. Three shapes for all
+three: A casing frame with glass faces, B casing with a strip of glass up each side, C casing floor
+and crown with glass walls.
+
+- **Any hatch gives any fluid or item, at any height.** Every fluid and item hatch gets one Filter
+  slot, for the Filter the pads use; an empty slot lets everything through.
+- A store's hatches show the whole store and hold nothing themselves, and its controller is a door
+  both ways, so one AE2 Storage Bus or one pad sees all of it.
+- Breaking loses nothing: a Crate keeps its items on its item, a crystal its charge, and the tank's
+  fluid leaves on the controller's item, as a hatch's does.
+
+| Store | Names | Holds, a block inside | At 3³ / 5³ / 7³ / 9³ | Walls | Cost tier |
+|---|---|---|---|---|---|
+| tank | Layered Tank / Stratum Tank / Fluid Column | 256 buckets, 8 fluids in all | 256 / 6,912 / 32,000 / 87,808 buckets | Machine Casing, Reactor Glass | 2 |
+| FE | Crystal Vault / Flux Vault / Lattice Bank | the Flux Crystal set there | see below | Pressure Casing, Reactor Glass | 3 |
+| items | Warehouse / Depot / Bulk Store | a Crate: one kind of item, 65,536 of it | 1 / 27 / 125 / 343 kinds | Polymer Decking, Reactor Glass | 3 |
+
+The tank's figure went up from section 3's 64 buckets: the ultimate fluid hatch alone holds 4,096.
+In the warehouse nuggets, ingots and blocks of one metal are one number, and two Crates may hold the
+same kind. A Crate shows how full it is in four steps. The vault loses nothing; the Surge Bank stays
+the store that is there early.
+
+**The Flux Crystals' sizes** ("we need to be careful with balancing tho (i think the current crystals
+also scale too fast/high)"):
+
+| | Lead | Nickel | Lithium | A full 9³ vault of Lithium |
+|---|---|---|---|---|
+| **A: five times a rung** (recommended) | 2M at 20k/t | 10M at 100k/t | 50M at 500k/t | 17 GFE, 171M FE/t |
+| B: four times a rung | 5M at 50k/t | 20M at 200k/t | 80M at 800k/t | 27 GFE, 274M FE/t |
+| C: ten times, as today | 5M at 50k/t | 50M at 500k/t | 500M at 5M/t | 171 GFE, 1.7 GFE/t |
+
+The largest Tesla Array makes 3.4M FE/t, 68M in a storm. In A a full vault holds four minutes of a
+calm one, in C 42 minutes. In A the Lead crystal stays under the Surge Bank's 4M. A world that has a config
+file already keeps its numbers until the lines in it are changed.
+
+### Tools and armour
+
+A Flux Crystal set into each is its battery and its grade: Lead works as iron does, Nickel as
+diamond, Lithium as netherite. None of them wears out. Empty, a tool does nothing and says so.
+
+| Item | Names | Costs | What it does |
+|---|---|---|---|
+| drill | Resonant Drill / Tuning Drill / Core Drill | 200 FE a block | Pickaxe and shovel. 1×1, 3×3 or the vein, set in its window. The more of one stone it has cut, the faster it cuts that one |
+| saw | Arc Saw / Arc Cutter / Timber Saw | 200 FE a log | Axe and shears. The whole tree in one cut, never the house beside it |
+| gun | Coil Gun / Arc Caster / Gauss Rifle | 2,000 FE a shot, one a second | 8 / 12 / 20 damage by the crystal, then 3 / 5 / 8 jumps for 80 % each, reach 24 / 32 / 48 blocks. Free under a Tesla Array's storm |
+| armour | Flux Armour / Arc Suit / Lattice Plate | 5,000 FE a point of damage | Four pieces, one crystal in the chestplate for all. As strong as its crystal, as leather when it is empty |
+
+The armour's modules, one item each: Servo (steps and speed), Damper (falls, 1,000 FE a block), Sight
+(night vision, out of a Scintillator Crystal), Breather (under water, out of Reactor Glass) and
+Flight (out of Darmstadtium, 500 FE a tick in the air). The others draw about 20 FE a tick while they
+work.
+
+### Taken unless he says otherwise
+
+- The arc field strikes hostile mobs only until a button says all; it never strikes a player, a tamed
+  animal or one with a name tag.
+- The harvester takes in what lies on the ground in its box, and so does the arc field.
+- A tool's window opens on a crouched click at nothing, as the Config Card's gestures go.
+- Gun and arc field ask the claim and the server's rule for hurting players; the gun hits a player
+  only where the server allows it.
+
+## 7. His picks off the sheet (2026-12-22, through the question tool)
+
+| | Pick |
+|---|---|
+| Names, world machines | "Block Shifter / Arc Pylon / Pump / Harvester" |
+| Names, stores | Set B: Stratum Tank / Flux Vault / Depot |
+| Names, tools | Set B: Tuning Drill / Arc Cutter / Arc Caster / Arc Suit |
+| Block Shifter | 3, blueprint |
+| Arc Pylon | 1, small coil |
+| Pump | "3 impeller but remove the copper pipe thingy" |
+| Harvester | 2, reel |
+| Largest area | Middle: 5 / 9 / 13 / 17 / 25 / 33 |
+| Shape of the stores | "C but the walls can be casing too (top and bottom have to be casings) hatches only allowed at teh top and the bottom" |
+| Flux Crystal as a block | "3 cell rack with connectable textures" |
+| Crate | 1, steel box with a window |
+| Tuning Drill | 2, tuning fork |
+| Arc Cutter | 3, arc in a bow |
+| Arc Caster | 1, long, three coils |
+| Arc Suit | 2, steel and copper |
+
+**The Flux Crystals.** Of the three sizes on the sheet: "maybe we need more crytal tiers". Asked again:
+five tiers, "5, with Silver": Lead / Nickel / Silver / Lithium / Darmstadtium, each made out of two of
+the one before, and "4x" a step: 2M / 8M / 32M / 128M / 512M FE, a hundredth of it a tick.
+
+**The Flux Vault.** Of 176 GFE for the largest: "idk 176 GFE is kinda low no?" It is: read off the
+pack's own files, one Ultimate Induction Cell holds 1.6 TFE there and Draconic Evolution's core 2.14
+TFE at tier 7 and no end at tier 8. Then, of a rack that holds many times its crystal: "hmm lets to 7
+TFE but the cost of 1 rack has to include smth that makes sense that the crystal then can store more
+energy, however i think so that anybody actually uses this we need like it having to scale
+eqponentially the more crystals are in if that makes sense, since the energy is getting denser and
+denser it can somehow hold more, because like everybody would chose appliedFlux or draconic evolution
+storage over this". So:
+
+- A rack is a block out of 4 crystals of its tier, 4 Polymer and a Capacitance Cage ("Polymer +
+  Capacitance Cage"). It holds 40 times one crystal of its tier: 80M / 320M / 1.28G / 5.12G / 20.48G.
+- **The whole vault's total doubles with every 50 racks in it** ("Double every 50"): the sum of the
+  racks times 2^(racks / 50). With the best racks 1 / 27 / 125 / 343 of them hold 0.02 / 0.8 / 14 /
+  816 TFE; 343 Lead racks 3.2 TFE.
+- The charge is the controller's and leaves on the controller's item; a rack is a block and carries
+  none. A vault made smaller keeps what it holds and takes nothing more until there is room.
+
+**The wrench on our own machines**: "Turn + pick up": a click turns the machine, a crouched click takes
+it down into the player's inventory with everything in it. On a hatch the crouched click stays the
+toggle. A controller whose multiblock stands is not turned.
+
+**Sounds** (`design/sounds.md`): Laboratory for a multiblock that forms, the Resonance Crusher, the
+Particle Collider, the Tesla Array and the Linking Tool; Workshop for the Electric Blast Furnace.

@@ -1,0 +1,348 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
+import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.Calculator;
+import dev.symo.actualgenerators.recipe.Calculator.Act;
+import dev.symo.actualgenerators.recipe.Calculator.Tab;
+import dev.symo.actualgenerators.recipe.CalculatorPage;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
+import dev.symo.actualgenerators.recipe.RecipePage;
+import dev.symo.actualgenerators.recipe.Worth;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The recipe viewer's pages, read on a server without the viewer: {@link RecipePage} and
+ * {@link CalculatorPage} name no class of it, and the viewer draws what they lay and nothing else.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class RecipePageTests {
+    private static final String EMPTY = ModGameTestStructureProvider.EMPTY;
+
+    private RecipePageTests() {
+    }
+
+    /**
+     * Every page of ours, laid out for every recipe a world has (ours and a pack's) at every size
+     * its strip steps through, and every page of what a machine eats: each ingredient and result
+     * has the recipe's amount, a fluid's is written in a box it fits, nothing stands in anything
+     * else, nothing leaves the page, the page is the size the viewer is told, and every line fits
+     * its box in every shipped language (Symo, 2026-12-15: "the output slot thingies are cooked
+     * for multiple outputs ... also it doesnt say how much input and output is needed for a
+     * recepie").
+     *
+     * <p>Seen red on 2026-12-16 with the pages laid as they were: "142 wrong on 41 recipe pages".
+     */
+    @GameTest(template = EMPTY)
+    public static void everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything(GameTestHelper helper) {
+        Walk walk = new Walk();
+        int pages = 0;
+        MultiblockPlan crude = MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        MultiblockPlan electric = MultiblockPlan.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            String what = holder.id().toString();
+            if (holder.value() instanceof ChemicalRecipe chemical) {
+                MultiblockPlan plant = MultiblockPlan.of(ModBlocks.plant(chemical.kind()));
+                for (MultiblockPlan size : plant.sizes()) {
+                    pages++;
+                    walk.recipe(what, RecipePage.of(chemical, size), RecipePage.TALL, MultiblockPlan.choice(chemical));
+                }
+            } else if (holder.value() instanceof BlastSmeltingRecipe blast) {
+                for (MultiblockPlan size : electric.sizes()) {
+                    for (MultiblockPlan low : crude.sizes()) {
+                        pages++;
+                        walk.recipe(what, RecipePage.of(blast, low, size), RecipePage.TALL, MultiblockPlan.choice(blast));
+                    }
+                    // A pack that took the Crude Blast Furnace out: the same recipe on the electric one.
+                    pages++;
+                    walk.recipe(what + " with no crude furnace", RecipePage.of(blast, null, size), RecipePage.TALL, MultiblockPlan.choice(blast));
+                }
+            } else if (holder.value() instanceof CrushingRecipe crushing) {
+                pages++;
+                RecipePage page = RecipePage.of(crushing);
+                walk.page(what, page, RecipePage.SHORT);
+                walk.amounts(what, page, List.of(crushing.inputCount(), crushing.result().getCount()));
+            }
+        }
+        Map<String, List<Worth>> eaten = new LinkedHashMap<>();
+        eaten.put("annihilation", Worth.annihilation());
+        eaten.put("photovore", Worth.photovore());
+        eaten.put("combustor", Worth.combustor(helper.getLevel().registryAccess()));
+        eaten.put("blast fuel", Worth.blastFuel());
+        eaten.put("brine", Worth.brine());
+        for (Map.Entry<String, List<Worth>> machine : eaten.entrySet()) {
+            helper.assertTrue(!machine.getValue().isEmpty(), "no page of the " + machine.getKey());
+            for (Worth worth : machine.getValue()) {
+                pages++;
+                walk.page(worth.name(), worth.page(), worth.fluid().isEmpty() ? RecipePage.SHORT : RecipePage.GAUGED);
+                int cells = (worth.items().isEmpty() ? 0 : 1) + (worth.left().isEmpty() ? 0 : 1) + (worth.fluid().isEmpty() ? 0 : 1);
+                if (worth.page().cells().size() != cells) {
+                    walk.wrong("cells", worth.name() + " has " + worth.page().cells().size() + " cells for " + cells + " things");
+                }
+            }
+        }
+        helper.assertTrue(pages > 60, "recipe pages of ours to lay out, only " + pages);
+        walk.report(helper, pages + " recipe pages");
+    }
+
+    /**
+     * Every multiblock's calculator in every state a player can bring it to by its steppers one
+     * at a time (each at every stop with the others at their lowest and at their highest), every
+     * recipe at both ends, both tabs: every line in its box in every shipped language, nothing
+     * over anything, no more slots than the viewer has made, every block and every material of
+     * the box in a slot, a button exactly where a press does something, and a press of it changes
+     * the page and its opposite brings the page back.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400)
+    public static void everyCalculatorPageFitsInEveryState(GameTestHelper helper) {
+        Walk walk = new Walk();
+        int[] pages = {0};
+        List<Calculator> all = Calculator.all(helper.getLevel().getRecipeManager(), helper.getLevel().registryAccess());
+        for (Calculator calculator : all) {
+            String name = BuiltInRegistries.BLOCK.getKey(calculator.block()).getPath();
+            List<int[]> steppers = new ArrayList<>();
+            for (int index = 0; index < calculator.plan().sliders().length; index++) {
+                steppers.add(new int[] {Act.SIZE.ordinal(), index});
+            }
+            if (calculator.plan().hasCoils()) {
+                steppers.add(new int[] {Act.COIL.ordinal(), 0});
+            }
+            for (UpgradeType type : calculator.plan().upgradesTaken()) {
+                steppers.add(new int[] {Act.UPGRADE.ordinal(), type.ordinal()});
+            }
+            for (int end : new int[] {-1, 1}) {
+                steppers.forEach(stepper -> toTheEnd(calculator, stepper, end));
+                for (int choice = 0; choice < Math.max(1, calculator.choices().size()); choice++) {
+                    pages[0] += tabs(walk, name + ", choice " + choice, calculator);
+                    if (calculator.can(Act.CHOICE, 0, 1)) {
+                        calculator.press(Act.CHOICE, 0, 1);
+                        // A recipe hotter than the coils brings its own: back to the end this walk is at.
+                        steppers.forEach(stepper -> toTheEnd(calculator, stepper, end));
+                    }
+                }
+                for (int[] stepper : steppers) {
+                    toTheEnd(calculator, stepper, -1);
+                    Act act = Act.values()[stepper[0]];
+                    while (true) {
+                        pages[0] += tabs(walk, name + ", " + act + " " + stepper[1], calculator);
+                        if (!calculator.can(act, stepper[1], 1)) {
+                            break;
+                        }
+                        calculator.press(act, stepper[1], 1);
+                    }
+                    toTheEnd(calculator, stepper, end);
+                }
+            }
+            // A goal past the largest box: the page then says how many.
+            calculator.reach(calculator.rate() * 9_998 * 1000);
+            pages[0] += tabs(walk, name + ", past the largest", calculator);
+        }
+        helper.assertTrue(all.size() >= 7 && pages[0] > 400, "calculators and their pages, only " + all.size() + " and " + pages[0]);
+        walk.report(helper, pages[0] + " calculator pages");
+    }
+
+    private static void toTheEnd(Calculator calculator, int[] stepper, int way) {
+        Act act = Act.values()[stepper[0]];
+        while (calculator.can(act, stepper[1], way)) {
+            calculator.press(act, stepper[1], way);
+        }
+    }
+
+    private static int tabs(Walk walk, String what, Calculator calculator) {
+        for (Tab tab : Tab.values()) {
+            if (calculator.tab() != tab) {
+                calculator.press(Act.TAB, tab.ordinal(), 1);
+            }
+            CalculatorPage page = calculator.page();
+            walk.boxes(what + ", " + tab, page.boxes(), CalculatorPage.WIDTH, CalculatorPage.HEIGHT);
+            walk.lines(what + ", " + tab, page.text(), page.boxes());
+            page.slots().forEach(slot -> walk.rates(what + ", " + tab, slot));
+            if (page.slots().size() > CalculatorPage.MOST_SLOTS) {
+                walk.wrong("slots", what + ": " + page.slots().size() + " slots and the viewer makes " + CalculatorPage.MOST_SLOTS);
+            }
+            if (tab == Tab.BLOCKS) {
+                int wanted = calculator.plan().blocks().size() + calculator.materials().size();
+                if (page.slots().size() != wanted) {
+                    walk.wrong("parts", what + ": " + page.slots().size() + " slots for " + calculator.plan().blocks().size() + " blocks and "
+                            + calculator.materials().size() + " materials");
+                }
+            }
+            buttons(walk, what + ", " + tab, calculator);
+        }
+        return Tab.values().length;
+    }
+
+    private static void buttons(Walk walk, String what, Calculator calculator) {
+        CalculatorPage page = calculator.page();
+        String before = written(page);
+        for (CalculatorPage.Button button : page.buttons()) {
+            if (button.act() == Act.RATE || button.act() == Act.TAB) {
+                continue;
+            }
+            if (!calculator.can(button.act(), button.index(), button.by())) {
+                walk.wrong("dead button", what + ": " + button.box().name() + " is there and does nothing");
+                continue;
+            }
+            MultiblockPlan was = calculator.plan().copy();
+            calculator.press(button.act(), button.index(), button.by());
+            if (written(calculator.page()).equals(before)) {
+                walk.wrong("silent button", what + ": " + button.box().name() + " changes nothing on the page");
+            }
+            calculator.press(button.act(), button.index(), -button.by());
+            // A recipe that brought its coils leaves them in: the coil is a setting of its own.
+            while (calculator.plan().hasCoils() && calculator.plan().coil() != was.coil()) {
+                calculator.press(Act.COIL, 0, calculator.plan().coil().heat() > was.coil().heat() ? -1 : 1);
+            }
+            // And one that brought the ring its beam needs leaves the ring.
+            while (calculator.plan().hasBeam() && calculator.plan().size(Extent.WIDTH) != was.size(Extent.WIDTH)) {
+                calculator.press(Act.SIZE, 0, calculator.plan().size(Extent.WIDTH) > was.size(Extent.WIDTH) ? -1 : 1);
+            }
+            if (!written(calculator.page()).equals(before)) {
+                walk.wrong("one way button", what + ": " + button.box().name() + " and its opposite do not bring the page back");
+            }
+        }
+    }
+
+    /** Everything a page says and shows, as one string. */
+    private static String written(CalculatorPage page) {
+        StringBuilder all = new StringBuilder();
+        page.text().forEach(line -> all.append(line.box()).append(line.fit(text -> 0).getString()).append('|'));
+        page.slots().forEach(slot -> all.append(slot.items().stream().map(ItemStack::toString).toList()).append(slot.exact().getString()).append('|'));
+        return all.toString();
+    }
+
+    /** What a walk over pages finds wrong, once a kind of it. */
+    private static final class Walk {
+        private final Map<String, String> failures = new TreeMap<>();
+        private final int[] measured = {0};
+        private static final Pattern NUMBER = Pattern.compile("([0-9.,]+)([kMG]?) ?(m?B|)");
+
+        void wrong(String kind, String what) {
+            failures.putIfAbsent(kind, what);
+        }
+
+        void recipe(String what, RecipePage page, int height, MultiblockPlan.Choice choice) {
+            page(what, page, height);
+            amounts(what, page, choice.streams().stream().map(MultiblockPlan.Stream::amount).toList());
+            if (page.strip() == null) {
+                wrong("strip", what + ": a multiblock's page has no strip");
+            }
+        }
+
+        void page(String what, RecipePage page, int height) {
+            if (page.width() != RecipePage.WIDTH || page.height() != height) {
+                wrong("size", what + ": the page is " + page.width() + "x" + page.height() + " and the viewer is told "
+                        + RecipePage.WIDTH + "x" + height);
+            }
+            boxes(what, page.boxes(), page.width(), page.height());
+            lines(what, page.text(), page.boxes());
+            for (RecipePage.Cell cell : page.cells()) {
+                if (cell.fluid() && (cell.label() == null || cell.label().fit(text -> 0).getString().isEmpty())) {
+                    wrong("a fluid's amount", what + ": a fluid says no amount");
+                }
+            }
+        }
+
+        /** The cells carry the recipe's own amounts, in its order. */
+        void amounts(String what, RecipePage page, List<Integer> recipe) {
+            List<Integer> shown = page.cells().stream().map(RecipePage.Cell::amount).toList();
+            if (!shown.equals(recipe)) {
+                wrong("amounts", what + ": the page says " + shown + " and the recipe " + recipe);
+            }
+        }
+
+        /** Every shorter way a slot's number is written is still that number, to a tenth: no "1B" for 810 mB. */
+        void rates(String what, CalculatorPage.Slot slot) {
+            if (slot.label().box().width() == 0 || !(slot.exact().getContents() instanceof TranslatableContents exact)) {
+                return;
+            }
+            double whole = number(exact.getArgs()[0].toString());
+            for (var form : slot.label().forms()) {
+                String written = form.apply(Component.empty()).getString();
+                if (written.isEmpty() ? whole != 1 : Math.abs(number(written) - whole) > whole / 10) {
+                    wrong("a number", what + ": " + slot.frame().name() + " may read \"" + written + "\" and is " + exact.getArgs()[0]);
+                }
+            }
+        }
+
+        /** "1,234", "12.5k", "810 mB", "28k B" as a number, fluids in millibuckets. */
+        private static double number(String written) {
+            Matcher parts = NUMBER.matcher(written);
+            if (!parts.matches()) {
+                throw new GameTestAssertException("no number the test can read: " + written);
+            }
+            double unit = switch (parts.group(2)) {
+                case "k" -> 1e3;
+                case "M" -> 1e6;
+                case "G", "B" -> 1e9;
+                default -> 1;
+            };
+            return Double.parseDouble(parts.group(1).replace(",", "")) * unit * (parts.group(3).equals("B") ? 1000 : 1);
+        }
+
+        void boxes(String what, List<MachineLayout.Box> boxes, int width, int height) {
+            for (int first = 0; first < boxes.size(); first++) {
+                MachineLayout.Box box = boxes.get(first);
+                if (!box.fitsInWindow(width, height)) {
+                    wrong(box.name() + " leaves", what + ": " + box + " leaves the page");
+                }
+                for (int second = first + 1; second < boxes.size(); second++) {
+                    if (box.overlaps(boxes.get(second))) {
+                        wrong(box.name() + " over " + boxes.get(second).name(), what + ": " + box + " stands in " + boxes.get(second));
+                    }
+                }
+            }
+        }
+
+        /** Every line as it is written, in every shipped language, in a box of the page. */
+        void lines(String what, List<PadWindowText.Line> lines, List<MachineLayout.Box> boxes) {
+            List<MachineLayout.Box> places = new ArrayList<>(boxes);
+            // A count sits on its slot and hangs over its edge: its own box is its place.
+            lines.forEach(line -> places.add(line.box()));
+            for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                PadWindowTests.LineCheck check = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), places, failures, measured);
+                for (PadWindowText.Line line : lines) {
+                    if (line.box().width() > 0) {
+                        check.fitsAsWritten(line.box().name() + " (" + what.replaceAll(",.*", "") + ")", line);
+                    }
+                }
+            }
+        }
+
+        void report(GameTestHelper helper, String over) {
+            ActualGenerators.LOGGER.info("[recipe pages] {}, {} lines measured", over, measured[0]);
+            if (!failures.isEmpty()) {
+                List<String> found = List.copyOf(failures.values());
+                found.forEach(failure -> ActualGenerators.LOGGER.info("[recipe pages] wrong: {}", failure));
+                helper.fail(found.size() + " kinds of wrong on " + over + ": " + String.join("; ", found.subList(0, Math.min(12, found.size()))));
+            }
+            helper.succeed();
+        }
+    }
+}
