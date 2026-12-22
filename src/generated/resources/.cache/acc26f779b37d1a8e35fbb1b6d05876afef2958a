@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-19T17:12:29.5034263	Item Models: actualgenerators
+// 1.21.1	2026-12-22T19:41:38.5268839	Item Models: actualgenerators
 1c4981e8825337f1702227a710b71f4824419082 assets/actualgenerators/models/item/aluminum_dust.json
 d253e6e1100200054119dccd6ae1f7eae6b80d3e assets/actualgenerators/models/item/aluminum_ingot.json
 6747a6d5b4ec073d92297d70ea46b0a1147c6267 assets/actualgenerators/models/item/calcite_blend.json
@@ -9,7 +9,9 @@ c96ef2dde9436da4d823afab1c0193c5e7b87a7a assets/actualgenerators/models/item/cir
 1c69d4615bec06b3a0382b1cff8d35c0f907a863 assets/actualgenerators/models/item/constantan_ingot.json
 efaf501b412b784aac275d9b393f4a453379bfa3 assets/actualgenerators/models/item/copper_dust.json
 3cde3efb37b9f731586674b92f9dcd53665069bf assets/actualgenerators/models/item/corium_bucket.json
+67da1446cabd14280fc898503529e537f5a44b06 assets/actualgenerators/models/item/darmstadtium_ingot.json
 955b990dfd0accaa4195e68678e0fe413272d792 assets/actualgenerators/models/item/diamond_tier_upgrade.json
+42d0b08f8bdae670f9c4767fac2582d289b42802 assets/actualgenerators/models/item/drilling_mud_bucket.json
 17f4a83fefee57eb6281e264f2672f3734150723 assets/actualgenerators/models/item/energy_upgrade.json
 d002148494037b66d23fd2f23ddb3c52fd53285e assets/actualgenerators/models/item/ethanol_bucket.json
 b94c604048de36f7909fe962178b99b224cb339a assets/actualgenerators/models/item/ethylene_bucket.json
@@ -43,6 +45,7 @@ bfb57975d7a7dedc8133de1899763f17225aae62 assets/actualgenerators/models/item/ove
 1c9f465aa9d1d9335898811d9bf5fdc02bd8161c assets/actualgenerators/models/item/raw_silver.json
 49534e68b9324504ff0fdbc749546127860f540a assets/actualgenerators/models/item/raw_wolframite.json
 c92dbe515dd049a5c126854793e5b356241cb69a assets/actualgenerators/models/item/salt.json
+20ef8fcbb5031a5d18268bbdcdc8940daa882f41 assets/actualgenerators/models/item/scintillator_crystal.json
 a13bd665f78221a8700cec6f4c111baa60c7d089 assets/actualgenerators/models/item/silicon.json
 750f51d41eb9c8ed94d943f2ea678b37296e570e assets/actualgenerators/models/item/silver_dust.json
 6fc48aa40f58bb4eb0078bd4f935344ecafa177b assets/actualgenerators/models/item/silver_ingot.json

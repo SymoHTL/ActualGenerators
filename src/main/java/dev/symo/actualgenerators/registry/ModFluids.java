@@ -74,8 +74,12 @@ public final class ModFluids {
     public static final Chemical THERMAL_SLUDGE = chemical("thermal_sludge", 0xF02E2218, 340, 1800, 5000,
             () -> ModItems.THERMAL_SLUDGE_BUCKET.get(), () -> ModBlocks.THERMAL_SLUDGE.get());
 
+    /** Grey-brown clay in water: what the Drilling Rig's bit is washed with. */
+    public static final Chemical DRILLING_MUD = chemical("drilling_mud", 0xF08A7F70, 300, 1500, 3000,
+            () -> ModItems.DRILLING_MUD_BUCKET.get(), () -> ModBlocks.DRILLING_MUD.get());
+
     /** Every chemical, in the order the creative tab and the guide list them. */
-    public static final List<Chemical> CHEMICALS = List.of(ETHANOL, ETHYLENE, THERMAL_BRINE, THERMAL_SLUDGE);
+    public static final List<Chemical> CHEMICALS = List.of(ETHANOL, ETHYLENE, THERMAL_BRINE, THERMAL_SLUDGE, DRILLING_MUD);
 
     private ModFluids() {
     }

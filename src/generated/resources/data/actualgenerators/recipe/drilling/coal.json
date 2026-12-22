@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:drilling",
+  "fluid_ingredients": [
+    {
+      "amount": 50,
+      "fluid": "actualgenerators:drilling_mud"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "minecraft:coal"
+    }
+  ],
+  "vein": {
+    "dimensions": [
+      "minecraft:overworld"
+    ],
+    "weight": 10
+  }
+}

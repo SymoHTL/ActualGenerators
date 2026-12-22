@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "C": {
+      "item": "actualgenerators:scintillator_crystal"
+    },
+    "G": {
+      "item": "actualgenerators:reactor_glass"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    "CGC",
+    "GXG",
+    "CGC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:detector"
+  }
+}

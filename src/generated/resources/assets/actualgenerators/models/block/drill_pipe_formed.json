@@ -1,0 +1,18 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "shares": [
+    74,
+    12,
+    14
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/drill_pipe_formed",
+    "panel": "actualgenerators:block/drill_pipe_formed",
+    "particle": "actualgenerators:block/drill_pipe_formed",
+    "top": "actualgenerators:block/drill_pipe_top_formed",
+    "variant_1": "actualgenerators:block/drill_pipe_formed_1",
+    "variant_2": "actualgenerators:block/drill_pipe_formed_2"
+  },
+  "top_map": "nw",
+  "variants": 2
+}

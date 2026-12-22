@@ -96,7 +96,7 @@ public final class SpeedSwapTests {
                         + name + " to SpeedSwapTests");
             }
         }
-        helper.assertTrue(found >= 7, "the walk found the machines that take speed: " + found);
+        helper.assertTrue(found >= 10, "the walk found the machines that take speed: " + found);
         helper.succeed();
     }
 
@@ -151,6 +151,31 @@ public final class SpeedSwapTests {
         EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER,
                 ChemicalRecipe.Kind.REACTING, ChemicalPlantBlockEntity.MIN_STOP);
         swap(helper, "chemical_reactor", rig, MachineBlockEntity::progressFraction,
+                machine -> ((ChemicalPlantBlockEntity) machine).duration());
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void growthChamberKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER,
+                ChemicalRecipe.Kind.GROWING, ChemicalPlantBlockEntity.MIN_STOP);
+        swap(helper, "growth_chamber", rig, MachineBlockEntity::progressFraction,
+                machine -> ((ChemicalPlantBlockEntity) machine).duration());
+    }
+
+    /** Drilled down: the way there has its own test, {@code NewMachineTests.aRigDrillsDownFirstABlockASecond}. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void drillingRigKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER,
+                ChemicalRecipe.Kind.DRILLING, ChemicalPlantBlockEntity.MIN_STOP);
+        swap(helper, "drilling_rig", rig, MachineBlockEntity::progressFraction,
+                machine -> ((ChemicalPlantBlockEntity) machine).duration());
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void particleColliderKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER,
+                ChemicalRecipe.Kind.COLLIDING, ChemicalPlantBlockEntity.MIN_STOP);
+        swap(helper, "particle_collider", rig, MachineBlockEntity::progressFraction,
                 machine -> ((ChemicalPlantBlockEntity) machine).duration());
     }
 

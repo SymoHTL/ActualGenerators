@@ -14,6 +14,9 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 /** Recipe types and serializers for the machines that process items. */
 public final class ModRecipes {
     public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
@@ -34,19 +37,19 @@ public final class ModRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, BlastSmeltingRecipe.Serializer> BLAST_SMELTING_SERIALIZER =
             RECIPE_SERIALIZERS.register("blast_smelting", BlastSmeltingRecipe.Serializer::new);
 
-    /** What the Refinery makes: items and fluids either side, no heat. */
-    public static final DeferredHolder<RecipeType<?>, RecipeType<ChemicalRecipe>> REFINING =
-            RECIPE_TYPES.register("refining", RecipeType::simple);
+    /** What the plants make, a list a machine: items and fluids either side, no heat ({@code refining}, {@code reacting} ...). */
+    public static final Map<ChemicalRecipe.Kind, DeferredHolder<RecipeType<?>, RecipeType<ChemicalRecipe>>> CHEMICAL =
+            new EnumMap<>(ChemicalRecipe.Kind.class);
 
-    public static final DeferredHolder<RecipeSerializer<?>, ChemicalRecipe.Serializer> REFINING_SERIALIZER =
-            RECIPE_SERIALIZERS.register("refining", () -> new ChemicalRecipe.Serializer(ChemicalRecipe.Kind.REFINING));
+    public static final Map<ChemicalRecipe.Kind, DeferredHolder<RecipeSerializer<?>, ChemicalRecipe.Serializer>> CHEMICAL_SERIALIZERS =
+            new EnumMap<>(ChemicalRecipe.Kind.class);
 
-    /** What the Chemical Reactor makes: the same shape, its own list. */
-    public static final DeferredHolder<RecipeType<?>, RecipeType<ChemicalRecipe>> REACTING =
-            RECIPE_TYPES.register("reacting", RecipeType::simple);
-
-    public static final DeferredHolder<RecipeSerializer<?>, ChemicalRecipe.Serializer> REACTING_SERIALIZER =
-            RECIPE_SERIALIZERS.register("reacting", () -> new ChemicalRecipe.Serializer(ChemicalRecipe.Kind.REACTING));
+    static {
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            CHEMICAL.put(kind, RECIPE_TYPES.register(kind.path(), RecipeType::simple));
+            CHEMICAL_SERIALIZERS.put(kind, RECIPE_SERIALIZERS.register(kind.path(), () -> new ChemicalRecipe.Serializer(kind)));
+        }
+    }
 
     /** Filters copied onto blanks and blanked again, in an ordinary crafting grid. */
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FilterCopyRecipe>> FILTER_COPY =

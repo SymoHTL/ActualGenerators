@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "P": {
+      "item": "actualgenerators:pressure_casing"
+    }
+  },
+  "pattern": [
+    " P ",
+    "BFB",
+    " P "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:growth_chamber"
+  }
+}

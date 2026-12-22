@@ -14,7 +14,9 @@ was redesigned from scratch.
 > wolframite, bauxite and Rock Salt are in the ground, and Logic Pads carry
 > items, fluids, energy and a redstone signal between machines without a cable.
 > The Refinery and the Chemical Reactor turn sugar, water and geothermal brine
-> into Polymer, Corium and Circuit Boards. Everything has a recipe and is covered
+> into Polymer, Corium and Circuit Boards. The Growth Chamber grows crystals, the
+> Drilling Rig brings ore up from under the bedrock and the Particle Collider makes
+> the metal of the top tier. Everything has a recipe and is covered
 > by gametests. The textures are placeholders until they are redrawn by hand.
 
 ## Design pillars
@@ -25,7 +27,8 @@ was redesigned from scratch.
 - **A full progression.** Early, mid, late and endgame, capped by the Tesla
   Array reactor. Each stage is gated by what the machine before it makes: steel
   from the Crude Blast Furnace, tungsten and aluminium from the Electric Blast
-  Furnace, Polymer and Circuit Boards from the Chemical Reactor. The Tesla Array
+  Furnace, Polymer and Circuit Boards from the Chemical Reactor, Darmstadtium from
+  the Particle Collider. The Tesla Array
   asks for a Nether Star and a bottle of Dragon's Breath besides.
 - **Performance is a feature.** Full feature set, minimal cost: event-driven
   logic instead of per-tick world scans, no ticking cable networks, idle
@@ -91,13 +94,14 @@ Every machine in the mod ships with the same chassis:
   with speed upgrades. Processing machines only; a generator has no fuel to
   trade for it. A higher tier, used on the block while crouching, swaps in and hands the
   old one back. Each rung up to netherite is four of its material round the rung
-  below, plus a gate item from gold up; ultimate is a netherite tier and a nether
-  star.
+  below, plus a gate item from gold up; ultimate is a netherite tier, a Nether
+  Star and a Darmstadtium Ingot.
 - **Five energy tiers** — a machine that makes things draws 20, 100, 500,
   5,000 or 50,000 FE a tick for one operation bare, the simplest machines on
   the first tier and the hardest on the fifth, a multiblock for every item of its
   batch; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
-  Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3.
+  Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3, the
+  Growth Chamber and the Drilling Rig tier 4, the Particle Collider tier 5.
 - **Persistent overclock** — the overclock ramps up while the machine works and
   does **not** reset between recipes; it only decays when the machine runs out
   of work or power. Keep the supply chain fed and the machine stays hot.
@@ -120,9 +124,9 @@ Every machine in the mod ships with the same chassis:
 
 ### Multiblocks
 
-Seven machines are structures, not blocks, built the way Modern Industrialization and
+Ten machines are structures, not blocks, built the way Modern Industrialization and
 Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical Reactor, the
-Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
+Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
 a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
 is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
@@ -170,8 +174,8 @@ tick.
   hatch used on a casing while crouching takes its place. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
 - **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
-  fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch and a
-  Nether Star): an energy hatch lends the buffer FE (a netherite one
+  fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch, a
+  Nether Star and a Darmstadtium Ingot): an energy hatch lends the buffer FE (a netherite one
   8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
   hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
   a bigger tank (eight buckets to 4,096). The buffer is the controller's and is never clamped
@@ -237,6 +241,22 @@ tick.
   Boards. Everything passes through the hatches, the box is the batch, and both
   take the four upgrades. Recipes are datapack types
   (`actualgenerators:refining`, `actualgenerators:reacting`).
+- **Growth Chamber** — **Built.** An upright vessel of Pressure Casing and Reactor
+  Glass (3×4×3 to 7×8×7) that grows crystals round a seed in hot brine: Nether
+  Quartz, Amethyst, Silicon, Flux Crystals and the Scintillator Crystals of a
+  collider's detector. It wants quiet: a piston, an explosion, a falling block or a
+  Drilling Rig at work within 16 blocks sets the growth back by a tenth.
+- **Drilling Rig** — **Built.** A derrick of three sizes (5×8×5 to 9×14×9) that
+  drills down to the bedrock, a number in its window and never a block of the
+  world, and then brings raw ore up for as long as it has FE and Drilling Mud.
+  Every chunk has four ores of its own, which the Thermal Probe reads; rigs in
+  one chunk share it.
+- **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
+  whose size is the speed of its beam: 2, 7 or 14 TeV. Lead and nickel make
+  Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
+  Shards and Nether Stars. The beam climbs over a minute of full power and falls
+  five times as fast when the power dips. Recipes of all three are datapack types
+  (`actualgenerators:growing`, `drilling`, `colliding`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
   resonant frequency, and a crusher does not know it until it has taken that
   material apart the slow way. The first run on anything unfamiliar is a
@@ -479,7 +499,8 @@ once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
 card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
 crouched and used on a hatch, flips its IN or OUT toggle. The **Hammer** makes the
-first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket.
+first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
+Drilling Rig would bring up there.
 
 ### Crafting
 
@@ -498,7 +519,7 @@ network comes with the first steel: the pads, the injector and the tool take
 copper, amethyst and an ender pearl. Upgrades are single-row recipes because they are made by the
 handful; a tier is four of its material round the rung below it, iron round a
 casing, and from gold up one gate item besides (Polymer, a Circuit Board, a
-tungsten ingot), and ultimate a Nether Star. Ingredients come from `c:` common tags wherever a tag exists, so
+tungsten ingot), and ultimate a Nether Star and a Darmstadtium Ingot. Ingredients come from `c:` common tags wherever a tag exists, so
 another mod's copper is the same as vanilla's.
 Each tier of machine costs about five times the one below it: a tier's wall
 blocks are crafted out of the tier below's and the tier's own product (Machine
@@ -515,7 +536,8 @@ if a tier of machine costs under two and a half times the one below.
 A lean, need-driven set, each added only once a recipe actually calls for it:
 lead, nickel, silver, wolframite (tungsten), bauxite (aluminium) and Rock Salt
 are in the ground; steel, constantan and silicon come out of the furnaces,
-Polymer, Lithium Carbonate and Circuit Boards out of the plants. All of it is
+Polymer, Lithium Carbonate and Circuit Boards out of the plants, Scintillator
+Crystals out of the Growth Chamber and Darmstadtium out of the Particle Collider. All of it is
 registered under `c:` common tags. Recipes are tag-based, so any other mod's
 nickel works, and ore generation can be disabled per-datapack for packs that
 already have them.

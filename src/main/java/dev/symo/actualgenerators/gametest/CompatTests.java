@@ -2549,7 +2549,7 @@ public final class CompatTests {
      * jobs asked for at the terminal, each delivered. Three slots past the plain showroom's, so
      * the two never share a heat pocket.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 6000)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = BenchStations.BATCH, timeoutTicks = 8000)
     public static void theShowroomsModsRunOnTheirOwn(GameTestHelper helper) {
         ShowroomStations.prove(helper, (BenchStations.all().size() + 3) * BenchStations.FAR_STEP, true);
     }

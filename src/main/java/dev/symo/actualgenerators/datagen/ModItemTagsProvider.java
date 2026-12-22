@@ -46,6 +46,8 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(ModTags.Items.SILICON).add(ModItems.SILICON.get());
         tag(ModTags.Items.INGOTS_CONSTANTAN).add(ModItems.CONSTANTAN_INGOT.get());
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_CONSTANTAN);
+        tag(ModTags.Items.INGOTS_DARMSTADTIUM).add(ModItems.DARMSTADTIUM_INGOT.get());
+        tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_DARMSTADTIUM);
         tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
         ores();
     }

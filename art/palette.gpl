@@ -226,3 +226,9 @@ Columns: 5
  76  62  58	Scorch 3
 104  86  78	Scorch 4
 140 118 104	Scorch 5
+# --- Darmstadtium: the Particle Collider's metal, a teal ---
+ 14  44  48	Darmstadtium 1
+ 24  78  84	Darmstadtium 2
+ 44 122 126	Darmstadtium 3
+ 92 172 170	Darmstadtium 4
+172 224 214	Darmstadtium 5

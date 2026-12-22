@@ -39,6 +39,8 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.LITHIUM_CARBONATE.get());
         basicItem(ModItems.CIRCUIT_BOARD.get());
         basicItem(ModItems.CONSTANTAN_INGOT.get());
+        basicItem(ModItems.SCINTILLATOR_CRYSTAL.get());
+        basicItem(ModItems.DARMSTADTIUM_INGOT.get());
         basicItem(ModItems.MAGNET.get());
         basicItem(ModItems.HAMMER.get());
         basicItem(ModItems.WRENCH.get());

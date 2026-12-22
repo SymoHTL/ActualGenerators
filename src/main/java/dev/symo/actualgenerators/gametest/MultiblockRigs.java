@@ -1,7 +1,11 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
@@ -12,7 +16,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -24,7 +31,7 @@ import java.util.function.Predicate;
  * the wall centred on it. A tap: a plate of Geothermal Casing with the 3×3 cap centred on top,
  * the controller in the middle of the cap's north side, facing north.
  */
-final class MultiblockRigs {
+public final class MultiblockRigs {
 
     private MultiblockRigs() {
     }
@@ -160,41 +167,121 @@ final class MultiblockRigs {
     /** The plant that runs a kind of chemical recipe, at a stop. */
     static void buildPlant(GameTestHelper helper, BlockPos corner, ChemicalRecipe.Kind kind, int stop,
                            Predicate<BlockPos> place) {
-        if (kind == ChemicalRecipe.Kind.REFINING) {
-            buildRefinery(helper, corner, stop, place);
-        } else {
-            buildReactor(helper, corner, stop, place);
+        switch (kind) {
+            case REFINING -> buildRefinery(helper, corner, stop, place);
+            case REACTING -> buildReactor(helper, corner, stop, place);
+            default -> buildShape(helper, corner, plan(kind, stop), place);
         }
     }
 
-    static int plantSide(ChemicalRecipe.Kind kind, int stop) {
-        return kind == ChemicalRecipe.Kind.REFINING ? RefineryBlockEntity.side(stop) : ChemicalReactorBlockEntity.side(stop);
-    }
-
-    static int plantTall(ChemicalRecipe.Kind kind, int stop) {
-        return kind == ChemicalRecipe.Kind.REFINING ? RefineryBlockEntity.tall(stop) : ChemicalReactorBlockEntity.side(stop);
+    /** The calculator's plan of the plant that runs a kind of recipe, at a stop: the shape its hologram draws. */
+    public static MultiblockPlan plan(ChemicalRecipe.Kind kind, int stop) {
+        MultiblockPlan plan = MultiblockPlan.of(ModBlocks.plant(kind));
+        plan.step(Extent.WIDTH, stop - plan.size(Extent.WIDTH));
+        return plan;
     }
 
     /**
-     * Where the rigs put a plant's hatches, every one in casing at every stop: the item doors in
-     * the middle of the west and east walls' bottom course, the fluid doors above them (the
-     * Refinery's second casing course, the Reactor's top edge), a second fluid output in the back
-     * wall's top casing course for a recipe that makes two fluids, and the energy input in the
-     * middle of the back wall's bottom course, its face south to the open.
+     * A structure that is no box, as its hologram lays it, the controller facing north: every
+     * block of the shape, and air where the shape has none.
      */
-    record PlantHatches(BlockPos itemIn, BlockPos fluidIn, BlockPos itemOut, BlockPos fluidOut, BlockPos secondFluidOut,
-                        BlockPos power) {
-        static PlantHatches of(BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
+    static void buildShape(GameTestHelper helper, BlockPos corner, MultiblockPlan plan, Predicate<BlockPos> place) {
+        var box = plan.box();
+        for (BlockPos at : BlockPos.betweenClosed(box.min(), box.max())) {
+            BlockPos pos = corner.offset(at.subtract(box.min()));
+            Block wanted = plan.blockAt(box, at);
+            if (wanted == null) {
+                helper.setBlock(pos, Blocks.AIR);
+            } else if (place.test(pos)) {
+                helper.setBlock(pos, wanted == plan.block()
+                        ? wanted.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH)
+                        : wanted.defaultBlockState());
+            }
+        }
+    }
+
+    /** The place of a plant's controller in a rig whose near corner is {@code corner}, whatever its shape. */
+    public static BlockPos plantController(BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
+        return corner.subtract(plan(kind, stop).box().min());
+    }
+
+    static int plantSide(ChemicalRecipe.Kind kind, int stop) {
+        return plan(kind, stop).box().sizeX();
+    }
+
+    static int plantTall(ChemicalRecipe.Kind kind, int stop) {
+        return plan(kind, stop).box().sizeY();
+    }
+
+    static int plantDeep(ChemicalRecipe.Kind kind, int stop) {
+        return plan(kind, stop).box().sizeZ();
+    }
+
+    /** A door of a rig's plant and the way out of it; the block past it is {@link #past}. */
+    public record PlantDoor(BlockPos at, Direction away, HatchKind kind, HatchDirection direction) {
+        BlockPos past() {
+            return at.relative(away);
+        }
+    }
+
+    /**
+     * Where the rigs put a plant's hatches, every one in casing at every stop; null where a plant
+     * takes no such hatch. A box and the vessel: the item doors in the middle of the west and
+     * east walls' bottom course, the fluid doors above them (the Refinery's second casing course,
+     * the Reactor's top edge, the chamber's lid), a second fluid output in the back wall's top
+     * casing course for a recipe that makes two fluids, and the energy input in the middle of the
+     * back wall's bottom course, its face south to the open. The rig has its mud where they have
+     * their items, on its floor; the collider has its three in the front edge of the detector's
+     * floor, under the controller, their faces north to the open.
+     */
+    public record PlantHatches(@Nullable BlockPos itemIn, @Nullable BlockPos fluidIn, @Nullable BlockPos itemOut,
+                               @Nullable BlockPos fluidOut, @Nullable BlockPos secondFluidOut, BlockPos power,
+                               boolean allInFront) {
+        public static PlantHatches of(BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
             int side = plantSide(kind, stop);
             int tall = plantTall(kind, stop);
-            int fluid = kind == ChemicalRecipe.Kind.REFINING ? 1 : tall - 1;
-            return new PlantHatches(
-                    corner.offset(0, 0, side / 2),
-                    corner.offset(0, fluid, side / 2),
-                    corner.offset(side - 1, 0, side / 2),
-                    corner.offset(side - 1, fluid, side / 2),
-                    corner.offset(side / 2, tall - 1, side - 1),
-                    corner.offset(side / 2, 0, side - 1));
+            int middle = side / 2;
+            BlockPos west = corner.offset(0, 0, middle);
+            BlockPos east = corner.offset(side - 1, 0, middle);
+            BlockPos south = corner.offset(middle, 0, side - 1);
+            return switch (kind) {
+                case REFINING -> new PlantHatches(west, west.above(), east, east.above(), south.above(tall - 1), south, false);
+                case REACTING -> new PlantHatches(west, west.above(tall - 1), east, east.above(tall - 1),
+                        south.above(tall - 1), south, false);
+                case GROWING -> new PlantHatches(west, west.above(tall - 1), east, null, null, south, false);
+                case DRILLING -> new PlantHatches(null, west, east, null, null, south, false);
+                case COLLIDING -> new PlantHatches(corner.offset(middle - 1, 0, 0), null, corner.offset(middle + 1, 0, 0),
+                        null, null, corner.offset(middle, 0, 0), true);
+            };
+        }
+
+        Direction powerAway() {
+            return allInFront ? Direction.NORTH : Direction.SOUTH;
+        }
+
+        Direction inAway() {
+            return allInFront ? Direction.NORTH : Direction.WEST;
+        }
+
+        Direction outAway() {
+            return allInFront ? Direction.NORTH : Direction.EAST;
+        }
+
+        /** Every door there is but the second fluid output, power last. */
+        public List<PlantDoor> doors() {
+            List<PlantDoor> doors = new ArrayList<>();
+            add(doors, itemIn, inAway(), HatchKind.ITEM, HatchDirection.INPUT);
+            add(doors, fluidIn, inAway(), HatchKind.FLUID, HatchDirection.INPUT);
+            add(doors, itemOut, outAway(), HatchKind.ITEM, HatchDirection.OUTPUT);
+            add(doors, fluidOut, outAway(), HatchKind.FLUID, HatchDirection.OUTPUT);
+            add(doors, power, powerAway(), HatchKind.ENERGY, HatchDirection.INPUT);
+            return doors;
+        }
+
+        private static void add(List<PlantDoor> doors, @Nullable BlockPos at, Direction away, HatchKind kind, HatchDirection direction) {
+            if (at != null) {
+                doors.add(new PlantDoor(at, away, kind, direction));
+            }
         }
     }
 

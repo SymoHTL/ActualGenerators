@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.HeatPockets;
+import dev.symo.actualgenerators.processing.ChunkOres;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -20,7 +22,8 @@ import java.util.Locale;
 /**
  * Reads the heat pocket under the chunk the player stands in, before a single casing is placed:
  * how much is down there, how full it is, and how deep a tap has to go for the whole rating.
- * Use it anywhere; the reading is a line on the action bar.
+ * Use it anywhere; the reading is a line on the action bar. A second line, in the chat, says what
+ * a Drilling Rig over the chunk would bring up ({@link ChunkOres}).
  */
 public class ThermalProbeItem extends Item {
 
@@ -31,7 +34,13 @@ public class ThermalProbeItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (level instanceof ServerLevel server) {
-            player.displayClientMessage(reading(server, new ChunkPos(player.blockPosition())), true);
+            ChunkPos chunk = new ChunkPos(player.blockPosition());
+            player.displayClientMessage(reading(server, chunk), true);
+            // In the chat and not on the action bar: four ores do not fit there, and it is a list to go back to.
+            List<ChunkOres.Ore> ores = ChunkOres.under(server, chunk);
+            if (!ores.isEmpty()) {
+                player.displayClientMessage(ores(ores), false);
+            }
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
@@ -47,6 +56,14 @@ public class ThermalProbeItem extends Item {
         int fullBelow = level.getMinBuildHeight() + ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FULL_DEPTH, 8);
         return Component.translatable("item.actualgenerators.thermal_probe.pocket",
                 compact(remaining), compact(capacity), remaining * 100 / capacity, fullBelow);
+    }
+
+    /** What a Drilling Rig over a chunk brings up, the most of one ore first, each with its share. */
+    public static Component ores(List<ChunkOres.Ore> ores) {
+        int whole = ores.stream().mapToInt(ChunkOres.Ore::share).sum();
+        return Component.translatable("item.actualgenerators.thermal_probe.ores", ComponentUtils.formatList(ores,
+                Component.literal(", "), ore -> Component.translatable("item.actualgenerators.thermal_probe.ore",
+                        ore.recipe().value().results().getFirst().getHoverName(), Math.round(100.0 * ore.share() / whole))));
     }
 
     /** 34.2M, 820k, 999: what fits on an action bar. */

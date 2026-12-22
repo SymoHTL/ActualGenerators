@@ -26,7 +26,10 @@ The game's text is in English and German; the guide is in English.
 
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
-  **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
+  **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
+  **Drilling Rig** (raw ore from under the bedrock, each chunk its own four),
+  **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
+  Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
   ten times its size and rate) and the **Flux Coupler**.
@@ -35,7 +38,8 @@ The game's text is in English and German; the guide is in English.
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
-  the crusher on the first, the Electric Blast Furnace and both plants on the third.
+  the crusher on the first, the Electric Blast Furnace and both plants on the third, the Growth
+  Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says

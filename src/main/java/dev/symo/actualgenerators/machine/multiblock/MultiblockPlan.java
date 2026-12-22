@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -78,7 +79,7 @@ public final class MultiblockPlan {
      *
      * @param key    names it in the lang file where it is no item or fluid, or is empty
      * @param ticks  one operation's own ticks, before heat, height and upgrades
-     * @param heat   the heat the recipe asks for, nought where heat is nothing
+     * @param heat   the heat the recipe asks for, or for the collider the beam in TeV; nought where neither is a thing
      * @param factor what a generator's rating is multiplied by, or the FE one item is worth
      */
     public record Choice(String key, List<Stream> streams, int ticks, int heat, double factor) {
@@ -366,7 +367,7 @@ public final class MultiblockPlan {
 
     public static Choice choice(ChemicalRecipe recipe) {
         return new Choice("", streams(recipe.ingredients(), recipe.fluidIngredients(), recipe.results(), recipe.fluidResults()),
-                ChemicalPlantBlockEntity.lotTicksFor(recipe), 0, 0);
+                ChemicalPlantBlockEntity.lotTicksFor(recipe), recipe.beam(), 0);
     }
 
     public static Choice choice(BlastSmeltingRecipe recipe) {
@@ -385,9 +386,27 @@ public final class MultiblockPlan {
         return streams;
     }
 
-    /** Whether it can do this as it is set: a recipe hotter than its coils waits for better ones. */
+    /** Whether it can do this as it is set: a recipe hotter than its coils waits for better ones, a beam for a larger ring. */
     public boolean runs(Choice choice) {
+        if (controller instanceof ChemicalPlantBlockEntity plant) {
+            return plant.reaches(choice.heat());
+        }
         return !hasCoils() || choice.heat() <= coil().heat();
+    }
+
+    /** Takes the next larger size until this can be done, or the largest: the ring a beam needs. Coils are {@link #coilFor}'s. */
+    public void sizeFor(Choice choice) {
+        if (controller instanceof ChemicalPlantBlockEntity) {
+            Extent extent = sliders()[0];
+            while (!runs(choice) && canStep(extent, 1)) {
+                step(extent, 1);
+            }
+        }
+    }
+
+    /** Whether a choice asks for a beam, in TeV, where a furnace's asks for heat. */
+    public boolean hasBeam() {
+        return controller instanceof ParticleColliderBlockEntity;
     }
 
     /** What it does with a choice, warm and with its overclock at the top of the ramp. */
@@ -409,7 +428,8 @@ public final class MultiblockPlan {
             int lot = Math.max(1, box.interior() * ServerConfig.valueOr(ServerConfig.ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK, 1));
             return new Figures(lot, choice.ticks(), (long) (choice.factor() * lot / choice.ticks()));
         }
-        int lot = CrudeBlastFurnaceBlockEntity.batchFor(box.interior()) * tuning.maxBatch(upgrades(UpgradeType.STACK));
+        int lot = (controller instanceof ChemicalPlantBlockEntity plant ? plant.operationsIn(box)
+                : CrudeBlastFurnaceBlockEntity.batchFor(box.interior())) * tuning.maxBatch(upgrades(UpgradeType.STACK));
         double speed = tuning.totalSpeedMultiplier(upgrades(UpgradeType.SPEED), upgrades(UpgradeType.OVERCLOCK), 1);
         if (burnsFuel()) {
             return new Figures(lot, CrudeBlastFurnaceBlockEntity.ticksAtHeight(choice.ticks(), box.sizeY()), 0);
@@ -420,8 +440,10 @@ public final class MultiblockPlan {
             base = ElectricBlastFurnaceBlockEntity.energyPerItemTickAt(coil().heat());
             ticks = ElectricBlastFurnaceBlockEntity.ticksAtHeat(choice.ticks(), choice.heat(), coil().heat());
         } else {
-            base = ((ChemicalPlantBlockEntity) controller).energyPerOperationTick();
-            ticks = choice.ticks();
+            ChemicalPlantBlockEntity plant = (ChemicalPlantBlockEntity) controller;
+            int[] rate = plant.rateFor(choice.heat());
+            base = ChemicalPlantBlockEntity.energyAt(plant.energyPerOperationTick(), rate[0], rate[1]);
+            ticks = ChemicalPlantBlockEntity.ticksAt(choice.ticks(), rate[0], rate[1]);
         }
         return new Figures(lot, tuning.ticksForOperation(ticks, speed), tuning.energyPerTick(base, speed, lot));
     }

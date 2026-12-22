@@ -1,0 +1,26 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 20,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:silicon"
+    },
+    {
+      "count": 3,
+      "tag": "c:gems/quartz"
+    }
+  ],
+  "results": [
+    {
+      "count": 6,
+      "id": "actualgenerators:silicon"
+    }
+  ],
+  "ticks": 400
+}

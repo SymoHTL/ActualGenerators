@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/beam_magnet_top",
+    "side": "actualgenerators:block/beam_magnet"
+  }
+}

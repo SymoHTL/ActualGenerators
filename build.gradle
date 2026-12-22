@@ -1004,20 +1004,16 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
 }
 tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
 
-// What goes into FTB Continuum 2 beside the jar gives every item of ours ONE era
-// (pack/continuum-2, the era script): its three lists hold every item id of frozen-ids.txt
-// exactly once and no id the mod does not register, and every recipe it takes out is a recipe
-// datagen writes. An item in no list counts as Future in the pack; the script leaves an id the
-// game does not know out of its tag (one unknown id drops a whole tag, and there that is the
-// pack's own era tag), so a misspelt id would leave its item in the Future without a word; and a
-// recipe taken out under a name datagen no longer writes leaves the mod's recipe beside the
-// pack's. design/continuum-2-balance.md, section 9.
+def notInContinuum2 = file('pack/continuum-2/not-in-this-pack.txt')
+def readNotInContinuum2 = { File list -> list.readLines('UTF-8').collect { it.trim() }.findAll { it && !it.startsWith('#') } as Set }
+
 def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptGivesEveryItemOneEra') {
     def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js')
     def frozen = file('frozen-ids.txt')
     def recipes = file('src/generated/resources/data/actualgenerators/recipe')
     inputs.file(script)
     inputs.file(frozen)
+    inputs.file(notInContinuum2)
     inputs.dir(recipes)
     doLast {
         def items = frozen.readLines('UTF-8').collect { it.trim() }
@@ -1030,6 +1026,7 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
         // A line commented out tags nothing, so it is not read as part of a list.
         def text = script.readLines('UTF-8').collect { it.replaceFirst(/\/\/.*$/, '') }.join('\n')
         def wrong = []
+        def notThere = readNotInContinuum2(notInContinuum2)
         def listOf = [:]
         ['actualGeneratorsPrehistoric', 'actualGeneratorsModern', 'actualGeneratorsFuture'].each { name ->
             def list = (text =~ ('(?s)const ' + name + ' = \\[(.*?)\\]'))
@@ -1045,6 +1042,9 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
                 if (!items.contains(id)) {
                     wrong << "${name} names ${id}, which is no item of the mod"
                 }
+                if (notThere.contains(id)) {
+                    wrong << "${name} names ${id}, which is in ${notInContinuum2.name}"
+                }
                 if (listOf.containsKey(id)) {
                     wrong << "${id} is in ${listOf[id]} and in ${name}"
                 } else {
@@ -1052,7 +1052,8 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
                 }
             }
         }
-        (items - listOf.keySet()).sort().each { wrong << "${it} is in no era list" }
+        (items - listOf.keySet() - notThere).sort().each { wrong << "${it} is in no era list and not in ${notInContinuum2.name}" }
+        (notThere - items).sort().each { wrong << "${notInContinuum2.name} names ${it}, which is no item of the mod" }
         def removed = (text =~ /remove\(\{\s*id\s*:\s*'actualgenerators:([^']+)'/).collect { it[1] }
         if (removed.isEmpty()) {
             wrong << "the script takes out no recipe by its id; the recipe check read nothing"
@@ -1066,8 +1067,8 @@ def checkThePackScriptGivesEveryItemOneEra = tasks.register('checkThePackScriptG
             throw new GradleException("checkThePackScriptGivesEveryItemOneEra: ${wrong.size()} thing(s) wrong in "
                     + "${script.name}:\n  " + wrong.join('\n  '))
         }
-        logger.lifecycle("checkThePackScriptGivesEveryItemOneEra: ${items.size()} items, each in one era list; "
-                + "${removed.size()} recipes taken out, each one datagen writes")
+        logger.lifecycle("checkThePackScriptGivesEveryItemOneEra: ${items.size() - notThere.size()} items, each in one "
+                + "era list, and ${notThere.size()} the pack does not get; ${removed.size()} recipes taken out, each one datagen writes")
     }
 }
 tasks.named('check') { dependsOn checkThePackScriptGivesEveryItemOneEra }
@@ -1080,7 +1081,7 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
     def recipes = file('src/generated/resources/data/actualgenerators/recipe')
     def modifiers = file('src/generated/resources/data/actualgenerators/neoforge/biome_modifier')
     def unifier = file('pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json')
-    inputs.files(script, eras, frozen, unifier)
+    inputs.files(script, eras, frozen, unifier, notInContinuum2)
     inputs.dir(dataPack)
     inputs.dir(recipes)
     inputs.dir(modifiers)
@@ -1110,6 +1111,10 @@ def checkThePackGatesFitTheMod = tasks.register('checkThePackGatesFitTheMod') {
         }
 
         // The recipes taken out.
+        def notThere = readNotInContinuum2(notInContinuum2)
+        (text =~ /'(actualgenerators:[a-z_0-9]+)'/).collect { it[1] }.toSet().findAll { notThere.contains(it) }.each {
+            wrong << "the script names ${it}, which is in ${notInContinuum2.name}"
+        }
         def out = listIn(text, 'actualGeneratorsRecipesOut')
         out.countBy { it }.findAll { it.value > 1 }.each { wrong << "${it.key} is taken out twice" }
         out.each { id ->
@@ -1300,7 +1305,7 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
     def script = file('pack/continuum-2/kubejs/server_scripts/actualgenerators_unify.js')
     def frozen = file('frozen-ids.txt')
     def tagRoot = file('src/generated/resources/data/c/tags/item')
-    inputs.files(unifier, unifiedTags, script, frozen)
+    inputs.files(unifier, unifiedTags, script, frozen, notInContinuum2)
     inputs.dir(tagRoot)
     doLast {
         def slurper = new groovy.json.JsonSlurper()
@@ -1314,6 +1319,7 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
         }
         def ourItems = idsOf('item')
         def ourBlocks = idsOf('block')
+        def notThere = readNotInContinuum2(notInContinuum2)
         def wrong = []
         if (items.isEmpty()) {
             wrong << "${unifier.name} has no \"items\""
@@ -1321,6 +1327,9 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
         items.each { ours, theirs ->
             if (!ourItems.contains(ours)) {
                 wrong << "\"items\" names ${ours}, which is no item of the mod"
+            }
+            if (notThere.contains(ours)) {
+                wrong << "\"items\" names ${ours}, which is in ${notInContinuum2.name}"
             }
             if (theirs.toString().startsWith('actualgenerators:')) {
                 wrong << "\"items\" turns ${ours} into ${theirs}, an item of the mod"
@@ -1343,7 +1352,7 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
             tagsSeen << tag
             slurper.parse(f).values.each { v ->
                 def id = (v instanceof Map ? v.id : v).toString()
-                if (!id.startsWith('actualgenerators:')) {
+                if (!id.startsWith('actualgenerators:') || notThere.contains(id)) {
                     return
                 }
                 if (!items.containsKey(id)) {
