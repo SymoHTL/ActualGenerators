@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
@@ -81,8 +82,14 @@ public final class MultiblockPlan {
      * @param ticks  one operation's own ticks, before heat, height and upgrades
      * @param heat   the heat the recipe asks for, or for the collider the beam in TeV; nought where neither is a thing
      * @param factor what a generator's rating is multiplied by, or the FE one item is worth
+     * @param share  the part of its operations that give what it makes: under one for an ore a
+     *               Drilling Rig brings up beside the others of its chunk
      */
-    public record Choice(String key, List<Stream> streams, int ticks, int heat, double factor) {
+    public record Choice(String key, List<Stream> streams, int ticks, int heat, double factor, double share) {
+        public Choice(String key, List<Stream> streams, int ticks, int heat, double factor) {
+            this(key, streams, ticks, heat, factor, 1);
+        }
+
         /** What the page draws for it: the first thing made, else the first taken, else nothing. */
         public @Nullable Stream face() {
             for (Stream stream : streams) {
@@ -100,10 +107,15 @@ public final class MultiblockPlan {
      * @param lot   operations at a time
      * @param ticks how long a lot takes; neither is a thing to show for a {@link #continuous} machine
      * @param fe    FE a tick, spent by a consumer and made by a generator
+     * @param share the choice's own: every operation takes, that part of them makes
      */
-    public record Figures(int lot, int ticks, long fe) {
+    public record Figures(int lot, int ticks, long fe, double share) {
+        public Figures(int lot, int ticks, long fe) {
+            this(lot, ticks, fe, 1);
+        }
+
         public double perMinute(Stream stream) {
-            return stream.amount() * (double) lot * TICKS_A_MINUTE / ticks;
+            return stream.amount() * (double) lot * TICKS_A_MINUTE / ticks * (stream.made() ? share : 1);
         }
     }
 
@@ -331,8 +343,16 @@ public final class MultiblockPlan {
     public List<Choice> choices(RecipeManager recipes) {
         List<Choice> choices = new ArrayList<>();
         if (controller instanceof ChemicalPlantBlockEntity plant) {
-            for (RecipeHolder<ChemicalRecipe> holder : recipes.getAllRecipesFor(plant.recipeKind().type())) {
-                choices.add(choice(holder.value()));
+            List<RecipeHolder<ChemicalRecipe>> all = recipes.getAllRecipesFor(plant.recipeKind().type());
+            for (RecipeHolder<ChemicalRecipe> holder : all) {
+                Choice choice = choice(holder.value());
+                if (plant.recipeKind() != ChemicalRecipe.Kind.DRILLING) {
+                    choices.add(choice);
+                } else if (ChunkOres.canBringUp(holder.value())) {
+                    // A rig brings up every ore of its chunk in turn: reckoned over a chunk that has the most of this one.
+                    choices.add(new Choice(choice.key(), choice.streams(), choice.ticks(), choice.heat(), choice.factor(),
+                            ChunkOres.bestShare(all, holder.value())));
+                }
             }
         } else if (hasCoils() || burnsFuel()) {
             int hottest = burnsFuel() ? CrudeBlastFurnaceBlockEntity.heat() : coils().getLast().heat();
@@ -445,7 +465,7 @@ public final class MultiblockPlan {
             base = ChemicalPlantBlockEntity.energyAt(plant.energyPerOperationTick(), rate[0], rate[1]);
             ticks = ChemicalPlantBlockEntity.ticksAt(choice.ticks(), rate[0], rate[1]);
         }
-        return new Figures(lot, tuning.ticksForOperation(ticks, speed), tuning.energyPerTick(base, speed, lot));
+        return new Figures(lot, tuning.ticksForOperation(ticks, speed), tuning.energyPerTick(base, speed, lot), choice.share());
     }
 
     /** Burn ticks of fuel a minute the Crude Blast Furnace takes: a coal is sixteen hundred. */

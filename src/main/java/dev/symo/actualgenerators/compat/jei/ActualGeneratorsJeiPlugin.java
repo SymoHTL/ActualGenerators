@@ -17,7 +17,9 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.runtime.IRecipesGui;
 
+import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.recipe.Worth;
 import dev.symo.actualgenerators.menu.MachineLayout;
 
@@ -171,17 +173,17 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         registration.addRecipes(CrushingCategory.TYPE,
                 level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()));
         // A controller whose recipe a pack took out has no calculator, and what only it runs no page.
-        boolean crude = calculators.of(ModBlocks.CRUDE_BLAST_FURNACE.get()) != null;
-        if (crude || calculators.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get()) != null) {
-            registration.addRecipes(BlastSmeltingCategory.TYPE,
-                    level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()));
-        }
+        Calculator crude = calculators.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        Calculator electric = calculators.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        registration.addRecipes(BlastSmeltingCategory.TYPE,
+                level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream()
+                        .filter(holder -> RecipePage.hasAPage(holder.value(), crude, electric)).toList());
         for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
             if (calculators.of(ModBlocks.plant(kind)) != null) {
                 registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()));
             }
         }
-        if (crude) {
+        if (crude != null) {
             registration.addRecipes(WorthCategory.FUEL, Worth.blastFuel());
         }
         if (calculators.of(ModBlocks.ANNIHILATION_FURNACE.get()) != null) {
