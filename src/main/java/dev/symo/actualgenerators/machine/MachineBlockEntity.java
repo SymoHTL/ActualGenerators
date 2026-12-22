@@ -26,6 +26,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.function.IntSupplier;
@@ -1074,6 +1075,19 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
+    /** Whether a wrench may turn this block's front now. A controller whose multiblock stands says no. */
+    public boolean mayTurn() {
+        return true;
+    }
+
+    /**
+     * The block's front is another one: every face of it keeps what it is set to, relative to the
+     * front ({@link SideConfig}), so every side of the world now meets another face.
+     */
+    public void turned() {
+        invalidateCapabilitiesOnSideChange();
+    }
+
     /** Called by the block when a neighbour changes, so cached redstone state stays current. */
     public void onNeighbourChanged(boolean nowPowered) {
         if (nowPowered != powered) {
@@ -1203,7 +1217,35 @@ public abstract class MachineBlockEntity extends BlockEntity {
         ItemStack left = stack.copy();
         while (!left.isEmpty()) {
             ItemStack piece = left.split(Math.max(1, Math.min(left.getCount(), left.getMaxStackSize())));
-            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), piece);
+            if (taken != null && taken.level() == level && taken.pos().equals(pos)) {
+                taken.held().add(piece);
+            } else {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), piece);
+            }
         }
+    }
+
+    /** A block a wrench is taking down, and what it has given up so far. */
+    private record Taken(Level level, BlockPos pos, List<ItemStack> held) {
+    }
+
+    /** The one block coming down into a player's hands right now; server thread only, null between two of them. */
+    private static @Nullable Taken taken;
+
+    /**
+     * Takes a machine's block out of the world and returns what it held, a stack's worth apiece,
+     * that would otherwise lie on the floor: the same {@link #dropContents} a pickaxe sets off,
+     * caught at {@link #spill}. Only what the block at that spot spills is caught; a pad that
+     * comes off its side drops as it always does.
+     */
+    public static List<ItemStack> takeOut(ServerLevel level, BlockPos pos) {
+        List<ItemStack> held = new ArrayList<>();
+        taken = new Taken(level, pos.immutable(), held);
+        try {
+            level.removeBlock(pos, false);
+        } finally {
+            taken = null;
+        }
+        return held;
     }
 }

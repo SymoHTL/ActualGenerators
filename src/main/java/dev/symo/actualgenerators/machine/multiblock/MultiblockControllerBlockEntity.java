@@ -637,6 +637,22 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         wake();
     }
 
+    /**
+     * The box is measured from the controller's front, so a controller of a box that stands, is
+     * being built or was left half taken down keeps the front it has; any other is turned, and
+     * looks for its box the new way round.
+     */
+    @Override
+    public boolean mayTurn() {
+        return structure == null && building == null && halfDown == null;
+    }
+
+    @Override
+    public void turned() {
+        super.turned();
+        requestRevalidation();
+    }
+
     @Override
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
         if (revalidate) {

@@ -47,10 +47,13 @@ machienes/multiblocks / 4 more stuff"
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/
   wrench-and-other-mods.md`); untested in game, on the click list.
-- [ ] A wrench, ours or another mod's, on a machine or a controller of ours: today nothing. His pick
+- [x] A wrench, ours or another mod's, on a machine or a controller of ours. His pick
   2026-12-22: "Turn + pick up": a click turns the block, a crouched click takes it down into the
   inventory with what is in it; a controller whose multiblock stands is not turned; on a hatch the
-  crouched click stays the IN or OUT toggle. To build.
+  crouched click stays the IN or OUT toggle. Built that night; untested in game, on the click list.
+- [ ] His to change in it: a plain click on a hatch still opens its window; a standing multiblock's
+  controller can be taken down by the crouched click; the FE in the machine is lost, a Surge Bank's
+  too, as under a pickaxe.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
@@ -880,6 +883,11 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
       mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
       as our Wrench does.
+- [ ] **The Wrench on our own machines (2026-12-22)**. A click on a Resonance Crusher turns it a quarter
+      clockwise and opens no window; a crouched click puts it into the inventory with its upgrades
+      and items. The controller of a standing multiblock says "Not turned: its multiblock stands or is
+      being built" on a click and comes down with the batch it works on on a crouched one. The same with AE2's or
+      Create's wrench.
 - [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
       client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
       at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the

@@ -41,7 +41,7 @@ import java.util.List;
 public final class CrudeBlastFurnaceTests {
     private static final String ARENA = "arena";
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
-    private static final BlockPos CONTROLLER = MultiblockRigs.controllerPos(CORNER, 3);
+    static final BlockPos CONTROLLER = MultiblockRigs.controllerPos(CORNER, 3);
     /** The middle of each side wall, one up: where the rigs set their item hatches. */
     private static final BlockPos WEST_HATCH = CORNER.offset(0, 1, 1);
     private static final BlockPos EAST_HATCH = CORNER.offset(2, 1, 1);
@@ -418,7 +418,7 @@ public final class CrudeBlastFurnaceTests {
     }
 
     /** Through the input hatch's outer face, as a pipe puts it in. */
-    private static void put(GameTestHelper helper, ItemStack stack) {
+    static void put(GameTestHelper helper, ItemStack stack) {
         helper.assertTrue(ItemHandlerHelper.insertItem(door(helper, WEST_HATCH), stack.copy(), false).isEmpty(),
                 "the rig: " + stack + " goes into the input hatch");
     }
@@ -431,14 +431,14 @@ public final class CrudeBlastFurnaceTests {
     }
 
     /** A box of the given height, an item input hatch in the west wall and an item output hatch in the east. */
-    private static void build(GameTestHelper helper, int height) {
+    static void build(GameTestHelper helper, int height) {
         MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.REFRACTORY_BRICKS.get(),
                 3, height, 3, pos -> true);
         helper.setBlock(WEST_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
         helper.setBlock(EAST_HATCH, ModBlocks.ITEM_OUTPUT_HATCH.get());
     }
 
-    private static CrudeBlastFurnaceBlockEntity furnace(GameTestHelper helper) {
+    static CrudeBlastFurnaceBlockEntity furnace(GameTestHelper helper) {
         if (helper.getBlockEntity(CONTROLLER) instanceof CrudeBlastFurnaceBlockEntity furnace) {
             return furnace;
         }

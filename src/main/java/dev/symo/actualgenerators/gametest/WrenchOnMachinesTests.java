@@ -1,0 +1,398 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.WrenchItem;
+import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * A wrench on a machine of ours: a click turns it, a crouched click takes it down into the
+ * player's inventory with all it held (Symo's pick of 2026-12-22, "Turn + pick up"). Every click
+ * goes the way the game sends one, over every machine the registry holds. What other mods'
+ * wrenches do to ours is {@code WrenchTests}, among those mods.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class WrenchOnMachinesTests {
+    private static final String ARENA = "arena";
+    private static final BlockPos SPOT = new BlockPos(3, 2, 3);
+    private static final String STANDING = "message.actualgenerators.wrench.standing";
+    private static final String REFUSED = "message.actualgenerators.wrench.refused";
+
+    private WrenchOnMachinesTests() {
+    }
+
+    /** Every machine of ours: four clicks bring its front once round, and none of them opens its window. */
+    @GameTest(template = ARENA)
+    public static void aClickTurnsEveryMachineOneStepAndOpensNoWindow(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        for (MachineBlock block : machines()) {
+            helper.setBlock(SPOT, block.defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+            MachineBlockEntity machine = helper.getBlockEntity(SPOT);
+            machine.energyStorage().setEnergy(1);
+            long energy = machine.energyStorage().stored();
+            for (Direction front : List.of(Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH)) {
+                LogicPadTests.rightClick(helper, player, SPOT, false);
+                helper.assertTrue(helper.getBlockState(SPOT).is(block), block + " is still there after a click");
+                helper.assertValueEqual(helper.getBlockState(SPOT).getValue(MachineBlock.FACING), front,
+                        "the front of " + block + " after a click of the wrench");
+                helper.assertTrue(player.containerMenu == player.inventoryMenu, "a click of the wrench opened the window of " + block);
+            }
+            helper.assertTrue(helper.getBlockEntity(SPOT) == machine && machine.energyStorage().stored() == energy,
+                    block + " is the machine it was, with its FE in it");
+            helper.setBlock(SPOT, Blocks.AIR);
+        }
+        helper.assertTrue(player.getInventory().countItem(ModItems.WRENCH.get()) == 1, "the wrench stays in hand");
+        helper.succeed();
+    }
+
+    /**
+     * What a machine is told about its sides is told by the front, so a turn moves each of them
+     * round with it: a neighbour that looked before the turn (a pipe keeps what it was handed)
+     * has to be handed the new face.
+     */
+    @GameTest(template = ARENA)
+    public static void aTurnTakesTheSidesRoundWithTheFront(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        helper.setBlock(SPOT, ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        MachineBlockEntity crusher = helper.getBlockEntity(SPOT);
+        crusher.sideConfig().setAll(TransferKind.ITEM, IoMode.DISABLED);
+        crusher.sideConfig().set(TransferKind.ITEM, RelativeSide.LEFT, IoMode.INPUT);
+        crusher.invalidateCapabilities();
+        Map<Direction, BlockCapabilityCache<IItemHandler, Direction>> pipes = new EnumMap<>(Direction.class);
+        for (Direction side : Direction.values()) {
+            pipes.put(side, BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(),
+                    helper.absolutePos(SPOT), side));
+        }
+        for (int turn = 0; turn < 5; turn++) {
+            Direction front = helper.getBlockState(SPOT).getValue(MachineBlock.FACING);
+            List<Direction> taking = new ArrayList<>();
+            pipes.forEach((side, pipe) -> {
+                IItemHandler door = pipe.getCapability();
+                for (int slot = 0; door != null && slot < door.getSlots(); slot++) {
+                    if (door.insertItem(slot, new ItemStack(Items.IRON_ORE), true).isEmpty()) {
+                        taking.add(side);
+                        return;
+                    }
+                }
+            });
+            helper.assertValueEqual(taking, List.of(RelativeSide.LEFT.toDirection(front)),
+                    "the sides that take an item with the left side set to input and the front " + front);
+            LogicPadTests.rightClick(helper, player, SPOT, false);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Every machine of ours, with every upgrade it takes and every slot full: a crouched click
+     * puts into the player's inventory what a pickaxe drops on the floor, piece for piece, the
+     * block with it, and leaves nothing on the floor.
+     */
+    @GameTest(template = ARENA)
+    public static void aCrouchedClickHandsOverEveryMachineAndAllItHeld(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        int held = 0;
+        for (MachineBlock block : machines()) {
+            stand(helper, block);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+            player.gameMode.destroyBlock(helper.absolutePos(SPOT));
+            List<ItemStack> pickaxe = floor(helper);
+            helper.assertTrue(count(pickaxe, new ItemStack(block)) == 1, "the rig: a pickaxe drops one " + block + ": " + pickaxe);
+
+            stand(helper, block);
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+            LogicPadTests.rightClick(helper, player, SPOT, true);
+            helper.assertBlockPresent(Blocks.AIR, SPOT);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "no window of " + block + " opened");
+            List<ItemStack> dropped = floor(helper);
+            helper.assertTrue(dropped.isEmpty(), "a wrench left on the floor of " + block + ": " + dropped);
+            assertSame(block + " taken down with a wrench", carried(player), pickaxe);
+            held += pickaxe.size();
+        }
+        helper.assertTrue(held > 60, "the rig: the machines held things: " + held);
+        helper.succeed();
+    }
+
+    /**
+     * A player with no room gets it at their feet, where the block stood, and a creative player,
+     * who gets no block, still gets all it held: with no room the game's own way into an
+     * inventory deletes a creative player's stack.
+     */
+    @GameTest(template = ARENA)
+    public static void whatHasNoRoomInTheInventoryFallsWhereTheMachineStood(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        for (boolean creative : new boolean[]{false, true}) {
+            player.setGameMode(creative ? GameType.CREATIVE : GameType.SURVIVAL);
+            for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+                player.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+            MachineBlock block = (MachineBlock) ModBlocks.RESONANCE_CRUSHER.get();
+            List<ItemStack> held = stand(helper, block);
+            if (!creative) {
+                held.add(new ItemStack(block));
+            }
+            LogicPadTests.rightClick(helper, player, SPOT, true);
+            helper.assertBlockPresent(Blocks.AIR, SPOT);
+            assertSame("a crusher taken down by a " + (creative ? "creative" : "survival") + " player with no room", floor(helper), held);
+            helper.assertValueEqual(player.getInventory().countItem(Items.DIRT), 35 * 64, "the dirt the player carried");
+        }
+        player.setGameMode(GameType.SURVIVAL);
+        helper.succeed();
+    }
+
+    /**
+     * The controller of a standing multiblock is not turned, which would put the multiblock out,
+     * and says so. It comes down with a crouched click, and what it was working on comes with it:
+     * the dust and the blend, no steel.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aStandingControllerIsNotTurnedAndHandsOverWhatItWorksOn(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        BlockPos controller = CrudeBlastFurnaceTests.CONTROLLER;
+        helper.startSequence()
+                .thenExecute(() -> CrudeBlastFurnaceTests.build(helper, 4))
+                .thenExecuteAfter(2, () -> {
+                    CrudeBlastFurnaceTests.put(helper, new ItemStack(Items.COAL));
+                    CrudeBlastFurnaceTests.put(helper, new ItemStack(ModItems.IRON_DUST.get(), 4));
+                    CrudeBlastFurnaceTests.put(helper, new ItemStack(ModItems.CALCITE_BLEND.get(), 2));
+                })
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(CrudeBlastFurnaceTests.furnace(helper).isWorking(), "the rig: the furnace works");
+                    Direction front = helper.getBlockState(controller).getValue(MachineBlock.FACING);
+                    LogicPadTests.rightClick(helper, player, controller, false);
+                    helper.assertValueEqual(helper.getBlockState(controller).getValue(MachineBlock.FACING), front,
+                            "the front of a standing furnace after a click");
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of(STANDING), "what the player was told");
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(CrudeBlastFurnaceTests.furnace(helper).isFormed(), "and it still stands");
+                    LogicPadTests.rightClick(helper, player, controller, true);
+                    helper.assertBlockPresent(Blocks.AIR, controller);
+                    assertSame("a furnace taken down while it works", carried(player), List.of(
+                            new ItemStack(ModBlocks.CRUDE_BLAST_FURNACE.get()),
+                            new ItemStack(ModItems.IRON_DUST.get(), 4), new ItemStack(ModItems.CALCITE_BLEND.get(), 2)));
+                    helper.assertTrue(floor(helper).isEmpty(), "and nothing lies on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /** A controller put down facing the wrong way: a click or two of the wrench and its multiblock stands. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aControllerFacingTheWrongWayIsTurnedIntoItsMultiblock(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        BlockPos controller = CrudeBlastFurnaceTests.CONTROLLER;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    CrudeBlastFurnaceTests.build(helper, 4);
+                    var right = helper.getBlockState(controller);
+                    helper.setBlock(controller, Blocks.AIR);
+                    helper.setBlock(controller, right.setValue(MachineBlock.FACING,
+                            right.getValue(MachineBlock.FACING).getCounterClockWise()));
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertFalse(CrudeBlastFurnaceTests.furnace(helper).isFormed(), "the rig: facing the wrong way it does not stand");
+                    LogicPadTests.rightClick(helper, player, controller, false);
+                })
+                .thenExecuteAfter(5, () -> helper.assertTrue(CrudeBlastFurnaceTests.furnace(helper).isFormed(),
+                        "turned to face out of its wall the furnace stands"))
+                .thenSucceed();
+    }
+
+    /** Where a claim refuses the player neither click changes the machine, and the player is told. */
+    @GameTest(template = ARENA)
+    public static void aClaimThatRefusesThePlayerKeepsTheMachineAsItIs(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        BlockPos at = helper.absolutePos(SPOT);
+        Consumer<BlockEvent.BreakEvent> breaks = event -> {
+            if (event.getPos().equals(at) && event.getPlayer() == player) {
+                event.setCanceled(true);
+            }
+        };
+        Consumer<BlockEvent.EntityPlaceEvent> places = event -> {
+            if (event.getPos().equals(at) && event.getEntity() == player) {
+                event.setCanceled(true);
+            }
+        };
+        MachineBlock block = (MachineBlock) ModBlocks.RESONANCE_CRUSHER.get();
+        List<ItemStack> held = stand(helper, block);
+        MachineBlockEntity machine = helper.getBlockEntity(SPOT);
+        Direction front = helper.getBlockState(SPOT).getValue(MachineBlock.FACING);
+        NeoForge.EVENT_BUS.addListener(breaks);
+        NeoForge.EVENT_BUS.addListener(places);
+        try {
+            for (boolean crouching : new boolean[]{false, true}) {
+                LogicPadTests.rightClick(helper, player, SPOT, crouching);
+                helper.assertTrue(helper.getBlockState(SPOT).is(block)
+                                && helper.getBlockState(SPOT).getValue(MachineBlock.FACING) == front
+                                && helper.getBlockEntity(SPOT) == machine,
+                        "a refused " + (crouching ? "crouched " : "") + "click leaves the machine as it was: " + helper.getBlockState(SPOT));
+                assertSame("the player after a refused click", carried(player), List.of());
+            }
+            helper.assertValueEqual(LogicPadTests.heard(player), List.of(REFUSED, REFUSED), "what the player was told");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(breaks);
+            NeoForge.EVENT_BUS.unregister(places);
+        }
+        LogicPadTests.rightClick(helper, player, SPOT, true);
+        held.add(new ItemStack(block));
+        assertSame("and once the claim is gone the same click hands over", carried(player), held);
+        helper.succeed();
+    }
+
+    /** In adventure mode a wrench changes no block of ours: no machine, and no hatch's toggle. */
+    @GameTest(template = ARENA)
+    public static void aWrenchChangesNothingInAdventureMode(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        for (GameType mode : new GameType[]{GameType.ADVENTURE, GameType.SURVIVAL}) {
+            boolean may = mode == GameType.SURVIVAL;
+            player.setGameMode(mode);
+            helper.setBlock(SPOT, ModBlocks.ITEM_INPUT_HATCH.get());
+            LogicPadTests.rightClick(helper, player, SPOT, true);
+            HatchBlockEntity hatch = helper.getBlockEntity(SPOT);
+            helper.assertValueEqual(hatch.auto(), may, "a hatch pulls after a crouched click in " + mode);
+            helper.setBlock(SPOT, Blocks.AIR);
+
+            helper.setBlock(SPOT, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+            LogicPadTests.rightClick(helper, player, SPOT, false);
+            player.closeContainer();
+            helper.assertValueEqual(helper.getBlockState(SPOT).getValue(MachineBlock.FACING), may ? Direction.EAST : Direction.NORTH,
+                    "the front of a bank after a click in " + mode);
+            LogicPadTests.rightClick(helper, player, SPOT, true);
+            player.closeContainer();
+            helper.assertValueEqual(helper.getBlockState(SPOT).isAir(), may, "the bank is gone after a crouched click in " + mode);
+
+            // The game itself holds our item back in adventure mode; another mod's wrench reaches click() by an event it sends in every mode.
+            helper.setBlock(SPOT, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+            BlockPos at = helper.absolutePos(SPOT);
+            player.setShiftKeyDown(false);
+            WrenchItem.click(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(at.getCenter(), Direction.UP, at, false)));
+            helper.assertValueEqual(helper.getBlockState(SPOT).getValue(MachineBlock.FACING), may ? Direction.EAST : Direction.NORTH,
+                    "the front of a bank after a click of another mod's wrench in " + mode);
+        }
+        helper.succeed();
+    }
+
+    private static ServerPlayer wrenchInHand(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+        return player;
+    }
+
+    private static List<MachineBlock> machines() {
+        List<MachineBlock> machines = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (entry.get() instanceof MachineBlock machine) {
+                machines.add(machine);
+            }
+        }
+        if (machines.size() < 20) {
+            throw new GameTestAssertException("the walk found " + machines.size() + " machines");
+        }
+        return machines;
+    }
+
+    /** The machine with every upgrade it takes and every slot past a stack; what was put in. */
+    private static List<ItemStack> stand(GameTestHelper helper, Block block) {
+        helper.setBlock(SPOT, block);
+        MachineBlockEntity machine = helper.getBlockEntity(SPOT);
+        EnergyBalanceTests.fit(machine, true);
+        List<ItemStack> held = new ArrayList<>();
+        for (String slots : List.of("autoInputHandler", "autoOutputHandler")) {
+            if (MachineFrameworkTests.slotsOf(machine, slots) instanceof IItemHandlerModifiable handler) {
+                for (int slot = 0; slot < handler.getSlots(); slot++) {
+                    handler.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 100));
+                }
+            }
+        }
+        for (String slots : List.of("autoInputHandler", "autoOutputHandler")) {
+            IItemHandler handler = MachineFrameworkTests.slotsOf(machine, slots);
+            for (int slot = 0; handler instanceof IItemHandlerModifiable && slot < handler.getSlots(); slot++) {
+                held.add(handler.getStackInSlot(slot).copy());
+            }
+        }
+        for (int slot = 0; slot < machine.upgradeInventory().getSlots(); slot++) {
+            held.add(machine.upgradeInventory().getStackInSlot(slot).copy());
+        }
+        held.add(machine.tierSlot().getStackInSlot(0).copy());
+        held.removeIf(ItemStack::isEmpty);
+        return held;
+    }
+
+    /** What lies round the spot, taken off the floor. */
+    private static List<ItemStack> floor(GameTestHelper helper) {
+        List<ItemStack> found = new ArrayList<>();
+        for (ItemEntity entity : helper.getEntities(EntityType.ITEM, SPOT, 5)) {
+            found.add(entity.getItem().copy());
+            entity.discard();
+        }
+        return found;
+    }
+
+    /** What the player has besides the wrench; a stack past its limit is red. */
+    private static List<ItemStack> carried(ServerPlayer player) {
+        List<ItemStack> carried = new ArrayList<>();
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.getCount() > stack.getMaxStackSize()) {
+                throw new GameTestAssertException("the player was handed " + stack + " in one slot");
+            }
+            if (!stack.isEmpty() && !stack.is(ModItems.WRENCH.get())) {
+                carried.add(stack.copy());
+            }
+        }
+        return carried;
+    }
+
+    private static int count(List<ItemStack> stacks, ItemStack of) {
+        return stacks.stream().filter(stack -> ItemStack.isSameItemSameComponents(stack, of)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    /** The same things, however they lie in stacks. */
+    private static void assertSame(String what, List<ItemStack> got, List<ItemStack> wanted) {
+        for (List<ItemStack> list : List.of(got, wanted)) {
+            for (ItemStack stack : list) {
+                if (count(got, stack) != count(wanted, stack)) {
+                    throw new GameTestAssertException(what + ": " + stack.getItem() + " came to " + count(got, stack)
+                            + " and should be " + count(wanted, stack) + "; got " + got + ", wanted " + wanted);
+                }
+            }
+        }
+    }
+}

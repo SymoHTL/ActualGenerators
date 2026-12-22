@@ -33,18 +33,18 @@ public final class MultiblockEvents {
     }
 
     /**
-     * Any item the mods agree is a wrench flips a hatch's toggle with a crouch-click, as our own
-     * does. Before the item's own turn, since another mod's wrench may keep the click for itself.
+     * Any item the mods agree is a wrench does to a block of ours what our own does
+     * ({@link WrenchItem#click}). Before the item's own turn, since another mod's wrench may keep the click for itself.
      */
     @SubscribeEvent
     public static void onWrenchClick(UseItemOnBlockEvent event) {
         if (event.getUsePhase() != UseItemOnBlockEvent.UsePhase.ITEM_BEFORE_BLOCK
                 || event.getItemStack().getItem() instanceof WrenchItem
                 || !event.getItemStack().is(Tags.Items.TOOLS_WRENCH)
-                || event.getPlayer() == null || !event.getPlayer().mayBuild()) {
+                || event.getPlayer() == null) {
             return;
         }
-        if (WrenchItem.clickAHatch(event.getUseOnContext()).consumesAction()) {
+        if (WrenchItem.click(event.getUseOnContext()).consumesAction()) {
             event.cancelWithResult(ItemInteractionResult.sidedSuccess(event.getLevel().isClientSide));
         }
     }

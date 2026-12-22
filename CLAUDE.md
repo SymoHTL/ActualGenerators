@@ -435,7 +435,9 @@ tank, filled, broken by a pickaxe, placed back and swapped by a crouch-click: th
 on the item), the claim tests (`PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
 `LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`, `HatchTierTests.
 aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas` and `...RefusesToPlaceGivesTheOldHatchBack`;
-under FTB Chunks itself `FtbChunksClaimTests`, `-Pcompat` only);
+under FTB Chunks itself `FtbChunksClaimTests`, `-Pcompat` only), `WrenchOnMachinesTests` (a wrench
+on every machine of the registry: a click turns it and opens no window, a crouched one hands over
+the machine and all it held; a standing controller, a claim, adventure mode);
 the
 run itself, twice in CI:
 with the dev mods, and `-Pbare` with our jar alone (the gate of "never a hard dependency");
@@ -512,7 +514,7 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   `ModernIndustrializationTests` (AE2 patterns of items and
   fluids into its multiblocks and its Chemical Reactor) and `BuildersToolTests` (a wall of pads laid by the pack's
   Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) and
-  `WrenchTests` (the Wrench on other mods' blocks and their wrenches on our hatches) run only with `-Pcompat`, by hand, before a release and after
+  `WrenchTests` (the Wrench on other mods' blocks, their wrenches on our hatches and machines) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
 - *A save key keeps its type*: none; `frozen-save-keys.txt` holds names, and a key read as an
@@ -1566,6 +1568,16 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   and, among the mods (`-Pcompat` only), `WrenchTests` (where four other mods' wrenches agree on
   something a stick does not do ours does it too; every wrench of the tag on a hatch of ours). A
   new tool of ours that another mod has a tag for goes into it: HAZARD, no gate.
+  **A wrench on a machine of ours, whichever mod made it, turns the machine on a click and takes
+  it down on a crouched one** (`WrenchItem.click`, `MachineBlock.turn` / `takeDown`; Symo's pick of
+  2026-12-22, "Turn + pick up"): a turn is one step clockwise and asks the place event, a take-down
+  asks the break event and puts the block and everything it spills into the player's inventory,
+  the rest on the floor; a controller that stands, is being built or is half taken down is not
+  turned (`mayTurn`); a hatch is not turned. What a machine drops goes through
+  `MachineBlockEntity.spill` and nothing else, or a take-down leaves it on the floor. Gates
+  `WrenchOnMachinesTests` (every machine of the registry; red by mutation, ten) and, among the
+  mods (`-Pcompat` only), `WrenchTests.everyModsWrenchTurnsAMachineOfOursAndTakesItDown` and
+  `FtbChunksClaimTests.aStrangersWrenchLeavesAMachineInTheOwnersClaimAlone`.
   `knowledge/wrench-and-other-mods.md`. Breaking a machine spills everything it held, always
   (`MachineBlock.onRemove`); a pickaxe that ate a player's upgrades would be a bug.
 - Textures = **two-stage pipeline**: Claude writes scripted 16x PNG *mockups* (shared palette,

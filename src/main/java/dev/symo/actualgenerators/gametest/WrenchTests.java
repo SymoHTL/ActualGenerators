@@ -2,8 +2,10 @@ package dev.symo.actualgenerators.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -144,6 +146,44 @@ public final class WrenchTests {
             if (!wrong.isEmpty()) {
                 throw new GameTestAssertException(wrong.size() + " of " + wrenches.size()
                         + " wrenches do not do to a hatch of ours what our Wrench does: " + String.join("; ", wrong));
+            }
+        }).thenSucceed();
+    }
+
+    /**
+     * Every wrench of the run on a machine of ours: a click turns it one step round and opens no
+     * window, a crouched click hands it over (Symo's pick, 2026-12-22: "Turn + pick up").
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "platform", timeoutTicks = 200)
+    public static void everyModsWrenchTurnsAMachineOfOursAndTakesItDown(GameTestHelper helper) {
+        ServerPlayer player = CompatTests.aPlayerWhoCanBeToldThings(helper);
+        List<String> wrong = new ArrayList<>();
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            List<Item> wrenches = BuiltInRegistries.ITEM.getOrCreateTag(Tags.Items.TOOLS_WRENCH).stream().map(Holder::value).toList();
+            helper.assertTrue(wrenches.size() > WRENCHES.size(), "the pack has more wrenches than " + wrenches);
+            Item machine = ModBlocks.SURGE_BANK.get().asItem();
+            for (Item wrench : wrenches) {
+                player.getInventory().clearContent();
+                helper.setBlock(AT, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.SOUTH));
+                CompatTests.click(helper, player, new ItemStack(wrench), AT, Direction.EAST, false);
+                BlockState turned = helper.getBlockState(AT);
+                List<String> did = new ArrayList<>();
+                did.add(turned.is(ModBlocks.SURGE_BANK.get()) ? turned.getValue(MachineBlock.FACING).getName() : "gone");
+                did.add(player.containerMenu instanceof MachineMenu ? "its window" : "no window");
+                player.closeContainer();
+                CompatTests.click(helper, player, new ItemStack(wrench), AT, Direction.EAST, true);
+                did.add(helper.getBlockState(AT).isAir() ? "gone" : "still there");
+                did.add(player.getInventory().countItem(machine) + " carried");
+                player.closeContainer();
+                helper.setBlock(AT, Blocks.AIR);
+                LOGGER.info("[wrench] {} on a machine of ours, a plain click and a crouched one: {}", wrench, did);
+                if (!did.equals(List.of("west", "no window", "gone", "1 carried"))) {
+                    wrong.add(wrench + ": " + did);
+                }
+            }
+            if (!wrong.isEmpty()) {
+                throw new GameTestAssertException(wrong.size() + " of " + wrenches.size()
+                        + " wrenches do not do to a machine of ours what our Wrench does: " + String.join("; ", wrong));
             }
         }).thenSucceed();
     }

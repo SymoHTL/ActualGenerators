@@ -1,14 +1,18 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbility;
 
 import java.util.Set;
@@ -19,15 +23,19 @@ import java.util.Set;
  * ({@link #ABILITIES}), which is all another mod's block asks before it turns or comes down
  * (Symo, 2026-12-22: "our wrench isnt really compatible with any other mod").
  *
- * <p>Crouch-click a hatch with it and the hatch moves things itself -- pulls in, an input hatch;
+ * <p>A click turns a machine of ours one step round, a crouched click takes it down into the
+ * player's inventory with everything it held (Symo's pick, 2026-12-22: "Turn + pick up";
+ * {@link MachineBlock#turn}, {@link MachineBlock#takeDown}).
+ *
+ * <p>A hatch is no machine to it. Crouch-click a hatch with it and the hatch moves things itself -- pulls in, an input hatch;
  * pushes out, an output one -- or stops again. The same flag as the IN or OUT toggle in the
  * hatch's side panel, reachable without opening a window (Symo, 2026-09-09: "when sneak right
  * clicked with a wrench ... it should enable autooutput/autoinput on this side / on/off toggle").
  * A plain click is a click: the hatch opens its window as it always does.
  *
- * <p>Before the block, not after it ({@code onItemUseFirst}): a hatch opens a window on a plain
- * click, so a click on one never reaches an item's {@code useOn}. Another mod's wrench does the
- * same to a hatch ({@code MultiblockEvents.onWrenchClick}).
+ * <p>Before the block, not after it ({@code onItemUseFirst}): a machine and a hatch open a window
+ * on a plain click, so a click on one never reaches an item's {@code useOn}. Another mod's wrench
+ * does the same to both ({@code MultiblockEvents.onWrenchClick}).
  */
 public class WrenchItem extends Item {
     /** By name, since the mods that ask made them up: a wrench, one that turns a block, one that takes it down. */
@@ -45,23 +53,36 @@ public class WrenchItem extends Item {
 
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
-        return clickAHatch(context);
+        return click(context);
     }
 
-    /** What a wrench does to a hatch, whichever mod made it: PASS for a plain click and for any other block. */
-    public static InteractionResult clickAHatch(UseOnContext context) {
+    /**
+     * What a wrench does to a block of ours, whichever mod made the wrench: PASS for every other
+     * block, for a plain click on a hatch and for a player who may not build (adventure mode).
+     */
+    public static InteractionResult click(UseOnContext context) {
         Player player = context.getPlayer();
-        if (player == null || !player.isShiftKeyDown()) {
-            return InteractionResult.PASS;
-        }
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        if (!(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) || hatch.transferKind() == null) {
+        if (player == null || !player.mayBuild() || !level.mayInteract(player, pos)) {
             return InteractionResult.PASS;
         }
-        if (!level.mayInteract(player, pos)) {
-            return InteractionResult.PASS;
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof MachineBlock machine) {
+            if (level instanceof ServerLevel server && player instanceof ServerPlayer serverPlayer) {
+                if (player.isShiftKeyDown()) {
+                    machine.takeDown(server, pos, state, serverPlayer);
+                } else {
+                    machine.turn(server, pos, state, serverPlayer);
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
+        return player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch
+                && hatch.transferKind() != null ? toggle(level, hatch, player) : InteractionResult.PASS;
+    }
+
+    private static InteractionResult toggle(Level level, HatchBlockEntity hatch, Player player) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }

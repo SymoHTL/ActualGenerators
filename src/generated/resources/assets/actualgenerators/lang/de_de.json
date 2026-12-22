@@ -845,5 +845,7 @@
   "message.actualgenerators.build.stopped": "Bau gestoppt",
   "message.actualgenerators.build.tooFar": "Bau gestoppt: du bist zu weit weg",
   "message.actualgenerators.wrench.off": "Auto-%s aus",
-  "message.actualgenerators.wrench.on": "Auto-%s an"
+  "message.actualgenerators.wrench.on": "Auto-%s an",
+  "message.actualgenerators.wrench.refused": "Du darfst hier keine Blöcke ändern",
+  "message.actualgenerators.wrench.standing": "Nicht gedreht: der Multiblock steht oder wird gerade gebaut"
 }

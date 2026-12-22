@@ -891,5 +891,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.tooFar", "Bau gestoppt: du bist zu weit weg");
         add("message.actualgenerators.wrench.off", "Auto-%s aus");
         add("message.actualgenerators.wrench.on", "Auto-%s an");
+        add("message.actualgenerators.wrench.standing", "Nicht gedreht: der Multiblock steht oder wird gerade gebaut");
+        add("message.actualgenerators.wrench.refused", "Du darfst hier keine Blöcke ändern");
     }
 }

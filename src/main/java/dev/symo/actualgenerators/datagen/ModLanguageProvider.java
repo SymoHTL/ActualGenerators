@@ -382,6 +382,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.output", "output");
         add("message.actualgenerators.wrench.on", "Auto %s on");
         add("message.actualgenerators.wrench.off", "Auto %s off");
+        add("message.actualgenerators.wrench.standing", "Not turned: its multiblock stands or is being built");
+        add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");
