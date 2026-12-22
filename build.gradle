@@ -200,10 +200,16 @@ def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'ap
                  // Not 'mekanism/' alone: our own compat/mekanism/ has that in its path.
                  'mekanism/api/', 'mekanism.api.', 'mekanism/common/', 'mekanism.common.',
                  'mekanism/client/', 'mekanism.client.',
+                 'blusunrize/', 'blusunrize.', 'rearth/oritech/', 'rearth.oritech.',
+                 'igentuman/', 'igentuman.', 'advRocketry/', 'advRocketry.',
                  'me/lucko/spark/', 'me.lucko.spark.']
 def compatDoors = [
         'dev/symo/actualgenerators/ActualGenerators.class'        : ['dev/symo/actualgenerators/compat/ae2/Ae2Compat',
                                                                      'dev/symo/actualgenerators/compat/mi/MiCompat',
+                                                                     'dev/symo/actualgenerators/compat/immersiveengineering/IeCompat',
+                                                                     'dev/symo/actualgenerators/compat/oritech/OritechCompat',
+                                                                     'dev/symo/actualgenerators/compat/nuclearcraft/NuclearCraftCompat',
+                                                                     'dev/symo/actualgenerators/compat/advancedrocketry/AdvancedRocketryCompat',
                                                                      'dev/symo/actualgenerators/compat/mekanism/MekanismCompat'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
@@ -1433,6 +1439,12 @@ dependencies {
     // Modern Industrialization's multiblock hatches (compat/mi), the same way: a pattern pushed
     // through the pads asks which structure a hatch belongs to, only when that mod is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('modern-industrialization:') }}"
+    // Four more mods whose multiblocks have their ports on blocks of their own (compat/StructurePorts),
+    // the same way; three of them are on CurseForge's list alone.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('immersiveengineering:') }}"
+    ['oritech-', 'nuclearcraft-neoteric-', 'advanced-rocketry-beyond-'].each { slug ->
+        compileOnly "curse.maven:${project.compat_curse_mods.split(',').collect { it.trim() }.find { it.startsWith(slug) }}"
+    }
     // Mekanism's chemicals (compat/mekanism), the same way: a kind the pads carry only when that
     // mod is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('mekanism:') }}"

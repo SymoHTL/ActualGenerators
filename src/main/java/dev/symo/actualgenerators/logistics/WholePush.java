@@ -216,28 +216,26 @@ public final class WholePush {
         return 0;
     }
 
-    /** The block a receiver's pad serves, or what stands for the whole structure when that block is a port of one. */
+    /** The machine a receiver's pad serves, or null while its block is not loaded. */
     private static @Nullable GlobalPos machineOf(PadFace receiver) {
         Level level = receiver.level();
         BlockPos at = receiver.targetPos();
-        if (level == null || !level.isLoaded(at)) {
-            return null;
-        }
+        return level == null || !level.isLoaded(at) ? null : GlobalPos.of(level.dimension(), machineAt(level, at));
+    }
+
+    /** The position that stands for the machine a block belongs to: the block itself, or its whole structure's where it is a port of one. */
+    public static BlockPos machineAt(Level level, BlockPos at) {
         if (level.getBlockEntity(at) instanceof HatchBlockEntity hatch) {
             MultiblockControllerBlockEntity controller = hatch.controller();
-            if (controller != null) {
-                at = controller.getBlockPos();
-            }
-        } else {
-            for (ForeignMachines foreign : FOREIGN) {
-                BlockPos structure = foreign.structureOf(level, at);
-                if (structure != null) {
-                    at = structure;
-                    break;
-                }
+            return controller == null ? at : controller.getBlockPos();
+        }
+        for (ForeignMachines foreign : FOREIGN) {
+            BlockPos structure = foreign.structureOf(level, at);
+            if (structure != null) {
+                return structure;
             }
         }
-        return GlobalPos.of(level.dimension(), at);
+        return at;
     }
 
     // ------------------------------------------------------------------ fitting a pattern into one machine

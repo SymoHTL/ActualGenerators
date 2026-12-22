@@ -176,6 +176,7 @@ public final class CompatTests {
             event.register(BuildersToolTests.class);
             event.register(ModernIndustrializationTests.class);
             event.register(MekanismChemicalTests.class);
+            event.register(ForeignStructureTests.class);
         }
     }
 

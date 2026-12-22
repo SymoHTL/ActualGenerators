@@ -265,7 +265,7 @@ public final class ModernIndustrializationTests {
     }
 
     /** A position in the world as the rig counts it. The helper's own way back turns it half round. */
-    private static BlockPos inTheRig(GameTestHelper helper, BlockPos world) {
+    static BlockPos inTheRig(GameTestHelper helper, BlockPos world) {
         return world.subtract(helper.absolutePos(BlockPos.ZERO));
     }
 
@@ -288,7 +288,8 @@ public final class ModernIndustrializationTests {
     }
 
     /** The provider's pad pushing items and fluids on one channel, and these pads taking both in on it. */
-    private static void link(GameTestHelper helper, List<PadFace> receivers) {
+    /** The pad on {@code SOURCE} as a door for items and fluids, and every one of these receiving both. */
+    static void link(GameTestHelper helper, List<PadFace> receivers) {
         List<PadFace> all = new ArrayList<>(List.of(face(helper, SOURCE_PAD)));
         all.addAll(receivers);
         LogicPadTests.linkAll(helper, all.toArray(PadFace[]::new));

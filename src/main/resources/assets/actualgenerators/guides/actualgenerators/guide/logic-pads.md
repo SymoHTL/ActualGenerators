@@ -87,8 +87,9 @@ twenty patterns go to twenty idle machines.
 Items and fluids go together in one pattern: switch both kinds on in the channel, **Push** at the
 provider's pad and **In** at the machine's, each on both kinds. A machine of one block needs one
 pad. A multiblock needs a pad on every input hatch its recipe uses, and all the hatches of one
-standing multiblock count as one machine, ours and Modern Industrialization's. Another mod's
-multiblock whose ports are separate blocks counts as one machine a port.
+standing multiblock count as one machine: ours, and those of Modern Industrialization, Immersive
+Engineering, Oritech, NuclearCraft and Advanced Rocketry. A multiblock of any other mod whose ports
+are separate blocks counts as one machine a port.
 
 A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
 items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.

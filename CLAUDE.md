@@ -493,7 +493,9 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
 - *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
   claims under FTB Chunks itself), `MekanismChemicalTests` (Mekanism's tanks, tube and infuser at
-  the pads), `ModernIndustrializationTests` (AE2 patterns of items and
+  the pads), `ForeignStructureTests` (a pattern of an item and a fluid into the mixers, refineries
+  and reactors of Immersive Engineering, Oritech and Advanced Rocketry, and NuclearCraft's ports),
+  `ModernIndustrializationTests` (AE2 patterns of items and
   fluids into its multiblocks and its Chemical Reactor) and `BuildersToolTests` (a wall of pads laid by the pack's
   Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
@@ -1512,19 +1514,22 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     path asked each face alone for every ingredient, so an infuser fed by one pad for iron and one
     for redstone never got a pattern (Symo's pick of 2026-12-13, `design/pads-and-ae2-patterns.md`)
     — gates `PatternPushTests` and, among AE2 and Mekanism (`-Pcompat`), `CompatTests.
-    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`. **The hatches of one
-    standing Modern Industrialization multiblock are one machine too, and two fluids of a
-    pattern need a tank each**: that mod is asked which structure a hatch is on the list of and
-    which tanks a pipe may fill (`logistics/ForeignMachines`, `compat/mi/MiCompat`), never a
-    guess by distance or by touching. Its item hatch and its fluid hatch were two machines, so a
+    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`. **The ports of one
+    standing multiblock of a mod we know are one machine too, and two fluids of a
+    pattern need a tank each**: Modern Industrialization, Immersive Engineering, Oritech,
+    NuclearCraft and Advanced Rocketry are each asked which structure a port is of, and the first
+    which tanks a pipe may fill (`logistics/ForeignMachines`, a `compat/StructurePorts` a mod),
+    never a guess by distance or by touching. Modern Industrialization came first: its item hatch and its fluid hatch were two machines, so a
     pattern of items and fluids went nowhere and the job waited for good; and two fluids that
     each fit the one free tank were both planned into it (Symo, 2026-12-22: "what about recepies
     that hav eitems and fluids? (modern industrialization?)"; his pick "Yes, always one
     machine") — gates `PatternPushTests.aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
     `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
-    `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank` and, among AE2 and that mod itself
-    (`-Pcompat` only), `ModernIndustrializationTests`. HAZARD: another mod's multiblock with
-    ports on separate blocks is still a machine a port, and nothing says which mods those are;
+    `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank`, `aModThatMovedWhatWeAskIsNotAskedAgain`
+    and, among the mods themselves (`-Pcompat` only), `ModernIndustrializationTests` and
+    `ForeignStructureTests` (his "AE2 for more mods" of 2026-12-22). HAZARD: a multiblock of any
+    other mod with ports on separate blocks is a machine a port, and nothing says which mods
+    those are (TFMG's blast furnace is one: its hatch does not know its furnace);
     no gate, a class under `compat/` for each is the fix.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
@@ -1569,12 +1574,13 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
   a server without them, a CI step; and for what a server never loads (screens, renderers),
   `checkJarShipsOnlyTheMod` in `./gradlew build`: a class outside `compat/` names no class of
-  JEI, Jade, GuideME, AE2, Modern Industrialization, Mekanism or spark, and names a class of `compat/` only as one of the doors
-  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, `MiCompat` and `MekanismCompat`, the pad screen to
+  JEI, Jade, GuideME, AE2, Mekanism, spark or a mod whose multiblocks we know, and names a class of `compat/` only as one of the doors
+  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, `MekanismCompat` and the five `StructurePorts`, the pad screen to
   `GuideCompat`), each of which asks `ModList` first. That a door asks first is HAZARD (no
-  gate; a new door is read). AE2, Modern Industrialization and Mekanism are the three our own code loads: `compat/ae2/Ae2Compat`,
-  `compat/mi/MiCompat` and `compat/mekanism/MekanismCompat` from the constructor, each behind its
-  `ModList.isLoaded`, all three jars `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
+  gate; a new door is read). Seven mods are loaded by our own code from the constructor, each behind its `ModList.isLoaded`,
+  their jars `compileOnly`: AE2 (`compat/ae2/Ae2Compat`), Mekanism (`compat/mekanism/MekanismCompat`)
+  and the five of `compat/StructurePorts` (`mi`, `immersiveengineering`, `oritech`, `nuclearcraft`,
+  `advancedrocketry`). GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
   (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
   opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate
   `checkTheGuideNamesEveryItem`) and every page's tags are read as GuideME reads them (gate

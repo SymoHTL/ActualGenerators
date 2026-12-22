@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.compat.StructurePorts;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -20,6 +21,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -372,6 +374,36 @@ public final class PatternPushTests {
                         "the held fluid is topped up and the other has the free tank" + rig);
             }
         }
+        helper.succeed();
+    }
+
+    /**
+     * A mod whose newer version moved what we ask of it: the first question that fails is the
+     * last one asked, its ports are blocks of their own, and nothing is thrown at the push.
+     */
+    @GameTest(template = "empty")
+    public static void aModThatMovedWhatWeAskIsNotAskedAgain(GameTestHelper helper) {
+        int[] asked = new int[1];
+        StructurePorts moved = new StructurePorts("a mod of these tests") {
+            @Override
+            protected BlockPos structure(Level level, BlockPos port) {
+                asked[0]++;
+                throw new NoSuchMethodError("a method of the older version");
+            }
+
+            @Override
+            protected boolean fills(Level level, BlockPos pos, int tank) {
+                asked[0]++;
+                return false;
+            }
+        };
+        BlockPos at = helper.absolutePos(BlockPos.ZERO);
+        helper.assertTrue(!moved.fillsFromOutside(helper.getLevel(), at, 0), "a mod that answers is asked");
+        for (int time = 0; time < 2; time++) {
+            helper.assertTrue(moved.structureOf(helper.getLevel(), at) == null, "a port of a mod that moved is a block of its own");
+            helper.assertTrue(moved.fillsFromOutside(helper.getLevel(), at, 0), "and its tanks are what the block says they are");
+        }
+        helper.assertValueEqual(asked[0], 2, "questions asked: the one it answered and the one that failed");
         helper.succeed();
     }
 

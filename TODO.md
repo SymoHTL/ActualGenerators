@@ -26,7 +26,11 @@ machienes/multiblocks / 4 more stuff"
   of a mod". Mekanism's chemicals as a fifth kind of the pads, built 2026-12-22
   (`design/pads-chemicals.md`, its calls his to change; `knowledge/pads-chemicals.md`); untested
   in game, on the click list.
-- [ ] 4c, "AE2 for more mods" (the entry on ports below).
+- [x] 4c, "AE2 for more mods": the ports of one standing multiblock of Immersive Engineering, Oritech,
+  NuclearCraft and Advanced Rocketry are one machine to a pattern, as Modern Industrialization's
+  are (`compat/StructurePorts`, `design/pads-and-ae2-patterns.md`, the last section). Built
+  2026-12-22, run among those mods; untested in game, on the click list. Not TFMG's blast
+  furnace: its hatch does not know its furnace.
 - [ ] His to change in the chemicals: an AE2 pattern with a chemical in it is refused whole, as
   before; the rate and the price are a fluid's; radioactive ones move like any other.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
@@ -95,8 +99,8 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   standing Modern Industrialization multiblock are one machine to a pattern
   (`compat/mi/MiCompat`), and two fluids at one machine need an input tank each
   (`design/pads-and-ae2-patterns.md`, the last section). Needs a new jar on the server.
-- [ ] Another mod's multiblock with ports on separate blocks is still a machine a port; which
-  of the pack's mods those are was not looked up.
+- [x] Another mod's multiblock with ports on separate blocks was still a machine a port. Looked up
+  and built the same day: 4c above.
 - [ ] His to change in the crusher and Hammer change (the agent's calls): the Hammer's own recipe out and the Hammer
   hidden; Calcite Dust Modern; the crusher's other yields as they are (two dust a raw ore
   against the pack's one and a half, redstone 8, lapis 12, quartz 2, coal 2).
@@ -885,7 +889,9 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,
       In on for both kinds on that channel; a processing pattern with an item and a fluid. The
       items and the fluid arrive in the two hatches of one furnace and the job finishes. A
-      Chemical Reactor needs one pad with both kinds on.
+      Chemical Reactor needs one pad with both kinds on. The same with an Immersive Engineering
+      Mixer (sand, gravel, clay and water: a pad on its item side and one on its fluid input), an
+      Oritech Refinery (two of its Machine Cores) or an Advanced Rocketry Chemical Reactor.
 - [ ] **FTB Continuum 2, the crusher and the Hammer (2026-12-22), NOT RUN anywhere**: with
       the new `actualgenerators_gates.js` and `actualgenerators_eras.js` in the server and
       `tunedBonusPermille = 0` in its `config/actualgenerators-server.toml`: the Hammer is

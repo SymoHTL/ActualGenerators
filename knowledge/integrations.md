@@ -48,8 +48,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   2026-12-22): it tells a pattern push which hatches are one multiblock and which tanks are
   inputs. What it asks is not an API of that mod (`ChunkEventListeners.listeners`,
   `ShapeMatcher.getMatchedHatches`, `ConfigurableFluidStack.canPipesInsert`, read off 2.5.14), so
-  every call is guarded: a `LinkageError` is logged once and its hatches are machines of their own
-  again. HAZARD: that fallback has no test, no version that moved something is at hand.
+  every call is guarded (`compat/StructurePorts`): a `LinkageError` is logged once and its hatches are
+  machines of their own again — gate `PatternPushTests.aModThatMovedWhatWeAskIsNotAskedAgain`.
+  Four more mods since the same day, each a `StructurePorts` of its own, read off the pack's jars:
+  Immersive Engineering 12.4.2 (its API: a block's place in its multiblock, so the structure is
+  the master block), Oritech 1.2.14 (a used `MachineCoreEntity` gives its controller), NuclearCraft
+  1.3.15 (`MultiblockPortBE.controller()` while the structure is formed) and Advanced Rocketry
+  1.1.4, whose hatch knows nothing: the controller that lists it (`MultiblockMachine.menuPorts`)
+  is looked for in the nine chunks round it once, and kept while it still lists it.
   `compat/mekanism/MekanismCompat` the same way behind `mekanism` (since 2026-12-22): the pads'
   chemicals (`knowledge/pads-chemicals.md`). It uses that mod's API package and one class outside
   it, `mekanism.common.capabilities.Capabilities`, which is where its block capability is kept.

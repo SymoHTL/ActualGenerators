@@ -110,9 +110,9 @@ furnaces wall to wall are twenty machines. A hatch on no list (the shape does no
 machine of its own, as before.
 
 **Calls made (mine, his to change):**
-- Modern Industrialization only. Every mod keeps this its own way, so another mod's multiblock
-  with ports on separate blocks is still a machine a port, until it gets a class of its own
-  (`logistics/ForeignMachines`, two questions).
+- Modern Industrialization only, that morning. Every mod keeps this its own way, so another mod's
+  multiblock with ports on separate blocks is a machine a port until it gets a class of its own
+  (`logistics/ForeignMachines`, two questions). Four more got theirs the same evening (below).
 - None of what is asked is an API of that mod. A version that moved it is said in the log once and
   its hatches are machines of their own again; nothing crashes.
 - Two or more fluids at one block need a tank each: one that holds the fluid, or an empty one that
@@ -145,3 +145,25 @@ touches that chunk; nothing on a tick, nothing while nobody pushes. Untested in 
 
 The jar check (`checkJarShipsOnlyTheMod`, whose doors are a list a class now) was red for the door
 to `MiCompat` taken off the list and for a class outside `compat/` naming that mod's class.
+
+## AE2 for more mods (2026-12-22, evening)
+
+Asked what "more stuff" is, he picked "AE2 for more mods", offered as: "Patterns with items and
+fluids also go whole into the multiblocks of other mods in the pack, not just Modern
+Industrialization."
+
+Which of FTB Continuum 2's mods have a multiblock with ports on blocks of their own was read off
+its jars:
+
+| Mod | Who knows the structure | What was run |
+|---|---|---|
+| Immersive Engineering | every block of a formed one, by its place in it | two Mixers, sand and water |
+| Oritech | a used Machine Core knows its controller | two Refineries, catalyst beads and oil |
+| Advanced Rocketry | the controller lists its hatches; a hatch knows nothing | two Chemical Reactors, bones and water |
+| NuclearCraft | a port knows its controller | the link alone, set by hand; no reactor was built |
+| TFMG | nobody: a blast furnace's hatch and its output do not know each other | not built |
+
+Each of the first three with two structures side by side, a pad on a port that takes the item and
+one on another block that takes the fluid: the first pattern goes whole into one, the second into
+the other, a third waits while both hold one. Red with each lookup answering nothing
+(`ForeignStructureTests`, `-Pcompat` only). Untested in a game.

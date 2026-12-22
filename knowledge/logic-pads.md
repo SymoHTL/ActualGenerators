@@ -303,9 +303,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       split the parts over two machines. Now the pad AE2 asks and every pad on the provider's
       other target faces are ONE door: each part's candidates are the routes (door, pushing
       channel, receiver) whose filters and Keep allow the whole part, keyed by the block behind
-      the receiver (a hatch counts as its controller, and a Modern Industrialization hatch as its
-      standing structure: `ForeignMachines.structureOf`, answered by `compat/mi/MiCompat`, since
-      2026-12-22); a plan places every part in one machine,
+      the receiver (a hatch counts as its controller, and a port of a multiblock of a mod we know
+      as its standing structure: `ForeignMachines.structureOf`, answered by a
+      `compat/StructurePorts` a mod, since 2026-12-22); a plan places every part in one machine,
       packing two parts that go through one face slot by slot (a furnace's top took raw iron
       and coal each alone, not both), two fluids at one block a tank each (`eachHasATank`: a tank
       that holds the fluid, or an empty one a pipe may fill; counting tanks counted the outputs

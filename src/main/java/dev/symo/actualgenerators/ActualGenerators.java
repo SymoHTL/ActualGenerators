@@ -24,9 +24,13 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.fml.ModList;
+import dev.symo.actualgenerators.compat.advancedrocketry.AdvancedRocketryCompat;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.immersiveengineering.IeCompat;
 import dev.symo.actualgenerators.compat.mekanism.MekanismCompat;
 import dev.symo.actualgenerators.compat.mi.MiCompat;
+import dev.symo.actualgenerators.compat.nuclearcraft.NuclearCraftCompat;
+import dev.symo.actualgenerators.compat.oritech.OritechCompat;
 import org.slf4j.Logger;
 
 @Mod(ActualGenerators.MODID)
@@ -57,9 +61,21 @@ public class ActualGenerators {
         if (ModList.get().isLoaded("ae2")) {
             Ae2Compat.init(modEventBus);
         }
-        // The hatches of a multiblock of its are one machine to such a pattern (compat/mi).
+        // The ports of one multiblock of theirs are one machine to such a pattern (compat/StructurePorts).
         if (ModList.get().isLoaded("modern_industrialization")) {
             MiCompat.init();
+        }
+        if (ModList.get().isLoaded("immersiveengineering")) {
+            IeCompat.init();
+        }
+        if (ModList.get().isLoaded("oritech")) {
+            OritechCompat.init();
+        }
+        if (ModList.get().isLoaded("nuclearcraft")) {
+            NuclearCraftCompat.init();
+        }
+        if (ModList.get().isLoaded("adv_rocketry")) {
+            AdvancedRocketryCompat.init();
         }
         // Its chemicals are a kind the pads carry (compat/mekanism).
         if (ModList.get().isLoaded("mekanism")) {
