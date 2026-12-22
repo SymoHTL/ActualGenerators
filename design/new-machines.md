@@ -156,6 +156,25 @@ controller = Machine Casing, 2 Detectors, 2 Beam Magnets, a Nether Star.
 - Depth and beam speed are saved with the controller; a drill broken and placed again goes down anew.
 - A derrick over several chunks reads the chunk under its pipe.
 
+### His picks on the sheet (2026-12-22, through the question tool)
+
+| Machine | Name | Shape | Look |
+|---|---|---|---|
+| the crystal machine | "Growth Chamber" | "A: upright vessel" | "1: bolted flanges (Recommended)" |
+| the drill | "Drilling Rig" | "A: tapered derrick (Recommended)" | "3: orange" |
+| the ring | "Particle Collider" | "A: arches over a tube" | "2: blue cryostat (Recommended)" |
+
+- The metal: "Darmstadtium (Recommended)".
+- The Ultimate Tier Upgrade and the six ultimate hatches take it beside the Nether Star: "Yes, both
+  (Recommended)" ("The top tier then goes through the Collider. Ultimate items you already have keep
+  working.").
+- Doubling Echo Shards and Nether Stars: "Yes, both (Recommended)" ("Gives the two larger rings
+  something to do. No limit once you have the first.").
+
+The names replace Autoclave, Deep Drill and Collider everywhere from here on; the sheet above keeps
+the working names it was drawn under. The vessel's largest lot is 126, so it draws 630,000 FE/t
+bare, which was in the option he picked.
+
 ## 5. Read against FTB Continuum 2
 
 Read off the installed pack's scripts, not tried.
