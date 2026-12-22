@@ -7,7 +7,7 @@ metadata:
 
 # Hatches
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **A hatch goes ONE way, and its faces have three states** (`HatchDirection` INPUT/OUTPUT on
   `HatchBlock`, thirty blocks `ModBlocks.HATCHES` by kind, direction and grade, ids

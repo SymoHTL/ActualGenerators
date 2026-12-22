@@ -7,7 +7,7 @@ metadata:
 
 # Generators and machines
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - Machine concepts stay novel too: Resonance Crusher (frequency-tuned ore processing, tune 1×/ore,
   rides config card), Surge Bank (burst multiblock storage, idle leak) vs Crystal Charger

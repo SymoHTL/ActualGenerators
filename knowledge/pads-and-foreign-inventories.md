@@ -48,7 +48,7 @@ pad), so each was seen red by shutting the door: with `door.setPush(false)` in t
 hopper test failed with "to be 5, but was 0" and the two cells with "arrives at the other end".
 
 What changed is in `logic-pads.md` ("A mover trusts the block at either end for one call").
-The rule and its gate are in CLAUDE.md. Two things were measured and NOT built: a source slot
+The rule and its gate are in `.claude/rules/pads.md`. Two things were measured and NOT built: a source slot
 hint (a 5,000-slot walk is 30 to 50 µs a send) and a back-off for a block that breaks its
 promise every send (it empties the source on to the floor at the pad, visibly, and stops).
 A fluid that neither end takes back is still gone: there is no floor for a fluid, and only a

@@ -24,7 +24,7 @@ tone, and every later text change needs both."
 
 The first default run with German in was red in ten walkers and nowhere else, about forty
 lines too wide for a box. German is a fifth to a third longer than English, and the boxes do
-not grow (CLAUDE.md, "shorten the string, never widen the box"). What bit, with the box:
+not grow (`.claude/rules/windows.md`, "shorten the string, never widen the box"). What bit, with the box:
 
 - the status line of a machine window, 108 px: twelve reasons a machine stands still
   ("Keine Item-Eingangsluke" 122). They are short noun phrases now ("Keine Item-Eingabe",

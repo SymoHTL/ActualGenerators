@@ -326,7 +326,7 @@ What it found at Infinity Legacy II's versions, 2026-12-12:
 - So the re-gated recipes' aluminium, steel and silicon are within reach without our blast
   furnaces in this pack: IE's aluminium ore smelts in a furnace, IE's coke-fired blast furnace
   makes steel, AE2's silicon is smelted. Tungsten comes from IE's arc furnace or MI's late
-  machines. That is the rule "Tags over items" doing what it is for (CLAUDE.md, "Progression
+  machines. That is the rule "Tags over items" doing what it is for (`.claude/rules/content.md`, "Progression
   gating: hybrid ... rushable"); written down so nobody reads it as a leak to fix.
 - Not read: the pack's KubeJS scripts (Infinity Legacy II changes recipes with them, aluminium
   among them; they are not in the run) and every mod of the pack not in the run.
@@ -773,7 +773,7 @@ which went into nothing: the first machine's steel could not be made into a Mach
 - The same goes for any pack config a mod reads its behaviour from: a run among the pack's
   JARS is not a run of the PACK. `design/continuum-2-balance.md` section 8 read the pack's
   KubeJS and era tags; `config/` was not walked.
-- The fix and its gate: CLAUDE.md, the Commands paragraph; `design/continuum-2-balance.md`
+- The fix and its gate: `.claude/rules/continuum-2.md`; `design/continuum-2-balance.md`
   section 10; how it goes into a server, `pack/continuum-2/RUN_GUIDE.md` section 6.
 
 ### An era tag is not a gate: the pack's ladder and our steel (2026-12-21)
@@ -806,7 +806,7 @@ Casing, the Resonance Crusher and the Hydrostatic Generator into the Prehistoric
   Modern Industrialization's Silicon Ingot wherever the gem is taken or made. The materials
   fix of the same morning mapped our Silicon onto the dead gem.
 - The fix, his four picks and the calls inside them: `design/continuum-2-balance.md` section
-  11; the rule and its gate `checkThePackGatesFitTheMod`: CLAUDE.md, the Commands paragraph;
+  11; the rule and its gate `checkThePackGatesFitTheMod`: `.claude/rules/continuum-2.md`;
   how it goes into a server: `pack/continuum-2/RUN_GUIDE.md` section 6. NOT RUN in a server.
   With the gates script in a whole-server-set run, the tests that make our steel, tungsten
   or silicon, craft a casing out of bare steel or smelt a dust are red by design; which ones
@@ -856,7 +856,7 @@ and then "remove diamond and emerald and set the bonus to 0, also remove hammer 
   rate a tick is read by the stand-ins of `PerTickStoreTests`, not by those mods.
 - Whether the building gadget takes a FILLED hatch item for a bare hatch state, and the
   Exchanging Gadget on a block that wears a pad (`pads-and-builders-tools.md`).
-- CI does not run it: the run downloads the pack's jars and is local only (CLAUDE.md, HAZARD).
+- CI does not run it: the run downloads the pack's jars and is local only (`.claude/rules/pads.md`, HAZARD).
 - Anything a client shows: the run is a server.
 - The pack's own KubeJS recipe changes, and recipes the materials report cannot read (counted
   per type in its last row).

@@ -1,6 +1,6 @@
 # Logic Port labels, config card and clipboard (2026-09-05)
 
-Symo's spec for Logic Port (pad) labels, config card copy/paste and clipboard export/import — built September 2026, with the answers he gave to the open design questions. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in CLAUDE.md.
+Symo's spec for Logic Port (pad) labels, config card copy/paste and clipboard export/import — built September 2026, with the answers he gave to the open design questions. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in `.claude/rules/pads.md`.
 
 Built (5 September 2026, gametests green, NOT yet driven in a running client). Symo's spec, verbatim: "1. we should have an export and import feature of a Ports configs, also Port should also have the feature to be assigned a label like in Super factory manager, every port with the same label on the same network then has the exact same settings which get replicated when you change them on one port with the label, the import/export should just copy to clipboard, the copy card should copy ALL the settings of a Port, and when then applied to another one the player should somehow have the option to apply it to the one he is targeting and all neighbours recursively but we dont traverse diagonally, only direct neighbours, the labels of a Port should also be shown when the linking tool is held".
 
@@ -8,7 +8,7 @@ His answers to the two open questions: filters and upgrades replicate out of the
 
 **Why:** The design details are his calls, not derivable from the code, and he wanted the feature "flawless": anything rebuilt here should keep these answers rather than re-asking.
 
-**How to apply:** Where it lives is in CLAUDE.md (PadSnapshot, labels, bay). Nothing is ever minted for a pad: filters and upgrades come from the player's inventory or are counted for the banner. Keep the flood 6-adjacent, same face only. Until Symo has used labels, the card on a pad and export/import in a running client, describe them as untested in game. See CLAUDE.md ("Run the client and do the thing before calling it done").
+**How to apply:** Where it lives is in `.claude/rules/pads.md` (PadSnapshot, labels, bay). Nothing is ever minted for a pad: filters and upgrades come from the player's inventory or are counted for the banner. Keep the flood 6-adjacent, same face only. Until Symo has used labels, the card on a pad and export/import in a running client, describe them as untested in game. See `.claude/rules/pads.md` ("Run the client and do the thing before calling it done").
 
 ## 2026-12-20: the pads a label could not give its filter to
 

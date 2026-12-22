@@ -185,12 +185,12 @@ for), then what he added. A box is ticked when the thing is built AND its test w
   only disappears after repoening the menu and pressing cancel, the resize menu should remember
   that it was open otherwise works". Built 2026-12-19, box open: the popover is remembered per
   controller for the session (`MultiblockPreview.isResizing`). Client code no gametest loads,
-  so there is no test to see red (CLAUDE.md, HAZARD); it waits for his eyes.
+  so there is no test to see red (`.claude/rules/windows.md`, HAZARD); it waits for his eyes.
 - [ ] Step 14: "yes works but like the text/ I/O-icons has a darker color/frontshadow when the
   mouse is left/right of the text". Built 2026-12-19, box open: every plate of the overlay is
   drawn before any word or triangle (`LinkOverlayRenderer.draw`). The cause is read off the
   game's source (a text batch is sorted by distance, the plate rides in it), not seen; client
-  code, no test (CLAUDE.md, HAZARD); it waits for his eyes.
+  code, no test (`.claude/rules/windows.md`, HAZARD); it waits for his eyes.
 - [x] Step 16: "works 1 problem i see tho is that is extremely OP now for mob farming, i sadly
   think it has to burn items". Built 2026-12-19: Corium burns a dropped item as lava does and
   spares netherite. Seen red: "cobblestone dropped into Corium is still there after two
@@ -527,7 +527,7 @@ code (2026-12-15) found these, none of them built:
   `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (3,326 presses in 56 windows; red
   for 135 buttons with every back id stepping forward) and the build step
   `checkCyclesGoBothWays` (red six ways). Not gated: that the screen sends the back id on a
-  right click (client code; CLAUDE.md HAZARD).
+  right click (client code; `.claude/rules/windows.md` HAZARD).
 - [x] "i cant put more than a stack into machines which can stack to multiple slots". Done
   2026-12-16: a hand puts in what the block takes and carries out a stack at a time, every slot
   of every window (`everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime`, red before: 542 of
@@ -681,7 +681,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    `gradle.properties`; from that commit on a line of either list is only ever added
    (`design/release-0.1.md`, "His picks of 2026-12-20, late").
    - Done 2026-12-18: that a machine pays its energy tier is a reading of its balance row
-     (`EnergyBalanceTests.tier`, CLAUDE.md "Every machine has a balance row"); it was a
+     (`EnergyBalanceTests.tier`, `.claude/rules/machines.md` "Every machine has a balance row"); it was a
      HAZARD and the row the acceptance judge failed. Test code only, nothing to click.
    - The guide read against the code (his "rerun the guide check", 2026-12-18; two readers, 22
      pages, every finding confirmed in the code before a page changed). Fixed: 32 stale or
@@ -694,7 +694,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      - [x] **Priority and the three turning spreads.** His pick of 2026-12-20: "Priority first
        (Recommended)". Built 2026-12-21: under every spread the receivers of the highest
        priority are served first, on the clock, through a pad's door and for a whole pattern
-       (`PadPriorityTests`, twelve, and three cases of `PatternPushTests`; CLAUDE.md "Priority
+       (`PadPriorityTests`, twelve, and three cases of `PatternPushTests`; `.claude/rules/pads.md` "Priority
        decides before the spread"). Untested in game; on the click list below.
      - [x] **A label's filter on a pad that could not get one.** His pick of 2026-12-20:
        "Remember + count (Recommended)". Built 2026-12-21: the network remembers the pads, the
@@ -770,7 +770,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      between thousands, a decimal comma: "1.000 FE", "8,4 MFE/t"), the lines a menu or the
      server builds carrying the number and not its text, the text walkers reading the German
      file with German separators, a gate that separators come from one place, and the
-     `Locale.ROOT` rule in `CLAUDE.md` rewritten with it. Until then a German client reads
+     `Locale.ROOT` rule in `.claude/rules/words.md` rewritten with it. Until then a German client reads
      "1,000 FE". On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
      date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list

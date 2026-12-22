@@ -7,7 +7,7 @@ metadata:
 
 # The multiblock framework
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **Every press answers.** A button whose only effect is somewhere else in the world is
   indistinguishable from a broken one: `startBuild` says what it started, what is in the way or
@@ -140,7 +140,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   popover and its Cancel and asks the server for the plan once more: before, the outline
   stayed and the popover was gone (Symo, 2026-12-18: "the outline only disappears after
   repoening the menu and pressing cancel, the resize menu should remember that it was open").
-  Client code, no gate (CLAUDE.md, HAZARD).
+  Client code, no gate (`.claude/rules/multiblocks.md`, HAZARD).
 - **Multiblocks are boxes, and the box is the grade** (`machine/multiblock/`, Symo: "structure
   size replaces tiers", "like Modern Industrialization ... like Extreme Reactors, ports for
   energy, I/O, redstone", "i want really good multiblocks"). A hollow cuboid of the

@@ -126,7 +126,7 @@ one behind it; which one is nearer changes as the crosshair moves left and right
 (`plateType(mode)`, the game's own text background type), the batch ended, then every word
 and triangle with no background of its own. The buffer source keeps one shared buffer for
 these types, so asking for the next type draws the one before: plates are under everything
-in both display modes. Client code, no gate (CLAUDE.md, HAZARD "A client draws a pad the way
+in both display modes. Client code, no gate (`.claude/rules/pads.md`, HAZARD "A client draws a pad the way
 it was told").
 
 A fresh sending pad wears the bright red corners since the same day: Out starts at "Needs a

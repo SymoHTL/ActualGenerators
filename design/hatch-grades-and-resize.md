@@ -1,6 +1,6 @@
 # Hatch grades and resizing a standing structure (2026-09-09)
 
-Symo's 2026-09-09 asks and picks for graded hatches (Mekanism/Modular Machinery style, item and fluid too; the "no in/out pair" call was reversed the same evening, hatches are now input or output blocks, and since 2026-09-11 item and fluid hatches hold their own slots and tanks, see `design/hatch-directions-and-windows.md`) and resizing a standing multiblock (slider stays, confirmation popover, only its own blocks broken); built that day, untested in game.. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in CLAUDE.md.
+Symo's 2026-09-09 asks and picks for graded hatches (Mekanism/Modular Machinery style, item and fluid too; the "no in/out pair" call was reversed the same evening, hatches are now input or output blocks, and since 2026-09-11 item and fluid hatches hold their own slots and tanks, see `design/hatch-directions-and-windows.md`) and resizing a standing multiblock (slider stays, confirmation popover, only its own blocks broken); built that day, untested in game.. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in `.claude/rules/multiblocks.md`.
 
 Symo, 2026-09-09, after the morning in-game report: "since we now have the always accurate values
 of the amount of energy a generator generates we should add different tiers of hatches too, since

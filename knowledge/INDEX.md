@@ -1,10 +1,11 @@
 # INDEX — knowledge
 
 One line per entry: a link into this directory and a short hook. Loaded first, entries read on
-demand; add your line with your entry. A rule that came out of a story lives in CLAUDE.md with
+demand; add your line with your entry. A rule that came out of a story lives in `.claude/rules/` with
 its gate; the story stays here. Symo's asks and picks per feature are design notes in `design/`,
-listed at the bottom. Private agent memory holds none of this (CLAUDE.md, "Process laws").
+listed at the bottom. Private agent memory holds none of this (CLAUDE.md, "Where a fact goes").
 
+- [Rules that no longer hold](retired-rules.md) — one line a rule: what it said, when it went, on whose word, what holds now; and where the old 165 KB CLAUDE.md is in git
 - [Design before build](design-before-build.md) — the 2026-09-06 round-six blow-up: a design note and a PIL composite of the look or gesture, read pixel by pixel, and a go from Symo before any Java; configure like the chassis; "the multiblock" includes the controller
 - [Fewer rounds](fewer-rounds.md) — the 2026-09-09 reflection over three days: what cost Symo a message (calls made alone, bug instances not classes, balance decades, no changelog on "start mc", dropped asks, unchecked sheets, per-frame walks) and the habit for each; the source of "How a round goes"
 - [Read the constants first](read-the-constants-first.md) — 2026-09-08 Build-button hunt: two hours in the packet layer and a wrong JEI theory before two clashing button ids were read; grep the ids and the dispatch chain first, never name a cause without evidence

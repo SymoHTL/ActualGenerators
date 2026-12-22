@@ -9,7 +9,7 @@ metadata:
 
 LIVING: when the code it describes changes, this file changes in the same commit. Symo's picks
 and the numbers they were picked on are `design/electric-blast-furnace.md` (section 8 is what
-he said and what was built); the rules stand in CLAUDE.md beside their gates.
+he said and what was built); the rules stand in `.claude/rules/multiblocks.md` beside their gates.
 
 ## The shape (`processing/ElectricBlastFurnaceBlockEntity`)
 

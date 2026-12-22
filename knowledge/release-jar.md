@@ -1,6 +1,6 @@
 # What the released jar holds
 
-**Rule** (CLAUDE.md, "The jar is the mod, its licence and nothing of the dev tree"): gate
+**Rule** (`.claude/rules/integrations.md`, "The jar is the mod, its licence and nothing of the dev tree"): gate
 `checkJarShipsOnlyTheMod` in `./gradlew build`.
 
 ## What happened (2026-12-18)

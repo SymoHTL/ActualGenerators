@@ -89,7 +89,7 @@ The sheets are `art/mockups/generate_pad_look_candidates.py` (the last one,
 - On the third (B's sixteen pieces shared by A's rule with no cap of four, the corners, T1 with
   no squares): "beautiful".
 
-What is built (`logistics/PadLook`, and the rule beside its gate in `CLAUDE.md`):
+What is built (`logistics/PadLook`, and the rule beside its gate in `.claude/rules/pads.md`):
 
 1. **The ring is sixteen pieces, shared by the channels the pad does something on**, lowest
    first, clockwise from the top: one channel wears the whole ring, two a half each, sixteen a

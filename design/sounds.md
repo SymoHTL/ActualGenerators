@@ -34,7 +34,7 @@ nothing is recorded, nothing comes from another mod.
 - Pads make no sound at all: a base has hundreds.
 - Everything goes over the game's Blocks slider, has a subtitle in both languages, and a key in the
   client config takes the machines' sounds off or down.
-- A machine that starts or stops still tells no client (CLAUDE.md): a working machine sends one sound
+- A machine that starts or stops still tells no client (`.claude/rules/machines.md`): a working machine sends one sound
   every two seconds to the players within sixteen blocks, and the client plays the nearest few only.
   That is one small packet a machine every two seconds, and nothing for a machine nobody is near.
 - They do not go into FTB Continuum 2, which gets fixes only.

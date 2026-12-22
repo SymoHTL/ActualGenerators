@@ -7,7 +7,7 @@ metadata:
 
 # Logic Pads
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **The network comes with the first steel** (Symo, 2026-12-15, `design/energy-tiers.md`): the
   Linking Tool, the Energy Injector (on a Machine Casing) and the pads (four at a time) take a
@@ -690,7 +690,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       simulated one only peeks (`PadChannel.takeTurn` / `peekTurn` / `takeRandomTurn`). The enum's order is
       the order shown (nearest first, round robin, random, even split): it was reordered on
       2026-12-16 while no world was kept (`frozen_since` empty), and since the save writes the
-      ordinal it is never reordered again after the freeze (CLAUDE.md, HAZARD "a save key keeps
+      ordinal it is never reordered again after the freeze (`.claude/rules/saves.md`, HAZARD "a save key keeps
       its type"). Symo's naming: "round robin" is
       what every other mod means by it, "even split" is what ours used to call that.
     - **Priority decides before the spread, under every spread** (2026-12-21, Symo's pick

@@ -7,7 +7,7 @@ metadata:
 
 # The Crude Blast Furnace and what it gates
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **Everything registered must be craftable** — `everythingTheModAddsCanBeMade` walks every
   registered item and fails the build if no crafting, crushing or blast-smelting recipe makes it.

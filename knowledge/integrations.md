@@ -7,7 +7,7 @@ metadata:
 
 # Integrations
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **The versions we build on are the pack's** (2026-12-12): NeoForge 21.1.236, JEI 19.27.0.346,
   Jade 15.10.5 and GuideME 21.1.17, read off Infinity Legacy II's instance. The jar had been built

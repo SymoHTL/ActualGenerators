@@ -7,7 +7,7 @@ metadata:
 
 # Windows and UI
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **No diagnosis text.** The per-guard "why it is not moving" readout (`LinkProblem`) was removed
   at Symo's request ("completely remove the debug log shit"). The window states facts instead —
@@ -221,7 +221,7 @@ is the second), `LogicPadTests.aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesS
 and the press left the network standing"), and for the row `MachineFrameworkTests.
 assertWindowFits` on a formed controller (the row put back: "electric_blast_furnace formed:
 overclock bar overlaps multiblock row", and the same for the refinery and the tap). That the
-screen asks is client code: HAZARD in `CLAUDE.md`.
+screen asks is client code: HAZARD in `.claude/rules/windows.md`.
 
 ## The network picker's rows (2026-12-17)
 
@@ -361,5 +361,5 @@ Seen red:
 Still not a line in a box, by what they are: tooltips, and the Linking Tool's lines in the
 world (`LinkOverlayRenderer`; where they stand is `PadOverlayLayout`,
 `PadLookTests.theLinesTheLinkingToolWritesStandClearOfThePlate`). That a screen draws the
-menu's line at the menu's box is `CLAUDE.md`'s HAZARD "A screen draws the menu's line in the
+menu's line at the menu's box is `.claude/rules/windows.md`'s HAZARD "A screen draws the menu's line in the
 menu's box".

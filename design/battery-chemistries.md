@@ -87,7 +87,7 @@ Coupler's recipe takes one crystal. A crystal in a crafting grid is used up, cha
 each), `ServerConfig` (a section a tier), the recipes and their advancements, lang, item models
 and one texture script, the Charger's need maths and its buffer comment, the Coupler's recipe
 and slots, the JEI info line, the creative tab, the guide's `energy-storage.md`, the README, the
-CHANGELOG, `pack-makers.md`, `frozen-ids.txt`, and the rule in `CLAUDE.md` "Flux Crystals are
+CHANGELOG, `pack-makers.md`, `frozen-ids.txt`, and the rule in `.claude/rules/items.md` "Flux Crystals are
 ONE item", retired with a walker over every crystal item as its gate (each tier in the
 Charger, in the Coupler, in every recipe, saved and loaded).
 

@@ -7,7 +7,7 @@ metadata:
 
 # Energy, balance rows and the ladder
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **Energy amounts are `long`, rates stay `int`**: buffers, stored charge and crystal capacity count
   in longs (late game goes past two billion); FE/t and transfer rates stay ints, since a rate that

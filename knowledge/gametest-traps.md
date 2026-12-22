@@ -7,7 +7,7 @@ metadata:
 
 # Gametests: the gesture, the rig, the shared server
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **Test the gesture, not the method.** `ServerPlayerGameMode.useItemOn` asks the BLOCK first and
   the item second: a block whose `useWithoutItem` opens a window returns `CONSUME` and the item's

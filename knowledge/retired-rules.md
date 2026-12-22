@@ -1,0 +1,30 @@
+# Rules that no longer hold
+
+One line a rule: what it said, when it went, on whose word, what holds now. The rule files
+(`.claude/rules/`) say only what holds today, so an old comment, commit or memory that quotes one of
+these is out of date. The stories are in the files named. The full text of the rules as one file, with
+every quote and date, is in git: `git show 9a6a264:CLAUDE.md`.
+
+| Retired | What it said | What holds now |
+|---|---|---|
+| 2026-12-15 | "an Energy Injector pays every pass", energy included, with a permille toll | moving energy is free (his "it shouldnt cost energy to move energy"); `design/energy-tiers.md` |
+| 2026-12-16 | the Machine Frame, "the frame is eight steel in a ring" | one Machine Casing; `crude-blast-furnace.md` |
+| 2026-12-16 | one redstone mode for all a link does (save key `Redstone`) | In, Out and Push each have their own; `logic-pads.md` |
+| 2026-12-16 | the spread as a setting of the network's channel (`ChannelSettings`) | the spread is the sending pad's own (his "yes spread per Pad"); `logic-pads.md` |
+| 2026-12-16 | a label carries upgrades too (his earlier "this should also apply to all upgrades") | a label carries settings and filters, never an upgrade (his "remove this feature"); `logic-pads.md` |
+| 2026-12-16 | a pad's look capped at four slices with a white pupil (pick 3c) | up to sixteen channels share the ring; `pad-look.md` |
+| 2026-12-17 | a fourth redstone mode, "Off" | three modes (his pick "Three, no Off"); a save that holds it reads as Ignored |
+| 2026-12-18 | "Flux Crystals are ONE item" | several items of one class; `design/battery-chemistries.md` |
+| 2026-12-19 | the FE/t of a window is the mean of the last twenty ticks | what happened on that tick; the Energy Injector alone keeps the mean; `energy-and-balance.md` |
+| 2026-12-19 | "a pad hears redstone into its own block AND into the block it is on" (`padHosts`) | its own block only; that rule was the agent's misreading; `logic-pads.md` |
+| 2026-12-19 | Out starts at "Needs no signal" | Out starts at Needs a signal; `logic-pads.md` |
+| 2026-12-19 | "a receiver's Amount is counted over the send" (`intakeLeft`, `intakeSend`) | only Out is held to an Amount and a Delay; `logic-pads.md` |
+| 2026-12-19 | Corium spares a dropped item | it burns one as lava does; `corium-and-geothermal-tap.md` |
+| 2026-12-20 | "a pass that moved nothing backs off", the whole network asleep for forty ticks | each sender lies quiet for itself; `logic-pads.md`, `showroom.md` |
+| 2026-12-20 | priority counts under Nearest first only | priority decides before the spread, under every spread; `logic-pads.md` |
+| 2026-12-21 | "nothing is frozen yet" (his, of 2026-12-15) | ids, config keys and save keys are only added; `frozen-ids.md` |
+| 2026-12-22 | a new item gets its line in one of the FTB Continuum 2 era lists | that pack gets fixes only; the line goes into `not-in-this-pack.txt` |
+| 2026-12-23 | the rules, their stories and the list of standing gates in one CLAUDE.md of 165,000 bytes, loaded into every session (he asked for it to shrink) | a short CLAUDE.md, `.claude/rules/` loaded with the files they cover, stories here; gate `checkTheInstructionFilesStayTrue` |
+
+Two things the old file said that were already untrue when it was split: a "Crystal Resonator" among the
+generators (never built), and a v0.1 target of "2-3 early generators" (nine are built).

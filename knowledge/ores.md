@@ -100,7 +100,7 @@ to be actual minecraft style ingots???", "nono touch it", "basically every mod j
 iron and changes its color, why dont we do that?") before the ingots were what he wanted,
 and a fifth, "ALL", for the raw lumps and blocks. I had read "scripted mockups from our
 palette" as "every pixel drawn by us" and drew an ingot three ways. The rule that reading
-came from is about other MODS' art. What holds now (CLAUDE.md has it as a rule):
+came from is about other MODS' art. What holds now (`.claude/rules/art.md` has it as a rule):
 
 - **A piece the game already has is the game's piece in our colours.** Ingot, raw lump,
   storage block, raw block: `generate_ore_textures.py` reads the game's iron ones out of

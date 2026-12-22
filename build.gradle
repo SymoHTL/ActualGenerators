@@ -514,7 +514,7 @@ tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
 // previous(); a method named cycle... takes the direction; and a window (menu/) never steps one
 // way in a statement without stepping the other. The walk over every window is
 // MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight; that a right
-// click on a screen reaches the back id is seen by neither (HAZARD in CLAUDE.md).
+// click on a screen reaches the back id is seen by neither (HAZARD in .claude/rules/windows.md).
 def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
     def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
     def root = projectDir.toPath()
@@ -768,8 +768,8 @@ tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 // The pad window and the network picker draw no text but through Chrome.drawLine, so every line
 // they draw is one of the menu's lines (PadWindowText, PickerWindowText), with its box, and
 // PadWindowTests.everyLineOfThePadWindowFits and aNetworksNameAndItsCountsNeverMeetInThePicker
-// measure what is drawn. A drawString in the screen is text no test can see (CLAUDE.md, "Text
-// is drawn in a BOX"; knowledge/windows-and-ui.md). The picker joined on 2026-12-17: its row
+// measure what is drawn. A drawString in the screen is text no test can see (.claude/rules/windows.md,
+// "Boxes and text"; knowledge/windows-and-ui.md). The picker joined on 2026-12-17: its row
 // drew a name and its counts over one another. The filter window, the network overview, the
 // size row with its resize popover and the Energy Injector's window joined the same day: their
 // lines are the menus' now, and four of them had never fitted.
@@ -818,7 +818,7 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
 
-// Every item of ours is named in some guide page's item_ids (CLAUDE.md, "Integrations": every
+// Every item of ours is named in some guide page's item_ids (.claude/rules/words.md: every
 // feature gets a page), and every structure a page imports is one runData wrote. The list of
 // items is datagen's item models, since every item we register gets one.
 def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') {
@@ -1439,6 +1439,120 @@ def checkThePacksUnifierHasEveryMaterialOfOurs = tasks.register('checkThePacksUn
     }
 }
 tasks.named('check') { dependsOn checkThePacksUnifierHasEveryMaterialOfOurs }
+
+// The rules an agent works by stay short and true. CLAUDE.md loads into every session and had grown
+// to 165,000 bytes, read before the first word of every task (Symo asked for it to shrink on
+// 2026-12-23); a rule for one part of the code lives in .claude/rules/ and loads with the files its
+// "paths:" name. What this reads: the size of each file, that nothing is pulled in with
+// an @ (an import loads at the start like the file it stands in), that every rule file is in
+// CLAUDE.md's table and every path pattern still matches a file (one that matches nothing never
+// loads), and that every file, test, check and code name they mention is still there.
+def checkTheInstructionFilesStayTrue = tasks.register('checkTheInstructionFilesStayTrue') {
+    def root = projectDir
+    def main = file('CLAUDE.md')
+    def ruleFiles = fileTree('.claude/rules') { include '*.md' }
+    def everything = fileTree(projectDir) {
+        exclude 'run/**', 'build/**', '.gradle/**', '.git/**', '.git', '.idea/**', 'src/generated/**'
+    }
+    def mainLimit = 12000
+    def ruleLimit = 20000
+    inputs.files(everything)
+    doLast {
+        def wrong = []
+        def paths = everything.files.collect { root.toPath().relativize(it.toPath()).toString().replace('\\', '/') } as Set
+        def names = paths.collect { it.substring(it.lastIndexOf('/') + 1) } as Set
+        def words = new HashSet<String>()
+        def testSources = [:]
+        paths.findAll { it ==~ /(src\/main\/java|src\/main\/templates|art|tools|pack|\.github)\/.*\.(java|py|js|json|toml|yml)/
+                || it in ['build.gradle', 'gradle.properties', 'gradlew'] }.each {
+            def text = new File(root, it).getText('UTF-8')
+            def m = text =~ /[A-Za-z_][A-Za-z0-9_]*/
+            while (m.find()) words << m.group()
+            if (it.contains('/gametest/')) testSources[it.substring(it.lastIndexOf('/') + 1) - '.java'] = text
+        }
+        def build = new File(root, 'build.gradle').getText('UTF-8')
+        def index = main.getText('UTF-8')
+        def rules = ruleFiles.files.sort { it.name }
+        if (rules.isEmpty()) wrong << ".claude/rules/ holds no rule file"
+
+        ([main] + rules).each { f ->
+            def text = f.getText('UTF-8').replace('\r\n', '\n')
+            def limit = f == main ? mainLimit : ruleLimit
+            def size = text.getBytes('UTF-8').length
+            if (size > limit) {
+                wrong << "${f.name} is ${size} bytes, its limit is ${limit}: move the story to knowledge/, the detail to a rule file"
+            }
+            def body = text
+            if (f != main) {
+                def head = text =~ /(?s)\A---\npaths:\n((?:  - "[^"\n]+"\n)+)---\n/
+                if (!head.find()) {
+                    wrong << "${f.name} starts with no \"paths:\" list, so it would load in every session"
+                } else {
+                    body = text.substring(head.end())
+                    head.group(1).readLines().each { line ->
+                        def glob = line.trim().substring(3, line.trim().length() - 1)
+                        def matcher = java.nio.file.FileSystems.default.getPathMatcher('glob:' + glob)
+                        if (!paths.any { matcher.matches(java.nio.file.Path.of(it)) }) {
+                            wrong << "${f.name}: no file matches the path \"${glob}\""
+                        }
+                    }
+                }
+                if (!index.contains("`.claude/rules/${f.name}`")) {
+                    wrong << "${f.name} is not in CLAUDE.md's table of rule files"
+                }
+            }
+            def prose = body.replaceAll(/`[^`]*`/, ' ')
+            def imported = prose =~ /(?m)(?:^|\s)(@[\w~.\/][^\s]*)/
+            while (imported.find()) {
+                wrong << "${f.name} pulls in ${imported.group(1)}: an import loads at the start of every session"
+            }
+            def spans = body.replaceAll(/\s*\n\s*/, ' ') =~ /`([^`]+)`/
+            while (spans.find()) {
+                def span = spans.group(1)
+                if (span ==~ /[\w.\-\/]+\.(md|txt|py|yml|gradle|json|js|java|toml|gpl)/) {
+                    def there = span.contains('/')
+                            ? span.startsWith('run/') || span in paths || "pack/continuum-2/${span}" in paths
+                            : span in names
+                    if (!there) wrong << "${f.name} names the file ${span}, which is not there"
+                    continue
+                }
+                if (span ==~ /knowledge\/.*|design\/.*/ && !(span ==~ /\w+\//)) {
+                    wrong << "${f.name} names ${span}, which is no file"
+                }
+                def test = span =~ /^(\w+Tests)\.(\w+)$/
+                if (test.matches()) {
+                    def source = testSources[test.group(1)]
+                    if (source == null || !(source =~ /void ${test.group(2)}\(|\b${test.group(2)}\(/).find()) {
+                        wrong << "${f.name} names the test ${span}, which is not there"
+                    }
+                    continue
+                }
+                if (span ==~ /check[A-Z]\w+/ && !build.contains("tasks.register('${span}')")) {
+                    wrong << "${f.name} names the build check ${span}, which is not there"
+                    continue
+                }
+                def word = span =~ /[A-Za-z_][A-Za-z0-9_]*/
+                while (word.find()) {
+                    def w = word.group()
+                    if (w ==~ /.*[a-z][A-Z].*|[A-Z]+(_[A-Z]+)+|[a-z]+(_[a-z0-9]+)+/ && !(w in words)) {
+                        wrong << "${f.name} names ${w} (in `${span}`), which no source has"
+                    }
+                }
+            }
+        }
+        def table = index =~ /`\.claude\/rules\/([\w\-]+\.md)`/
+        while (table.find()) {
+            if (!rules.any { it.name == table.group(1) }) wrong << "CLAUDE.md names .claude/rules/${table.group(1)}, which is not there"
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkTheInstructionFilesStayTrue: ${wrong.size()} thing(s) wrong in what an agent reads:\n    "
+                    + wrong.unique().join('\n    '))
+        }
+        logger.lifecycle("checkTheInstructionFilesStayTrue: CLAUDE.md is ${main.length()} bytes, ${rules.size()} rule files "
+                + "beside it, every path, test, check and name in them is there")
+    }
+}
+tasks.named('check') { dependsOn checkTheInstructionFilesStayTrue }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
