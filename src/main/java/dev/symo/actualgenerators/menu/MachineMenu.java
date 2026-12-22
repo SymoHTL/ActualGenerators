@@ -585,7 +585,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             case ITEM -> machine.itemsForSide(null) != null;
             case FLUID -> machine.fluidsForSide(null) != null;
             case ENERGY -> true;
-            case REDSTONE -> false;
+            case REDSTONE, CHEMICAL -> false;
         };
     }
 

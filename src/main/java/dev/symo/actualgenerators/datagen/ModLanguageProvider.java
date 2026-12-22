@@ -493,6 +493,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.channel.hint", "Click: show this channel");
         add("gui.actualgenerators.link.kind.item", "Items");
         add("gui.actualgenerators.link.kind.fluid", "Fluids");
+        add("gui.actualgenerators.link.kind.chemical", "Chemicals");
         add("gui.actualgenerators.link.kind.energy", "Energy");
         add("gui.actualgenerators.link.kind.redstone", "Redstone");
         add("gui.actualgenerators.link.kind.none", "Nothing");
@@ -581,6 +582,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.rate.push", "Passes on what is pushed in");
         add("gui.actualgenerators.link.rate.item", "%s items/t (%s/%st)");
         add("gui.actualgenerators.link.rate.fluid", "%s mB/t (%s/%st)");
+        add("gui.actualgenerators.link.rate.chemical", "%s mB/t (%s/%st)");
         add("gui.actualgenerators.link.rate.energy", "%s FE/t (%s/%st)");
         add("gui.actualgenerators.link.pads", "%s pads");
         add("gui.actualgenerators.link.pads.one", "%s pad");
@@ -636,6 +638,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.add.tag", "Tag");
         add("gui.actualgenerators.filter.add.tag.tip", "Everything under one of an item's tags");
         add("gui.actualgenerators.filter.add.hint", "Left: the item \u00b7 Right: its fluid \u00b7 Or drag from JEI");
+        add("gui.actualgenerators.filter.add.hint.chemicals", "Left: the item \u00b7 Right: its fluid or chemical \u00b7 Or drag from JEI");
         add("gui.actualgenerators.filter.entry.item", "Item entry");
         add("gui.actualgenerators.filter.entry.tag", "Tag entry");
         add("gui.actualgenerators.filter.entry.slot", "Picture");

@@ -25,6 +25,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.fml.ModList;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.mekanism.MekanismCompat;
 import dev.symo.actualgenerators.compat.mi.MiCompat;
 import org.slf4j.Logger;
 
@@ -59,6 +60,10 @@ public class ActualGenerators {
         // The hatches of a multiblock of its are one machine to such a pattern (compat/mi).
         if (ModList.get().isLoaded("modern_industrialization")) {
             MiCompat.init();
+        }
+        // Its chemicals are a kind the pads carry (compat/mekanism).
+        if (ModList.get().isLoaded("mekanism")) {
+            MekanismCompat.init(modEventBus);
         }
         modEventBus.addListener(ActualGenerators::onConfigLoad);
         modEventBus.addListener(ActualGenerators::onConfigReload);

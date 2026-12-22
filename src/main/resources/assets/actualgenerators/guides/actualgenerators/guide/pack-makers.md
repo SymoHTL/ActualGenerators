@@ -113,12 +113,14 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 - A [Logic Pad](logic-pads.md) works on any block that offers one of those capabilities on the
   face the pad is on. It trusts a simulated insert for the one slot it asked, so a block that
   takes less than it said loses nothing: what neither end holds is dropped at the sending pad.
+- With Mekanism, a pad also reads and fills any block that offers that mod's chemical capability on
+  the face, and offers it itself for what pushes.
 - A block that starts to offer another store should invalidate its capabilities. A pad also asks
   again after a block update at that block.
 - A cable or pipe that takes a tick's worth a tick is served every tick, by a machine's face, a
   hatch and a pad alike.
 - With AE2, the pads on a pattern provider's faces take a whole pattern, items and fluids, for
-  one machine or refuse it. The hatches of a standing Modern Industrialization multiblock are one
+  one machine or refuse it; one with a chemical in it is refused. The hatches of a standing Modern Industrialization multiblock are one
   machine.
 - Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
   swapped into a wall, the Photovore's grazing) fires the break and place events as that

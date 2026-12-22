@@ -19,8 +19,8 @@ A value drawn in dark grey is one the pad's tier decided; one drawn in white is 
 Click the value (or its caption) and type. Enter sets it, Escape leaves it as it was, and a value
 that does not work out turns red and stays put. Sums, brackets and suffixes all work:
 
-- `400k`, `1.5M`, `2G`: thousands, millions, billions. `B` is buckets and works on a fluid only:
-  `2B` is 2000 mB.
+- `400k`, `1.5M`, `2G`: thousands, millions, billions. `B` is buckets and works on a fluid or a
+  chemical only: `2B` is 2000 mB.
 - `64*3`, `(2k+500)/2`, `-3`: the four operators, brackets, a sign.
 - `2s`: seconds, for Delay. `40t` is the same thing in ticks.
 - Units are ignored: `500 mB` and `20 FE` read as 500 and 20.
@@ -56,7 +56,8 @@ it back up to the limit (or type anything at or above it) and it follows the tie
 fitted later is felt at once.
 
 Only sending is held to it: a receiving pad takes all a send brings that its block has room
-for, and what is pushed in through a pad is not counted either. To hold a receiver of items or of a fluid back, use Keep.
+for, and what is pushed in through a pad is not counted either. To hold a receiver
+of items, of a fluid or of a chemical back, use Keep. A chemical's Amount and Delay are a fluid's.
 
 ## Delay
 

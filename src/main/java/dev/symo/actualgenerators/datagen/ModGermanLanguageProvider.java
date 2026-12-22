@@ -185,6 +185,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.fell.hint", "Tiefere Stürze zahlen mehr, bis zur Obergrenze");
         add("gui.actualgenerators.filter.add", "Eintrag hinzufügen");
         add("gui.actualgenerators.filter.add.hint", "Links: das Item · Rechts: sein Fluid · Oder aus JEI ziehen");
+        add("gui.actualgenerators.filter.add.hint.chemicals", "Links: das Item · Rechts: sein Fluid oder seine Chemikalie · Oder aus JEI ziehen");
         add("gui.actualgenerators.filter.add.item", "Item / Fluid");
         add("gui.actualgenerators.filter.add.item.tip", "Ein Item oder das Fluid in einem Eimer oder Tank-Item");
         add("gui.actualgenerators.filter.add.tag", "Tag");
@@ -376,6 +377,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.keep.leaves", "Soll %s: sendet nur, was darüber liegt");
         add("gui.actualgenerators.link.keep.off", "Soll: aus");
         add("gui.actualgenerators.link.keep.stops", "Soll %s: füllt nur bis dahin");
+        add("gui.actualgenerators.link.kind.chemical", "Chemikalien");
         add("gui.actualgenerators.link.kind.energy", "Energie");
         add("gui.actualgenerators.link.kind.fluid", "Fluide");
         add("gui.actualgenerators.link.kind.item", "Items");
@@ -420,6 +422,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.range", "Reichweite: %s");
         add("gui.actualgenerators.link.rate.comparator", "Sendet die Komparatorstärke");
         add("gui.actualgenerators.link.rate.energy", "%s FE/t (%s/%st)");
+        add("gui.actualgenerators.link.rate.chemical", "%s mB/t (%s/%st)");
         add("gui.actualgenerators.link.rate.fluid", "%s mB/t (%s/%st)");
         add("gui.actualgenerators.link.rate.gives", "Gibt die Stärke des Kanals ab");
         add("gui.actualgenerators.link.rate.item", "%s Items/t (%s/%st)");

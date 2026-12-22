@@ -2,10 +2,12 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
+import dev.symo.actualgenerators.gametest.ForeignInventories.Flasks;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -163,6 +165,30 @@ public final class PadPriorityTests {
         helper.succeed();
     }
 
+    /** And of a pushed chemical. */
+    @GameTest(template = PLATFORM)
+    public static void evenSplitSharesAPushedChemicalAmongTheHighestPriority(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        Flasks low = behindAPad(helper, LOW, new Flasks(1, Long.MAX_VALUE));
+        Flasks first = behindAPad(helper, FIRST, new Flasks(1, 3000));
+        Flasks second = behindAPad(helper, SECOND, new Flasks(1, 3000));
+        door(helper, TransferKind.CHEMICAL, Distribution.EVEN_SPLIT);
+        PadFace door = face(helper, SOURCE_PAD);
+
+        helper.assertValueEqual(door.pushChemical(ForeignInventories.GAS, 3000, false), 3000L, "all taken");
+        helper.assertValueEqual(low.amountOf(ForeignInventories.GAS), 0L,
+                "even split of a chemical: the lower priority gets no share while a higher one has room");
+        helper.assertValueEqual(first.amountOf(ForeignInventories.GAS), 1500L, "half to one of the higher two");
+        helper.assertValueEqual(second.amountOf(ForeignInventories.GAS), 1500L, "and half to the other");
+
+        helper.assertValueEqual(door.pushChemical(ForeignInventories.GAS, 3000, false), 3000L, "the second fills both");
+        helper.assertValueEqual(door.pushChemical(ForeignInventories.GAS, 2000, false), 2000L,
+                "and with both of the higher two full a push is still taken");
+        helper.assertValueEqual(low.amountOf(ForeignInventories.GAS), 2000L,
+                "even split of a chemical: once every receiver above it is full the lower priority gets the whole of it");
+        helper.succeed();
+    }
+
     /** And of a pushed charge. */
     @GameTest(template = PLATFORM)
     public static void evenSplitSharesAPushedChargeAmongTheHighestPriority(GameTestHelper helper) {
@@ -293,6 +319,33 @@ public final class PadPriorityTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(first.amountOf(Fluids.WATER), 2 * amount, "one of the higher two is full");
                     helper.assertValueEqual(second.amountOf(Fluids.WATER), 2 * amount, "and so is the other");
+                })
+                .thenSucceed();
+    }
+
+    /** A chemical. */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void anEvenSplitOfAChemicalOnTheClockGoesAPriorityAtATime(GameTestHelper helper) {
+        int amount = (int) MachineTier.NONE.linkAmount(TransferKind.CHEMICAL);
+        Flasks source = behindAPad(helper, SOURCE, new Flasks(1, Long.MAX_VALUE).with(0, ForeignInventories.GAS, 2L * amount));
+        Flasks low = behindAPad(helper, LOW, new Flasks(1, Long.MAX_VALUE));
+        Flasks first = behindAPad(helper, FIRST, new Flasks(1, 2L * amount));
+        Flasks second = behindAPad(helper, SECOND, new Flasks(1, 2L * amount));
+        helper.startSequence()
+                .thenExecute(() -> sender(helper, TransferKind.CHEMICAL, Distribution.EVEN_SPLIT))
+                .thenWaitUntil(() -> helper.assertValueEqual(source.amountOf(ForeignInventories.GAS), 0L, "the sender has sent two sends' worth"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(low.amountOf(ForeignInventories.GAS), 0L,
+                            "even split of a chemical on the clock: the lower priority gets nothing while a higher one has room");
+                    helper.assertValueEqual(first.amountOf(ForeignInventories.GAS), (long) amount, "half of the two sends in one of the higher two");
+                    helper.assertValueEqual(second.amountOf(ForeignInventories.GAS), (long) amount, "and half in the other");
+                    source.insert(ForeignInventories.GAS, 4L * amount, false);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(low.amountOf(ForeignInventories.GAS), 2L * amount,
+                        "even split of a chemical on the clock: what the higher two had no room for is with the lower priority"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(first.amountOf(ForeignInventories.GAS), 2L * amount, "one of the higher two is full");
+                    helper.assertValueEqual(second.amountOf(ForeignInventories.GAS), 2L * amount, "and so is the other");
                 })
                 .thenSucceed();
     }

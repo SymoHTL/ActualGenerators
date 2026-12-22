@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.logistics.ChemicalStore;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -11,6 +13,7 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -37,8 +40,9 @@ import java.util.List;
  * A filter: two rows that pass and two rows that never do, on an item a pad holds.
  *
  * <p>Use it to open it. A left click with something on the cursor writes that item into a slot, a
- * right click writes the fluid inside it, an empty hand clears the slot. Crouch and use it on a
- * chest, a tank or a machine to put every item and fluid in it on the list, or on a pad to put the
+ * right click writes the fluid (or, with a mod that has them, the chemical) inside it, an empty
+ * hand clears the slot. Crouch and use it on a
+ * chest, a tank or a machine to put every item, fluid and chemical in it on the list, or on a pad to put the
  * pad's filter on the end of it. Craft a set one with a blank one to copy it onto both; craft a set
  * one on its own to blank it.
  */
@@ -74,6 +78,10 @@ public class FilterItem extends Item {
         return !(filter.getItem() instanceof FilterItem) || contents(filter).allowsFluid(fluid, receiving);
     }
 
+    public static boolean allowsChemical(ItemStack filter, ResourceLocation chemical, boolean receiving) {
+        return !(filter.getItem() instanceof FilterItem) || contents(filter).allowsChemical(chemical, receiving);
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -88,7 +96,7 @@ public class FilterItem extends Item {
     }
 
     /**
-     * Crouch and use on a chest, a tank or a machine: every item and every fluid in it goes on
+     * Crouch and use on a chest, a tank or a machine: every item, fluid and chemical in it goes on
      * the list as an exact entry, each once and none the list already lets through by an exact
      * entry, up to {@link FilterContents#MAX_ENTRIES} (Symo's pick 8, {@code design/pad-window.md}).
      * The block is read through its item and fluid capabilities, the whole of it where it has one
@@ -132,7 +140,8 @@ public class FilterItem extends Item {
             if (fluids == null) {
                 fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, context.getClickedFace());
             }
-            if (items == null && fluids == null) {
+            ChemicalStore chemicals = Chemicals.at(level, pos, context.getClickedFace());
+            if (items == null && fluids == null && chemicals == null) {
                 return InteractionResult.PASS;
             }
             if (level.isClientSide) {
@@ -152,8 +161,15 @@ public class FilterItem extends Item {
                     tanks.add(fluid);
                 }
             }
-            empty = inside.isEmpty() && tanks.isEmpty();
-            after = before.withItemsOf(inside).withFluidsOf(tanks);
+            List<ResourceLocation> gases = new ArrayList<>();
+            for (int tank = 0; chemicals != null && tank < chemicals.tanks(); tank++) {
+                ResourceLocation chemical = chemicals.chemicalIn(tank);
+                if (chemical != null) {
+                    gases.add(chemical);
+                }
+            }
+            empty = inside.isEmpty() && tanks.isEmpty() && gases.isEmpty();
+            after = before.withItemsOf(inside).withFluidsOf(tanks).withChemicalsOf(gases);
         }
 
         int added = after.size() - before.size();

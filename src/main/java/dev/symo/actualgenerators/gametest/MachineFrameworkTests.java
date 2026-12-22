@@ -2378,9 +2378,10 @@ public final class MachineFrameworkTests {
                 "the walk found the side panels' faces: " + cycles);
         helper.assertTrue(cycles.getOrDefault("hatch face", 0) > 5, "the walk found the hatches' faces: " + cycles);
         helper.assertValueEqual(cycles.getOrDefault("seed mode", 0), 1, "seed mode buttons the walk found");
-        helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 11,
-                "redstone buttons the walk found in the pad window (three on three tabs, In and Out on the redstone tab)");
-        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), 3,
+        int moved = TransferKind.moved().length;
+        helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 3 * moved + 2,
+                "redstone buttons the walk found in the pad window (three on every tab but the redstone one, which has In and Out)");
+        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), moved,
                 "spread buttons the walk found in the pad window (none on the redstone tab)");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " cycling buttons went wrong, every one in the log as [cycle]; the first: "

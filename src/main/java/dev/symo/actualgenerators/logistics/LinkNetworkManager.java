@@ -359,7 +359,7 @@ public class LinkNetworkManager extends SavedData {
             }
             List<NetworkOverview.Link> links = new ArrayList<>();
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                for (TransferKind kind : TransferKind.all()) {
+                for (TransferKind kind : TransferKind.listed()) {
                     PadChannel link = face.link(channel, kind);
                     if (link.participates()) {
                         links.add(new NetworkOverview.Link(channel, kind,
@@ -1268,7 +1268,7 @@ public class LinkNetworkManager extends SavedData {
             return false;
         }
         PowerBank power = new PowerBank(loadedInjectors(network));
-        // Items and fluids pay the injectors; energy moves free, so a network whose injectors
+        // Items, fluids and chemicals pay the injectors; energy moves free, so a network whose injectors
         // are flat still carries energy (design/energy-tiers.md).
         boolean paid = power.available() > 0;
         if (!paid && !carriesEnergy(network)) {
@@ -1283,7 +1283,7 @@ public class LinkNetworkManager extends SavedData {
             if (kinds == 0) {
                 continue;
             }
-            for (TransferKind kind : TransferKind.material()) {
+            for (TransferKind kind : TransferKind.moved()) {
                 if ((kinds & ChannelSettings.bit(kind)) == 0 || !paid && kind != TransferKind.ENERGY) {
                     continue;
                 }

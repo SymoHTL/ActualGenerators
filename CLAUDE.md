@@ -250,6 +250,9 @@ takes none of an item is asked about it once a send, a store keeps one part-fill
 item whether it is sent to or pushed into, a fluid send worth less than one FE of toll pays
 one, an energy send costs the injector nothing and a flat injector still carries energy,
 a block that offers another store after a block update is asked again),
+`PadChemicalTests` (a chemical on the pads, on stand-in tanks: a fluid's rate and price, tanks held
+to a rate a call, its Filter, Keep, spread, push and window tab; an older pad's save keeps every
+Filter in its slot),
 `PatternPushTests` (a pattern pushed into a pad goes whole to one machine or nowhere, over two
 networks, blocking per machine, two parts packed slot by slot, the spread's turn kept),
 `PadLifecycleTests` (a pad that comes off drops itself and all it held, one pad per face; a
@@ -489,7 +492,8 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
 - *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
-  claims under FTB Chunks itself), `ModernIndustrializationTests` (AE2 patterns of items and
+  claims under FTB Chunks itself), `MekanismChemicalTests` (Mekanism's tanks, tube and infuser at
+  the pads), `ModernIndustrializationTests` (AE2 patterns of items and
   fluids into its multiblocks and its Chemical Reactor) and `BuildersToolTests` (a wall of pads laid by the pack's
   Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
@@ -500,6 +504,11 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   reordered. A data component whose codec is a bare type
   (no field names) is frozen by its id alone. A save of every block entity read back with the
   old jar would be the gate.
+- *A changed wire form raises the protocol version* (`ModNetwork`, `registrar("2")`): a stream
+  codec of an item component or a payload, or a window's container data, read by a client with
+  the older jar is garbage in the middle of play; with the version raised NeoForge refuses that
+  client at the door and names the mod. None; a list of the wire forms frozen like the save keys
+  would be the gate (`knowledge/pads-chemicals.md`).
 - *A button range over a fixed set stays narrower than the gap to the next id*: none; the
   walker `everyMenuButtonHasItsOwnId` sees the bases only. A range constant that names its
   width, read by that walker, would be the gate (`knowledge/windows-and-ui.md`).
@@ -1265,6 +1274,15 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     Symo, 2026-12-15: "we have to be able to make the delay only 1t, some setups require 1 tick
     stuff" — gate `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate`.
   - Sixteen channels, each carrying any set of kinds, every setting per kind (`PadChannel`);
+    **Mekanism's chemicals are one of the kinds, only in a game with a mod that has them**
+    (`logistics/Chemicals.present()`; Symo, 2026-12-22: "maybe chemical support in the pads"):
+    a tab, a Filter slot, the fluid's rate, price and steps, nothing of its own. The pads ask
+    `ChemicalStore` and `Chemicals` and never name that mod (`compat/mekanism/MekanismCompat`
+    registers itself). `TransferKind` constants and Filter slots are saved by number: a new one
+    goes LAST. An AE2 pattern with a chemical is refused whole — gates `PadChemicalTests`, the two
+    chemical cases of `PadPriorityTests`, and among Mekanism itself (`-Pcompat` only)
+    `MekanismChemicalTests`; what the client draws of it is the HAZARD "A screen draws the
+    picture the menu names". `knowledge/pads-chemicals.md`;
     redstone is the fourth kind, free, read on every pass, every pad block muted while any one
     reads (pads never see pads, a repeater between them does). **A pad hears redstone at its
     OWN block and nowhere else** (`LogicPadBlockEntity.hearRedstone`, one read for every face
@@ -1551,11 +1569,12 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
   a server without them, a CI step; and for what a server never loads (screens, renderers),
   `checkJarShipsOnlyTheMod` in `./gradlew build`: a class outside `compat/` names no class of
-  JEI, Jade, GuideME, AE2, Modern Industrialization or spark, and names a class of `compat/` only as one of the doors
-  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat` and `MiCompat`, the pad screen to
+  JEI, Jade, GuideME, AE2, Modern Industrialization, Mekanism or spark, and names a class of `compat/` only as one of the doors
+  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, `MiCompat` and `MekanismCompat`, the pad screen to
   `GuideCompat`), each of which asks `ModList` first. That a door asks first is HAZARD (no
-  gate; a new door is read). AE2 and Modern Industrialization are the two our own code loads: `compat/ae2/Ae2Compat`
-  and `compat/mi/MiCompat` from the constructor, each behind its `ModList.isLoaded`, both jars `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
+  gate; a new door is read). AE2, Modern Industrialization and Mekanism are the three our own code loads: `compat/ae2/Ae2Compat`,
+  `compat/mi/MiCompat` and `compat/mekanism/MekanismCompat` from the constructor, each behind its
+  `ModList.isLoaded`, all three jars `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
   (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
   opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate
   `checkTheGuideNamesEveryItem`) and every page's tags are read as GuideME reads them (gate

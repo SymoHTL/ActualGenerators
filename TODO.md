@@ -22,9 +22,13 @@ machienes/multiblocks / 4 more stuff"
 - [x] 4a, "Build shopping list": the Build tab's tooltip lists every block the size set still
   takes, how many you carry of how many, green or red; on a Resize what the old walls give back
   counts as carried. Built 2026-12-22 (`knowledge/multiblocks.md`); untested in game.
-- [ ] 4b, more stuff: "idk we need more, maybe chemical support in the pads, generally more complete
-  of a mod". Mekanism's chemicals as a fifth kind of the pads; "AE2 for more mods" (the entry on
-  ports below).
+- [x] 4b, more stuff: "idk we need more, maybe chemical support in the pads, generally more complete
+  of a mod". Mekanism's chemicals as a fifth kind of the pads, built 2026-12-22
+  (`design/pads-chemicals.md`, its calls his to change; `knowledge/pads-chemicals.md`); untested
+  in game, on the click list.
+- [ ] 4c, "AE2 for more mods" (the entry on ports below).
+- [ ] His to change in the chemicals: an AE2 pattern with a chemical in it is refused whole, as
+  before; the rate and the price are a fluid's; radioactive ones move like any other.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour" (section 3 of that note says what each means). Each gets a note first.
 
@@ -844,6 +848,17 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **Chemicals on the pads (2026-12-22; server and every client need the same jar)**: with
+      Mekanism, a pad's window has five tabs, the third a violet flask, "Chemicals"; none of the
+      five pictures touches its box or its triangles. A pad on a chemical tank's front with Out
+      (its redstone button on Ignored), one on another tank's back with In, a charged Energy
+      Injector: the gas crosses, the line under the numbers says mB/t. A Filter in that tab's
+      slot: right click its entry slot with a filled tank, or drag a chemical in from JEI, and
+      the entry shows the chemical's picture in its colour and its name; crouch and use a Filter
+      on a tank and its chemical is listed. Push on, Out off, and the tank set to eject: the gas
+      crosses with nothing configured but the door. A pad set up before today still has every
+      Filter on the tab it was on. A client with an older jar is refused at the door with a
+      message naming the mod.
 - [ ] **The Build tab's shopping list (2026-12-22)**: hover the Build tab of a controller that
       does not stand: a line for each block with "carried / needed", red where some are missing,
       green where there are enough; step the size and the numbers follow; put a stack of Machine

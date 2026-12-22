@@ -70,7 +70,7 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
             }
             ListTag channels = new ListTag();
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                for (TransferKind kind : TransferKind.all()) {
+                for (TransferKind kind : TransferKind.listed()) {
                     PadChannel link = face.link(channel, kind);
                     if (!link.participates()) {
                         continue;

@@ -63,7 +63,7 @@ import java.util.OptionalLong;
  */
 public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
-    /** Seven-by-seven pictures of the four kinds, for the tabs: a chest, a drop, a bolt, a torch's head. */
+    /** Seven-by-seven pictures of the kinds, by ordinal, for the tabs: a chest, a drop, a bolt, a torch's head, a flask. */
     static final String[][] GLYPHS = {
             {
                     ".#####.",
@@ -96,7 +96,15 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                     ".......",
                     ".......",
                     ".......",
-                    "......."}};
+                    "......."},
+            {
+                    ".#####.",
+                    "..#.#..",
+                    "..#.#..",
+                    ".#...#.",
+                    ".#####.",
+                    "#######",
+                    "#######"}};
 
     /** The torch's stick, drawn under its head in brown: a red silhouette alone was a second bolt. */
     static final String[] STICK = {
@@ -478,7 +486,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
      */
     private void drawTabs(GuiGraphics graphics, @Nullable PadFace pad, int mouseX, int mouseY) {
         int channel = menu.activeChannel();
-        for (TransferKind kind : TransferKind.all()) {
+        for (TransferKind kind : LogicPadMenu.tabs()) {
             MachineLayout.Box box = LogicPadMenu.tabButton(kind);
             boolean open = kind == menu.activeKind();
             int fill = open ? Chrome.PANEL : CLOSED_TAB;
@@ -490,16 +498,16 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             int x = box.x();
             int y = box.y();
             if (kind == TransferKind.REDSTONE) {
-                glyph(graphics, STICK, x + 15, y + 3, Chrome.TORCH_BROWN);
+                glyph(graphics, STICK, x + LogicPadMenu.tabGlyph(), y + 3, Chrome.TORCH_BROWN);
             }
-            glyph(graphics, GLYPHS[kind.ordinal()], x + 15, y + 3, kindInk(kind, ink));
+            glyph(graphics, GLYPHS[kind.ordinal()], x + LogicPadMenu.tabGlyph(), y + 3, kindInk(kind, ink));
             LogicPadMenu.Arrows arrows = menu.arrows(channel, kind);
             int arrowInk = arrowInk(arrows, ink, fill);
             if (arrows.sends()) {
-                triangleUp(graphics, leftPos + x + 28, topPos + y + 3, arrowInk);
+                triangleUp(graphics, leftPos + x + LogicPadMenu.tabArrow(), topPos + y + 3, arrowInk);
             }
             if (arrows.receives()) {
-                triangleDown(graphics, leftPos + x + 28, topPos + y + 8, arrowInk);
+                triangleDown(graphics, leftPos + x + LogicPadMenu.tabArrow(), topPos + y + 8, arrowInk);
             }
 
             MachineLayout.Box carry = LogicPadMenu.carryBox(kind);
@@ -672,13 +680,14 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
                 : "gui.actualgenerators.link.kind." + kind.name().toLowerCase(Locale.ROOT));
     }
 
-    /** The colour a kind is drawn in: the drop's blue, the bolt's red, the torch's, the given ink for items. */
+    /** The colour a kind is drawn in: the drop's blue, the bolt's red, the torch's, the flask's violet, the given ink for items. */
     private static int kindInk(TransferKind kind, int itemInk) {
         return switch (kind) {
             case ITEM -> itemInk;
             case FLUID -> Chrome.DROP_BLUE;
             case ENERGY -> Chrome.BOLT_RED;
             case REDSTONE -> Chrome.REDSTONE_RED;
+            case CHEMICAL -> Chrome.FLASK_VIOLET;
         };
     }
 
@@ -914,7 +923,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (editing != EDIT_CHANNEL && over(mouseX, mouseY, LogicPadMenu.CHANNEL_BAND)) {
             return bandTooltip();
         }
-        for (TransferKind kind : TransferKind.all()) {
+        for (TransferKind kind : LogicPadMenu.tabs()) {
             if (over(mouseX, mouseY, LogicPadMenu.carryBox(kind))) {
                 return carryTooltip(kind);
             }
@@ -993,7 +1002,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         } else {
             title.append(": ");
             boolean first = true;
-            for (TransferKind kind : TransferKind.all()) {
+            for (TransferKind kind : TransferKind.listed()) {
                 if ((kinds & ChannelSettings.bit(kind)) == 0) {
                     continue;
                 }
@@ -1265,7 +1274,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             }
             return true;
         }
-        for (TransferKind kind : TransferKind.all()) {
+        for (TransferKind kind : LogicPadMenu.tabs()) {
             if (over(mouseX, mouseY, LogicPadMenu.carryBox(kind))) {
                 press(LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal());
                 return true;

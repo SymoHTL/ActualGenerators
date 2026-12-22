@@ -18,6 +18,7 @@ field CrushingRecipe ingredient
 field CrushingRecipe result
 field CrushingRecipe ticks
 field FilterContents blacklist
+field FilterContents chemical
 field FilterContents entries
 field FilterContents fluid
 field FilterContents item

@@ -59,8 +59,8 @@ there is nothing on them for a tier to speed up.
 
 ## On a pad
 
-| Tier | Items | Fluids | Energy |
-|------|-------|--------|--------|
+| Tier | Items | Fluids, chemicals | Energy |
+|------|-------|-------------------|--------|
 | none | 0.4 /t | 256 mB/t | 2,048 FE/t |
 | iron | 2 /t | 1,024 mB/t | 32,768 FE/t |
 | gold | 8 /t | 4,096 mB/t | 524,288 FE/t |

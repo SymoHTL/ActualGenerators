@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.compat.jei;
 
 import dev.symo.actualgenerators.client.LogicPadScreen;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -9,6 +10,7 @@ import dev.symo.actualgenerators.network.SetFilterPayload;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -19,8 +21,8 @@ import java.util.List;
 /**
  * Dragging an ingredient out of JEI onto the pad window's filter slot puts it on the Filter in
  * the slot, without opening the filter (Symo's C6, {@code design/pad-window.md}). Only a slot that
- * holds a Filter is a target. On the fluids tab an item holding a fluid lands as that fluid, the
- * way a right click writes it in the filter's own window.
+ * holds a Filter is a target. On the fluids tab an item holding a fluid lands as that fluid, and
+ * on the chemicals tab one holding a chemical as that chemical, the way a right click writes it in the filter's own window.
  */
 public class PadFilterGhostHandler implements IGhostIngredientHandler<LogicPadScreen> {
 
@@ -54,6 +56,12 @@ public class PadFilterGhostHandler implements IGhostIngredientHandler<LogicPadSc
             FluidStack inside = FilterContents.fluidIn(stack);
             if (!inside.isEmpty()) {
                 return FilterContents.Entry.ofFluid(inside);
+            }
+        }
+        if (tab == TransferKind.CHEMICAL && value instanceof ItemStack stack) {
+            ResourceLocation inside = Chemicals.inside(stack);
+            if (inside != null) {
+                return FilterContents.Entry.ofChemical(inside);
             }
         }
         return FilterGhostHandler.asEntry(value);

@@ -50,6 +50,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `ShapeMatcher.getMatchedHatches`, `ConfigurableFluidStack.canPipesInsert`, read off 2.5.14), so
   every call is guarded: a `LinkageError` is logged once and its hatches are machines of their own
   again. HAZARD: that fallback has no test, no version that moved something is at hand.
+  `compat/mekanism/MekanismCompat` the same way behind `mekanism` (since 2026-12-22): the pads'
+  chemicals (`knowledge/pads-chemicals.md`). It uses that mod's API package and one class outside
+  it, `mekanism.common.capabilities.Capabilities`, which is where its block capability is kept.
   Checked by `./gradlew runGameTestServer -Pbare`: the run with JEI, Jade, GuideME and spark
   left off, every gametest on a server that has our jar alone (a CI step since 2026-12-08;
   seen red with a `new ActualGeneratorsJadePlugin()` in the mod's constructor).

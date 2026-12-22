@@ -10,8 +10,8 @@ item_ids:
 # Filters
 
 A **Filter** is an item. Set it up in its own window, then drop it into the pad's filter slot: one
-slot per channel and kind (items, fluids, and the redstone tab's stock), shown on the tab you have
-open, at the end of its row of switches. No filter, or a blank one, lets everything through.
+slot per channel and kind (items, fluids, Mekanism's chemicals, and the redstone tab's stock), shown
+on the tab you have open, at the end of its row of switches. No filter, or a blank one, lets everything through.
 
 <RecipeFor id="actualgenerators:filter" />
 
@@ -29,6 +29,9 @@ The page has a slot. Click it with an item in hand and that is the entry; right 
 is the **fluid** inside the item, so a water bucket right-clicked in is a water entry. Ingredients
 drag straight out of JEI onto the slot. An entry is an item or a fluid, never both; the channel's
 kind decides which entries the pad reads.
+
+With Mekanism, a right click with an item that holds a **chemical** makes an entry of that chemical,
+and a chemical drags out of JEI like a fluid. A tag works on chemicals too; there is no NBT to match.
 
 Under the slot, the item's data is text you can edit: its components as they are saved, one per
 line. Change a line, delete one, or type components onto an item that had none, then **Apply**;
@@ -69,8 +72,8 @@ the pad. See [Redstone over the network](redstone.md).
 
 ## Listing what is in a chest
 
-Crouch and use a filter on a chest, a barrel, a tank or a machine: every item and every fluid in it
-goes on the list as an entry, after what is there already. Anything already on the list goes on
+Crouch and use a filter on a chest, a barrel, a tank or a machine: every item, fluid and chemical in
+it goes on the list as an entry, after what is there already. Anything already on the list goes on
 once, and the list stops at sixty-four.
 
 Crouch and use it on a pad and the pad's filter goes on the end of it: the one on the channel and
@@ -79,7 +82,7 @@ its list. Holding a stack of filters, one comes off it with the list and the res
 
 With JEI, drag an item or a fluid onto the filter slot in a pad's window: it goes on the end of
 the filter in that slot without opening it. On the fluids tab a bucket or a tank goes on as the
-fluid inside it.
+fluid inside it, and on the chemicals tab as the chemical.
 
 ## Copying and blanking
 

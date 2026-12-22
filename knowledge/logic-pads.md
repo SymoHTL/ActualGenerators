@@ -107,6 +107,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `aPausedRedstoneReceiverPutsOutNothing`,
     `theResetTabBlanksThePadAndGivesBackItsFiltersAndUpgrades`,
     `aChannelNameIsTheNetworksAndOnlyItsPlayersNameIt`.
+  - **Chemicals are the fifth kind** (`TransferKind.CHEMICAL`, since 2026-12-22), there only in a game
+    with a mod that has them; `knowledge/pads-chemicals.md`. Where this page says four tabs,
+    forty-eight Filter slots or sixty-four links, that is the window and the pad without it.
   - **Redstone is the fourth kind** (`TransferKind.REDSTONE`; machine code walks
     `TransferKind.material()` and never sees it, `SideConfig` stays 3×6). Nothing is moved: a
     channel's level is the max of what its Out pads read off their blocks, and every In pad puts

@@ -192,15 +192,19 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
 // the classes directory), so an exclude that took one class too many would first show there.
 // And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2,
-// Modern Industrialization or spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// Modern Industrialization, Mekanism or spark, and names a class of compat/ only where it is one of the doors listed here, each of
 // which asks ModList first. The gametests without those mods (-Pbare) run a server, which
 // loads no screen; a screen that named JEI would first fail in a player's game without JEI.
 def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
                  'aztech/modern_industrialization/', 'aztech.modern_industrialization.',
+                 // Not 'mekanism/' alone: our own compat/mekanism/ has that in its path.
+                 'mekanism/api/', 'mekanism.api.', 'mekanism/common/', 'mekanism.common.',
+                 'mekanism/client/', 'mekanism.client.',
                  'me/lucko/spark/', 'me.lucko.spark.']
 def compatDoors = [
         'dev/symo/actualgenerators/ActualGenerators.class'        : ['dev/symo/actualgenerators/compat/ae2/Ae2Compat',
-                                                                     'dev/symo/actualgenerators/compat/mi/MiCompat'],
+                                                                     'dev/symo/actualgenerators/compat/mi/MiCompat',
+                                                                     'dev/symo/actualgenerators/compat/mekanism/MekanismCompat'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
@@ -1429,6 +1433,9 @@ dependencies {
     // Modern Industrialization's multiblock hatches (compat/mi), the same way: a pattern pushed
     // through the pads asks which structure a hatch belongs to, only when that mod is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('modern-industrialization:') }}"
+    // Mekanism's chemicals (compat/mekanism), the same way: a kind the pads carry only when that
+    // mod is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('mekanism:') }}"
 
     // GuideME's open-a-page call (compat/guideme): what the pad window's Guide tab presses,
     // compiled against and never a dependency; a screen asks for it only when GuideME is there.
