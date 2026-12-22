@@ -39,7 +39,8 @@ The game's text is in English and German; the guide is in English.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
-  why, and the next press of the tab finishes it.
+  why, and the next press of the tab finishes it. The tab lists the blocks the size still takes
+  and how many of them you carry.
 
 ### Logistics
 
@@ -80,6 +81,15 @@ The game's text is in English and German; the guide is in English.
 - A GuideME guide with a page for every block and item. The pad window has a Guide tab that
   opens the Logic Pads page (only with GuideME installed), and the page "For Pack Makers" lists
   the config files, the recipe types, the tags and what another mod's block has to offer.
+
+### Recipe viewer
+
+- JEI pages that look like the machines' own windows: gauges for fluids, the energy bar, the
+  arrow at the recipe's own time, and under a multiblock's recipe a strip that steps through its
+  sizes. Pages for what the generators and the Crude Blast Furnace burn.
+- A calculator page for every multiblock: size, coils and upgrades in, blocks, materials and
+  what it makes a minute out; or type a goal and get the smallest box that reaches it.
+- A click on the arrow in a machine's window opens its pages.
 
 ### Known issues
 

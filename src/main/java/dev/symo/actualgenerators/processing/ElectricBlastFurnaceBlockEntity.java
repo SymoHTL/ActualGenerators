@@ -363,9 +363,13 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     /** FE a tick for one item at this heat (the running lot's own), before upgrades. */
     @Override
     protected int baseEnergyPerTick() {
-        int at = Math.max(1, lot > 0 ? lotHeat : heat);
+        return energyPerItemTickAt(lot > 0 ? lotHeat : heat);
+    }
+
+    /** The same for a furnace of the given heat: the hotter, the more a tick and the fewer ticks. */
+    public static int energyPerItemTickAt(int heat) {
         int copper = Math.max(1, ServerConfig.valueOr(ServerConfig.EBF_COPPER_COIL_HEAT, 2));
-        return (int) Math.min(Integer.MAX_VALUE, (long) energyPerItemTickOnCopper() * at / copper);
+        return (int) Math.min(Integer.MAX_VALUE, (long) energyPerItemTickOnCopper() * Math.max(1, heat) / copper);
     }
 
     /** Ticks the running lot takes with the upgrades in now; zero between lots. */

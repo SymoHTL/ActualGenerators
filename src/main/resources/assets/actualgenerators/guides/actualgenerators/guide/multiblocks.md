@@ -98,6 +98,17 @@ drawn, so the picture empties as you build.
 
 The preview is yours alone. Nothing about it reaches the server or other players.
 
+## Planning it
+
+With JEI installed, look up the uses of a controller and turn to its **Multiblocks** page. It is
+a calculator: `-` and `+` set the size, the coils and the upgrades, and a picture shows the
+structure as it will stand. **Blocks** lists every block it takes and, under **Made of**, what
+those blocks are crafted from. **Output** says how large a batch is, how long it takes, the FE/t
+and what goes in and comes out a minute, for each recipe. **Goal** works it backwards: type the
+rate you want and the page turns to the smallest structure, coils and upgrades that reach it, or
+says how many of the largest it takes. A click on the arrow in a controller's window opens its
+pages.
+
 ## Building it
 
 The tab on the right edge of a controller's window builds the structure for you. It lays the
@@ -111,6 +122,10 @@ block of its own that the new shape does not want, hands them back to you, and l
 Nothing that is not the structure's own is ever broken. What the buffer held stays through it —
 and stops when you run out, saying what it ran out of. Anything already in the right place is
 left alone, so you can build half of it by hand and press the tab for the rest.
+
+Hover the tab for the shopping list: every block the size still takes, how many you carry of how
+many it needs, green when that is enough and red when it is not. For a Resize, what the old walls
+give back is counted in.
 
 Two things it will not do: it never breaks a block to make room, so dig the footprint out
 (pressing the tab switches the hologram on, what is in the way is red on it, and the tooltip
@@ -133,7 +148,8 @@ its centre, every second block from the outside in.
 Break any casing and it all goes dark the same tick. Nothing is scanned while nobody touches
 the shell: the controller looks again only when a casing, hatch or controller is placed or
 broken within its reach, when something inside a box changes, or when a chunk it reaches into
-loads.
+loads. What stands goes on standing while you lay blocks beside it, and a tap whose plate you
+widen by hand is the wider one on the last plate.
 
 A box will not form round anything inside it but air, and on the floor, a heating fluid. Nothing
 forms round two controllers. Casings and hatches cannot be pushed by pistons, so a sealed box

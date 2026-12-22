@@ -156,5 +156,6 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void onModelsBaked(ModelEvent.BakingCompleted event) {
         MultiblockPreviewRenderer.forgetAll();
+        BoxPicture.forgetAll();
     }
 }

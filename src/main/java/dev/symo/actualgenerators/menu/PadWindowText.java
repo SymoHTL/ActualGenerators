@@ -132,11 +132,11 @@ public final class PadWindowText {
         }
     }
 
-    static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
+    public static Line line(MachineLayout.Box box, Tone tone, Component... forms) {
         return aligned(box, Align.LEFT, 0, tone, forms);
     }
 
-    static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
+    public static Line aligned(MachineLayout.Box box, Align align, int lead, Tone tone, Component... forms) {
         List<Function<Component, Component>> fixed = new java.util.ArrayList<>(forms.length);
         for (Component form : forms) {
             fixed.add(ignored -> form);
@@ -160,7 +160,7 @@ public final class PadWindowText {
     }
 
     /** A box inside another: {@code dx}, {@code dy} from its corner, for a piece of text set into it. */
-    static MachineLayout.Box part(MachineLayout.Box box, String name, int dx, int dy, int width, int height) {
+    public static MachineLayout.Box part(MachineLayout.Box box, String name, int dx, int dy, int width, int height) {
         return new MachineLayout.Box(box.name() + " " + name, box.x() + dx, box.y() + dy, width, height);
     }
 
