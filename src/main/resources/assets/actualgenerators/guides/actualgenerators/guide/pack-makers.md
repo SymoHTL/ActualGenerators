@@ -117,8 +117,9 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
   again after a block update at that block.
 - A cable or pipe that takes a tick's worth a tick is served every tick, by a machine's face, a
   hatch and a pad alike.
-- With AE2, the pads on a pattern provider's faces take a whole pattern for one machine or
-  refuse it.
+- With AE2, the pads on a pattern provider's faces take a whole pattern, items and fluids, for
+  one machine or refuse it. The hatches of a standing Modern Industrialization multiblock are one
+  machine.
 - Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
   swapped into a wall, the Photovore's grazing) fires the break and place events as that
   player, and the Config Card's flood the right-click event for every pad it reaches, so a

@@ -25,6 +25,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.fml.ModList;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.mi.MiCompat;
 import org.slf4j.Logger;
 
 @Mod(ActualGenerators.MODID)
@@ -54,6 +55,10 @@ public class ActualGenerators {
         // A pattern provider pushes a pattern whole into a pad (compat/ae2); AE2 is never needed.
         if (ModList.get().isLoaded("ae2")) {
             Ae2Compat.init(modEventBus);
+        }
+        // The hatches of a multiblock of its are one machine to such a pattern (compat/mi).
+        if (ModList.get().isLoaded("modern_industrialization")) {
+            MiCompat.init();
         }
         modEventBus.addListener(ActualGenerators::onConfigLoad);
         modEventBus.addListener(ActualGenerators::onConfigReload);

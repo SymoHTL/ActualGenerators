@@ -66,7 +66,9 @@ The game's text is in English and German; the guide is in English.
   nobody placed is the first player's who links it.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
-  per ingredient gets every part; AE2's blocking mode counts per machine. AE2 is not required.
+  per ingredient gets every part; AE2's blocking mode counts per machine. Items and fluids go
+  together, and the hatches of one Modern Industrialization multiblock are one machine. Neither
+  mod is required.
 
 ### World
 

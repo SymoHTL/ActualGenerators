@@ -350,7 +350,9 @@ An AE2 pattern provider's pattern goes whole to one machine. Every pad on the
 provider's faces is one door, and all of a pattern's ingredients go to a single
 block whose pads take every one of them (a hatch counts as its structure's
 controller): a Metallurgic Infuser with one pad for the metal and one for the
-infusing item gets both. A pattern no machine can take whole is refused and
+infusing item gets both. Items and fluids go together, and the hatches of one
+standing Modern Industrialization multiblock count as one machine too, a pad on
+each input hatch. A pattern no machine can take whole is refused and
 AE2 keeps the ingredients; with blocking mode on, a machine still holding a
 pattern's ingredients gets no second one.
 

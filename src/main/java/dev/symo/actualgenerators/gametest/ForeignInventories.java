@@ -1,9 +1,12 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.ForeignMachines;
+import dev.symo.actualgenerators.logistics.WholePush;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -18,6 +21,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -53,6 +57,23 @@ public final class ForeignInventories {
                 (level, pos, state, blockEntity, side) -> installed(level, pos, IFluidHandler.class), STAND_IN);
         event.registerBlock(Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, blockEntity, side) -> installed(level, pos, IEnergyStorage.class), STAND_IN);
+        WholePush.ask(new ForeignMachines() {
+            @Override
+            public @Nullable BlockPos structureOf(Level level, BlockPos port) {
+                Vat vat = vatAt(level, port);
+                return vat == null ? null : vat.structure;
+            }
+
+            @Override
+            public boolean fillsFromOutside(Level level, BlockPos pos, int tank) {
+                Vat vat = vatAt(level, pos);
+                return vat == null || tank < vat.inputs.getTanks();
+            }
+        });
+    }
+
+    private static @Nullable Vat vatAt(Level level, BlockPos pos) {
+        return level.getBlockState(pos).is(STAND_IN) ? installed(level, pos, Vat.class) : null;
     }
 
     private static <T> @Nullable T installed(Level level, BlockPos pos, Class<T> type) {
@@ -538,6 +559,99 @@ public final class ForeignInventories {
                 given += out;
             }
             return gives.copyWithAmount(out);
+        }
+    }
+
+    /**
+     * A machine of another mod with item slots and tanks behind every face, or one port of its
+     * multiblock. Its last tanks are outputs: empty, valid for every fluid and never filled from
+     * outside, as Modern Industrialization's are. The structure is what only that mod knows; the
+     * pads hear it through the {@link ForeignMachines} this class answers with.
+     */
+    static final class Vat implements IItemHandler, IFluidHandler {
+        final ItemStackHandler slots;
+        final Tanks inputs;
+        private final int outputs;
+        private final @Nullable BlockPos structure;
+
+        Vat(int slots, Tanks inputs, int outputs, @Nullable BlockPos structure) {
+            this.slots = new ItemStackHandler(slots);
+            this.inputs = inputs;
+            this.outputs = outputs;
+            this.structure = structure;
+        }
+
+        int count(Item item) {
+            int held = 0;
+            for (int slot = 0; slot < slots.getSlots(); slot++) {
+                held += slots.getStackInSlot(slot).is(item) ? slots.getStackInSlot(slot).getCount() : 0;
+            }
+            return held;
+        }
+
+        @Override
+        public int getSlots() {
+            return slots.getSlots();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slots.getStackInSlot(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return slots.insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return slots.getSlotLimit(slot);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return slots.isItemValid(slot, stack);
+        }
+
+        @Override
+        public int getTanks() {
+            return inputs.getTanks() + outputs;
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return tank < inputs.getTanks() ? inputs.getFluidInTank(tank) : FluidStack.EMPTY;
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            return inputs.getTankCapacity(0);
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack stack) {
+            return true;
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            return inputs.fill(resource, action);
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            return FluidStack.EMPTY;
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            return FluidStack.EMPTY;
         }
     }
 
