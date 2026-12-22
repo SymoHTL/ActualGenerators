@@ -60,7 +60,15 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   line of the server's config in the run guide (section 2, step 6b), the build gate reading
   that nothing a removal made is left with no recipe (`design/continuum-2-balance.md`,
   section 11, the addendum). NOT RUN in a server or a game.
-- [ ] His to change in it (the agent's calls): the Hammer's own recipe out and the Hammer
+- [x] AE2 patterns of items and fluids. His question of 2026-12-22: "1 thing i just notices we have
+  passthourgh and good support for ae2 but what about recepies that hav eitems and fluids? (modern
+  industrialization?)"; his pick "Yes, always one machine (Recommended)". The hatches of one
+  standing Modern Industrialization multiblock are one machine to a pattern
+  (`compat/mi/MiCompat`), and two fluids at one machine need an input tank each
+  (`design/pads-and-ae2-patterns.md`, the last section). Needs a new jar on the server.
+- [ ] Another mod's multiblock with ports on separate blocks is still a machine a port; which
+  of the pack's mods those are was not looked up.
+- [ ] His to change in the crusher and Hammer change (the agent's calls): the Hammer's own recipe out and the Hammer
   hidden; Calcite Dust Modern; the crusher's other yields as they are (two dust a raw ore
   against the pack's one and a half, redstone 8, lapis 12, quartz 2, coal 2).
 - [ ] His to change in the ladder fix (the agent's calls, section 11 there): one hull for
@@ -811,6 +819,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
+      with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
+      Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,
+      In on for both kinds on that channel; a processing pattern with an item and a fluid. The
+      items and the fluid arrive in the two hatches of one furnace and the job finishes. A
+      Chemical Reactor needs one pad with both kinds on.
 - [ ] **FTB Continuum 2, the crusher and the Hammer (2026-12-22), NOT RUN anywhere**: with
       the new `actualgenerators_gates.js` and `actualgenerators_eras.js` in the server and
       `tunedBonusPermille = 0` in its `config/actualgenerators-server.toml`: the Hammer is

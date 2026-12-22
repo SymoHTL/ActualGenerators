@@ -191,15 +191,17 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // And the jar is ALL of the mod: every class and resource the build made that is not one of
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
 // the classes directory), so an exclude that took one class too many would first show there.
-// And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2 or
-// spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2,
+// Modern Industrialization or spark, and names a class of compat/ only where it is one of the doors listed here, each of
 // which asks ModList first. The gametests without those mods (-Pbare) run a server, which
 // loads no screen; a screen that named JEI would first fail in a player's game without JEI.
 def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
+                 'aztech/modern_industrialization/', 'aztech.modern_industrialization.',
                  'me/lucko/spark/', 'me.lucko.spark.']
 def compatDoors = [
-        'dev/symo/actualgenerators/ActualGenerators.class'        : 'dev/symo/actualgenerators/compat/ae2/Ae2Compat',
-        'dev/symo/actualgenerators/client/LogicPadScreen.class'   : 'dev/symo/actualgenerators/compat/guideme/GuideCompat',
+        'dev/symo/actualgenerators/ActualGenerators.class'        : ['dev/symo/actualgenerators/compat/ae2/Ae2Compat',
+                                                                     'dev/symo/actualgenerators/compat/mi/MiCompat'],
+        'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
 def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
@@ -254,9 +256,9 @@ def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
                         if (other != null) {
                             offenders << "${entry.name} names a class of another mod (${other}) outside compat/: a game without that mod cannot load it"
                         }
-                        def door = doors[entry.name]
+                        def open = doors[entry.name] ?: []
                         (body =~ /dev[\/.]symo[\/.]actualgenerators[\/.]compat[\/.][A-Za-z0-9_\/.$]+/).collect { it.replace('.', '/') }.unique().each { reached ->
-                            if (door == null || !(reached == door || reached.startsWith(door + '$'))) {
+                            if (!open.any { door -> reached == door || reached.startsWith(door + '$') }) {
                                 offenders << "${entry.name} names ${reached}: a class of compat/ is reached only through a door that asks ModList first (compatDoors in build.gradle)"
                             }
                         }
@@ -1424,6 +1426,9 @@ dependencies {
     // AE2's crafting-machine hook (compat/ae2): the AE2 of the pack's list, compiled against and
     // never a dependency; the mod loads it only when AE2 is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
+    // Modern Industrialization's multiblock hatches (compat/mi), the same way: a pattern pushed
+    // through the pads asks which structure a hatch belongs to, only when that mod is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('modern-industrialization:') }}"
 
     // GuideME's open-a-page call (compat/guideme): what the pad window's Guide tab presses,
     // compiled against and never a dependency; a screen asks for it only when GuideME is there.
@@ -1443,7 +1448,7 @@ dependencies {
     }
 
     // The pack's mods: at run time only, and on no classpath without -Pcompat or -Pbench (AE2's
-    // API is compiled against above).
+    // API and Modern Industrialization are compiled against above).
     if (compat || bench) {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
     }

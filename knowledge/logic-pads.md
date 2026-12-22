@@ -300,15 +300,20 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       split the parts over two machines. Now the pad AE2 asks and every pad on the provider's
       other target faces are ONE door: each part's candidates are the routes (door, pushing
       channel, receiver) whose filters and Keep allow the whole part, keyed by the block behind
-      the receiver (a hatch counts as its controller); a plan places every part in one machine,
+      the receiver (a hatch counts as its controller, and a Modern Industrialization hatch as its
+      standing structure: `ForeignMachines.structureOf`, answered by `compat/mi/MiCompat`, since
+      2026-12-22); a plan places every part in one machine,
       packing two parts that go through one face slot by slot (a furnace's top took raw iron
-      and coal each alone, not both), a fluid part a tank of its own; then it moves. Blocking is
+      and coal each alone, not both), two fluids at one block a tank each (`eachHasATank`: a tank
+      that holds the fluid, or an empty one a pipe may fill; counting tanks counted the outputs
+      too); then it moves. Blocking is
       AE2's switch read per machine (busy while a face the doors reach holds anything a pattern
       of that provider takes). Which machine first: the first pushing door's spread, Round Robin
       and Even Split going on after `PadFace.lastServed` (never saved). A store that promised
       and took less gives the rest back to the provider, then the floor at the door. Gates
       `PatternPushTests` (every run) and, among AE2 and Mekanism, `CompatTests.
-      anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
+      anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`; among AE2 and Modern
+      Industrialization, `ModernIndustrializationTests`.
     - **Nothing about the network is computed twice while nothing changes.** A network keeps
       its loaded pads and injectors (`Network.loaded`, `loadedInjectors`), its senders per
       channel and kind (`Network.senders`) and, on every sending link, that link's sorted

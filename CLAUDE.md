@@ -420,7 +420,7 @@ in `./gradlew build`, `checkJarShipsOnlyTheMod` (no class of the `bench`, `gamet
 package in the jar and none named by a class that is, none of datagen's cache, the gametests'
 structure templates or the bench hall, the licence there, every other class and resource
 the build made in it, and no class outside `compat/` naming another mod's class or a class of
-`compat/` past its two doors), `checkStacksAreSavedOneWay` (no stack read from a save
+`compat/` past its doors), `checkStacksAreSavedOneWay` (no stack read from a save
 anywhere but `machine/OversizedStacks`), `checkPadWindowTextIsFitted` (in every file of `client/` but `Chrome`: no `drawString`,
 `drawCenteredString`, `drawWordWrap` or `drawScrollingString`, no `Chrome.text`, `centred` or
 `button`, no `Button.builder(Component`, and no container screen left with the game's own
@@ -482,7 +482,8 @@ and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to thi
   walk over every item's tooltip lines would be the shape.
 - *Never copy another mod's textures*: not gateable; the mockup pipeline is the mitigation.
 - *The pads work against the pack's real mods*: `CompatTests`, `FtbChunksClaimTests` (the
-  claims under FTB Chunks itself) and `BuildersToolTests` (a wall of pads laid by the pack's
+  claims under FTB Chunks itself), `ModernIndustrializationTests` (AE2 patterns of items and
+  fluids into its multiblocks and its Chemical Reactor) and `BuildersToolTests` (a wall of pads laid by the pack's
   Construction Stick and Building Gadget, and walls moved by its Cut and Paste Gadget) run only with `-Pcompat`, by hand, before a release and after
   a change to `logistics/`; CI does not run them. A CI job with `-Pcompat` would be the gate (it
   downloads the pack's jars from Modrinth and CurseForge on every run).
@@ -1451,7 +1452,20 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     path asked each face alone for every ingredient, so an infuser fed by one pad for iron and one
     for redstone never got a pattern (Symo's pick of 2026-12-13, `design/pads-and-ae2-patterns.md`)
     — gates `PatternPushTests` and, among AE2 and Mekanism (`-Pcompat`), `CompatTests.
-    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
+    anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`. **The hatches of one
+    standing Modern Industrialization multiblock are one machine too, and two fluids of a
+    pattern need a tank each**: that mod is asked which structure a hatch is on the list of and
+    which tanks a pipe may fill (`logistics/ForeignMachines`, `compat/mi/MiCompat`), never a
+    guess by distance or by touching. Its item hatch and its fluid hatch were two machines, so a
+    pattern of items and fluids went nowhere and the job waited for good; and two fluids that
+    each fit the one free tank were both planned into it (Symo, 2026-12-22: "what about recepies
+    that hav eitems and fluids? (modern industrialization?)"; his pick "Yes, always one
+    machine") — gates `PatternPushTests.aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
+    `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
+    `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank` and, among AE2 and that mod itself
+    (`-Pcompat` only), `ModernIndustrializationTests`. HAZARD: another mod's multiblock with
+    ports on separate blocks is still a machine a port, and nothing says which mods those are;
+    no gate, a class under `compat/` for each is the fix.
 - Standalone playable, no hard deps. AE2 = recommended companion (crafting intentionally expensive), not required.
 - Progression gating: hybrid — tiers gate by material cost only (rushable), EXCEPT endgame
   (Tesla Array) which requires one End-tier milestone ingredient. The machine-gated progression
@@ -1495,11 +1509,11 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   (`knowledge/integrations.md`) — gate: `./gradlew runGameTestServer -Pbare`, every gametest on
   a server without them, a CI step; and for what a server never loads (screens, renderers),
   `checkJarShipsOnlyTheMod` in `./gradlew build`: a class outside `compat/` names no class of
-  JEI, Jade, GuideME, AE2 or spark, and names a class of `compat/` only as one of the doors
-  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat`, the pad screen to
+  JEI, Jade, GuideME, AE2, Modern Industrialization or spark, and names a class of `compat/` only as one of the doors
+  listed in `build.gradle` (`compatDoors`: the constructor to `Ae2Compat` and `MiCompat`, the pad screen to
   `GuideCompat`), each of which asks `ModList` first. That a door asks first is HAZARD (no
-  gate; a new door is read). AE2 is the one our own code loads: `compat/ae2/Ae2Compat`
-  from the constructor behind `ModList.isLoaded("ae2")`, AE2's API `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
+  gate; a new door is read). AE2 and Modern Industrialization are the two our own code loads: `compat/ae2/Ae2Compat`
+  and `compat/mi/MiCompat` from the constructor, each behind its `ModList.isLoaded`, both jars `compileOnly`. GuideME is data, and ONE call behind `ModList.isLoaded("guideme")` that only a screen makes
   (`compat/guideme/GuideCompat`, the pad window's Guide tab; its API `compileOnly`; the page it
   opens is a page, gate `PadWindowTests.theGuideTabOpensAPageTheGuideHas`), every item is named on a page (gate
   `checkTheGuideNamesEveryItem`) and every page's tags are read as GuideME reads them (gate

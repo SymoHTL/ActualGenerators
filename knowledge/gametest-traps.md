@@ -172,3 +172,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   again") and not for what it tests. The rig sets `setYRot` before the click and asserts the
   facing, the turned-to value in its message (2026-12-20). What turned the player was not
   found. HAZARD: no gate; a rig that places a facing block and assumes the look is not seen.
+- **A refusal is proved only beside something that goes, on the same rig.** The test of two fluids
+  at a Modern Industrialization reactor with one free tank (2026-12-22) swapped the reactor for a
+  fresh one first, and the swap dropped the pad with the block it was on: the pattern was refused
+  because nothing received at all, and the test stayed green with the rule it is named for switched
+  off. After the refusal the same push without the second fluid has to go. Found by the mutation.

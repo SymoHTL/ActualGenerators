@@ -23,7 +23,8 @@ refused and AE2 waits. The rig first, seen failing, then the change, before the 
 - A machine is the block behind a receiving pad; a hatch of ours counts as its controller, so a
   structure whose recipe needs two fluid hatches takes the pattern through both. Another mod's
   multiblock with its ports on separate blocks is separate machines (nothing tells a pad that
-  they belong together).
+  they belong together). OVERTAKEN for Modern Industrialization on 2026-12-22, his pick, the
+  last section here.
 - The doors are the pad AE2 asked and every other pad on the provider's faces that AE2 pushes
   out of (`getTargets`, all six for a block provider, the one for a provider part). Each door's
   pushing channels and their receivers are the routes; a part may take any route its door's
@@ -78,3 +79,69 @@ Mutations, each red with its own message and then restored (2026-12-13):
   `anAe2PatternProviderWaitsUntilTheWholePatternFitsAndThenSendsIt`.
 - Machines keyed by the pad rather than the block behind it (`machineOf` returning the pad's
   own position): all four furnace tests, "a pattern goes whole through one door: 0 + 0".
+
+## Items and fluids in one pattern (2026-12-22)
+
+Symo, a day into FTB Continuum 2, verbatim: "1 thing i just notices we have passthourgh and good
+support for ae2 but what about recepies that hav eitems and fluids? (modern industrialization?)"
+
+What was there: the hook hands over items and fluids alike and the plan places both, so a block
+that takes both through its pads got such a pattern whole. No test had ever pushed a fluid. And
+two things were wrong:
+
+- A Modern Industrialization multiblock takes items and fluids through hatches of their own, and
+  each hatch was a machine to the pads. No hatch takes both, so the pattern was refused everywhere
+  and the job waited for good.
+- Two fluids were counted against the number of tanks a block has, its output tanks and the ones
+  holding something else included. With one input tank free each fluid fits alone, both were
+  planned, and the second came back once the first was in: half a pattern in the machine.
+
+His pick (the question tool): **"Yes, always one machine (Recommended)"**, as offered: "Each input
+hatch gets a pad, and a pattern goes whole into one multiblock, items and fluids together. With
+AE2's blocking on, a multiblock gets one pattern at a time, even if it has two item hatches."
+
+He asked how the pads know: "how do the pads/ae2 know that they are taking to 1 multiblock with
+multiple hatches and not multiple machienes?" AE2 does not and need not: it hands the pattern to
+the pad. The pads ask Modern Industrialization. Its controller keeps the list of the hatches it
+matched when the shape stood up (`ShapeMatcher.getMatchedHatches`), its matcher listens to the
+chunks the shape spans (`ChunkEventListeners.listeners`), and a hatch's structure is the matcher in
+the hatch's own chunk whose list holds it. Never a guess by distance or by touching: twenty
+furnaces wall to wall are twenty machines. A hatch on no list (the shape does not stand) is a
+machine of its own, as before.
+
+**Calls made (mine, his to change):**
+- Modern Industrialization only. Every mod keeps this its own way, so another mod's multiblock
+  with ports on separate blocks is still a machine a port, until it gets a class of its own
+  (`logistics/ForeignMachines`, two questions).
+- None of what is asked is an API of that mod. A version that moved it is said in the log once and
+  its hatches are machines of their own again; nothing crashes.
+- Two or more fluids at one block need a tank each: one that holds the fluid, or an empty one that
+  calls it valid and that a pipe may fill (an output tank is empty, valid for all and takes
+  nothing; Modern Industrialization is asked which are inputs). Where that cannot be shown the
+  pattern waits in AE2.
+- A pattern that fits nowhere still says nothing: no diagnosis text in the pad window is his rule.
+  The guide says that every input hatch needs a pad.
+
+Gates: `PatternPushTests.aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches` (our own
+Refineries), `thePortsOfAnotherModsStructureAreOneMachineToAPattern` and
+`twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank` in every run; among AE2 and Modern
+Industrialization (`-Pcompat`) `ModernIndustrializationTests`: two Electric Blast Furnaces wall to
+wall, and a Chemical Reactor with two fluids.
+
+Seen red on 2026-12-22, each with its own message, then all green (653 of 653 among the pack's
+mods, `-Pcompat` at FTB Continuum 2's versions):
+
+- The structure not asked for (`MiCompat.structureOf` answering null): "the first pattern goes
+  whole into a furnace: ... 0 copper + 0 mB, 0 copper + 0 mB", with both furnaces standing. The
+  same on the stand-in ports: "pattern 1 goes whole into a structure of its own".
+- The input tanks not asked for: "two fluids wait while one input tank is free: 2/1000/0", copper
+  and water in the reactor and the ethanol back in the provider. On the stand-in "(1 output
+  tanks)", and with the old count of tanks "(0 output tanks)".
+- Our own hatches not counted as their controller: "pattern 1 goes whole into a plant not yet
+  busy: 0 sugar + 0 mB 0 sugar + 0 mB".
+
+What it costs: one look per receiving pad on a push at a list of the multiblocks whose shape
+touches that chunk; nothing on a tick, nothing while nobody pushes. Untested in a game.
+
+The jar check (`checkJarShipsOnlyTheMod`, whose doors are a list a class now) was red for the door
+to `MiCompat` taken off the list and for a class outside `compat/` naming that mod's class.

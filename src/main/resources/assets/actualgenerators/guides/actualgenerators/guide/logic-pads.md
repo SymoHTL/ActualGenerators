@@ -83,6 +83,12 @@ pattern no machine can take whole is refused, and AE2 keeps the ingredients unti
 AE2's blocking mode on, a machine that still holds ingredients of a pattern gets no second one, so
 twenty patterns go to twenty idle machines.
 
+Items and fluids go together in one pattern: switch both kinds on in the channel, **Push** at the
+provider's pad and **In** at the machine's, each on both kinds. A machine of one block needs one
+pad. A multiblock needs a pad on every input hatch its recipe uses, and all the hatches of one
+standing multiblock count as one machine, ours and Modern Industrialization's. Another mod's
+multiblock whose ports are separate blocks counts as one machine a port.
+
 ## Pages
 
 - [Channels](channels.md): sixteen colours, any set of kinds, a tab per kind, spread and redstone.

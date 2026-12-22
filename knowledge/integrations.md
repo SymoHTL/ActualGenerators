@@ -44,6 +44,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   machines (the whole-pattern push, `knowledge/logic-pads.md`) from the mod's constructor
   behind `ModList.get().isLoaded("ae2")`, so no class that names AE2 loads without it; AE2's jar
   is `compileOnly` (the pack's version, read out of `compat_mods`), never shipped.
+  `compat/mi/MiCompat` is loaded the same way behind `modern_industrialization` (since
+  2026-12-22): it tells a pattern push which hatches are one multiblock and which tanks are
+  inputs. What it asks is not an API of that mod (`ChunkEventListeners.listeners`,
+  `ShapeMatcher.getMatchedHatches`, `ConfigurableFluidStack.canPipesInsert`, read off 2.5.14), so
+  every call is guarded: a `LinkageError` is logged once and its hatches are machines of their own
+  again. HAZARD: that fallback has no test, no version that moved something is at hand.
   Checked by `./gradlew runGameTestServer -Pbare`: the run with JEI, Jade, GuideME and spark
   left off, every gametest on a server that has our jar alone (a CI step since 2026-12-08;
   seen red with a `new ActualGeneratorsJadePlugin()` in the mod's constructor).

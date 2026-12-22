@@ -6,6 +6,11 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -16,9 +21,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -42,6 +51,7 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class PatternPushTests {
     private static final String ARENA = "arena";
+    private static final String FIELD = "field";
 
     private static final BlockPos PUSHER = new BlockPos(1, 2, 1);
     private static final BlockPos SOUTH_DOOR = PUSHER.south();
@@ -223,6 +233,202 @@ public final class PatternPushTests {
         helper.succeed();
     }
 
+    // ------------------------------------------------------------------ items and fluids in one pattern
+
+    /**
+     * Two Refineries wall to wall, each with a pad on its item input hatch and one on its fluid
+     * input hatch, and a pattern of sugar and water: two blocks a structure, one machine. With
+     * blocking on, the first pattern goes whole into one plant and the second into the other,
+     * and a third waits.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches(GameTestHelper helper) {
+        int side = MultiblockRigs.plantSide(ChemicalRecipe.Kind.REFINING, 1);
+        // one behind the other, so the west walls with their hatches stay free for the pads
+        List<BlockPos> corners = List.of(new BlockPos(6, 1, 4), new BlockPos(6, 1, 4 + side));
+        List<MultiblockRigs.PlantHatches> plants = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos corner : corners) {
+                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, ChemicalRecipe.Kind.REFINING, 1);
+                        MultiblockRigs.buildRefinery(helper, corner, 1, pos -> true);
+                        helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
+                        helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+                        plants.add(hatches);
+                    }
+                })
+                .thenExecuteAfter(2, () -> {
+                    List<PadFace> pads = new ArrayList<>();
+                    for (int plant = 0; plant < plants.size(); plant++) {
+                        BlockPos controller = MultiblockRigs.controllerPos(corners.get(plant), side);
+                        helper.assertTrue(helper.getBlockEntity(controller) instanceof ChemicalPlantBlockEntity entity && entity.isFormed(),
+                                "the rig: the plant at " + controller + " stands with its two hatches");
+                        for (BlockPos hatch : List.of(plants.get(plant).itemIn(), plants.get(plant).fluidIn())) {
+                            LogicPadTests.pad(helper, hatch.west(), Direction.EAST);
+                            pads.add(LogicPadTests.face(helper, hatch.west(), Direction.EAST));
+                        }
+                    }
+                    helper.setBlock(PUSHER, Blocks.BARREL);
+                    LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
+                    PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+                    network(helper, door, pads, FIRST_INJECTOR, TransferKind.ITEM, TransferKind.FLUID);
+                    WholePush.Busy sugarOrWater = busyWith(Items.SUGAR, Fluids.WATER);
+                    for (int pattern = 1; pattern <= plants.size(); pattern++) {
+                        helper.assertTrue(pushMixed(door, sugarOrWater, new ItemStack(Items.SUGAR, 2), new FluidStack(Fluids.WATER, 500)),
+                                "pattern " + pattern + " goes whole into a plant not yet busy: " + plants(helper, plants));
+                    }
+                    for (MultiblockRigs.PlantHatches hatches : plants) {
+                        helper.assertValueEqual(sugarIn(helper, hatches), 2, "sugar in each plant: " + plants(helper, plants));
+                        helper.assertValueEqual(waterIn(helper, hatches), 500, "and its water with it: " + plants(helper, plants));
+                    }
+                    helper.assertTrue(!pushMixed(door, sugarOrWater, new ItemStack(Items.SUGAR, 2), new FluidStack(Fluids.WATER, 500)),
+                            "a third pattern waits while both are busy: " + plants(helper, plants));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Another mod's multiblocks, an item port and a fluid port each and no port that takes both,
+     * whose mod says which ports are one structure: each pattern goes whole into one of them. Two
+     * ports nobody says that of are two machines, and the pattern waits with nothing moved.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void thePortsOfAnotherModsStructureAreOneMachineToAPattern(GameTestHelper helper) {
+        List<BlockPos> itemPorts = List.of(new BlockPos(4, 2, 2), new BlockPos(5, 2, 2));
+        List<BlockPos> fluidPorts = List.of(new BlockPos(7, 2, 2), new BlockPos(6, 2, 2));
+        List<ForeignInventories.Vat> items = new ArrayList<>();
+        List<ForeignInventories.Vat> fluids = new ArrayList<>();
+        List<BlockPos> at = new ArrayList<>();
+        for (boolean known : new boolean[] {false, true}) {
+            items.clear();
+            fluids.clear();
+            for (int structure = 0; structure < itemPorts.size(); structure++) {
+                BlockPos name = known ? helper.absolutePos(itemPorts.get(structure)) : null;
+                items.add(ForeignInventories.install(helper, itemPorts.get(structure),
+                        new ForeignInventories.Vat(1, new ForeignInventories.Tanks(4_000), 0, name)));
+                fluids.add(ForeignInventories.install(helper, fluidPorts.get(structure),
+                        new ForeignInventories.Vat(0, new ForeignInventories.Tanks(4_000, FluidStack.EMPTY), 0, name)));
+            }
+            if (!known) {
+                at.addAll(itemPorts);
+                at.addAll(fluidPorts);
+                mixedRig(helper, at);
+            }
+            PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+            WholePush.Busy ironOrWater = busyWith(Items.RAW_IRON, Fluids.WATER);
+            for (int pattern = 0; pattern < itemPorts.size(); pattern++) {
+                boolean went = pushMixed(door, ironOrWater, new ItemStack(Items.RAW_IRON, 3), new FluidStack(Fluids.WATER, 1_000));
+                helper.assertValueEqual(went, known, known ? "pattern " + (pattern + 1) + " goes whole into a structure of its own"
+                        : "a pattern waits where no one block takes it whole and nobody says two are one");
+            }
+            for (int structure = 0; structure < itemPorts.size(); structure++) {
+                helper.assertValueEqual(items.get(structure).count(Items.RAW_IRON), known ? 3 : 0, "raw iron in structure " + structure);
+                helper.assertValueEqual(fluids.get(structure).inputs.amountOf(Fluids.WATER), known ? 1_000 : 0,
+                        "water in structure " + structure);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A pattern of an item and two fluids at a machine with two input tanks, one of them holding
+     * a third fluid, and an output tank that is empty and calls every fluid valid: each fluid
+     * alone still fits, both do not, and the pattern waits with nothing moved. A second machine
+     * with both tanks free takes it whole. So does one whose second tank holds one of the two
+     * fluids already, whichever of them the pattern lists first.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank(GameTestHelper helper) {
+        Fluid ethanol = ModFluids.ETHANOL.source().get();
+        BlockPos near = new BlockPos(4, 2, 2);
+        BlockPos far = new BlockPos(7, 2, 2);
+        for (int outputs = 0; outputs < 2; outputs++) {
+            ForeignInventories.Vat full = ForeignInventories.install(helper, near, new ForeignInventories.Vat(1,
+                    new ForeignInventories.Tanks(4_000, new FluidStack(Fluids.LAVA, 1_000), FluidStack.EMPTY), outputs, null));
+            helper.setBlock(far, Blocks.STONE);
+            if (outputs == 0) {
+                mixedRig(helper, List.of(near, far));
+            }
+            PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+            FluidStack water = new FluidStack(Fluids.WATER, 1_000);
+            FluidStack spirit = new FluidStack(ethanol, 250);
+            ItemStack iron = new ItemStack(Items.RAW_IRON);
+            String rig = " (" + outputs + " output tanks)";
+            helper.assertTrue(!pushMixed(door, null, iron, water, spirit), "two fluids wait while one input tank is free" + rig);
+            helper.assertValueEqual(full.inputs.total() + full.count(Items.RAW_IRON), 1_000L, "and nothing of the pattern moved" + rig);
+
+            ForeignInventories.Vat free = ForeignInventories.install(helper, far, new ForeignInventories.Vat(1,
+                    new ForeignInventories.Tanks(4_000, FluidStack.EMPTY, FluidStack.EMPTY), outputs, null));
+            helper.assertTrue(pushMixed(door, null, iron, water, spirit), "with both tanks free the pattern goes" + rig);
+            helper.assertValueEqual(free.inputs.amountOf(Fluids.WATER) + "/" + free.inputs.amountOf(ethanol) + "/"
+                    + free.count(Items.RAW_IRON), "1000/250/1", "whole into the machine that has them" + rig);
+
+            for (List<FluidStack> order : List.of(List.of(water, spirit), List.of(spirit, water))) {
+                ForeignInventories.Vat half = ForeignInventories.install(helper, far, new ForeignInventories.Vat(1,
+                        new ForeignInventories.Tanks(4_000, FluidStack.EMPTY, new FluidStack(Fluids.WATER, 500)), outputs, null));
+                helper.assertTrue(pushMixed(door, null, iron, order.toArray(FluidStack[]::new)),
+                        "one tank free and one holding a fluid of the pattern take both" + rig);
+                helper.assertValueEqual(half.inputs.amountOf(Fluids.WATER) + "/" + half.inputs.amountOf(ethanol), "1500/250",
+                        "the held fluid is topped up and the other has the free tank" + rig);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A barrel with the south door, and a pad on the south face of each machine, items and fluids on one network. */
+    private static void mixedRig(GameTestHelper helper, List<BlockPos> machines) {
+        helper.setBlock(PUSHER, Blocks.BARREL);
+        LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
+        List<PadFace> pads = new ArrayList<>();
+        for (BlockPos machine : machines) {
+            LogicPadTests.pad(helper, machine.south(), Direction.NORTH);
+            pads.add(LogicPadTests.face(helper, machine.south(), Direction.NORTH));
+        }
+        network(helper, LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH), pads, FIRST_INJECTOR,
+                TransferKind.ITEM, TransferKind.FLUID);
+    }
+
+    private static boolean pushMixed(PadFace door, WholePush.@Nullable Busy busy, ItemStack item, FluidStack... fluids) {
+        List<FluidStack> parts = new ArrayList<>();
+        for (FluidStack fluid : fluids) {
+            parts.add(fluid.copy());
+        }
+        return door.pushWhole(List.of(item.copy()), parts, EnumSet.of(Direction.SOUTH), busy);
+    }
+
+    private static WholePush.Busy busyWith(Item item, Fluid fluid) {
+        return new WholePush.Busy() {
+            @Override
+            public boolean holds(ItemStack stack) {
+                return stack.is(item);
+            }
+
+            @Override
+            public boolean holds(FluidStack held) {
+                return held.is(fluid);
+            }
+        };
+    }
+
+    private static int sugarIn(GameTestHelper helper, MultiblockRigs.PlantHatches hatches) {
+        return helper.getBlockEntity(hatches.itemIn()) instanceof HatchBlockEntity hatch
+                ? countOf(hatch.items().getStackInSlot(0), Items.SUGAR) : -1;
+    }
+
+    private static int waterIn(GameTestHelper helper, MultiblockRigs.PlantHatches hatches) {
+        return helper.getBlockEntity(hatches.fluidIn()) instanceof HatchBlockEntity hatch && hatch.tank().getFluid().is(Fluids.WATER)
+                ? hatch.tank().getFluidAmount() : 0;
+    }
+
+    /** What each plant's input hatches hold, for a failure's message. */
+    private static String plants(GameTestHelper helper, List<MultiblockRigs.PlantHatches> plants) {
+        StringBuilder seen = new StringBuilder();
+        for (MultiblockRigs.PlantHatches hatches : plants) {
+            seen.append(' ').append(sugarIn(helper, hatches)).append(" sugar + ").append(waterIn(helper, hatches)).append(" mB");
+        }
+        return seen.toString().trim();
+    }
+
     // ------------------------------------------------------------------ the rig
 
     /** Both pads of the furnace farthest from the door one priority up; returns that furnace. */
@@ -276,16 +482,25 @@ public final class PatternPushTests {
 
     /** A door pushing on the channel, its receivers taking in on it, and an injector paying for it. */
     private static void network(GameTestHelper helper, PadFace door, List<PadFace> receivers, BlockPos injector) {
+        network(helper, door, receivers, injector, TransferKind.ITEM);
+    }
+
+    private static void network(GameTestHelper helper, PadFace door, List<PadFace> receivers, BlockPos injector,
+                                TransferKind... kinds) {
         LinkNetworkManager manager = LogicPadTests.manager(helper);
         UUID network = manager.join(door, null);
         for (PadFace receiver : receivers) {
             manager.join(receiver, network);
-            receiver.link(CHANNEL, TransferKind.ITEM).setRole(true, false);
         }
-        manager.setChannelKind(network, CHANNEL, TransferKind.ITEM, true);
         manager.joinInjector(LogicPadTests.injectorAt(helper, injector), network);
-        door.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
-        door.link(CHANNEL, TransferKind.ITEM).setPush(true);
+        for (TransferKind kind : kinds) {
+            for (PadFace receiver : receivers) {
+                receiver.link(CHANNEL, kind).setRole(true, false);
+            }
+            manager.setChannelKind(network, CHANNEL, kind, true);
+            door.link(CHANNEL, kind).setRole(false, false);
+            door.link(CHANNEL, kind).setPush(true);
+        }
     }
 
     private static Container container(GameTestHelper helper, BlockPos pos) {
