@@ -331,3 +331,195 @@ the answer.
   cut into other looks at the same hardness: the script refuses them with it. The pack's
   `ftb:compressed_obsidian` is nine obsidian in one block of hardness 50, worth at most what
   one obsidian was, so the loop loses through it and it is not refused.
+
+## 9. The mod's items on the pack's eras (his picks, 2026-12-21)
+
+His question, verbatim: "what are the Era tags? like you presented the stages nicely cant we
+map that to what the mods in the pack are already gated to?" He was sent a table of the mod's
+stages against the pack's three eras with three picks, and answered: "1 a, 2 a, 3a".
+
+- **1 a**: the Logic Pad, the Linking Tool, the Filter, the Config Card and the Energy
+  Injector are Modern, and "the pad's ender pearl becomes an eye of ender so tag and recipe
+  agree".
+- **2 a**: the Spawner Siphon is Modern, "like every spawner machine in the pack, with one
+  Modern ingredient added".
+- **3 a**: the Tesla Array is Future: "a Draconium ingot goes on the controller's recipe".
+
+Built as `pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js`, a second script
+beside the first; nothing of it is in the jar. Three lists, every item of ours in exactly one
+(gate `checkThePackScriptGivesEveryItemOneEra`):
+
+- **Prehistoric, 24**: what the Crude Blast Furnace and the first machines are made of and
+  make (the five dusts, the calcite blend, steel, Refractory Bricks, the furnace, the plain
+  and the iron item hatches, the Hammer, the Wrench, the Machine Casing, the magnet), the
+  Hydrostatic Generator, the Resonance Crusher, the four upgrades and the iron tier upgrade.
+- **Future, 2**: the Tesla Array and the Unbound Link Card.
+- **Modern, 117**: everything else.
+
+Three recipes are taken out and written again under `actualgenerators:continuum2/`: four
+Logic Pads with an Eye of Ender where the pearl was; the Spawner Siphon with a Blaze Rod in
+each top corner; the Tesla Array with a Draconium Ingot in the top right corner (only where
+Draconic Evolution's ingot exists; without it the mod's own recipe stays).
+
+**The agent's calls inside his picks, each his to change** (one line of the script each; the
+run guide's section 6 says how):
+
+- The five upgrades are Prehistoric. The sentence he was sent said the upgrades go to Modern
+  "since they do nothing useful before it"; that was wrong: they fit the Prehistoric crusher
+  and generator, and an item of a later era made in the Prehistoric cannot go into the Time
+  Vault there.
+- The siphon's Modern ingredient is two Blaze Rods (he picked "one Modern ingredient", not
+  which).
+- One Draconium Ingot on the array, in the top right corner.
+- The Unbound Link Card is Future (it has no recipe in the pack; the tag only says where a
+  card given by a command may travel).
+- Only the pad's recipe changed: the Linking Tool, the Filter, the Config Card and the Energy
+  Injector are Modern by tag alone.
+
+Seen working (2026-12-21, the whole server set at the pack's versions with both scripts in,
+`knowledge/pack-compat-run.md`): both scripts loaded with 0 errors and 0 warnings, 144 items
+put into tags, 3 recipes added and 4 taken out, no tag dropped, and
+`everythingTheModAddsCanBeMade` red for the card alone, so the pad, the siphon and the array
+are still reached with their new recipes. Not seen: the real pack, where the era tags also
+hold every other mod's items; `/continuum2 era` typed with an item of ours in hand; what AE2,
+Refined Storage and the Time Vault do with one.
+
+## 10. The pack's materials (his first session, 2026-12-21)
+
+His words, verbatim: "why are the dusts not changed to the ones of the modpack when
+availible??"
+
+What happened: the pack unifies materials with FTB Materials 21.1.4 (not Almost Unified). Read
+off its classes (`unification/recipe/RecipeTweaker.scanAndMutateJsonObject`, `UnifierDB`): when
+recipes load, in every JSON object of every recipe a `"tag"` that is on its list of item tags
+becomes `"item"` with the pack's one item, and an `"id"` or `"item"` that is on its list of
+items becomes the pack's item. The list is `config/ftbmaterials/unifier-db.json` (633 tags,
+803 items) plus the files of `config/ftbmaterials/unifier/`, one a mod. Ours was on neither,
+so our recipes TOOK Modern Industrialization's iron dust and steel and MADE our own, which
+then went into nothing. Section 8 read the pack's KubeJS and its era tags and did not read
+`config/ftbmaterials/`.
+
+Built the same hour, beside the jar and not in it:
+
+- `pack/continuum-2/config/ftbmaterials/unifier/actualgenerators.json`: `"items"`, 42 items
+  of ours and the pack's item for each, worked out from the pack's own tag list (every item
+  of ours in a tag that list has: 34) and the pack's ore items for lead, nickel, silver and
+  bauxite (8); `"ore_blocks"`, those eight blocks, so new chunks lay the pack's ore.
+- `pack/continuum-2/kubejs/server_scripts/actualgenerators_unify.js`: hides the 42, one
+  recipe each into the pack's item, wolframite ore and Rock Salt into FTB Materials' ore tags.
+- `pack/continuum-2/unified-tags.json`, the pack's item for the 34 tags, and the build gate
+  `checkThePacksUnifierHasEveryMaterialOfOurs`.
+
+**The agent's calls, each his to change:**
+
+- He said "dusts"; the file covers every material form the pack has an item for (ingots,
+  steel, raw ores, metal blocks, Salt, Silicon), since each was broken the same way.
+- The eight ore blocks are replaced in the ground in new chunks, as the pack does with every
+  other mod's ores. Deleting `"ore_blocks"` keeps ours.
+- The one-for-one recipes out of our items into the pack's, for what was made before.
+- Wolframite ore and Rock Salt stay ours (the pack's list has no ore block for either).
+
+Not run: neither file has been in a server or a game. A game was running on the PC when they
+were written, so the test server was not started beside it.
+
+## 11. The pack's ladder (his first session, 2026-12-21)
+
+His words, verbatim: "we need more fixes, our steel is way easier, the resonance crusher is
+also broken (in terms of gating/easy access earlier) and many things more i didnt even see
+yet"
+
+Read as a class: everything of ours that makes or does, in the pack, something earlier or
+cheaper than the pack's own route to it.
+
+**Section 8 was wrong about steel** ("Steel is a Prehistoric item in the pack ... so our
+Crude Blast Furnace is no way round a gate ... nothing to do"). It compared the ERA TAG of
+the item and never the ROUTE to it. An era tag gates carrying and storing; only what a recipe
+takes gates making.
+
+What the routes are (read off the pack's quests, its KubeJS and Modern Industrialization's
+recipes; not played):
+
+| | The pack | Ours, as shipped |
+|---|---|---|
+| Steel | bronze, a steam boiler, a bronze furnace, a mixer, Fire Clay Bricks, coke, then seven iron dust and coke dust an ingot through the Steam Blast Furnace | two iron dust and a Calcite Blend (coal dust and calcite dust, eight a craft) in a box of bricks, no power |
+| A crusher | the Bronze Macerator: an ore gives two raw, a raw one dust and half a second; diamond ore gives two only in the electric one | the Resonance Crusher out of that steel: two dust an ore or a raw (copper three), two diamonds a diamond ore |
+| Machines | one hull a voltage: Basic (LV), Advanced (MV), Turbo (HV); tungsten in the Extreme Voltage chapter | every machine out of the Machine Casing, four steel and a Refractory Bricks block for four |
+| Dusts and ores in a furnace | removed for every metal (145 lines of the pack's `mi_materials.js`) | twelve smelting and twelve blasting recipes of ours |
+| Silicon | Modern Industrialization's Silicon Ingot (the pack's `silicon.js` puts it wherever the gem stood) | our own, out of our Electric Blast Furnace; the materials fix of section 10 turned it into the gem nothing takes |
+| The six ores | the pack's own veins, every other mod's ores switched off by a `neoforge:none` file | ours laid in the Modern era's ground beside them |
+
+### His picks (2026-12-21, verbatim; the option's text in brackets)
+
+1. Steel: "No steel from ours" (Our steel recipe out and the Crude Blast Furnace hidden in
+   the pack. Steel only from the pack's furnace; our Machine Casing takes that steel.)
+2. Machines: "With electricity (Recommended)" (The Machine Casing also takes MI's Basic
+   Machine Hull (Modern, LV). Crusher, generators and the pads' injector open where the
+   pack's electric machines do; 2 diamonds an ore is then the pack's own electric rate.)
+3. Later tiers: "Follow MI's ladder (Recommended)" (Copper Heating Coil takes a Cupronickel
+   Coil (our Electric Blast Furnace and plants beside the pack's), Geothermal Casing an
+   Advanced Machine Hull (MV), Extreme Temperature Casing a Turbo Machine Hull (HV). Our
+   tungsten recipe out: Annihilation Furnace and Tesla Array need the pack's EV tungsten.)
+4. Ores: "All six off (Recommended)" (New chunks get none of ours; the six come from the
+   pack's own veins. Chunks already generated keep what they have.)
+
+Said to him with the question and taken unless he says otherwise: our furnace recipes for
+dusts and ores go out in the pack; our Silicon goes out and our recipes take the pack's
+Silicon Ingot; the era lists follow the new gates; the pads, the Hammer and the generators'
+figures stay.
+
+### Built, beside the jar and not in it
+
+- `pack/continuum-2/kubejs/server_scripts/actualgenerators_gates.js`: thirty recipes of ours
+  taken out (steel, the Crude Blast Furnace, the Calcite Blend, two for tungsten, silicon,
+  twelve smelting and twelve blasting), the furnace and the blend hidden, and seven recipes
+  written again: the four casings with a part of the pack's ladder each, and the Constantan
+  Heating Coil, the Distillation Tray and the Reactor Glass with the pack's Silicon Ingot.
+- `pack/continuum-2/datapacks/actualgenerators_no_ores/`: a data pack with one
+  `{"type": "neoforge:none"}` file for each of our six biome modifiers.
+- `actualgenerators_eras.js`: thirteen items from Prehistoric to Modern (11 / 130 / 2).
+- Silicon in the unifier file, the unify script's table and `unified-tags.json`:
+  `modern_industrialization:silicon_ingot`, not `ftbmaterials:silicon_gem`.
+- The build gate `checkThePackGatesFitTheMod`.
+
+What the casings gate, worked out over our own recipes (32 items): with the Basic Machine
+Hull, 18 (the Machine Casing, the Resonance Crusher, the Hydrostatic Generator, the Impact
+Dynamo, the Corrosion Cell, the Enchantment Combustor, the Spawner Siphon, the Crystal
+Charger, the Energy Injector, the Refinery, the Chemical Reactor, the Distillation Tray, the
+Reactor Glass and the five tier upgrades); with the Cupronickel Coil, 3 (both coils and the
+Electric Blast Furnace); with the Advanced Machine Hull, 5 (the Geothermal Casing and Tap,
+the Photovore, the Surge Bank, the Flux Coupler); with the Turbo Machine Hull, 6 (the Extreme
+Temperature Casing, the Annihilation Furnace, the Polymer Decking, the Tesla Coil, the
+Capacitance Cage, the Tesla Array).
+
+### The agent's calls, each his to change
+
+- One hull makes FOUR Machine Casings (the mod's count a craft is kept).
+- Where the pack's part sits: the hull in the casing's empty top left corner; the Cupronickel
+  Coil for the bottom copper of the coil (seven copper left); the Advanced Machine Hull for
+  the lower Copper Heating Coil of the Geothermal Casing (one coil left); the Turbo Machine
+  Hull for the middle tungsten of the Extreme Temperature Casing (two tungsten left).
+- The hatches, the four upgrades, the tier upgrades and the Wrench are Modern by their tag:
+  they do nothing without a machine. The hatches, the four upgrades and the Wrench take no
+  casing, so nothing stops a player making them earlier.
+- The Crude Blast Furnace and the Calcite Blend are hidden, not removed: one that stands
+  keeps standing and says "No recipe for this".
+- Constantan and aluminium stay in our Electric Blast Furnace, which makes nothing else now.
+- Calcite Dust stays ours and is made with the Hammer in the Prehistoric. The pack has its
+  own (Modern Industrialization's, off a macerator, a quest of its MV chapter) and takes it
+  by item, so ours goes into our Refractory Bricks and nowhere of the pack's. Making ours
+  into the pack's, as section 10 did for the other dusts, would hand the pack's out early.
+- The Hammer (level with Modern Industrialization's Forge Hammer), the pads' recipes and
+  every FE figure stay.
+- The in-game guide still says how the mod's own steel and tungsten are made; only a new jar
+  changes a guide page, and a jar is not what this fix is.
+
+### Not run
+
+Nothing of this has been in a server or a game: a game was running on the PC. What holds it
+is the build gate (ten mutations, each red with its own message), Node reading the script's
+syntax, and the pack's files: the ids of the three hulls, the Cupronickel Coil and the
+Silicon Ingot are in Modern Industrialization's jar, the pack's own data pack
+(`datapacks/ftb.zip`) switches other mods' ores off with the same file, and that folder is
+read by FTB Obsidian (`Obsidian.DATA_PACKS_PATH`, the game directory's `datapacks`, added as
+a source of server data packs; read off the class's strings). Whether FTB Materials takes a
+unifier line whose target is not its own list's item for that tag is not known.

@@ -720,6 +720,98 @@ recipe).
   `design/continuum-2-balance.md`, section 8. How the jar and the script go into a server and
   a client is `pack/continuum-2/RUN_GUIDE.md`.
 
+### The whole server set on the polish branch (2026-12-21)
+
+The tree that became f9a1554 (priority before every spread, the label's missing filter,
+German, the freeze) went through the whole server set once, our script NOT in: 635 cases, ten
+red, the pack's own ten named above and no other, no crash. The plain `-Pcompat` run at the
+pack's four versions said "All 635 required tests passed". The jar of that tree is the one
+set aside for his first session; a later commit on the branch (the paste doors of a label's
+filter) had the default, the bare and the `-Pcompat` run and not this one.
+
+### Both scripts in, and the cut-out pad fix (2026-12-21)
+
+The second script, `actualgenerators_eras.js`, puts every item of ours into one of the pack's
+three era tags and writes three recipes again (`design/continuum-2-balance.md`, section 9).
+The tree with it and the fix for a lacking pad cut out of the world went through the whole
+server set with BOTH scripts copied in (copies deleted afterwards): `logs/kubejs/server.log`
+said "Loaded 3/3 KubeJS server scripts" with 0 errors and 0 warnings, the item tags "added
+144 objects" (our 143 items and the hidden card), the recipes "Added 3 recipes, removed 4
+recipes" with 0 failed, and no "Couldn't load tag ftb:era" line stood in `latest.log`. 648
+cases, twelve red: the pack's own nine (one AE2 job test that was red in earlier runs was
+green in this one; why was not looked into) and the first script's three. None from the era
+script: `everythingTheModAddsCanBeMade` named the card and nothing else. The same tree
+without the scripts: "All 648 required tests passed" under `-Pcompat` at the pack's four
+versions, "All 547" under `-Pbare` and in the default run.
+
+- **One unknown id drops a whole era tag, and that tag is the PACK'S**: every item the pack
+  put into `ftb:era/modern` would lose its era with ours. The era script filters its ids
+  through `Item.exists` and logs "no such item, left out of its era"; the build's gate
+  `checkThePackScriptGivesEveryItemOneEra` keeps the lists the mod's own.
+- In this server the era tags held our items only (the pack's datapack that fills them is
+  not among the mods), so what the pack DOES with an item of each era was not seen.
+
+### FTB Materials: the pack's unifier, and why 648 green tests missed it (2026-12-21)
+
+Symo, an hour into his first session: "why are the dusts not changed to the ones of the
+modpack when availible??" The pack unifies with FTB Materials (`ftb-materials-21.1.4.jar`),
+not Almost Unified. At recipe load it rewrites every recipe's JSON: a `"tag"` on its list
+becomes `"item"` with the pack's one item, an `"id"` or `"item"` on its list becomes the
+pack's item, and `c:ores/<x>` becomes `ftbmaterials:ores/<x>`. The list is
+`config/ftbmaterials/unifier-db.json` plus every file of `config/ftbmaterials/unifier/`.
+Our items were on no list, so our recipes took the pack's dust and steel and made our own,
+which went into nothing: the first machine's steel could not be made into a Machine Casing.
+
+- **The whole-server-set run had the mod and not its list.** `run/gametest-compat/config/`
+  holds only what the mods write on a first start; `unifier-db.json` is the PACK'S file, so
+  FTB Materials loaded an empty list and changed nothing. Every pack-compat run so far said
+  nothing about unification. Before such a run: copy the instance's `config/ftbmaterials/`
+  (and `ftbmaterials-startup.snbt`) into `run/gametest-compat/config/`, with our
+  `unifier/actualgenerators.json` in it. Then the tests that put OUR dust or steel into a
+  machine are red by design, and `everythingTheModAddsCanBeMade` should name the 42 replaced
+  items and nothing else. NOT RUN yet.
+- The same goes for any pack config a mod reads its behaviour from: a run among the pack's
+  JARS is not a run of the PACK. `design/continuum-2-balance.md` section 8 read the pack's
+  KubeJS and era tags; `config/` was not walked.
+- The fix and its gate: CLAUDE.md, the Commands paragraph; `design/continuum-2-balance.md`
+  section 10; how it goes into a server, `pack/continuum-2/RUN_GUIDE.md` section 6.
+
+### An era tag is not a gate: the pack's ladder and our steel (2026-12-21)
+
+Symo, a few hours into the first session: "we need more fixes, our steel is way easier, the
+resonance crusher is also broken (in terms of gating/easy access earlier) and many things
+more i didnt even see yet". The balance note had read the pack and written "Steel is a
+Prehistoric item in the pack ... nothing to do", and the era script had put the Machine
+Casing, the Resonance Crusher and the Hydrostatic Generator into the Prehistoric list.
+
+- **The mistake: the item's era was compared, never the route to it.** `ftb:era/...` tags
+  decide what an AE2 network, the Time Vault and a quest hand over. Nothing about MAKING
+  reads them. The pack's steel is a Prehistoric item at the end of a quest line (bronze,
+  boiler, coke, Steam Blast Furnace, seven iron dust an ingot); ours was two iron dust and a
+  blend in a box of bricks, and the casing of every machine of ours was that steel.
+- **How to read a pack for this**: for everything of ours that makes or opens something,
+  find the pack's own recipe for the same thing (`kubejs/server_scripts/recipes/`, the mods'
+  default recipes, a walk over the data pack's recipes for what makes the item) and the QUEST it stands
+  behind (`config/ftbquests/quests/chapters/`), then compare the first machine on each route
+  and what a unit costs. The pack removes what it does not want: 145
+  `minecraft:smelting` removals for dusts in `mi_materials.js`, `neoforge:none` files for
+  every other mod's ores in `datapacks/ftb.zip`. Each of those is a rule our mod broke
+  beside it.
+- **The pack's root `datapacks/` folder is a data pack source** (FTB Obsidian,
+  `Obsidian.DATA_PACKS_PATH`; read off the class, not run): that is where `ftb.zip` sits and
+  where our ores-off pack goes. A biome modifier is read at server start, so a restart and
+  not a `/reload`.
+- **The pack's item for a tag is not always the unifier list's**: `c:silicon` is
+  `ftbmaterials:silicon_gem` in `unifier-db.json`, and the pack's `silicon.js` then puts
+  Modern Industrialization's Silicon Ingot wherever the gem is taken or made. The materials
+  fix of the same morning mapped our Silicon onto the dead gem.
+- The fix, his four picks and the calls inside them: `design/continuum-2-balance.md` section
+  11; the rule and its gate `checkThePackGatesFitTheMod`: CLAUDE.md, the Commands paragraph;
+  how it goes into a server: `pack/continuum-2/RUN_GUIDE.md` section 6. NOT RUN in a server.
+  With the gates script in a whole-server-set run, the tests that make our steel, tungsten
+  or silicon, craft a casing out of bare steel or smelt a dust are red by design; which ones
+  is not recorded yet.
+
 ## NOT covered
 
 - Every mod of Infinity Legacy II with a store, a mover or a claim is in the run since

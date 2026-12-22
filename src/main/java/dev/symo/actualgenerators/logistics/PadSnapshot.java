@@ -22,7 +22,10 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,6 +98,68 @@ public record PadSnapshot(CompoundTag tag) {
      */
     public static PadSnapshot labelOf(PadFace face) {
         return of(face, false);
+    }
+
+    /**
+     * A label's settings as a pad publishes them that still LACKED some of the label's filters
+     * when it was changed by hand ({@code lacked}, {@link #lackedBy} of the label as it
+     * {@code stood}). Such a pad never takes a filter off the label: a slot it still holds no
+     * Filter in keeps the label's, and a blank Filter put into one becomes the label's. A set
+     * Filter put there is the player's choice and goes out like any other.
+     */
+    static PadSnapshot labelOf(PadFace face, PadSnapshot stood, long lacked) {
+        Level level = face.level();
+        if (level == null || lacked == 0) {
+            return labelOf(face);
+        }
+        HolderLookup.Provider registries = level.registryAccess();
+        ItemStackHandler filterSlots = face.filterHandler();
+        List<CompoundTag> kept = new ArrayList<>();
+        for (Tag entry : stood.tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+            CompoundTag filterTag = (CompoundTag) entry;
+            int slot = filterTag.getInt(KEY_SLOT);
+            if (slot < 0 || slot >= filterSlots.getSlots() || slot >= Long.SIZE || (lacked & 1L << slot) == 0) {
+                continue;
+            }
+            ItemStack have = filterSlots.getStackInSlot(slot);
+            if (!(have.getItem() instanceof FilterItem)) {
+                kept.add(filterTag.copy());
+            } else if (!FilterItem.isConfigured(have)) {
+                FilterContents.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), filterTag.get(KEY_FILTER))
+                        .result()
+                        .ifPresent(contents -> FilterItem.setContents(have, contents));
+            }
+        }
+        PadSnapshot snapshot = labelOf(face);
+        if (!kept.isEmpty()) {
+            // In slot order, as a pad that has them all writes them: the label of a pad that
+            // lacks nothing is then the same tag as the label, and is not written onto it again.
+            for (Tag entry : snapshot.tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+                kept.add((CompoundTag) entry);
+            }
+            kept.sort(Comparator.comparingInt(filterTag -> filterTag.getInt(KEY_SLOT)));
+            ListTag filters = new ListTag();
+            filters.addAll(kept);
+            snapshot.tag.put(KEY_FILTERS, filters);
+        }
+        return snapshot;
+    }
+
+    /**
+     * Which of these settings' filters a pad still lacks: a bit for every filter slot they have
+     * a filter for and the pad holds no Filter in. Nought for a pad that has them all.
+     */
+    long lackedBy(PadFace face) {
+        long lacked = 0;
+        ItemStackHandler filterSlots = face.filterHandler();
+        for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+            int slot = ((CompoundTag) entry).getInt(KEY_SLOT);
+            if (slot >= 0 && slot < filterSlots.getSlots() && slot < Long.SIZE
+                    && !(filterSlots.getStackInSlot(slot).getItem() instanceof FilterItem)) {
+                lacked |= 1L << slot;
+            }
+        }
+        return lacked;
     }
 
     private static PadSnapshot of(PadFace face, boolean withUpgrades) {
@@ -234,7 +299,12 @@ public record PadSnapshot(CompoundTag tag) {
         return apply(face, source, false, false);
     }
 
-    private Applied apply(PadFace face, @Nullable Player source, boolean withNetwork, boolean withUpgrades) {
+    /**
+     * @param pasted whether this is a paste (a Config Card, the clipboard) and not a label
+     *               handing its settings to a pad wearing it: a paste carries the upgrades, and
+     *               the label it brings is the network's news ({@link LinkNetworkManager#pasted})
+     */
+    private Applied apply(PadFace face, @Nullable Player source, boolean withNetwork, boolean pasted) {
         Level level = face.level();
         if (level == null) {
             return Applied.NONE;
@@ -271,17 +341,21 @@ public record PadSnapshot(CompoundTag tag) {
         }
 
         int missingFilters = applyFilters(face, source, registries);
-        int missingUpgrades = withUpgrades ? applyUpgrades(face, source, registries) : 0;
-        face.setLabel(label());
-
-        if (withNetwork && level instanceof ServerLevel serverLevel) {
-            network().ifPresent(id -> {
-                LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
-                // A source that may not use it was turned away at the top.
-                if (manager.exists(id) && !id.equals(face.networkId())) {
-                    manager.join(face, id, source);
-                }
-            });
+        int missingUpgrades = pasted ? applyUpgrades(face, source, registries) : 0;
+        if (pasted && level instanceof ServerLevel serverLevel) {
+            LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+            UUID wanted = withNetwork ? network().filter(manager::exists).orElse(null) : null;
+            boolean joins = wanted != null && !wanted.equals(face.networkId());
+            if (joins) {
+                // It arrives bare and takes its label where it then stands, with what the paste
+                // says of it. A source that may not use the network was turned away at the top.
+                face.setLabel("");
+                manager.join(face, wanted, source);
+            }
+            face.setLabel(label());
+            manager.pasted(face, this, joins && wanted.equals(face.networkId()));
+        } else {
+            face.setLabel(label());
         }
         face.changed();
         return new Applied(1, missingFilters, missingUpgrades, false);

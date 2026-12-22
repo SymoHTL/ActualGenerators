@@ -13,7 +13,7 @@ never run, a texture changed by hand). A script that did not finish is NOT RUN, 
 what it would have written is unknown.
 
     python art/mockups/check_texture_owners.py              # exit 0 clean, 1 two writers, 2 NOT RUN
-    python art/mockups/check_texture_owners.py --selftest   # five cases on a made-up tree
+    python art/mockups/check_texture_owners.py --selftest   # seven cases on a made-up tree
 
 Self-test mutations, each seen red on 2026-12-13 and restored: `len(who) > 1` made
 `len(who) > 2` ("FAIL two scripts writing one file are refused"); a script's non-zero exit
@@ -76,7 +76,14 @@ def drifts(tree, reference, writers):
     file the script writes that the repository does not have."""
     return {name: who[-1] for name, who in sorted(writers.items())
             if not (reference / name).is_file()
-            or (reference / name).read_bytes() != (tree / name).read_bytes()}
+            or content(reference / name) != content(tree / name)}
+
+
+def content(path):
+    """What a file holds. A text file is read without its carriage returns: git checks a
+    .mcmeta out with CRLF on Windows and the scripts write LF, which is no drift."""
+    data = path.read_bytes()
+    return data if path.suffix == ".png" else data.replace(b"\r\n", b"\n")
 
 
 def copy_tree(target):
@@ -129,6 +136,8 @@ def selftest():
                 (root / "src" / "old.png").write_text("old")
             (committed / "src" / "one.png").write_text("a")
             (committed / "src" / "two.png").write_text("b")
+            (committed / "src" / "frames.png.mcmeta").write_bytes(b"{\r\n}\r\n")
+            (committed / "src" / "three.png").write_bytes(b"a\r\n")
             names = []
             for name, body in scripts.items():
                 (tree / name).write_text(body)
@@ -155,6 +164,12 @@ def selftest():
     case("a script that writes a file the repository does not have is refused",
          {"a.py": write.format("new.png", "a")},
          ([], [], ["src/new.png"]))
+    case("a text file that differs only in its line endings is clean",
+         {"a.py": "from pathlib import Path\nPath('src/frames.png.mcmeta').write_bytes(b'{\\n}\\n')\n"},
+         ([], [], []))
+    case("a picture that differs by a carriage return is refused",
+         {"a.py": "from pathlib import Path\nPath('src/three.png').write_bytes(b'a\\n')\n"},
+         ([], [], ["src/three.png"]))
     print(f"{sum(cases)} of {len(cases)} cases pass")
     return 0 if all(cases) else 1
 

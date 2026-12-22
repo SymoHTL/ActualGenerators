@@ -458,6 +458,78 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       given is counted (`PadSnapshot.Applied`, synced as `DATA_MISSING_FILTERS`) and the label
       box shows a red banner until clicked (Symo: "otherwise show a banner in the title bar that
       X Ports dont have filters").
+      **A pad that lacks the label's filter is remembered** (2026-12-21, Symo's pick
+      "Remember + count": "The network remembers which pads still lack the filter. The
+      existing banner ('3 pads: no filter') counts them until each has one; a blank Filter
+      put into such a pad by hand becomes the label's filter"). Three things were wrong, all
+      found by reading on 2026-12-20: the count was what the LAST change could not hand out
+      and only the window that made it knew; a pad whose chunk loaded later took the label's
+      settings with no filter and was counted nowhere; and a pad without the filter that was
+      changed by hand published its snapshot with the filter slot empty, which wrote every
+      other pad's filter blank. Now `Network.lacking` maps a label to its pads and, per pad,
+      a bit for every filter slot the label fills and the pad does not (`PadSnapshot.
+      lackedBy`); `publish`, `relabel`, `adoptLabel`, `leave` and `replaced` note or forget;
+      `PadSnapshot.labelOf(face, stood, lacked)` keeps the label's filter in the slots the pad
+      lacks; `padsLackingAFilter(face)` is what `DATA_MISSING_FILTERS` reads, live (it asks
+      `loadedPads` first, the cached list, so a pad cut out of the world with its data is
+      dropped and what it lacked with it: the judge's third round, 2026-12-21, a cut pad
+      stayed counted and counted twice once pasted elsewhere; `PadLabelFilterTests`'
+      `aPadThatLackedTheFilterAndWasCutOutOfTheWorldIsNoLongerCounted` and
+      `...CutAndPastedElsewhereIsCountedOnce`, red first in run r133), so every
+      window of the label shows the same number, and the number is PADS (it was slots). The
+      map is worked out and never saved (no new save key): after a restart a pad is counted
+      again when its chunk loads and it adopts the label, and an entry for a pad that is not
+      loaded can be stale until it is. A pad that is NOT written down as lacking and has its
+      filter taken out by hand still takes the filter off the label, as before: that is the
+      gesture for removing a label's filter. Gate `PadLabelFilterTests` (nineteen); the mutation
+      that emptied `forgetLacking` gave "Expected a pad that took the label off is not
+      counted for it to be 0, but was 1".
+      **A paste is a door too** (2026-12-21, the same day, found by the acceptance judge of
+      pull request 6 reading `PadSnapshot.apply`). The first build covered the window, a join
+      and a chunk load. A Config Card (one pad or a flood) and the clipboard's Import went
+      through `PadSnapshot.applyTo`, which wrote the label with `face.setLabel` and told the
+      network nothing. So a pad on the network that a paste could give no Filter was not in
+      `lacking`: the banner said nought, and the next publish from that pad (the import's own
+      `afterChange`, or the first number typed on a carded pad) found no entry, sent its
+      snapshot out with the slot empty and wrote every other pad's Filter blank, which is the
+      defect the pick was made against. A lacking pad pasted onto another label stayed
+      counted for the label it wore, and a label the network had not seen was stored without
+      the filter the paste named (or not at all until the next change by hand). Now the paste
+      path of `apply` goes through `LinkNetworkManager.pasted(face, pasted, joined)`: forget
+      the pad's old entry; a label new to the network is stored as `labelOf(face, pasted,
+      pasted.lackedBy(face))`, the paste's filters kept, and the pad noted; a pad the paste
+      brought onto the network arrives bare, takes its label there and is set up like the
+      label it finds (`adoptLabel`, as before); a pad that was on the network already keeps
+      what was pasted and is noted against the label as stored. Six tests: five red on the
+      old code in run r119 ("...that pad holds FilterContents[entries=[]]" twice, a count of
+      0 for 1 twice, 1 for 0 once); the sixth, written with the fix and green on its first
+      run, red by mutation (run r121: the new-label branch of `pasted` storing
+      `labelOf(face)` and noting nothing; it and the fifth red, "...with no blank Filter for
+      it, is counted to be 1, but was 0"). What a paste still does not do: a Config Card does not send its settings to the
+      label's other pads (the import does, through `afterChange`), so a carded pad can differ
+      from its label until the next change by hand on any pad of it; in an import onto a pad
+      with no blank Filter the label keeps ITS filter for that slot, not the imported one;
+      and a pad carded while on no network forgets the filter it could not be given (nothing
+      on the pad saves a wanted filter). All three are as they were; his to change.
+      The lesson: a rule about "every pad that takes a label" is tested at every door a label
+      comes on by, and the doors are found by grepping for the setter (`setLabel`), not by
+      listing the ones the feature was built through.
+      **And so is data put into a pad that stands** (the judge's second round, the same day,
+      again by reading). `LogicPadBlockEntity.loadedWhereItStands` calls `replaced(old, by)`
+      for each pad that stood there, and `replaced` returns before `forgetLacking` when the
+      pad in its place is on the same network (the pad stays on it, rightly). `refresh` then
+      ends in `adoptLabel`, which noted the new pad under the label IT wears and returned at
+      once for no label: a pad wearing another label or none, loaded over one that lacked its
+      label's filter (a gadget's paste, `/clone`), left that spot counted for the old label
+      for good. `adoptLabel` now forgets the spot's entry first and notes what stands there
+      now; the count is always re-derived from the stored label against the pad, so the
+      forget costs nothing. Five more tests: the two for data loaded over a pad red on the
+      code as it stood (run r126, "...the pads the label still counts to be 0, but was 1");
+      a card clicked on a pad on no network and a pad placed with a card in the off hand,
+      each under a label the network knows and with no blank Filter (the `joined` branch of
+      `pasted`, which had no test), and the control (the same label loaded over, still
+      counted), green on their first run and red by mutation in run r127: the joined branch
+      emptied and `adoptLabel` noting nothing, two lines no one of the three reaches both of.
       **A label carries no upgrade, and nothing a label does moves one** (2026-12-16). Until then
       the snapshot held the pad's tier, as he had asked ("this should also apply to all
       upgrades"), each pad taking its own out of the inventory, and it lost him one in the
@@ -594,12 +666,39 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       `twoSendersOnOneChannelEachSpreadTheirOwnWay`. The modes: nearest-first (default), round robin (each send whole to the next in line),
       random (whole to one it rolled) and even split (a share to every receiver, the only one
       that costs an insert per receiver). The roll and the step happen on the REAL push, a
-      simulated one only peeks (`takeRandomCursor`/`peekRoundRobinCursor`). The enum's order is
+      simulated one only peeks (`PadChannel.takeTurn` / `peekTurn` / `takeRandomTurn`). The enum's order is
       the order shown (nearest first, round robin, random, even split): it was reordered on
       2026-12-16 while no world was kept (`frozen_since` empty), and since the save writes the
       ordinal it is never reordered again after the freeze (CLAUDE.md, HAZARD "a save key keeps
       its type"). Symo's naming: "round robin" is
       what every other mod means by it, "even split" is what ours used to call that.
+    - **Priority decides before the spread, under every spread** (2026-12-21, Symo's pick
+      "Priority first"). The comment on `Distribution` always said so and it held for Nearest
+      first only: `receiversFor` rotated the WHOLE sorted list for Round robin and Even split
+      and Random rolled over all of it, so a receiver at priority 0 got its turn while one at
+      5 had room. Found by the readers who checked the guide against the code on 2026-12-20;
+      nobody had reported it and no test asked. Now `LinkNetworkManager.sortReceivers` hands
+      back a `logistics/Receivers` (the faces and their priorities, the ends of each run of
+      equal priority worked out once), `Receivers.turned(turn)` is a view that turns each run
+      in itself, and a sender's turn is `PadChannel.takeTurn()` (a counter, the list takes it
+      modulo each run's length). Round robin and Random therefore reach a lower priority only
+      behind every receiver above it, exactly as Nearest first does. Even split needs more,
+      because it stops at a share: `LinkTransfer.Split` (made only when the receivers are of
+      more than one priority) shares among the first run and lets the walk into the next run
+      only when NO pad of the runs so far took all it was offered; the share of the lower run
+      is what is left over its own pads. A whole pattern (`WholePush.push`) sorts the machines
+      by the best priority among their receivers and plans run by run. What it does not do:
+      a receiver that is part-full or held by its block's rate counts as full for that send
+      (it took less than its share), and setting a priority does not itself drop a cached
+      list (the menu's `afterChange` touches the network, which does). Gates
+      `PadPriorityTests` and three cases in `PatternPushTests`; red on 2026-12-20 before the
+      change (18 of the 21 new tests, each with its own message), and by mutation after it:
+      `Split.reaches` never going a priority down ("Expected the sender has sent all 16 to be
+      0, but was 8"), `Receivers.Turned.size()` ending at the first run (the same line under
+      Round robin), a `break` after the first run in `WholePush.push` ("the second goes while
+      the furnace above is busy"). The old test of the cursor
+      (`theRoundRobinCursorWalksTheQueue`) was rewritten to the turn: its expectation changed
+      on purpose.
     - **Even split shares what is on offer, not the budget.** A pass with room for 160 items and
       a chest holding 64 must not hand all 64 to the first receiver; the share comes from
       `min(budget, available)`. Same in all three movers.

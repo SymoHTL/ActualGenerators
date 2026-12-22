@@ -9,3 +9,20 @@ His answers to the two open questions: filters and upgrades replicate out of the
 **Why:** The design details are his calls, not derivable from the code, and he wanted the feature "flawless": anything rebuilt here should keep these answers rather than re-asking.
 
 **How to apply:** Where it lives is in CLAUDE.md (PadSnapshot, labels, bay). Nothing is ever minted for a pad: filters and upgrades come from the player's inventory or are counted for the banner. Keep the flood 6-adjacent, same face only. Until Symo has used labels, the card on a pad and export/import in a running client, describe them as untested in game. See CLAUDE.md ("Run the client and do the thing before calling it done").
+
+## 2026-12-20: the pads a label could not give its filter to
+
+His pick, "Remember + count (Recommended)", the option as it read: "The network remembers which
+pads still lack the filter. The existing banner ('3 pads: no filter') counts them until each has
+one; a blank Filter put into such a pad by hand becomes the label's filter. The pad keeps moving
+everything meanwhile, as today, and never wipes the label's filter." The other options were to
+stop such a pad until it has its filter, and to leave it as it was. Built 2026-12-21
+(`knowledge/logic-pads.md`, "A pad that lacks the label's filter is remembered"); the banner
+counts pads now, where it counted filter slots.
+
+2026-12-21, later the same day: the acceptance judge found that a Config Card and the
+clipboard's Import did not write the pad down, so the pick's "never wipes the label's filter"
+did not hold behind those two doors. Fixed (`knowledge/logic-pads.md`, "A paste is a door
+too"). Left as they were, his to change: a Config Card does not send its settings to the other
+pads of the label it brings (an import does); a pad set up by a card while on no network, with
+no blank Filter for it, forgets the filter the card named.

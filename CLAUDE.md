@@ -38,11 +38,63 @@ Novel energy generators + machines + wireless logistics. Rewrite of archived 1.1
   compat run's mods are Continuum 2's, and the mod is run at Continuum 2's versions with
   `-Pneo_version=21.1.268 -Pjei_version=19.76.1.484 "-Pjade_version=15.11.0+neoforge"
   -Pguideme_version=21.1.22` on a gametest run (`knowledge/pack-compat-run.md`, "FTB
-  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: one KubeJS
-  server script (obsidian into the Annihilation Furnace's refusal tag, no recipe for the
-  Unbound Link Card; his picks, `design/continuum-2-balance.md` section 7) and its run guide.
-  HAZARD: no gate; CI runs neither that nor `-Pcompat`, and the script is proved only by a
-  whole-server-set run with it in (three tests red by design).
+  Continuum 2"). What goes into that pack beside the jar is `pack/continuum-2/`: four KubeJS
+  server scripts, one config file for the pack's unifier, one data pack and their run guide. `actualgenerators.js` puts obsidian into the
+  Annihilation Furnace's refusal tag and takes the Unbound Link Card's recipe out (his picks,
+  `design/continuum-2-balance.md` section 7); `actualgenerators_eras.js` gives every item of
+  ours one of the pack's three eras and writes three recipes again (the pad's, the Spawner
+  Siphon's, the Tesla Array's; his picks "1 a, 2 a, 3a", section 9). Every item of ours is in
+  exactly one of the era script's lists, and a recipe it takes out is one datagen writes:
+  gate `checkThePackScriptGivesEveryItemOneEra` in `./gradlew build` (red by mutation on
+  2026-12-21, each with its own message: a list line deleted, a line commented out, an id the
+  mod does not register, an id in two lists, a misspelt recipe id). A new item gets its line
+  in one of the three lists in the same commit. **The pack unifies materials with FTB
+  Materials**: a recipe that takes a material by tag is rewritten to take the pack's one item,
+  and what a recipe makes is swapped only for an item on its list, so an item of ours in such
+  a tag that is not on the list is made by our machines and taken by nothing, our own recipes
+  included (Symo, first session, 2026-12-21: "why are the dusts not changed to the ones of
+  the modpack when availible??"). `config/ftbmaterials/unifier/actualgenerators.json` puts 42
+  items and eight ore blocks of ours on the list, and `actualgenerators_unify.js` hides them
+  and gives each a recipe into the pack's item — gate
+  `checkThePacksUnifierHasEveryMaterialOfOurs` in `./gradlew build` (every item of ours in a
+  tag of `pack/continuum-2/unified-tags.json` has its line with the pack's item, every key is
+  an id of ours, the script's table is the file's; red by mutation on 2026-12-21: a line
+  deleted, another item than the pack's, an id the mod does not register, the script's table
+  a line short). **In the pack nothing of ours is a way round the pack's ladder**: an era
+  tag gates carrying and storing, only what a recipe TAKES gates making, and the mod as
+  shipped made steel from two iron dust in a box of bricks and every machine out of that
+  steel, before the pack's first Bronze Macerator (Symo, first session, 2026-12-21: "our
+  steel is way easier, the resonance crusher is also broken (in terms of gating/easy access
+  earlier)"; `design/continuum-2-balance.md` section 8 had compared the steel ITEM'S era and
+  called it "nothing to do"). `actualgenerators_gates.js` takes thirty recipes of ours out
+  (steel, the Crude Blast Furnace, tungsten, silicon, every furnace recipe for a dust or an
+  ore) and writes seven again: the four casings each with a part of Modern
+  Industrialization's ladder (Basic Machine Hull, Cupronickel Coil, Advanced and Turbo
+  Machine Hull) and three with the pack's Silicon Ingot; the data pack
+  `datapacks/actualgenerators_no_ores/` switches our six ores off (his picks, section 11
+  there) — gate `checkThePackGatesFitTheMod` in `./gradlew build` (every recipe taken out
+  is one datagen writes; every recipe written again is a shaped one of ours with the same
+  count, a pattern that fits its key, every ingredient of ours kept and one the mod's does
+  not take; what is hidden has its recipe out; the data pack has a `neoforge:none` file for
+  every biome modifier datagen writes and no other; nothing made only out of a gated item is
+  in the era script's Prehistoric list. Green on its first run, so red by mutation on
+  2026-12-21, ten, each with its own message: a removed id misspelt, a count changed, an
+  ingredient of ours dropped, an id the mod does not register, an ore's file deleted, the
+  crusher back in the Prehistoric list, a pattern letter without a key, an item hidden with
+  its recipe left in, a file of another type, a rewrite that adds nothing). A new machine
+  whose recipe takes no casing of ours is NOT seen by it: HAZARD, a judgment step, a new
+  recipe is read against the pack's route before its era line is written. A new ore gets
+  its file in the data pack in the same commit (the gate is red without it). The pack's
+  silicon is Modern Industrialization's Silicon Ingot and not FTB Materials' gem (the
+  pack's `silicon.js`): the unifier file, the unify script and `unified-tags.json` say the
+  ingot. HAZARD: a NEW material tag is not seen (the tag list is read off the pack's
+  own file by hand), and the whole-server-set run unifies nothing unless the pack's
+  `config/ftbmaterials/` is copied into `run/gametest-compat/config/` first
+  (`knowledge/pack-compat-run.md`). HAZARD: that the scripts WORK in the pack has
+  no gate; CI runs neither them nor `-Pcompat`, and they are proved only by a
+  whole-server-set run with them in (three tests red by design, all the first script's;
+  the unifier file and its script have NOT been run, and neither have
+  `actualgenerators_gates.js`, the data pack and the silicon line, 2026-12-21).
 - Open work lives in `TODO.md`; Symo's "put on TODO" goes there, in his words, the same turn.
 - Where a fact goes: open work and the in-game click list in `TODO.md`; the subsystem maps
   (what is built and how) and durable lessons (traps, postmortem stories, recipes) one file each
@@ -257,12 +309,23 @@ a placeholder has a `.one` twin or says why it needs none),
 `MachineFrameworkTests.everyNameOfOursStartsItsWordsWithACapital` (every block and item of ours
 has an English name, and every word of it but "of", "and" and "the" starts with a capital or
 a digit),
+`MachineFrameworkTests.everyShippedLanguageSaysEveryLineOfTheEnglish` (every language file
+beside the English: the same keys, each line with the English line's placeholders, blank
+and indented as it is; German is shipped),
 `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`,
 `PadWindowTests.theGuideTabOpensAPageTheGuideHas` (the page the pad window's Guide tab names
 is a file of the guide, and the tab's place is kept on every page of the window),
 `LogicPadTests.aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate` (every tier and kind),
 `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
 `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`,
+`PadPriorityTests` (under every spread the receivers of the highest priority are served
+first, on the clock and through a pad's door, items, a fluid and energy; with the three
+priority cases of `PatternPushTests`), `PadLabelFilterTests` (a pad that lacks its label's
+filter is counted in every window of the label until it has one and takes the filter off no
+other pad, whichever door the label came on by: the window, a join, a chunk load, a Config
+Card pasted, flooded or in the off hand as a pad is placed, settings imported, data loaded
+over a pad that stands; and a pad cut out of the world with its data is counted no more, and
+once where it is pasted),
 `LogicPadTests.aPassThatComesBetweenTwoSendsCostsASenderNoSend` and
 `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork` (a sender keeps its Delay whatever else
 its network does: nine sends in ten of what the Delay allows),
@@ -366,7 +429,14 @@ has `previous()`, a `cycle...` method outside `client/` takes `boolean back`, no
 menu steps one way only), `checkCountsAreWrittenOneWay` (a line with a
 `.one` twin is asked for only through `Counted.key`, and no `.one` key is named by hand),
 `checkProseUsesNoRetiredWord` (no line of the README, the CHANGELOG, a guide page or the
-English lang file uses a word the mod has retired) and
+English lang file uses a word the mod has retired),
+`checkThePackScriptGivesEveryItemOneEra` (the era script for FTB Continuum 2: every item of
+ours in exactly one of its three lists, no id the mod does not register, every recipe it takes
+out one datagen writes), `checkThePacksUnifierHasEveryMaterialOfOurs` (every item of ours in a
+tag FTB Continuum 2 unifies has its line in the unifier file for that pack),
+`checkThePackGatesFitTheMod` (the gates script and the ores-off data pack for that pack
+against the recipes and biome modifiers datagen writes, and the era script's Prehistoric
+list against what the gates gate) and
 `checkPayloadsFindTheirWindowThroughModNetwork`
 (no payload a client sends reads `containerMenu` itself); in CI after the build, "Generated resources are
 datagen's" (`runData` on the clean checkout, then nothing under `src/generated` but its
@@ -378,7 +448,7 @@ generate_ore_textures.py` `check()` and `--selftest` (seven cases, each RED),
 every tile it wrote, its picks against `ShellPatternTests`' positions) and `--selftest`
 (fourteen cases, each RED), `art/mockups/generate_chemical_plant_textures.py` `check()` and
 `--selftest` (eight cases, each RED), `art/mockups/check_texture_owners.py` (no file written by
-two texture scripts or other than committed) and `--selftest` (five cases, three mutations RED)
+two texture scripts or other than committed) and `--selftest` (seven cases, five mutations RED)
 `art/mockups/generate_icon_candidates.py --selftest` (thirteen cases: a flat icon, the pad in a
 slot, the coupler's two pictures against his picks as first drawn; the bad ones each refused)
 and `tools/sparkreport.py --selftest`. A new class of bug adds its walker to this list.
@@ -567,7 +637,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `ServerPlayer` (Architectury counts any subclass as a fake player); `knowledge/pack-compat-run.md`.
 - **A number a player reads is written in `Locale.ROOT`**, and grouped digits go through
   `Numbers.grouped` (a German client wrote 1,000 FE as "1.000") — gate
-  `checkNumbersAreWrittenOneWay`. **The first line of a split goes through `Chrome.firstLine`**
+  `checkNumbersAreWrittenOneWay`. That one way is the English one in German text too, and
+  his pick of 2026-12-21 is the other ("German way: 1.000": a dot between thousands and a
+  decimal comma in German text). HAZARD: picked and not built, open in `TODO.md`; the rule is
+  rewritten with its gate when `Numbers` writes by the reader's language. **The first line of a split goes through `Chrome.firstLine`**
   (an empty text splits into no lines; an empty item name crashed the filter window on every
   open) — gate `checkNoFirstLineOfASplit`. **A line that counts has a form for one**: the
   key with `.one` after it, the same placeholders, picked by `Counted.key(key, count)` and
@@ -575,6 +648,20 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   english") — gates `MachineFrameworkTests.everyLineThatCountsHasAFormForOne` (red for a line
   with a word after a placeholder and no twin, unless the test's list says what the placeholder
   is) and `checkCountsAreWrittenOneWay`.
+- **Every shipped language says every line of the English, and takes what it takes**: the mod
+  ships English and German (Symo's pick of 2026-12-20, "English + German";
+  `datagen/ModGermanLanguageProvider`, written by `runData` as `de_de.json`). A language file
+  has exactly the English's keys, each line with the English line's placeholders, blank where
+  it is blank and indented as it is, and every line a window places fits its box in it too
+  (the text walkers read every file of the lang folder). A text is changed in both providers
+  in the same commit. The German words are the agent's, Symo's to change — gates
+  `MachineFrameworkTests.everyShippedLanguageSaysEveryLineOfTheEnglish` (red by mutation on
+  2026-12-21, a line deleted and a `%s` dropped: "2 lines of a shipped language are not the
+  English's: de_de gui.actualgenerators.meal takes [] and the English takes [%s]; de_de has
+  no line for item.actualgenerators.wrench") and the text walkers, ten of which were red on
+  the first run with German in. That the German MEANS what the English says is HAZARD: a
+  judgment step; the retired-word check, the `.one` walker and the capitals walker read
+  English only. `knowledge/second-language.md`.
 - **One word for one thing, and a name starts every word with a capital**: what the window
   calls a thing is what the guide, the README and the tooltips call it (the filter's marks are
   IN, OUT, Allow and Block; a lot is a Batch; a thing is used "crouched", never "crouch-used").
@@ -728,7 +815,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   gate `checkSaveKeysAreFrozen` in `./gradlew build` (red for a line gone, a key unlisted, a
   literal key or a key constant named otherwise; `build -Pwriteids` rewrites it and fails). From
   `frozen_since` in `gradle.properties` on, the CI step "Frozen lists only grow" refuses a commit
-  that deletes a line of either list. `knowledge/frozen-ids.md`.
+  that deletes a line of either list. **The lists are frozen since 2026-12-21** (Symo's pick
+  of 2026-12-20, "Freeze from 2026-12-21", the day the jar goes into his FTB Continuum 2
+  world): an id, a block state value, a config key or a save key is only ever ADDED, and his
+  "nothing is frozen yet" of 2026-12-15 is over. `knowledge/frozen-ids.md`.
 - **Everything registered must be craftable** — gate `CraftingTests.everythingTheModAddsCanBeMade`
   (a walk, not "has a recipe": an item counts once a survival player can reach it from the
   ground up, a crushing recipe only once the crusher is had, a blast-smelting one once the
@@ -754,7 +844,7 @@ above. The story behind a rule and the map of the code it guards are in `knowled
   `{"type": "neoforge:none"}`; never a feature added in code. An ore drops its raw lump to
   the pickaxe its tag names; nine of a TAG make our block and our block gives nine of ours;
   wolframite (`c:.../tungsten`) and bauxite (`c:.../aluminum`) stop at the raw lump until the
-  Electric Blast Furnace. Block ids freeze the day the pack world is made. `design/ores.md`,
+  Electric Blast Furnace. Block ids are frozen since 2026-12-21. `design/ores.md`,
   `knowledge/ores.md`.
 - **Tags over items**: materials (nickel, lead, …) registered under `c:` common tags;
   recipes reference tags so other mods' equivalents work. Worldgen must be datapack-disableable.
@@ -1154,6 +1244,23 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     spread as a setting of the network's channel (`ChannelSettings`), and with it the
     overview's spread per kind — gate
     `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`.
+  - **Priority decides before the spread, under every spread** (`logistics/Receivers`: a
+    send's receivers sorted by priority, a turn turning only inside a run of equal priority;
+    `LinkTransfer.Split`; `WholePush.push`): Round robin and Random take their turns among
+    the receivers of the highest priority, Even split shares among them, a whole pattern goes
+    to a machine of the highest priority, and a lower priority gets something only behind
+    every receiver above it (Symo's pick of 2026-12-20, "Priority first": "A lower priority
+    gets something only once every receiver above it is full (an overflow chest works under
+    any spread)"). Until then it held for Nearest first alone: the other three turned the
+    whole queue, and a pad at priority 0 got its turn while one at 5 had room (found reading
+    the guide against the code; nobody had reported it). An even split goes one priority down
+    in the same send only with what NO pad above took all it was offered of; while one of
+    them still takes its whole share the rest waits for the next send, as it does among
+    equals — gates `PadPriorityTests` (twelve: each turning spread on the clock and through a
+    pad's door, items, a fluid and energy, and the overflow under Round robin and Even split)
+    and `PatternPushTests.aRoundRobinDoorServesTheMachineOfTheHighestPriority`,
+    `aRandomDoorServesTheMachineOfTheHighestPriority`,
+    `aPatternGoesOnePriorityDownOnlyWhileEveryMachineAboveIsBusy`.
   - Filters are an ITEM (`FilterItem`): one list, per-entry IN / OUT and Allow / Block, NBT per
     entry, EXACT or TAG, edited in the filter's own window, never a second screen.
   - Pads never tick, the NETWORK ticks (`LinkNetworkManager`, one `ServerTickEvent.Post`): the
@@ -1189,6 +1296,52 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     each). RETIRED that day, his earlier ask with it ("this should also apply to all
     upgrades"): the upgrade half of the label's banner, `LinkNetworkManager.changedByHand` and
     its gate `anUpgradeUsedOnAPadGoesInAndReachesItsLabel`.
+    **A pad that lacks its label's filter is remembered and counted, and takes the filter
+    off no other pad** (`LinkNetworkManager.Network.lacking`: per label, the pads that took
+    the label's settings without a filter the label has, because the player had no Filter or
+    the pad's chunk loaded with nobody there; worked out, never saved; read live by every
+    window of the label, `padsLackingAFilter`, as `LogicPadMenu.DATA_MISSING_FILTERS`): the
+    banner counts PADS until each has one, a blank Filter put into such a pad by hand becomes
+    the label's filter, and a change by hand at such a pad goes to the label with the
+    label's filter kept (`PadSnapshot.labelOf(face, stood, lacked)`). Until then the count
+    was what the LAST change could not hand out, known to the one window that made it, a pad
+    that loaded later was counted nowhere, and a pad without the filter changed by hand wrote
+    every other pad's filter blank (Symo's pick of 2026-12-20, "Remember + count").
+    **Every door a label comes on by tells the network**: the window (`relabel`), a pad that
+    joins or loads (`adoptLabel`), and a paste, by a Config Card on one pad or flooded and off
+    the clipboard (`PadSnapshot.apply` on its paste path, `LinkNetworkManager.pasted`). A paste
+    wrote the label on the pad and told nobody, so a pad a card or an import could give no
+    Filter was counted nowhere, its next change by hand wrote every other pad's Filter blank,
+    and a lacking pad pasted onto another label stayed counted for the one it wore (found by
+    the acceptance judge of 2026-12-21 reading the code; nobody had reported it). A label its
+    network has not seen is set up like the paste, the filters it names kept. **And data put
+    into a pad that stands** (a gadget's paste, `/clone`) **is a door**: `adoptLabel` forgets
+    what the pad at that spot lacked before it notes what the one there now lacks, since
+    `replaced` leaves a pad on its network when the data's pad is on the same one; such a pad
+    wearing another label or none stayed counted for the label the old one wore (the judge's
+    second round, the same day). **And a pad cut out of the world takes what it lacked with
+    it**: a gadget's cut removes the block entity before the block, so the pad never says it
+    left; `loadedPads` drops it from its network on the next look and forgets what it lacked
+    there, and `padsLackingAFilter` looks first. Such a pad stayed counted, and pasted at
+    another block the label counted two for the one pad (the judge's third round, the same
+    day) — gate
+    `PadLabelFilterTests` (nineteen; five of the six for the paste doors were red on the code
+    as it stood, two of them with a pad holding `FilterContents[entries=[]]`, the sixth by
+    mutation, the new-label branch of `pasted` noting nothing; the two for data loaded over a
+    pad red on the code as it stood, "...the pads the label still counts to be 0, but was 1";
+    the two for a card bringing a pad onto a network under a label it knows, by a click and in
+    the off hand, by mutation, the joined branch of `pasted` emptied; the control, the same
+    label loaded over and still counted, by mutation, `adoptLabel` noting nothing; the two for
+    a pad cut out red on the code as it stood, "...the pads the label still counts to be 0,
+    but was 1" and "...the pads the label counts to be 1, but was 2"). HAZARD: after a
+    server restart a pad that lacks the filter is counted only once its chunk has loaded; no
+    gate, the list is not saved. HAZARD: a pad whose chunk is not loaded when its label's
+    filter is taken out stays counted until that chunk loads (`publish` notes again only the
+    pads that are loaded); no gate, a gametest cannot unload a chunk, and the guide's page on
+    labels says so. HAZARD: a pad set up by a card while it is on NO network,
+    with no blank Filter for it, forgets the filter the card named, so a label it later
+    brings onto a network is set up without it; no gate, a saved "wanted filter" on the pad
+    would be the fix and is Symo's call.
     Settings off a network the player may not use go on NOWHERE, network or not
     (`PadSnapshot.mayBeUsedBy`, asked first in `applyTo`) — gates
     `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
@@ -1319,8 +1472,9 @@ above. The story behind a rule and the map of the code it guards are in `knowled
     writes**: two writers and the last one run wins over his pick (the steel ingot and the
     hammer; on 2026-12-13 still the Tesla coil, the capacitance cage and the Polymer Decking)
     — gate `art/mockups/check_texture_owners.py`, by hand after a texture script changed (every
-    `generate_*.py` run in a throwaway copy of the tree; `--selftest`, five cases, three
-    mutations RED). `knowledge/ores.md`.
+    `generate_*.py` run in a throwaway copy of the tree; a text file is compared without its
+    carriage returns, a Windows checkout has them and the scripts do not; `--selftest`, seven
+    cases, five mutations RED). `knowledge/ores.md`.
   - Shapes small enough to see at once are written as a pixel map (`Canvas.paint`, digits index the
     ramp) rather than derived from rules — a heap of powder has no formula, and procedural grain
     scatter turns into a visible lattice at 16x.

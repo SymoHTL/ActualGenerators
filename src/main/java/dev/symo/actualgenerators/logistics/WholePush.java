@@ -18,6 +18,7 @@ import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,9 +79,16 @@ public final class WholePush {
     private static final class Machine {
         private final GlobalPos at;
         private final List<Route> routes = new ArrayList<>();
+        /** The highest priority among the pads that receive for it. */
+        private int priority = Integer.MIN_VALUE;
 
         private Machine(GlobalPos at) {
             this.at = at;
+        }
+
+        private void add(Route route) {
+            routes.add(route);
+            priority = Math.max(priority, route.receiving.priority());
         }
 
         /** Whether a receiver's block still holds an input of one of the pusher's patterns. */
@@ -139,7 +147,7 @@ public final class WholePush {
                     for (PadFace receiver : receivers) {
                         GlobalPos at = machineOf(receiver);
                         if (at != null) {
-                            found.computeIfAbsent(at, Machine::new).routes
+                            found.computeIfAbsent(at, Machine::new)
                                     .add(new Route(door, receiver, sending, receiver.link(channel, kind), kind));
                         }
                     }
@@ -150,26 +158,37 @@ public final class WholePush {
             return false;
         }
         List<Machine> machines = new ArrayList<>(found.values());
-        int start = startAt(doors.getFirst(), spread, machines);
-        for (int step = 0; step < machines.size(); step++) {
-            int index = start + step;
-            Machine machine = machines.get(index >= machines.size() ? index - machines.size() : index);
-            if (busy != null && machine.busy(busy)) {
-                continue;
+        // Priority is the rule under every spread: the machines of the highest priority take
+        // their turns among themselves, and one of a lower priority gets a pattern only while
+        // every machine above it is busy or has no room for it.
+        machines.sort(Comparator.comparingInt((Machine machine) -> machine.priority).reversed());
+        for (int from = 0, to; from < machines.size(); from = to) {
+            to = from + 1;
+            while (to < machines.size() && machines.get(to).priority == machines.get(from).priority) {
+                to++;
             }
-            Plan plan = Plan.of(machine, items, fluids);
-            if (plan != null) {
-                plan.carryOut();
-                for (PadFace door : doors) {
-                    door.lastServed = machine.at;
+            List<Machine> run = machines.subList(from, to);
+            int start = startAt(doors.getFirst(), spread, run);
+            for (int step = 0; step < run.size(); step++) {
+                int index = start + step;
+                Machine machine = run.get(index >= run.size() ? index - run.size() : index);
+                if (busy != null && machine.busy(busy)) {
+                    continue;
                 }
-                return true;
+                Plan plan = Plan.of(machine, items, fluids);
+                if (plan != null) {
+                    plan.carryOut();
+                    for (PadFace door : doors) {
+                        door.lastServed = machine.at;
+                    }
+                    return true;
+                }
             }
         }
         return false;
     }
 
-    /** The machine a spread starts at: the first as sorted, after the last one served, or anywhere. */
+    /** The machine a spread starts at among those of one priority: the first as sorted, after the last one served, or anywhere. */
     private static int startAt(PadFace door, @Nullable Distribution spread, List<Machine> machines) {
         if (spread == null || !spread.rotates() || machines.size() < 2) {
             return 0;

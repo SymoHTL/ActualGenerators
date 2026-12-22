@@ -169,7 +169,69 @@ public final class PatternPushTests {
         helper.succeed();
     }
 
+    /**
+     * Priority comes before the spread (Symo's pick, 2026-12-20): with the far furnace's pads one
+     * priority up, a round robin door sends every pattern there and never takes a turn below it.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aRoundRobinDoorServesTheMachineOfTheHighestPriority(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        BlockPos far = favourTheFarFurnace(helper);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.ROUND_ROBIN);
+        for (int pattern = 0; pattern < 3; pattern++) {
+            helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
+        }
+        helper.assertValueEqual(countOf(container(helper, far).getItem(INPUT), Items.RAW_IRON), 3,
+                "round robin: all three patterns are in the furnace of the higher priority: " + furnaces(helper));
+        helper.assertValueEqual(countOf(container(helper, far).getItem(FUEL), Items.COAL), 3,
+                "round robin: with their coal: " + furnaces(helper));
+        helper.succeed();
+    }
+
+    /** The same with a random door: twelve rolls, none below the highest priority. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aRandomDoorServesTheMachineOfTheHighestPriority(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        BlockPos far = favourTheFarFurnace(helper);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.RANDOM);
+        for (int pattern = 0; pattern < 12; pattern++) {
+            helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
+        }
+        helper.assertValueEqual(countOf(container(helper, far).getItem(INPUT), Items.RAW_IRON), 12,
+                "random: all twelve patterns are in the furnace of the higher priority: " + furnaces(helper));
+        helper.succeed();
+    }
+
+    /** A machine of the highest priority that is busy lets the pattern go one priority down, and gets the next once it is free. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPatternGoesOnePriorityDownOnlyWhileEveryMachineAboveIsBusy(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        BlockPos far = favourTheFarFurnace(helper);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.ROUND_ROBIN);
+        helper.assertTrue(push(door, BLOCKING), "the first pattern goes: " + furnaces(helper));
+        assertHolds(helper, far, 1, 1);
+        helper.assertTrue(push(door, BLOCKING), "the second goes while the furnace above is busy: " + furnaces(helper));
+        helper.assertTrue(push(door, BLOCKING), "and the third: " + furnaces(helper));
+        assertHolds(helper, far, 1, 1);
+        assertHolds(helper, FURNACES.get(0), 1, 1);
+        assertHolds(helper, FURNACES.get(1), 1, 1);
+        helper.assertFalse(push(door, BLOCKING), "a fourth is refused while all three are busy: " + furnaces(helper));
+        container(helper, far).clearContent();
+        helper.assertTrue(push(door, BLOCKING), "the furnace of the higher priority is free again: " + furnaces(helper));
+        helper.assertValueEqual(countOf(container(helper, far).getItem(INPUT), Items.RAW_IRON), 1,
+                "blocking: the next pattern goes to the furnace of the higher priority the moment it is free: " + furnaces(helper));
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ the rig
+
+    /** Both pads of the furnace farthest from the door one priority up; returns that furnace. */
+    private static BlockPos favourTheFarFurnace(GameTestHelper helper) {
+        BlockPos far = FURNACES.get(2);
+        LogicPadTests.face(helper, far.above(), Direction.DOWN).link(CHANNEL, TransferKind.ITEM).setPriority(1);
+        LogicPadTests.face(helper, far.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setPriority(1);
+        return far;
+    }
 
     private static boolean push(PadFace door, WholePush.Busy busy) {
         return door.pushWhole(List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL)), List.of(), BOTH_DOORS, busy);

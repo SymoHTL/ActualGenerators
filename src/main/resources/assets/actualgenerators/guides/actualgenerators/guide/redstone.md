@@ -61,7 +61,7 @@ off by In's emits nothing. On this tab both start on Ignored.
 ## The signal a redstone mode waits for
 
 A pad's redstone modes, on every tab, hear one place: a signal into the pad's own block. A
-redstone block or a lever on any free side of the pad is heard; one that touches the machine
-and not the pad is not. Several pads in one block space hear the same signal.
+redstone block or a lever on any free side of the pad is heard; a redstone block that touches
+the machine and not the pad is not. Several pads in one block space hear the same signal.
 
 Jade shows the level a pad puts out.

@@ -94,11 +94,15 @@ public class PadChannel {
     private long quietUntil;
     private long quietWake;
 
-    /** Which receiver goes first next pass, moved along one place every pass. Not worth saving. */
+    /**
+     * The turn this link's spread is at: one on with every send for round robin and even split,
+     * rolled for random. Every run of receivers of one priority reads its own start off it
+     * ({@link Receivers#turned}). Not worth saving.
+     */
     private int roundRobinCursor;
 
     /** The receivers this link sends to, sorted; the network drops it when a pad changes. Not saved. */
-    private @Nullable List<PadFace> receivers;
+    private @Nullable Receivers receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
 
@@ -494,11 +498,11 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ round robin
 
-    @Nullable List<PadFace> receivers() {
+    @Nullable Receivers receivers() {
         return receivers;
     }
 
-    void setReceivers(@Nullable List<PadFace> receivers) {
+    void setReceivers(@Nullable Receivers receivers) {
         this.receivers = receivers;
     }
 
@@ -510,29 +514,30 @@ public class PadChannel {
         slotHint = slot;
     }
 
-    public int takeRoundRobinCursor(int receivers) {
-        int cursor = peekRoundRobinCursor(receivers);
-        roundRobinCursor = cursor + 1;
-        return cursor;
+    /** The turn this send is at, and one on for the next. */
+    public int takeTurn() {
+        int turn = roundRobinCursor;
+        roundRobinCursor = turn == Integer.MAX_VALUE ? 0 : turn + 1;
+        return turn;
     }
 
     /**
-     * Where the queue stands without moving it along: for a simulated push, which must land where
-     * the real one will. A hopper simulates before it moves, and a cursor that advanced for both
-     * put every item on the same receiver.
+     * The turn without moving it along: for a simulated push, which must land where the real one
+     * will. A hopper simulates before it moves, and a turn that advanced for both put every item
+     * on the same receiver.
      */
-    public int peekRoundRobinCursor(int receivers) {
-        return receivers <= 0 ? 0 : Math.floorMod(roundRobinCursor, receivers);
+    public int peekTurn() {
+        return roundRobinCursor;
     }
 
     /**
-     * Where random's queue stands, then rolls where the next send starts. The roll comes after
-     * for the same reason the cursor is peeked: the simulated push and the real one must agree.
+     * The turn random is at, then rolls the next one. The roll comes after for the same reason
+     * the turn is peeked: the simulated push and the real one must agree.
      */
-    public int takeRandomCursor(int receivers, RandomSource random) {
-        int cursor = peekRoundRobinCursor(receivers);
-        roundRobinCursor = receivers <= 0 ? 0 : random.nextInt(receivers);
-        return cursor;
+    public int takeRandomTurn(RandomSource random) {
+        int turn = roundRobinCursor;
+        roundRobinCursor = random.nextInt() & Integer.MAX_VALUE;
+        return turn;
     }
 
     // ------------------------------------------------------------------ persistence

@@ -31,10 +31,42 @@ annhilation furnance since there is probably an easy way to get infinite obsidia
   of the Logic Pads; with the Unbound Link Card a network of ours carried items, fluids and
   energy across eras. The card's recipe is removed and the card hidden by the pack script
   (`pack/continuum-2/kubejs/server_scripts/actualgenerators.js`); no new jar.
-- [ ] His call: an era for our items. In the pack as installed every item of ours is
-  Future-era (no era tag, `untagged_item_era = "future"`): AE2 and the Time Vault in the
-  first two eras take none of them. Tagging them is a line in the script (the run guide,
-  section 7); which machine belongs to which era is his.
+- [x] An era for our items. His words of 2026-12-21: "what are the Era tags? like you
+  presented the stages nicely cant we map that to what the mods in the pack are already gated
+  to?", and on the three open points: "1 a, 2 a, 3a" (pads and what goes with them Modern
+  with an eye of ender in the pad's recipe; the Spawner Siphon Modern with one Modern
+  ingredient; the Tesla Array Future with a Draconium ingot). Built as a second pack script,
+  `pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js`: 24 items Prehistoric,
+  117 Modern, 2 Future, three recipes changed; no new jar for it
+  (`design/continuum-2-balance.md`, section 9; the run guide, section 6).
+- [ ] His to change in that script (the agent's calls inside his picks): the siphon's Modern
+  ingredient is two Blaze Rods; the array takes ONE Draconium Ingot; the Unbound Link Card
+  is Future. (The upgrades, the crusher and the Hydrostatic Generator were Prehistoric by
+  the agent's call until 2026-12-21; they are Modern since the entry below.)
+- [x] The pack's ladder. His words of 2026-12-21: "we need more fixes, our steel is way
+  easier, the resonance crusher is also broken (in terms of gating/easy access earlier) and
+  many things more i didnt even see yet". His picks: "No steel from ours", "With electricity
+  (Recommended)", "Follow MI's ladder (Recommended)", "All six off (Recommended)". Built
+  beside the jar: `actualgenerators_gates.js` (thirty recipes out, seven written again with
+  Modern Industrialization's hulls, its Cupronickel Coil and its Silicon Ingot), the data
+  pack `actualgenerators_no_ores`, thirteen era lines moved (11 / 130 / 2), the silicon line
+  of the materials fix put right, the build gate `checkThePackGatesFitTheMod`
+  (`design/continuum-2-balance.md`, section 11; the run guide, section 6). NOT RUN in a
+  server or a game.
+- [ ] His to change in the ladder fix (the agent's calls, section 11 there): one hull for
+  four casings; where the pack's part sits in each recipe; the hatches, upgrades and Wrench
+  Modern; the Crude Blast Furnace and Calcite Blend hidden and not removed; constantan and
+  aluminium still out of our Electric Blast Furnace; Calcite Dust left ours and Prehistoric;
+  the Hammer and every FE figure as they were.
+- [ ] The in-game guide still gives the mod's own steel and tungsten recipes
+  (`crude-blast-furnace.md`, `electric-blast-furnace.md`, the crusher page's recipes for
+  iron dust), which the pack script takes out. Only a new jar changes a guide page; his call
+  whether the guide says so for packs, or stays as it is.
+- [ ] The proof run of the pack files, owed since 2026-12-21 and not started while a game
+  ran on the PC: the whole server set at the pack's versions with the instance's
+  `config/ftbmaterials/` copied in, our unifier file, all four scripts and the data pack;
+  first without our unifier file to see the break red. Record which tests are red by design
+  (`knowledge/pack-compat-run.md`).
 - [ ] His call: the world's weather where a dimension has skylight and no rain (the End in
   this pack): leave it, or pay only where the biome at the array has rain.
 - [x] The pack's KubeJS scripts, configs and datapacks, read off the instance he installed
@@ -566,10 +598,10 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    spark; the textures finalized or upgraded (his words: "we will fininalize / upgrade the
    textures before release"); block ids and save formats frozen from the day the pack world
    is created (the ids, save keys, codec fields, `SavedData` names and config keys are listed and
-   gated since 2026-12-12, `knowledge/frozen-ids.md`; on the day his world gets the jar,
-   `frozen_since` in `gradle.properties` gets that date, after the review of everything he asked
-   for: "6 yes but we need to review everything before that"; what was reviewed and the day's
-   steps are in `design/release-0.1.md`, "The freeze day").
+   gated since 2026-12-12, `knowledge/frozen-ids.md`). **Frozen since 2026-12-21**: his pick of
+   2026-12-20, "Freeze from 2026-12-21 (Recommended)", `frozen_since=2026-12-21` in
+   `gradle.properties`; from that commit on a line of either list is only ever added
+   (`design/release-0.1.md`, "His picks of 2026-12-20, late").
    - Done 2026-12-18: that a machine pays its energy tier is a reading of its balance row
      (`EnergyBalanceTests.tier`, CLAUDE.md "Every machine has a balance row"); it was a
      HAZARD and the row the acceptance judge failed. Test code only, nothing to click.
@@ -581,25 +613,52 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      typed as `2B`; a set number "drawn in black"; what the palette and the tabs draw; energy's
      filter; which generators warm up and which take upgrades), and the overview's tooltip said
      7 s for a flash of 7.5. Not a page's fault, and his to decide:
-     - [ ] **Priority and the three turning spreads.** The code's own comments say priority
-       decides first and a spread only settles ties (`logistics/Distribution`,
-       `LinkNetworkManager.receiversFor`). It holds for Nearest first only: Round robin, Random
-       and Even split turn the whole queue, so a receiver at priority 0 gets its turn while one
-       at priority 5 has room (read, not run; no gametest asks it). The guide now says what the
-       code does. My recommendation: make the code keep the rule (turn within a priority, share
-       within a priority) with a gametest for every spread, after 0.1's first session rather than
-       on its last day.
-     - [ ] **A label's filter on a pad whose chunk was not loaded.** The pad takes the label's
-       settings when it loads and no filter (there is no inventory to take one from), and no
-       banner counts it. The guide says so now. A count kept on the network and shown the next
-       time a window of that label opens would be the fix.
-     - Not read by either reader, so NOT CHECKED: `multiblocks.md` the tap's rings of fins and a
-       reporting hatch never powering its own box; `logic-pads.md` a pad aimed at a plate's edge
-       and AE2's blocking over twenty machines; `channels.md` Even split's share and the insert
-       costs; `filters.md` the refused text and the tags under the box; `pad-numbers.md` Keep
-       over the whole block; `injector-and-tool.md` the red "out of reach" line;
-       `labels-and-cards.md` the list narrowing and the banner's click; `redstone.md` "on the
-       next tick, both ways". Most of these have a gametest of their own.
+     - [x] **Priority and the three turning spreads.** His pick of 2026-12-20: "Priority first
+       (Recommended)". Built 2026-12-21: under every spread the receivers of the highest
+       priority are served first, on the clock, through a pad's door and for a whole pattern
+       (`PadPriorityTests`, twelve, and three cases of `PatternPushTests`; CLAUDE.md "Priority
+       decides before the spread"). Untested in game; on the click list below.
+     - [x] **A label's filter on a pad that could not get one.** His pick of 2026-12-20:
+       "Remember + count (Recommended)". Built 2026-12-21: the network remembers the pads, the
+       banner of every window of the label counts them (pads, where it counted filter slots),
+       a blank Filter put into one becomes the label's, and such a pad changed by hand no
+       longer blanks every other pad's filter (`PadLabelFilterTests`, twelve). Not saved: after a
+       restart a pad is counted once its chunk has loaded. Untested in game; on the click list.
+       The acceptance judge of 2026-12-21 found the Config Card and the clipboard's Import
+       outside it (a pasted pad without a Filter blanked the others on its next change); fixed
+       the same day, the six paste tests seen red first. Its second round found data loaded
+       over a standing pad on the same network (a gadget's paste) leaving that pad counted for
+       the label it wore, and no test for a card bringing a pad onto a network under a label
+       it knows: fixed the same day, five more tests (seventeen). Its third round found a pad
+       that lacked the filter and was cut out by a gadget still counted, and counted twice
+       once pasted elsewhere: fixed the same day, two more tests (nineteen). Left as a limit
+       and said in the guide: a pad whose chunk is not loaded when the label's filter is
+       taken out stays counted until it loads.
+       Its fourth round passed (the era script's build check run again with its output
+       kept), with one leftover it did not fail and nobody has fixed: `loadedPads` keeps
+       any pad standing at a spot without asking which network it is on, so a pad of
+       ANOTHER network pasted onto the block of a cut-out pad before the old network's
+       next look (forty ticks at most) keeps the old label's count. Open: a check of
+       the pad's network there, with a test seen red first.
+     - The eight groups neither reader had read were read on 2026-12-21 (one reader, every
+       finding looked up in the code before a page changed). True as written: the tap's rings
+       of fins, a pad aimed at a plate's edge, AE2's blocking over twenty machines, the
+       refused text and the tags under the filter's box, Keep over the whole block, the red
+       "out of reach" line, the label list narrowing, a redstone level "on the next tick, both
+       ways". Corrected: a reporting hatch powers what touches it and nothing through a block
+       (the page said "like a lever"); a fresh Out starts on Needs a signal and wears bright
+       red corners (the page still said Needs no signal and dark); the banner's click hides it
+       until the count changes; the three pages that describe priority and the label's missing
+       filter say what the code does since 2026-12-21; the RS source's line read "the signal
+       into the pad or its block" and the banner's hint "None in your inventory to give
+       them", both in English and German.
+     - [ ] **A lever fixed ONTO the machine a pad is on.** Read off the game's own rules, not
+       run: a lever powers the block it is fixed to strongly, and a strongly powered block
+       powers the blocks beside it, so the pad's block very likely hears that lever through
+       the machine, as a lamp in the pad's place would. His rule of 2026-12-18 is about a
+       redstone block beside the machine (not heard, gated). The guide now claims only the
+       redstone block. His call whether a lever on the machine should be heard; a gametest
+       either way once he says.
    - The polish check of 2026-12-18 (his "check for any release polish we should do"). Done:
      the jar holds the mod and its licence and nothing of the dev tree (it carried the
      gametests, the data providers, datagen's cache and six test structures; gate
@@ -611,11 +670,31 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      Read and clean: every lang key
      main code names is in `en_us.json`, every config key has its comment, his client log of
      2026-12-17 names nothing of ours but the showroom line already fixed. NOT RUN: the jar
-     itself loaded by a production NeoForge (the pack is the first time). His picks, nothing
-     built: a logo for the mods list (`logoFile`; a look, so a sheet first), the jar's file
-     name (`actualgenerators-0.1.0.jar` names no Minecraft version), the one-line description
-     ("Generators, machines and item logistics for Minecraft."). On the release day: the
-     CHANGELOG heading "0.1.0 (not released yet)" gets its date.
+     itself loaded by a production NeoForge (the pack is the first time). Picked 2026-12-20
+     and built 2026-12-21: the jar is `actualgenerators-1.21.1-0.1.0.jar`, the one-line
+     description "Novel generators, multiblock machines and wireless Logic Pads for items,
+     fluids and energy.", and the mod ships German beside English (his "English + German";
+     `knowledge/second-language.md`; the German words are the agent's, his to read for tone).
+     The logo for the mods list is picked and built (Symo, 2026-12-21: "A: Tesla Array
+     block"): `src/main/resources/actualgenerators.png`, 288 square, written by
+     `art/mockups/generate_logo_candidates.py` (`PICKED`), named by `logoFile` with
+     `logoBlur=false` in the mods.toml template; in the jar (read off the jar), not seen in a
+     mods list. The sheet is `art/mockups/candidates/logo.png` (2026-12-21, three candidates made
+     of the mod's own textures, `art/mockups/generate_logo_candidates.py`): A the Tesla Array
+     as a block, B a Surge Bank wearing a Logic Pad, C the Tesla Array's face flat. The
+     first sheet drew the two blocks with sides only as tall as the top is deep (Symo,
+     2026-12-21: "why are they so squashed?"); redrawn the same day at a slot's proportions
+     (sides 1.25 of the top's depth, the game's 1.22), which the script now checks.
+     Open, picked and NOT built: numbers in German text (Symo, 2026-12-21: "German way:
+     1.000"; the option read "German text groups with a dot and uses a decimal comma. A code
+     change in how every number is written, with its own tests; not in today's jar."). What
+     it needs: `Numbers` writing by the language of the client that reads the line (a dot
+     between thousands, a decimal comma: "1.000 FE", "8,4 MFE/t"), the lines a menu or the
+     server builds carrying the number and not its text, the text walkers reading the German
+     file with German separators, a gate that separators come from one place, and the
+     `Locale.ROOT` rule in `CLAUDE.md` rewritten with it. Until then a German client reads
+     "1,000 FE". On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
+     date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets
      the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for
@@ -721,6 +800,68 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **FTB Continuum 2, the ladder fix (2026-12-21), NOT RUN anywhere**: with
+      `actualgenerators_gates.js`, the new `actualgenerators_eras.js`, the corrected unifier
+      file and unify script and the data pack `actualgenerators_no_ores` in the server and
+      the server restarted: the recipe viewer shows the Machine Casing with a Basic Machine
+      Hull in its top left corner, the Copper Heating Coil with a Cupronickel Coil, the
+      Geothermal Casing with an Advanced Machine Hull, the Extreme Temperature Casing with a
+      Turbo Machine Hull; the Crude Blast Furnace and the Calcite Blend are not listed; no
+      machine of ours makes steel, tungsten or silicon; `/continuum2 era` on a Resonance
+      Crusher says Modern; `/datapack list` names `actualgenerators_no_ores` and a chunk made
+      afterwards holds no ore of ours; `logs/kubejs/server.log` has no line starting
+      `actualgenerators_gates.js:`. A Crude Blast Furnace that stands, with iron dust and a
+      blend in its hatch, says "No recipe for this".
+- [ ] **FTB Continuum 2, the materials fix (2026-12-21), NOT RUN anywhere**: with
+      `config/ftbmaterials/unifier/actualgenerators.json` and `actualgenerators_unify.js` in the
+      server and the server restarted, the Hammer on raw iron gives Modern Industrialization's
+      Iron Dust, the Crude Blast Furnace its Steel Ingot, four of those and a Refractory Bricks
+      block make the Machine Casing, our own dusts and ingots are gone from the recipe viewer,
+      and an old dust of ours in a crafting grid becomes the pack's. Owed with it: the
+      whole-server-set run with the pack's `config/ftbmaterials/` copied in
+      (`knowledge/pack-compat-run.md`), not started while a game ran on the PC.
+- [ ] His to change in the materials fix (`design/continuum-2-balance.md`, section 10): every
+      material form and not only dusts; the eight ore blocks replaced in new chunks; the
+      one-for-one recipes; wolframite ore and Rock Salt left ours.
+
+- Built 2026-12-21 on his picks of 2026-12-20 (priority, the label's filter, German, the jar's
+  name), none of it seen in a client:
+  - Three chests behind receiving pads on one channel, one at priority 5 and two at 0, the
+    sender on Round robin: only the chest at 5 fills until it is full, then the other two
+    take turns. The same on Random, and on Even split (the two share once the first is full).
+  - Three pads wearing one label, one Filter in your inventory and no more: set the Filter up
+    in one pad. The red banner in EVERY window of that label says 2 pads have no filter. Put a
+    blank Filter into one of the two by hand: it becomes the label's filter and the banner
+    says 1.
+  - At the pad that still has no filter, change its Amount by hand: the other pads keep their
+    filter (before, every one of them went blank).
+  - The same through the other doors, no blank Filter in the inventory each time: a Config
+    Card holding a labelled, filtered pad pasted onto a third pad of the network (and flooded
+    over a row of them), and that pad's Export text imported into another. Each time the
+    banner counts the pad that got no filter, and a number typed on that pad leaves the
+    others' filters as they were.
+  - Deutsch: a Hydrostatic generator with no water over it says "Kein stilles Wasser", a
+    Photovore with nothing to eat "Kein Licht als Futter", a build that runs out of a block
+    "Fehlt: <name>".
+  - The game set to Deutsch: every window, tooltip, Jade line and item name of ours is German,
+    and no line of a window is squeezed or cut with "…" where the English one is not. The
+    words are in `knowledge/second-language.md`, his to change.
+  - The mods list: the description reads "Novel generators, multiblock machines and wireless
+    Logic Pads for items, fluids and energy."; the file is `actualgenerators-1.21.1-0.1.0.jar`;
+    the logo beside it is the Tesla Array as a block, sharp pixels, not blurred.
+  - A machine wearing a pad that lacks its label's filter (the banner counts it), copied and
+    pasted over itself or another standing pad by a gadget that pastes blocks with their data
+    (the Cut and Paste Gadget, `/clone`): the banner counts what the pad there now lacks, no
+    more.
+  - The same pad cut out with the Cut and Paste Gadget and not pasted: the banner in the
+    other pads' windows goes down by one. Pasted somewhere else: it is counted once, and a
+    blank Filter put into it takes the count to nought.
+  - In FTB Continuum 2 with both pack scripts in (the run guide's checks 5 and 6): with the
+    item in hand `/continuum2 era` says Prehistoric for a Hammer, Modern for a Logic Pad and
+    Future for a Tesla Array; the recipe viewer shows the pad with an Eye of Ender, the
+    Spawner Siphon with two Blaze Rods and the Tesla Array with a Draconium Ingot, one recipe
+    each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;
+    no item of another mod has lost its era.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
   - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.

@@ -142,3 +142,12 @@ for itself and holds up no other (`knowledge/logic-pads.md`).
 The agent's, his to change: a sender whose receivers were all full is still not tried again for
 up to forty ticks (`idleIntervalTicks`) unless something wakes its network, and a machine
 emptying its buffer wakes nobody.
+
+## 2026-12-20: priority under the three turning spreads
+
+His pick, "Priority first (Recommended)", the option as it read: "Under every spread the highest
+priority is served first: Round robin and Random take turns among those receivers, Even split
+shares among them. A lower priority gets something only once every receiver above it is full (an
+overflow chest works under any spread)." The other option was to keep the code as it was
+(priority decides under Nearest first only) and say so in the window. Built 2026-12-21
+(`knowledge/logic-pads.md`, "Priority decides before the spread").
