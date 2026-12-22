@@ -63,6 +63,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
 
 /**
  * A machine that is the controller of a structure of casings: a hollow box, unless the machine
@@ -1353,6 +1354,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (found != null) {
             halfDown = null;
+            BlockPos min = found.min();
+            BlockPos max = found.max();
+            shapes.removeIf(known -> !known.covers(min, max));
         }
         if (Objects.equals(found, structure)) {
             if (found != null) {
@@ -1398,12 +1402,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /**
      * The structure this controller is part of, or null when there is none: {@link #locate} says
-     * where one would stand from the shell round the controller, and one walk over it checks
-     * every position against {@link #requirementAt}.
+     * where one could stand from the shell round the controller, and a walk over each checks
+     * every position against {@link #requirementAt} until one stands. A box that looks like the
+     * larger one and is not whole does not hide the smaller one inside it.
      */
     private @Nullable Structure find(ServerLevel level) {
-        BlockPos[] corners = locate(level);
-        return corners == null ? null : standsBetween(level, corners[0], corners[1]);
+        return locate(level).map(box -> standsBetween(level, box[0], box[1])).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /** Whether a box is a size this controller still takes: the config may have got smaller since it was built. */
@@ -1468,7 +1472,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * The positions a box of one size cares about and what it wants at each, the controller's
      * own spot left out: packed positions and the requirement's ordinal, worked out once per box
-     * and kept until the box is another one.
+     * and kept while that box is one the looks come to ({@link #SHAPES_KEPT}), and alone once it stands.
      *
      * <p>The finder and the shell marker walk this rather than the bounding box. The biggest
      * array is eight thousand blocks in a box of fifty-seven thousand positions, and a standing
@@ -1486,12 +1490,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
     }
 
-    private @Nullable Shape shape;
+    /** As many boxes as one look can try: the Tesla Array's five sizes, whose floors lie in one another. */
+    private static final int SHAPES_KEPT = 5;
+    @NotSaved("a cache: worked out again by the first look at a box")
+    private final List<Shape> shapes = new ArrayList<>();
 
     private Shape shapeOf(BlockPos min, BlockPos max) {
-        Shape cached = shape;
-        if (cached != null && cached.covers(min, max)) {
-            return cached;
+        for (Shape known : shapes) {
+            if (known.covers(min, max)) {
+                return known;
+            }
         }
         long[] positions = new long[1024];
         byte[] needs = new byte[1024];
@@ -1514,7 +1522,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         Shape built = new Shape(min.immutable(), max.immutable(),
                 java.util.Arrays.copyOf(positions, count), java.util.Arrays.copyOf(needs, count));
-        shape = built;
+        if (shapes.size() >= SHAPES_KEPT) {
+            shapes.removeFirst();
+        }
+        shapes.add(built);
         return built;
     }
 
@@ -1524,12 +1535,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * Where the structure round this controller would stand, {@code [min, max]}, or null when
-     * the shell does not add up to one. The controller sits somewhere in a box's front wall, so
-     * the row and the column through it span that wall, and a corner of the wall then gives the
-     * depth; another shape walks its own way.
+     * Where the structure round this controller could stand, each {@code [min, max]}, the largest
+     * first; none when the shell does not add up to one. Asked one box at a time, so a controller
+     * whose first box stands looks for no other. The controller sits somewhere in a box's front
+     * wall, so the row and the column through it span that wall, and a corner of the wall then
+     * gives the depth; another shape walks its own way.
      */
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
         int maxWidth = maxSize(Extent.WIDTH);
         int maxHeight = maxSize(Extent.HEIGHT);
         int maxDepth = maxSize(Extent.DEPTH);
@@ -1548,10 +1560,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (width < minSize(Extent.WIDTH) || width > maxWidth
                 || height < minSize(Extent.HEIGHT) || height > maxHeight
                 || depth < minSize(Extent.DEPTH) || depth > maxDepth) {
-            return null;
+            return Stream.empty();
         }
         BlockPos far = corner.relative(right, width - 1).above(height - 1).relative(back, depth - 1);
-        return corners(corner, far);
+        return Stream.<BlockPos[]>of(corners(corner, far));
     }
 
     /** How many shell blocks run on from {@code from} in {@code direction}, up to {@code max}. */

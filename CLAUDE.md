@@ -1014,7 +1014,10 @@ above. The story behind a rule and the map of the code it guards are in `knowled
 - **What stands goes on standing while it is whole, and grows with what is laid beside it**
   (`MultiblockControllerBlockEntity.watches`, `validate`, `standsBetween`): a tap widened by hand or
   by Resize stayed the old size until its chunk was loaded again, and one half-laid row put it out
-  then — gate `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
+  then — gate `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`. **A box that looks
+  like the larger size and is not whole hides no smaller one inside it** (`locate` gives every size
+  that could stand, the largest first): the smallest Tesla Array did not stand on a deck laid for
+  the next — gate `TeslaArrayTests.theSmallestArrayStandsOnTheDeckOfTheNext`.
 - **A build or a resize that loses its player stops, says why, and the next press finishes
   it**: `buildTick` stops for a player who is not alive (`build.stopped`), in another dimension
   or past `reach() + BUILD_REACH` (`build.tooFar`), and says nothing to one who has

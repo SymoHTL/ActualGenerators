@@ -278,6 +278,29 @@ public final class TeslaArrayTests {
                 .thenSucceed();
     }
 
+    /**
+     * The smallest array on a deck laid for the next size: it stands, as the small one. The
+     * finder read the deck, took it for the larger size and gave up when no rods of that stood.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void theSmallestArrayStandsOnTheDeckOfTheNext(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, 2);
+        BlockPos middle = controller.south(TeslaShape.layout(1).apothem());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildArray(helper, middle, 1, pos -> true);
+                    MultiblockRigs.buildArray(helper, CENTRE, 2, pos -> pos.getY() == CENTRE.getY()
+                            && !helper.getBlockState(pos).is(ModBlocks.POLYMER_DECKING.get()) && !pos.equals(controller));
+                })
+                .thenExecuteAfter(5, () -> {
+                    MultiblockControllerBlockEntity.Structure stands = array(helper, controller).structure();
+                    helper.assertBlockPresent(ModBlocks.POLYMER_DECKING.get(), CENTRE.south(TeslaShape.layout(2).apothem()));
+                    helper.assertTrue(stands != null, "an array of the first size stands on a deck of the second");
+                    helper.assertValueEqual(stands.sizeX(), TeslaShape.layout(1).across(), "how far across the standing array is");
+                })
+                .thenSucceed();
+    }
+
     /** The core takes copper however far it has weathered, so an ageing array does not come apart. */
     @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
     public static void aRodsCoreTakesCopperAtAnyAge(GameTestHelper helper) {

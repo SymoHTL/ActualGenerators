@@ -44,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.function.LongSupplier;
 
 /**
@@ -211,19 +213,13 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     }
 
     /**
-     * Which stop stands here, biggest first: the eight corners of each stop's box are casing,
-     * hatches or a controller, and a smaller box's corners are inside a bigger one's, never on
-     * them; {@code find} checks everything else.
+     * Which stops could stand here, biggest first: the eight corners of each one's box are casing,
+     * hatches or a controller; {@code find} checks everything else.
      */
     @Override
-    protected @Nullable BlockPos[] locate(ServerLevel level) {
-        for (int stop = MAX_STOP; stop >= MIN_STOP; stop--) {
-            BlockPos[] box = bounds(stop, 0, 0);
-            if (cornersStand(level, box[0], box[1])) {
-                return box;
-            }
-        }
-        return null;
+    protected Stream<BlockPos[]> locate(ServerLevel level) {
+        return IntStream.iterate(MAX_STOP, stop -> stop >= MIN_STOP, stop -> stop - 1).mapToObj(stop -> bounds(stop, 0, 0))
+                .filter(box -> cornersStand(level, box[0], box[1]));
     }
 
     private boolean cornersStand(ServerLevel level, BlockPos min, BlockPos max) {
