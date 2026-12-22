@@ -180,7 +180,7 @@ on, the hatch moves things through its open faces itself, pulling in or pushing 
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
 open face wears a marker in the hatch's colour. Crouch and use
 the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
-anything. The Wrench works on other mods' machines too, the way their own does. Placed, a hatch is
+anything. The Wrench turns other mods' machines too, or takes them down, where that mod lets any wrench do it. Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
 old block back; hold one and every spot it may go is framed green.

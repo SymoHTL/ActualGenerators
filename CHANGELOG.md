@@ -33,8 +33,8 @@ The game's text is in English and German; the guide is in English.
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
   ten times its size and rate) and the **Flux Coupler**.
-- The **Wrench** is a wrench to other mods: it turns and takes down their machines as their own
-  do, and their wrenches flip a hatch's IN or OUT toggle as ours does.
+- The **Wrench** is a wrench to other mods: it turns their machines and takes them down where
+  a mod lets any wrench do that, and their wrenches flip a hatch's IN or OUT toggle as ours does.
 - One chassis for every machine: input and output per side, redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
@@ -53,7 +53,7 @@ The game's text is in English and German; the guide is in English.
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays for the items and fluids a network moves (energy moves free), says in its window what
+  pays for the items, fluids and chemicals a network moves (energy moves free), says in its window what
   it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
   the spread is the sending pad's. Priority decides before the spread, whichever it is: the
