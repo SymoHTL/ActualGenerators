@@ -54,7 +54,7 @@ hatches go in the casing.
 ## The Chemical Reactor
 
 A cube with one slider and three stops: Machine Casing along its twelve edges and Reactor Glass
-in its six faces. The controller stands in the middle of the bottom edge of the front, and the
+in its six faces, so you see into it. The controller stands in the middle of the bottom edge of the front, and the
 hatches go on the edges.
 
 | Stop | Size | Batch |

@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-22T19:59:01.6020859	Recipes
+// 1.21.1	2026-12-23T15:41:35.7364859	Recipes
 e45c977fb899fd13059aa7d9b2722a850b3e72ff data/actualgenerators/advancement/recipes/building_blocks/aluminum_block.json
 fc10a82ada698c915a60dc16cd0353dd0cf1d42f data/actualgenerators/advancement/recipes/building_blocks/beam_magnet.json
 801c911e72d240698b8bb696c43b84abf80e70bb data/actualgenerators/advancement/recipes/building_blocks/beam_tube.json
@@ -199,7 +199,7 @@ a99add528dd86bdc46278190e02d5a19d7edffbb data/actualgenerators/advancement/recip
 c4082a613a295bd26dd08d986460addc44b842e2 data/actualgenerators/recipe/aluminum_block.json
 cee5284a2ced504ec163642b07ee0700f4020dd6 data/actualgenerators/recipe/aluminum_ingot_from_block.json
 cf5516d1b72c5fbe20d3d1b2c96f3fe64cc26e9a data/actualgenerators/recipe/annihilation_furnace.json
-ea2b5950f55f9001c03275b1a760c52bdf9b7668 data/actualgenerators/recipe/beam_magnet.json
+3c8b792e330381c94058336b60572f6643533752 data/actualgenerators/recipe/beam_magnet.json
 75b6d7a22cf810c3584e10510f03a2443cf7ceaf data/actualgenerators/recipe/beam_tube.json
 37b0b1fefb432fd0bcd040dbcd963a7f1731b546 data/actualgenerators/recipe/blasting/copper_ingot_from_dust.json
 385e83e5b576d8d3d1991b98786419f4bdcc3b1c data/actualgenerators/recipe/blasting/gold_ingot_from_dust.json

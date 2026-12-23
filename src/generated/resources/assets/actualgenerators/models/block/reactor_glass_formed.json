@@ -1,5 +1,7 @@
 {
   "loader": "actualgenerators:connected_casing",
+  "own_surface": true,
+  "see_through": true,
   "shares": [
     55,
     18,

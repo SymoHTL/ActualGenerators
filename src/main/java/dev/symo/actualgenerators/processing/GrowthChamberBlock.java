@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-/** The controller of a Growth Chamber, one course above the floor of its front: opens the window. Hatches are the doors. */
+/** The controller of a Growth Chamber, in the floor of its front: opens the window. Hatches are the doors. */
 public class GrowthChamberBlock extends MultiblockControllerBlock {
     public static final MapCodec<GrowthChamberBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(propertiesCodec()).apply(instance, GrowthChamberBlock::new));

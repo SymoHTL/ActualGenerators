@@ -22,11 +22,11 @@ public enum PadAction {
     }
 
     /**
+     * The mode a link starts with. Out waits for a signal at the pad's block, In and Push take no
+     * notice of redstone. On the redstone kind nothing takes notice: a sender that waited for a
+     * signal at its block would never send the signal it is there to read.
      */
     public RedstoneMode startsWith(TransferKind kind) {
-        if (this == IN || kind == TransferKind.REDSTONE) {
-            return RedstoneMode.ALWAYS;
-        }
-        return this == OUT ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
+        return this == OUT && kind != TransferKind.REDSTONE ? RedstoneMode.WITH_SIGNAL : RedstoneMode.ALWAYS;
     }
 }

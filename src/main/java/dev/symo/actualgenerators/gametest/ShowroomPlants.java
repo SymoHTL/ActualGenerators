@@ -195,7 +195,7 @@ public final class ShowroomPlants extends BenchStations.Station {
         int side = MultiblockRigs.plantSide(kind, STOP);
         return switch (kind) {
             case DRILLING -> corner.offset(1, 0, side - 1);
-            case COLLIDING -> corner.offset(side / 2, MultiblockRigs.plantTall(kind, STOP) - 1, 0);
+            case COLLIDING -> corner.offset(side / 2 + 1, MultiblockRigs.plantTall(kind, STOP) - 1, 0);
             default -> corner.offset(side / 2, MultiblockRigs.plantTall(kind, STOP) - 1, side - 1);
         };
     }
