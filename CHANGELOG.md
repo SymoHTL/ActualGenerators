@@ -27,7 +27,7 @@ The game's text is in English and German; the guide is in English.
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
   **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
-  **Drilling Rig** (raw ore from under the bedrock, each chunk its own four),
+  **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four),
   **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
   Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),

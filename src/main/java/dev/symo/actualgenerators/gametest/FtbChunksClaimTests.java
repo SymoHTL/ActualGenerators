@@ -25,7 +25,9 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -81,6 +83,7 @@ public final class FtbChunksClaimTests {
     private static final String BUILD = "ftbchunks_build";
     private static final String KICKED = "ftbchunks_kicked";
     private static final String WRENCH = "ftbchunks_wrench";
+    private static final String FLOOR = "ftbchunks_floor";
 
     private FtbChunksClaimTests() {
     }
@@ -348,6 +351,58 @@ public final class FtbChunksClaimTests {
     @AfterBatch(batch = KICKED)
     public static void takeBackTheKickedBuildersClaims(ServerLevel level) {
         takeBackEveryClaim(level, KICKED);
+    }
+
+    /**
+     * A stranger's bucket neither pours on nor takes from the floor of a furnace in the owner's
+     * claim, not even where the claim lets everyone use its blocks (so the click reaches the
+     * controller): the floor is the world. The owner's does both.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = AnnihilationFurnaceTests.ARENA, batch = FLOOR,
+            timeoutTicks = 100)
+    public static void aStrangersBucketLeavesTheFloorOfAFurnaceInTheOwnersClaimAlone(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "ftb_owner");
+        ServerPlayer stranger = player(helper, "ftb_stranger");
+        BlockPos controller = MultiblockRigs.controllerPos(AnnihilationFurnaceTests.CORNER, AnnihilationFurnaceTests.WIDTH);
+        BlockPos floor = AnnihilationFurnaceTests.CORNER.offset(1, 1, 1);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildBox(helper, AnnihilationFurnaceTests.CORNER,
+                        ModBlocks.ANNIHILATION_FURNACE.get(), AnnihilationFurnaceTests.WIDTH, AnnihilationFurnaceTests.HEIGHT,
+                        AnnihilationFurnaceTests.DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    claimTheTest(helper, owner);
+                    try {
+                        everyoneMayUseTheBlocksOf(owner);
+                        for (ServerPlayer player : List.of(owner, stranger)) {
+                            player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller.north(2))));
+                        }
+                        click(helper, stranger, controller, Items.LAVA_BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.AIR, "a stranger's lava is not on the floor in the owner's claim");
+                        helper.assertTrue(stranger.getMainHandItem().is(Items.LAVA_BUCKET), "and still in the stranger's bucket");
+                        click(helper, owner, controller, Items.LAVA_BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.LAVA, "the owner's lava is on the floor of the owner's furnace");
+                        click(helper, stranger, controller, Items.BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.LAVA, "a stranger's bucket leaves the owner's lava on the floor");
+                        helper.assertTrue(stranger.getMainHandItem().is(Items.BUCKET), "and stays empty");
+                        click(helper, owner, controller, Items.BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.AIR, "the owner's bucket takes the lava back");
+                        helper.assertTrue(owner.getMainHandItem().is(Items.LAVA_BUCKET), "and holds it");
+                    } finally {
+                        unclaimEverything(helper.getLevel().getServer());
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos controller, Item held) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+        AnnihilationFurnaceTests.clickFront(helper, player, controller);
+    }
+
+    @AfterBatch(batch = FLOOR)
+    public static void takeBackTheFloorsClaims(ServerLevel level) {
+        takeBackEveryClaim(level, FLOOR);
     }
 
     @AfterBatch(batch = WRENCH)

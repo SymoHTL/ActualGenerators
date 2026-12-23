@@ -40,18 +40,19 @@ Symo's pick of 2026-12-22, "Turn + pick up": a click turns the machine, a crouch
 into the inventory with everything in it, and a controller whose multiblock stands is not turned.
 The same `WrenchItem.click`, so any item of the tag does it.
 
-- `MachineBlock.turn` sets the front one step clockwise through `PlaceAs.player`: set quietly, the place event
+- `MachineBlock.turn` sets the front one step clockwise through `AsPlayer.place`: set quietly, the place event
   asked with the old state as the snapshot, and the neighbours told only when it may stand. Until
   2026-12-23 both the refused front and the old one going back told them, so a stranger's click fired
   the observers of a claim that had refused it. `MachineBlockEntity.turned()` drops the neighbour
   caches (the side settings are relative to the front, so they go round with it), and a controller
   looks for its multiblock again: one laid facing the wrong way is put right with a click.
-- `MachineBlock.takeDown` asks the break event, then removes the block while `MachineBlockEntity.takeOut`
+- `MachineBlock.takeDown` asks the break event (`AsPlayer.breaking`), then removes the block while `MachineBlockEntity.takeOut`
   collects. Everything a machine drops goes through `spill`, which hands it to the collector instead of
   the floor; two machines spilled by themselves and had to be moved onto it. The rest (the block's own
   drop with its fluid) is `getDrops`. No room: on the floor where it stood.
 - A listener that takes the block down itself on the break event (a mod that turns it into something else)
-  has what it gave: `takeDown` looks once more whether the block still stands, and hands nothing over when not.
+  has what it gave: `breaking` looks once more whether the block still stands, and `takeDown` hands nothing over when
+  not. A hatch swap, a Resize and the Photovore's meal had the same hole until 2026-12-23.
 - The FE in the buffer is lost, as under a pickaxe, and pads on the machine come off as they do then.
 
 Two traps:

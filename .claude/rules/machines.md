@@ -64,11 +64,12 @@ until it has them.
 - **What a machine LEARNED leaves on its item, as a fluid does**: a Resonance Crusher's calibrations are the
   component `CALIBRATIONS`, sorted so that two crushers that know the same stack. The README said so for two
   weeks while the block forgot them. Gate: `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`.
-- **A block set for a player goes through `PlaceAs.player`**: it is set quietly, the place event is asked, and only
-  a block the claim lets stand is told to its neighbours and clients. A refused one fired observers in the claim
-  that had refused it. Gates: `WrenchOnMachinesTests.aRefusedTurnIsToldToNoNeighbour`,
-  `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock`. HAZARD: a new place that sets a block for a player
-  with `setBlock` and asks after is not seen; no gate.
+- **A block set or taken for a player goes through `AsPlayer`** (`place`, `swap`, `breaking`), the only class that
+  fires the place or the break event. A block is set quietly, the claim is asked, and only one that may stand is told
+  to its neighbours and clients: a refused one fired observers in the claim that had refused it. After the break event
+  the block is looked at again: one another mod took down meanwhile (`Break.GONE`) is not handed out a second time.
+  Gates: `checkTheClaimIsAskedOneWay`, and the tests under "Claims" in `.claude/rules/saves.md`. HAZARD: a new place
+  that changes the world for a player and asks nobody is not seen; no gate.
 
 ## Work
 

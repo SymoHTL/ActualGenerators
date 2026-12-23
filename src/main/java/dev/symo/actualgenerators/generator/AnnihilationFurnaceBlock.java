@@ -2,11 +2,15 @@ package dev.symo.actualgenerators.generator;
 
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -67,28 +71,62 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
         if (pouring && AnnihilationFurnaceBlockEntity.heatOf(held.getFluid().defaultFluidState()) <= 0) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (level.isClientSide) {
+        if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer asker)) {
             return ItemInteractionResult.SUCCESS;
         }
-        Floor floor = new Floor(level, furnace.structure());
-        FluidActionResult result = pouring
-                ? FluidUtil.tryEmptyContainerAndStow(stack, floor, null, FluidType.BUCKET_VOLUME, player, true)
-                : FluidUtil.tryFillContainerAndStow(stack, floor, null, FluidType.BUCKET_VOLUME, player, true);
-        if (result.isSuccess()) {
-            player.setItemInHand(hand, result.getResult());
-        } else {
+        BlockPos spot = firstOnTheFloor(level, furnace.structure(), pouring);
+        Bucketful bucketful = new Bucketful(pouring || spot == null ? FluidStack.EMPTY
+                : new FluidStack(level.getFluidState(spot).getType(), FluidType.BUCKET_VOLUME));
+        // Tried first: the world is asked and changed only for a bucket that then goes through.
+        if (spot == null || !move(stack, bucketful, asker, pouring, false).isSuccess()) {
             player.displayClientMessage(Component.translatable(pouring
                     ? "block.actualgenerators.annihilation_furnace.floor_full"
                     : "block.actualgenerators.annihilation_furnace.floor_empty"), true);
+        } else if (pouring ? pour(server, asker, spot, stack, held) : take(server, asker, spot)) {
+            player.setItemInHand(hand, move(stack, bucketful, asker, pouring, true).getResult());
+        } else {
+            player.displayClientMessage(Component.translatable("message.actualgenerators.build.refused"), true);
         }
         return ItemInteractionResult.CONSUME;
     }
 
+    /** The first empty block of the floor, or the first with a source that heats, or null. */
+    private static @Nullable BlockPos firstOnTheFloor(Level level, MultiblockControllerBlockEntity.Structure box, boolean empty) {
+        for (BlockPos pos : box.floor()) {
+            FluidState fluid = level.getFluidState(pos);
+            if (empty ? level.getBlockState(pos).isAir()
+                    : fluid.isSource() && AnnihilationFurnaceBlockEntity.heatOf(fluid) > 0) {
+                return pos.immutable();
+            }
+        }
+        return null;
+    }
+
+    private static FluidActionResult move(ItemStack held, Bucketful floor, Player player, boolean pouring, boolean really) {
+        return pouring ? FluidUtil.tryEmptyContainerAndStow(held, floor, null, FluidType.BUCKET_VOLUME, player, really)
+                : FluidUtil.tryFillContainerAndStow(held, floor, null, FluidType.BUCKET_VOLUME, player, really);
+    }
+
     /**
-     * The floor as a tank: a fill puts one source block on the first empty floor block, a drain
-     * takes the first source off it. Whole buckets only; the world has no half blocks of lava.
+     * The floor is the world, and a claim that lets everyone use its blocks still says no to a
+     * bucket: a pour is a block placed by this player and a take a block broken. Gate
+     * {@code AnnihilationFurnaceTests.aClaimIsAskedForTheFluidOnAFurnacesFloor}.
      */
-    private record Floor(Level level, MultiblockControllerBlockEntity.Structure box) implements IFluidHandler {
+    private static boolean pour(ServerLevel level, ServerPlayer player, BlockPos spot, ItemStack bucket, FluidStack held) {
+        return player.mayUseItemAt(spot, Direction.UP, bucket)
+                && AsPlayer.place(level, player, spot, held.getFluid().defaultFluidState().createLegacyBlock());
+    }
+
+    private static boolean take(ServerLevel level, ServerPlayer player, BlockPos spot) {
+        return AsPlayer.breaking(level, player, spot, level.getBlockState(spot)) == AsPlayer.Break.MINE
+                && level.setBlock(spot, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+    }
+
+    /**
+     * One block of the floor as a tank, for the container in the hand to work against; the click
+     * changes the world. Whole buckets only; the world has no half blocks of lava.
+     */
+    private record Bucketful(FluidStack there) implements IFluidHandler {
         @Override
         public int getTanks() {
             return 1;
@@ -96,7 +134,7 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
 
         @Override
         public FluidStack getFluidInTank(int tank) {
-            return FluidStack.EMPTY;
+            return there.copy();
         }
 
         @Override
@@ -111,44 +149,18 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
 
         @Override
         public int fill(FluidStack resource, FluidAction action) {
-            if (resource.getAmount() < FluidType.BUCKET_VOLUME || !isFluidValid(0, resource)) {
-                return 0;
-            }
-            for (BlockPos pos : box.floor()) {
-                if (level.getBlockState(pos).isAir()) {
-                    if (action.execute()) {
-                        level.setBlock(pos, resource.getFluid().defaultFluidState().createLegacyBlock(), Block.UPDATE_ALL);
-                    }
-                    return FluidType.BUCKET_VOLUME;
-                }
-            }
-            return 0;
+            return there.isEmpty() && resource.getAmount() >= FluidType.BUCKET_VOLUME && isFluidValid(0, resource)
+                    ? FluidType.BUCKET_VOLUME : 0;
         }
 
         @Override
         public FluidStack drain(FluidStack resource, FluidAction action) {
-            FluidStack drained = drain(resource.getAmount(), FluidAction.SIMULATE);
-            if (drained.isEmpty() || !FluidStack.isSameFluid(drained, resource)) {
-                return FluidStack.EMPTY;
-            }
-            return drain(resource.getAmount(), action);
+            return FluidStack.isSameFluid(there, resource) ? drain(resource.getAmount(), action) : FluidStack.EMPTY;
         }
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
-            if (maxDrain < FluidType.BUCKET_VOLUME) {
-                return FluidStack.EMPTY;
-            }
-            for (BlockPos pos : box.floor()) {
-                FluidState fluid = level.getFluidState(pos);
-                if (fluid.isSource() && AnnihilationFurnaceBlockEntity.heatOf(fluid) > 0) {
-                    if (action.execute()) {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                    }
-                    return new FluidStack(fluid.getType(), FluidType.BUCKET_VOLUME);
-                }
-            }
-            return FluidStack.EMPTY;
+            return maxDrain < FluidType.BUCKET_VOLUME ? FluidStack.EMPTY : there.copy();
         }
     }
 }
