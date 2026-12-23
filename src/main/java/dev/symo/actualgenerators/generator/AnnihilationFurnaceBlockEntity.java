@@ -278,7 +278,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
 
     @Override
     public WorkSound workSound() {
-        return WorkSound.of(ModSounds.FURNACE_BREATH, 0.5F);
+        return WorkSound.of(ModSounds.ANNIHILATION_ROAR, 0.6F);
     }
 
     @Override

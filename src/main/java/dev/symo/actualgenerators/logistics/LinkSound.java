@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /** What a player hears when a press puts a pad or an injector on a network, or takes it off one. */
 public final class LinkSound {
-    private static final float VOLUME = 0.6F;
+    private static final float VOLUME = 0.5F;
 
     private LinkSound() {
     }

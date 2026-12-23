@@ -201,7 +201,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         if (bore >= WHOLE_OPERATION) {
             bore = 0;
             depth++;
-            strike(ModSounds.RIG_CLANK, 0.6F, 1.0F);
+            strike(ModSounds.RIG_CLANK, 0.7F, 1.0F);
         }
         setChanged();
         return true;

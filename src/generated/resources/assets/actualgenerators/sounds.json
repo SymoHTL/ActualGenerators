@@ -1,4 +1,10 @@
 {
+  "annihilation.roar": {
+    "sounds": [
+      "actualgenerators:annihilation_roar"
+    ],
+    "subtitle": "subtitles.actualgenerators.annihilation.roar"
+  },
   "chamber.crack": {
     "sounds": [
       "actualgenerators:chamber_crack"
@@ -70,6 +76,12 @@
       "actualgenerators:rig_work"
     ],
     "subtitle": "subtitles.actualgenerators.rig.work"
+  },
+  "tap.steam": {
+    "sounds": [
+      "actualgenerators:tap_steam"
+    ],
+    "subtitle": "subtitles.actualgenerators.tap.steam"
   },
   "tesla.work": {
     "sounds": [

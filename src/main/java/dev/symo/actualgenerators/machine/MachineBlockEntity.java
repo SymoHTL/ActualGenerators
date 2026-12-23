@@ -604,7 +604,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * a beat, so a pitch that follows the work follows it here.
      */
     public @Nullable WorkSound workSound() {
-        return WorkSound.of(ModSounds.MACHINE_HUM, 0.25F);
+        return WorkSound.of(ModSounds.MACHINE_HUM, 0.12F);
     }
 
     /** Says the work sound again, a beat after the last: the one thing a machine at work sends to anybody. */

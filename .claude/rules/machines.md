@@ -108,11 +108,11 @@ until it has them.
 - **A working machine is heard, and that is the one thing it sends**: one sound every `BEAT_TICKS` while it works
   (`MachineBlockEntity.workSound`, `beat`), nothing when it starts or stops. Something that happens in the work is a
   `strike`, at most one a second. A machine that only holds what passes has no work sound; a multiblock has one of its
-  own and never the hum of a one-block machine. Pads are silent; linking answers through `LinkSound`.
+  own, never the hum of a one-block machine nor another multiblock's (the Refinery and the Chemical Reactor share one). Pads are silent; linking answers through `LinkSound`.
 - The client makes loops out of the beats (`MachineSounds`) and plays the two nearest of each sound (`HeardMachines`).
   A sound is registered in `ModSounds`, has a clip of the same name, one channel, and a subtitle in both languages.
-- **A clip is made by `art/sounds/generate_sounds.py`**, never recorded or taken from another mod. Gate for the clips,
-  by hand: its `--check` and `--selftest`.
+- **A clip is made by `art/sounds/generate_sounds.py`**, never recorded or taken from another mod. Something heard once is a
+  second at most. Gate for the clips, by hand: its `--check` and `--selftest`.
 - Gate: `SoundTests`. HAZARD: the loops, the fading and the volume key (`machineVolume`) are client code no gametest
   loads. `knowledge/sounds.md`.
 

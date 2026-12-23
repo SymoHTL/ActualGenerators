@@ -490,7 +490,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
 
     @Override
     public WorkSound workSound() {
-        return WorkSound.of(ModSounds.PLANT_BUBBLE, 0.5F);
+        return WorkSound.of(ModSounds.PLANT_BUBBLE, 0.4F);
     }
 
     @Override

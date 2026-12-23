@@ -173,7 +173,7 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
 
     @Override
     protected void delivered(ServerLevel level) {
-        strike(ModSounds.COLLIDER_STRIKE, 0.9F, 1.0F);
+        strike(ModSounds.COLLIDER_STRIKE, 0.8F, 1.0F);
     }
 
     private boolean fastEnough(int beamTicks) {

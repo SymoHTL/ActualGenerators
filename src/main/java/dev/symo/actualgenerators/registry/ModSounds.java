@@ -29,6 +29,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MACHINE_HUM = round("machine.hum");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRUSHER_WORK = round("crusher.work");
     public static final DeferredHolder<SoundEvent, SoundEvent> FURNACE_BREATH = round("furnace.breath");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ANNIHILATION_ROAR = round("annihilation.roar");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TAP_STEAM = round("tap.steam");
     public static final DeferredHolder<SoundEvent, SoundEvent> ELECTRIC_FURNACE_WORK = round("electric_furnace.work");
     public static final DeferredHolder<SoundEvent, SoundEvent> PLANT_BUBBLE = round("plant.bubble");
     public static final DeferredHolder<SoundEvent, SoundEvent> CHAMBER_WORK = round("chamber.work");

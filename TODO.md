@@ -40,7 +40,8 @@ machienes/multiblocks / 4 more stuff"
   before; the rate and the price are a fluid's; radioactive ones move like any other.
 - [x] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" Twelve samples went to him the
   same day, six moments in two styles; picked that night (`design/sounds.md` section 3): Laboratory everywhere but the
-  Electric Blast Furnace, which is Workshop. Built 2026-12-23, fifteen clips (`knowledge/sounds.md`); untested in game,
+  Electric Blast Furnace, which is Workshop. Built 2026-12-23, reviewed by ear the same day and made again but for two (`design/sounds.md` section 5);
+  the second page waits for his ears, and it is untested in game,
   on the click list, with the calls that are his to change in section 4 there.
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/
@@ -877,13 +878,13 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 ## In game, not yet seen
 
 - [ ] **Sounds (2026-12-23; the playing is client code no test loads)**. In the showroom, with the Blocks slider up and
-      subtitles on: (1) Walk past the Resonance Crusher while it works: a ringing that goes on without a gap or a click,
+      subtitles on: (1) Walk past the Resonance Crusher while it works: a low, quiet ringing that goes on without a gap or a click,
       another note for another ore, and it fades within a second or two of the last item. (2) Walk along several machines
       of one kind: it gets no louder than two of them, and the loop hands over as you walk without popping. (3) Finish a
-      multiblock with its last block: one chime; leave and come back: none. (4) The Particle Collider from a standing
+      multiblock with its last block: one short clank; leave and come back: none. (4) The Particle Collider from a standing
       beam: the note climbs for a minute, a strike when a batch is through. (5) The Tesla Array at work, its small and its
       largest size: the larger is deeper. (6) The Drilling Rig on its way down clanks about once a second; an explosion
-      beside a working Growth Chamber cracks. (7) Link a pad, then leave the network: two notes up, two down. (8) Set
+      beside a working Growth Chamber cracks. (7) Link a pad, then leave the network: one dull knock each, the second lower. (8) Set
       `machineVolume = 0` in `config/actualgenerators-client.toml`: the machines are silent, the Linking Tool is not. Say
       of each clip whether it annoys after five minutes: most run all day.
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the

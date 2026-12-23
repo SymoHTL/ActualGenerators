@@ -14,8 +14,10 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
 import dev.symo.actualgenerators.processing.GrowthChamberBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
+import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -48,6 +50,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -160,13 +163,15 @@ public final class SoundTests {
 
     /**
      * Every machine of the registry sounds like something while it works but the three kinds that
-     * only hold what passes; a multiblock never sounds like a one-block machine, and what is said
-     * stays inside what the game plays.
+     * only hold what passes; a multiblock never sounds like a one-block machine nor like another
+     * multiblock ("they each need a sound"; the Refinery and the Chemical Reactor share theirs), and
+     * what is said stays inside what the game plays.
      */
     @GameTest(template = PLATFORM)
     public static void everyMachineSoundsLikeSomethingWhileItWorks(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         Set<ResourceLocation> said = new HashSet<>();
+        Map<ResourceLocation, String> voices = new HashMap<>();
         int machines = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             helper.setBlock(MACHINE, entry.get());
@@ -190,6 +195,14 @@ public final class SoundTests {
             }
             if (machine instanceof MultiblockControllerBlockEntity && id.equals(ModSounds.MACHINE_HUM.getId())) {
                 wrong.add(entry.getId().getPath() + " is a multiblock and hums like a one-block machine");
+            }
+            if (machine instanceof MultiblockControllerBlockEntity) {
+                String kind = machine instanceof RefineryBlockEntity || machine instanceof ChemicalReactorBlockEntity
+                        ? "the plants" : entry.getId().getPath();
+                String other = voices.putIfAbsent(id, kind);
+                if (other != null && !other.equals(kind)) {
+                    wrong.add(entry.getId().getPath() + " sounds like " + other);
+                }
             }
             if (sound.volume() <= 0 || sound.volume() > 1 || sound.pitch() < 0.5F || sound.pitch() > 2.0F) {
                 wrong.add(entry.getId().getPath() + " asks for a volume or a pitch the game does not play: " + sound);

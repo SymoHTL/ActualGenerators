@@ -284,7 +284,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
 
     @Override
     public WorkSound workSound() {
-        return WorkSound.of(ModSounds.FURNACE_BREATH, 0.5F);
+        return WorkSound.of(ModSounds.TAP_STEAM, 0.5F);
     }
 
     @Override

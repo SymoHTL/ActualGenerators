@@ -1463,7 +1463,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             level.setBlock(worldPosition, state.setValue(MultiblockControllerBlock.FORMED, found != null), Block.UPDATE_ALL);
             if (found != null) {
                 // Only here: a controller loaded with its chunk stands already and forms nothing.
-                level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
+                level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
             }
         }
         wake();

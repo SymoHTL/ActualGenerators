@@ -14,18 +14,20 @@ LIVING: when the code changes, this file changes in the same commit. His ask, th
   18 blocks, heard in the last 55 ticks, still standing, the two nearest of each sound. Each is one looping instance that
   glides to the volume and the pitch last said and fades when it is no longer said. Forty crushers are two crushers loud.
 - **The strike.** Something that happened in the work (`MachineBlockEntity.strike`): a rig's pipe, a chamber's crack, a
-  collision. At most one a second and machine, however fast it works. A multiblock's chime is played where the
+  collision. At most one a second and machine, however fast it works. A multiblock's clank is played where the
   controller's `FORMED` flips to true, so a structure loaded with its chunk is silent.
 - **The tool.** `LinkSound.answer` compares the network before and after a press at a pad or an injector, in every window
   that joins or leaves; a press that changed nothing is silent. Pasting a card and breaking a pad are silent too.
 - **How loud.** Everything is on the game's Blocks slider; `sounds.machineVolume` in `config/actualgenerators-client.toml`
-  (0 to 100) takes the machines down or off, not the tool's two notes.
+  (0 to 100) takes the machines down or off, not the tool's knock.
 
 | Sound | Who | Pitch |
 |---|---|---|
 | `crusher.work` | Resonance Crusher | the frequency of the material |
 | `electric_furnace.work` | Electric Blast Furnace | |
-| `furnace.breath` | Crude Blast Furnace, Annihilation Furnace, Geothermal Tap | |
+| `furnace.breath` | Crude Blast Furnace | |
+| `annihilation.roar` | Annihilation Furnace | |
+| `tap.steam` | Geothermal Tap | |
 | `plant.bubble` | Refinery, Chemical Reactor | |
 | `chamber.work`, `chamber.crack` | Growth Chamber | |
 | `rig.work`, `rig.clank` | Drilling Rig | |
@@ -36,10 +38,15 @@ LIVING: when the code changes, this file changes in the same commit. His ask, th
 
 ## The clips
 
-`art/sounds/generate_sounds.py` works out all fifteen as numbers and encodes them (ffmpeg): mono, so the game can place
+`art/sounds/generate_sounds.py` works out all seventeen as numbers and encodes them (ffmpeg): mono, so the game can place
 them, and the round ones with their end laid over their start so the loop has no click. `--check` measures the committed
 files (length, channels, loudness, the seam against the rest of the clip), `--selftest` proves each check red, `--page
 <file>` writes a page with a player for each.
+
+What his first review taught (2026-12-23; `design/sounds.md` section 5): a clip judged at full loudness on a page is not
+the clip in the game, so a page plays each at its volume (`generate_sound_round_2.py`, which refuses to write when a
+volume differs from the code's); a tone that runs all day stays under 400 Hz or it is "annoying as hell"; two notes up
+and two down are what a computer says when a stick is plugged in.
 
 ## Cost
 
