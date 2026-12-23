@@ -250,6 +250,14 @@ public class MachineEnergyStorage implements IEnergyStorage {
         }
     }
 
+    /**
+     * Takes over a charge that came with the block's own item, room or none: the parts that set
+     * the capacity (a vault's racks) are counted only after the block stands.
+     */
+    public void bring(long value) {
+        raise(Math.max(0, value));
+    }
+
     public void save(CompoundTag tag) {
         tag.putLong(KEY_ENERGY, energy);
     }

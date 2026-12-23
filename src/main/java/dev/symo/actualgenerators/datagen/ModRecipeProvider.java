@@ -901,9 +901,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('L', ModOres.LEAD.storage())
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        machine(output, ModItems.DEPOT.get(), " H ", "PFP", " C ")
+        machine(output, ModItems.DEPOT.get(), "PHP", "PFP", "PCP")
                 .define('H', Blocks.HOPPER)
-                .define('P', ModItems.POLYMER.get())
+                .define('P', ModItems.POLYMER_DECKING.get())
                 .define('C', ModItems.CRATE.get())
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);

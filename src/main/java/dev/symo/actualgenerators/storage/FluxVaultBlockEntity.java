@@ -214,7 +214,7 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         super.applyImplicitComponents(input);
         long held = input.getOrDefault(ModDataComponents.ENERGY.get(), 0L);
         if (held > 0) {
-            energy.setEnergy(held);
+            energy.bring(held);
             countedEnergy = held;
         }
     }

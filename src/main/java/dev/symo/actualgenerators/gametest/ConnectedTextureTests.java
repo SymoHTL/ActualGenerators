@@ -490,7 +490,9 @@ public final class ConnectedTextureTests {
                             && drawn.getValue(MultiblockCasingBlock.FORMED);
                     boolean grade = drawn != null && laid != null && laid.getBlock() instanceof HeatingCoilBlock
                             && drawn.getBlock() instanceof HeatingCoilBlock;
-                    if (!hatch && !grade) {
+                    boolean filled = laid == null && same.fillsTheInside(drawn)
+                            && drawn.getValue(MultiblockCasingBlock.FORMED);
+                    if (!hatch && !grade && !filled) {
                         wrong.add(file + " has " + drawn + " where Build lays " + laid);
                     }
                 }

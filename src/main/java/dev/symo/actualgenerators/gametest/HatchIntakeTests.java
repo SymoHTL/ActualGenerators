@@ -311,7 +311,7 @@ public final class HatchIntakeTests {
 
     /**
      * A Depot with two Crates: with a Filter for iron dust in its input hatch it takes the dust and
-     * leaves the rest of the drawer, and without one it takes both kinds there is a Crate for.
+     * leaves the rest of the drawer, and without one the dirt comes in as well.
      */
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void depotPullsOnlyWhatItUses(GameTestHelper helper) {
@@ -320,7 +320,8 @@ public final class HatchIntakeTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
-                    StoreRigs.crate(helper, rig.inside(1, 0, 0), ItemStack.EMPTY, 0);
+                    // Dirt has a Crate from the start: the dust would fill every empty one before the Filter goes.
+                    StoreRigs.crate(helper, rig.inside(1, 0, 0), new ItemStack(Items.DIRT), 1);
                     ForeignInventories.install(helper, rig.crown().above(), drawer);
                     rig.lay(HatchKind.ITEM);
                 })
@@ -331,18 +332,20 @@ public final class HatchIntakeTests {
                     hatch.setAuto(true);
                 })
                 .thenExecuteAfter(60, () -> {
-                    helper.assertValueEqual(kinds(rig), List.of(ModItems.IRON_DUST.get()),
-                            "what a Depot takes through a hatch whose Filter names iron dust");
+                    helper.assertTrue(held(rig, Items.DIRT) == 1 && held(rig, ModItems.IRON_DUST.get()) > 0,
+                            "a Depot whose hatch has a Filter for iron dust takes the dust alone, but it holds "
+                                    + held(rig, Items.DIRT) + " dirt and " + held(rig, ModItems.IRON_DUST.get()) + " dust");
                     rig.hatch(rig.crown()).filter().setStackInSlot(0, ItemStack.EMPTY);
                 })
-                .thenExecuteAfter(60, () -> helper.assertTrue(kinds(rig).size() == 2 && kinds(rig).contains(Items.DIRT),
-                        "without the Filter the dirt comes in too, but the Depot holds " + kinds(rig)))
+                .thenExecuteAfter(60, () -> helper.assertTrue(held(rig, Items.DIRT) > 1,
+                        "without the Filter the dirt comes in too, but the Depot holds " + held(rig, Items.DIRT)))
                 .thenSucceed();
     }
 
-    private static List<Item> kinds(StoreRigs.Store depot) {
-        return depot.depot().stock().holdings().stream().filter(holding -> holding.count() > 0)
-                .map(holding -> holding.family().forms().get(holding.family().main()).getItem()).toList();
+    /** How many of an item that is a kind of its own, or the smallest form of one, a Depot holds. */
+    private static long held(StoreRigs.Store depot, Item item) {
+        return depot.depot().stock().holdings().stream()
+                .filter(holding -> holding.family().formOf(new ItemStack(item)) >= 0).mapToLong(holding -> holding.count()).sum();
     }
 
     private record Door(BlockPos hatch, BlockPos past, Object store) {
