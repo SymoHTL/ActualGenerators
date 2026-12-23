@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
+import dev.symo.actualgenerators.storage.KeepsContents;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
@@ -36,8 +37,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -1041,6 +1042,44 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return List.of();
     }
 
+    /**
+     * What Build lays inside a box of this size beside its walls.
+     *
+     * @param blocks the blocks that may go there
+     * @param room   how many spots there are for one, those a resize clears first included
+     * @param back   how many of them a resize hands back first
+     */
+    public record Filling(List<Block> blocks, int room, int back) {
+    }
+
+    /** {@link Filling} for a size, or null for a machine with nothing to put inside. Asked with {@link #needs}. */
+    public @Nullable Filling filling(int width, int height, int depth) {
+        if (level == null || interiorBlocks().isEmpty()) {
+            return null;
+        }
+        BlockPos[] corners = bounds(width, height, depth);
+        Structure old = structure != null ? structure : halfDown;
+        Set<BlockPos> clearing = new HashSet<>();
+        int back = 0;
+        if (old != null) {
+            for (BlockPos pos : BlockPos.betweenClosed(old.min(), old.max())) {
+                BlockState there = level.getBlockState(pos);
+                if (partOf(old, pos, there) && !keepsInRebuild(corners[0], corners[1], pos, there)) {
+                    clearing.add(pos.immutable());
+                    back += interiorPart(there) ? 1 : 0;
+                }
+            }
+        }
+        int room = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
+            if (wantedAt(corners[0], corners[1], pos) == null && requirementAt(corners[0], corners[1], pos) == Requirement.INTERIOR
+                    && (clearing.contains(pos) || level.getBlockState(pos).isAir())) {
+                room++;
+            }
+        }
+        return new Filling(interiorBlocks(), room, back);
+    }
+
     /** Whether a block is one of {@link #interiorBlocks}. */
     public final boolean interiorPart(BlockState state) {
         for (Block part : interiorBlocks()) {
@@ -1339,8 +1378,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         ItemStack back = asItem(there, level.getBlockEntity(pos));
         level.removeBlock(pos, false);
-        if (!player.isCreative() && !player.getInventory().add(back)) {
-            Block.popResource(level, worldPosition.above(), back);
+        if (!player.isCreative() || KeepsContents.holds(back)) {
+            // Asked first: in creative Inventory.add takes what has no room and it is gone.
+            if (player.getInventory().getSlotWithRemainingSpace(back) >= 0 || player.getInventory().getFreeSlot() >= 0) {
+                player.getInventory().add(back);
+            } else {
+                Block.popResource(level, worldPosition.above(), back);
+            }
         }
         return true;
     }
@@ -1457,15 +1501,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * The controller whose standing structure has this spot and takes no hatch in it, or null:
-     * a hatch put there would bring the structure down.
+     * The controller whose standing structure has this spot and does not take this hatch in it,
+     * or null: the spot is no hatch's, or the machine has no use for one of this kind that goes
+     * this way. Put there it would bring the structure down.
      */
-    public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos) {
+    public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos, HatchBlock hatch) {
         for (MultiblockControllerBlockEntity controller : loadedControllers(level)) {
             Structure box = controller.structure;
             if (box != null && within(box.min(), box.max(), pos)) {
                 Requirement need = controller.requirementAt(box.min(), box.max(), pos);
-                if (need == Requirement.SPECIAL || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))) {
+                if (need == Requirement.SPECIAL || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))
+                        || need == Requirement.SHELL && !controller.acceptsHatch(hatch.kind(), hatch.direction())) {
                     return controller;
                 }
             }
@@ -1915,15 +1961,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return someOfEach.getAsBoolean() ? Halt.TOO_LITTLE : Halt.NO_RECIPE;
     }
 
-    /** Why a recipe the hatches cover started no lot: a door one of its results has not got, or no room behind it. */
-    protected final Halt whyNoRoom(boolean itemResults, boolean fluidResults) {
-        if (itemResults && itemOutputHatches.isEmpty()) {
+    /**
+     * Why what is made, or would be, goes nowhere: a door one of its results has not got, a Filter
+     * in every one of its doors that keeps it in, or no room behind them.
+     */
+    protected final Halt whyNoRoom(List<ItemStack> items, List<FluidStack> fluids) {
+        if (!items.isEmpty() && itemOutputHatches.isEmpty()) {
             return Halt.NO_ITEM_OUTPUT_HATCH;
         }
-        if (fluidResults && fluidOutputHatches.isEmpty()) {
+        if (!fluids.isEmpty() && fluidOutputHatches.isEmpty()) {
             return Halt.NO_FLUID_OUTPUT_HATCH;
         }
-        return Halt.NO_ROOM;
+        return items.stream().allMatch(outputItems::lets) && fluids.stream().allMatch(outputTanks::lets)
+                ? Halt.NO_ROOM : Halt.FILTERED;
     }
 
     /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */

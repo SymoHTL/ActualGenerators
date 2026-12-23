@@ -522,7 +522,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             if (lot > 0) {
                 // Done, and the products wait for room someone took meanwhile: that costs nothing.
                 setChanged();
-                return stop(Halt.NO_ROOM);
+                return stop(whyNoRoom(pending, pendingFluids));
             }
             delivered(level);
         }
@@ -558,7 +558,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
             batch = Math.min(batch, fluidRoom(outputTanks(), recipe.fluidResults(), batch));
             if (batch <= 0) {
                 if (why == null) {
-                    why = whyNoRoom(!recipe.results().isEmpty(), !recipe.fluidResults().isEmpty());
+                    why = whyNoRoom(recipe.results(), recipe.fluidResults());
                 }
                 continue;
             }

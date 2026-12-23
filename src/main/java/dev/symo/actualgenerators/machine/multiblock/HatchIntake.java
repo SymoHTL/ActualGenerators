@@ -145,8 +145,9 @@ public final class HatchIntake {
         if (count == 0) {
             return -1;
         }
-        boolean[][] offered = kinds(store);
-        boolean[][] held = kinds(hatch);
+        // What the hatch's Filter keeps out is not on offer: a recipe that needs it would win and bring nothing.
+        boolean[][] offered = kinds(store, stack -> lets(hatch, stack));
+        boolean[][] held = kinds(hatch, stack -> true);
         int best = -1;
         int[] bestScore = null;
         for (int recipe = 0; recipe < count; recipe++) {
@@ -170,15 +171,20 @@ public final class HatchIntake {
         return best;
     }
 
-    /** Per recipe and ingredient: whether a slot of the handler holds some of it. */
-    private boolean[][] kinds(IItemHandler handler) {
+    /** Whether the hatch takes an item at all: its Filter's word, the same for each of its slots. */
+    private static boolean lets(IItemHandler hatch, ItemStack stack) {
+        return hatch.getSlots() > 0 && hatch.isItemValid(0, stack);
+    }
+
+    /** Per recipe and ingredient: whether a slot of the handler holds some of it that {@code counts}. */
+    private boolean[][] kinds(IItemHandler handler, Predicate<ItemStack> counts) {
         boolean[][] found = new boolean[recipes.size()][];
         for (int recipe = 0; recipe < found.length; recipe++) {
             found[recipe] = new boolean[recipes.get(recipe).size()];
         }
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);
-            if (stack.isEmpty()) {
+            if (stack.isEmpty() || !counts.test(stack)) {
                 continue;
             }
             int[] row = row(stack);
@@ -235,7 +241,7 @@ public final class HatchIntake {
             }
             for (int slot = 0; slot < slotIngredient.length; slot++) {
                 ItemStack stack = store.getStackInSlot(slot);
-                int ingredient = stack.isEmpty() ? -1 : ingredientOf(recipe, stack, row(stack));
+                int ingredient = stack.isEmpty() || !lets(hatch, stack) ? -1 : ingredientOf(recipe, stack, row(stack));
                 slotIngredient[slot] = ingredient;
                 if (ingredient >= 0) {
                     offered[ingredient] += stack.getCount();
@@ -258,13 +264,23 @@ public final class HatchIntake {
             }
             int lacking = 0;
             for (int ingredient = 0; ingredient < count; ingredient++) {
-                if (offered[ingredient] == 0 && held[ingredient] == 0) {
+                if (offered[ingredient] == 0 && held[ingredient] == 0 && couldCome(ingredient)) {
                     lacking++;
                 }
             }
             empty = free;
             missing = lacking;
             keep = lacking + (keepsASlotForTheLoose && !fuelHeld ? 1 : 0);
+        }
+
+        /** Whether the hatch would take any item of an ingredient: no slot waits for one its Filter keeps out. */
+        private boolean couldCome(int ingredient) {
+            for (ItemStack item : ingredients.get(ingredient).ingredient().getItems()) {
+                if (lets(hatch, item)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void tally(int ingredient, ItemStack stack) {

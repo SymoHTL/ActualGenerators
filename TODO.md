@@ -954,11 +954,14 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
         is still there.
       - **Stratum Tank**: pour water, lava and Thermal Brine in at the controller or a hatch. They lie in
         layers behind the glass, the brine under the water. A bucket on a line of the list takes that fluid.
+        A crouched click with an energy hatch on its floor says that a Stratum Tank takes none.
         Look at the layers from every side and through the top edge: nothing flickers.
       - **Depot**: put a stack of iron blocks in; the list has the block, the ingot and the nugget. A click takes a
-        stack, a right click half, a shifted click sends it to the inventory. Type into the search box.
+        stack, a right click half, a shifted click sends it to the inventory. Type into the search box. With
+        every Crate taken, hold something new over the list: a red line says that no Crate has room.
       - **Crate** on its own: a click with items puts them in, an empty hand takes a stack, a crouched empty hand
-        says how many are in it. Break it and put it down again: they are still in it.
+        says how many are in it. Break it and put it down again: they are still in it, in creative too.
+      - The Build button with Racks or Crates in the bag: a grey line says how many go inside.
       - Any item or fluid hatch of any multiblock: the slot for a Filter is the one with the faded funnel.
 - [ ] **The four machines that work in the world (2026-12-23; every client needs the new jar, the
       protocol is 4)**. `runClient -Pshowroom`, then `/showroom go world` and `/showroom go plants`; or

@@ -466,7 +466,6 @@ public final class ElectricBlastFurnaceTests {
 
     // ------------------------------------------------------------------ helpers
 
-    /** The room every test here builds in, the arena's floor under it dug out, as a player does before a build. */
     /** A hatch in a coil's place would bring the furnace down: the crouched swap leaves the coil and says so. */
     @GameTest(template = ARENA)
     public static void aHatchGoesIntoNoCoilOfAStandingFurnace(GameTestHelper helper) {
@@ -491,6 +490,7 @@ public final class ElectricBlastFurnaceTests {
                 .thenSucceed();
     }
 
+    /** The room every test here builds in, the arena's floor under it dug out, as a player does before a build. */
     private static void clear(GameTestHelper helper) {
         int across = side(MAX_STOP);
         for (BlockPos pos : BlockPos.betweenClosed(CORNER, CORNER.offset(across - 1, tall(MAX_STOP) - 1, across - 1))) {

@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -24,7 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * reach it from every side. In a Depot that stands it is one of the Depot's, whose doors are the
  * only way in.
  */
-public class CrateBlock extends MultiblockCasingBlock implements EntityBlock {
+public class CrateBlock extends MultiblockCasingBlock implements EntityBlock, KeepsContents {
     public static final String SURFACE = "crate";
     /** How full its window shows it: nothing, some, more than a third, more than two thirds. */
     public static final IntegerProperty FILL = IntegerProperty.create("fill", 0, 3);
@@ -46,6 +48,17 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock {
     }
 
     @Override
+    public DataComponentType<?> contents() {
+        return ModDataComponents.CRATE.get();
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        KeepsContents.dropInCreative(level, pos, state, player);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (stack.isEmpty() || state.getValue(FORMED) || hand != InteractionHand.MAIN_HAND
@@ -60,7 +73,7 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock {
             stack.shrink(taken);
             level.playSound(null, pos, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.5F, 1.2F);
         }
-        player.displayClientMessage(crate.says(), true);
+        player.displayClientMessage(taken > 0 ? crate.says() : crate.saysWhyNot(stack), true);
         return ItemInteractionResult.CONSUME;
     }
 
@@ -75,9 +88,7 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock {
         ItemStack out = player.isSecondaryUseActive() ? ItemStack.EMPTY : crate.takeAStack();
         if (!out.isEmpty()) {
             level.playSound(null, pos, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.5F, 1.2F);
-            if (!player.getInventory().add(out)) {
-                player.drop(out, false);
-            }
+            player.getInventory().placeItemBackInInventory(out);
         }
         player.displayClientMessage(crate.says(), true);
         return InteractionResult.CONSUME;

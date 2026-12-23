@@ -133,6 +133,10 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
 
     @Override
     protected boolean renderStoreTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (!menu.getCarried().isEmpty() && menu.refused() != DepotMenu.Refusal.NONE && indexAt(mouseX, mouseY) >= 0) {
+            graphics.renderTooltip(font, menu.refused().line().copy().withStyle(ChatFormatting.RED), mouseX, mouseY);
+            return true;
+        }
         Cell cell = cellAt(mouseX, mouseY);
         if (cell == null || !menu.getCarried().isEmpty()) {
             return false;

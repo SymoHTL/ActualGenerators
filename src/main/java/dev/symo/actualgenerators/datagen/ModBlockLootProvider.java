@@ -104,18 +104,19 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
      * The block itself with one component its block entity puts on its item: a hatch's tank, a
      * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner), what a
      * Resonance Crusher has calibrated, the kinds a Block Shifter knows, a Flux Rack's crystals, a
-     * Crate's items, a Flux Vault's charge.
+     * Crate's items, a Flux Vault's charge. With no condition that an explosion may cost the
+     * block, as the game's shulker boxes have none: what is on the item would go with it.
      */
     private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
-        return LootTable.lootTable().withPool(applyExplosionCondition(block, carrying(block, carried)));
+        return LootTable.lootTable().withPool(carrying(block, carried));
     }
 
     /** An Arc Pylon is two blocks and one item: its foot, where the machine is, gives it. */
     private LootTable.Builder itsFootWithItsFluid(Block block) {
-        return LootTable.lootTable().withPool(applyExplosionCondition(block, carrying(block, ModDataComponents.FLUIDS.get())
+        return LootTable.lootTable().withPool(carrying(block, ModDataComponents.FLUIDS.get())
                 .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
                         .setProperties(StatePropertiesPredicate.Builder.properties()
-                                .hasProperty(ArcPylonBlock.HALF, DoubleBlockHalf.LOWER)))));
+                                .hasProperty(ArcPylonBlock.HALF, DoubleBlockHalf.LOWER))));
     }
 
     private static LootPool.Builder carrying(Block block, DataComponentType<?> carried) {

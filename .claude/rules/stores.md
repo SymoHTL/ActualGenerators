@@ -8,6 +8,7 @@ paths:
   - "src/main/java/**/storage/Depot*.java"
   - "src/main/java/**/storage/Crate*.java"
   - "src/main/java/**/storage/ItemFamily.java"
+  - "src/main/java/**/storage/KeepsContents.java"
   - "src/main/java/**/recipe/RackCrystalsRecipe.java"
   - "src/main/java/**/menu/StoreMenu.java"
   - "src/main/java/**/menu/FluxVaultMenu.java"
@@ -40,7 +41,14 @@ every hatch has to do is in `.claude/rules/multiblocks.md`.
   vault or a tank holds leaves on the controller, what a Depot holds stays in its Crates. Gates:
   `StoreTests.aVaultWithFewerRacksKeepsWhatItHoldsAndTakesNothing`,
   `StoreTests.aVaultsChargeLeavesOnItsControllerAndComesBack`, `StoreTests.aTanksFluidsLeaveOnItsController`,
-  `StoreTests.aDepotTakenDownLeavesItsItemsInTheCrates`.
+  `StoreTests.aDepotTakenDownLeavesItsItemsInTheCrates`, `StoreTests.aDepotMadeSmallerLosesNoCrate`.
+- **A block that keeps things on its item is a `KeepsContents`**: with something in it, it comes out in creative too, by
+  hand, by a Resize and by a hatch swapped in. Gate: `StoreTests.aFullStoreBrokenInCreativeIsNotLost`.
+- **What a click or a Resize hands back goes through `Inventory.placeItemBackInInventory`, or `Inventory.add`
+  after asking for room**: in creative `add` alone deletes what has none. Gate: `StoreTests.aCrystalSwappedOutWithAFullBagIsNotLost`,
+  `StoreTests.aDepotMadeSmallerLosesNoCrate`.
+- **A metal's forms are shown ingot, block, nugget** (`ItemFamily.formAt`), in a Crate, in the Depot and at every hatch.
+  Gates: `StoreTests.aCrateOnItsOwnIsADrawer`, `StoreTests.aDepotCountsAMetalAsOneAmount`.
 - **There is ONE Flux Rack, with four cells** (Symo, 2026-12-23: "no its 1 rack type no?"): a better vault is other
   crystals in the same rack, never a rack for each crystal. Gates: `StoreTests.eachCellOfARackIsClickedOnItsOwn`,
   `StoreTests.aRackIsFilledOnTheCraftingGrid`.

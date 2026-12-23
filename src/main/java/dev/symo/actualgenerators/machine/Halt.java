@@ -74,7 +74,9 @@ public enum Halt {
     /** A Harvester with nothing ripe in its area. */
     NOTHING_RIPE,
     /** An Arc Pylon with nothing in its area it may strike. */
-    NO_TARGET;
+    NO_TARGET,
+    /** What it makes is kept in by the Filter in every output hatch there is for it. */
+    FILTERED;
 
     private static final Halt[] VALUES = values();
 

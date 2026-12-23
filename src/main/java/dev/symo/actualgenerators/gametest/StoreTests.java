@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
-import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -22,10 +21,12 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlock;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
@@ -34,11 +35,13 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -130,6 +133,9 @@ public class StoreTests {
             click(helper, player, SPOT, face, 0.25, 0.75, false);
             helper.assertTrue(rack.crystal(0).is(crystal(4)), "a crystal clicked into a full cell takes its place");
             helper.assertValueEqual(count(player, crystal(0)), 1, "and the one that was in there is the player's again");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+            click(helper, player, SPOT, face, 0.25, 0.75, false);
+            helper.assertTrue(rack.crystal(0).is(crystal(4)), "a click with a stick in the hand takes no crystal out");
             for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
                 player.getInventory().clearContent();
                 click(helper, player, SPOT, face, cell % 2 == 0 ? 0.25 : 0.75, cell < 2 ? 0.75 : 0.25, false);
@@ -350,10 +356,13 @@ public class StoreTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT, 5));
         LogicPadTests.rightClick(helper, player, SPOT, false);
         helper.assertValueEqual(player.getMainHandItem().getCount(), 5, "dirt still in the hand: a Crate holds one kind");
+        helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.crate.another_kind", "and the player is told so");
         IItemHandler pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(SPOT), Direction.UP);
         helper.assertTrue(pipe != null && ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.IRON_BLOCK, 10), false).isEmpty(),
                 "a pipe puts ten blocks in");
         helper.assertValueEqual(crate.count(), 40L * 9 + 10L * 81, "nuggets' worth of iron in it");
+        helper.assertTrue(pipe.getStackInSlot(0).is(Items.IRON_INGOT), "a hopper that takes the first thing it sees gets ingots, but slot 0 shows "
+                + pipe.getStackInSlot(0));
         helper.assertTrue(helper.getBlockState(SPOT).getValue(CrateBlock.FILL) > 0, "its window shows something in it");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         LogicPadTests.rightClick(helper, player, SPOT, true);
@@ -372,6 +381,10 @@ public class StoreTests {
         helper.assertTrue(full.has(ModDataComponents.CRATE.get()), "the thousand cobblestone left in the Crate: " + full);
         CrateBlockEntity other = StoreRigs.crate(helper, SPOT, ItemStack.EMPTY, 0);
         helper.assertValueEqual(other.insert(full, 1, false), 0, "full Crates another Crate takes");
+        player.setItemInHand(InteractionHand.MAIN_HAND, full);
+        LogicPadTests.rightClick(helper, player, SPOT, false);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the full Crate is still in the hand");
+        helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.crate.no_filled_ones", "and the player is told why");
         helper.assertValueEqual(other.insert(ModBlocks.CRATE.toStack(), 1, false), 1, "empty ones it does");
         helper.succeed();
     }
@@ -390,6 +403,15 @@ public class StoreTests {
                     helper.assertTrue(ItemHandlerHelper.insertItem(items(helper, rig.crown(), Direction.UP), new ItemStack(Items.IRON_BLOCK, 2), false).isEmpty(),
                             "two blocks of iron go in at the top");
                     IItemHandler out = items(helper, rig.floor(), Direction.EAST);
+                    List<Item> order = new ArrayList<>();
+                    for (int slot = 0; slot < out.getSlots(); slot++) {
+                        Item shown = out.getStackInSlot(slot).getItem();
+                        if (List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK).contains(shown)) {
+                            order.add(shown);
+                        }
+                    }
+                    helper.assertValueEqual(order, List.of(Items.IRON_INGOT, Items.IRON_BLOCK, Items.IRON_NUGGET),
+                            "the forms of one metal as a pipe sees them, first the one that is worked with");
                     helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 5), 5, "nuggets out at the foot");
                     helper.assertValueEqual(taken(out, Items.IRON_INGOT, 17), 17, "ingots of the 157 nuggets left");
                     helper.assertValueEqual(taken(out, Items.IRON_BLOCK, 1), 0, "blocks of the four nuggets left then");
@@ -449,11 +471,28 @@ public class StoreTests {
                         throw new GameTestAssertException("a click on the Depot opens its window");
                     }
                     DepotBlockEntity depot = rig.depot();
-                    window.setCarried(new ItemStack(Items.DIRT, 30));
+                    // Named, so that it has no packed form: a mod pack compresses plain dirt.
+                    ItemStack named = new ItemStack(Items.DIRT, 30);
+                    named.set(DataComponents.CUSTOM_NAME, Component.literal("Dirt"));
+                    window.setCarried(named);
                     window.clickMenuButton(player, DepotMenu.BUTTON_PUT_ONE);
                     helper.assertValueEqual(window.getCarried().getCount(), 29, "dirt on the cursor after one went in");
                     window.clickMenuButton(player, DepotMenu.BUTTON_PUT);
                     helper.assertTrue(window.getCarried().isEmpty(), "and after the rest did");
+                    window.broadcastChanges();
+                    helper.assertValueEqual(window.refused(), DepotMenu.Refusal.NONE, "what the window says with nothing on the cursor");
+                    window.setCarried(new ItemStack(Items.STICK));
+                    window.broadcastChanges();
+                    helper.assertValueEqual(window.refused(), DepotMenu.Refusal.NO_ROOM, "with a stick, and both Crates taken");
+                    ItemStack full = ModBlocks.CRATE.toStack();
+                    full.set(ModDataComponents.CRATE.get(), new CrateContents(new ItemStack(Items.DIRT), 3, new ItemStack(Items.DIRT), 1));
+                    window.setCarried(full);
+                    window.broadcastChanges();
+                    helper.assertValueEqual(window.refused(), DepotMenu.Refusal.FILLED_CRATE, "with a Crate that holds something");
+                    window.setCarried(new ItemStack(Items.IRON_BLOCK));
+                    window.broadcastChanges();
+                    helper.assertValueEqual(window.refused(), DepotMenu.Refusal.NONE, "with iron, which has its Crate");
+                    window.setCarried(ItemStack.EMPTY);
                     window.broadcastChanges();
 
                     // What the client hears of it, and what it makes of that.
@@ -624,6 +663,10 @@ public class StoreTests {
         player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
         MultiblockControllerBlockEntity controller = EnergyBalanceTests.at(helper, rig.controllerPos(), DepotBlockEntity.class);
         controller.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 5);
+        List<Component> goes = MultiblockControllerMenu.fillingLines(controller.filling(5, 5, 5), player);
+        helper.assertTrue(goes.size() == 1 && goes.getFirst().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents told
+                && told.getKey().equals("gui.actualgenerators.multiblock.filling") && told.getArgs()[1].equals("4"),
+                "the Build tooltip says that the four Crates go inside, but it says " + goes);
         controller.startBuild(player);
         helper.startSequence()
                 .thenExecuteAfter(60, () -> {
@@ -637,6 +680,190 @@ public class StoreTests {
                     helper.assertTrue(player.getInventory().isEmpty(), "nothing is left in the bag: " + player.getInventory().items);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * What a block takes along on its item is not lost in an explosion: no loot table of ours that
+     * copies something onto the item asks the dice whether the item survives. A creeper beside a
+     * vault, a tank, a Crate or a fitted machine deleted it with everything in it, four times out
+     * of five (the judge, 2026-12-23). Mutation: {@code ExplosionCondition.survivesExplosion()} back in
+     * {@code ModBlockLootProvider.itselfCarrying}, with {@code runData}.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whatABlockKeepsOnItsItemOutlivesAnExplosion(GameTestHelper helper) {
+        var ops = helper.getLevel().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+        var tables = helper.getLevel().getServer().reloadableRegistries();
+        List<String> wrong = new ArrayList<>();
+        int keeping = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            String table = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC
+                    .encodeStart(ops, tables.getLootTable(entry.get().getLootTable())).getOrThrow().toString();
+            if (table.contains("copy_components")) {
+                keeping++;
+                if (table.contains("survives_explosion")) {
+                    wrong.add(entry.getId().getPath());
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " blocks lose what they keep in an explosion: " + wrong);
+        helper.assertTrue(keeping >= 40, "blocks that take something along on their item, only " + keeping);
+        helper.succeed();
+    }
+
+    /**
+     * A creative player who breaks a full Crate, rack, vault or tank gets it with what is in it, as
+     * with the game's shulker boxes; an empty one leaves nothing. Mutation: no
+     * {@code dropInCreative} in one of the four blocks.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aFullStoreBrokenInCreativeIsNotLost(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        List<String> wrong = new ArrayList<>();
+        int kinds = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof KeepsContents keeper)) {
+                continue;
+            }
+            kinds++;
+            for (boolean full : new boolean[] {false, true}) {
+                helper.setBlock(SPOT, entry.get());
+                if (full) {
+                    switch (helper.getBlockEntity(SPOT)) {
+                        case CrateBlockEntity crate -> crate.insert(new ItemStack(Items.COBBLESTONE), 100, false);
+                        case FluxRackBlockEntity rack -> {
+                            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(crystal(0)));
+                            click(helper, player, SPOT, Direction.NORTH, 0.25, 0.75, false);
+                            helper.assertTrue(!rack.crystal(0).isEmpty(), "the rig: a crystal in the rack");
+                        }
+                        case FluxVaultBlockEntity vault -> vault.energyStorage().bring(12_345);
+                        case StratumTankBlockEntity tank -> {
+                            // One that does not stand has no room: it is put down with what it was taken down with.
+                            ItemStack carried = new ItemStack(entry.get());
+                            carried.set(ModDataComponents.FLUIDS.get(), List.of(
+                                    net.neoforged.neoforge.fluids.SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, 500))));
+                            tank.applyComponentsFromItemStack(carried);
+                        }
+                        default -> throw new GameTestAssertException("the rig: nothing to put into " + entry.getId());
+                    }
+                }
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.gameMode.destroyBlock(helper.absolutePos(SPOT));
+                helper.assertBlockPresent(Blocks.AIR, SPOT);
+                List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(SPOT)).inflate(1.5));
+                boolean kept = dropped.size() == 1 && KeepsContents.holds(dropped.getFirst().getItem());
+                if (full ? !kept : !dropped.isEmpty()) {
+                    wrong.add(entry.getId().getPath() + (full ? " with something in it" : " with nothing in it") + " left "
+                            + dropped.stream().map(item -> item.getItem().toString()).toList());
+                }
+                dropped.forEach(ItemEntity::discard);
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
+        helper.assertValueEqual(kinds, 4, "blocks of the mod that keep things on their item");
+        helper.succeed();
+    }
+
+    /**
+     * A creative player with a full bag swaps a crystal of a full rack: the one that comes out lies at
+     * their feet. {@code Inventory.add} takes what has no room in creative and deletes it. Mutation:
+     * {@code Inventory.add} in {@code FluxRackBlock.useItemOn}.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aCrystalSwappedOutWithAFullBagIsNotLost(GameTestHelper helper) {
+        helper.setBlock(SPOT, ModBlocks.FLUX_RACK.get());
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(SPOT.north())));
+        // All four cells, or the click finds a free one and nothing comes out.
+        for (int cell = 0; cell < 4; cell++) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(crystal(3)));
+            click(helper, player, SPOT, Direction.NORTH, 0.25, 0.75, false);
+        }
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        fillTheBag(player);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(crystal(4)));
+        click(helper, player, SPOT, Direction.NORTH, 0.25, 0.75, false);
+        List<ItemEntity> lying = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(SPOT)).inflate(3));
+        helper.assertTrue(lying.size() == 1 && lying.getFirst().getItem().is(crystal(3)), "the crystal swapped out lies there, but there is "
+                + lying.stream().map(item -> item.getItem().toString()).toList());
+        lying.forEach(ItemEntity::discard);
+        helper.succeed();
+    }
+
+    private static void fillTheBag(ServerPlayer player) {
+        for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+            player.getInventory().items.set(slot, new ItemStack(Items.STICK, 64));
+        }
+    }
+
+    /**
+     * A Depot made smaller hands its Crates back or lays them again, each with what is in it, in
+     * survival and in creative, and the Resize line says how many go inside again. In creative what
+     * a rebuild takes out is not handed back; a Crate with something in it is, a full bag or not. Mutations: no
+     * {@code KeepsContents.holds} in {@code takeDownFor}, and {@code filling} without {@code back}.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aDepotMadeSmallerLosesNoCrate(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        var sequence = helper.startSequence();
+        for (var mode : List.of(net.minecraft.world.level.GameType.SURVIVAL, net.minecraft.world.level.GameType.CREATIVE)) {
+            StoreRigs.Store rig = StoreRigs.depot(helper, CORNER.above(), 5);
+            // The three wide one is laid behind the same controller.
+            BlockPos near = rig.inside(0, 0, 0);
+            BlockPos far = rig.inside(2, 2, 2);
+            sequence.thenExecute(() -> {
+                        for (BlockPos pos : BlockPos.betweenClosed(rig.corner(), rig.corner().offset(4, 4, 4))) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                        player.getInventory().clearContent();
+                        StoreRigs.crate(helper, near, new ItemStack(Items.COBBLESTONE), 700);
+                        StoreRigs.crate(helper, far, new ItemStack(Items.IRON_INGOT), 50);
+                        StoreRigs.crate(helper, far.below(), ItemStack.EMPTY, 0);
+                        rig.lay(HatchKind.ITEM);
+                    })
+                    .thenExecuteAfter(STANDS, () -> {
+                        DepotBlockEntity depot = rig.depot();
+                        helper.assertValueEqual(depot.stock().crateCount(), 3, "the rig: Crates in the Depot");
+                        player.setGameMode(mode);
+                        player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
+                        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(64));
+                        if (mode == net.minecraft.world.level.GameType.CREATIVE) {
+                            fillTheBag(player);
+                        }
+                        depot.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 3);
+                        List<String> lines = MultiblockControllerMenu.fillingLines(depot.filling(3, 3, 3), player).stream()
+                                .map(line -> line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents told
+                                        ? told.getKey() + " " + told.getArgs()[1] : line.getString()).toList();
+                        helper.assertValueEqual(lines, mode == net.minecraft.world.level.GameType.CREATIVE ? List.of()
+                                : List.of("gui.actualgenerators.multiblock.filling.one 1"), "what the Resize says goes inside, in " + mode.getName());
+                        depot.startRebuild(player);
+                    })
+                    .thenExecuteAfter(80, () -> {
+                        DepotBlockEntity depot = rig.depot();
+                        long iron = 0;
+                        long stone = 0;
+                        for (DepotStock.Holding holding : depot.stock().holdings()) {
+                            iron += holding.family().formOf(new ItemStack(Items.IRON_INGOT)) >= 0 ? holding.count() : 0;
+                            stone += holding.family().formOf(new ItemStack(Items.COBBLESTONE)) >= 0 ? holding.count() : 0;
+                        }
+                        List<ItemStack> handedBack = new ArrayList<>(player.getInventory().items);
+                        for (ItemEntity lying : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                                new AABB(helper.absolutePos(rig.controllerPos())).inflate(6))) {
+                            handedBack.add(lying.getItem());
+                            lying.discard();
+                        }
+                        for (ItemStack stack : handedBack) {
+                            var held = stack.get(ModDataComponents.CRATE.get());
+                            if (held != null) {
+                                iron += held.item().is(Items.COBBLESTONE) ? 0 : held.count();
+                                stone += held.item().is(Items.COBBLESTONE) ? held.count() : 0;
+                            }
+                        }
+                        helper.assertTrue(stone >= 700 && iron >= 450, "the 700 cobblestone and the 450 nuggets' worth of iron are in the Depot"
+                                + " or handed back after a Resize in " + mode.getName() + ", but there are " + stone + " and " + iron);
+                    });
+        }
+        sequence.thenSucceed();
     }
 
     // ------------------------------------------------------------------ what it costs

@@ -71,6 +71,7 @@ final class MultiblockPreviewRow {
      * changes and once a second, never per frame.
      */
     private List<MultiblockControllerBlockEntity.Need> needs = List.of();
+    private MultiblockControllerBlockEntity.@Nullable Filling filling;
     private @Nullable MultiblockPreview.Size needsFor;
     private long needsUntil;
 
@@ -188,10 +189,13 @@ final class MultiblockPreviewRow {
         MultiblockPreview.Size size = size();
         if (!size.equals(needsFor) || now >= needsUntil || now < needsUntil - NEEDS_KEPT) {
             needs = menu.machine().needs(size.width(), size.height(), size.depth());
+            filling = menu.machine().filling(size.width(), size.height(), size.depth());
             needsFor = size;
             needsUntil = now + NEEDS_KEPT;
         }
-        return MultiblockControllerMenu.needLines(needs, minecraft.player);
+        List<Component> lines = new java.util.ArrayList<>(MultiblockControllerMenu.needLines(needs, minecraft.player));
+        lines.addAll(MultiblockControllerMenu.fillingLines(filling, minecraft.player));
+        return lines;
     }
 
     /**

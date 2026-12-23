@@ -303,13 +303,18 @@ public final class CrudeBlastFurnaceTests {
                 })
                 .thenExecuteAfter(WAIT, () -> {
                     says(helper, wrong, "with a whole charge and an output hatch full of cobblestone", Halt.NO_ROOM);
+                    empty(helper, EAST_HATCH);
+                    hatch(helper, EAST_HATCH).filter().setStackInSlot(0, StoreRigs.only(new ItemStack(Items.COBBLESTONE)));
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with a whole charge and a Filter for cobblestone in its output hatch", Halt.FILTERED);
                     MachineItemHandler charge = hatch(helper, WEST_HATCH).items();
                     for (int slot = 0; slot < charge.getSlots(); slot++) {
                         if (charge.getStackInSlot(slot).is(Items.COAL)) {
                             charge.setStackInSlot(slot, ItemStack.EMPTY);
                         }
                     }
-                    empty(helper, EAST_HATCH);
+                    hatch(helper, EAST_HATCH).filter().setStackInSlot(0, ItemStack.EMPTY);
                 })
                 .thenExecuteAfter(WAIT, () -> {
                     says(helper, wrong, "with dust and blend and nothing to burn", Halt.NO_FUEL);

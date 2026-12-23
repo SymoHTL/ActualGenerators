@@ -64,7 +64,13 @@ them out in a frame. Nothing tests the drawing.
 A Crate holds one kind, counted in its smallest form (`CrateContents`): 65,536 of an item, or that many ingots'
 worth of a metal. `ItemFamily` decides what one kind is: nine of A make B **and** B gives nine A back, by the
 crafting recipes of the world, a chain cut into threes. An item with a name or an enchantment is a kind
-of its own. The table is written once after the recipes load and exists on the server only.
+of its own. The table is written once after the recipes load and exists on the server only. The forms are shown
+with the one that is worked with first (`formAt`: ingot, block, nugget), so whoever takes the first thing they see
+gets ingots. A Crate's drawer hands out a stack a call, however much is in it.
+
+**Nothing in a store is lost with its block.** `KeepsContents` is on the Crate, the rack, the vault and the tank: one
+with something in it comes out as an item in creative too, broken by hand or taken out by a Build, a Resize or
+a crouched hatch. No loot table that copies something onto the item asks whether it survives an explosion.
 
 `DepotStock` is every Crate as one inventory: a slot for every form of every kind there is, and one empty slot
 while a Crate is empty. It is written by one walk over the inside and kept along from then on. A kind whose
@@ -88,5 +94,11 @@ move under it.
   and failed for that. What a store starts with goes into its hatches, racks or Crates; the store takes it over.
 - **A store hatch served once a pass** would have been green in `OwnPassTests`: that a hatch keeps up with a cable
   is only seen by the four store cases of `PerTickStoreTests`.
+- **What the acceptance judge found by reading, and no test had** (2026-12-23, each with its test now): a hatch of a
+  kind the machine does not take came through the crouched swap, because only the spot was asked; a hatch's Filter was
+  not asked when the hatch chose which recipe to pull for, so it chose one its Filter keeps out and pulled nothing; a
+  product kept in by a Filter was called a full output; every loot table with `copy_components` had an explosion
+  condition, so a creeper deleted a full vault; a Crate handed out thousands in one call, past the walk that forbids
+  it, because that walk knew machines only.
 - **A mean about a layer's height stayed green with the least height taken out**, until a case had a fluid
   thinner than that (`aTanksLayersFillItsHeight`).

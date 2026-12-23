@@ -191,17 +191,20 @@ energy output hatch on OUT beside a bank is a furnace running with no pipes at a
 
 The window of an item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter's
 **IN** side says what may come in, in an output hatch its **OUT** side what may go there: two output hatches
-with a Filter each sort what a Refinery makes. An empty slot lets everything through.
+with a Filter each sort what a Refinery makes. An empty slot lets everything through. When no output hatch
+lets a product through, the machine stops and says **Filter keeps it in**.
 
 Crouch and use a hatch on a casing, or on another hatch, and it takes its place and hands the
-old block back; hold one and every spot it may go is framed green.
+old block back; hold one and every spot it may go is framed green. A standing structure refuses a
+hatch on a spot that takes none, and a kind it has no use for, and says which of the two it is.
 
 Hatches come in grades. An **Iron**, **Gold**, **Diamond**, **Netherite** or **Ultimate** hatch
 is the same door with more behind it: an energy hatch lends the structure's buffer FE (a netherite
 one eight billion, an ultimate one sixty-five billion, and every energy hatch in the wall adds its
 share), an item hatch has more slots that hold more each (four of a stack on a plain one, twelve
 of 1,024 on netherite, twelve of 2,048 on ultimate), a fluid hatch a bigger tank (eight buckets on
-a plain one, 1,024 on netherite, 4,096 on ultimate). A structure that makes more in
+a plain one, 1,024 on netherite, 4,096 on ultimate). On a [store](stores.md) the grade makes no
+difference. A structure that makes more in
 a tick than it can hold wants graded energy hatches, and the biggest Tesla Array in a storm
 makes tens of millions.
 Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
@@ -256,7 +259,8 @@ the way a hopper does on a chest. Either becomes the other in a crafting grid on
 
 A hatch never ticks: its controller's pass works it. An item hatch keeps its slots and a fluid
 hatch its tank whether the box stands or not, and an energy hatch hands out its controller's
-buffer while the box stands, so a pad or a pipe on a hatch never has to be reconnected.
+buffer while the box stands, so a pad or a pipe on a hatch never has to be reconnected. The hatch of a
+[store](stores.md) keeps nothing: it opens straight into the store.
 
 ## Annihilation Furnace
 

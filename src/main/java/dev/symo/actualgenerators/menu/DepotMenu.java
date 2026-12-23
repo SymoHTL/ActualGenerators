@@ -6,10 +6,29 @@ import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.network.DepotListPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,22 +38,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.inventory.SimpleContainerData;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The Depot's window: everything in its Crates as one list, with a box to search it.
@@ -62,6 +65,16 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     public static final int BUTTON_PUT_ONE = SUBCLASS_BUTTON_START + 1;
     /** The first of the cells' numbers: see {@link #takeButton}. */
     public static final int BUTTON_TAKE = 10_000;
+
+    /** Why what is on the cursor does not go in. */
+    public enum Refusal {
+        NONE, FILLED_CRATE, NO_ROOM;
+
+        public Component line() {
+            return Component.translatable(this == FILLED_CRATE ? "message.actualgenerators.crate.no_filled_ones"
+                    : "gui.actualgenerators.depot.no_room");
+        }
+    }
 
     /** How a cell is taken from. */
     public enum Take { STACK, HALF, INTO_INVENTORY }
@@ -93,6 +106,7 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     private final Map<ItemFamily, Told> told = new HashMap<>();
     private final Map<Integer, ItemFamily> byId = new HashMap<>();
     private int nextId;
+    private final DataSlot refused;
 
     /** Server side: reads live values straight off the Depot. */
     public DepotMenu(int containerId, Inventory playerInventory, DepotBlockEntity machine) {
@@ -107,6 +121,7 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     private DepotMenu(int containerId, Inventory playerInventory, DepotBlockEntity machine, ContainerData data) {
         super(ModMenus.DEPOT.get(), containerId, playerInventory, machine, data);
+        refused = addDataSlot(DataSlot.standalone());
     }
 
     private static DepotBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
@@ -132,6 +147,21 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     public int emptyCrates() {
         return data.get(DATA_EMPTY);
+    }
+
+    /** Why a click on the list would leave on the cursor what is there; the list says it before the click. */
+    public Refusal refused() {
+        return Refusal.values()[Math.clamp(refused.get(), 0, Refusal.values().length - 1)];
+    }
+
+    /** Asked once a tick, and only while the player has something on the cursor: one look per Crate of its kind. */
+    @Override
+    public void broadcastChanges() {
+        ItemStack carried = getCarried();
+        Refusal why = carried.isEmpty() || !formed() || machine.stock().insert(carried, 1, true) > 0 ? Refusal.NONE
+                : carried.has(ModDataComponents.CRATE.get()) ? Refusal.FILLED_CRATE : Refusal.NO_ROOM;
+        refused.set(why.ordinal());
+        super.broadcastChanges();
     }
 
     // ------------------------------------------------------------------ the list, server side

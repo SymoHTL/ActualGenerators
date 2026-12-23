@@ -176,6 +176,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   again") and not for what it tests. The rig sets `setYRot` before the click and asserts the
   facing, the turned-to value in its message (2026-12-20). What turned the player was not
   found. HAZARD: no gate; a rig that places a facing block and assumes the look is not seen.
+- **The base's network in the showroom has no channel left.** 0 to 9 are the base's, 10 to 14 the
+  other mods' area, 15 the tap's brine. `ShowroomStores` took 10 to 12 because nothing used them, and
+  in the plain run nothing did: in the compat run the raw iron of an AE2 job went into its nugget
+  chest (2026-12-23). A new station makes a network of its own, with an
+  injector (items cost FE to move: without one nothing arrives and nothing says why in the test), and
+  takes only power off the base's.
+  Gate: `theShowroomRunsOnItsOwn` in a `-Pcompat` run.
+- **A plain item can have a packed form in the mod pack.** A Depot counted 30 dirt as 30 dirt and 3
+  compressed dirt, as it should, and the test that listed its cells went red; another counted 16,384
+  blocks of compressed cobblestone as one each and missed 131,072 (2026-12-23). A test about a store
+  that wants an item with one form gives it a name of its own. Gate: `-Pcompat`.
 - **A refusal is proved only beside something that goes, on the same rig.** The test of two fluids
   at a Modern Industrialization reactor with one free tank (2026-12-22) swapped the reactor for a
   fresh one first, and the swap dropped the pad with the block it was on: the pattern was refused

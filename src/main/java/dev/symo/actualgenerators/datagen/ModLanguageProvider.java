@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import java.util.Locale;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -249,6 +248,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.not_endless", "Pool would run dry");
         add("gui.actualgenerators.halt.nothing_ripe", "Nothing is ripe");
         add("gui.actualgenerators.halt.no_target", "Nothing to strike");
+        add("gui.actualgenerators.halt.filtered", "Filter keeps it in");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
         add("gui.actualgenerators.leaking", "Leaking %s FE/t");
@@ -330,7 +330,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.CRATE.get(), "Crate");
         add("gui.actualgenerators.multiblock.either", "%s or %s");
         add("message.actualgenerators.hatch.not_here", "The %s takes no hatch here");
+        add("message.actualgenerators.hatch.not_this_kind", "The %1$s takes no %2$s");
         add("message.actualgenerators.crate.empty", "Empty");
+        add("message.actualgenerators.crate.no_filled_ones", "A Crate with something in it goes into no Crate");
+        add("message.actualgenerators.crate.another_kind", "Only %s goes into this Crate");
+        add("gui.actualgenerators.depot.no_room", "No Crate has room for it");
         add("message.actualgenerators.crate.holds", "%1$s: %2$s of %3$s");
         add("gui.actualgenerators.store.hatches", "Hatches: floor and crown only");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
@@ -378,6 +382,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.build.hint", "Lays it from your inventory");
         add("gui.actualgenerators.multiblock.build.left", "%s to go");
         add("gui.actualgenerators.multiblock.needs", "%s: %s / %s");
+        add("gui.actualgenerators.multiblock.filling", "%1$s: %2$s go inside");
+        add("gui.actualgenerators.multiblock.filling.one", "%1$s: %2$s goes inside");
         add("gui.actualgenerators.multiblock.build.blocked", "%s in the way");
         add("gui.actualgenerators.multiblock.build.refused", "%s not yours to build in");
         add("message.actualgenerators.build.refused", "You may not build there");

@@ -101,6 +101,16 @@ public final class HatchItemView implements IItemHandler {
         return total;
     }
 
+    /** Whether any hatch's Filter lets this one in. */
+    public boolean lets(ItemStack sample) {
+        for (HatchBlockEntity hatch : hatches) {
+            if (!hatch.isRemoved() && hatch.lets(sample)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** How many more of this could go in right now: empty slots and slots already holding the same. */
     public int roomFor(ItemStack sample) {
         long room = 0;

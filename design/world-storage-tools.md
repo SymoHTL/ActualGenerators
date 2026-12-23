@@ -351,8 +351,18 @@ What section 9 did not say, all of it his to change:
 - **A crystal** taken out of a standing vault comes out empty: its charge is the vault's.
 - **The Filter in a hatch**: an input hatch reads its IN side, an output hatch its OUT side. A shift-clicked Filter goes to
   that slot first.
-- **A hatch used crouched** on a spot of a standing structure that takes none (a glass wall, a heating coil) is refused
-  and says so, on every multiblock. Before, it went in and the structure came down.
+- **A hatch used crouched** on a spot of a standing structure that takes none (a glass wall, a heating coil), or of a
+  kind the machine has no use for (a fluid hatch in a vault), is refused and says which, on every multiblock. Before,
+  it went in and the structure came down.
+- **Ingots first.** A hopper under a Crate, or an output hatch without a Filter, gives a metal as ingots, then as blocks,
+  then as nuggets.
+- **In creative** a Crate, rack, vault or tank with something in it drops itself when it is broken, as the game's shulker
+  boxes do; an empty one drops nothing. Hatches and machines with a rest in them still drop only their items.
+- **An output Filter that keeps the product in** has a status of its own: "Filter keeps it in".
+- **The Build button** says how many of the racks and Crates carried go inside.
+- **A full cursor over the Depot's list** says why it does not go in: no Crate has room, or it is a Crate with something in it.
+- **A creeper** no longer deletes a block that keeps something on its item. That was so for every machine and hatch that
+  takes its settings, its slots or a fluid along.
 - **A redstone hatch** on Items gives a tank's or a Depot's fill.
 - **Stores make no sound.**
 - The config lets a store go to 15 a side.

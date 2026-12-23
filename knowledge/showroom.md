@@ -78,8 +78,8 @@ joins:
   under it; an Arc Pylon with an Iron Tier Upgrade in a dark room with tinted glass and a zombie
   spawner. What the last two bring in goes into the base's product chest. The fourth, the Pump, is
   the Refinery's above.
-- The stores (`gametest/ShowroomStores`, 2026-12-23), two blocks east of the base and on its network: each five
-  wide, a redstone hatch in the floor telling a lamp how full it is. The Flux Vault, every metal's crystal in its
+- The stores (`gametest/ShowroomStores`, 2026-12-23), two blocks east of the base, the vault's power off its network and the
+  items on one of their own, "Showroom Stores", whose injector the vault feeds: each five wide, a redstone hatch in the floor telling a lamp how full it is. The Flux Vault, every metal's crystal in its
   racks, takes FE off the base's power until it holds 50 million and runs a Crystal Charger; the charged Lead
   Flux Crystals go into the Depot. The Stratum Tank holds water, lava and Thermal
   Brine; a hatch with a Filter for water fills a cauldron. The Depot is fed from a chest, and a hatch

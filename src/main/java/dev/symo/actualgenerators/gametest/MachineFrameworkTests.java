@@ -1,61 +1,19 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.Distribution;
-import dev.symo.actualgenerators.logistics.PadAction;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
-import dev.symo.actualgenerators.menu.HatchMenu;
-import dev.symo.actualgenerators.menu.TeslaArrayMenu;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import net.minecraft.gametest.framework.GameTestAssertException;
-
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
-
-import net.minecraft.world.inventory.AbstractContainerMenu;
-
-import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
-import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
-import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.machine.IoMode;
-import dev.symo.actualgenerators.machine.MachineBlock;
-import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.core.registries.BuiltInRegistries;
-import dev.symo.actualgenerators.menu.CorrosionCellMenu;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
-import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.FluxCouplerMenu;
-import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
-import dev.symo.actualgenerators.menu.NetworkPickerMenu;
-import dev.symo.actualgenerators.menu.MachineLayout;
-import dev.symo.actualgenerators.menu.MachineMenu;
-import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
-import dev.symo.actualgenerators.menu.PadWindowText;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
-import dev.symo.actualgenerators.menu.DialogText;
-import dev.symo.actualgenerators.menu.WindowText;
-import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import net.minecraft.network.chat.Component;
-import dev.symo.actualgenerators.menu.TextWidth;
-import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -68,39 +26,80 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
+import dev.symo.actualgenerators.menu.CorrosionCellMenu;
+import dev.symo.actualgenerators.menu.DialogText;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FluxCouplerMenu;
+import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowText;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.registries.DeferredBlock;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.registries.DeferredBlock;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Covers the machine framework's promises: the speed ceiling, overclocks scaling past it,
@@ -806,6 +805,8 @@ public final class MachineFrameworkTests {
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
             Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
             Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
+            Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
+            Map.entry("message.actualgenerators.crate.another_kind", "an item's name"),
             Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
             Map.entry("gui.actualgenerators.plant.shared", "the rigs over one chunk, two at the least"),
             Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
@@ -2210,13 +2211,16 @@ public final class MachineFrameworkTests {
      * it drops or slots what it got, and an item entity of 100 or more is a chunk that cannot be
      * saved ({@link #aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks}). Every block of ours with
      * a block entity, its output slots filled past a stack with an item of 64 and one of 16,
-     * asked for everything through every face and through none, as another mod asks.
+     * asked for everything through every face and through none, as another mod asks. A block that is
+     * no machine and still has a door (a Crate: 65,536 of one kind, handed out whole until
+     * 2026-12-23) is filled through that door first.
      */
     @GameTest(template = EMPTY)
     public static void noFaceOfOursHandsOutMoreThanAStackACall(GameTestHelper helper) {
         BlockPos spot = new BlockPos(1, 1, 1);
         BlockPos at = helper.absolutePos(spot);
         int asked = 0;
+        int others = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             BlockState state = entry.get().defaultBlockState();
             if (!state.hasBlockEntity()) {
@@ -2247,9 +2251,27 @@ public final class MachineFrameworkTests {
                 for (int slot = 0; slot < outputs.getSlots(); slot++) {
                     outputs.setStackInSlot(slot, ItemStack.EMPTY);
                 }
+            } else if (!(helper.getBlockEntity(spot) instanceof MachineBlockEntity)) {
+                for (Item kind : List.of(Items.COBBLESTONE, Items.ENDER_PEARL)) {
+                    helper.setBlock(spot, Blocks.AIR);
+                    helper.setBlock(spot, state);
+                    for (Direction side : FACES_AND_NONE) {
+                        IItemHandler view = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, at, side);
+                        for (int stacks = 0; view != null && stacks < 10; stacks++) {
+                            ItemHandlerHelper.insertItem(view, new ItemStack(kind, kind.getDefaultMaxStackSize()), false);
+                        }
+                        for (int slot = 0; view != null && slot < view.getSlots(); slot++) {
+                            ItemStack got = view.extractItem(slot, Integer.MAX_VALUE, false);
+                            helper.assertTrue(got.getCount() <= got.getMaxStackSize(), entry.getId() + " handed out " + got.getCount()
+                                    + " " + BuiltInRegistries.ITEM.getKey(got.getItem()) + " in one call through face " + side);
+                            others += got.isEmpty() ? 0 : 1;
+                        }
+                    }
+                }
             }
             helper.setBlock(spot, Blocks.AIR);
         }
+        helper.assertTrue(others >= 14, "the walk took something out of the blocks with a door that are no machine: " + others);
         helper.assertTrue(asked > 20, "the walk took something out of the blocks that hand things out: " + asked);
         helper.succeed();
     }
