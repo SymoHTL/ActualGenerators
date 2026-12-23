@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -177,7 +178,7 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         // The second line stops at the progress arrow, so the short one goes there; the batch at
         // its widest ("Batch 8,888,888") did not fit it (theWindowsBuildButtonLaysEveryBlock).
         List<Component> lines = new ArrayList<>(3);
-        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", batch()));
+        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())));
         lines.add(Component.literal(structure.describe()));
         Component making = making();
         ChemicalPlantBlockEntity.Note note = note();

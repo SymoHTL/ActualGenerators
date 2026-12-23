@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -25,7 +26,7 @@ public class PhotovoreScreen extends GeneratorScreen<PhotovoreMenu> {
     @Override
     protected List<FormattedCharSequence> gaugeTooltip() {
         return List.of(
-                Component.translatable("gui.actualgenerators.food", menu.foodInRange()).getVisualOrderText(),
+                Component.translatable("gui.actualgenerators.food", Numbers.grouped(menu.foodInRange())).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.food.hint")
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText());
     }

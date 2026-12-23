@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
 import net.minecraft.network.chat.Component;
@@ -120,9 +121,9 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         int rate = energyRate();
         return List.of(
                 // Figures, never a second reason in red: the status line says why the tap stands still.
-                Component.translatable("gui.actualgenerators.pocket", (pocket + 5) / 10),
+                Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10)),
                 depth > 0
-                        ? Component.translatable("gui.actualgenerators.tap.box", structure.describe(), (depth + 5) / 10)
+                        ? Component.translatable("gui.actualgenerators.tap.box", structure.describe(), Numbers.grouped((depth + 5) / 10))
                         : Component.translatable("gui.actualgenerators.depth_factor.none"),
                 rate > 0
                         ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))

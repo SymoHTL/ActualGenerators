@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -102,8 +103,8 @@ public class SpawnerSiphonMenu extends MachineMenu<SpawnerSiphonBlockEntity> {
         }
         return List.of(
                 Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())),
-                Component.translatable("gui.actualgenerators.spawn_count", spawnCount()),
-                Component.translatable("gui.actualgenerators.spawn_delay", averageDelay()));
+                Component.translatable("gui.actualgenerators.spawn_count", Numbers.grouped(spawnCount())),
+                Component.translatable("gui.actualgenerators.spawn_delay", Numbers.grouped(averageDelay())));
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

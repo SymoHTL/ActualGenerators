@@ -157,7 +157,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         if (data.contains(KEY_PROGRESS)) {
             int progress = data.getInt(KEY_PROGRESS);
             tooltip.add(bar(elements, progress, PROGRESS_COLOUR, PROGRESS_COLOUR_DARK,
-                    Component.translatable("jade.actualgenerators.progress", progress)));
+                    Component.translatable("jade.actualgenerators.progress", Numbers.grouped(progress))));
         }
 
         if (data.contains(KEY_RAMP)) {
@@ -168,8 +168,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             int value = data.getInt(KEY_RAMP_VALUE);
             tooltip.add(bar(elements, ramp, RAMP_COLOUR, RAMP_COLOUR_DARK,
                     warmup
-                            ? Component.translatable("jade.actualgenerators.warmup", ramp, value)
-                            : Component.translatable("jade.actualgenerators.overclock", ramp, multiplier(value))));
+                            ? Component.translatable("jade.actualgenerators.warmup", Numbers.grouped(ramp), Numbers.grouped(value))
+                            : Component.translatable("jade.actualgenerators.overclock", Numbers.grouped(ramp), multiplier(value))));
         }
 
         // The window's status line. "Not formed" is the structure's own line below.
@@ -189,7 +189,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             }
         }
         if (data.contains(KEY_COIL_HEAT)) {
-            tooltip.add(Component.translatable("jade.actualgenerators.coil_heat", data.getInt(KEY_COIL_HEAT)));
+            tooltip.add(Component.translatable("jade.actualgenerators.coil_heat", Numbers.grouped(data.getInt(KEY_COIL_HEAT))));
         }
         int[] note = data.getIntArray(KEY_NOTE);
         if (note.length == 3) {
@@ -207,7 +207,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         }
         if (data.contains(KEY_EFFICIENCY)) {
             int efficiency = data.getInt(KEY_EFFICIENCY);
-            tooltip.add(Component.translatable("jade.actualgenerators.efficiency", efficiency, data.getInt(KEY_HEAT))
+            tooltip.add(Component.translatable("jade.actualgenerators.efficiency", Numbers.grouped(efficiency), Numbers.grouped(data.getInt(KEY_HEAT)))
                     .withStyle(efficiency < 100 ? ChatFormatting.GOLD : ChatFormatting.GREEN));
         }
 
@@ -219,7 +219,7 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
                     data.getBoolean(KEY_TUNED)
                             ? "jade.actualgenerators.tuned"
                             : "jade.actualgenerators.calibrating",
-                    data.getInt(KEY_FREQUENCY)));
+                    Numbers.grouped(data.getInt(KEY_FREQUENCY))));
         }
     }
 

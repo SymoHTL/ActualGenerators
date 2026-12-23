@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -228,7 +229,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         }
 
         public Component line(int first, int second) {
-            return Component.translatable(key(), first, second);
+            return Component.translatable(key(), Numbers.sent(first), Numbers.sent(second));
         }
     }
 
@@ -314,7 +315,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
 
     @Override
     public Component sizeName(int width, int height, int depth) {
-        return Component.translatable("gui.actualgenerators.ebf.size", width);
+        return Component.translatable("gui.actualgenerators.ebf.size", Numbers.sent(width));
     }
 
     @Override
@@ -335,8 +336,8 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
     @Override
     public Component previewLabel(int width, int height, int depth) {
         int stop = Math.clamp(width, MIN_STOP, MAX_STOP);
-        return Component.translatable("gui.actualgenerators.ebf.preview.label", stop,
-                sideAt(stop) + "×" + tallAt(stop) + "×" + deepAt(stop), operationsAt(stop));
+        return Component.translatable("gui.actualgenerators.ebf.preview.label", Numbers.sent(stop),
+                Numbers.sides(sideAt(stop), tallAt(stop), deepAt(stop)), Numbers.sent(operationsAt(stop)));
     }
 
     /**

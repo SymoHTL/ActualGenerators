@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -232,13 +233,13 @@ public class ConfigCardItem extends Item {
             return Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED);
         }
         MutableComponent message = Component.translatable(Counted.key("item.actualgenerators.config_card.pad.pasted", applied.pads()),
-                applied.pads());
+                Numbers.sent(applied.pads()));
         if (applied.lacksAnything()) {
             message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.missing",
-                    Math.max(applied.missingFilters(), applied.missingUpgrades())));
+                    Numbers.sent(Math.max(applied.missingFilters(), applied.missingUpgrades()))));
         }
         if (refused > 0) {
-            message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.refused", refused));
+            message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.refused", Numbers.sent(refused)));
         }
         return message;
     }
@@ -250,7 +251,7 @@ public class ConfigCardItem extends Item {
         if (pad != null) {
             tooltip.add((pad.label().isEmpty()
                     ? Component.translatable(Counted.key("item.actualgenerators.config_card.tooltip.pad", pad.linkCount()),
-                            pad.linkCount())
+                            Numbers.sent(pad.linkCount()))
                     : Component.translatable("item.actualgenerators.config_card.tooltip.pad.label", pad.label()))
                     .withStyle(ChatFormatting.GRAY));
         } else {

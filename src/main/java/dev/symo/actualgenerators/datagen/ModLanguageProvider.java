@@ -454,6 +454,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.started", "Building %s blocks");
         add("message.actualgenerators.build.started.one", "Building %s block");
         add("message.actualgenerators.build.stopped", "Build stopped");
+        add("message.actualgenerators.build.already", "It is being built already");
         add("message.actualgenerators.build.tooFar", "Build stopped: you are too far away");
         add("message.actualgenerators.build.inTheWay", "%s blocks in the way, marked red; dig them out first");
         add("message.actualgenerators.build.inTheWay.one", "%s block in the way, marked red; dig it out first");

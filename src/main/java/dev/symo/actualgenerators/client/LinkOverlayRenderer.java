@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
@@ -303,7 +304,7 @@ public final class LinkOverlayRenderer {
                     sphere(pose, solid, center, range, colour);
                     Vec3 reachAt = center.add(0, range, 0);
                     reachLabels.add(plates -> label(pose, SOLID_TEXT, font, camera, cam, reachAt,
-                            Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, range), colour,
+                            Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, Numbers.grouped(range)), colour,
                             Font.DisplayMode.NORMAL, plates));
                 }
             }

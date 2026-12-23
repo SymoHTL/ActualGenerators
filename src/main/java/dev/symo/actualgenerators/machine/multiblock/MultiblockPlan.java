@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
@@ -196,8 +197,8 @@ public final class MultiblockPlan {
     public net.minecraft.network.chat.Component sizeName() {
         Structure box = box();
         return controller instanceof TeslaArrayBlockEntity
-                ? net.minecraft.network.chat.Component.translatable("jei.actualgenerators.calculator.size", size(Extent.WIDTH))
-                : net.minecraft.network.chat.Component.literal(box.sizeX() + "\u00d7" + box.sizeY() + "\u00d7" + box.sizeZ());
+                ? net.minecraft.network.chat.Component.translatable("jei.actualgenerators.calculator.size", Numbers.sent(size(Extent.WIDTH)))
+                : net.minecraft.network.chat.Component.literal(Numbers.sides(box.sizeX(), box.sizeY(), box.sizeZ()));
     }
 
     /** The upgrades that change what it makes: not the energy ones, which only widen its buffer. */

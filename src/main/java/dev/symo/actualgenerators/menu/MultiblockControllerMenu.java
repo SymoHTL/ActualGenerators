@@ -119,7 +119,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
 
     /** A size that cannot change is written once rather than as a range of itself. */
     private static String range(int min, int max) {
-        return min == max ? String.valueOf(min) : min + "-" + max;
+        return min == max ? Numbers.grouped(min) : Numbers.grouped(min) + "-" + Numbers.grouped(max);
     }
 
     /**
@@ -271,10 +271,10 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         MachineLayout.Box plan = PadWindowText.part(REBUILD_PLAN, "text", 0, 1, REBUILD_PLAN.width(), 8);
         if (blocked > 0) {
             lines.add(PadWindowText.line(plan, PadWindowText.Tone.ALERT,
-                    Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", blocked)));
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", Numbers.grouped(blocked))));
         } else if (wanted) {
             lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
-                    Component.translatable("gui.actualgenerators.multiblock.rebuild.plan", down, up)));
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.plan", Numbers.grouped(down), Numbers.grouped(up))));
         } else {
             lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
                     Component.translatable("gui.actualgenerators.multiblock.rebuild.same")));
@@ -309,7 +309,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
                 PadWindowText.line(PadWindowText.part(box, "letter", 4, 5, 7, 8), PadWindowText.Tone.INK,
                         Component.literal(stepperLetter(extent))),
                 PadWindowText.line(PadWindowText.part(box, "number", 12, 5, STEPPER_ARROWS - 12, 8), PadWindowText.Tone.LIGHT,
-                        Component.literal(String.valueOf(previewSize(extent)))));
+                        Component.literal(Numbers.grouped(previewSize(extent)))));
     }
 
     @Override

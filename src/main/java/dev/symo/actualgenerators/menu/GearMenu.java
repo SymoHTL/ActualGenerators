@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.gear.ArcCasterItem;
 import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
@@ -219,14 +220,14 @@ public class GearMenu extends AbstractContainerMenu {
         } else if (stack.getItem() instanceof ArcCutterItem) {
             lines.add(PadWindowText.line(textRow(row), PadWindowText.Tone.TEXT, tr("cuts")));
         } else if (stack.getItem() instanceof ArcCasterItem) {
-            lines.add(PadWindowText.line(textRow(row), PadWindowText.Tone.TEXT, tr("damage", Math.round(GearStats.casterDamage(grade)))));
-            lines.add(PadWindowText.line(textRow(row + 1), PadWindowText.Tone.TEXT, tr("jumps", GearStats.casterJumps(grade))));
-            lines.add(PadWindowText.line(textRow(row + 2), PadWindowText.Tone.TEXT, tr("reach", GearStats.casterReach(grade))));
+            lines.add(PadWindowText.line(textRow(row), PadWindowText.Tone.TEXT, tr("damage", Numbers.grouped(Math.round(GearStats.casterDamage(grade))))));
+            lines.add(PadWindowText.line(textRow(row + 1), PadWindowText.Tone.TEXT, tr("jumps", Numbers.grouped(GearStats.casterJumps(grade)))));
+            lines.add(PadWindowText.line(textRow(row + 2), PadWindowText.Tone.TEXT, tr("reach", Numbers.grouped(GearStats.casterReach(grade)))));
         } else if (gear.takesCrystal()) {
-            lines.add(PadWindowText.line(textRow(row), PadWindowText.Tone.TEXT, tr("armour", Math.round(GearStats.armour(grade)))));
-            lines.add(PadWindowText.line(textRow(row + 1), PadWindowText.Tone.TEXT, tr("toughness", Math.round(GearStats.toughness(grade)))));
+            lines.add(PadWindowText.line(textRow(row), PadWindowText.Tone.TEXT, tr("armour", Numbers.grouped(Math.round(GearStats.armour(grade))))));
+            lines.add(PadWindowText.line(textRow(row + 1), PadWindowText.Tone.TEXT, tr("toughness", Numbers.grouped(Math.round(GearStats.toughness(grade))))));
             lines.add(PadWindowText.line(textRow(row + 2), PadWindowText.Tone.TEXT,
-                    tr("stands_firm", Math.round(GearStats.standsFirm(grade) * 100))));
+                    tr("stands_firm", Numbers.grouped(Math.round(GearStats.standsFirm(grade) * 100)))));
         } else {
             lines.add(PadWindowText.line(textRow(row), PadWindowText.Tone.MUTED, tr("fed")));
         }
@@ -242,7 +243,7 @@ public class GearMenu extends AbstractContainerMenu {
             Tuning.Kind kind = tuning.kinds().get(place);
             int percent = TuningDrillItem.gainPermille(kind.cut()) / 10;
             lines.add(PadWindowText.named(textRow(row + place), PadWindowText.Tone.MUTED,
-                    BuiltInRegistries.BLOCK.get(kind.block()).getName().getString(), name -> tr("tuned", name, percent)));
+                    BuiltInRegistries.BLOCK.get(kind.block()).getName().getString(), name -> tr("tuned", name, Numbers.grouped(percent))));
         }
     }
 

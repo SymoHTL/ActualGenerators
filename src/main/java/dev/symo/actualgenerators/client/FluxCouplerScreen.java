@@ -168,7 +168,7 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
         }
         return List.of(
                 Component.translatable("gui.actualgenerators.coupler.progress",
-                        Math.round(menu.progress() * 100)).getVisualOrderText(),
+                        Numbers.grouped(Math.round(menu.progress() * 100))).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.coupler.left",
                                 Numbers.grouped(menu.chargeInHand()))
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText());
@@ -186,7 +186,7 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
     private List<FormattedCharSequence> upgradeTooltip() {
         return List.of(
                 Component.translatable("gui.actualgenerators.upgrade.installed",
-                                menu.installedUpgrades(), FluxCouplerMenu.maxUpgrades())
+                                Numbers.grouped(menu.installedUpgrades()), Numbers.grouped(FluxCouplerMenu.maxUpgrades()))
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.upgrade.transfer",
                                 Numbers.grouped(menu.ratePerTick()), "")

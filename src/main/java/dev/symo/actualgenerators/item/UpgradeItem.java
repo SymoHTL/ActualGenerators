@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -77,7 +78,7 @@ public class UpgradeItem extends Item {
         held.shrink(moved);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.7F, 1.4F);
         player.displayClientMessage(Component.translatable("item.actualgenerators.upgrade.installed",
-                moved, installed + moved, machine.maxUpgrades(type)), true);
+                Numbers.sent(moved), Numbers.sent(installed + moved), Numbers.sent(machine.maxUpgrades(type))), true);
         return InteractionResult.CONSUME;
     }
 

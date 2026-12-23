@@ -37,6 +37,11 @@ public final class AmountExpression {
     /** The value the text works out to, or empty when it does not work out at all. */
     public static OptionalLong parse(String raw, @Nullable TransferKind kind) {
         String text = raw.toLowerCase(Locale.ROOT).replaceAll("\\s+", "").replace("fe", "").replace("mb", "");
+        String thousands = Numbers.thousandsMark();
+        if (!thousands.isEmpty() && !thousands.equals(",") && !thousands.equals(".")) {
+            // "1'500", or the narrow space a translation may write: it can stand between thousands only.
+            text = text.replace(thousands, "");
+        }
         if (text.isEmpty()) {
             return OptionalLong.empty();
         }

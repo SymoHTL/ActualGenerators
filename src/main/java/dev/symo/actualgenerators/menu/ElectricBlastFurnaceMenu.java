@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -123,9 +124,9 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
             return unformedLines();
         }
         return List.of(
-                Component.translatable("gui.actualgenerators.ebf.heat", heat()),
+                Component.translatable("gui.actualgenerators.ebf.heat", Numbers.grouped(heat())),
                 Component.literal(structure.describe()),
-                Component.translatable("gui.actualgenerators.multiblock.batch", batch()));
+                Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())));
     }
 
 }

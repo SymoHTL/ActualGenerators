@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.RedstoneMode;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -287,43 +286,21 @@ final class Chrome {
         return 0xFF000000 | (rgb & 0xFFFFFF);
     }
 
-    /** A count in the unit of its kind: items as they are, millibuckets in buckets, FE in k and M. */
     /** A slot count past three digits, written short so it stays inside the slot: "1.2k", "16k". */
     static String compactCount(long count) {
         if (count >= 1_000_000) {
             // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
             long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
             long tenths = count / (unit / 10);
-            return (tenths < 100 ? Numbers.tenths(tenths) : String.valueOf(count / unit)) + (unit == 1_000_000 ? "M" : "G");
+            return (tenths < 100 ? Numbers.tenths(tenths) : Numbers.grouped(count / unit)) + (unit == 1_000_000 ? "M" : "G");
         }
         if (count < 1000) {
-            return String.valueOf(count);
+            return Numbers.grouped(count);
         }
         if (count < 10_000) {
             return Numbers.decimal(count / 1000.0, 1) + "k";
         }
-        return count / 1000 + "k";
-    }
-
-    /** A tick count with its unit on: "10t", so a delay is never mistaken for a count. */
-    static String ticksText(int ticks) {
-        return ticks + "t";
-    }
-
-    static String amountText(int value, @Nullable TransferKind kind) {
-        if (kind != null && kind.inMillibuckets()) {
-            return scaled(value, 1000, "B");
-        }
-        if (kind == TransferKind.ENERGY) {
-            return value >= 1_000_000 ? scaled(value, 1_000_000, "M") : value >= 1000 ? scaled(value, 1000, "k") : String.valueOf(value);
-        }
-        return String.valueOf(value);
-    }
-
-    private static String scaled(int value, int unit, String suffix) {
-        return value % unit == 0
-                ? value / unit + suffix
-                : Numbers.decimal(value / (double) unit, 1) + suffix;
+        return Numbers.grouped(count / 1000) + "k";
     }
 
     static int dim(int colour) {
