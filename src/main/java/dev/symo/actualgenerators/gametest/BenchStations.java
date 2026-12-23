@@ -1256,7 +1256,7 @@ public final class BenchStations {
         }
 
         private GeothermalTapBlockEntity tap() {
-            return EnergyBalanceTests.at(helper(), MultiblockRigs.tapPos(CORNER, plate(), plate()), GeothermalTapBlockEntity.class);
+            return EnergyBalanceTests.at(helper(), MultiblockRigs.tapPos(CORNER, plate()), GeothermalTapBlockEntity.class);
         }
 
         /** Warm from the first tick of the window, as the balance row is: the row is the rating, not the climb to it. */

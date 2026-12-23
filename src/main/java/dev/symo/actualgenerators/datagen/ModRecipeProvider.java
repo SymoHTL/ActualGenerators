@@ -621,11 +621,12 @@ public class ModRecipeProvider extends RecipeProvider {
         // and the End-tier part once, in the controller, as on the Tesla Array.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BEAM_MAGNET.get())
                 .pattern("MKM")
-                .pattern("X X")
+                .pattern("XTX")
                 .pattern("MKM")
                 .define('M', ModItems.MAGNET.get())
                 .define('K', ModItems.CONSTANTAN_HEATING_COIL.get())
                 .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('T', ModItems.BEAM_TUBE.get())
                 .unlockedBy("has_extreme_casing", has(ModItems.EXTREME_TEMPERATURE_CASING.get()))
                 .save(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BEAM_TUBE.get(), 2)

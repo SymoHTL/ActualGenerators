@@ -7,7 +7,9 @@ from the repo root:
     python art/mockups/generate_new_machine_candidates.py --selftest   check() on broken input
 
 The counts under each picture are counted off the blocks that were drawn, and the design note
-quotes them; check() holds them to NOTE below, which is the note's table.
+quotes them; check() holds them to NOTE below, which is the note's table. Shape A of the
+Autoclave and of the Collider are drawn as Symo changed them after he had them in the game
+(2026-12-23): every controller in the floor, and the Collider's box three blocks every way.
 
 check() asserts what a sheet would otherwise have to be read for:
 - every ramp is in art/palette.gpl and every pixel of a look or a front is on a ramp;
@@ -395,7 +397,7 @@ def upright(stop):
                     blocks[x, y, z] = "glass" if glass else "own"
                 else:
                     inside += 1
-    blocks[mid, 1, side - 1] = "controller"
+    blocks[mid, 0, side - 1] = "controller"
     return blocks, inside
 
 
@@ -525,6 +527,20 @@ def chamber(blocks, radius, tall):
     return blocks
 
 
+def housing(blocks, radius):
+    """The box the beams meet in as it is built: three blocks every way, a strip of detector up
+    the front, over the top and down the back, the controller under the strip."""
+    for spot in [p for p in blocks if abs(p[0]) <= 1 and abs(p[2] - radius) <= 1]:
+        del blocks[spot]
+    for x, y, z in box(3, 3, 3):
+        if (x, y, z) != (1, 1, 1):
+            blocks[x - 1, y, z + radius - 1] = "detector" if x == 1 and y > 0 else "casing"
+    for x in (-1, 1):
+        blocks[x, 1, radius] = "glass"
+    blocks[0, 0, radius + 1] = "controller"
+    return blocks
+
+
 def arches(stop):
     """A: a glass tube on a floor of casing with magnets arched over it: one every third block
     of a straight, and on the slants a bend of three with three of glass between."""
@@ -541,7 +557,7 @@ def arches(stop):
                 if spot not in cells:
                     for y in (0, 1, 2):
                         blocks[spot[0], y, spot[1]] = "own"
-    return chamber(blocks, radius, 5), stop * stop
+    return housing(blocks, radius), stop * stop
 
 
 def tunnel(stop):
@@ -612,13 +628,13 @@ MACHINES = [
 # design/new-machines.md, section 4: machine, shape letter, then per stop width, height, depth, lot,
 # and how many blocks of each kind but the controller.
 NOTE = {
-    ("autoclave", "A"): [(3, 4, 3, 2, {"own": 26, "glass": 7}), (5, 6, 5, 36, {"own": 74, "glass": 15}), (7, 8, 7, 126, {"own": 146, "glass": 23})],
+    ("autoclave", "A"): [(3, 4, 3, 2, {"own": 25, "glass": 8}), (5, 6, 5, 36, {"own": 73, "glass": 16}), (7, 8, 7, 126, {"own": 145, "glass": 24})],
     ("autoclave", "B"): [(3, 3, 5, 3, {"own": 35, "glass": 6}), (5, 5, 7, 45, {"own": 119, "glass": 10}), (7, 7, 9, 175, {"own": 251, "glass": 14})],
     ("autoclave", "C"): [(3, 5, 3, 3, {"own": 9, "glass": 3}), (5, 5, 5, 12, {"own": 28, "glass": 12}), (7, 5, 7, 27, {"own": 57, "glass": 27})],
     ("deep_drill", "A"): [(5, 8, 5, 1, {"casing": 32, "pipe": 7, "own": 44}), (7, 11, 7, 4, {"casing": 56, "pipe": 10, "own": 80}), (9, 14, 9, 9, {"casing": 88, "pipe": 13, "own": 124})],
     ("deep_drill", "B"): [(3, 8, 3, 1, {"casing": 16, "pipe": 7, "own": 32}), (5, 11, 5, 4, {"casing": 32, "pipe": 10, "own": 76}), (7, 14, 7, 9, {"casing": 56, "pipe": 13, "own": 136})],
     ("deep_drill", "C"): [(5, 10, 5, 1, {"casing": 72, "pipe": 9, "own": 32}), (7, 13, 7, 4, {"casing": 128, "pipe": 12, "own": 48}), (9, 16, 9, 9, {"casing": 200, "pipe": 15, "own": 64})],
-    ("collider", "A"): [(15, 5, 16, 1, {"casing": 87, "glass": 45, "own": 125, "detector": 51}), (23, 5, 24, 4, {"casing": 119, "glass": 77, "own": 181, "detector": 51}), (31, 5, 32, 9, {"casing": 151, "glass": 109, "own": 325, "detector": 51})],
+    ("collider", "A"): [(15, 3, 15, 1, {"casing": 63, "glass": 47, "own": 125, "detector": 5}), (23, 3, 23, 4, {"casing": 95, "glass": 79, "own": 181, "detector": 5}), (31, 3, 31, 9, {"casing": 127, "glass": 111, "own": 325, "detector": 5})],
     ("collider", "B"): [(15, 5, 16, 1, {"own": 338, "glass": 45, "casing": 44, "detector": 51}), (23, 5, 24, 4, {"own": 600, "glass": 77, "casing": 44, "detector": 51}), (31, 5, 32, 9, {"own": 856, "glass": 109, "casing": 44, "detector": 51})],
     ("collider", "C"): [(15, 3, 16, 1, {"glass": 45, "own": 84, "detector": 27, "casing": 36}), (23, 3, 24, 4, {"glass": 77, "own": 150, "detector": 27, "casing": 36}), (31, 3, 32, 9, {"glass": 109, "own": 214, "detector": 27, "casing": 36})],
 }

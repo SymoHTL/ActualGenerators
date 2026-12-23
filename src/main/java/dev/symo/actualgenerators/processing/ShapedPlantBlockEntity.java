@@ -27,9 +27,6 @@ public abstract class ShapedPlantBlockEntity extends ChemicalPlantBlockEntity {
     /** The shape at a stop, {@link #MIN_STOP} to {@link #MAX_STOP}. */
     public abstract PlantShape shape(int stop);
 
-    /** How many blocks above the shape's floor the controller sits, in the middle of its front. */
-    protected abstract int controllerHeight();
-
     /** The block a part is, for the parts that are neither casing nor air. */
     protected abstract Block blockOf(Part part);
 
@@ -51,12 +48,6 @@ public abstract class ShapedPlantBlockEntity extends ChemicalPlantBlockEntity {
     @Override
     public int operationsAt(int stop) {
         return shape(stop).operations();
-    }
-
-    @Override
-    public BlockPos[] bounds(int width, int height, int depth) {
-        BlockPos[] box = super.bounds(width, height, depth);
-        return new BlockPos[]{box[0].below(controllerHeight()), box[1].below(controllerHeight())};
     }
 
     /** What the shape has at a position of a box of its size, or null for nothing. */

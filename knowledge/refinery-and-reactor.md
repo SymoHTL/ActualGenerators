@@ -32,7 +32,8 @@ was built). The rules stand in `.claude/rules/multiblocks.md` beside their gates
 - The Reactor is a cube 2N+1 on every side:
   - casing on its twelve edges (`ChemicalReactorBlockEntity.onEdge`: two or more coordinates on
     a face);
-  - Reactor Glass in its six faces. The glass is solid (call 3).
+  - Reactor Glass in its six faces, see-through since 2026-12-23 (Symo: "reactor glass should also be
+    see through"; it was solid by his call 3 of 2026-12-09). The Growth Chamber's strips are the same.
   - Its lot is 1, 27 and 125.
 - Hatches go where the shape puts casing. Both plants take an energy INPUT hatch, item and fluid
   hatches both ways, and a redstone hatch (`acceptsHatch`).

@@ -32,4 +32,13 @@ public interface ForeignMachines {
     default BlockPos storeAt(Level level, BlockPos port) {
         return port;
     }
+
+    /**
+     * Whether this structure works one recipe at a time out of all its ports together, one item
+     * in each: a crafting altar. Such a machine takes a pattern only while it is empty, and no
+     * more than one item goes into a port that is not the block that stands for the structure.
+     */
+    default boolean isAltar(Level level, BlockPos structure) {
+        return false;
+    }
 }

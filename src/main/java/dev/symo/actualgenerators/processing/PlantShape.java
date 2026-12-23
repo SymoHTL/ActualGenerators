@@ -13,7 +13,8 @@ import java.util.Set;
  * {@code NewMachineTests.everyShapeHasTheBlocksOfTheSheetHePickedFrom} holds this to its counts.
  *
  * <p>Coordinates are local to the box: {@code x} from the left of somebody looking at the
- * controller, {@code y} up from the floor, {@code z} from the controller's wall to the back.
+ * controller, {@code y} up from the floor, {@code z} from the controller's wall to the back; the
+ * controller is in the middle of the front of the floor, like every multiblock's.
  * {@link ShapedPlantBlockEntity} turns them into the world for a controller facing any way. A
  * spot that is not in {@link #partAt} belongs to nobody: anything may stand there.
  *
@@ -34,7 +35,7 @@ public final class PlantShape {
         MAGNET,
         /** The way the beam goes. */
         TUBE,
-        /** The faces of the box the beams meet in. */
+        /** The strip round the box the beams meet in. */
         DETECTOR,
         /** Has to be empty. */
         INSIDE
@@ -42,8 +43,8 @@ public final class PlantShape {
 
     /** Blocks from the middle of the ring to the middle of the tube, by stop. */
     private static final int[] RADIUS = {0, 6, 10, 14};
-    /** The box the beams meet in is this many blocks every way. */
-    private static final int MEETING = 5;
+    /** The box the beams meet in is this many blocks every way: one of room, and its walls. */
+    private static final int MEETING = 3;
 
     private static final PlantShape[] CHAMBERS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
     private static final PlantShape[] RIGS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
@@ -127,8 +128,6 @@ public final class PlantShape {
                 }
             }
         }
-        // The controller's own spot, which a hatch or a casing would have in its place.
-        parts.put(key(stop, 1, 0), Part.CASING);
         return new PlantShape(side, tall, side, room, parts);
     }
 
@@ -189,9 +188,11 @@ public final class PlantShape {
     // ------------------------------------------------------------------ the ring
 
     /**
-     * A glass tube on a floor of casing with magnets arched over it, round to a box of detector
-     * at the front where the beams meet: an arch every third block of a straight, and on the
-     * slants a bend of three with three of tube between.
+     * A glass tube on a floor of casing with magnets arched over it, round to a box at the front
+     * where the beams meet: an arch every third block of a straight, and on the slants a bend of
+     * three with three of tube between. The box is as high as the arches and as deep, of casing
+     * with a strip of detector up its front, over its top and down its back (Symo, 2026-12-23:
+     * "the supercollider should have a way smaller "housing""; it was five blocks every way).
      */
     public static PlantShape ring(int stop) {
         if (RINGS[stop] == null) {
@@ -203,7 +204,7 @@ public final class PlantShape {
     private static PlantShape collider(int stop) {
         int radius = RADIUS[stop];
         int across = 2 * radius + 3;
-        int deep = 2 * radius + 4;
+        int deep = 2 * radius + 3;
         Set<Integer> way = way(radius);
         Map<Integer, Part> parts = new HashMap<>();
         for (int cell : way) {
@@ -234,16 +235,13 @@ public final class PlantShape {
         for (int x = -half; x <= half; x++) {
             for (int z = radius - half; z <= radius + half; z++) {
                 for (int y = 0; y < MEETING; y++) {
-                    int faces = (Math.abs(x) == half ? 1 : 0) + (y == 0 || y == MEETING - 1 ? 1 : 0)
-                            + (Math.abs(z - radius) == half ? 1 : 0);
-                    put(parts, radius, x, y, z, faces >= 2 ? Part.CASING : faces == 1 ? Part.DETECTOR : Part.INSIDE);
+                    put(parts, radius, x, y, z, y == 0 || x != 0 ? Part.CASING
+                            : y == half && z == radius ? Part.INSIDE : Part.DETECTOR);
                 }
             }
         }
         put(parts, radius, -half, 1, radius, Part.TUBE);
         put(parts, radius, half, 1, radius, Part.TUBE);
-        // The controller's own spot.
-        put(parts, radius, 0, 1, radius + half, Part.CASING);
         return new PlantShape(across, MEETING, deep, stop * stop, parts);
     }
 
@@ -254,7 +252,7 @@ public final class PlantShape {
 
     /** Local to the box from the ring's own middle, where {@code z} runs to the front. */
     private static void put(Map<Integer, Part> parts, int radius, int x, int y, int z, Part part) {
-        parts.put(key(x + radius + 1, y, radius + 2 - z), part);
+        parts.put(key(x + radius + 1, y, radius + 1 - z), part);
     }
 
     /** The beam's way round: a rounded octagon one block wide, every block of it touching the next. */

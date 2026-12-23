@@ -149,4 +149,7 @@ until it has them.
 - Crystal Charger: one crystal at a time while its rate is under a crystal a tick, then as many as the rate
   fills, up to `crystalsAtOnce`; a batch is one charge and one kind of crystal; Energy upgrades only. Gate:
   `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`.
+- **The Charger works at the pace its power comes, not in jumps** (`EvenPace`): under three quarters of its
+  buffer (of its room, discharging) it works at the mean of what came in over two seconds, above that at
+  its full rate. Gates: `CrystalChargerTests.fedInJumpsItWorksEvenly`, `.emptiedInJumpsItWorksEvenly`.
 - Surge Bank pulls and pushes from the first tick; its one-way faces keep two banks from trading energy.

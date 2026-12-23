@@ -44,7 +44,7 @@ ShellPattern.glows; the casing in those faces wears its own four detail tiles.
 The model draws only the middle twelve pixels of a detail tile (the rim is the block's own), so
 a detail tile is the plain tile with something put on it inside that middle. check():
 - every ramp the tiles wear is in art/palette.gpl, and every pixel of every tile is on the
-  block's own ramps; every tile is opaque;
+  block's own ramps; every tile is opaque, but for a pane, which has no half-clear pixel;
 - a detail tile is the plain tile outside its middle ten pixels (columns and rows 3 to 12), so
   what runs across a block's edge reaches the detail as it reaches the plain tile;
 - a detail tile shows something (at least six pixels not the plain tile's), and no two tiles of
@@ -263,17 +263,14 @@ TRAY = [
 ]
 
 GLASS_DETAILS = [
-    ("rising bubbles", mapped(3, 3, [
-        "..rr...",
-        ".rt.r..",
-        ".r..r..",
-        "..rr...",
-        ".......",
-        "....r..",
-        "...rtr.",
-        "....r..",
-        "..t....",
-        "..r....",
+    # Glints since 2026-12-23, when the pane became clear: bubbles hung in the air there.
+    ("double glint", mapped(4, 4, [
+        ".....t",
+        "....t.",
+        "...t.s",
+        "..t.s.",
+        ".t.s..",
+        "t.s...",
     ])),
     ("graduations", mapped(3, 4, [
         "qqq",
@@ -286,14 +283,17 @@ GLASS_DETAILS = [
         "...",
         "qqq",
     ])),
-    ("two bubbles", mapped(4, 4, [
-        ".....r..",
-        "....rtr.",
-        ".....r..",
-        "........",
-        "........",
-        ".rr.....",
-        ".rt.....",
+    ("short glint", mapped(3, 3, [
+        "..s......",
+        ".s.......",
+        "s........",
+        ".........",
+        ".........",
+        ".........",
+        "........t",
+        ".......t.",
+        "......t..",
+        ".....t...",
     ])),
     ("sensor port", mapped(4, 4, [
         ".dddc.",
@@ -421,13 +421,14 @@ class Block:
     ramps it may wear, its details and how often each tile is picked; `metal` for a coil whose
     runs glow, `lowest_every` for a block that wears details only where the block that many
     below is not itself. In the game: `texture` names its detail tiles (`<texture>_1` and up),
-    `glow` its glowing ones (`<glow>_glow` and the rest), `model` the formed model datagen writes."""
+    `glow` its glowing ones (`<glow>_glow` and the rest), `model` the formed model datagen writes.
+    `clear` for a pane, whose plain tile one sees through."""
 
     def __init__(self, name, plain, ramps, details, shares=SHARES, metal=None, lowest_every=None, fade=FADE,
-                 texture=None, glow=None, model=None):
+                 texture=None, glow=None, model=None, clear=False):
         self.name, self.plain, self.ramps, self.details = name, plain, ramps, details
         self.shares, self.metal, self.lowest_every, self.fade = shares, metal, lowest_every, fade
-        self.texture, self.glow, self.model = texture, glow, model
+        self.texture, self.glow, self.model, self.clear = texture, glow, model, clear
 
     def tiles(self):
         plain = self.plain()
@@ -454,7 +455,7 @@ class Block:
 
     def but(self, **changes):
         fields = dict(shares=self.shares, metal=self.metal, lowest_every=self.lowest_every, fade=self.fade,
-                      texture=self.texture, glow=self.glow, model=self.model)
+                      texture=self.texture, glow=self.glow, model=self.model, clear=self.clear)
         fields.update(changes)
         return Block(self.name, self.plain, self.ramps, changes.get("details", self.details),
                      **{k: v for k, v in fields.items() if k != "details"})
@@ -478,7 +479,7 @@ BLOCKS_WITH_DETAILS = [
           texture="distillation_tray_panel", model="distillation_tray_formed"),
     Block("Reactor Glass", lambda: load("reactor_glass_panel"),
           ("Glass", "Steel", "Casing"), GLASS_DETAILS, shares=(55, 18, 13, 12, 2),
-          texture="reactor_glass_panel", model="reactor_glass_formed"),
+          texture="reactor_glass_panel", model="reactor_glass_formed", clear=True),
     Block("Tesla Coil", lambda: load("tesla_coil_formed"),
           ("Tesla", "Spark", "Refractory", "Steel", "Glass"), TESLA_DETAILS, shares=(90, 3, 3, 1, 3),
           texture="tesla_coil_formed", model="tesla_coil_formed"),
@@ -596,8 +597,8 @@ def check(blocks=None, ramps=None, picker=None, hot_fn=None):
         for label, tile in labelled:
             where = f"{block.name}, {label}"
             assert tile.size == (16, 16), f"{where} is not a 16x16 tile"
-            assert all(p[3] == 255 for p in pixels(tile)), f"{where} has a hole in it"
-            stray = {p[:3] for p in pixels(tile)} - allowed
+            assert all(p[3] == 255 or block.clear and p[3] == 0 for p in pixels(tile)), f"{where} has a hole in it"
+            stray = {p[:3] for p in pixels(tile) if p[3]} - allowed
             assert not stray, f"{where} wears a colour off its ramps: {sorted(stray)}"
         for (label, _), tile in zip(block.details, tiles[1:]):
             where = f"{block.name}, {label}"
@@ -866,7 +867,8 @@ PIECES = {"ring_x": ("geothermal_casing_ring", "nw"), "ring_z": ("geothermal_cas
 
 def tap_plate(detailed, side=15):
     """The Geothermal Tap from above, north up, at a plate `side` across (the config's largest is
-    15): the plate at y 63, the 3x3 casing cap at y 64 with the controller in its south middle."""
+    15): the plate at y 63, the 3x3 casing cap at y 64. The controller stands in the plate's edge
+    and wears the ring's top like the plate beside it, so from above it is not to be told apart."""
     plate = BLOCKS_WITH_DETAILS[6]
     tiles = plate.tiles()
     casing = casing_tiles()
@@ -878,7 +880,7 @@ def tap_plate(detailed, side=15):
             dx, dz = x - half, z - half
             if abs(dx) <= 1 and abs(dz) <= 1:
                 joined = (dx > -1, dx < 1, dz > -1, dz < 1)
-                middle = frame if (dx, dz) == (0, 1) else casing[pick(x, 64, z)]
+                middle = casing[pick(x, 64, z)]
                 tile = face_tile(frame, casing[0], middle, joined)
             else:
                 piece = coil_piece(dx, dz, half)

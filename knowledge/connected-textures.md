@@ -1,6 +1,6 @@
 ---
 name: connected-textures
-description: "ConnectedCasingModel: the nine-quad face, joins across wall kinds, the controller in the wall, the tap's fin rings, detail tiles by share per block, the coils' glowing runs, one quad on a seamless face"
+description: "ConnectedCasingModel: the nine-quad face, joins across wall kinds, the controller in the wall, the tap's fin rings, joined tops and ends, straight rims, glass, detail tiles by share per block, the coils' glowing runs, one quad on a seamless face"
 metadata:
   type: project
 ---
@@ -27,6 +27,26 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   sure every hatch and the multiblock controller have full connectable textures with their
   machines". The cage is a `column` with a top of its own (a bolted plate; the side's rails on a
   top "makes no sense").
+  **Tops and ends join too** (2026-12-23, his "everythign needs conencted textures bro"). A model may
+  name `end_frame`, `end_panel` and `panel_<surface>_end`: the up and down faces join by themselves
+  with those, while the sides keep their own art. Pressure Casing, Beam Magnet, Tesla Coil and
+  Capacitance Cage have them (`_top_formed`, `_top_panel`; his pick T1 is still the cage's plate);
+  before, their tops were one whole texture a block, a grid of rims across a roof. A rim runs
+  straight on past a block's border where the next block has the same edge (the corner quads took
+  the block's own corner before, a notch at every seam). A hatch carries a panel for every wall it
+  goes into: decking, bricks, Extreme Temperature Casing and Pressure Casing (`HATCH_JOINS`).
+  **A hatch is rimmed as the wall it is let into, on every side** (`ShellPattern.wallOf`, model data
+  `WALL`, textures `panel_<wall>` and `frame_<wall>`). Each side took the plate of what stood past it
+  before, and Machine Casing for the structure's edge, a controller, a Detector or a second hatch:
+  a grey edge in the collider's brown box, a course of brick over a hatch in the Electric Blast
+  Furnace's casing. Which wall it is comes from the blocks of its own course, those beside a
+  controller or hatch next to it, and only then from above and below; with the six neighbours
+  counted alike, a hatch between the smallest furnace's controller and a second hatch turned to
+  brick. Found on a drawing of the standing structures, not by a test: the test looked at plates only.
+  `ConnectedTextureTests` walks every plan at every size and reads the models' JSON; its first run
+  found 19 looks that did not run on.
+  **Reactor Glass is a pane** (`own_surface`, `ModBlockStateProvider.pane`): it joins only itself, so
+  the steel frame runs round each window, and between two panes no face is drawn (`LatticeBlock`).
   **The controller joins the wall** (`ModBlockStateProvider.controller`: one connected model
   per facing with `"front": <facing>` and a `front` texture; the model is laid in world
   directions and takes no blockstate rotation, so the loose model keeps `rotationY` and the
@@ -35,8 +55,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   shape every 2 blocks ... starting from outside to inside"): `GeothermalCasingBlock` carries
   `CoilPiece.COIL` (plain, ring X/Z, four corners named for where they lie from the centre),
   set by the tap's `shellState` override (the controller hook `markShell` calls for every shell
-  block) from the block's offset to the plate centre: the outermost ring wears fins, every
-  second ring inward too, the centre never. The model's `top` texture is laid on the top AND
+  block) by `CoilPiece.at`, counted from the plate's edge inwards since 2026-12-23, so a plate that
+  is longer than it is wide has its rings along its own edge: the outermost ring wears fins, every
+  second ring inward too, the centre never. The controller's front has the fins run into it. The model's `top` texture is laid on the top AND
   the bottom by `top_map` (`ConnectedCasingModel.TopMap`: which block corner the texture's
   top-left lands on, or `swap`), the UVs rewritten from each vertex's POSITION after
   `FaceBakery` bakes the quad, so no UV-rotation guesswork and the L bends toward the centre

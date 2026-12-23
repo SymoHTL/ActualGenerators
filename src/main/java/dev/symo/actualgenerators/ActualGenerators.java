@@ -26,6 +26,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.fml.ModList;
 import dev.symo.actualgenerators.compat.advancedrocketry.AdvancedRocketryCompat;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.draconicevolution.DraconicCompat;
 import dev.symo.actualgenerators.compat.immersiveengineering.IeCompat;
 import dev.symo.actualgenerators.compat.mekanism.MekanismCompat;
 import dev.symo.actualgenerators.compat.mi.MiCompat;
@@ -70,6 +71,9 @@ public class ActualGenerators {
         }
         if (ModList.get().isLoaded("oritech")) {
             OritechCompat.init();
+        }
+        if (ModList.get().isLoaded("draconicevolution")) {
+            DraconicCompat.init();
         }
         if (ModList.get().isLoaded("nuclearcraft")) {
             NuclearCraftCompat.init();

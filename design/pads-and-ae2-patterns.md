@@ -46,7 +46,8 @@ refused and AE2 waits. The rig first, seen failing, then the change, before the 
   floor at the door. A fluid the provider will not take back is lost and logged: no store of
   any shipped mod has been seen doing it.
 - Free like every push into a pad: no FE, no Amount, no Delay. The pattern's parts are never
-  split over two machines and a part is never split over two routes.
+  split over two machines and a part is never split over two routes. (Since 2026-12-23 a part is
+  shared over the doors of ONE machine; last section.)
 - In the provider's terminal the pad shows as a Logic Port with its network's name (the item's
   name when the network has none), so every provider pushing into one network is one group.
 - A pusher that is not a pattern provider AE2 knows (some other mod calling the hook): that
@@ -167,3 +168,33 @@ Each of the first three with two structures side by side, a pad on a port that t
 one on another block that takes the fluid: the first pattern goes whole into one, the second into
 the other, a third waits while both hold one. Red with each lookup answering nothing
 (`ForeignStructureTests`, `-Pcompat` only). Untested in a game.
+
+## An altar and its pedestals (2026-12-23)
+
+Symo, from the showroom: "i found a bug with the AE2 passthrough, i made a draconic evolution crafting
+setup, 1 network, 21 pads, 18 on injectors with prio -1 and keep 1 item in and energy in, then in the
+fusion crafter keep 1 and prio 0 but Ae2 doesnt push into it, when i place a hopper next tot the
+provider and copy the settings of trhe passthourgh pad to the one the hopper points at everythign
+works".
+
+The cause, read off his world: the core and eighteen injectors were nineteen machines to "whole
+pattern, 1 machine", and none of them takes a recipe whole. A hopper pushes one item at a time.
+
+As built, the agent's calls, his to change:
+
+- Draconic Evolution's fusion core and its injectors are one machine, known by name. One item an
+  injector, the pattern's first item on the core, and nothing goes in while anything lies in it, the
+  made item included: one craft at a time.
+- Any other mod's altar is told by the player: a **Keep on every pad** of it. When no block takes the
+  pattern whole and all of them are empty, they take it together, the first item to the pad of the
+  highest priority. His setup already looked like that. Without a Keep nothing changed: blocks nobody
+  knows are machines of their own.
+- One channel for each such altar: two on one channel are one to a pattern.
+- A part too big for one hatch of a multiblock is shared over its hatches.
+
+Seen red on the code before it, each with its own message (`PatternAltarTests`): "the pattern goes into
+the empty altar: 0 air on the core", "nothing of it lies in the other altar", "the structure takes what
+one door of it does not"; and by mutation for the Keep, for a busy neighbour and for a known altar that
+is busy. Among the pack's mods `DraconicEvolutionTests` lays a Draconium Chest's eleven items over a core
+and ten injectors and lets the mod craft it. Cost: nothing on a tick; on a refused push one look at the
+receivers' slots and at most one more plan. Untested in a game.

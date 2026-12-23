@@ -1,7 +1,7 @@
 """Candidates for the mod's logo (the mods list's `logoFile`, and the picture a store page shows).
 Nothing is built from them: a logo is a look, so it is his pick off this sheet first.
 
-Every candidate is made of textures the mod already ships, pixel for pixel: a block the way the
+Every candidate is made of textures the mod ships or shipped when he picked, pixel for pixel: a block the way the
 game draws it in a slot (top at full light, the left face at 0.8, the right at 0.6) or one face
 flat. Nothing is drawn here and nothing is smoothed, so a candidate is a picture of the mod and
 reads the same at 16 pixels as at 288.
@@ -22,6 +22,8 @@ Run from the repository root: python art/mockups/generate_logo_candidates.py [--
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
+
+import generate_tesla_textures
 
 TEXTURES = Path("src/main/resources/assets/actualgenerators/textures/block")
 OUT = Path("art/mockups/candidates/logo.png")
@@ -86,7 +88,8 @@ def flat(face, s=BIG // B):
 def candidates():
     """The name on the sheet, the picture at 288, the textures it may take colours from, and
     whether it is a block."""
-    tesla = [texture("tesla_coil_top_formed"), texture("tesla_array_front_formed"), texture("tesla_coil_formed")]
+    # The top he picked is the coil's end as it was that day; a standing coil's ends join since 2026-12-23.
+    tesla = [generate_tesla_textures.cable_top(True), texture("tesla_array_front_formed"), texture("tesla_coil_formed")]
     bank = [texture("surge_bank_top"), texture("surge_bank_front"), texture("logic_pad")]
     face = texture("tesla_array_front_formed")
     return [

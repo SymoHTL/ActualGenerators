@@ -3,6 +3,34 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## From the showroom (Symo, 2026-12-23)
+
+His words: "the crystal charger swaps between -90k to idle every other tick with a max crystal inside /
+also i still think there is smth wrong with like the max transfer, spawner siphon is full of energy
+while the crystal charger is empty / reactor glass should also be see through"
+
+"i found a bug with the AE2 passthrough, i made a draconic evolution crafting setup, 1 network, 21 pads,
+18 on injectors with prio -1 and keep 1 item in and energy in, then in the fusion crafter keep 1 and prio
+0 but Ae2 doesnt push into it, when i place a hopper next tot the provider and copy the settings of trhe
+passthourgh pad to the one the hopper points at everythign works, also passthough sshould be on ignore
+redstone default not no signal"
+
+"also every multiblock heart/brain block needs to be on the bottommost middle (crystal grower is y +1) and
+everythign needs conencted textures bro, dont worry about continuum anymore we stopped playing"
+
+"the supercollider should have a way smaller "housing""
+
+Built 2026-12-23, not yet seen in a client (the clicks are under "In game, not yet seen"):
+
+- [x] 1, the Crystal Charger works evenly instead of in jumps.
+- [x] 2, an even split hands a full receiver's share to the ones that still take, in the same send.
+- [x] 3, Reactor Glass is see through.
+- [x] 4, a pattern of AE2 into a Draconic Evolution fusion setup (an altar and its pedestals).
+- [x] 5, a fresh pad's Push starts on "Ignored".
+- [x] 6, the controller of every multiblock sits in the bottom course, in the middle of the front.
+- [x] 7, every block of every multiblock has a connected texture.
+- [x] 8, the Particle Collider's housing is much smaller.
+
 ## General improvements (Symo, 2026-12-22; `design/recipe-viewer.md`)
 
 His words: "ok, general improvements we need todo, 1 JEI multiblock tier calculator / 2 JEI
@@ -881,6 +909,23 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   Steam Turbine in 0.1 (`design/re-gating.md` section 4), so after the release.
 
 ## In game, not yet seen
+
+- [ ] **The Crystal Charger and the even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the
+      largest crystal in it: the charger's FE/t stays one steady number instead of jumping between -90k and
+      idle, and no siphon sits full while the charger is empty.
+- [ ] **AE2 into the Draconic Evolution fusion setup (2026-12-23)**. One network, the provider's pad, the core's pad on
+      priority 0, the injectors' on -1. Click the core once (it finds its injectors), then ask AE2 for the
+      craft: the first item of the pattern lies on the core, one item on every injector, the craft starts with the
+      redstone signal, and the next one goes in when the made item is out. No Keep needed.
+- [ ] **A fresh pad's Push says "Ignored" (2026-12-23)**. Place a new pad, open Push: Redstone is on "Ignored". A pad
+      that stood before keeps what it had.
+- [ ] **Controllers at the bottom, joined walls, glass (2026-12-23)**. Every structure from before says it is not
+      formed until its controller stands in the lowest course, in the middle of the front (what is in it stays): Growth
+      Chamber, Geothermal Fissure Tap (in the plate's front edge now), Particle Collider. Then look at the
+      roofs and the edges: one plate with one rim round it, no grid; a hatch at an edge has the wall's own edge
+      (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
+- [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
+      front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
 
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
       server changed, the main line's jar every client too: its protocol is 3)**. With our

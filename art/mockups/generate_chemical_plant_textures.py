@@ -9,7 +9,8 @@ generate_shell_variants.py's, drawn on the panel this script writes. Run from th
 
 The looks are Symo's picks of 2026-12-09 (design section 8, call 3): tray look 2, the sight-glass
 band (`sight_glass` in generate_refinery_reactor_candidates.py, imported, not copied), and glass
-look 1, the framed pane (`framed_pane`, the same). Polymer is the pressed sheet, candidate C of
+look 1, the framed pane: its steel frame (`rim`, the same) round a clear pane since 2026-12-23
+("reactor glass should also be see through"; the pane he picked was painted glass). Polymer is the pressed sheet, candidate C of
 art/mockups/candidates/polymer.png (design/materials-research.md); Lithium Carbonate is poured as
 every dust of the mod is (generate_ore_textures.dust) on a cold white of its own, so it is not
 the pink rock salt beside it; the Circuit Board is a green board with a dark chip, copper traces
@@ -21,8 +22,8 @@ FORMED texture where nothing does. So:
 - the tray's panel is the band that runs on round the column; its formed texture is the band
   with the machine casing's own formed rim, which shows only at the column's four corners and
   there meets the rim of the casing courses above and below;
-- the glass's panel is the pane that joins into one window; its formed texture is the pane in
-  its steel frame, the window's end;
+- the glass's panel is the pane that joins into one window, which is nothing at all; its formed
+  texture is the steel frame round it, the window's end; loose it wears the frame and a glint;
 - the controllers' fronts are the casing plate with a port, the casing's rim on them, as the
   Electric Blast Furnace's: the Refinery shows two sight tubes on a manifold, filled once the
   column stands; the Reactor a porthole on the vessel, the liquid and its bubbles in it once
@@ -31,22 +32,22 @@ FORMED texture where nothing does. So:
 check() is run before anything is written:
 - every texture is 16x16 and every colour on one of its own ramps, and every ramp is in
   art/palette.gpl or named as not yet in it (generate_ore_textures.palette prints the lines);
-- every block texture is opaque and every item has no half-clear pixel;
-- the loose tray and the loose glass close their frame (TRIM for the tray, steel for the glass);
-- the tray's panel repeats every eight pixels sideways, so a course has no seam, and the
-  glass's panel continues both ways (its glints are diagonals of period sixteen; the next
-  block's first column is this one's last shifted by one row);
+- every block texture but the glass is opaque, and neither the glass nor an item has a half-clear pixel;
+- the loose tray and the glass, loose and formed, close their frame (TRIM for the tray, steel for the glass);
+- the tray's panel repeats every eight pixels sideways, so a course has no seam;
+- one sees through the glass: its panel is clear all over and its framed pane is open for at least
+  two thirds of itself;
 - the tray's formed texture and both fronts carry the machine casing's two-pixel rim
   (machine_casing_formed.png formed, machine_casing.png loose).
 
 --selftest breaks a texture in code for each check and prints RED when check() failed on the
-assertion meant for it. Seen red on 2026-12-11, all eight: the tray's panel with (15, 6)
+assertion meant for it. Seen red on 2026-12-23, all nine: the tray's panel with (15, 6)
 recoloured ("does not repeat sideways"); the loose glass without its rim ("does not close its
 frame"); the Refinery's formed port drawn from x = 1 ("rim is not machine_casing_formed's"); a
-clear pixel in the formed glass ("a hole in a block"); the chip at half alpha ("half-clear");
+clear pixel in the formed tray ("a hole in a block"); the chip at half alpha ("half-clear");
 a ramp neither in art/palette.gpl nor let through ("not in art/palette.gpl"); the reactor
-front's bubble on (200, 100, 50) ("off its ramps"); the glass's glints broken at (8, 8) ("does
-not continue both ways").
+front's bubble on (200, 100, 50) ("off its ramps"); a pixel in the glass's panel ("not clear");
+the formed glass painted ("one does not see through").
 """
 
 import sys
@@ -60,7 +61,7 @@ from generate_blast_furnace_textures import STEEL
 from generate_item_mockups import CASING, COPPER, FLUX, HEAT, TRIM, Canvas, machine_casing
 from generate_ore_textures import UNLISTED, dust, palette
 from generate_polymer_candidates import POLYMER, sheet
-from generate_refinery_reactor_candidates import ETHANOL, ETHYLENE, GLASS, framed_pane, sight_glass
+from generate_refinery_reactor_candidates import ALL_SIDES, ETHANOL, ETHYLENE, GLASS, rim, sight_glass
 
 ROOT = Path(__file__).resolve().parents[2]
 BLOCKS = ROOT / "src/main/resources/assets/actualgenerators/textures/block"
@@ -106,11 +107,22 @@ def tray_formed():
 
 
 def glass_panel():
-    return framed_pane(True).img.convert("RGBA")
+    """A pane between panes: one sees through it."""
+    return Canvas().img.convert("RGBA")
 
 
 def glass_framed():
-    return framed_pane(False).img.convert("RGBA")
+    """The window's end: its steel frame."""
+    return rim(Canvas(), ALL_SIDES).img.convert("RGBA")
+
+
+def glass_loose():
+    """One pane in its frame with a double glint, or a block in a hand would be a frame of nothing."""
+    c = rim(Canvas(), ALL_SIDES)
+    for x, y, long, colour in ((4, 9, 6, GLASS[4]), (6, 9, 4, GLASS[3])):
+        for n in range(long):
+            c.dot(x + n, y - n, colour)
+    return c.img.convert("RGBA")
 
 
 # ---------------------------------------------------------------- the controllers
@@ -239,7 +251,7 @@ def everything():
         "distillation_tray": (BLOCKS, tray_loose(), TRAY_RAMPS),
         "distillation_tray_formed": (BLOCKS, tray_formed(), TRAY_RAMPS),
         "distillation_tray_panel": (BLOCKS, tray_panel(), TRAY_RAMPS),
-        "reactor_glass": (BLOCKS, glass_framed(), GLASS_RAMPS),
+        "reactor_glass": (BLOCKS, glass_loose(), GLASS_RAMPS),
         "reactor_glass_formed": (BLOCKS, glass_framed(), GLASS_RAMPS),
         "reactor_glass_panel": (BLOCKS, glass_panel(), GLASS_RAMPS),
         "refinery_front": (BLOCKS, refinery_front(False).img, FRONT_RAMPS),
@@ -274,12 +286,13 @@ def check_sideways(name, image, period):
             f"{name} does not repeat sideways at {x},{y}"
 
 
-def check_diagonal(name, image):
-    """A pane whose glints run on into the next block: shifting it one column and one row up
-    gives itself, so the edge it meets the next pane at is its own other edge."""
-    for x, y in pixels(image):
-        assert image.getpixel((x, y)) == image.getpixel(((x + 1) % SIZE, (y - 1) % SIZE)), \
-            f"{name} does not continue both ways at {x},{y}"
+def check_clear(textures):
+    painted = [p for p in pixels(textures["reactor_glass_panel"][1]) if textures["reactor_glass_panel"][1].getpixel(p)[3]]
+    assert not painted, f"reactor_glass_panel is not clear at {painted[0]}"
+    for name in ("reactor_glass", "reactor_glass_formed"):
+        image = textures[name][1]
+        open_ = sum(1 for p in pixels(image) if image.getpixel(p)[3] == 0)
+        assert open_ * 3 >= SIZE * SIZE * 2, f"one does not see through {name}: {open_} pixels open"
 
 
 def check_rim(name, image, casing_name):
@@ -299,14 +312,15 @@ def check(textures=None, not_listed=None, extra=None):
     for name, (directory, image, ramps) in textures.items():
         check_size(name, image)
         check_on_ramps(name, image, ramps)
-        if directory == BLOCKS:
+        if directory == BLOCKS and not name.startswith("reactor_glass"):
             check_opaque(name, image)
         else:
             check_item_alpha(name, image)
     check_closes("distillation_tray", textures["distillation_tray"][1], TRIM)
     check_closes("reactor_glass", textures["reactor_glass"][1], STEEL)
+    check_closes("reactor_glass_formed", textures["reactor_glass_formed"][1], STEEL)
     check_sideways("distillation_tray_panel", textures["distillation_tray_panel"][1], 8)
-    check_diagonal("reactor_glass_panel", textures["reactor_glass_panel"][1])
+    check_clear(textures)
     check_rim("distillation_tray_formed", textures["distillation_tray_formed"][1], "machine_casing_formed")
     for plant in ("refinery", "chemical_reactor"):
         check_rim(f"{plant}_front", textures[f"{plant}_front"][1], "machine_casing")
@@ -329,8 +343,7 @@ def selftest():
         return lambda image: image.putpixel(xy, colour)
 
     def no_rim(image):
-        inner = framed_pane(True).img.convert("RGBA")
-        image.paste(inner, (0, 0))
+        image.paste(glass_panel(), (0, 0))
 
     def port_from_one(image):
         for y in range(3, 11):
@@ -342,8 +355,8 @@ def selftest():
         ("the loose glass without its rim", dict(textures=broken("reactor_glass", no_rim)), "does not close its frame"),
         ("the Refinery's port drawn from x 1", dict(textures=broken("refinery_front_formed", port_from_one)),
          "rim is not machine_casing_formed's"),
-        ("a clear pixel in the formed glass", dict(textures=broken(
-            "reactor_glass_formed", dot((5, 5), (0, 0, 0, 0)))), "a hole in a block"),
+        ("a clear pixel in the formed tray", dict(textures=broken(
+            "distillation_tray_formed", dot((5, 5), (0, 0, 0, 0)))), "a hole in a block"),
         ("the chip at half alpha", dict(textures=broken(
             "circuit_board", dot((8, 7), SILICON[1] + (128,)))), "half-clear"),
         ("a ramp neither in the palette nor let through", dict(textures=broken(
@@ -351,8 +364,11 @@ def selftest():
          "not in art/palette.gpl"),
         ("a bubble off its ramps", dict(textures=broken(
             "chemical_reactor_front_formed", dot((7, 6), (200, 100, 50, 255)))), "off its ramps"),
-        ("the glass's glints broken at one pixel", dict(textures=broken(
-            "reactor_glass_panel", dot((8, 8), GLASS[0] + (255,)))), "does not continue both ways"),
+        ("a pixel in the glass's panel", dict(textures=broken(
+            "reactor_glass_panel", dot((8, 8), GLASS[0] + (255,)))), "is not clear"),
+        ("the formed glass painted", dict(textures=broken(
+            "reactor_glass_formed", lambda image: image.paste(GLASS[3] + (255,), (1, 1, SIZE - 1, SIZE - 1)))),
+         "one does not see through"),
     ]
     green = True
     for label, arguments, meant in cases:

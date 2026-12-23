@@ -17,7 +17,7 @@
         {pos: [2, 0, 4], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [2, 0, 5], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [2, 0, 6], state: "actualgenerators:pressure_casing{formed:true}"},
-        {pos: [3, 0, 0], state: "actualgenerators:pressure_casing{formed:true}"},
+        {pos: [3, 0, 0], state: "actualgenerators:growth_chamber{facing:north,formed:true}"},
         {pos: [3, 0, 1], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [3, 0, 2], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [3, 0, 3], state: "actualgenerators:pressure_casing{formed:true}"},
@@ -46,7 +46,7 @@
         {pos: [1, 1, 5], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [2, 1, 0], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [2, 1, 6], state: "actualgenerators:pressure_casing{formed:true}"},
-        {pos: [3, 1, 0], state: "actualgenerators:growth_chamber{facing:north,formed:true}"},
+        {pos: [3, 1, 0], state: "actualgenerators:reactor_glass{formed:true}"},
         {pos: [3, 1, 6], state: "actualgenerators:reactor_glass{formed:true}"},
         {pos: [4, 1, 0], state: "actualgenerators:pressure_casing{formed:true}"},
         {pos: [4, 1, 6], state: "actualgenerators:pressure_casing{formed:true}"},
@@ -179,8 +179,8 @@
         "actualgenerators:item_input_hatch{facing:north,formed:true}",
         "actualgenerators:reactor_glass{formed:true}",
         "actualgenerators:fluid_input_hatch{facing:north,formed:true}",
-        "actualgenerators:energy_input_hatch{facing:north,formed:true}",
         "actualgenerators:growth_chamber{facing:north,formed:true}",
+        "actualgenerators:energy_input_hatch{facing:north,formed:true}",
         "actualgenerators:item_output_hatch{facing:north,formed:true}"
     ]
 }

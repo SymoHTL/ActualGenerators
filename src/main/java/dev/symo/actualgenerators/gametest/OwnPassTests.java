@@ -429,7 +429,7 @@ public final class OwnPassTests {
         int stop = ChemicalPlantBlockEntity.MAX_STOP;
         EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
-        BlockPos metal = hatches.itemIn().west();
+        BlockPos metal = hatches.itemIn().above();
         Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
         multiblock(helper, "particle_collider", rig.machine(),
                 () -> {
@@ -493,7 +493,7 @@ public final class OwnPassTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 900)
     public static void geothermalTapRunsOnItsOwnPass(GameTestHelper helper) {
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
         BlockPos door = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         multiblock(helper, "geothermal_tap",
                 () -> EnergyBalanceTests.at(helper, tap, MachineBlockEntity.class),

@@ -22,8 +22,8 @@ seed is one of the crystal it makes: find the first, grow the rest.
 ## Building it
 
 One slider with three stops. The vessel is Pressure Casing with a strip of Reactor Glass up the
-middle of every side, and its corners are cut the more the larger it is. The controller sits one
-block above the floor in the middle of the front. Hatches go where the casing is.
+middle of every side, and its corners are cut the more the larger it is. The controller sits in the
+floor, in the middle of the front. Hatches go where the casing is.
 
 | Stop | Size | Batch |
 |---|---|---|

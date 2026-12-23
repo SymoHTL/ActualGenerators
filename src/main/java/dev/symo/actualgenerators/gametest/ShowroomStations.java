@@ -596,7 +596,7 @@ public final class ShowroomStations {
         @Nullable String fault() {
             GameTestHelper helper = helper();
             long now = helper.getLevel().getGameTime();
-            GeothermalTapBlockEntity tap = EnergyBalanceTests.at(helper, MultiblockRigs.tapPos(PLATE, PLATE_SIZE, PLATE_SIZE),
+            GeothermalTapBlockEntity tap = EnergyBalanceTests.at(helper, MultiblockRigs.tapPos(PLATE, PLATE_SIZE),
                     GeothermalTapBlockEntity.class);
             watch.stands("Geothermal Tap", tap, now);
             watch.lit("Geothermal Tap", helper, capCentre().south(2), now);

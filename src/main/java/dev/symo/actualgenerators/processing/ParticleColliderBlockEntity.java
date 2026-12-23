@@ -30,7 +30,7 @@ import java.util.List;
 
 /**
  * The Particle Collider ({@code design/new-machines.md} section 4): a ring of Beam Tube under
- * arches of magnets, round to a box of Detector where the beams meet
+ * arches of magnets, round to a small box with a strip of Detector where the beams meet
  * ({@code actualgenerators:colliding}). One, four or nine collisions at a time.
  *
  * <p>How fast the beam gets is the ring's size, 2, 7 or 14 TeV, and a recipe asks for a beam. A
@@ -73,11 +73,6 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     @Override
     public PlantShape shape(int stop) {
         return PlantShape.ring(stop);
-    }
-
-    @Override
-    protected int controllerHeight() {
-        return 1;
     }
 
     @Override
