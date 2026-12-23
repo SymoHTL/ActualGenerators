@@ -1,30 +1,31 @@
-"""Textures of the three stores (design/world-storage-tools.md, sections 7 and 9): the crystal rack
-in its five metals, a glass one sees through in three looks, the Crate, and the three controllers'
-fronts, each laid the way the game joins them. Run from the repo root:
+"""Textures of the three stores (design/world-storage-tools.md, sections 7, 9 and 10): the Flux Rack
+and the crystals in its cells, Flux Glass, the Crate, and the three controllers' fronts, each laid
+the way the game joins them. Run from the repo root:
 
-    python art/mockups/generate_store_textures.py              check(), then the two sheets to pick from
+    python art/mockups/generate_store_textures.py              check(), then the textures and two sheets
     python art/mockups/generate_store_textures.py --selftest   check() seen failing on broken textures
 
-The picks of 2026-12-22 this draws: "3 cell rack with connectable textures", the steel box with a
-window, and "C but the walls can be casing too (top and bottom have to be casings) hatches only
-allowed at teh top and the bottom". The names in here are working names until he has picked them, so
-no block texture is written yet, only the sheets.
+His picks: "3 cell rack with connectable textures", then "no its 1 rack type no?" and "One Flux Rack,
+4 cells"; "1: steel frame" for the glass and "Flux Glass" for its name; "1: steel box, window" for the
+Crate; "C but the walls can be casing too (top and bottom have to be casings) hatches only allowed at
+teh top and the bottom".
 
 A formed face is nine quads (client/ConnectedCasingModel): a rim two pixels wide, from the PANEL
 where the wall runs on and from the block's own FORMED texture where it ends, and a middle that is
 the panel or one of the detail tiles.
-- A rack's cells stand eight pixels apart, bars and all, and the rim covers bars only: a wall of
-  racks is one lattice, whichever way it is laid, and its edge cuts no cell.
+- The rack is one steel lattice, whichever way a wall of it is laid: its cells stand eight pixels
+  apart, bars and all, and the rim covers bars only. Its middle is four quads, one a cell, and each
+  is drawn from the same quarter of the picture of what is in it (`flux_rack_empty`, `_lead` and
+  so on; `_dark` for a rack that stands in no vault).
 - The glass is clear where there is nothing on it. Reactor Glass is "not see through" by his own
   word, so a store that shows what is in it needs a glass of its own.
-- A rack joins racks of its own metal, a pane joins panes, a Crate joins Crates.
+- A rack joins racks, a pane joins panes, a Crate joins Crates.
 
 check() holds what a sheet would otherwise have to be read for:
 - every texture is 16x16 and on its own ramps, and every ramp is in art/palette.gpl;
-- a rack's panel repeats every eight pixels both ways, its rim leaves all sixteen pixels of all four
-  cells alone, and no two metals look alike;
+- every picture of a cell's content repeats every eight pixels both ways, the rack's rim is the
+  same whatever is in it and cuts no cell, no two contents look alike, and a dark one is darker;
 - a rack has no hole; a pane is at least two thirds open in its panel, and its frame has no gap;
-- the lattice glass draws ONE line where two panes meet, the wired glass repeats both ways;
 - a detail tile is its panel outside the middle twelve pixels, shows something, and no two are alike;
 - a fuller Crate shows more, and its rim is the same at every level;
 - a front carries its wall's two-pixel rim;
@@ -42,10 +43,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 from generate_blast_furnace_textures import STEEL
 from generate_ebf_textures import check_on_ramps, check_opaque, check_size
-from generate_item_mockups import (CASING, COPPER, Canvas, DARMSTADTIUM, DARMSTADTIUM_GEM, FLUX, GOLD, LEAD_GEM, LEAD_METAL,
-                                   LITHIUM_GEM, LITHIUM_METAL, NICKEL, NICKEL_GEM, SILVER, SILVER_GEM)
+from generate_item_mockups import (CASING, COPPER, Canvas, DARMSTADTIUM_GEM, FLUX, GOLD, LEAD_GEM,
+                                   LITHIUM_GEM, NICKEL_GEM, SILVER_GEM)
 from generate_new_machine_candidates import INK, MUTED, PANEL, RAMPS, texture
-from generate_new_machine_textures import CLEAR, SIZE, detail, dot, joined, on_wall, pixels, rgba
+from generate_new_machine_textures import BLOCKS, CLEAR, SIZE, dot, joined, on_wall, pixels, rgba
 from generate_ore_textures import palette
 from generate_refinery_reactor_candidates import GLASS
 from generate_storage_candidates import (BRINE, ETHANOL, LAYERS, LIGHT, SLUDGE, STOPS, fluid_side, fluid_top, goods, one_face,
@@ -55,11 +56,11 @@ ROOT = Path(__file__).resolve().parents[2]
 CANDIDATES = ROOT / "art/mockups/candidates"
 CELLS = [n for n in range(SIZE) if n % 8 in (2, 3, 4, 5)]
 RIM = [n for n in range(SIZE) if n < 2 or n > SIZE - 3]
-METALS = (("lead", LEAD_GEM, LEAD_METAL), ("nickel", NICKEL_GEM, NICKEL), ("silver", SILVER_GEM, SILVER),
-          ("lithium", LITHIUM_GEM, LITHIUM_METAL), ("darmstadtium", DARMSTADTIUM_GEM, DARMSTADTIUM))
-LOOKS = ("framed", "lattice", "wired")
-RACK_SHARES = (64, 14, 12, 10)
-GLASS_SHARES = {"framed": (78, 13, 9), "lattice": (78, 13, 9), "wired": (100,)}
+# A cell's content in the order of the model's cell_0 to cell_5 (ModItems.fluxCrystals, smallest first).
+CONTENTS = (("empty", None), ("lead", LEAD_GEM), ("nickel", NICKEL_GEM), ("silver", SILVER_GEM),
+            ("lithium", LITHIUM_GEM), ("darmstadtium", DARMSTADTIUM_GEM))
+# The pane, the double glint and the short one: ModBlockStateProvider.PANE_SHARES.
+PANE_SHARES = (78, 13, 9)
 
 
 # ---------------------------------------------------------------- the rack
@@ -73,18 +74,27 @@ def cell_shade(x, y):
     return 1 if x == 3 or y == 3 else 2 if x + y > 2 else 3
 
 
-def rack_panel(gem, metal, lit=True):
-    """Bars two pixels wide every eight, half of each on either side of a joint; between them a
-    dark seat with a cell of four by four in it."""
+def socket(x, y):
+    """An empty cell at x, y of its four by four: a dark seat with two copper contacts in it."""
+    if (x, y) in ((1, 1), (2, 2)):
+        return COPPER[2 if x == 1 else 1]
+    return CASING[1] if x == 3 or y == 3 else CASING[0]
+
+
+def rack_panel(gem, lit=True):
+    """Steel bars two pixels wide every eight, half of each on either side of a joint; between them
+    a dark seat with a cell of four by four in it: a crystal, or the socket where none is."""
     out = Image.new("RGBA", (SIZE, SIZE), CLEAR)
     for x, y in pixels():
         u, v = x % 8, y % 8
         if u in (0, 7) or v in (0, 7):
             bright = (u == 7 or v == 7) and not (u == 0 or v == 0)
             crossing = u in (0, 7) and v in (0, 7)
-            colour = metal[4 if u == 7 and v == 7 else 1 if crossing else 3 if bright else 2]
+            colour = STEEL[4 if u == 7 and v == 7 else 1 if crossing else 3 if bright else 2]
         elif u in (1, 6) or v in (1, 6):
-            colour = metal[0]
+            colour = STEEL[0]
+        elif gem is None:
+            colour = socket(u - 2, v - 2)
         else:
             shade = cell_shade(u - 2, v - 2)
             colour = gem[shade] if lit else gem[max(shade - 2, 0)]
@@ -92,55 +102,41 @@ def rack_panel(gem, metal, lit=True):
     return out
 
 
-def rack_framed(gem, metal, lit=True):
+def rack_framed():
     """The rack where the lattice ends: its outer bar closed, lit above and to the left."""
-    out = rack_panel(gem, metal, lit)
+    out = rack_panel(None)
     last = SIZE - 1
     for n in range(SIZE):
-        dot(out, n, last, metal[0])
-        dot(out, last, n, metal[0])
+        dot(out, n, last, STEEL[0])
+        dot(out, last, n, STEEL[0])
     for n in range(SIZE - 1):
-        dot(out, n, 0, metal[4])
-        dot(out, 0, n, metal[4])
+        dot(out, n, 0, STEEL[4])
+        dot(out, 0, n, STEEL[4])
     for n in range(1, last):
-        dot(out, n, last - 1, metal[1])
-        dot(out, last - 1, n, metal[1])
+        dot(out, n, last - 1, STEEL[1])
+        dot(out, last - 1, n, STEEL[1])
     for n in range(1, last - 1):
-        dot(out, n, 1, metal[2])
-        dot(out, 1, n, metal[2])
+        dot(out, n, 1, STEEL[2])
+        dot(out, 1, n, STEEL[2])
     return out
 
 
-def rack_loose(gem, metal):
-    """Standing in no vault: the same rack with its cells dark and a bolt in every corner."""
-    out = rack_framed(gem, metal, False)
+def rack_loose():
+    """Standing in no vault: the same frame with a copper bolt in every corner."""
+    out = rack_framed()
     for x, y in ((1, 1), (14, 1), (1, 14), (14, 14)):
-        dot(out, x, y, STEEL[4])
-        dot(out, x + (1 if x == 1 else -1), y, metal[1])
+        dot(out, x, y, COPPER[3])
     return out
 
 
-def rack_details(gem, metal):
-    """A copper bus from cell to cell, a cell at full glow, a readout on the crossing."""
-    base = rack_panel(gem, metal)
-    bus = base.copy()
-    for n in range(3, 13):
-        dot(bus, n, 7, COPPER[4 if n in (3, 12) else 3])
-        dot(bus, n, 8, COPPER[1])
-    for y in (6, 9):
-        for x in (3, 4, 11, 12):
-            dot(bus, x, y, COPPER[2])
-    glow = base.copy()
-    for x in range(10, 14):
-        for y in range(2, 6):
-            dot(glow, x, y, gem[4] if (x, y) not in ((13, 5), (13, 4), (12, 5)) else gem[3])
-    board = detail(base, 5, 5, ("444444",
-                                "4OO0N0",
-                                "400000",
-                                "4N0NN0",
-                                "400000",
-                                "111111"))
-    return [bus, glow, board]
+def rack_tile(rim, cells):
+    """A rack as the game lays it: `rim` with the four `cells` (names of CONTENTS, `_dark` or not) in it."""
+    out = rim.copy()
+    for n, name in enumerate(cells):
+        gem = dict(CONTENTS)[name.removesuffix("_dark")]
+        box = (2 + 6 * (n % 2), 2 + 6 * (n // 2), 8 + 6 * (n % 2), 8 + 6 * (n // 2))
+        out.paste(rack_panel(gem, not name.endswith("_dark")).crop(box), box[:2])
+    return out
 
 
 # ---------------------------------------------------------------- the glass
@@ -184,22 +180,11 @@ def streaks(tile):
     return [first, second]
 
 
-def glass(look):
-    """(loose, formed, panel, details) of one look."""
+def glass():
+    """(loose, formed, panel, details): a steel frame round the whole window."""
     panel = clear()
-    if look == "lattice":
-        # One line a joint: a pane draws its right and its lower one, its neighbours the others.
-        for n in range(SIZE):
-            dot(panel, SIZE - 1, n, STEEL[1])
-            dot(panel, n, SIZE - 1, STEEL[1])
-    if look == "wired":
-        for x, y in pixels():
-            if (x + y) % 8 == 3 or (x - y) % 8 == 4:
-                dot(panel, x, y, STEEL[1])
-    details = [] if look == "wired" else streaks(panel)
-    formed = steel_edge(panel)
-    loose = steel_edge(details[0] if details else panel)
-    return loose, formed, panel, details
+    details = streaks(panel)
+    return steel_edge(details[0]), steel_edge(panel), panel, details
 
 
 # ---------------------------------------------------------------- the Crate
@@ -247,8 +232,8 @@ def vault_front():
     return c.img
 
 
-WALLS = {"tank": "machine_casing", "vault": "pressure_casing", "depot": "polymer_decking"}
-FRONTS = {"tank": tank_front, "vault": vault_front, "depot": warehouse_front}
+WALLS = {"stratum_tank": "machine_casing", "flux_vault": "pressure_casing", "depot": "polymer_decking"}
+FRONTS = {"stratum_tank": tank_front, "flux_vault": vault_front, "depot": warehouse_front}
 
 
 # ---------------------------------------------------------------- everything
@@ -256,18 +241,17 @@ FRONTS = {"tank": tank_front, "vault": vault_front, "depot": warehouse_front}
 def everything():
     """name -> (image, its ramps)."""
     out = {}
-    for name, gem, metal in METALS:
-        ramps = (gem, metal, STEEL)
-        out[f"{name}_rack"] = (rack_loose(gem, metal), ramps)
-        out[f"{name}_rack_formed"] = (rack_framed(gem, metal), ramps)
-        out[f"{name}_rack_panel"] = (rack_panel(gem, metal), ramps)
-        for n, image in enumerate(rack_details(gem, metal), 1):
-            out[f"{name}_rack_panel_{n}"] = (image, ramps + (COPPER, CASING, FLUX))
-    for look in LOOKS:
-        loose, formed, panel, details = glass(look)
-        for suffix, image in (("", loose), ("_formed", formed), ("_panel", panel),
-                              *((f"_panel_{n}", image) for n, image in enumerate(details, 1))):
-            out[f"{look}_glass{suffix}"] = (image, (GLASS, STEEL))
+    out["flux_rack"] = (rack_loose(), (STEEL, CASING, COPPER))
+    out["flux_rack_formed"] = (rack_framed(), (STEEL, CASING, COPPER))
+    for name, gem in CONTENTS:
+        ramps = (STEEL, gem) if gem else (STEEL, CASING, COPPER)
+        out[f"flux_rack_{name}"] = (rack_panel(gem), ramps)
+        if gem:
+            out[f"flux_rack_{name}_dark"] = (rack_panel(gem, False), ramps)
+    loose, formed, panel, details = glass()
+    for suffix, image in (("", loose), ("_formed", formed), ("_panel", panel),
+                          *((f"_panel_{n}", image) for n, image in enumerate(details, 1))):
+        out[f"flux_glass{suffix}"] = (image, (GLASS, STEEL))
     for level in range(4):
         out[f"crate_{level}"] = (crate(level), (STEEL, CASING, GOLD, COPPER))
         out[f"crate_{level}_panel"] = (crate(level, "open"), (STEEL, CASING, GOLD, COPPER))
@@ -329,41 +313,41 @@ def check(textures=None, colours=None, stores=None):
     for name, (image, ramps) in textures.items():
         check_size(name, image)
         # A front is let into its wall: what is not the front's is the wall's, which its own script checks.
-        around = texture(name.replace(name.split("_")[0] + "_front", WALLS[name.split("_")[0]])) if "_front" in name else None
+        store, front, suffix = name.partition("_front")
+        around = texture(WALLS[store] + suffix) if front else None
         check_on_ramps(name, image, ramps + ((tuple({around.getpixel(p)[:3] for p in pixels()}),) if around else ()))
         for ramp in ramps:
             missing = [colour for colour in ramp if colour not in colours]
             assert not missing, f"{name}: a ramp with {missing[0]} is not in art/palette.gpl"
-        if "_glass" not in name:
+        if not name.startswith("flux_glass"):
             check_opaque(name, image)
 
     seen = {}
-    for metal, _, _ in METALS:
-        panel, formed = (textures[f"{metal}_rack_{kind}"][0] for kind in ("panel", "formed"))
+    empty = textures["flux_rack_empty"][0]
+    for name in [f"flux_rack_{content}{dark}" for content, gem in CONTENTS for dark in (("", "_dark") if gem else ("",))]:
+        image = textures[name][0]
         for x, y in pixels():
-            here = panel.getpixel((x, y))
-            assert here == panel.getpixel(((x + 8) % SIZE, y)) == panel.getpixel((x, (y + 8) % SIZE)), \
-                f"{metal}_rack_panel does not repeat every eight pixels at {x},{y}"
-            if x in CELLS and y in CELLS:
-                assert here == formed.getpixel((x, y)), f"{metal}_rack_formed: its rim cuts a cell at {x},{y}"
-        assert panel.tobytes() not in seen, f"{metal}'s rack looks like {seen.get(panel.tobytes())}'s"
-        seen[panel.tobytes()] = metal
+            here = image.getpixel((x, y))
+            assert here == image.getpixel(((x + 8) % SIZE, y)) == image.getpixel((x, (y + 8) % SIZE)), \
+                f"{name} does not repeat every eight pixels at {x},{y}"
+            if x not in CELLS or y not in CELLS:
+                assert here == empty.getpixel((x, y)), f"{name}: bars of its own at {x},{y}"
+        assert image.tobytes() not in seen, f"{name} looks like {seen.get(image.tobytes())}"
+        seen[image.tobytes()] = name
+        if name.endswith("_dark"):
+            lit = textures[name.removesuffix("_dark")][0]
+            assert sum(map(sum, image.getdata())) < sum(map(sum, lit.getdata())), f"{name} is no darker than it is lit"
+    for rim in ("flux_rack", "flux_rack_formed"):
+        for x, y in pixels():
+            if x not in RIM and y not in RIM or x in CELLS and y in CELLS:
+                assert textures[rim][0].getpixel((x, y)) == empty.getpixel((x, y)), f"{rim}: its rim cuts a cell at {x},{y}"
 
-    for look in LOOKS:
-        panel, formed = (textures[f"{look}_glass_{kind}"][0] for kind in ("panel", "formed"))
-        open_ = sum(panel.getpixel(p)[3] == 0 for p in pixels())
-        assert open_ * 3 >= SIZE * SIZE * 2, f"{look} glass hides what is behind it: {open_} pixels open"
-        for x, y in pixels():
-            if x in RIM or y in RIM:
-                assert formed.getpixel((x, y))[3] == 255, f"{look}_glass_formed: a gap in the frame at {x},{y}"
-    lattice = textures["lattice_glass_panel"][0]
-    for n in range(SIZE - 1):
-        lines = [bool(lattice.getpixel(p)[3]) for p in ((0, n), (SIZE - 1, n), (n, 0), (n, SIZE - 1))]
-        assert lines == [False, True, False, True], f"lattice glass draws more or less than one line a joint at {n}"
-    wired = textures["wired_glass_panel"][0]
+    panel, formed = textures["flux_glass_panel"][0], textures["flux_glass_formed"][0]
+    open_ = sum(panel.getpixel(p)[3] == 0 for p in pixels())
+    assert open_ * 3 >= SIZE * SIZE * 2, f"the glass hides what is behind it: {open_} pixels open"
     for x, y in pixels():
-        assert wired.getpixel((x, y)) == wired.getpixel(((x + 8) % SIZE, y)) == wired.getpixel((x, (y + 8) % SIZE)), \
-            f"wired glass does not repeat at {x},{y}"
+        if x in RIM or y in RIM:
+            assert formed.getpixel((x, y))[3] == 255, f"flux_glass_formed: a gap in the frame at {x},{y}"
 
     for panel in [name for name in textures if name.endswith("_panel")]:
         plain, tiles = textures[panel][0], []
@@ -414,6 +398,16 @@ def selftest():
     def spot(x, y, colour):
         return lambda image: image.putpixel((x, y), tuple(colour) + (255,) if len(colour) == 3 else colour)
 
+    def bars(image):
+        for n in (7, 15):
+            for m in range(SIZE):
+                image.putpixel((n, m), tuple(STEEL[1]) + (255,))
+
+    def brighter(image):
+        for x in CELLS:
+            for y in CELLS:
+                image.putpixel((x, y), tuple(LITHIUM_GEM[4]) + (255,))
+
     def moved(kind, place):
         def blocks(edge, way):
             out = store_blocks(edge, way)
@@ -423,24 +417,23 @@ def selftest():
 
     cases = [
         ("the textures as they are", {}, None),
-        ("a colour of nobody's in a cell", broken("lead_rack_panel", spot(3, 3, (1, 2, 3))), "off its ramps"),
-        ("a hole in a rack", broken("silver_rack_formed", spot(4, 4, CLEAR)), "a hole in a block"),
-        ("a cell a shade off its neighbour", broken("nickel_rack_panel", spot(11, 3, NICKEL_GEM[0])), "does not repeat every eight"),
-        ("a rim over a cell", broken("lithium_rack_formed", spot(2, 5, LITHIUM_METAL[4])), "its rim cuts a cell"),
-        ("two metals alike", broken("silver_rack_panel", lambda image: None) | {"textures": {
-            **everything(), "silver_rack_panel": (rack_panel(LEAD_GEM, LEAD_METAL), (LEAD_GEM, LEAD_METAL)),
-            "silver_rack_formed": (rack_framed(LEAD_GEM, LEAD_METAL), (LEAD_GEM, LEAD_METAL))}}, "looks like lead's"),
-        ("a pane filled in", broken("framed_glass_panel", lambda image: Image.new("RGBA", (SIZE, SIZE), GLASS[3] + (255,))),
+        ("a colour of nobody's in a cell", broken("flux_rack_lead", spot(3, 3, (1, 2, 3))), "off its ramps"),
+        ("a hole in a rack", broken("flux_rack_formed", spot(4, 4, CLEAR)), "a hole in a block"),
+        ("a cell a shade off its neighbour", broken("flux_rack_nickel", spot(11, 3, NICKEL_GEM[0])), "does not repeat every eight"),
+        ("a content with bars of its own", broken("flux_rack_silver", bars), "bars of its own"),
+        ("a rim over a cell", broken("flux_rack", spot(2, 5, STEEL[4])), "its rim cuts a cell"),
+        ("two crystals alike", dict(textures={**everything(), "flux_rack_silver": everything()["flux_rack_lead"]}),
+         "looks like flux_rack_lead"),
+        ("a dark cell as bright as a lit one", broken("flux_rack_lithium_dark", brighter), "no darker than it is lit"),
+        ("a pane filled in", broken("flux_glass_panel", lambda image: Image.new("RGBA", (SIZE, SIZE), GLASS[3] + (255,))),
          "hides what is behind it"),
-        ("a gap in the frame", broken("wired_glass_formed", spot(1, 7, CLEAR)), "a gap in the frame"),
-        ("two lines a joint", broken("lattice_glass_panel", spot(0, 5, STEEL[1])), "one line a joint"),
-        ("a wire that stops", broken("wired_glass_panel", spot(3, 0, CLEAR)), "wired glass does not repeat"),
-        ("a glint over the rim", broken("framed_glass_panel_1", spot(1, 8, GLASS[4])), "is not framed_glass_panel at"),
-        ("a detail that shows nothing", broken("lead_rack_panel_2", lambda image: rack_panel(LEAD_GEM, LEAD_METAL)), "shows nothing"),
-        ("one detail twice", broken("lead_rack_panel_2", lambda image: rack_details(LEAD_GEM, LEAD_METAL)[0]), "over again"),
+        ("a gap in the frame", broken("flux_glass_formed", spot(1, 7, CLEAR)), "a gap in the frame"),
+        ("a glint over the rim", broken("flux_glass_panel_1", spot(1, 8, GLASS[4])), "is not flux_glass_panel at"),
+        ("a detail that shows nothing", broken("flux_glass_panel_2", lambda image: clear()), "shows nothing"),
+        ("one detail twice", broken("flux_glass_panel_2", lambda image: streaks(clear())[0]), "over again"),
         ("a Crate that fills to nothing", broken("crate_2", lambda image: crate(1)), "shows no more than the last"),
         ("a Crate with a rim of its own", broken("crate_2", spot(0, 7, STEEL[0])), "a rim of its own"),
-        ("a front over its wall's rim", broken("vault_front_formed", spot(1, 1, GOLD[4])), "its rim is not pressure_casing_formed's"),
+        ("a front over its wall's rim", broken("flux_vault_front_formed", spot(1, 1, GOLD[4])), "its rim is not pressure_casing_formed's"),
         ("a ramp the palette does not hold", dict(colours=[c for c in palette() if c != LEAD_GEM[2]]), "is not in art/palette.gpl"),
         ("glass in the crown", moved("glass", lambda edge: (0, edge - 1, 1)), "glass in the floor or the crown"),
         ("a hatch in a wall", moved("hatch", lambda edge: (0, 1, 1)), "a hatch in a wall"),
@@ -465,6 +458,11 @@ def selftest():
 def drawn():
     """Ours and the walls' as `joined` reads them: name -> (directory, image)."""
     out = {name: (None, image) for name, (image, _) in everything().items()}
+    for (name, _) in CONTENTS:
+        out[f"rack-{name}_formed"] = (None, rack_tile(out["flux_rack_formed"][1], [name] * 4))
+        out[f"rack-{name}_panel"] = (None, out[f"flux_rack_{name}"][1])
+    out["rack-mixed_formed"] = (None, rack_tile(out["flux_rack_formed"][1], ("lead", "silver", "darmstadtium", "empty")))
+    out["rack-mixed_panel"] = (None, rack_tile(out["flux_rack_empty"][1], ("lead", "silver", "darmstadtium", "empty")))
     for wall, details in (("machine_casing", 4), ("pressure_casing", 4), ("polymer_decking", 4)):
         for suffix in ("_formed", "_panel", *(f"_panel_{n}" for n in range(1, details + 1))):
             out[f"{wall}{suffix}"] = (None, texture(f"{wall}{suffix}"))
@@ -505,8 +503,8 @@ def face(name, front, on, middle, which):
 class Picture:
     """Blocks set on a grid and drawn from the front left; `kinds` says what each is."""
 
-    def __init__(self, kinds, walls, look="framed", fluid=False):
-        self.kinds, self.walls, self.look, self.fluid = kinds, walls, look, fluid
+    def __init__(self, kinds, walls):
+        self.kinds, self.walls = kinds, walls
         self.edge = max(max(spot) for spot in kinds) + 1
 
     def block(self, spot):
@@ -515,8 +513,8 @@ class Picture:
         if kind in ("casing", "hatch", "controller"):
             return self.walls, None, (55, 17, 12, 10, 6), "wall"
         if kind == "glass":
-            return f"{self.look}_glass", None, GLASS_SHARES[self.look], "glass"
-        return kind, None, RACK_SHARES if kind.endswith("_rack") else (100,), kind.split("_")[0]
+            return "flux_glass", None, PANE_SHARES, "glass"
+        return kind, None, (100,), kind.split("_")[0].split("-")[0]
 
     def runs_on(self, spot, way):
         """Whether the face runs on past this edge: a wall into anything formed, the rest into its own."""
@@ -560,15 +558,15 @@ class Picture:
 def filled(store, edge, way):
     """A store with something in it."""
     blocks = store_blocks(edge, way)
-    names = [name for name, _, _ in METALS]
+    names = [name for name, gem in CONTENTS if gem]
     for (x, y, z), kind in blocks.items():
         if kind != "inside":
             continue
-        if store == "tank":
+        if store == "stratum_tank":
             blocks[x, y, z] = "fluid"
-        elif store == "vault":
+        elif store == "flux_vault":
             course = {3: 4, 5: (0, 1, 3)[(y - 1) % 3], 7: (y - 1) % 5, 9: (0, 0, 1, 2, 2, 3, 4)[(y - 1) % 7]}[edge]
-            blocks[x, y, z] = f"{names[course]}_rack"
+            blocks[x, y, z] = f"rack-{names[course]}"
         else:
             blocks[x, y, z] = f"crate_{(x * 5 + y * 3 + z * 7 + x * z) % 4}"
     return blocks
@@ -592,15 +590,15 @@ def hatched(picture_of, blocks, walls, hatch):
     return image
 
 
-HATCH = {"tank": "fluid_hatch", "vault": "energy_hatch", "depot": "item_hatch"}
+HATCH = {"stratum_tank": "fluid_hatch", "flux_vault": "energy_hatch", "depot": "item_hatch"}
 
 
-def store_picture(store, edge, way, look="framed"):
+def store_picture(store, edge, way):
     blocks = filled(store, edge, way)
-    return hatched(Picture(blocks, WALLS[store], look), blocks, WALLS[store], HATCH[store])
+    return hatched(Picture(blocks, WALLS[store]), blocks, WALLS[store], HATCH[store])
 
 
-def flat_wall(name, across, tall, shares, behind=None, seed=0):
+def flat_wall(name, across, tall, shares=(100,), behind=None, seed=0):
     """A wall seen from straight ahead, `behind` drawn through it."""
     out = Image.new("RGBA", (across * SIZE, tall * SIZE), CLEAR)
     if behind:
@@ -629,7 +627,7 @@ def stores_sheet(textures):
     draw = ImageDraw.Draw(page)
     draw.text((margin, 16), "The three stores at 3, 5, 7 and 9 blocks a side, floor and crown of casing with the hatches in them",
               fill=INK, font=head)
-    titles = {"tank": "Stratum Tank  (Machine Casing)", "vault": "Flux Vault  (Pressure Casing)", "depot": "Depot  (Polymer Decking)"}
+    titles = {"stratum_tank": "Stratum Tank  (Machine Casing)", "flux_vault": "Flux Vault  (Pressure Casing)", "depot": "Depot  (Polymer Decking)"}
     for column, line in enumerate(("walls of glass", "corner posts of casing, glass between")):
         draw.text((margin + column * (wide + 60), 56), line, fill=INK, font=large)
     for r, store in enumerate(WALLS):
@@ -648,41 +646,44 @@ def stores_sheet(textures):
 
 def blocks_sheet(textures):
     small, large, head = fonts()
-    page = Image.new("RGBA", (1840, 1400), PANEL)
+    page = Image.new("RGBA", (1500, 1130), PANEL)
     draw = ImageDraw.Draw(page)
     margin = 28
 
     def big(image, x, y, scale=4):
         page.alpha_composite(image.resize((image.width * scale, image.height * scale), Image.NEAREST), (x, y))
 
-    draw.text((margin, 14), "The Flux Crystal racks", fill=INK, font=head)
-    draw.text((margin, 46), "loose, one alone in a vault, and a wall of them (below: as large as it is in the game at 1x)", fill=MUTED, font=small)
-    for n, (name, _, _) in enumerate(METALS):
-        x = margin + n * 356
-        draw.text((x, 70), name.capitalize(), fill=INK, font=large)
-        big(textures[f"{name}_rack"][0], x, 96)
-        big(textures[f"{name}_rack_formed"][0], x, 168)
-        wall = flat_wall(f"{name}_rack", 4, 4, RACK_SHARES, seed=n + 1)
-        big(wall, x + 74, 96)
-        page.alpha_composite(wall, (x, 240))
-    y = 380
-    draw.text((margin, y), "Glass one can see through, three looks", fill=INK, font=head)
-    goods_behind = Image.new("RGBA", (6 * SIZE, 4 * SIZE), CLEAR)
-    goods_behind.alpha_composite(flat_wall("lead_rack", 3, 2, RACK_SHARES))
-    goods_behind.alpha_composite(flat_wall("silver_rack", 3, 2, RACK_SHARES), (3 * SIZE, 0))
-    goods_behind.alpha_composite(flat_wall("nickel_rack", 3, 2, RACK_SHARES), (0, 2 * SIZE))
-    goods_behind.alpha_composite(flat_wall("darmstadtium_rack", 3, 2, RACK_SHARES), (3 * SIZE, 2 * SIZE))
-    lines = {"framed": "1  a steel frame round the whole window", "lattice": "2  a thin line at every block",
-             "wired": "3  wired glass"}
-    for n, look in enumerate(LOOKS):
-        x = margin + n * 600
-        draw.text((x, y + 36), lines[look], fill=INK, font=large)
-        big(textures[f"{look}_glass"][0], x, y + 64)
-        big(flat_wall(f"{look}_glass", 6, 4, GLASS_SHARES[look], goods_behind), x + 74, y + 64)
-        page.alpha_composite(store_picture("vault", 5, "glass", look), (x, y + 334))
-        page.alpha_composite(store_picture("depot", 5, "glass", look), (x + 176, y + 334))
-        page.alpha_composite(store_picture("tank", 5, "glass", look), (x + 352, y + 334))
-    y = 930
+    loose, formed = textures["flux_rack"][0], textures["flux_rack_formed"][0]
+    draw.text((margin, 14), "The Flux Rack: one block, four cells, a crystal of any metal in each", fill=INK, font=head)
+    draw.text((margin, 46), "above as it stands loose (dark), below in a standing vault (lit)", fill=MUTED, font=small)
+    fills = (("empty",) * 4, ("lead", "empty", "empty", "silver"), ("lead", "nickel", "silver", "darmstadtium"), ("lithium",) * 4)
+    for n, fill in enumerate(fills):
+        big(rack_tile(loose, [name if name == "empty" else f"{name}_dark" for name in fill]), margin + n * 104, 72, 6)
+        big(rack_tile(formed, fill), margin + n * 104, 180, 6)
+    draw.text((margin + 440, 46), "a wall of five by three, each rack filled its own way", fill=MUTED, font=small)
+    wall = Image.new("RGBA", (5 * SIZE, 3 * SIZE), CLEAR)
+    gems = [name for name, _ in CONTENTS]
+    for x in range(5):
+        for y in range(3):
+            fill = [gems[(x * 5 + y * 3 + cell * (x + 2 * y) + 1) % 6] for cell in range(4)]
+            laid = joined({"wall_formed": (None, formed), "wall_panel": textures_of(textures, "flux_rack_empty")},
+                          "wall", x > 0, x < 4, y > 0, y < 2)
+            wall.alpha_composite(rack_tile(laid, fill), (x * SIZE, y * SIZE))
+    big(wall, margin + 440, 72)
+    page.alpha_composite(wall, (margin + 780, 72))
+    draw.text((margin + 900, 46), "in a vault", fill=MUTED, font=small)
+    page.alpha_composite(store_picture("flux_vault", 7, "glass"), (margin + 900, 60))
+    page.alpha_composite(store_picture("flux_vault", 5, "corners"), (margin + 1150, 124))
+    y = 330
+    draw.text((margin, y), "Flux Glass: a steel frame round the whole window", fill=INK, font=head)
+    behind = Image.new("RGBA", (6 * SIZE, 4 * SIZE), CLEAR)
+    for n, name in enumerate(("lead", "silver", "nickel", "darmstadtium")):
+        behind.alpha_composite(flat_wall(f"rack-{name}", 3, 2), (n % 2 * 3 * SIZE, n // 2 * 2 * SIZE))
+    big(textures["flux_glass"][0], margin, y + 44)
+    big(flat_wall("flux_glass", 6, 4, PANE_SHARES, behind), margin + 74, y + 44)
+    for n, store in enumerate(WALLS):
+        page.alpha_composite(store_picture(store, 5, "glass"), (margin + 500 + n * 180, y + 70))
+    y = 660
     draw.text((margin, y), "The Crate: empty, a third, two thirds, full; alone, and stacked in a Depot", fill=INK, font=head)
     for level in range(4):
         big(textures[f"crate_{level}"][0], margin + level * 74, y + 40)
@@ -700,19 +701,27 @@ def blocks_sheet(textures):
     for n, store in enumerate(WALLS):
         big(textures[f"{store}_front"][0], margin + 860 + n * 170, y + 40, 5)
         big(textures[f"{store}_front_formed"][0], margin + 860 + n * 170, y + 130, 5)
-    y = 1180
+    y = 910
     draw.text((margin, y), "Walls all of casing: allowed too, and nothing shows", fill=INK, font=head)
     for n, store in enumerate(WALLS):
-        page.alpha_composite(store_picture(store, 5, "casing"), (margin + n * 200, y + 40))
+        page.alpha_composite(store_picture(store, 5, "casing"), (margin + n * 200, y + 36))
     out = CANDIDATES / "store_blocks.png"
     page.convert("RGB").save(out)
     print(f"wrote {out.relative_to(ROOT).as_posix()} {page.size}")
+
+
+def textures_of(textures, name):
+    """One texture the way `joined` reads it."""
+    return None, textures[name][0]
 
 
 def main():
     if "--selftest" in sys.argv:
         sys.exit(0 if selftest() else 1)
     textures = check()
+    for name, (image, _) in textures.items():
+        image.save(BLOCKS / f"{name}.png")
+    print(f"checked and wrote {len(textures)} textures")
     CANDIDATES.mkdir(parents=True, exist_ok=True)
     blocks_sheet(textures)
     stores_sheet(textures)

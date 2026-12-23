@@ -646,7 +646,7 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         for (FluidStack result : perOperation) {
             long left = (long) result.getAmount() * times;
             for (int tank = 0; tank < count && left > 0; tank++) {
-                if (fluid[tank] == result.getFluid()) {
+                if (fluid[tank] == result.getFluid() && tanks.isFluidValid(tank, result)) {
                     long put = Math.min(left, room[tank]);
                     room[tank] -= put;
                     left -= put;

@@ -71,7 +71,9 @@ public final class PadWindowText {
         /** A face's letter on its mode's colour. */
         DARK(0x202020, false),
         /** A figure that is better than usual: the weather over a Tesla Array. */
-        ACCENT(0x6FA8DC, false);
+        ACCENT(0x6FA8DC, false),
+        /** A figure that pays: what flows into a vault. */
+        GOOD(0x1E7A34, false);
 
         public final int colour;
         public final boolean shadow;

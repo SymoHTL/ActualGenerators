@@ -2,47 +2,31 @@ package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
-import java.util.function.BooleanSupplier;
-
-
-import net.minecraft.world.entity.player.Player;
-
-import it.unimi.dsi.fastutil.longs.LongSet;
-
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-
 import dev.symo.actualgenerators.config.ServerConfig;
-
-import net.minecraft.world.item.ItemStack;
-
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.crafting.RecipeManager;
-
-import net.minecraft.sounds.SoundSource;
-
-import net.minecraft.server.level.ServerPlayer;
-
-import java.util.Set;
-import java.util.HashSet;
-import java.util.Collection;
-import java.util.Collections;
-import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
-import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.SideConfig;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -51,16 +35,22 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Stream;
 
@@ -111,11 +101,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * looked up in.
      */
     private record Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
-                         BlockPos min, BlockPos max) {
+                         List<BlockPos> inside, BlockPos min, BlockPos max) {
     }
 
-    /** What a build of a box has to lay, and how many spots something foreign stands in. */
-    private record Plan(List<BlockPos> wanted, int inTheWay) {
+    /**
+     * What a build of a box has to lay, how many spots something foreign stands in, and the free
+     * spots inside that {@link #interiorPart} blocks the player carries may go into.
+     */
+    private record Plan(List<BlockPos> wanted, int inTheWay, List<BlockPos> inside) {
     }
 
     /** A rebuild: what comes down, what goes up, and the box it makes. */
@@ -297,6 +290,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** What an energy hatch in the shell exposes, or null for a machine with no energy to offer. */
     public abstract @Nullable IEnergyStorage hatchEnergy();
+
+    /**
+     * The items a hatch in the shell opens onto, for a store; null for a machine, whose hatches
+     * hold what they pass on themselves.
+     */
+    public @Nullable StoreItems doorItems() {
+        return null;
+    }
+
+    /** The same for fluids. */
+    public @Nullable IFluidHandler doorFluids() {
+        return null;
+    }
 
     /** Every slot of every item input hatch in the shell, as one inventory; empty while nothing stands. */
     public HatchItemView inputItems() {
@@ -607,7 +613,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** A comparator's scale: nothing is nought, anything at all is at least one, full is fifteen. */
-    private static int level(long part, long whole) {
+    protected static int level(long part, long whole) {
         if (whole <= 0 || part <= 0) {
             return 0;
         }
@@ -718,7 +724,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
         List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
         building = plan.wanted().isEmpty() && down.isEmpty() ? null
-                : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), corners[0], corners[1]);
+                : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1]);
         blockedByBuild = plan.inTheWay();
         refusedByBuild = 0;
         refusedChunks.clear();
@@ -762,6 +768,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     private Plan plan(ServerLevel server, ServerPlayer player, BlockPos min, BlockPos max, Set<BlockPos> clearing) {
         List<BlockPos> wanted = new ArrayList<>();
+        List<BlockPos> inside = new ArrayList<>();
+        boolean fills = !interiorBlocks().isEmpty();
         int inTheWay = 0;
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             if (pos.equals(worldPosition)) {
@@ -770,9 +778,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             BlockState there = server.getBlockState(pos);
             boolean cleared = clearing.contains(pos);
             if (wantedAt(min, max, pos) == null) {
-                if (!cleared && requirementAt(min, max, pos) == Requirement.INTERIOR
-                        && !interiorAccepts(pos, there, pos.getY() == min.getY() + 1)) {
+                if (requirementAt(min, max, pos) != Requirement.INTERIOR) {
+                    continue;
+                }
+                if (!cleared && !interiorAccepts(pos, there, pos.getY() == min.getY() + 1)) {
                     inTheWay++;
+                } else if (fills && (cleared || there.isAir())) {
+                    inside.add(pos.immutable());
                 }
                 continue;
             }
@@ -789,7 +801,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // Laid from the ground up, the way anybody builds: the list is worked from its end, so the
         // lowest course has to be last. Symo's ask, 2026-09-08.
         wanted.sort(java.util.Comparator.<BlockPos>comparingInt(BlockPos::getY).reversed());
-        return new Plan(wanted, inTheWay);
+        inside.sort(java.util.Comparator.<BlockPos>comparingInt(BlockPos::getY).reversed());
+        return new Plan(wanted, inTheWay, inside);
     }
 
     /**
@@ -844,7 +857,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
-        building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.min(), plan.max());
+        building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.up().inside(), plan.min(), plan.max());
         player.displayClientMessage(Component.translatable("message.actualgenerators.build.rebuild",
                 plan.down().size(), plan.up().wanted().size()), true);
         setChanged();
@@ -943,10 +956,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * One kind of block the size on the sliders still takes.
      *
-     * @param lay  how many are still to be laid
-     * @param back how many of them the resize hands back first, out of the walls it takes down
+     * @param lay     how many are still to be laid
+     * @param back    how many of them the resize hands back first, out of the walls it takes down
+     * @param instead what Build lays there once the player has no more of {@code block}, or null
+     *                where nothing else will do ({@link #layable})
      */
-    public record Need(Block block, int lay, int back) {
+    public record Need(Block block, int lay, int back, @Nullable Block instead) {
         /** How many a player has to bring. */
         public int bring() {
             return Math.max(0, lay - back);
@@ -980,22 +995,29 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             }
         }
         Map<Block, Integer> lay = new java.util.LinkedHashMap<>();
+        Map<Block, Block> instead = new HashMap<>();
         for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
             Block wanted = pos.equals(worldPosition) ? null : wantedAt(corners[0], corners[1], pos);
             if (wanted != null && (clearing.contains(pos)
                     || !alreadyRight(corners[0], corners[1], pos, level.getBlockState(pos)))) {
-                lay.merge(wanted, 1, Integer::sum);
+                if (lay.merge(wanted, 1, Integer::sum) == 1) {
+                    List<Block> takes = layable(corners[0], corners[1], pos);
+                    if (takes.size() > 1) {
+                        instead.put(wanted, takes.get(1));
+                    }
+                }
             }
         }
         List<Need> needs = new ArrayList<>();
-        lay.forEach((block, count) -> needs.add(new Need(block, count, back.getOrDefault(block, 0))));
+        lay.forEach((block, count) -> needs.add(new Need(block, count, back.getOrDefault(block, 0), instead.get(block))));
         return needs;
     }
 
     /**
      * Whether a block is one the standing structure {@code box} is built of at {@code pos}: its
-     * shell, a hatch, or what its special spots take (the array's copper core). Never a
-     * controller, and never anything that merely stands inside.
+     * shell, a hatch, what its special spots take (the array's copper core), or a part of it
+     * that goes inside (a vault's racks). Never a controller, and never anything that merely
+     * stands inside.
      */
     public boolean partOf(Structure box, BlockPos pos, BlockState state) {
         if (pos.equals(worldPosition) || state.getBlock() instanceof MultiblockControllerBlock) {
@@ -1004,13 +1026,37 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return switch (requirementAt(box.min(), box.max(), pos)) {
             case SHELL -> isShell(state);
             case SPECIAL -> specialAccepts(box.min(), box.max(), pos, state);
-            default -> false;
+            case INTERIOR -> interiorPart(state);
+            case FREE -> false;
         };
+    }
+
+    /**
+     * The blocks that belong inside this machine's box and make it more (a vault's racks, a
+     * Depot's Crates), or none. Build lays those the player carries, with what is in them, and
+     * asks for none; a Resize hands back the ones the new box has no room for.
+     */
+    protected List<Block> interiorBlocks() {
+        return List.of();
+    }
+
+    /** Whether a block is one of {@link #interiorBlocks}. */
+    public final boolean interiorPart(BlockState state) {
+        for (Block part : interiorBlocks()) {
+            if (state.is(part)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a block stays where it is in a box from {@code min} to {@code max}: wanted there, and right. */
     public boolean keepsInRebuild(BlockPos min, BlockPos max, BlockPos pos, BlockState state) {
-        return within(min, max, pos) && wantedAt(min, max, pos) != null && alreadyRight(min, max, pos, state);
+        if (!within(min, max, pos)) {
+            return false;
+        }
+        return wantedAt(min, max, pos) != null ? alreadyRight(min, max, pos, state)
+                : requirementAt(min, max, pos) == Requirement.INTERIOR && interiorPart(state);
     }
 
     /** Blocks the last plan asked for would take down. */
@@ -1086,6 +1132,15 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         };
     }
 
+    /**
+     * What Build may lay at a position {@link #wantedAt} wants a block at, the one it takes
+     * first in front: it goes on with the next once the player has no more of the first.
+     */
+    public List<Block> layable(BlockPos min, BlockPos max, BlockPos pos) {
+        Block wanted = wantedAt(min, max, pos);
+        return wanted == null ? List.of() : List.of(wanted);
+    }
+
     private boolean alreadyRight(BlockPos min, BlockPos max, BlockPos pos, BlockState there) {
         return switch (requirementAt(min, max, pos)) {
             case SHELL -> isShell(there);
@@ -1154,15 +1209,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 blockedByBuild++;
                 continue;
             }
-            if (!has(player, wanted)) {
+            List<Block> takes = layable(build.min(), build.max(), pos);
+            wanted = takes.stream().filter(block -> has(player, block)).findFirst().orElse(null);
+            if (wanted == null) {
                 player.displayClientMessage(Component.translatable("message.actualgenerators.build.missing",
-                        wanted.getName()), true);
+                        eitherOf(takes)), true);
                 building = null;
                 setChanged();
                 return;
             }
             build.left().remove(build.left().size() - 1);
-            if (!placeFor(level, player, pos, wanted)) {
+            if (!placeFor(level, player, pos, new ItemStack(wanted), wanted)) {
                 if (refusedByBuild == 1) {
                     player.displayClientMessage(
                             Component.translatable("message.actualgenerators.build.refused"), true);
@@ -1173,11 +1230,28 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             placed = wanted.defaultBlockState();
             budget--;
         }
+        while (budget > 0 && build.left().isEmpty() && !build.inside().isEmpty()) {
+            BlockPos pos = build.inside().get(build.inside().size() - 1);
+            ItemStack part = carriedPart(player);
+            if (part.isEmpty()) {
+                // As many as the player has: a box with fewer inside is a whole box.
+                build.inside().clear();
+                break;
+            }
+            build.inside().remove(build.inside().size() - 1);
+            Block block = Block.byItem(part.getItem());
+            if (!level.getBlockState(pos).isAir() || !placeFor(level, player, pos, part, block)) {
+                continue;
+            }
+            part.consume(1, player);
+            placed = block.defaultBlockState();
+            budget--;
+        }
         if (placed != null) {
             level.playSound(null, worldPosition, placed.getSoundType().getPlaceSound(),
                     SoundSource.BLOCKS, 0.6F, 0.9F + level.random.nextFloat() * 0.2F);
         }
-        if (build.left().isEmpty()) {
+        if (build.left().isEmpty() && build.inside().isEmpty()) {
             building = null;
             // A resize that only adds (a wider plate under the same cap) lays every block outside
             // what stands: nothing else tells the controller to look.
@@ -1198,19 +1272,43 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * most never do). A refusal puts the block back and is counted; the whole chunk is then left
      * alone, so a structure clipping a neighbour's claim does not try a thousand times.
      */
-    private boolean placeFor(ServerLevel level, ServerPlayer player, BlockPos pos, Block wanted) {
+    private boolean placeFor(ServerLevel level, ServerPlayer player, BlockPos pos, ItemStack stack, Block wanted) {
         long chunk = ChunkPos.asLong(pos);
         if (refusedChunks.contains(chunk)) {
             refusedByBuild++;
             return false;
         }
-        ItemStack stack = new ItemStack(wanted);
         if (!player.mayUseItemAt(pos, Direction.UP, stack)
                 || !AsPlayer.place(level, player, pos, wanted.defaultBlockState())) {
             refused(chunk);
             return false;
         }
+        BlockEntity laid = level.getBlockEntity(pos);
+        if (laid != null) {
+            // What the item carries goes into the block, as when a hand puts it down.
+            laid.applyComponentsFromItemStack(stack);
+            laid.setChanged();
+        }
         return true;
+    }
+
+    /** The first stack of {@link #interiorBlocks} the player carries, or empty. */
+    private ItemStack carriedPart(ServerPlayer player) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            for (Block part : interiorBlocks()) {
+                if (stack.is(part.asItem())) {
+                    return stack;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** The name of a block, or "this or that" where Build takes either. */
+    public static Component eitherOf(List<Block> blocks) {
+        return blocks.size() < 2 ? blocks.getFirst().getName()
+                : Component.translatable("gui.actualgenerators.multiblock.either", blocks.get(0).getName(), blocks.get(1).getName());
     }
 
     private void refused(long chunk) {
@@ -1284,7 +1382,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return refusedByBuild;
     }
 
-    /** How many blocks a build still has to take down and lay; zero when none is running. */
+    /** How many blocks a build still has to take down and lay; zero when none is running. What it finds inside is not counted. */
     public int buildLeft() {
         return building == null ? 0 : building.down().size() + building.left().size();
     }
@@ -1355,6 +1453,37 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 controller.requestRevalidation();
             }
         }
+    }
+
+    /**
+     * The controller whose standing structure has this spot and takes no hatch in it, or null:
+     * a hatch put there would bring the structure down.
+     */
+    public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos) {
+        for (MultiblockControllerBlockEntity controller : loadedControllers(level)) {
+            Structure box = controller.structure;
+            if (box != null && within(box.min(), box.max(), pos)) {
+                Requirement need = controller.requirementAt(box.min(), box.max(), pos);
+                if (need == Requirement.SPECIAL || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))) {
+                    return controller;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The standing controller this spot belongs to, or null. */
+    public static @Nullable MultiblockControllerBlockEntity standingAround(Level level, BlockPos pos) {
+        if (level instanceof ServerLevel server) {
+            for (MultiblockControllerBlockEntity controller : loadedControllers(server)) {
+                Structure box = controller.structure;
+                if (box != null && within(box.min(), box.max(), pos)
+                        && controller.requirementAt(box.min(), box.max(), pos) != Requirement.FREE) {
+                    return controller;
+                }
+            }
+        }
+        return null;
     }
 
     /** A chunk came back: any controller whose box reaches into it may have missed a change there. */
@@ -1832,7 +1961,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int i = 0; i < shape.size(); i++) {
             byte need = shape.needs()[i];
-            if (need != Requirement.SHELL.ordinal() && need != Requirement.SPECIAL.ordinal()) {
+            boolean inside = need == Requirement.INTERIOR.ordinal();
+            if (inside && interiorBlocks().isEmpty()) {
                 continue;
             }
             cursor.set(shape.positions()[i]);
@@ -1840,7 +1970,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 continue;
             }
             BlockState state = level.getBlockState(cursor);
-            if (!state.hasProperty(MultiblockCasingBlock.FORMED)) {
+            if (!state.hasProperty(MultiblockCasingBlock.FORMED) || inside && !interiorPart(state)) {
                 continue;
             }
             BlockPos pos = cursor.immutable();

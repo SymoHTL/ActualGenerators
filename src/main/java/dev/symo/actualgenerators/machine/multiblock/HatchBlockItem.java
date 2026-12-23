@@ -59,6 +59,13 @@ public class HatchBlockItem extends BlockItem {
         if (!(player instanceof ServerPlayer taker)) {
             return InteractionResult.PASS;
         }
+        MultiblockControllerBlockEntity noDoor = MultiblockControllerBlockEntity.whoTakesNoHatchAt(taker.serverLevel(), pos);
+        if (noDoor != null) {
+            // The heating coil, the glass wall: the swap would bring down what stands.
+            player.displayClientMessage(Component.translatable("message.actualgenerators.hatch.not_here",
+                    noDoor.getBlockState().getBlock().getName()), true);
+            return InteractionResult.FAIL;
+        }
         // A swap is a break and a place by this player, and a claim mod hears both: the break
         // first, while nothing has changed yet, so a refusal leaves the wall as it was.
         ServerLevel server = taker.serverLevel();

@@ -197,6 +197,15 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue PYLON_CAPACITY;
     public static final ModConfigSpec.IntValue PYLON_TRANSFER;
 
+    public static final ModConfigSpec.IntValue VAULT_MAX_SIZE;
+    public static final ModConfigSpec.IntValue VAULT_CRYSTAL_FACTOR;
+    public static final ModConfigSpec.IntValue VAULT_CRYSTALS_PER_DOUBLING;
+    public static final ModConfigSpec.IntValue TANK_MAX_SIZE;
+    public static final ModConfigSpec.IntValue TANK_BUCKETS_PER_BLOCK;
+    public static final ModConfigSpec.IntValue TANK_FLUIDS;
+    public static final ModConfigSpec.IntValue DEPOT_MAX_SIZE;
+    public static final ModConfigSpec.IntValue CRATE_ITEMS;
+
     public static final ModConfigSpec.LongValue SURGE_BANK_CAPACITY;
     public static final ModConfigSpec.IntValue SURGE_BANK_TRANSFER;
     public static final ModConfigSpec.IntValue SURGE_BANK_LEAK_PERMILLE;
@@ -1002,6 +1011,51 @@ public final class ServerConfig {
 
         BUILDER.comment("FE/t each face may move, before energy upgrades.");
         PYLON_TRANSFER = BUILDER.defineInRange("transferRate", 5_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("flux_vault");
+
+        BUILDER.comment("Longest side of a Flux Vault, walls included. An even number counts as the odd one below it.");
+        VAULT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+
+        BUILDER.comment("What a crystal in a rack is worth in a vault, as a multiple of what it holds on its own.");
+        VAULT_CRYSTAL_FACTOR = BUILDER.defineInRange("crystalFactor", 10, 1, 1_000_000);
+
+        BUILDER.comment(
+                "Crystals that double a whole vault: with this many in it, of any kinds, it holds twice",
+                "what they are worth on their own, with twice as many four times, and so on.",
+                "A Flux Rack takes four crystals, so 200 are 50 full racks.");
+        VAULT_CRYSTALS_PER_DOUBLING = BUILDER.defineInRange("crystalsPerDoubling", 200, 1, 1_000_000);
+
+        BUILDER.pop();
+
+        BUILDER.push("stratum_tank");
+
+        BUILDER.comment("Longest side of a Stratum Tank, walls included. An even number counts as the odd one below it.");
+        TANK_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+
+        BUILDER.comment("Buckets every block of space inside holds, all fluids together. The whole tank stops at 2,147,483.");
+        TANK_BUCKETS_PER_BLOCK = BUILDER.defineInRange("bucketsPerBlock", 256, 1, 1_000_000);
+
+        BUILDER.comment("Different fluids one tank takes.");
+        TANK_FLUIDS = BUILDER.defineInRange("fluids", 8, 1, 8);
+
+        BUILDER.pop();
+
+        BUILDER.push("depot");
+
+        BUILDER.comment("Longest side of a Depot, walls included. An even number counts as the odd one below it.");
+        DEPOT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+
+        BUILDER.pop();
+
+        BUILDER.push("crate");
+
+        BUILDER.comment(
+                "Items of one kind a Crate holds. For a metal that comes as nuggets, ingots and blocks",
+                "this is the ingots, and nuggets and blocks count towards the same room.");
+        CRATE_ITEMS = BUILDER.defineInRange("items", 65_536, 1, 1_000_000_000);
 
         BUILDER.pop();
 

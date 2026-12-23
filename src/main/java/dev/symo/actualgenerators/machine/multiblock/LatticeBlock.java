@@ -11,6 +11,10 @@ public class LatticeBlock extends MultiblockCasingBlock {
         super(properties);
     }
 
+    protected LatticeBlock(Properties properties, String surface) {
+        super(properties, surface);
+    }
+
     @Override
     protected boolean skipRendering(BlockState state, BlockState beside, Direction side) {
         return beside.is(this) || super.skipRendering(state, beside, side);

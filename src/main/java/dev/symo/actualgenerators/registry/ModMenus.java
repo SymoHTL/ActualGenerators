@@ -1,39 +1,42 @@
 package dev.symo.actualgenerators.registry;
 
-import dev.symo.actualgenerators.menu.HatchMenu;
-import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
-import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
-import dev.symo.actualgenerators.menu.ElectricBlastFurnaceMenu;
-import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
-import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.ArcPylonMenu;
+import dev.symo.actualgenerators.menu.BlockShifterMenu;
+import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
-import dev.symo.actualgenerators.menu.EnchantmentCombustorMenu;
+import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.CrystalChargerMenu;
+import dev.symo.actualgenerators.menu.DepotMenu;
+import dev.symo.actualgenerators.menu.ElectricBlastFurnaceMenu;
+import dev.symo.actualgenerators.menu.EnchantmentCombustorMenu;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
+import dev.symo.actualgenerators.menu.FluxVaultMenu;
+import dev.symo.actualgenerators.menu.GeothermalTapMenu;
+import dev.symo.actualgenerators.menu.HarvesterMenu;
+import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
 import dev.symo.actualgenerators.menu.ImpactDynamoMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
+import dev.symo.actualgenerators.menu.PumpMenu;
+import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.StratumTankMenu;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
-import dev.symo.actualgenerators.menu.ArcPylonMenu;
-import dev.symo.actualgenerators.menu.BlockShifterMenu;
-import dev.symo.actualgenerators.menu.HarvesterMenu;
-import dev.symo.actualgenerators.menu.PumpMenu;
-import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 
 public final class ModMenus {
     public static final DeferredRegister<MenuType<?>> MENUS =
@@ -98,6 +101,15 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> PARTICLE_COLLIDER =
             MENUS.register("particle_collider", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.PARTICLE_COLLIDER.get(), id, inventory, data)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<StratumTankMenu>> STRATUM_TANK =
+            MENUS.register("stratum_tank", () -> IMenuTypeExtension.create(StratumTankMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<FluxVaultMenu>> FLUX_VAULT =
+            MENUS.register("flux_vault", () -> IMenuTypeExtension.create(FluxVaultMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<DepotMenu>> DEPOT =
+            MENUS.register("depot", () -> IMenuTypeExtension.create(DepotMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<EnergyInjectorMenu>> ENERGY_INJECTOR =
             MENUS.register("energy_injector",

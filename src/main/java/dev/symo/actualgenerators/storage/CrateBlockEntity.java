@@ -1,0 +1,293 @@
+package dev.symo.actualgenerators.storage;
+
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * What is in a Crate: a kind of item ({@link ItemFamily}) and how many, counted in its smallest
+ * form. It holds 65,536 of the main one, ingots for a metal, and forgets its kind when the last is
+ * taken. Broken, it keeps everything on its item.
+ *
+ * <p>Every way in and out is {@link #insert} and {@link #extract}; a Depot round it counts along
+ * and works its Crates through the same two.
+ */
+public class CrateBlockEntity extends BlockEntity {
+    private static final String KEY_ITEM = "Item";
+    private static final String KEY_COUNT = "Count";
+    private static final int FULLEST = 3;
+
+    /** One of the smallest form of what is in it; empty for an empty Crate. */
+    private ItemStack item = ItemStack.EMPTY;
+    private long count;
+
+    /** What {@link #item} belongs to by the recipes read last; null until somebody asks. */
+    @NotSaved("found again by what is in it and the recipes there are")
+    private @Nullable ItemFamily family;
+    @NotSaved("the recipes the family was found by: a reload asks again")
+    private @Nullable Object familyOf;
+    /** The Depot that counts this one, told when it goes. */
+    @NotSaved("set again by the Depot's next look at its inside")
+    private @Nullable DepotStock counted;
+
+    private final IItemHandler drawer = new Drawer();
+
+    public CrateBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.CRATE.get(), pos, state);
+    }
+
+    // ------------------------------------------------------------------ what is in it
+
+    public boolean isEmpty() {
+        return count <= 0;
+    }
+
+    /** What is in it by the recipes of now, or null for an empty one; a new larger or smaller form counts from the next look on. */
+    public @Nullable ItemFamily family() {
+        if (isEmpty() || !(level instanceof ServerLevel server)) {
+            return null;
+        }
+        if (family == null || !ItemFamily.isCurrent(server, familyOf)) {
+            familyOf = server.getRecipeManager();
+            family = ItemFamily.of(server, item);
+            int form = Math.max(0, family.formOf(item));
+            count *= family.unit(form);
+            item = family.forms().getFirst();
+        }
+        return family;
+    }
+
+    /** How many of the smallest form are in it. */
+    public long count() {
+        return count;
+    }
+
+    /** How many of the smallest form of a kind fit into one Crate. */
+    public static long capacityFor(ItemFamily family) {
+        return ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536) * family.unit(family.main());
+    }
+
+    void countedBy(@Nullable DepotStock depot) {
+        counted = depot;
+    }
+
+    /** Puts as many of a stack in as go; how many that are. Nothing of another kind than the one in it. */
+    public int insert(ItemStack stack, int amount, boolean simulate) {
+        if (stack.isEmpty() || amount <= 0 || !(level instanceof ServerLevel server)) {
+            return 0;
+        }
+        ItemFamily kind = isEmpty() ? ItemFamily.of(server, stack) : family();
+        int form = kind == null ? -1 : kind.formOf(stack);
+        if (form < 0) {
+            return 0;
+        }
+        long unit = kind.unit(form);
+        int fits = (int) Math.clamp((capacityFor(kind) - count) / unit, 0, amount);
+        if (fits > 0 && !simulate) {
+            if (isEmpty()) {
+                count = 0;
+                item = kind.forms().getFirst();
+                family = kind;
+                familyOf = server.getRecipeManager();
+            }
+            count += fits * unit;
+            changed();
+        }
+        return fits;
+    }
+
+    /** Takes as many of one form out as there are, up to {@code amount}; how many that are. */
+    public int extract(int form, int amount, boolean simulate) {
+        ItemFamily kind = family();
+        if (kind == null || form < 0 || form >= kind.forms().size() || amount <= 0) {
+            return 0;
+        }
+        long unit = kind.unit(form);
+        int taken = (int) Math.min(amount, count / unit);
+        if (taken > 0 && !simulate) {
+            count -= taken * unit;
+            if (count == 0) {
+                item = ItemStack.EMPTY;
+                family = null;
+            }
+            changed();
+        }
+        return taken;
+    }
+
+    private void changed() {
+        setChanged();
+        showFill();
+    }
+
+    /** The window's four steps are block states: the block is laid again only when it takes the next one. */
+    private void showFill() {
+        BlockState state = getBlockState();
+        if (level == null || level.isClientSide || !state.hasProperty(CrateBlock.FILL)) {
+            return;
+        }
+        ItemFamily kind = family();
+        int fill = kind == null ? 0 : (int) Math.clamp(-Math.floorDiv(-count * FULLEST, capacityFor(kind)), 1, FULLEST);
+        if (state.getValue(CrateBlock.FILL) != fill) {
+            level.setBlock(worldPosition, state.setValue(CrateBlock.FILL, fill), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** A stack of the main form for an empty hand, or of the largest one there still is. */
+    public ItemStack takeAStack() {
+        ItemFamily kind = family();
+        if (kind == null) {
+            return ItemStack.EMPTY;
+        }
+        for (int form = kind.main(); form >= 0; form--) {
+            ItemStack one = kind.forms().get(form);
+            int taken = extract(form, one.getMaxStackSize(), false);
+            if (taken > 0) {
+                return one.copyWithCount(taken);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** What is in it, for the line over the hotbar. */
+    public Component says() {
+        ItemFamily kind = family();
+        if (kind == null) {
+            return Component.translatable("message.actualgenerators.crate.empty");
+        }
+        long unit = kind.unit(kind.main());
+        return Component.translatable("message.actualgenerators.crate.holds", kind.forms().get(kind.main()).getHoverName(),
+                Numbers.grouped(count / unit), Numbers.grouped(capacityFor(kind) / unit));
+    }
+
+    // ------------------------------------------------------------------ the drawer
+
+    /** Its doors on its own; none while a Depot stands round it. */
+    public @Nullable IItemHandler drawer() {
+        return getBlockState().getValue(CrateBlock.FORMED) ? null : drawer;
+    }
+
+    /** A slot for every form of what is in it, or one that takes anything. */
+    private final class Drawer implements IItemHandler {
+        @Override
+        public int getSlots() {
+            ItemFamily kind = family();
+            return kind == null ? 1 : kind.forms().size();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            ItemFamily kind = family();
+            if (kind == null || slot >= kind.forms().size()) {
+                return ItemStack.EMPTY;
+            }
+            return kind.forms().get(slot).copyWithCount((int) Math.min(Integer.MAX_VALUE, count / kind.unit(slot)));
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (!isItemValid(slot, stack)) {
+                return stack;
+            }
+            int taken = insert(stack, stack.getCount(), simulate);
+            return taken == 0 ? stack : stack.copyWithCount(stack.getCount() - taken);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            ItemFamily kind = family();
+            if (kind == null || slot >= kind.forms().size()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack one = kind.forms().get(slot);
+            int taken = extract(slot, amount, simulate);
+            return taken == 0 ? ItemStack.EMPTY : one.copyWithCount(taken);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            ItemFamily kind = family();
+            return kind == null || slot >= kind.forms().size() ? ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536)
+                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind) / kind.unit(slot));
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            ItemFamily kind = family();
+            return !stack.isEmpty() && (kind == null ? slot == 0 : kind.formOf(stack) == slot);
+        }
+    }
+
+    // ------------------------------------------------------------------ item, save
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (!isEmpty()) {
+            components.set(ModDataComponents.CRATE.get(), new CrateContents(item.copy(), count));
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        CrateContents contents = input.get(ModDataComponents.CRATE.get());
+        if (contents != null && !contents.item().isEmpty() && contents.count() > 0) {
+            item = contents.item().copyWithCount(1);
+            count = contents.count();
+            family = null;
+            changed();
+            if (level != null) {
+                dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.shellChanged(level, worldPosition);
+            }
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        tag.remove(KEY_ITEM);
+        tag.remove(KEY_COUNT);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!isEmpty()) {
+            tag.put(KEY_ITEM, OversizedStacks.write(item, registries));
+            tag.putLong(KEY_COUNT, count);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        item = tag.contains(KEY_ITEM) ? OversizedStacks.read(tag.getCompound(KEY_ITEM), registries) : ItemStack.EMPTY;
+        count = item.isEmpty() ? 0 : tag.getLong(KEY_COUNT);
+        family = null;
+    }
+
+    /** Broken, or its chunk gone: a Depot that counted it counts again. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (counted != null) {
+            counted.forget();
+            counted = null;
+        }
+    }
+}

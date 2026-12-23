@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.IoMode;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.minecraft.world.item.ItemStack;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -21,13 +21,17 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * An item, energy or fluid hatch's own window: the machine window with the hatch's slots, its
@@ -38,6 +42,10 @@ import java.util.List;
  *
  * <p>The side panel is the hatch's faces: the same buttons every machine has, routed to the
  * hatch's own face and auto switches, a face that looks into the structure refused.
+ *
+ * <p>An item or fluid hatch has the Filter slot at the left, and beside or under it a line that says
+ * what the Filter lets through. A hatch of a store holds nothing, so its window shows no slots; the
+ * gauge of a fluid one shows what of the store it opens onto.
  */
 public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     public static final int DATA_TANK_AMOUNT_LO = BASE_DATA_SIZE;
@@ -56,7 +64,9 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     public static final int DATA_CONTROLLER_HI = BASE_DATA_SIZE + 9;
     /** FE an energy hatch lends the buffer: a long, four slots. */
     public static final int DATA_LENT = BASE_DATA_SIZE + 10;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 14;
+    /** Whether the hatch opens onto a store and has nothing of its own to show. */
+    public static final int DATA_DOOR = BASE_DATA_SIZE + 14;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 15;
 
     /** Opens the controller's window, while a formed controller stands behind the hatch. */
     public static final int BUTTON_CONTROLLER = 700;
@@ -64,6 +74,10 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     /** The slots of an item hatch: a grid under the controller line, centred on the window's middle. */
     public static final int SLOT_Y = 36;
     private static final int SLOT_CENTRE_X = 80;
+    /** The Filter slot, left of them, and the line beside it where no slots of the hatch's stand. */
+    public static final int FILTER_SLOT_X = 9;
+    private static final MachineLayout.Box FILTER_LINE = new MachineLayout.Box("filter line", 30, SLOT_Y + 4,
+            MachineLayout.ENERGY_FILL.x() - 1 - 30, MachineLayout.LINE_HEIGHT);
 
     /** Server side: reads live values straight off the hatch. */
     public HatchMenu(int containerId, Inventory playerInventory, HatchBlockEntity hatch) {
@@ -90,23 +104,28 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     @Override
     protected void addMachineSlots() {
         int slots = machine.items().getSlots();
-        if (slots == 0) {
-            return;
-        }
-        int columns = (int) Math.ceil(Math.sqrt(slots));
+        int columns = Math.max(1, (int) Math.ceil(Math.sqrt(slots)));
         int left = SLOT_CENTRE_X - columns * 9;
         for (int slot = 0; slot < slots; slot++) {
             int x = left + (slot % columns) * 18;
             int y = SLOT_Y + (slot / columns) * 18;
             addSlot(machine.direction() == HatchDirection.OUTPUT
-                    ? new OutputSlot(machine.items(), slot, x, y)
-                    : new MachineSlot(machine.items(), slot, x, y));
+                    ? new OutputSlot(machine.items(), slot, x, y, () -> !isDoor())
+                    : new HatchSlot(machine.items(), slot, x, y, () -> !isDoor()));
         }
+        if (hasFilter()) {
+            addSlot(new FilterSlot(machine.filter(), FILTER_SLOT_X, SLOT_Y));
+        }
+    }
+
+    /** Whether this hatch has a slot for a Filter: one that passes items or fluids. */
+    public boolean hasFilter() {
+        return kind() == HatchKind.ITEM || kind() == HatchKind.FLUID;
     }
 
     @Override
     protected int machineSlotCount() {
-        return machine.items().getSlots();
+        return machine.items().getSlots() + (hasFilter() ? 1 : 0);
     }
 
     /** A hatch has no redstone mode: its auto toggle is the whole switch. */
@@ -115,9 +134,19 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
         return false;
     }
 
-    /** Nothing goes into an output hatch by hand, a shift-click from the inventory included. */
+    /**
+     * Nothing goes into an output hatch by hand, a shift-click from the inventory included; but a
+     * Filter goes into its slot in either, and among the cargo only when that is taken.
+     */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        int filter = machineSlotCount() - 1;
+        if (hasFilter() && index > filter && slots.get(index).getItem().getItem() instanceof FilterItem
+                && !slots.get(filter).hasItem()) {
+            moveItemStackTo(slots.get(index).getItem(), filter, filter + 1, false);
+            slots.get(index).setChanged();
+            return ItemStack.EMPTY;
+        }
         if (machine.direction() == HatchDirection.OUTPUT && index >= slots.size() - Inventory.INVENTORY_SIZE) {
             return ItemStack.EMPTY;
         }
@@ -129,14 +158,41 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
      * (Symo, 2026-09-11, on a hand putting things into an output hatch: "the user does it over
      * the GUI? wtf"). The structure itself writes through the handler, never through a slot.
      */
-    public static final class OutputSlot extends MachineSlot {
-        public OutputSlot(IItemHandler handler, int index, int x, int y) {
-            super(handler, index, x, y);
+    public static final class OutputSlot extends HatchSlot {
+        OutputSlot(IItemHandler handler, int index, int x, int y, BooleanSupplier there) {
+            super(handler, index, x, y, there);
         }
 
         @Override
         public boolean mayPlace(ItemStack stack) {
             return false;
+        }
+    }
+
+    /** One of the hatch's own slots; not there in the hatch of a store, which has none to use. */
+    public static class HatchSlot extends MachineSlot {
+        private final BooleanSupplier there;
+
+        HatchSlot(IItemHandler handler, int index, int x, int y, BooleanSupplier there) {
+            super(handler, index, x, y);
+            this.there = there;
+        }
+
+        @Override
+        public boolean isActive() {
+            return there.getAsBoolean();
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return isActive() && super.mayPlace(stack);
+        }
+    }
+
+    /** The slot for the pads' Filter. */
+    public static final class FilterSlot extends MachineSlot {
+        FilterSlot(IItemHandler handler, int x, int y) {
+            super(handler, 0, x, y);
         }
     }
 
@@ -152,6 +208,11 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     /** Whether a formed controller stands behind the hatch, as the server sees it. */
     public boolean formed() {
         return data.get(DATA_FORMED) != 0;
+    }
+
+    /** Whether the hatch opens onto a store and holds nothing itself. */
+    public boolean isDoor() {
+        return data.get(DATA_DOOR) != 0;
     }
 
     /** The controller's name, for the first line; empty while nothing stands. */
@@ -226,8 +287,13 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
                 ? controllerName().copy().withStyle(ChatFormatting.DARK_BLUE, ChatFormatting.UNDERLINE)
                 : Component.translatable("gui.actualgenerators.hatch.no_structure").withStyle(ChatFormatting.DARK_RED));
         switch (kind()) {
-            case FLUID -> lines.add(Component.translatable("gui.actualgenerators.hatch.tank",
-                    TextWidth.number(tankFluid().getAmount()), TextWidth.number(tankCapacity())));
+            case FLUID -> {
+                lines.add(filterLine());
+                lines.add(isDoor()
+                        ? Component.translatable("gui.actualgenerators.hatch.door.fluid", PadWindowText.buckets(tankFluid().getAmount()))
+                        : Component.translatable("gui.actualgenerators.hatch.tank",
+                                TextWidth.number(tankFluid().getAmount()), TextWidth.number(tankCapacity())));
+            }
             case ENERGY -> {
                 int rate = energyRate();
                 lines.add(rate > 0
@@ -237,10 +303,42 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
                     lines.add(Component.translatable("gui.actualgenerators.hatch.lends", TextWidth.number(lent())));
                 }
             }
-            case ITEM, REDSTONE -> {
+            case ITEM -> {
+                // With slots down the middle there is no room for it: the slot's tooltip says the same.
+                if (isDoor()) {
+                    lines.add(filterLine());
+                    lines.add(Component.translatable("gui.actualgenerators.hatch.door." + machine.direction().id()));
+                }
+            }
+            case REDSTONE -> {
             }
         }
         return lines;
+    }
+
+    /** What passes this hatch: everything, the one thing its Filter names, or what is on the list. */
+    public Component filterLine() {
+        boolean receiving = machine.direction() == HatchDirection.INPUT;
+        List<FilterContents.Entry> named = FilterItem.contents(slots.get(machineSlotCount() - 1).getItem()).entries().stream()
+                .filter(entry -> entry.on(receiving) && (kind() == HatchKind.FLUID ? entry.isFluid() : entry.isItem()))
+                .toList();
+        if (named.isEmpty()) {
+            return Component.translatable("gui.actualgenerators.hatch.filter.all");
+        }
+        FilterContents.Entry first = named.getFirst();
+        return named.size() == 1 && !first.blacklist() && !first.isGroup()
+                ? Component.translatable("gui.actualgenerators.hatch.filter.only", first.pictureName())
+                : Component.translatable("gui.actualgenerators.hatch.filter.listed");
+    }
+
+    /** The second line stands beside the Filter slot, whose row it is. */
+    @Override
+    public MachineLayout.Box readoutBox(int line) {
+        if (line != 1 || !hasFilter()) {
+            return super.readoutBox(line);
+        }
+        int right = hasTank() ? MachineLayout.TANK_FILL.x() - 1 : FILTER_LINE.x() + FILTER_LINE.width();
+        return new MachineLayout.Box(FILTER_LINE.name(), FILTER_LINE.x(), FILTER_LINE.y(), right - FILTER_LINE.x(), FILTER_LINE.height());
     }
 
     // ------------------------------------------------------------------ buttons
@@ -295,20 +393,34 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
             if (index >= DATA_LENT && index < DATA_LENT + 4) {
                 return pieceOf(machine.energyBonus(), DATA_LENT, index);
             }
+            if (index >= DATA_TANK_AMOUNT_LO && index <= DATA_TANK_FLUID_HI) {
+                return tank(index);
+            }
             MultiblockControllerBlockEntity controller = machine.controller();
             int controllerId = controller == null ? 0 : BuiltInRegistries.BLOCK.getId(controller.getBlockState().getBlock());
             return switch (index) {
-                case DATA_TANK_AMOUNT_LO -> low(machine.tank().getFluidAmount());
-                case DATA_TANK_AMOUNT_HI -> high(machine.tank().getFluidAmount());
-                case DATA_TANK_CAPACITY_LO -> low(machine.tank().getCapacity());
-                case DATA_TANK_CAPACITY_HI -> high(machine.tank().getCapacity());
-                case DATA_TANK_FLUID_LO -> low(BuiltInRegistries.FLUID.getId(machine.tank().getFluid().getFluid()));
-                case DATA_TANK_FLUID_HI -> high(BuiltInRegistries.FLUID.getId(machine.tank().getFluid().getFluid()));
                 case DATA_BLOCKED -> machine.blockedMask();
                 case DATA_FORMED -> controller != null ? 1 : 0;
                 case DATA_CONTROLLER_LO -> low(controllerId);
                 case DATA_CONTROLLER_HI -> high(controllerId);
+                case DATA_DOOR -> machine.isBareDoor() ? 1 : 0;
                 default -> 0;
+            };
+        }
+
+        /** The hatch's own tank, or of the store behind it the first fluid the Filter lets through. */
+        private int tank(int index) {
+            IFluidHandler store = machine.isBareDoor() ? machine.storeFluids() : null;
+            FluidStack fluid = store == null ? machine.tank().getFluid() : machine.firstLet(store);
+            int capacity = store == null ? machine.tank().getCapacity() : machine.storeCapacity(store);
+            int id = fluid.isEmpty() ? 0 : BuiltInRegistries.FLUID.getId(fluid.getFluid());
+            return switch (index) {
+                case DATA_TANK_AMOUNT_LO -> low(fluid.getAmount());
+                case DATA_TANK_AMOUNT_HI -> high(fluid.getAmount());
+                case DATA_TANK_CAPACITY_LO -> low(capacity);
+                case DATA_TANK_CAPACITY_HI -> high(capacity);
+                case DATA_TANK_FLUID_LO -> low(id);
+                default -> high(id);
             };
         }
     }

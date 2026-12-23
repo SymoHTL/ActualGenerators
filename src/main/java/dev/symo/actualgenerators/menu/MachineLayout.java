@@ -26,6 +26,11 @@ public final class MachineLayout {
             return new Box(name, x - amount, y - amount, width + amount * 2, height + amount * 2);
         }
 
+        /** The same box lower down. */
+        public Box down(int pixels) {
+            return pixels == 0 ? this : new Box(name, x, y + pixels, width, height);
+        }
+
         /** Touching edge to edge is fine — adjacent slot frames share their border pixel. */
         public boolean overlaps(Box other) {
             return x < other.x + other.width && other.x < x + width
@@ -148,6 +153,11 @@ public final class MachineLayout {
      */
     public static final Box STATUS = new Box("status line", 60, 100, 108, 9);
 
+    /** The status line of a window this tall. */
+    public static Box status(int windowHeight) {
+        return STATUS.down(windowHeight - HEIGHT);
+    }
+
     /** Where the readout's lines start, and the baseline of each of the three. */
     public static final int TEXT_X = 12;
     public static final int[] LINE_Y = {26, 40, 54};
@@ -204,7 +214,12 @@ public final class MachineLayout {
      * redstone mode ({@code MachineMenu.hasRedstoneButton()} false) draws no {@link #REDSTONE_BUTTON}.
      */
     public static List<Box> chrome() {
-        return List.of(WindowText.TITLE, WindowText.INVENTORY, ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
+        return chrome(HEIGHT);
+    }
+
+    /** The same for a window this tall: "Inventory" stands lower. */
+    public static List<Box> chrome(int windowHeight) {
+        return List.of(WindowText.TITLE, WindowText.inventoryBox(windowHeight), ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
     }
 
     /** The progress arrow, drawn only by machines with an operation to be part way through. */

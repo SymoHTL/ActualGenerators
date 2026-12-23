@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from generate_store_textures import METALS, everything
+from generate_store_textures import CONTENTS, everything, rack_tile
 
 OUT = ASSETS.parents[5] / "art/mockups/candidates/store_windows.png"
 WIDTH, HIGHEST = 176, 240
@@ -140,9 +140,9 @@ def tank():
 
 def vault():
     w = Window("Flux Vault", 194)
-    racks = everything()
-    counts, holds = (0, 25, 25, 25, 50), (0.08, 0.32, 1.28, 5.12, 20.48)
-    times = 2 ** (sum(counts) / 50)
+    frame = everything()["flux_rack_formed"][0]
+    counts, holds = (0, 100, 100, 100, 200), (0.02, 0.08, 0.32, 1.28, 5.12)
+    times = 2 ** (sum(counts) / 200)
     room = sum(c * h for c, h in zip(counts, holds)) * times / 1000
     stored, flow = 3.12, 3.4
     w.line(8, 19, f"{stored} TFE / {room:.2f} TFE")
@@ -152,17 +152,17 @@ def vault():
         w.paste(SHEET.crop((176, 30, 188, 31)).rotate(90, expand=True).crop((0, 0, 1, 10)).resize((1, 10)), 9 + n, 31)
     w.line(8, 46, "+3.4M FE/t", GOOD)
     w.line(168, 46, f"full in {(room - stored) * 1e6 / flow / 72_000:.0f} h", MUTED, "right")
-    for n, ((name, _, _), count) in enumerate(zip(METALS, counts)):
+    for n, ((name, _), count) in enumerate(zip(CONTENTS[1:], counts)):
         x = 8 + n * 32
         if count:
-            w.paste(small_cube(racks[f"{name}_rack_formed"][0]), x, 58)
+            w.paste(small_cube(rack_tile(frame, [name] * 4)), x, 58)
             w.line(x + 17, 63, str(count))
         else:
-            w.paste(small_cube(racks[f"{name}_rack"][0]), x, 58)
+            w.paste(small_cube(rack_tile(frame, [f"{name}_dark"] * 4)), x, 58)
             w.line(x + 17, 63, "0", MUTED)
-    w.line(8, 80, f"{sum(counts)} racks together: {times:.2f} times")
+    w.line(8, 80, f"{sum(counts)} crystals together: x{times:.2f}")
     w.tab(108, BUILD)
-    return w, "Flux Vault, 7x7x7", ["What its racks hold, and what their number makes of it", "(double for every fifty)."]
+    return w, "Flux Vault, 7x7x7", ["What its racks hold, and what their number makes of it", "(double for every two hundred)."]
 
 
 GOODS = [("i", "iron_ingot", "65k"), ("b", "iron_block", "7k"), ("i", "iron_nugget", "589"), ("i", "gold_ingot", "12k"), ("i", "redstone", "48k"),

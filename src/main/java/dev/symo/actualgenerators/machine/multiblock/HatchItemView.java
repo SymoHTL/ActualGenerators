@@ -106,6 +106,10 @@ public final class HatchItemView implements IItemHandler {
         long room = 0;
         for (int slot = 0; slot < getSlots(); slot++) {
             ItemStack held = getStackInSlot(slot);
+            if (!isItemValid(slot, sample)) {
+                // Its hatch has a Filter that keeps this one out.
+                continue;
+            }
             if (held.isEmpty()) {
                 room += at(slot, 0, (handler, local) -> handler.limitFor(local, sample));
             } else if (ItemStack.isSameItemSameComponents(held, sample)) {

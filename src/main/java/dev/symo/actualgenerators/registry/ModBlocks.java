@@ -1,40 +1,49 @@
 package dev.symo.actualgenerators.registry;
 
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlock;
-import dev.symo.actualgenerators.processing.ChemicalReactorBlock;
-import dev.symo.actualgenerators.processing.DrillingRigBlock;
-import dev.symo.actualgenerators.processing.GrowthChamberBlock;
-import dev.symo.actualgenerators.processing.ParticleColliderBlock;
-import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlock;
-import dev.symo.actualgenerators.processing.RefineryBlock;
-import dev.symo.actualgenerators.processing.HeatingCoilBlock;
-import java.util.Map;
-import java.util.Locale;
-import java.util.List;
-import java.util.EnumMap;
-import java.util.ArrayList;
-import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.machine.multiblock.LatticeBlock;
-import dev.symo.actualgenerators.machine.multiblock.RingCasingBlock;
-import dev.symo.actualgenerators.generator.CoriumBlock;
-import net.minecraft.world.level.block.LiquidBlock;
-import dev.symo.actualgenerators.generator.GeothermalTapBlock;
-import dev.symo.actualgenerators.generator.TeslaArrayBlock;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlock;
+import dev.symo.actualgenerators.generator.CoriumBlock;
 import dev.symo.actualgenerators.generator.CorrosionCellBlock;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlock;
+import dev.symo.actualgenerators.generator.GeothermalTapBlock;
 import dev.symo.actualgenerators.generator.HydrostaticGeneratorBlock;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlock;
 import dev.symo.actualgenerators.generator.PhotovoreBlock;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlock;
+import dev.symo.actualgenerators.generator.TeslaArrayBlock;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.FluxGlassBlock;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.LatticeBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.machine.multiblock.RingCasingBlock;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlock;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlock;
+import dev.symo.actualgenerators.processing.DrillingRigBlock;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlock;
+import dev.symo.actualgenerators.processing.GrowthChamberBlock;
+import dev.symo.actualgenerators.processing.HeatingCoilBlock;
+import dev.symo.actualgenerators.processing.ParticleColliderBlock;
+import dev.symo.actualgenerators.processing.RefineryBlock;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlock;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.storage.CrateBlock;
 import dev.symo.actualgenerators.storage.CrystalChargerBlock;
+import dev.symo.actualgenerators.storage.DepotBlock;
+import dev.symo.actualgenerators.storage.FluxRackBlock;
+import dev.symo.actualgenerators.storage.FluxVaultBlock;
+import dev.symo.actualgenerators.storage.StratumTankBlock;
 import dev.symo.actualgenerators.storage.SurgeBankBlock;
+import dev.symo.actualgenerators.world.ArcPylonBlock;
+import dev.symo.actualgenerators.world.BlockShifterBlock;
+import dev.symo.actualgenerators.world.HarvesterBlock;
+import dev.symo.actualgenerators.world.PumpBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -42,14 +51,12 @@ import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlock;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
-import dev.symo.actualgenerators.world.ArcPylonBlock;
-import dev.symo.actualgenerators.world.BlockShifterBlock;
-import dev.symo.actualgenerators.world.HarvesterBlock;
-import dev.symo.actualgenerators.world.PumpBlock;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ActualGenerators.MODID);
@@ -443,6 +450,45 @@ public final class ModBlocks {
     public static final DeferredBlock<DrillingRigBlock> DRILLING_RIG = BLOCKS.registerBlock(
             "drilling_rig",
             DrillingRigBlock::new,
+            shell());
+
+    /** The windows of the three stores: a pane in a steel frame (Symo's pick 1, design/world-storage-tools.md section 9). */
+    public static final DeferredBlock<FluxGlassBlock> FLUX_GLASS = BLOCKS.registerBlock(
+            FluxGlassBlock.SURFACE,
+            FluxGlassBlock::new,
+            shell().noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .sound(SoundType.GLASS));
+
+    /** Eight fluids in layers behind glass: the controller of a cube of Machine Casing. */
+    public static final DeferredBlock<StratumTankBlock> STRATUM_TANK = BLOCKS.registerBlock(
+            "stratum_tank",
+            StratumTankBlock::new,
+            shell());
+
+    /** A room of racks as one battery: the controller of a cube of Pressure Casing. */
+    public static final DeferredBlock<FluxVaultBlock> FLUX_VAULT = BLOCKS.registerBlock(
+            "flux_vault",
+            FluxVaultBlock::new,
+            shell());
+
+    /** Four Flux Crystals of any kind; what a vault is filled with. */
+    public static final DeferredBlock<FluxRackBlock> FLUX_RACK = BLOCKS.registerBlock(
+            FluxRackBlock.SURFACE,
+            FluxRackBlock::new,
+            shell());
+
+    /** A room of Crates as one inventory: the controller of a cube of Polymer Decking. */
+    public static final DeferredBlock<DepotBlock> DEPOT = BLOCKS.registerBlock(
+            "depot",
+            DepotBlock::new,
+            shell());
+
+    /** One kind of item, 65,536 of it: a drawer by itself, a Depot's shelf inside one. */
+    public static final DeferredBlock<CrateBlock> CRATE = BLOCKS.registerBlock(
+            CrateBlock.SURFACE,
+            CrateBlock::new,
             shell());
 
     /** The Particle Collider's arches: a magnet in a blue cryostat (Symo's pick 2). */
