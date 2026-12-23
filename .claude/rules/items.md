@@ -23,8 +23,11 @@ paths:
 - **A wrench, whichever mod made it, turns a machine on a click and takes it down on a crouched one**
   (`WrenchItem.click`, `MachineBlock.turn`, `MachineBlock.takeDown`): a turn is one step clockwise and asks the
   place event; a take-down asks the break event and puts the block and all it spills into the player's inventory,
-  the rest on the floor. A controller that stands, is being built or is half taken down is not turned (`mayTurn`),
-  nor is a hatch. Gates: `WrenchOnMachinesTests`; `-Pcompat` only
+  the rest on the floor; a machine somebody took down on that very event is not handed over again. A controller
+  that stands, is being built or is half taken down is not turned and says which (`whyNoTurn`), nor is a hatch.
+  The hatch's toggle is a USE, the switch of its own window: a claim open to use is open to it. Gates:
+  `WrenchOnMachinesTests`, `BuildInterruptionTests.aControllerThatIsBuildingIsNotTurnedAndSaysSo`,
+  `BuildInterruptionTests.aControllerHalfTakenDownIsNotTurnedAndSaysWhatToDo`; `-Pcompat` only
   `WrenchTests.everyModsWrenchTurnsAMachineOfOursAndTakesItDown`,
   `FtbChunksClaimTests.aStrangersWrenchLeavesAMachineInTheOwnersClaimAlone`.
   `knowledge/wrench-and-other-mods.md`.

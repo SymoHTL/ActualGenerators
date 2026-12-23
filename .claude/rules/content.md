@@ -23,7 +23,7 @@ paths:
   back but a worn tool.** Gate: `CraftingTests.aRecipeOfOursGivesNothingOfOursBackButAWornTool`.
 - **The recipe shape of a machine**: one `MACHINE_CASING` plus what says what it does (two flavour ingredients for the
   first machines, a furnace's or plant's product for the later ones). The casing is four steel round a Refractory Bricks
-  block, four a craft; steel comes out of the Crude Blast Furnace and nowhere else. `design/progression.md`,
+  block, four a craft; steel comes out of a blast furnace and nowhere else, the Crude one first. `design/progression.md`,
   `design/re-gating.md`.
 - **Tags over items**: recipes take `c:` tags wherever one exists, our materials are in them. Materials are lean: one is
   registered only when a recipe needs it. A material vanilla lacks is no reason to do without

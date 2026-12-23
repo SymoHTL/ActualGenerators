@@ -13,9 +13,11 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -52,7 +54,7 @@ import java.util.Set;
  * written down, the material is processed at full speed, and the crusher shakes a bonus loose on
  * top of the ordinary yield.
  *
- * <p>Calibrations are per material, they survive being broken and replaced, and a config card
+ * <p>Calibrations are per material, they stay with the crusher's item when it comes off, and a config card
  * copies them — so the second crusher on a base can be born knowing what the first one learned,
  * and a player who has done the work never does it twice.
  */
@@ -403,6 +405,31 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new ResonanceCrusherMenu(containerId, playerInventory, this);
+    }
+
+    // ------------------------------------------------------------------ on its item
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (!tuned.isEmpty()) {
+            components.set(ModDataComponents.CALIBRATIONS.get(), tuned.stream().sorted().toList());
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        List<ResourceLocation> known = input.get(ModDataComponents.CALIBRATIONS.get());
+        if (known != null) {
+            tuned.addAll(known);
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_TUNED);
     }
 
     // ------------------------------------------------------------------ persistence

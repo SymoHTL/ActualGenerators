@@ -25,6 +25,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -274,6 +275,89 @@ public final class WrenchOnMachinesTests {
         LogicPadTests.rightClick(helper, player, SPOT, true);
         held.add(new ItemStack(block));
         assertSame("and once the claim is gone the same click hands over", carried(player), held);
+        helper.succeed();
+    }
+
+    /**
+     * A turn the claim refuses is told to no neighbour: until 2026-12-23 the machine was turned,
+     * told to all six, turned back and told again, so a stranger's click set off an observer and
+     * every pipe beside a machine in somebody else's claim. The allowed click that follows tells
+     * both, which is what shows the rig hears.
+     */
+    @GameTest(template = ARENA)
+    public static void aRefusedTurnIsToldToNoNeighbour(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        BlockPos at = helper.absolutePos(SPOT);
+        BlockPos observer = SPOT.east();
+        int[] told = new int[1];
+        boolean[] refuse = {true};
+        Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
+            if (refuse[0] && event.getPos().equals(at) && event.getEntity() == player) {
+                event.setCanceled(true);
+            }
+        };
+        Consumer<BlockEvent.NeighborNotifyEvent> neighbours = event -> {
+            if (event.getPos().equals(at)) {
+                told[0]++;
+            }
+        };
+        helper.setBlock(SPOT, ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        helper.setBlock(observer, Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.WEST));
+        helper.startSequence()
+                // An observer looks once as it is set down.
+                .thenExecuteAfter(8, () -> {
+                    helper.assertFalse(watched(helper, observer), "the rig: the observer is quiet before the click");
+                    NeoForge.EVENT_BUS.addListener(claim);
+                    NeoForge.EVENT_BUS.addListener(neighbours);
+                    try {
+                        LogicPadTests.rightClick(helper, player, SPOT, false);
+                        helper.assertValueEqual(helper.getBlockState(SPOT).getValue(MachineBlock.FACING), Direction.NORTH,
+                                "the front after a refused click");
+                        helper.assertValueEqual(told[0], 0, "times the neighbours were told of a refused turn");
+                        helper.assertFalse(watched(helper, observer), "an observer saw a refused turn");
+                        refuse[0] = false;
+                        LogicPadTests.rightClick(helper, player, SPOT, false);
+                        helper.assertValueEqual(helper.getBlockState(SPOT).getValue(MachineBlock.FACING), Direction.EAST,
+                                "the front after an allowed click");
+                        helper.assertValueEqual(told[0], 1, "times the neighbours were told of an allowed turn");
+                        helper.assertTrue(watched(helper, observer), "an observer sees an allowed turn");
+                    } finally {
+                        NeoForge.EVENT_BUS.unregister(claim);
+                        NeoForge.EVENT_BUS.unregister(neighbours);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static boolean watched(GameTestHelper helper, BlockPos observer) {
+        return helper.getLevel().getBlockTicks().hasScheduledTick(helper.absolutePos(observer), Blocks.OBSERVER);
+    }
+
+    /**
+     * A mod that takes the block down itself while it is asked (a vein miner, a claim that hands it
+     * to its owner) and lets the break stand: the player gets no second one, as with a pickaxe.
+     */
+    @GameTest(template = ARENA)
+    public static void aMachineSomebodyElseTookDownMeanwhileIsNotHandedOverAgain(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        BlockPos at = helper.absolutePos(SPOT);
+        for (Block left : List.of(Blocks.AIR, Blocks.STONE)) {
+            helper.setBlock(SPOT, ModBlocks.SURGE_BANK.get());
+            Consumer<BlockEvent.BreakEvent> other = event -> {
+                if (event.getPos().equals(at) && event.getPlayer() == player) {
+                    helper.setBlock(SPOT, left);
+                }
+            };
+            NeoForge.EVENT_BUS.addListener(other);
+            try {
+                LogicPadTests.rightClick(helper, player, SPOT, true);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(other);
+            }
+            assertSame("the player whose bank another mod replaced with " + left, carried(player), List.of());
+            assertSame("the floor there", floor(helper), List.of());
+            helper.assertBlockPresent(left, SPOT);
+        }
         helper.succeed();
     }
 

@@ -761,10 +761,18 @@ public final class AnnihilationFurnaceTests {
                 event.setCanceled(true);
             }
         };
+        // A refused block is told to no neighbour; the one laid beside it is, once.
+        BlockPos laid = helper.absolutePos(CORNER.above(2));
+        int[] told = new int[2];
+        Consumer<BlockEvent.NeighborNotifyEvent> neighbours = event -> {
+            told[0] += event.getPos().equals(refused) ? 1 : 0;
+            told[1] += event.getPos().equals(laid) ? 1 : 0;
+        };
         helper.startSequence()
                 .thenExecute(() -> {
                     NeoForge.EVENT_BUS.addListener(claim);
                     clearBox(helper);
+                    NeoForge.EVENT_BUS.addListener(neighbours);
                     helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
                             .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
@@ -773,7 +781,10 @@ public final class AnnihilationFurnaceTests {
                 })
                 .thenExecuteAfter(20, () -> {
                     NeoForge.EVENT_BUS.unregister(claim);
+                    NeoForge.EVENT_BUS.unregister(neighbours);
                     AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertValueEqual(told[1], 1, "times the neighbours were told of a block the build laid");
+                    helper.assertValueEqual(told[0], 0, "times the neighbours were told of a block somebody refused");
                     helper.assertBlock(CORNER.above(3), block -> block == Blocks.AIR,
                             "the block somebody said no to was not placed");
                     helper.assertTrue(machine.buildRefused() > 0, "and the window says it was refused");
