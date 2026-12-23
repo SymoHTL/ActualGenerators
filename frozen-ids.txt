@@ -292,6 +292,7 @@ minecraft:block_entity_type actualgenerators:surge_bank
 minecraft:block_entity_type actualgenerators:tesla_array
 minecraft:creative_mode_tab actualgenerators:main
 minecraft:data_component_type actualgenerators:active
+minecraft:data_component_type actualgenerators:calibrations
 minecraft:data_component_type actualgenerators:energy
 minecraft:data_component_type actualgenerators:filter
 minecraft:data_component_type actualgenerators:fluids

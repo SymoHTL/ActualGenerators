@@ -43,7 +43,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.SURGE_BANK.get());
         dropSelf(ModBlocks.ENERGY_INJECTOR.get());
         dropSelf(ModBlocks.CRYSTAL_CHARGER.get());
-        dropSelf(ModBlocks.RESONANCE_CRUSHER.get());
+        add(ModBlocks.RESONANCE_CRUSHER.get(), block -> itselfCarrying(block, ModDataComponents.CALIBRATIONS.get()));
         add(ModBlocks.LOGIC_PAD.get(), this::aPadForEveryFace);
         dropSelf(ModBlocks.MACHINE_CASING.get());
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
@@ -88,7 +88,8 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
 
     /**
      * The block itself with one component its block entity puts on its item: a hatch's tank, a
-     * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner).
+     * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner), what a
+     * Resonance Crusher has calibrated.
      */
     private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
         return LootTable.lootTable().withPool(applyExplosionCondition(block, LootPool.lootPool()

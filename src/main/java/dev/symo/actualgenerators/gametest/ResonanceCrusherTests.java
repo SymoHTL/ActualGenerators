@@ -14,12 +14,18 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -100,6 +106,62 @@ public final class ResonanceCrusherTests {
                     "and be something the crusher will actually take on");
         }
 
+        helper.succeed();
+    }
+
+    /**
+     * What a crusher has learned leaves with it on its item, whichever way it comes off, and is
+     * there again where it is placed: the calibration is done once. The README said so from the
+     * first day and the block forgot it all (found by an acceptance judge, 2026-12-23). Two that
+     * know the same, learned in another order, are one stack.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aCrusherTakenUpStillKnowsItsMaterials(GameTestHelper helper) {
+        String gold = "actualgenerators:crushing/gold_ore";
+        BlockPos under = MACHINE;
+        BlockPos spot = MACHINE.above();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.setBlock(under, Blocks.STONE);
+        List<ItemStack> taken = new ArrayList<>();
+        for (boolean wrench : new boolean[]{false, true}) {
+            String how = wrench ? "a wrench" : "a pickaxe";
+            place(helper, spot).applyLearned(wrench ? List.of(gold, IRON_RECIPE) : List.of(IRON_RECIPE, gold));
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, wrench ? ModItems.WRENCH.toStack() : new ItemStack(Items.NETHERITE_PICKAXE));
+            ItemStack crusher = ItemStack.EMPTY;
+            if (wrench) {
+                LogicPadTests.rightClick(helper, player, spot, true);
+                for (ItemStack stack : player.getInventory().items) {
+                    crusher = stack.is(ModBlocks.RESONANCE_CRUSHER.get().asItem()) ? stack.copy() : crusher;
+                }
+            } else {
+                player.gameMode.destroyBlock(helper.absolutePos(spot));
+                for (ItemEntity entity : helper.getEntities(EntityType.ITEM, spot, 3)) {
+                    crusher = entity.getItem().is(ModBlocks.RESONANCE_CRUSHER.get().asItem()) ? entity.getItem().copy() : crusher;
+                    entity.discard();
+                }
+            }
+            helper.assertBlockPresent(Blocks.AIR, spot);
+            helper.assertTrue(!crusher.isEmpty(), "the rig: " + how + " hands over the crusher");
+            taken.add(crusher.copy());
+
+            player.setItemInHand(InteractionHand.MAIN_HAND, crusher);
+            LogicPadTests.rightClick(helper, player, under, false);
+            helper.assertValueEqual(crusher(helper, spot).learned().stream().sorted().toList(), List.of(gold, IRON_RECIPE),
+                    "what a crusher taken up with " + how + " and placed back knows");
+            helper.setBlock(spot, Blocks.AIR);
+        }
+        helper.assertTrue(ItemStack.isSameItemSameComponents(taken.get(0), taken.get(1)),
+                "two crushers that know the same are one stack: " + taken.get(0).getComponentsPatch() + " and "
+                        + taken.get(1).getComponentsPatch());
+        helper.setBlock(spot, ModBlocks.RESONANCE_CRUSHER.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+        player.gameMode.destroyBlock(helper.absolutePos(spot));
+        for (ItemEntity entity : helper.getEntities(EntityType.ITEM, spot, 3)) {
+            helper.assertTrue(ItemStack.isSameItemSameComponents(entity.getItem(), ModBlocks.RESONANCE_CRUSHER.toStack()),
+                    "a crusher that learned nothing drops as a fresh one: " + entity.getItem().getComponentsPatch());
+            entity.discard();
+        }
         helper.succeed();
     }
 

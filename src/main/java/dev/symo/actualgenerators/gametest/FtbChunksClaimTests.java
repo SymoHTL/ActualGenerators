@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -132,7 +133,8 @@ public final class FtbChunksClaimTests {
     /**
      * A stranger's Wrench neither turns nor takes down a machine in the owner's claim, not even
      * where the claim lets everyone use its blocks: turning one is an edit, as breaking it is. The
-     * owner's Wrench does both.
+     * owner's Wrench does both. A hatch's toggle is a use, the switch in its window: a stranger
+     * flips it with the Wrench where the claim lets everyone use its blocks and nowhere else.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, batch = WRENCH, timeoutTicks = 100)
     public static void aStrangersWrenchLeavesAMachineInTheOwnersClaimAlone(GameTestHelper helper) {
@@ -141,6 +143,7 @@ public final class FtbChunksClaimTests {
         Vec3 beside = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         BlockState bank = ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH);
         helper.setBlock(SOURCE, bank);
+        helper.setBlock(NEAR, ModBlocks.ITEM_INPUT_HATCH.get());
         claimTheTest(helper, owner);
         try {
             for (ServerPlayer player : List.of(owner, stranger)) {
@@ -160,6 +163,14 @@ public final class FtbChunksClaimTests {
                     helper.assertValueEqual(stranger.getInventory().countItem(ModBlocks.SURGE_BANK.get().asItem()), 0,
                             "the machines the stranger carries");
                 }
+                LogicPadTests.rightClick(helper, stranger, NEAR, false);
+                boolean mayUse = stranger.containerMenu != stranger.inventoryMenu;
+                stranger.closeContainer();
+                LogicPadTests.rightClick(helper, stranger, NEAR, true);
+                stranger.closeContainer();
+                HatchBlockEntity hatch = helper.getBlockEntity(NEAR);
+                helper.assertValueEqual(mayUse, open, "a stranger opens the window of a hatch in the owner's claim, open to everyone: " + open);
+                helper.assertValueEqual(hatch.auto(), open, "a stranger flips the toggle of a hatch in the owner's claim, open to everyone: " + open);
             }
             LogicPadTests.rightClick(helper, owner, SOURCE, false);
             helper.assertValueEqual(helper.getBlockState(SOURCE).getValue(MachineBlock.FACING), Direction.EAST,
