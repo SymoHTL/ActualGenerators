@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModOres;
+import dev.symo.actualgenerators.world.ArcPylonBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.advancements.critereon.StatePropertiesPredicate;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -44,6 +46,10 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.ENERGY_INJECTOR.get());
         dropSelf(ModBlocks.CRYSTAL_CHARGER.get());
         add(ModBlocks.RESONANCE_CRUSHER.get(), block -> itselfCarrying(block, ModDataComponents.CALIBRATIONS.get()));
+        add(ModBlocks.BLOCK_SHIFTER.get(), block -> itselfCarrying(block, ModDataComponents.CALIBRATIONS.get()));
+        dropSelf(ModBlocks.HARVESTER.get());
+        add(ModBlocks.PUMP.get(), this::itselfWithItsFluid);
+        add(ModBlocks.ARC_PYLON.get(), this::itsFootWithItsFluid);
         add(ModBlocks.LOGIC_PAD.get(), this::aPadForEveryFace);
         dropSelf(ModBlocks.MACHINE_CASING.get());
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
@@ -89,14 +95,26 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
     /**
      * The block itself with one component its block entity puts on its item: a hatch's tank, a
      * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner), what a
-     * Resonance Crusher has calibrated.
+     * Resonance Crusher has calibrated, the kinds a Block Shifter knows.
      */
     private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
-        return LootTable.lootTable().withPool(applyExplosionCondition(block, LootPool.lootPool()
+        return LootTable.lootTable().withPool(applyExplosionCondition(block, carrying(block, carried)));
+    }
+
+    /** An Arc Pylon is two blocks and one item: its foot, where the machine is, gives it. */
+    private LootTable.Builder itsFootWithItsFluid(Block block) {
+        return LootTable.lootTable().withPool(applyExplosionCondition(block, carrying(block, ModDataComponents.FLUIDS.get())
+                .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
+                        .setProperties(StatePropertiesPredicate.Builder.properties()
+                                .hasProperty(ArcPylonBlock.HALF, DoubleBlockHalf.LOWER)))));
+    }
+
+    private static LootPool.Builder carrying(Block block, DataComponentType<?> carried) {
+        return LootPool.lootPool()
                 .setRolls(ConstantValue.exactly(1))
                 .add(LootItem.lootTableItem(block)
                         .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
-                                .include(carried)))));
+                                .include(carried)));
     }
 
     /**

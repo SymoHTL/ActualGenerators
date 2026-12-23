@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "c:ingots/silver"
+    },
+    "C": {
+      "item": "actualgenerators:nickel_flux_crystal"
+    },
+    "S": {
+      "tag": "c:silicon"
+    }
+  },
+  "pattern": [
+    "A A",
+    "CSC",
+    "A A"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:silver_flux_crystal"
+  }
+}

@@ -33,8 +33,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The controller block. Besides opening the window, it is where the floor is poured: a bucket of
- * a heating fluid used on it goes on to the first empty floor block inside, and an empty bucket
- * takes one back, so a sealed box never has to be opened to heat it.
+ * a heating fluid used on it goes on to the first floor block inside that has none of its own, and
+ * an empty bucket takes one back, so a sealed box never has to be opened to heat it.
  */
 public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
     public static final MapCodec<AnnihilationFurnaceBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
@@ -87,7 +87,11 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
         if (moves < FluidType.BUCKET_VOLUME) {
             say(player, moves > 0 ? "floor_whole_buckets" : "floor_not_this");
         } else if (pouring ? pour(server, asker, spot, stack, held) : take(server, asker, spot)) {
-            player.setItemInHand(hand, move(stack, new Bucketful(there), asker, pouring).getResult());
+            FluidActionResult moved = move(stack, new Bucketful(there), asker, pouring);
+            // A container that promised a bucket and moved none has no result to hand over: it stays as it is.
+            if (moved.isSuccess()) {
+                player.setItemInHand(hand, moved.getResult());
+            }
         }
         return ItemInteractionResult.CONSUME;
     }
@@ -111,12 +115,16 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
                 : one.fill(there, IFluidHandler.FluidAction.SIMULATE);
     }
 
-    /** The first empty block of the floor, or the first with a source that heats, or null. */
-    private static @Nullable BlockPos firstOnTheFloor(Level level, MultiblockControllerBlockEntity.Structure box, boolean empty) {
+    /**
+     * The first block of the floor that lacks a bucket, or the first that holds one, or null. What
+     * has only spread there heats nothing and is no bucket: a poured one runs over the whole floor
+     * in seconds. Gate {@code AnnihilationFurnaceTests.aFloorTheCoriumSpreadOverTakesTheBucketsItLacks}.
+     */
+    private static @Nullable BlockPos firstOnTheFloor(Level level, MultiblockControllerBlockEntity.Structure box, boolean lacking) {
         for (BlockPos pos : box.floor()) {
             FluidState fluid = level.getFluidState(pos);
-            if (empty ? level.getBlockState(pos).isAir()
-                    : fluid.isSource() && AnnihilationFurnaceBlockEntity.heatOf(fluid) > 0) {
+            boolean heats = AnnihilationFurnaceBlockEntity.heatOf(fluid) > 0;
+            if (lacking ? level.getBlockState(pos).isAir() || heats && !fluid.isSource() : heats && fluid.isSource()) {
                 return pos.immutable();
             }
         }

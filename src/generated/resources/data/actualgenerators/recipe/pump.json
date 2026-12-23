@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "tag": "c:buckets/empty"
+    },
+    "C": {
+      "tag": "c:storage_blocks/copper"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    }
+  },
+  "pattern": [
+    " B ",
+    "CFC",
+    " B "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:pump"
+  }
+}

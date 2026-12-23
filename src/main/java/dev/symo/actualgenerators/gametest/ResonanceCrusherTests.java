@@ -254,7 +254,7 @@ public final class ResonanceCrusherTests {
     }
 
     /**
-     * A slot holds a configured number of operations' worth and never less than a stack, so the
+     * A slot holds a configured number of operations' worth, rounded up to whole stacks, so the
      * batch is the only cap on what a machine can be fed: a pattern provider pushes until the slot
      * says no, and a fitted machine visibly holds more than a bare one. Vanilla's stack codec stops
      * at ninety-nine, so the count is saved beside the item, and the old shape still loads.
@@ -270,8 +270,8 @@ public final class ResonanceCrusherTests {
         helper.assertTrue(batch > 1, "a stack row and a netherite tier make a real batch, got " + batch);
         int operations = MachineBlockEntity.slotOperations();
         helper.assertValueEqual(crusher.inputHandler().getSlotLimit(0), crusher.inputSlotLimit(), "the input slot follows the machine's sizing");
-        helper.assertValueEqual(crusher.inputSlotLimit(), Math.max(64, operations * batch),
-                "which is the configured operations' worth of ore");
+        helper.assertValueEqual(crusher.inputSlotLimit(), Math.ceilDiv(operations * batch, 64) * 64,
+                "which is the configured operations' worth of ore, in whole stacks");
         helper.assertTrue(crusher.inputSlotLimit() > 64,
                 "so a netherite machine with a full stack row holds more than a stack, at " + crusher.inputSlotLimit());
         helper.assertTrue(crusher.outputHandler().getSlotLimit(0) >= operations * batch * 3,

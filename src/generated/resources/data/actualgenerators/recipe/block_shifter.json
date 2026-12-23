@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": {
+      "item": "minecraft:dropper"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    }
+  },
+  "pattern": [
+    " D ",
+    "PFP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:block_shifter"
+  }
+}

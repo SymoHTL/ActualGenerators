@@ -57,6 +57,16 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
         // with everything in it. Packs add their own.
         tag(ModTags.Blocks.ANNIHILATION_REFUSED).addTag(BlockTags.SHULKER_BOXES);
 
+        // What a Block Shifter leaves alone. What holds something of its own it leaves alone by
+        // itself; this is for blocks another part of which does, and what other mods say must
+        // not be moved. Packs add their own.
+        tag(ModTags.Blocks.BLOCK_SHIFTER_REFUSED).addTag(Tags.Blocks.RELOCATION_NOT_SUPPORTED).add(ModBlocks.ARC_PYLON.get());
+
+        // What a Harvester cuts beside crops, bushes, vines, melons and trees, which it knows by
+        // what they are. Packs add their own.
+        tag(ModTags.Blocks.HARVESTED_AT_FULL_AGE).add(Blocks.NETHER_WART, Blocks.COCOA);
+        tag(ModTags.Blocks.HARVESTED_AS_COLUMN).add(Blocks.SUGAR_CANE, Blocks.CACTUS, Blocks.BAMBOO);
+
         // What another mod stands where a block was while it moves it: a pad on one waits for
         // what it turns into. Optional, so the tag loads without that mod. Packs add their own.
         tag(ModTags.Blocks.PAD_HOST_STAND_INS).addOptional(

@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -164,6 +165,11 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         for (int slot = 0; slot < linkUpgrades.getSlots(); slot++) {
             spill(level, pos, linkUpgrades.getStackInSlot(slot));
         }
+    }
+
+    @Override
+    public @Nullable WorkSound workSound() {
+        return null;
     }
 
     @Override

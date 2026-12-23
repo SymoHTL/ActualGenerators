@@ -30,6 +30,8 @@ import net.minecraft.world.level.Level;
  */
 public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result, int ticks)
         implements Recipe<SingleRecipeInput> {
+    private static final int LOWEST = 100;
+    private static final int SPAN = 900;
 
     /**
      * The frequency this recipe resonates at, in the arbitrary units printed on the machine.
@@ -38,7 +40,12 @@ public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result,
      * tomorrow — has one, and it is the same number on every world and every client.
      */
     public static int frequencyOf(ResourceLocation id) {
-        return 100 + Math.floorMod(id.hashCode(), 900);
+        return LOWEST + Math.floorMod(id.hashCode(), SPAN);
+    }
+
+    /** Where a frequency stands between the lowest there is (0) and the highest (1). */
+    public static double shareOf(int frequency) {
+        return (frequency - LOWEST) / (double) (SPAN - 1);
     }
 
     /** Whether a stack could feed this recipe at all, ignoring how many of it there are. */

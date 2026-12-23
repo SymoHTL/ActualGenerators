@@ -8,15 +8,15 @@
     3
   ],
   "textures": {
+    "end_frame": "actualgenerators:block/tesla_coil_top_formed",
+    "end_panel": "actualgenerators:block/tesla_coil_top_panel",
     "frame": "actualgenerators:block/tesla_coil_formed",
     "panel": "actualgenerators:block/tesla_coil_formed",
     "particle": "actualgenerators:block/tesla_coil_formed",
-    "top": "actualgenerators:block/tesla_coil_top_formed",
     "variant_1": "actualgenerators:block/tesla_coil_formed_1",
     "variant_2": "actualgenerators:block/tesla_coil_formed_2",
     "variant_3": "actualgenerators:block/tesla_coil_formed_3",
     "variant_4": "actualgenerators:block/tesla_coil_formed_4"
   },
-  "top_map": "nw",
   "variants": 4
 }

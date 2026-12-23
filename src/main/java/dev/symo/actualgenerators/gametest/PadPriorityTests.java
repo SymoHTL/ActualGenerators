@@ -123,15 +123,15 @@ public final class PadPriorityTests {
         helper.assertValueEqual(count(helper, FIRST, Items.COBBLESTONE), 32, "half to one of the higher two");
         helper.assertValueEqual(count(helper, SECOND, Items.COBBLESTONE), 32, "and half to the other");
 
-        // One of the two full and the other not: its share waits, as a full receiver's always did.
+        // One of the two full and the other not: the other takes the full one's share as well.
         channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(32);
-        helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 32,
-                "the full receiver's share comes back to the pusher");
-        helper.assertValueEqual(count(helper, SECOND, Items.COBBLESTONE), 64, "the other took its own");
+        helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
+                "nothing comes back to the pusher while one of them has room");
+        helper.assertValueEqual(count(helper, SECOND, Items.COBBLESTONE), 96, "the other took the full one's share too");
         helper.assertValueEqual(count(helper, LOW, Items.COBBLESTONE), 0,
                 "even split: one of the higher two still has room, so the lower priority still gets nothing");
 
-        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(64);
+        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(96);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
                 "with both of the higher two at their Keep a push is still taken");
         helper.assertValueEqual(count(helper, LOW, Items.COBBLESTONE), 64,

@@ -6,6 +6,11 @@ import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import snownee.jade.api.Accessor;
+import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.IWailaPlugin;
@@ -39,5 +44,19 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(HatchStatusProvider.INSTANCE, HatchBlock.class);
         registration.registerBlockComponent(LogicPadStatusProvider.INSTANCE, LogicPadBlock.class);
         registration.registerEnergyStorageClient(MachineEnergyView.INSTANCE);
+        // The upper half of a machine two blocks tall has nothing to say of its own.
+        registration.addRayTraceCallback((hit, accessor, original) -> accessor instanceof BlockAccessor block
+                ? atItsMainBlock(registration, block) : accessor);
+    }
+
+    private static Accessor<?> atItsMainBlock(IWailaClientRegistration registration, BlockAccessor looked) {
+        BlockPos main = MachineBlock.mainPosOf(looked.getBlockState(), looked.getPosition());
+        BlockState there = looked.getLevel().getBlockState(main);
+        if (main.equals(looked.getPosition()) || !there.is(looked.getBlock())) {
+            return looked;
+        }
+        BlockEntity machine = looked.getLevel().getBlockEntity(main);
+        return registration.blockAccessor().from(looked).hit(looked.getHitResult().withPosition(main))
+                .blockState(there).blockEntity(machine).build();
     }
 }

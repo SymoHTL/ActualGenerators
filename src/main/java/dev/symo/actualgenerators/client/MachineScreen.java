@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Nullable;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
@@ -66,8 +65,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int REDSTONE_BUTTON_Y = MachineLayout.REDSTONE_BUTTON.y();
     private static final int CONFIG_BUTTON_X = MachineLayout.CONFIG_BUTTON.x();
     private static final int CONFIG_BUTTON_Y = MachineLayout.CONFIG_BUTTON.y();
-    private static final int MODE_BUTTON_X = MachineLayout.MODE_BUTTON.x();
-    private static final int MODE_BUTTON_Y = MachineLayout.MODE_BUTTON.y();
     private static final int BUTTON_SIZE = MachineLayout.REDSTONE_BUTTON.width();
 
     // Slots, arrows and gauges are drawn rather than baked into the window: what a machine
@@ -244,8 +241,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                     sideConfigOpen ? 0xFF6FA8DC : 0xFF8B8B8B, menu.icon(MachineLayout.CONFIG_BUTTON), mouseX, mouseY);
         }
         if (menu.hasModeButton()) {
-            Chrome.iconButton(graphics, leftPos, topPos, MachineLayout.MODE_BUTTON, modeColour(),
-                    menu.icon(MachineLayout.MODE_BUTTON), mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, menu.modeButton(), modeColour(),
+                    menu.icon(menu.modeButton()), mouseX, mouseY);
         }
     }
 
@@ -257,6 +254,11 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     /** What the mode button says it would do, for a machine that has one. */
     protected Component modeTooltip() {
         return Component.empty();
+    }
+
+    /** The mode button's whole tooltip, for a machine whose ways need more than a line. */
+    protected List<Component> modeTooltipLines() {
+        return List.of(modeTooltip());
     }
 
     /** Machine-specific overlays, such as a progress arrow. */
@@ -323,9 +325,8 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 && isOver(mouseX, mouseY, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             graphics.renderTooltip(font, List.of(
                     Component.translatable("gui.actualgenerators.side_config").getVisualOrderText()), mouseX, mouseY);
-        } else if (menu.hasModeButton()
-                && isOver(mouseX, mouseY, leftPos + MODE_BUTTON_X, topPos + MODE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.renderTooltip(font, List.of(modeTooltip().getVisualOrderText()), mouseX, mouseY);
+        } else if (menu.hasModeButton() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.modeButton())) {
+            graphics.renderComponentTooltip(font, modeTooltipLines(), mouseX, mouseY);
         } else if (menu.hasProgressArrow()
                 && isOver(mouseX, mouseY, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_WIDTH, ARROW_HEIGHT)) {
             graphics.renderTooltip(font, progressTooltip(), mouseX, mouseY);
@@ -652,10 +653,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         MachineTier tier = menu.tier();
         List<FormattedCharSequence> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()).getVisualOrderText());
-        lines.add(Component.translatable("gui.actualgenerators.tier.speed", TierUpgradeItem.multiplier(tier.speedMultiplier()))
-                .withStyle(ChatFormatting.GREEN).getVisualOrderText());
-        lines.add(Component.translatable("gui.actualgenerators.tier.batch", tier.batchMultiplier())
-                .withStyle(ChatFormatting.GREEN).getVisualOrderText());
+        for (Component effect : menu.tierEffects(tier)) {
+            lines.add(effect.copy().withStyle(ChatFormatting.GREEN).getVisualOrderText());
+        }
         lines.add(Component.translatable("gui.actualgenerators.tier.hint")
                 .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
         return lines;
@@ -892,15 +892,15 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             pressButton(button == 1 ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE);
             return true;
         }
-        if (menu.hasTank() && !menu.getCarried().isEmpty()
+        if (menu.hasTank() && (!menu.getCarried().isEmpty() || menu.emptyHandOnTheTank())
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
             // A container on the cursor, on the tank: the server fills or empties it.
             pressButton(MachineMenu.BUTTON_TANK);
             return true;
         }
-        if (menu.hasModeButton()
-                && isOver(mouseX, mouseY, leftPos + MODE_BUTTON_X, topPos + MODE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            pressButton(MachineMenu.BUTTON_TOGGLE_MODE);
+        if (menu.hasModeButton() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.modeButton())) {
+            // A left click one on, a right click one back.
+            pressButton(menu.modePress(button == 1));
             return true;
         }
         if (menu.hasSideConfig()

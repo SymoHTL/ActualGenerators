@@ -1,0 +1,143 @@
+---
+navigation:
+  title: World Machines
+  icon: actualgenerators:block_shifter
+  position: 66
+item_ids:
+  - actualgenerators:block_shifter
+  - actualgenerators:pump
+  - actualgenerators:harvester
+  - actualgenerators:arc_pylon
+  - actualgenerators:liquid_experience_bucket
+---
+
+# World Machines
+
+Four machines that work in the world around them and not on what is in their slots: the
+**Block Shifter** breaks and sets blocks, the **Pump** takes fluids, the **Harvester** cuts plants
+and sows them again, the **Arc Pylon** strikes mobs.
+Each has the [chassis](machines.md) of every machine: faces, redstone modes, the Config Card,
+the four [upgrades](upgrades.md).
+
+## The area
+
+Each works in a box. The **Area** tab on the window's right edge opens it: a size and an offset for
+each axis of the world, west to east, down to up and north to south, and an eye that draws the box
+in the world. A click on an arrow is one block, a right click or a shift-click four. Until you set
+anything the box is a small one at the machine: the block in front of a Block Shifter, 5×5×5 under a
+Pump, 5×3×5 round a Harvester and 5×5×5 round an Arc Pylon.
+
+**A [tier](tiers.md) makes the largest area larger and nothing faster**; the upgrades do the rest,
+as on any machine.
+
+| Tier | Longest edge, in blocks |
+|------|------|
+| none | 5 |
+| iron | 9 |
+| gold | 13 |
+| diamond | 17 |
+| netherite | 25 |
+| ultimate | 33 |
+
+The offset goes as far as the edge does. Take the tier out and the machine works the part it
+still can; put it back and the old box is back.
+
+A machine that finds nothing to do goes to sleep. It wakes when a block in its box changes or a
+plant in it grows, so a large box that is quiet costs the server next to nothing.
+
+Everything they do to the world they do as the player who placed them, so in a claim that keeps
+you out they stand still and say "A claim says no". The **Config Card** carries the area, the
+setting and the kinds of block a Block Shifter knows.
+
+What they take goes into their own slots or tank. With those full they stand still and leave what
+is left where it is.
+
+## Block Shifter
+
+<BlockImage id="actualgenerators:block_shifter" scale="4" />
+
+<RecipeFor id="actualgenerators:block_shifter" />
+
+One button, three settings:
+
+- **Break** takes the blocks out, from the top down.
+- **Place** sets the blocks out of its three slots into free spots, from the bottom up, facing as a
+  dispenser in its place would set them.
+- **Swap** takes a block out and sets one of its own in the same place, in the same tick.
+
+**The first block of a kind takes four times as long**, on its own. After that the machine knows the
+kind and takes it at full speed, in batches. What it knows stays with it when it is broken or taken
+down, and a Config Card adds it to what the next one knows.
+
+It breaks like a netherite pickaxe. An enchanted book with **Silk Touch** or **Fortune** in its book
+slot counts for every block it breaks, and is used up after 1,024 of them; the tooltip says how many
+are left.
+
+It never takes a fluid, a block that cannot be broken, or one that holds something: chests and
+machines are safe in its box. In Swap it leaves doors and other things two blocks tall alone.
+
+Blocks to place go in at the top and what it broke comes out at the bottom, until you set the faces
+otherwise. A bare one works 2 blocks a second for 20 FE/t.
+
+## Pump
+
+<BlockImage id="actualgenerators:pump" scale="4" />
+
+<RecipeFor id="actualgenerators:pump" />
+
+Two settings, for the two things a pool can be:
+
+- **Pump** draws from a pool that never runs dry and leaves it as it is. That is water in a 2×2 or
+  three in a row, where the game puts a source back whenever one is taken, or a pool of more than
+  10,000 sources of anything, like a lava sea of the Nether. Over any other pool it says "Pool would
+  run dry" and does nothing.
+- **Drain** takes the pool away, from the top layer down. Put blocks into its slot and it sets one
+  wherever a source was; leave the slot empty and it leaves air. It dries waterlogged blocks too.
+
+Its box is the hole under it until you set another. The tank holds 16 buckets, more with
+[Stack upgrades](upgrades.md), and one fluid at a time. The fluid comes out of every face. A bare one
+takes a bucket a second for 20 FE/t.
+
+## Harvester
+
+<BlockImage id="actualgenerators:harvester" scale="4" />
+
+<RecipeFor id="actualgenerators:harvester" />
+
+It cuts what is ripe and sows it again in the same tick, with a seed out of the harvest:
+
+- Crops, nether wart and cocoa go back to their first age.
+- Sweet berries and glow berries are picked, and the plant stays.
+- Melons and pumpkins are taken and the stem stays. The stem has to be in the box, and so has the fruit.
+- Sugar cane, cactus and bamboo are cut down to their lowest block.
+- **A tree comes down whole**, leaves and all, and a sapling stands where its lowest log was, four
+  for a trunk of 2×2. Only the lowest log has to be in the box. A tree has leaves that grew there:
+  the wall of a log house is none.
+
+Items that lie in its box are not its harvest and stay where they are. What a pack's other plants
+need to be cut is a [tag](pack-makers.md).
+
+Trees that do not stand on earth are left alone: mangroves on their roots and the huge fungi of the
+Nether. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
+as much as a carrot.
+
+## Arc Pylon
+
+<BlockImage id="actualgenerators:arc_pylon" scale="4" />
+
+<RecipeFor id="actualgenerators:arc_pylon" />
+
+Two blocks tall. It throws an arc at the nearest mob in its box: 10 damage, five hearts. From there the
+arc jumps to the next one, 80 % as strong with every jump, for up to 8 mobs. Walls do not stop it.
+**Stack upgrades** throw more arcs at a time.
+
+It strikes hostile mobs only. The button makes it all mobs, and even then never a player, an
+animal somebody owns, a young one or one with a name tag.
+
+What dies drops as if you had killed it, and the drops go into its slots. The experience goes into its
+tank as **Liquid Experience**, 20 mB a point. Click the tank with an empty hand and you drink it, or
+send it on through a face, a pipe or a [Logic Pad](logic-pads.md); any mod that knows
+`c:experience` takes it. With the tank full the experience lies there as orbs; with the slots full the
+pylon strikes nobody until there is room. It never takes an item that somebody dropped.
+
+A bare one throws an arc a second for 100 FE/t.

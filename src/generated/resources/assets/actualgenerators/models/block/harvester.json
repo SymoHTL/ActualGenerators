@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "bottom": "actualgenerators:block/harvester_bottom",
+    "front": "actualgenerators:block/harvester_front",
+    "side": "actualgenerators:block/harvester_side",
+    "top": "actualgenerators:block/harvester_top"
+  }
+}

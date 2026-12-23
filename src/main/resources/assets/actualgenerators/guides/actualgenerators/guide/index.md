@@ -25,6 +25,7 @@ lives. What a pack or another mod can change is on one page, [For pack makers](p
 - [Ores](ores.md): lead, nickel, silver, wolframite, bauxite and Rock Salt. Where each is and which pickaxe takes it.
 - [The Growth Chamber](growth-chamber.md), [the Drilling Rig](drilling-rig.md) and [the Particle Collider](particle-collider.md): crystals from a seed, ore from under the bedrock, and the metal of the top tier.
 - [The Resonance Crusher](resonance-crusher.md): frequency-tuned ore processing.
+- [World Machines](world-machines.md): the Block Shifter, the Pump, the Harvester and the Arc Pylon, each in a box you set.
 - [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Crystal Charger and the Flux Coupler.
 - [Logic Pads](logic-pads.md): wireless items, fluids and energy. Two clicks to a working link.
 - [For pack makers](pack-makers.md): the config files, the recipe types, the tags, and what another mod's block has to offer.
