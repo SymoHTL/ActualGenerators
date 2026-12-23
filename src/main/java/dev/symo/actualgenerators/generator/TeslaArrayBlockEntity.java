@@ -34,11 +34,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -609,6 +609,21 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     /** Whether this field's own storm is up. */
     public boolean hasLocalStorm() {
         return stormTicksLeft() > 0;
+    }
+
+    /** Whether a storm that an array made stands over this place. Asks the arrays that are loaded, not the chunks. */
+    public static boolean stormAt(ServerLevel level, Vec3 at) {
+        for (MultiblockControllerBlockEntity controller : loadedControllers(level)) {
+            if (controller instanceof TeslaArrayBlockEntity array && array.hasLocalStorm()) {
+                Structure field = array.structure();
+                double radius = array.stormRadius();
+                if (field != null && AABB.encapsulatingFullBlocks(field.min(), field.max()).getCenter()
+                        .distanceToSqr(at.x, (field.min().getY() + field.max().getY() + 1) / 2.0, at.z) <= radius * radius) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Ticks left on this field's own storm; zero when there is none. */

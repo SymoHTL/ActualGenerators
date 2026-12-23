@@ -1,0 +1,961 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.GearStats;
+import dev.symo.actualgenerators.item.gear.Tuning;
+import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.menu.GearMenu;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+
+import static dev.symo.actualgenerators.gametest.GearRigs.DARMSTADTIUM;
+import static dev.symo.actualgenerators.gametest.GearRigs.LEAD;
+import static dev.symo.actualgenerators.gametest.GearRigs.LITHIUM;
+import static dev.symo.actualgenerators.gametest.GearRigs.NICKEL;
+import static dev.symo.actualgenerators.gametest.GearRigs.breakBlock;
+import static dev.symo.actualgenerators.gametest.GearRigs.crystal;
+import static dev.symo.actualgenerators.gametest.GearRigs.enchantment;
+import static dev.symo.actualgenerators.gametest.GearRigs.fitted;
+import static dev.symo.actualgenerators.gametest.GearRigs.full;
+import static dev.symo.actualgenerators.gametest.GearRigs.lying;
+import static dev.symo.actualgenerators.gametest.GearRigs.module;
+import static dev.symo.actualgenerators.gametest.GearRigs.stand;
+import static dev.symo.actualgenerators.gametest.GearRigs.sweep;
+import static dev.symo.actualgenerators.gametest.GearRigs.useInTheAir;
+
+/** The Tuning Drill, the Arc Cutter, the Arc Caster and the window every piece of gear has. */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class GearTests {
+    private static final String EMPTY = "empty";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final String RING = "ring";
+    /** FE a block, a hit and a click cost, by the default config. */
+    private static final int A_BLOCK = 200;
+    private static final int A_SHOT = 2_000;
+
+    private GearTests() {
+    }
+
+    private static ServerPlayer holding(GameTestHelper helper, ItemStack tool) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        return player;
+    }
+
+    private static long charge(ServerPlayer player) {
+        return GearPower.energy(player.getMainHandItem());
+    }
+
+    private static ItemStack drill(TuningDrillItem.Mode mode, ItemStack crystal) {
+        ItemStack drill = fitted(ModItems.TUNING_DRILL.toStack(), crystal);
+        TuningDrillItem.setMode(drill, mode);
+        return drill;
+    }
+
+    // ---- the crystal in it
+
+    /** With a right click of the crystal on the cursor, and what was in it comes back with its charge. */
+    @GameTest(template = EMPTY)
+    public static void aCrystalClickedOntoAToolGoesInAndTheOldOneComesBack(GameTestHelper helper) {
+        for (var tool : ModItems.gear()) {
+            ServerPlayer player = holding(helper, tool.toStack());
+            boolean takes = !tool.get().equals(ModItems.ARC_HELMET.get()) && !tool.get().equals(ModItems.ARC_LEGGINGS.get())
+                    && !tool.get().equals(ModItems.ARC_BOOTS.get());
+            AbstractContainerMenu bag = player.inventoryMenu;
+            int slot = 36 + player.getInventory().selected;
+            String name = tool.getId().getPath();
+            bag.setCarried(full(LEAD));
+            bag.clicked(slot, 1, ClickType.PICKUP, player);
+            if (!takes) {
+                helper.assertValueEqual(GearPower.grade(bag.slots.get(slot).getItem()), -1, name + " takes no crystal, so its grade");
+                helper.assertTrue(bag.getCarried().is(ModItems.LEAD_FLUX_CRYSTAL.get())
+                        || bag.slots.get(slot).getItem().is(ModItems.LEAD_FLUX_CRYSTAL.get()), "the crystal " + name + " did not take is still there");
+                continue;
+            }
+            helper.assertTrue(bag.getCarried().isEmpty(), name + ": the crystal left the cursor, which holds " + bag.getCarried());
+            helper.assertValueEqual(GearPower.grade(player.getMainHandItem()), LEAD, name + "'s grade");
+            helper.assertValueEqual(charge(player), full(LEAD).getItem() instanceof FluxCrystalItem lead ? lead.capacity() : -1L, name + "'s charge");
+
+            // A better one off a pile of three: one goes in, and the old one goes into the bag.
+            bag.setCarried(FluxCrystalItem.withEnergy(ModItems.NICKEL_FLUX_CRYSTAL.toStack(), 3, 5_000));
+            bag.clicked(slot, 1, ClickType.PICKUP, player);
+            helper.assertValueEqual(GearPower.grade(player.getMainHandItem()), NICKEL, name + "'s grade after the swap");
+            helper.assertValueEqual(charge(player), 5_000L, name + "'s charge after the swap");
+            helper.assertValueEqual(bag.getCarried().getCount(), 2, name + ": crystals left on the cursor");
+            long back = player.getInventory().items.stream().filter(stack -> stack.is(ModItems.LEAD_FLUX_CRYSTAL.get()))
+                    .mapToLong(FluxCrystalItem::energyOf).sum();
+            helper.assertValueEqual(back, ModItems.LEAD_FLUX_CRYSTAL.get().capacity(), name + ": FE of the crystal that came back");
+        }
+        helper.succeed();
+    }
+
+    /** A charger and the Flux Coupler find the standard door; nothing gets out of it again. */
+    @GameTest(template = EMPTY)
+    public static void aToolIsChargedInTheBagAndGivesNothingAway(GameTestHelper helper) {
+        for (var tool : List.of(ModItems.TUNING_DRILL, ModItems.ARC_CUTTER, ModItems.ARC_CASTER, ModItems.ARC_CHESTPLATE)) {
+            String name = tool.getId().getPath();
+            ItemStack bare = new ItemStack(tool.get());
+            helper.assertTrue(bare.getCapability(Capabilities.EnergyStorage.ITEM) == null, name + " without a crystal has nothing to charge");
+            ItemStack stack = fitted(new ItemStack(tool.get()), crystal(LEAD, 0));
+            IEnergyStorage door = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            helper.assertTrue(door != null, name + " with a crystal can be charged");
+            int rate = ModItems.LEAD_FLUX_CRYSTAL.get().transferRate();
+            helper.assertValueEqual(door.receiveEnergy(Integer.MAX_VALUE, true), rate, name + ": what one push would bring");
+            helper.assertValueEqual(GearPower.energy(stack), 0L, name + ": charge after a push that was only asked about");
+            helper.assertValueEqual(door.receiveEnergy(Integer.MAX_VALUE, false), rate, name + ": what one push brings");
+            helper.assertValueEqual(GearPower.energy(stack), (long) rate, name + ": its charge after one push");
+            helper.assertValueEqual(door.extractEnergy(Integer.MAX_VALUE, false), 0, name + ": what can be drawn out of it");
+        }
+        helper.succeed();
+    }
+
+    /** Nothing in it, or nothing left: no faster than a hand, nothing drops, and it says why. */
+    @GameTest(template = ARENA)
+    public static void aToolWithoutChargeIsNoToolAndSaysSo(GameTestHelper helper) {
+        BlockPos at = new BlockPos(4, 3, 4);
+        Map<Item, Block> work = Map.of(ModItems.TUNING_DRILL.get(), Blocks.IRON_ORE, ModItems.ARC_CUTTER.get(), Blocks.OAK_PLANKS);
+        work.forEach((tool, block) -> {
+            for (ItemStack stack : List.of(new ItemStack(tool), fitted(new ItemStack(tool), crystal(DARMSTADTIUM, 0)))) {
+                BlockState state = block.defaultBlockState();
+                helper.assertValueEqual(stack.getDestroySpeed(state), 1.0F, tool + ": its speed on " + block);
+                helper.assertTrue(!stack.isCorrectToolForDrops(state), tool + " gets nothing out of " + block);
+                helper.assertValueEqual(stack.getAttributeModifiers().modifiers().size(), 0, tool + ": what it adds to a hit");
+                helper.setBlock(at, block);
+                ServerPlayer player = holding(helper, stack);
+                stand(helper, player, new Vec3(4.5, 2, 6.5), at);
+                player.gameMode.handleBlockBreakAction(helper.absolutePos(at), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                        Direction.SOUTH, 320, 0);
+                String said = GearPower.crystal(stack).isEmpty() ? "message.actualgenerators.gear.no_crystal" : "message.actualgenerators.gear.empty";
+                helper.assertValueEqual(LogicPadTests.heard(player), List.of(said), tool + ": what the player is told");
+            }
+        });
+        helper.succeed();
+    }
+
+    /** Once when a tenth is left and once when nothing is, not at every block between. */
+    @GameTest(template = ARENA)
+    public static void aToolSaysWhenItRunsLowAndWhenItIsEmpty(GameTestHelper helper) {
+        BlockPos at = new BlockPos(4, 3, 4);
+        long tenth = ModItems.LEAD_FLUX_CRYSTAL.get().capacity() / 10;
+        ServerPlayer player = holding(helper, drill(TuningDrillItem.Mode.SINGLE, crystal(LEAD, tenth + 2 * A_BLOCK)));
+        List<String> said = new ArrayList<>();
+        for (int block = 0; block < 4; block++) {
+            helper.setBlock(at, Blocks.STONE);
+            breakBlock(helper, player, at);
+            said.add(LogicPadTests.heard(player).size() + "");
+        }
+        helper.assertValueEqual(said, List.of("0", "1", "1", "1"), "messages heard after each of four blocks");
+        helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.gear.low", "the message at a tenth");
+        player.setItemInHand(InteractionHand.MAIN_HAND, drill(TuningDrillItem.Mode.SINGLE, crystal(LEAD, A_BLOCK)));
+        helper.setBlock(at, Blocks.STONE);
+        breakBlock(helper, player, at);
+        helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.gear.empty", "the message at nothing");
+        helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 5, "cobblestone of five stones, the last with the last of the charge");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** Efficiency and Fortune and the rest of what the game's own tools take, but nothing for what wears out. */
+    @GameTest(template = EMPTY)
+    public static void gearTakesTheEnchantmentsOfItsKindAndNoneForWear(GameTestHelper helper) {
+        Map<Item, List<ResourceKey<Enchantment>>> takes = Map.of(
+                ModItems.TUNING_DRILL.get(), List.of(Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.SILK_TOUCH),
+                ModItems.ARC_CUTTER.get(), List.of(Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.SILK_TOUCH, Enchantments.SHARPNESS),
+                ModItems.ARC_CASTER.get(), List.of(),
+                ModItems.ARC_HELMET.get(), List.of(Enchantments.PROTECTION, Enchantments.RESPIRATION, Enchantments.AQUA_AFFINITY),
+                ModItems.ARC_CHESTPLATE.get(), List.of(Enchantments.PROTECTION, Enchantments.THORNS),
+                ModItems.ARC_LEGGINGS.get(), List.of(Enchantments.PROTECTION, Enchantments.SWIFT_SNEAK),
+                ModItems.ARC_BOOTS.get(), List.of(Enchantments.PROTECTION, Enchantments.FEATHER_FALLING, Enchantments.DEPTH_STRIDER));
+        helper.assertValueEqual(takes.size(), ModItems.gear().size(), "the rig: every piece of gear is listed");
+        takes.forEach((item, enchantments) -> {
+            ItemStack stack = new ItemStack(item);
+            helper.assertValueEqual(stack.isEnchantable(), !enchantments.isEmpty(), item + " can be enchanted");
+            for (ResourceKey<Enchantment> key : enchantments) {
+                helper.assertTrue(stack.supportsEnchantment(enchantment(helper, key)), item + " takes " + key.location());
+            }
+            for (ResourceKey<Enchantment> key : List.of(Enchantments.UNBREAKING, Enchantments.MENDING)) {
+                helper.assertTrue(!stack.supportsEnchantment(enchantment(helper, key)), item + " never wears out and takes no " + key.location());
+            }
+            helper.assertTrue(!stack.isDamageableItem(), item + " does not wear out");
+        });
+        helper.succeed();
+    }
+
+    // ---- the Tuning Drill
+
+    /** What each crystal digs and how fast (design/world-storage-tools.md, section 11). */
+    @GameTest(template = EMPTY)
+    public static void aDrillDigsWhatItsCrystalIsGoodFor(GameTestHelper helper) {
+        List<Block> harder = List.of(Blocks.IRON_ORE, Blocks.DIAMOND_ORE, Blocks.OBSIDIAN);
+        int[] digs = {2, 3, 3, 3, 3};
+        double[] speed = {6, 8, 8.5, 9, 12};
+        double[] hit = {3, 4, 4, 5, 5};
+        for (int grade = 0; grade < digs.length; grade++) {
+            ItemStack drill = drill(TuningDrillItem.Mode.SINGLE, full(grade));
+            for (int block = 0; block < harder.size(); block++) {
+                helper.assertValueEqual(drill.isCorrectToolForDrops(harder.get(block).defaultBlockState()), block < digs[grade],
+                        "grade " + grade + " gets something out of " + harder.get(block));
+            }
+            helper.assertValueEqual(drill.isCorrectToolForDrops(Blocks.CLAY.defaultBlockState()), true, "it is a shovel at grade " + grade);
+            helper.assertValueEqual(drill.isCorrectToolForDrops(Blocks.OAK_LOG.defaultBlockState()), false, "and no axe at grade " + grade);
+            helper.assertValueEqual(drill.getDestroySpeed(Blocks.STONE.defaultBlockState()), (float) speed[grade], "the speed at grade " + grade);
+            helper.assertValueEqual(drill.getAttributeModifiers().compute(1, EquipmentSlot.MAINHAND), 1 + hit[grade] - 2.8,
+                    "damage and hit speed added up at grade " + grade);
+        }
+        helper.succeed();
+    }
+
+    private static final BlockPos WALL = new BlockPos(4, 3, 3);
+
+    /** A wall of stone, five by three and two deep, and a player who looks at its middle from the south. */
+    private static ServerPlayer atTheWall(GameTestHelper helper, ItemStack drill) {
+        GearRigs.box(helper, WALL.offset(-2, -1, -1), WALL.offset(2, 1, 0), Blocks.STONE);
+        ServerPlayer player = holding(helper, drill);
+        stand(helper, player, new Vec3(4.5, 2, 6.5), WALL);
+        return player;
+    }
+
+    private static int gone(GameTestHelper helper, BlockPos from, BlockPos to) {
+        return (int) BlockPos.betweenClosedStream(from, to).filter(pos -> helper.getBlockState(pos).isAir()).count();
+    }
+
+    /** The nine blocks of the side looked at, each paid for and each counted, and nothing behind them. */
+    @GameTest(template = ARENA)
+    public static void aDrillSetToThreeByThreeTakesTheSideItLooksAt(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, full(NICKEL)));
+        long before = charge(player);
+        breakBlock(helper, player, WALL);
+        helper.assertValueEqual(gone(helper, WALL.offset(-1, -1, 0), WALL.offset(1, 1, 0)), 9, "blocks gone of the nine");
+        helper.assertValueEqual(gone(helper, WALL.offset(-2, -1, -1), WALL.offset(2, 1, 0)), 9, "blocks gone of the whole wall");
+        helper.assertValueEqual(before - charge(player), 9L * A_BLOCK, "FE for nine blocks");
+        helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 9, "cobblestone of nine stones");
+        helper.assertValueEqual(TuningDrillItem.tuning(player.getMainHandItem()).cut(Blocks.STONE.defaultBlockState()), 9, "stones it is tuned by");
+        sweep(helper);
+
+        // Crouched it is one block, whatever it is set to.
+        player = atTheWall(helper, player.getMainHandItem());
+        player.setShiftKeyDown(true);
+        breakBlock(helper, player, WALL);
+        helper.assertValueEqual(gone(helper, WALL.offset(-2, -1, -1), WALL.offset(2, 1, 0)), 1, "blocks gone, crouched");
+        sweep(helper);
+
+        // From above it is the floor's nine.
+        player = holding(helper, player.getMainHandItem());
+        GearRigs.box(helper, new BlockPos(2, 2, 2), new BlockPos(6, 3, 6), Blocks.STONE);
+        stand(helper, player, new Vec3(4.5, 4, 4.5), new BlockPos(4, 3, 4));
+        breakBlock(helper, player, new BlockPos(4, 3, 4));
+        helper.assertValueEqual(gone(helper, new BlockPos(3, 3, 3), new BlockPos(5, 3, 5)), 9, "blocks gone of the floor's nine");
+        helper.assertValueEqual(gone(helper, new BlockPos(2, 2, 2), new BlockPos(6, 3, 6)), 9, "blocks gone of the whole floor");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** Beside the block that is hit stay: what is much harder, what keeps something, what the drill cannot dig. */
+    @GameTest(template = ARENA)
+    public static void aDrillSetToThreeByThreeLeavesWhatDoesNotBelong(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, full(LITHIUM)));
+        Map<BlockPos, Block> stay = Map.of(WALL.above(), Blocks.OBSIDIAN, WALL.below(), Blocks.FURNACE, WALL.west(), Blocks.OAK_PLANKS,
+                WALL.east(), Blocks.BEDROCK);
+        stay.forEach(helper::setBlock);
+        breakBlock(helper, player, WALL);
+        stay.forEach((pos, block) -> helper.assertBlockPresent(block, pos));
+        helper.assertValueEqual(gone(helper, WALL.offset(-1, -1, 0), WALL.offset(1, 1, 0)), 5, "blocks gone of the nine");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** As many as the charge is good for, and a drill that is empty after the first takes no second. */
+    @GameTest(template = ARENA)
+    public static void aDrillTakesNoMoreThanItCanPayFor(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, crystal(NICKEL, 4 * A_BLOCK + A_BLOCK / 2)));
+        breakBlock(helper, player, WALL);
+        helper.assertValueEqual(gone(helper, WALL.offset(-1, -1, 0), WALL.offset(1, 1, 0)), 4, "blocks four and a half blocks' FE pay for");
+        helper.assertValueEqual(charge(player), (long) A_BLOCK / 2, "FE left");
+        helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 4, "and every one of them dropped");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** One metal's ore is one vein, corners and deepslate included, and other ores and the stone stay. */
+    @GameTest(template = ARENA)
+    public static void aDrillSetToVeinTakesTheWholeOre(GameTestHelper helper) {
+        GearRigs.box(helper, new BlockPos(1, 2, 1), new BlockPos(7, 6, 5), Blocks.STONE);
+        List<BlockPos> iron = List.of(new BlockPos(4, 3, 5), new BlockPos(4, 3, 4), new BlockPos(5, 4, 3), new BlockPos(6, 5, 2));
+        List<BlockPos> deep = List.of(new BlockPos(3, 3, 3), new BlockPos(2, 3, 2));
+        iron.forEach(pos -> helper.setBlock(pos, Blocks.IRON_ORE));
+        deep.forEach(pos -> helper.setBlock(pos, Blocks.DEEPSLATE_IRON_ORE));
+        BlockPos copper = new BlockPos(5, 3, 4);
+        helper.setBlock(copper, Blocks.COPPER_ORE);
+        ServerPlayer player = holding(helper, drill(TuningDrillItem.Mode.VEIN, full(NICKEL)));
+        stand(helper, player, new Vec3(4.5, 2, 7.5), iron.getFirst());
+        long before = charge(player);
+        breakBlock(helper, player, iron.getFirst());
+        helper.assertValueEqual(gone(helper, new BlockPos(1, 2, 1), new BlockPos(7, 6, 5)), 6, "blocks gone, and the vein has six");
+        helper.assertBlockPresent(Blocks.COPPER_ORE, copper);
+        helper.assertValueEqual(before - charge(player), 6L * A_BLOCK, "FE for the vein");
+        helper.assertValueEqual(lying(helper, Items.RAW_IRON), 6, "raw iron of six ores");
+        sweep(helper);
+
+        // Stone is no vein.
+        breakBlock(helper, player, new BlockPos(1, 2, 5));
+        helper.assertValueEqual(gone(helper, new BlockPos(1, 2, 1), new BlockPos(7, 6, 5)), 7, "blocks gone after a stone");
+        sweep(helper);
+
+        // And no vein is longer than the config says.
+        GearRigs.box(helper, new BlockPos(1, 2, 1), new BlockPos(5, 6, 5), Blocks.COAL_ORE);
+        breakBlock(helper, player, new BlockPos(3, 6, 3));
+        helper.assertValueEqual(gone(helper, new BlockPos(1, 2, 1), new BlockPos(5, 6, 5)), 64, "blocks gone of a vein of 125");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** Every block it takes is asked for: what a claim keeps stands, costs nothing and drops nothing. */
+    @GameTest(template = ARENA)
+    public static void aClaimIsAskedForEveryBlockOfADrillAndEveryLogOfACutter(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, full(NICKEL)));
+        BlockPos kept = helper.absolutePos(WALL.above());
+        BlockPos trunk = new BlockPos(7, 2, 7);
+        BlockPos keptLog = helper.absolutePos(trunk.above(2));
+        Consumer<BlockEvent.BreakEvent> claim = event -> {
+            if (event.getLevel() == helper.getLevel() && (event.getPos().equals(kept) || event.getPos().equals(keptLog))) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, claim);
+        try {
+            long before = charge(player);
+            breakBlock(helper, player, WALL);
+            helper.assertBlockPresent(Blocks.STONE, WALL.above());
+            helper.assertValueEqual(gone(helper, WALL.offset(-1, -1, 0), WALL.offset(1, 1, 0)), 8, "blocks gone of the nine");
+            helper.assertValueEqual(before - charge(player), 8L * A_BLOCK, "FE for the eight");
+            helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 8, "cobblestone of the eight");
+            sweep(helper);
+
+            tree(helper, trunk);
+            player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
+            breakBlock(helper, player, trunk);
+            helper.assertBlockPresent(Blocks.OAK_LOG, trunk.above(2));
+            helper.assertValueEqual(lying(helper, Items.OAK_LOG), 3, "logs of the four that are not the claim's");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** A tree of four logs with a crown of nine leaves over its top two. */
+    private static void tree(GameTestHelper helper, BlockPos foot) {
+        helper.setBlock(foot.below(), Blocks.DIRT);
+        for (int up = 0; up < 4; up++) {
+            helper.setBlock(foot.above(up), Blocks.OAK_LOG);
+        }
+        BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(foot.above(2).relative(side), leaf);
+            helper.setBlock(foot.above(3).relative(side), leaf);
+        }
+        helper.setBlock(foot.above(4), leaf);
+    }
+
+    /** In creative the game breaks at once and asks no tool: the others go all the same, free and without drops. */
+    @GameTest(template = ARENA)
+    public static void aDrillTakesTheSameBlocksInCreative(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, crystal(LEAD, 0)));
+        player.setGameMode(GameType.CREATIVE);
+        player.gameMode.handleBlockBreakAction(helper.absolutePos(WALL), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                Direction.SOUTH, 320, 0);
+        helper.assertValueEqual(gone(helper, WALL.offset(-1, -1, 0), WALL.offset(1, 1, 0)), 9, "blocks gone of the nine");
+        helper.assertValueEqual(gone(helper, WALL.offset(-2, -1, -1), WALL.offset(2, 1, 0)), 9, "blocks gone of the whole wall");
+        helper.assertValueEqual(lying(helper, null), 0, "items lying about");
+        helper.assertValueEqual(charge(player), 0L, "its charge");
+        helper.succeed();
+    }
+
+    /** What the drill does to one block its enchantments do to all of them. */
+    @GameTest(template = ARENA)
+    public static void silkTouchOnADrillCountsForEveryBlock(GameTestHelper helper) {
+        ItemStack drill = drill(TuningDrillItem.Mode.FACE, full(NICKEL));
+        drill.enchant(enchantment(helper, Enchantments.SILK_TOUCH), 1);
+        breakBlock(helper, atTheWall(helper, drill), WALL);
+        helper.assertValueEqual(lying(helper, Items.STONE), 9, "stones it got whole");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** The more of a block it has cut the faster it cuts it, up to twice as fast at a thousand. */
+    @GameTest(template = EMPTY)
+    public static void aDrillGetsFasterAtWhatItDigs(GameTestHelper helper) {
+        ItemStack drill = drill(TuningDrillItem.Mode.SINGLE, full(LEAD));
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        ResourceLocation id = ResourceLocation.withDefaultNamespace("stone");
+        int[] cut = {0, 1, 500, 999, 1_000};
+        float[] speed = {6, 6.006F, 9, 11.994F, 12};
+        for (int at = 0; at < cut.length; at++) {
+            drill.set(ModDataComponents.TUNING.get(), cut[at] == 0 ? Tuning.NONE : new Tuning(List.of(new Tuning.Kind(id, cut[at]))));
+            helper.assertTrue(Math.abs(drill.getDestroySpeed(stone) - speed[at]) < 0.0005F,
+                    "after " + cut[at] + " stones it digs at " + drill.getDestroySpeed(stone) + ", expected " + speed[at]);
+        }
+        helper.assertValueEqual(drill.getDestroySpeed(Blocks.ANDESITE.defaultBlockState()), 6.0F, "its speed on what it never cut");
+
+        // Fully tuned nothing on it changes any more, so nothing is sent for every block either.
+        Tuning whole = TuningDrillItem.tuning(drill);
+        helper.assertTrue(whole.withOneMore(stone, GearStats.tuningBlocks()) == whole, "a tuned drill keeps the same component");
+
+        // The most first, and a seventeenth kind takes the place of the one cut least.
+        Tuning tuning = Tuning.NONE;
+        List<Block> kinds = BuiltInRegistries.BLOCK.stream().skip(1).limit(Tuning.KINDS + 1).toList();
+        for (int place = 0; place < Tuning.KINDS; place++) {
+            for (int times = 0; times < Tuning.KINDS + 1 - place; times++) {
+                tuning = tuning.withOneMore(kinds.get(place).defaultBlockState(), 1_000);
+            }
+        }
+        List<Integer> counts = tuning.kinds().stream().map(Tuning.Kind::cut).toList();
+        helper.assertValueEqual(counts, IntStream.iterate(17, cutNow -> cutNow - 1).limit(16).boxed().toList(), "blocks cut, the most first");
+        tuning = tuning.withOneMore(kinds.get(Tuning.KINDS).defaultBlockState(), 1_000);
+        helper.assertValueEqual(tuning.kinds().size(), Tuning.KINDS, "kinds it remembers");
+        helper.assertValueEqual(tuning.cut(kinds.get(Tuning.KINDS - 1).defaultBlockState()), 0, "the one cut least, forgotten");
+        helper.assertValueEqual(tuning.cut(kinds.getFirst().defaultBlockState()), 17, "the one cut most");
+        helper.assertValueEqual(tuning.cut(kinds.get(Tuning.KINDS).defaultBlockState()), 1, "the new one");
+
+        // And all of it survives a save.
+        ItemStack kept = drill(TuningDrillItem.Mode.VEIN, crystal(NICKEL, 1_234));
+        kept.set(ModDataComponents.TUNING.get(), tuning);
+        ItemStack back = OversizedStacks.read(OversizedStacks.write(kept, helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        helper.assertTrue(ItemStack.matches(kept, back), "a drill saved and loaded is the same drill: " + back);
+        helper.succeed();
+    }
+
+    // ---- the Arc Cutter
+
+    private record Grown(TreeGrower grower, Block sapling, boolean wide) {
+    }
+
+    private static final List<Grown> TREES = List.of(new Grown(TreeGrower.OAK, Blocks.OAK_SAPLING, false),
+            new Grown(TreeGrower.BIRCH, Blocks.BIRCH_SAPLING, false), new Grown(TreeGrower.SPRUCE, Blocks.SPRUCE_SAPLING, false),
+            new Grown(TreeGrower.JUNGLE, Blocks.JUNGLE_SAPLING, false), new Grown(TreeGrower.ACACIA, Blocks.ACACIA_SAPLING, false),
+            new Grown(TreeGrower.CHERRY, Blocks.CHERRY_SAPLING, false), new Grown(TreeGrower.AZALEA, Blocks.AZALEA, false),
+            new Grown(TreeGrower.DARK_OAK, Blocks.DARK_OAK_SAPLING, true), new Grown(TreeGrower.SPRUCE, Blocks.SPRUCE_SAPLING, true),
+            new Grown(TreeGrower.JUNGLE, Blocks.JUNGLE_SAPLING, true));
+    private static final BlockPos FOOT = new BlockPos(11, 2, 11);
+    /** Trees of each kind: they branch and lean by chance, and each seed is another tree. */
+    private static final int SEEDS = 6;
+
+    /** Grows one in the middle of the field; the test's own trees are the same at every run. */
+    private static void grow(GameTestHelper helper, Grown tree, int seed) {
+        List<BlockPos> feet = tree.wide() ? List.of(FOOT, FOOT.east(), FOOT.south(), FOOT.south().east()) : List.of(FOOT);
+        for (BlockPos foot : feet) {
+            helper.setBlock(foot.below(), Blocks.DIRT);
+            helper.setBlock(foot, tree.sapling());
+        }
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(tree.grower().growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(FOOT),
+                tree.sapling().defaultBlockState(), RandomSource.create(seed)), "the rig: a tree of " + tree.sapling() + " grows from seed " + seed);
+    }
+
+    /** Logs, or leaves, that stand in the field and over it: a jungle tree is higher than its walls. */
+    private static List<BlockPos> standing(GameTestHelper helper, boolean logs) {
+        List<BlockPos> found = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(-2, 2, -2), new BlockPos(25, 48, 25))) {
+            if (helper.getBlockState(pos).is(logs ? BlockTags.LOGS : BlockTags.LEAVES)) {
+                found.add(pos.immutable());
+            }
+        }
+        return found;
+    }
+
+    /** Leaves that hang on something, as the game counts it: a tree may have some of its own that fall by themselves. */
+    private static int hanging(GameTestHelper helper) {
+        return (int) standing(helper, false).stream().filter(pos -> helper.getBlockState(pos).getOptionalValue(LeavesBlock.DISTANCE)
+                .orElse(1) < LeavesBlock.DECAY_DISTANCE).count();
+    }
+
+    /** Every kind of tree the game grows from a sapling, whole, at one cut, and paid for by the log. */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true)
+    public static void aCutterBringsDownEveryKindOfTreeWhole(GameTestHelper helper) {
+        var sequence = helper.startSequence();
+        for (Grown tree : TREES) {
+            for (int number = 1; number <= SEEDS; number++) {
+                int seed = number;
+                sequence.thenExecuteAfter(1, () -> {
+                    String name = (tree.wide() ? "four " : "one ") + tree.sapling() + ", seed " + seed;
+                    grow(helper, tree, seed);
+                    int logs = standing(helper, true).size();
+                    helper.assertTrue(logs >= 4 && standing(helper, false).size() >= 10, "the rig: " + name + " is a tree of " + logs + " logs");
+                    ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
+                    long before = charge(player);
+                    breakBlock(helper, player, FOOT);
+                    helper.assertValueEqual(standing(helper, true).size(), 0, name + ": logs of " + logs + " that still stand");
+                    helper.assertValueEqual(hanging(helper), 0, name + ": leaves that still hang");
+                    standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    helper.assertValueEqual(before - charge(player), (long) logs * A_BLOCK, name + ": FE for " + logs + " logs");
+                    int got = GearRigs.drops(helper).stream().filter(drop -> drop.getItem().is(ItemTags.LOGS))
+                            .mapToInt(drop -> drop.getItem().getCount()).sum();
+                    helper.assertValueEqual(got, logs, name + ": logs it dropped");
+                    sweep(helper);
+                });
+            }
+        }
+        sequence.thenSucceed();
+    }
+
+    private static boolean isInLeaves(GameTestHelper helper, BlockPos pos) {
+        return Arrays.stream(Direction.values()).anyMatch(side -> helper.getBlockState(pos.relative(side)).is(BlockTags.LEAVES));
+    }
+
+    /** What touches the bare trunk from the side is a house, though its wood is the same. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aHouseAgainstATreeStaysWhenTheTreeGoes(GameTestHelper helper) {
+        // A beam from the trunk along the ground to a post of three; a second post right against the trunk.
+        List<BlockPos> house = new ArrayList<>(List.of(FOOT.north(), FOOT.east(6).above(), FOOT.east(6).above(2)));
+        for (int along = 1; along <= 6; along++) {
+            house.add(FOOT.east(along));
+        }
+        int[] trees = new int[1];
+        var sequence = helper.startSequence();
+        for (int number = 1; number <= 2 * SEEDS; number++) {
+            int seed = number;
+            sequence.thenExecuteAfter(1, () -> {
+                grow(helper, TREES.getFirst(), seed);
+                helper.setBlock(FOOT.north().below(), Blocks.DIRT);
+                house.forEach(pos -> helper.setBlock(pos, Blocks.OAK_LOG));
+            }).thenExecuteAfter(3, () -> {
+                if (house.stream().noneMatch(pos -> isInLeaves(helper, pos))) {
+                    trees[0]++;
+                    ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
+                    breakBlock(helper, player, FOOT);
+                    List<BlockPos> left = standing(helper, true);
+                    helper.assertTrue(left.containsAll(house) && left.size() == house.size(),
+                            "seed " + seed + ": of a house of " + house.size() + " logs and a tree stand " + left);
+                    helper.assertValueEqual(hanging(helper), 0, "seed " + seed + ": leaves that still hang");
+
+                    // And a log of the house by itself is one log.
+                    breakBlock(helper, player, FOOT.east(3));
+                    helper.assertValueEqual(standing(helper, true).size(), house.size() - 1, "seed " + seed + ": logs of the house after one cut");
+                }
+                standing(helper, true).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                sweep(helper);
+            });
+        }
+        sequence.thenExecute(() -> helper.assertTrue(trees[0] >= 3, "the rig: only " + trees[0] + " trees keep their leaves off the house"))
+                .thenSucceed();
+    }
+
+    /** Wood laid into the leaves looks like a branch, so some of it goes with the tree, but never the house behind it. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aBeamThroughTheLeavesGoesAShortWayWithTheTree(GameTestHelper helper) {
+        int aside = 4;
+        var sequence = helper.startSequence();
+        for (int number = 1; number <= SEEDS; number++) {
+            int seed = number;
+            List<BlockPos> beam = new ArrayList<>();
+            sequence.thenExecuteAfter(1, () -> {
+                grow(helper, TREES.getFirst(), seed);
+                int lowest = standing(helper, false).stream().mapToInt(BlockPos::getY).min().orElseThrow();
+                for (int along = 1; along <= 12; along++) {
+                    beam.add(new BlockPos(FOOT.getX() + along, lowest, FOOT.getZ()));
+                }
+                beam.forEach(pos -> helper.setBlock(pos, Blocks.OAK_LOG));
+            }).thenExecuteAfter(3, () -> {
+                int last = beam.stream().filter(pos -> isInLeaves(helper, pos)).mapToInt(BlockPos::getX).max().orElseThrow();
+                List<BlockPos> behind = beam.stream().filter(pos -> pos.getX() > last + aside).toList();
+                helper.assertTrue(behind.size() >= 3, "the rig: seed " + seed + " leaves " + behind.size() + " logs of the beam in the open");
+                breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
+                List<BlockPos> left = standing(helper, true);
+                helper.assertTrue(left.containsAll(behind) && left.size() == behind.size(), "seed " + seed + ": of a beam with leaves on it up to "
+                        + last + " stand " + left + " and not " + behind);
+                left.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                sweep(helper);
+            });
+        }
+        sequence.thenSucceed();
+    }
+
+    /** From the top down, so what a crystal that runs dry leaves is a trunk on its foot and not wood in the air. */
+    @GameTest(template = ARENA)
+    public static void aCutterThatRunsDryLeavesTheTrunkStanding(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(4, 2, 4);
+        tree(helper, foot);
+        // Cut in the middle: that log, and then two from the top.
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 3 * A_BLOCK)));
+        breakBlock(helper, player, foot.above(1));
+        helper.assertValueEqual(lying(helper, Items.OAK_LOG), 3, "logs three logs' FE pay for");
+        helper.assertBlockPresent(Blocks.OAK_LOG, foot);
+        helper.assertValueEqual(charge(player), 0L, "FE left");
+        sweep(helper);
+
+        // And crouched, one log is one log.
+        tree(helper, foot);
+        player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), full(LEAD)));
+        player.setShiftKeyDown(true);
+        breakBlock(helper, player, foot);
+        helper.assertValueEqual(lying(helper, Items.OAK_LOG), 1, "logs of a cut made crouched");
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** It strips a log as an axe does and shears a sheep as shears do, and each click is paid for once. */
+    @GameTest(template = ARENA)
+    public static void aCutterStripsAndShears(GameTestHelper helper) {
+        BlockPos at = new BlockPos(4, 2, 4);
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LEAD)));
+        long before = charge(player);
+        helper.setBlock(at, Blocks.OAK_LOG);
+        LogicPadTests.rightClick(helper, player, at, false);
+        helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, at);
+        helper.assertValueEqual(before - charge(player), (long) A_BLOCK, "FE for a log stripped");
+        LogicPadTests.rightClick(helper, player, at, false);
+        helper.assertValueEqual(before - charge(player), (long) A_BLOCK, "FE after a click that did nothing");
+
+        Sheep sheep = helper.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(6, 2, 6));
+        player.setPos(sheep.position().add(1, 0, 0));
+        player.interactOn(sheep, InteractionHand.MAIN_HAND);
+        helper.assertTrue(sheep.isSheared(), "the sheep is shorn");
+        helper.assertValueEqual(before - charge(player), 2L * A_BLOCK, "FE for the log and the sheep");
+        helper.assertTrue(!player.getMainHandItem().isEmpty(), "and the cutter is still there");
+
+        Sheep other = helper.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(2, 2, 6));
+        player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 0)));
+        player.interactOn(other, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!other.isSheared(), "an empty cutter shears nothing");
+        helper.setBlock(at, Blocks.OAK_LOG);
+        LogicPadTests.rightClick(helper, player, at, false);
+        helper.assertBlockPresent(Blocks.OAK_LOG, at);
+        helper.succeed();
+    }
+
+    /** What the largest tree costs in the one tick it falls in. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void theLargestTreeIsFelledWithinATick(GameTestHelper helper) {
+        List<Double> took = new ArrayList<>();
+        int[] most = new int[2];
+        var sequence = helper.startSequence();
+        for (int number = 1; number <= 2 * SEEDS; number++) {
+            int seed = number;
+            sequence.thenExecuteAfter(2, () -> {
+                grow(helper, TREES.getLast(), seed);
+                int logs = standing(helper, true).size();
+                int leaves = standing(helper, false).size();
+                ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
+                long start = System.nanoTime();
+                breakBlock(helper, player, FOOT);
+                double ms = (System.nanoTime() - start) / 1.0E6;
+                if (seed > SEEDS) {
+                    took.add(ms);
+                    most[0] = Math.max(most[0], logs);
+                    most[1] = Math.max(most[1], leaves);
+                }
+                sweep(helper);
+            });
+        }
+        sequence.thenExecute(() -> {
+            ActualGenerators.LOGGER.info("[perf] an Arc Cutter through a jungle tree four trunks wide, up to {} logs and {} leaves: {} ms",
+                    most[0], most[1], took.stream().map(ms -> String.format(Locale.ROOT, "%.1f", ms)).toList());
+        }).thenSucceed();
+    }
+
+    // ---- the Arc Caster
+
+    private static Mob target(GameTestHelper helper, EntityType<? extends Mob> type, BlockPos at) {
+        Mob mob = helper.spawnWithNoFreeWill(type, at);
+        mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1_000);
+        if (mob.getAttribute(Attributes.ARMOR) != null) {
+            mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        }
+        mob.setHealth(1_000);
+        return mob;
+    }
+
+    private static double lost(Entity entity) {
+        return entity instanceof Mob mob ? Math.round((1_000 - mob.getHealth()) * 100) / 100.0 : -1;
+    }
+
+    private static ServerPlayer shoot(GameTestHelper helper, ItemStack caster, Vec3 feet, Entity at) {
+        ServerPlayer player = holding(helper, caster);
+        stand(helper, player, feet, at.blockPosition().subtract(helper.absolutePos(BlockPos.ZERO)));
+        useInTheAir(helper, player, false);
+        return player;
+    }
+
+    /** The arc goes on to the nearest monster each time, a fifth weaker, and to nothing else. */
+    @GameTest(template = RING, timeoutTicks = 100)
+    public static void anArcJumpsFromMonsterToMonster(GameTestHelper helper) {
+        List<Mob> chain = new ArrayList<>();
+        for (int place = 0; place < 5; place++) {
+            chain.add(target(helper, EntityType.ZOMBIE, new BlockPos(8 + 4 * place, 2, 10)));
+        }
+        Mob named = target(helper, EntityType.ZOMBIE, new BlockPos(9, 2, 12));
+        named.setCustomName(Component.literal("Bob"));
+        Mob cow = target(helper, EntityType.COW, new BlockPos(9, 2, 8));
+        Mob villager = target(helper, EntityType.VILLAGER, new BlockPos(10, 2, 8));
+        ServerPlayer player = shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), full(LEAD)), new Vec3(2.5, 2, 10.5), chain.getFirst());
+        helper.assertValueEqual(chain.stream().map(GearTests::lost).toList(), List.of(8.0, 6.4, 5.12, 4.1, 0.0),
+                "health lost by five monsters in a row, with a crystal good for three jumps");
+        helper.assertValueEqual(List.of(lost(named), lost(cow), lost(villager)), List.of(0.0, 0.0, 0.0), "health lost by the one with a name, the cow and the villager");
+        helper.assertValueEqual(ModItems.LEAD_FLUX_CRYSTAL.get().capacity() - charge(player), (long) A_SHOT, "FE for the shot");
+        helper.assertTrue(player.getCooldowns().isOnCooldown(ModItems.ARC_CASTER.get()), "and it needs a moment before the next");
+        useInTheAir(helper, player, false);
+        helper.assertValueEqual(ModItems.LEAD_FLUX_CRYSTAL.get().capacity() - charge(player), (long) A_SHOT, "FE after a click in that moment");
+        helper.succeed();
+    }
+
+    /** As far as its crystal reaches and no farther, and not through a wall. */
+    @GameTest(template = RING, timeoutTicks = 100)
+    public static void aShotReachesAsFarAsItsCrystalSays(GameTestHelper helper) {
+        Mob far = target(helper, EntityType.ZOMBIE, new BlockPos(29, 2, 10));
+        Vec3 feet = new Vec3(2.5, 2, 10.5);
+        shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), full(LEAD)), feet, far);
+        helper.assertValueEqual(lost(far), 0.0, "health lost 27 blocks away, with a crystal that reaches 24");
+        shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), full(NICKEL)), feet, far);
+        helper.assertValueEqual(lost(far), 12.0, "health lost 27 blocks away, with a crystal that reaches 32");
+        far.setHealth(1_000);
+        far.invulnerableTime = 0;
+        GearRigs.box(helper, new BlockPos(15, 2, 8), new BlockPos(15, 5, 12), Blocks.STONE);
+        shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), full(NICKEL)), feet, far);
+        helper.assertValueEqual(lost(far), 0.0, "health lost behind a wall");
+        helper.succeed();
+    }
+
+    /** A claim that lets nobody hit something lets no arc hit it, by aim or by a jump. */
+    @GameTest(template = RING, timeoutTicks = 100)
+    public static void aClaimIsAskedForEveryoneAnArcHits(GameTestHelper helper) {
+        Mob first = target(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 10));
+        Mob kept = target(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 10));
+        Mob last = target(helper, EntityType.ZOMBIE, new BlockPos(14, 2, 10));
+        Consumer<AttackEntityEvent> claim = event -> {
+            if (event.getTarget() == kept) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(AttackEntityEvent.class, claim);
+        try {
+            shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), full(LEAD)), new Vec3(2.5, 2, 10.5), first);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        helper.assertValueEqual(lost(first), 8.0, "health lost by the one aimed at");
+        helper.assertValueEqual(lost(kept), 0.0, "health lost by the one the claim keeps");
+        helper.assertTrue(lost(last) > 0, "and the arc went on behind it");
+        helper.succeed();
+    }
+
+    /** With less than a shot in it nothing leaves it, and the player is told which it is. */
+    @GameTest(template = RING)
+    public static void aCasterWithoutAShotInItSaysSo(GameTestHelper helper) {
+        Mob mob = target(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 10));
+        Vec3 feet = new Vec3(2.5, 2, 10.5);
+        ServerPlayer player = shoot(helper, ModItems.ARC_CASTER.toStack(), feet, mob);
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.no_crystal"), "told without a crystal");
+        player = shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), crystal(LEAD, A_SHOT - 1)), feet, mob);
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.empty"), "told with a crystal too low for a shot");
+        helper.assertValueEqual(charge(player), (long) A_SHOT - 1, "its charge");
+        helper.assertValueEqual(lost(mob), 0.0, "health lost");
+        helper.succeed();
+    }
+
+    // ---- the window
+
+    /** Crouched and at nothing; a crystal and the modules go in by hand and with a shift-click, and come out again. */
+    @GameTest(template = EMPTY)
+    public static void theWindowOpensCrouchedAndFitsWhatBelongs(GameTestHelper helper) {
+        for (var tool : ModItems.gear()) {
+            String name = tool.getId().getPath();
+            ServerPlayer player = holding(helper, tool.toStack());
+            stand(helper, player, new Vec3(1.5, 30, 1.5), new BlockPos(1, 60, 1));
+            useInTheAir(helper, player, true);
+            helper.assertTrue(player.containerMenu instanceof GearMenu, name + " used crouched opens its window, not " + player.containerMenu);
+            GearMenu menu = (GearMenu) player.containerMenu;
+            Inventory bag = player.getInventory();
+            List<ItemStack> parts = new ArrayList<>();
+            parts.add(FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 2, 7_000));
+            for (GearModule module : GearModule.values()) {
+                parts.add(module(module));
+            }
+            for (int place = 0; place < parts.size(); place++) {
+                bag.setItem(9 + place, parts.get(place));
+            }
+            int fits = 0;
+            for (int place = 0; place < parts.size(); place++) {
+                boolean belongs = ((Gear) tool.get()).slotFor(parts.get(place)) >= 0;
+                int had = parts.get(place).getCount();
+                menu.clicked(menu.ownSlots() + place, 0, ClickType.QUICK_MOVE, player);
+                int in = (int) menu.slots.subList(0, menu.ownSlots()).stream().filter(slot -> slot.hasItem()).count();
+                fits += belongs ? 1 : 0;
+                helper.assertValueEqual(in, fits, name + ": slots filled after a shift-click on " + parts.get(place));
+                int left = IntStream.range(0, 36).mapToObj(bag::getItem).filter(stack -> !stack.isEmpty() && !stack.is(tool.get())
+                        && !in(menu, stack)).mapToInt(ItemStack::getCount).sum();
+                helper.assertTrue(left > 0 || place == parts.size() - 1, name + ": the rest is in the bag");
+                helper.assertTrue(had > 0, "the rig");
+            }
+            helper.assertValueEqual(fits, menu.ownSlots(), name + ": kinds of part that belong in it, and its slots");
+            ItemStack held = player.getMainHandItem();
+            if (((Gear) tool.get()).takesCrystal()) {
+                helper.assertValueEqual(GearPower.energy(held), 7_000L, name + ": the charge of the crystal that went in");
+                helper.assertValueEqual(count(bag, ModItems.LEAD_FLUX_CRYSTAL.get()), 1, name + ": crystals left in the bag");
+            }
+            // All of it comes out again.
+            for (int slot = 0; slot < menu.ownSlots(); slot++) {
+                menu.clicked(slot, 0, ClickType.QUICK_MOVE, player);
+            }
+            for (int slot = 0; slot < GearPower.SLOT_COUNT; slot++) {
+                helper.assertTrue(GearPower.in(held, slot).isEmpty(), name + ": slot " + slot + " is empty again");
+            }
+            helper.assertValueEqual(IntStream.range(9, 36).map(slot -> bag.getItem(slot).getCount()).sum()
+                    + IntStream.range(1, 9).map(slot -> bag.getItem(slot).getCount()).sum(), 2 + GearModule.values().length,
+                    name + ": parts in the bag at the end, as many as at the start");
+            player.closeContainer();
+        }
+        helper.succeed();
+    }
+
+    /** Every item of ours with a window of its own stays where it is while that is open: no click, no number key, no throw. */
+    @GameTest(template = EMPTY)
+    public static void noItemIsTakenFromUnderItsOwnWindow(GameTestHelper helper) {
+        List<String> opened = new ArrayList<>();
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            for (boolean crouching : new boolean[] {false, true}) {
+                ItemStack host = new ItemStack(entry.get());
+                ServerPlayer player = holding(helper, host);
+                stand(helper, player, new Vec3(1.5, 30, 1.5), new BlockPos(1, 60, 1));
+                useInTheAir(helper, player, crouching);
+                if (player.containerMenu == player.inventoryMenu) {
+                    continue;
+                }
+                String name = entry.getId().getPath();
+                opened.add(name);
+                for (int slot = 0; slot < player.containerMenu.slots.size(); slot++) {
+                    for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.SWAP, ClickType.THROW)) {
+                        player.containerMenu.clicked(slot, click == ClickType.SWAP ? player.getInventory().selected : 0, click, player);
+                        helper.assertTrue(player.getMainHandItem() == host && host.getCount() == 1,
+                                name + " is still in the hand after " + click + " on slot " + slot + " of its window");
+                    }
+                }
+                player.closeContainer();
+            }
+        }
+        helper.assertTrue(opened.size() >= 9, "the Filter, the Flux Coupler and the seven tools and pieces have windows: " + opened);
+        helper.succeed();
+    }
+
+    private static boolean in(GearMenu menu, ItemStack stack) {
+        return menu.slots.subList(0, menu.ownSlots()).stream().anyMatch(slot -> slot.getItem() == stack);
+    }
+
+    private static int count(Inventory bag, Item item) {
+        return bag.items.stream().filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    /** The three buttons of the drill set how it digs, and a module's switch turns that module off and on. */
+    @GameTest(template = EMPTY)
+    public static void theButtonsInTheWindowDoWhatTheySay(GameTestHelper helper) {
+        ServerPlayer player = holding(helper, drill(TuningDrillItem.Mode.SINGLE, full(LEAD)));
+        GearMenu.open(player, player.getInventory().selected);
+        for (TuningDrillItem.Mode mode : List.of(TuningDrillItem.Mode.VEIN, TuningDrillItem.Mode.FACE, TuningDrillItem.Mode.SINGLE)) {
+            helper.assertTrue(player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODE + mode.ordinal()), "the button for " + mode);
+            helper.assertValueEqual(TuningDrillItem.mode(player.getMainHandItem()), mode, "what the drill is set to");
+        }
+        helper.assertTrue(!player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODULE), "a drill has no module to switch");
+        player.closeContainer();
+
+        ItemStack helmet = fitted(ModItems.ARC_HELMET.toStack(), module(GearModule.BREATHER));
+        player.setItemInHand(InteractionHand.MAIN_HAND, helmet);
+        GearMenu.open(player, player.getInventory().selected);
+        int breather = ModItems.ARC_HELMET.get().modules().indexOf(GearModule.BREATHER);
+        int sight = ModItems.ARC_HELMET.get().modules().indexOf(GearModule.SIGHT);
+        for (boolean on : new boolean[] {false, true}) {
+            helper.assertTrue(player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODULE + breather), "the breather's switch");
+            helper.assertValueEqual(ArcSuitItem.isOn(helmet, GearModule.BREATHER), on, "the breather is on");
+        }
+        helper.assertTrue(!player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODULE + sight), "no switch where no module is");
+        helper.succeed();
+    }
+
+    /** An open window looks at the tool and never writes it back by itself: what the tool paid meanwhile stays paid. */
+    @GameTest(template = EMPTY)
+    public static void anOpenWindowLeavesTheToolAlone(GameTestHelper helper) {
+        ServerPlayer player = holding(helper, fitted(ModItems.TUNING_DRILL.toStack(), full(LEAD)));
+        GearMenu.open(player, player.getInventory().selected);
+        ItemStack drill = player.getMainHandItem();
+        ItemContainerContents there = drill.get(ModDataComponents.SLOTS.get());
+        for (int tick = 0; tick < 3; tick++) {
+            player.containerMenu.broadcastChanges();
+        }
+        helper.assertTrue(drill.get(ModDataComponents.SLOTS.get()) == there, "three ticks of an open window change nothing on the tool");
+        long before = GearPower.energy(drill);
+        GearPower.pay(player, drill, 5_000);
+        ItemContainerContents paid = drill.get(ModDataComponents.SLOTS.get());
+        player.containerMenu.broadcastChanges();
+        helper.assertTrue(drill.get(ModDataComponents.SLOTS.get()) == paid, "nor does the tick after the tool paid for something");
+        helper.assertValueEqual(FluxCrystalItem.energyOf(player.containerMenu.slots.getFirst().getItem()), before - 5_000, "the charge the window shows");
+        GearPower.pay(player, drill, 5_000);
+        player.containerMenu.clicked(0, 0, ClickType.PICKUP, player);
+        helper.assertValueEqual(FluxCrystalItem.energyOf(player.containerMenu.getCarried()), before - 10_000,
+                "the charge of a crystal taken out in the tick the tool paid in");
+        player.containerMenu.clicked(0, 0, ClickType.PICKUP, player);
+        GearPower.pay(player, drill, 5_000);
+        player.closeContainer();
+        helper.assertValueEqual(GearPower.energy(drill), before - 15_000, "the charge after the window closed");
+        helper.succeed();
+    }
+}

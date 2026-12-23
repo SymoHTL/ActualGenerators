@@ -1,0 +1,219 @@
+package dev.symo.actualgenerators.item.gear;
+
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.FluxCouplerItem;
+import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.items.ComponentItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The Flux Crystal in a piece of {@link Gear}: what it holds, how good it makes the tool, and the
+ * one way anything is paid out of it.
+ *
+ * <p>The charge stays in the crystal, which stays a crystal: taken out it is worth what is in it.
+ * Nothing draws on the tool from outside; a charger fills it through the standard FE door.
+ */
+public final class GearPower {
+    /** The crystal's slot. A module's is one more than its place in {@link Gear#modules}. */
+    public static final int SLOT_CRYSTAL = 0;
+    public static final int SLOT_COUNT = 3;
+    /** The player is told once a crystal falls below this share of itself. */
+    private static final int LOW_PERCENT = 10;
+
+    private GearPower() {
+    }
+
+    /** The slots of a tool, read and written straight through to the stack. */
+    public static IItemHandlerModifiable slots(ItemStack gear) {
+        return new ComponentItemHandler(gear, ModDataComponents.SLOTS.get(), SLOT_COUNT);
+    }
+
+    /** What lies in one of its slots: a copy, to look at. */
+    public static ItemStack in(ItemStack gear, int slot) {
+        ItemContainerContents contents = gear.get(ModDataComponents.SLOTS.get());
+        // Empty slots at the end are not stored, so the component can be shorter than the slots.
+        return contents == null || slot >= contents.getSlots() ? ItemStack.EMPTY : contents.getStackInSlot(slot);
+    }
+
+    public static ItemStack crystal(ItemStack gear) {
+        ItemStack crystal = in(gear, SLOT_CRYSTAL);
+        return crystal.getItem() instanceof FluxCrystalItem ? crystal : ItemStack.EMPTY;
+    }
+
+    /** The place of its crystal in {@link ModItems#fluxCrystals()}, or -1 with none in it. */
+    public static int grade(ItemStack gear) {
+        ItemStack crystal = crystal(gear);
+        if (crystal.isEmpty()) {
+            return -1;
+        }
+        var crystals = ModItems.fluxCrystals();
+        for (int place = 0; place < crystals.size(); place++) {
+            if (crystal.is(crystals.get(place).get())) {
+                return place;
+            }
+        }
+        return -1;
+    }
+
+    /** The crystal its picture shows: 0 for none, else one more than its place in the ladder. */
+    public static final ResourceLocation SHOWN_CRYSTAL = FluxCouplerItem.SHOWN_CRYSTAL;
+
+    public static float shownValue(ItemStack gear) {
+        return grade(gear) + 1;
+    }
+
+    /** The grade that counts now: -1 as well when there is nothing left in the crystal. */
+    public static int liveGrade(ItemStack gear) {
+        return energy(gear) > 0 ? grade(gear) : -1;
+    }
+
+    public static long energy(ItemStack gear) {
+        return FluxCrystalItem.energyOf(crystal(gear));
+    }
+
+    public static long capacity(ItemStack gear) {
+        return FluxCrystalItem.capacity(crystal(gear));
+    }
+
+    /** Whether this much is there. In creative nothing is paid, but a crystal has to be in it. */
+    public static boolean canPay(Player player, ItemStack gear, long fe) {
+        return player.hasInfiniteMaterials() ? grade(gear) >= 0 : energy(gear) > 0 && energy(gear) >= fe;
+    }
+
+    /**
+     * Takes FE out of the crystal, as much as is there, and says what that was. The player is told
+     * when it runs low and when it is empty.
+     */
+    public static long pay(Player player, ItemStack gear, long fe) {
+        if (player.hasInfiniteMaterials()) {
+            return fe;
+        }
+        ItemStack crystal = crystal(gear);
+        long before = FluxCrystalItem.energyOf(crystal);
+        long paid = Math.min(before, fe);
+        if (paid <= 0) {
+            return 0;
+        }
+        FluxCrystalItem.setEnergy(crystal, before - paid);
+        slots(gear).setStackInSlot(SLOT_CRYSTAL, crystal);
+        long low = FluxCrystalItem.capacity(crystal) / 100 * LOW_PERCENT;
+        if (before == paid) {
+            player.displayClientMessage(Component.translatable("message.actualgenerators.gear.empty", gear.getHoverName()), true);
+        } else if (before > low && before - paid <= low) {
+            player.displayClientMessage(Component.translatable("message.actualgenerators.gear.low", gear.getHoverName(), LOW_PERCENT), true);
+        }
+        return paid;
+    }
+
+    /** Why a tool does nothing. */
+    public static Component saysWhyNot(ItemStack gear) {
+        return Component.translatable(crystal(gear).isEmpty() ? "message.actualgenerators.gear.no_crystal"
+                : "message.actualgenerators.gear.empty", gear.getHoverName());
+    }
+
+    /** Its charge, in the words of every other window. */
+    public static Component saysCharge(ItemStack gear) {
+        return crystal(gear).isEmpty() ? Component.translatable("gui.actualgenerators.gear.no_crystal")
+                : Component.translatable("gui.actualgenerators.energy", Numbers.grouped(energy(gear)), Numbers.grouped(capacity(gear)));
+    }
+
+    /** The FE door a charger finds: it takes and never gives, and asks for the crystal at every call. */
+    public static @Nullable IEnergyStorage door(ItemStack gear) {
+        return gear.getCount() != 1 || crystal(gear).isEmpty() ? null : new Door(gear);
+    }
+
+    private record Door(ItemStack gear) implements IEnergyStorage {
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            ItemStack crystal = crystal(gear);
+            long stored = FluxCrystalItem.energyOf(crystal);
+            int taken = (int) Math.min(FluxCrystalItem.capacity(crystal) - stored,
+                    Math.min(FluxCrystalItem.transferRate(crystal), toReceive));
+            if (taken <= 0) {
+                return 0;
+            }
+            if (!simulate) {
+                FluxCrystalItem.setEnergy(crystal, stored + taken);
+                slots(gear).setStackInSlot(SLOT_CRYSTAL, crystal);
+            }
+            return taken;
+        }
+
+        @Override
+        public int extractEnergy(int toExtract, boolean simulate) {
+            return 0;
+        }
+
+        @Override
+        public int getEnergyStored() {
+            return (int) Math.min(energy(gear), Integer.MAX_VALUE);
+        }
+
+        @Override
+        public int getMaxEnergyStored() {
+            return (int) Math.min(capacity(gear), Integer.MAX_VALUE);
+        }
+
+        @Override
+        public boolean canExtract() {
+            return false;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return true;
+        }
+    }
+
+    /**
+     * A right click with a crystal or a module on the cursor onto the tool in the inventory: one goes
+     * in, and what was there comes back, onto the cursor when that is free and else into the bag.
+     */
+    public static boolean clickedWith(ItemStack gear, ItemStack carried, Slot slot, ClickAction action, Player player,
+            SlotAccess cursor) {
+        if (action != ClickAction.SECONDARY || !slot.allowModification(player) || !(gear.getItem() instanceof Gear kind)) {
+            return false;
+        }
+        int into = kind.slotFor(carried);
+        if (into < 0) {
+            return false;
+        }
+        IItemHandlerModifiable slots = slots(gear);
+        ItemStack out = slots.getStackInSlot(into).copy();
+        slots.setStackInSlot(into, carried.copyWithCount(1));
+        if (carried.getCount() == 1) {
+            cursor.set(out);
+        } else {
+            carried.shrink(1);
+            if (!out.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(out);
+            }
+        }
+        player.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + player.level().getRandom().nextFloat() * 0.4F);
+        return true;
+    }
+
+    // ---- the bar under the item
+
+    /** In the crystals' own colour, so every charge in the mod reads the same. */
+    static final int BAR_COLOUR = 0x4FD8E8;
+
+    static int barWidth(ItemStack gear) {
+        long capacity = capacity(gear);
+        return capacity <= 0 ? 0 : (int) Math.round(Item.MAX_BAR_WIDTH * (double) energy(gear) / capacity);
+    }
+}

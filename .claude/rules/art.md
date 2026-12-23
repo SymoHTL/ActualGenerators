@@ -18,7 +18,7 @@ paths:
 - **A script asserts what the eye would miss** in its `check()`, with a `--selftest` that proves each check red: tiling in
   every orientation, seams, shares. They are `generate_tesla_textures.py`, `generate_ore_textures.py`,
   `generate_shell_variants.py` (also against the picks of `ShellPatternTests`), `generate_chemical_plant_textures.py`,
-  `generate_new_machine_textures.py`, `generate_item_mockups.py` (`coupler_check`) and `generate_icon_candidates.py`.
+  `generate_new_machine_textures.py`, `generate_gear_textures.py`, `generate_item_mockups.py` (`coupler_check`) and `generate_icon_candidates.py`.
 - **A sheet for him** is made from the real textures, shows every way a piece is laid, at wall scale and at 1x, and an
   isometric voxel render of a structure at every size it can be built. Read it pixel by pixel before sending it.
 - Shapes small enough to see at once are a pixel map (`Canvas.paint`), not derived from rules.

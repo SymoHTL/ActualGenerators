@@ -68,7 +68,8 @@ Ripe is what `CropBlock` says; the tag `harvested_at_full_age` names plants with
 seed comes out of the drops; a plant whose drops hold none goes without one. A tree is logs with
 their own leaves over them that stand on earth: a house of logs has none, a mangrove stands on roots
 and a huge fungus on nylium, and those three are left alone. The sapling goes where the lowest log
-was, four for a trunk of 2x2, whether the leaves dropped one or not.
+was, four for a trunk of 2x2, whether the leaves dropped one or not. How a tree is told from the house
+beside it is in [The tools and the Arc Suit](tools-and-suit.md).
 
 ## The Arc Pylon
 

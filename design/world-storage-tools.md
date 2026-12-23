@@ -368,3 +368,81 @@ What section 9 did not say, all of it his to change:
 - The config lets a store go to 15 a side.
 - German: the names in `ModGermanLanguageProvider`.
 - In the showroom they stand east of the base (`/showroom go stores`).
+
+## 11. The tools and the suit before the build (2026-12-23)
+
+Sections 6 and 7 hold what he picked. This is what they left open. All of it is the agent's and his to change.
+
+**The two crystals the sheet did not know.** It was drawn with three; there are five since his pick of the ladder.
+
+| Crystal | Digs as | Speed | Caster: damage, jumps, reach | Suit: armour, toughness, stands firm |
+|---|---|---|---|---|
+| Lead | iron | 6 | 8, 3, 24 | 15, 0, 0 |
+| Nickel | diamond | 8 | 12, 5, 32 | 20, 8, 0 |
+| Silver | diamond | 8.5 | 16, 6, 40 | 20, 10, 0.2 |
+| Lithium | netherite | 9 | 20, 8, 48 | 20, 12, 0.4 |
+| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, 16, 0.6 |
+
+Lead, Nickel and Lithium are the sheet's three grades. The suit without charge is leather: 7 armour.
+
+**The crystal.** A right click with one on the cursor onto the tool in the inventory swaps it, and so does the
+window. It is the battery as it stands: the Flux Coupler and every other mod's charger fill it in the tool, a
+Crystal Charger fills it outside (its slot takes crystals and nothing else), and nothing draws on it. A module goes into its piece the same two ways.
+
+**Tuning Drill.** Its window has three buttons in one row, 1x1, 3x3 and the vein. 3x3 lies flat to the face that
+was hit; a neighbour comes along only if it is dug with a pickaxe or a shovel, is at most three times as hard
+as the block in the middle and is no machine or chest (nothing with a block entity). The vein is for ores (`c:ores`):
+the same block or an ore of the same metal, corners included, 64 at the most; anything else it digs one at a time. Crouched it digs one block. Every block is broken as the player, so a claim is asked for each, and each
+costs 200 FE; what breaks at a touch costs nothing. The other blocks are outlined before the swing. **The
+tuning**: it counts what it has cut of each kind of block, sixteen kinds, and is up to twice as fast on one it has
+cut a thousand of. The window lists the best of them.
+
+**Arc Cutter.** The tree is found as the Harvester finds one: a trunk with its foot on earth and leaves of its own.
+Logs fall as if the player had broken them, 200 FE each; the leaves go with them and drop what decaying ones
+drop, for nothing. No foot or no leaves, and it cuts one log: a house stays. Crouched it cuts one. A click strips
+a log and shears a sheep.
+
+**Arc Caster.** A click fires, once a second. The arc hits the first thing in line, then jumps from monster to
+monster. It never jumps to a player, a villager, a pet or anything with a name. A miss costs the same. Under a
+Tesla Array's storm the shot is free.
+
+**Arc Suit.** The crystal is in the chestplate and serves all four pieces; without the chestplate the others are
+leather. A point of damage the suit takes off costs 5,000 FE. Sight and Breather go into the helmet, Flight into
+the chestplate, the Servo into the leggings, the Damper into the boots, each with a button in that piece's
+window. The Servo draws only while its wearer moves, the Breather under water, Sight while it is on.
+
+**Enchantments.** Drill, Cutter and suit take the ones their kind takes in the game, but for Unbreaking and
+Mending: nothing here wears out. The Caster takes none but the curse of vanishing.
+
+**Recipes.** The crystal is the dear part, and it is bought once; the tool around it is steel, copper and one
+Circuit Board.
+
+| | Made of |
+|---|---|
+| Tuning Drill | 2 Tungsten Ingots, 2 Steel Ingots, Magnet, Circuit Board |
+| Arc Cutter | 3 Steel Ingots, 2 Copper Heating Coils, Polymer, Circuit Board |
+| Arc Caster | 3 Copper Heating Coils, 2 Steel Ingots, Magnet, Polymer, Circuit Board |
+| Arc Helmet | 5 Steel Ingots, a Copper Ingot, 2 Polymer |
+| Arc Chestplate | 5 Steel Ingots, a Copper Ingot, 2 Polymer, Circuit Board |
+| Arc Leggings | 5 Steel Ingots, a Copper Ingot, 2 Polymer |
+| Arc Boots | 4 Steel Ingots, a Copper Ingot, 2 Polymer |
+| Servo | 2 Magnets, a Piston, 2 Polymer, Circuit Board |
+| Damper | 4 Polymer, a Slime Ball, Circuit Board |
+| Sight | Scintillator Crystal, 2 Glass Panes, Circuit Board |
+| Breather | 2 Reactor Glass, 2 Polymer, Circuit Board |
+| Flight | 4 Darmstadtium Ingots, 2 Magnets, 2 Circuit Boards |
+
+**What came up in the build** (2026-12-23, all his to change):
+
+- The suit's recipes in the shape of the game's armour did not fit nine slots with their extras; the table above holds
+  what is built.
+- A hit with the drill or the cutter costs 200 FE like a block, and so does a click that strips or shears; the hits are
+  the game's own pickaxe's and axe's.
+- The Arc Caster cannot be enchanted at all. It sounds like the game's lightning, quieter and higher.
+- The modules are called Sight Module, Breather Module, Flight Module, Servo Module, Damper Module.
+- A piece of the suit that is worn opens its window on a right click in the inventory.
+- Mangroves and the fungi of the Nether are no trees to the Arc Cutter, as to the Harvester; there it cuts one log.
+- Wood laid into a tree's leaves counts as a branch and goes with it, up to four logs past the last leaf. The house
+  behind it stays, and so does one that only touches the trunk. The same now holds for the Harvester.
+- A Crystal Charger takes no tools. They are charged by the Flux Coupler, by any other mod's charger, or by
+  putting in a full crystal.

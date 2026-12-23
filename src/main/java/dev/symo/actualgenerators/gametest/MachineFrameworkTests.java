@@ -4,6 +4,11 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.Tuning;
+import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
@@ -38,6 +43,7 @@ import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
+import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -53,6 +59,7 @@ import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
@@ -1084,6 +1091,11 @@ public final class MachineFrameworkTests {
         player.getInventory().setItem(0, ModItems.FLUX_COUPLER.toStack());
         FluxCouplerMenu coupler = new FluxCouplerMenu(1, player.getInventory(), 0);
         assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots);
+        for (var gear : ModItems.gear()) {
+            player.getInventory().setItem(0, gear.toStack());
+            assertNothingOverlaps(helper, gear.getId().getPath(), GearMenu.chrome((Gear) gear.get()),
+                    new GearMenu(1, player.getInventory(), 0).slots);
+        }
 
         // And so does the logic pad, which is a block but not a machine. Its window has the most
         // buttons of any of them, so it is the one most likely to grow into something.
@@ -2793,6 +2805,9 @@ public final class MachineFrameworkTests {
                     1_000_000, 1_234_567, 12_345_678, 99_999_999, 123_456_789, 999_949_999, 999_950_000, Integer.MAX_VALUE}) {
                 coupler.fitsAsWritten("the coupler's rate at " + rate, FluxCouplerMenu.rateLine(rate));
             }
+            for (var gear : ModItems.gear()) {
+                gearLines(gear.toStack(), language, failures, measured);
+            }
 
             PadWindowTests.LineCheck card = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
                     DialogText.applyChrome(), failures, measured);
@@ -2833,6 +2848,12 @@ public final class MachineFrameworkTests {
         }
         if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
             failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
+        }
+        for (var gear : ModItems.gear()) {
+            Gear kind = (Gear) gear.get();
+            if (!GearMenu.chrome(kind).containsAll(GearMenu.textBoxes(kind))) {
+                failures.putIfAbsent("gear chrome", gear.getId() + ": the chrome lacks a box it writes in: " + GearMenu.textBoxes(kind));
+            }
         }
 
         ActualGenerators.LOGGER.info("[window words] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
@@ -3073,6 +3094,28 @@ public final class MachineFrameworkTests {
                 wrong)) {
             seen.merge("the coupler's switch", 1, Integer::sum);
         }
+        // The buttons of a tool's window, and the pictures of one window are no two alike.
+        for (var gear : ModItems.gear()) {
+            String name = gear.getId().getPath();
+            Map<MachineLayout.Box, Icons.Icon> worn = new java.util.LinkedHashMap<>();
+            if (gear.get() instanceof TuningDrillItem) {
+                for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
+                    worn.put(GearMenu.modeButton(mode), GearMenu.icon(mode));
+                }
+            }
+            Gear kind = (Gear) gear.get();
+            for (int place = 0; place < kind.modules().size(); place++) {
+                worn.put(GearMenu.moduleButton(kind, place), GearMenu.icon(kind.modules().get(place)));
+            }
+            worn.forEach((box, icon) -> {
+                if (pictureFits(name, box, icon, wrong)) {
+                    seen.merge("the gear's buttons", 1, Integer::sum);
+                }
+            });
+            if (worn.values().stream().distinct().count() != worn.size()) {
+                wrong.add(name + ": two of its buttons wear the same picture: " + worn);
+            }
+        }
 
         Set<Class<?>> holders = new java.util.LinkedHashSet<>();
         holders.add(MachineLayout.class);
@@ -3113,10 +3156,44 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
+        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length + GearModule.values().length,
+                "buttons in the windows of the tools and the suit");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
+    }
+
+    /** Every line the window of a tool or a piece of the suit writes: with every crystal and without, at every setting. */
+    private static void gearLines(ItemStack stack, Map.Entry<String, Map<String, String>> language, Map<String, String> failures, int[] measured) {
+        Gear gear = (Gear) stack.getItem();
+        PadWindowTests.LineCheck words = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), GearMenu.textBoxes(gear), failures, measured);
+        words.fitsAsWritten("the title of " + stack, WindowText.title(stack.getHoverName()));
+        for (GearModule module : gear.modules()) {
+            GearPower.slots(stack).setStackInSlot(gear.slotFor(ModItems.gearModule(module).toStack()), ModItems.gearModule(module).toStack());
+        }
+        List<Block> kinds = List.of(Blocks.STONE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CHISELED_RED_SANDSTONE);
+        for (int grade = -1; grade < (gear.takesCrystal() ? ModItems.fluxCrystals().size() : 0); grade++) {
+            if (grade >= 0) {
+                GearPower.slots(stack).setStackInSlot(GearPower.SLOT_CRYSTAL, ModItems.fluxCrystals().get(grade).toStack());
+            }
+            for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
+                if (gear instanceof TuningDrillItem) {
+                    TuningDrillItem.setMode(stack, mode);
+                }
+                for (boolean tuned : new boolean[] {false, true}) {
+                    if (tuned) {
+                        stack.set(ModDataComponents.TUNING.get(), new Tuning(kinds.stream()
+                                .map(kind -> new Tuning.Kind(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(kind), 1_000)).toList()));
+                    } else {
+                        stack.remove(ModDataComponents.TUNING.get());
+                    }
+                    for (PadWindowText.Line line : GearMenu.lines(stack)) {
+                        words.fitsAsWritten(stack.getItem() + " at grade " + grade + ", set to " + mode.id() + ": " + line.box().name(), line);
+                    }
+                }
+            }
+        }
     }
 
     private static boolean isSquareButton(MachineLayout.Box box) {

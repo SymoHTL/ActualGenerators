@@ -37,3 +37,17 @@ actualgenerators:flux_glass
 actualgenerators:flux_rack
 actualgenerators:flux_vault
 actualgenerators:stratum_tank
+
+# The tools and the Arc Suit (design/world-storage-tools.md, section 11)
+actualgenerators:arc_boots
+actualgenerators:arc_caster
+actualgenerators:arc_chestplate
+actualgenerators:arc_cutter
+actualgenerators:arc_helmet
+actualgenerators:arc_leggings
+actualgenerators:breather_module
+actualgenerators:damper_module
+actualgenerators:flight_module
+actualgenerators:servo_module
+actualgenerators:sight_module
+actualgenerators:tuning_drill

@@ -6,7 +6,6 @@ import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -17,10 +16,8 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -33,16 +30,10 @@ import java.util.List;
  * coupler that could be picked up and dropped while its own inventory is on screen would leave the
  * menu pointing at whatever landed in the slot next.
  *
- * <p>Between the component and the screen sits an ordinary {@link SimpleContainer}. That is not
- * ceremony: vanilla's own menu code takes the stack a slot hands out and edits it in place —
- * {@code moveItemStackTo} does exactly this — which works for a container holding live stacks and
- * silently destroys items for a component-backed handler, because what it hands out is a copy of
- * something immutable. So the container holds the live stacks, every change is written straight
- * back onto the item, and anything the coupler does to the component while the window is open is
- * read back in before anything writes the container again: on every tick, every click and the
- * close. The coupler's pass runs in the player's own tick, AFTER this menu's tick, so a click
- * that arrives between the two found the view one pass old and wrote it back over the pass,
- * and the FE the pass had handed to the gear was made twice.
+ * <p>Between the component and the screen sits an {@link ItemContents}. It is read again on every
+ * tick, every click and the close: the coupler's pass runs in the player's own tick, AFTER this
+ * menu's tick, so a click that arrives between the two found the view one pass old and wrote it
+ * back over the pass, and the FE the pass had handed to the gear was made twice.
  */
 public class FluxCouplerMenu extends AbstractContainerMenu {
     /** Flips the coupler on or off. Same id as the machine menus use, for one habit rather than two. */
@@ -94,7 +85,7 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
     private final Inventory playerInventory;
     /** Where the coupler sits in the player's inventory; the stack itself is fetched on demand. */
     private final int couplerSlot;
-    private final CouplerContainer contents;
+    private final ItemContents contents;
 
     public FluxCouplerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, extraData.readVarInt());
@@ -104,7 +95,7 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         super(ModMenus.FLUX_COUPLER.get(), containerId);
         this.playerInventory = playerInventory;
         this.couplerSlot = couplerSlot;
-        this.contents = new CouplerContainer();
+        this.contents = new ItemContents(this::coupler, FluxCouplerItem.SLOT_COUNT);
 
         addSlot(new CrystalSlot(contents, FluxCouplerItem.SLOT_INPUT, INPUT_SLOT_X, INPUT_SLOT_Y));
         addSlot(new WorkingSlot(contents, FluxCouplerItem.SLOT_WORKING, WORKING_SLOT_X, WORKING_SLOT_Y));
@@ -230,6 +221,9 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
     /** Every click (a shift-click comes through here too) starts from what is on the item now. */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (LockedSlot.isSwappedAway(clickType, button, couplerSlot)) {
+            return;
+        }
         contents.refreshFromItem();
         super.clicked(slotId, button, clickType, player);
     }
@@ -258,85 +252,6 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
             slot.setChanged();
         }
         return original;
-    }
-
-    /**
-     * The coupler's four slots as a plain container, kept in step with the component on the item.
-     *
-     * <p>Every change writes straight through, so nothing is ever only half-saved: if the window is
-     * closed, the game quits, or the coupler is handed to someone else, what is on the item is what
-     * was on the screen.
-     */
-    private class CouplerContainer extends SimpleContainer {
-        /** The component as we last read or wrote it, so the coupler's own edits can be told apart. */
-        private @Nullable ItemContainerContents known;
-
-        CouplerContainer() {
-            super(FluxCouplerItem.SLOT_COUNT);
-            refreshFromItem();
-        }
-
-        /** Reloads from the item when something other than this container changed it. */
-        void refreshFromItem() {
-            ItemStack coupler = coupler();
-            if (coupler.isEmpty()) {
-                return;
-            }
-            ItemContainerContents current = coupler.getOrDefault(ModDataComponents.SLOTS.get(), ItemContainerContents.EMPTY);
-            if (current == known) {
-                return;
-            }
-            for (int slot = 0; slot < FluxCouplerItem.SLOT_COUNT; slot++) {
-                // Trailing empty slots are not stored, so the component can be shorter than four.
-                setItemQuietly(slot, slot < current.getSlots() ? current.getStackInSlot(slot) : ItemStack.EMPTY);
-            }
-            known = current;
-        }
-
-        void writeToItem() {
-            ItemStack coupler = coupler();
-            if (coupler.isEmpty()) {
-                return;
-            }
-            List<ItemStack> stacks = new ArrayList<>(FluxCouplerItem.SLOT_COUNT);
-            for (int slot = 0; slot < FluxCouplerItem.SLOT_COUNT; slot++) {
-                stacks.add(getItem(slot));
-            }
-            ItemContainerContents written = ItemContainerContents.fromItems(stacks);
-            coupler.set(ModDataComponents.SLOTS.get(), written);
-            known = written;
-        }
-
-        /** Puts a stack in place without the write-back that {@link #setItem} would trigger. */
-        private void setItemQuietly(int slot, ItemStack stack) {
-            super.setItem(slot, stack);
-        }
-
-        @Override
-        public void setChanged() {
-            super.setChanged();
-            writeToItem();
-        }
-
-        @Override
-        public void setItem(int slot, ItemStack stack) {
-            super.setItem(slot, stack);
-            writeToItem();
-        }
-
-        @Override
-        public ItemStack removeItem(int slot, int amount) {
-            ItemStack removed = super.removeItem(slot, amount);
-            writeToItem();
-            return removed;
-        }
-
-        @Override
-        public ItemStack removeItemNoUpdate(int slot) {
-            ItemStack removed = super.removeItemNoUpdate(slot);
-            writeToItem();
-            return removed;
-        }
     }
 
     /** Crystals only. */
@@ -403,23 +318,6 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         @Override
         public int getMaxStackSize() {
             return Math.max(1, maxUpgrades());
-        }
-    }
-
-    /** The coupler cannot be moved out from under its own window. */
-    private static class LockedSlot extends Slot {
-        LockedSlot(Inventory inventory, int index, int x, int y) {
-            super(inventory, index, x, y);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
         }
     }
 }

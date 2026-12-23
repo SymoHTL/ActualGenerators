@@ -45,6 +45,10 @@ The game's text is in English and German; the guide is in English.
   **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
   its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer.
+- Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
+  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, and leaves the house beside them
+  alone), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
+  Breather, Flight, Servo and Damper.
 - Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where

@@ -112,7 +112,8 @@ It cuts what is ripe and sows it again in the same tick, with a seed out of the 
 - Sugar cane, cactus and bamboo are cut down to their lowest block.
 - **A tree comes down whole**, leaves and all, and a sapling stands where its lowest log was, four
   for a trunk of 2×2. Only the lowest log has to be in the box. A tree has leaves that grew there:
-  the wall of a log house is none.
+  the wall of a log house is none, and a house that only touches the trunk stays. Wood you laid into the
+  leaves counts as a branch: it goes, and up to four logs past it.
 
 Items that lie in its box are not its harvest and stay where they are. What a pack's other plants
 need to be cut is a [tag](pack-makers.md).

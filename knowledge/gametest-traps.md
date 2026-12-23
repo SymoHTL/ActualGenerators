@@ -162,6 +162,13 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `TeslaArrayTests.breakAndPickUp`). A real player and NeoForge's `FakePlayer` both have one,
   so it was the rig's fault. HAZARD: no gate; a test that makes its own `ServerPlayer` past
   `testPlayer` is not seen.
+- **Every test player used to cost four megabytes among the pack's mods, for good.** The server looks a player's
+  advancements up in the player's constructor (`PlayerList.getPlayerAdvancements`), keeps them by UUID and
+  drops them only when the player leaves, which a test player never does. The pack has some nine thousand advancements, so
+  about a thousand players filled five gigabytes and `-Pcompat` hung on an `OutOfMemoryError` with no result
+  (2026-12-23; `jcmd <pid> GC.class_histogram` named `AdvancementProgress`). In its constructor every `testPlayer` now
+  answers with one shared UUID, so they share one set. Gate: `LogicPadTests.testPlayersShareTheirRecords`. Run it with
+  `-XX:+ExitOnOutOfMemoryError`: without it the server hangs instead of ending.
 - **Another mod can take the test reporter.** Iron's Artifice ships a gametest report class
   of its own and sets it as the global reporter, so in a run that carries it no failure is a
   line of the log: the "N required tests failed" line is there and the messages are not. They

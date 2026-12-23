@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.gear.GearModule;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -83,6 +84,12 @@ public final class ModCreativeTabs {
                             output.accept(crystal.get());
                         }
                         output.accept(ModItems.FLUX_COUPLER.get());
+                        for (var gear : ModItems.gear()) {
+                            output.accept(gear.get());
+                        }
+                        for (GearModule module : GearModule.values()) {
+                            output.accept(ModItems.gearModule(module).get());
+                        }
                         output.accept(ModItems.IRON_DUST.get());
                         output.accept(ModItems.COAL_DUST.get());
                         output.accept(ModItems.CALCITE_DUST.get());

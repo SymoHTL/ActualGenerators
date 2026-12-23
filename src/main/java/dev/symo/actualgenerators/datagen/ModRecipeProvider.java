@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -1112,6 +1113,129 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('X', ModItems.LEAD_FLUX_CRYSTAL.get())
                 .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
                 .save(output);
+
+        gear(output);
+    }
+
+    /**
+     * The tools and the suit (design/world-storage-tools.md, section 11): the crystal is the dear
+     * part and is bought once, so what stands round it is steel, copper and one Circuit Board.
+     */
+    private static void gear(RecipeOutput output) {
+        gear(RecipeCategory.TOOLS, ModItems.TUNING_DRILL.get())
+                .pattern("T T")
+                .pattern("SMS")
+                .pattern(" B ")
+                .define('T', ModTags.Items.common("ingots/tungsten"))
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('M', ModItems.MAGNET.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.ARC_CUTTER.get())
+                .pattern("SSH")
+                .pattern("S B")
+                .pattern("H P")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('H', ModItems.COPPER_HEATING_COIL.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_CASTER.get())
+                .pattern("HHH")
+                .pattern("SMS")
+                .pattern(" PB")
+                .define('H', ModItems.COPPER_HEATING_COIL.get())
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('M', ModItems.MAGNET.get())
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_HELMET.get())
+                .pattern("SSS")
+                .pattern("S S")
+                .pattern("PCP")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('P', ModItems.POLYMER.get())
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_CHESTPLATE.get())
+                .pattern("SBS")
+                .pattern("SCS")
+                .pattern("PSP")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_LEGGINGS.get())
+                .pattern("SSS")
+                .pattern("SCS")
+                .pattern("P P")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_BOOTS.get())
+                .pattern("S S")
+                .pattern("SCS")
+                .pattern("P P")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.SIGHT).get())
+                .pattern("GXG")
+                .pattern(" B ")
+                .define('G', Tags.Items.GLASS_PANES)
+                .define('X', ModItems.SCINTILLATOR_CRYSTAL.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.BREATHER).get())
+                .pattern("GBG")
+                .pattern("P P")
+                .define('G', ModItems.REACTOR_GLASS.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.FLIGHT).get())
+                .pattern("DBD")
+                .pattern("M M")
+                .pattern("DBD")
+                .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('M', ModItems.MAGNET.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.SERVO).get())
+                .pattern("MTM")
+                .pattern("PBP")
+                .define('M', ModItems.MAGNET.get())
+                .define('T', Items.PISTON)
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.DAMPER).get())
+                .pattern("PLP")
+                .pattern("PBP")
+                .define('P', ModItems.POLYMER.get())
+                .define('L', Tags.Items.SLIMEBALLS)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+    }
+
+    private static ShapedRecipeBuilder gear(RecipeCategory category, ItemLike result) {
+        return ShapedRecipeBuilder.shaped(category, result)
+                .unlockedBy("has_board", has(ModItems.CIRCUIT_BOARD.get()));
     }
 
     /** A machine: three rows with the Machine Casing already keyed to F in the middle. */

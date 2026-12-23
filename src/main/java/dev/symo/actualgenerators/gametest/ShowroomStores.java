@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -46,7 +48,8 @@ import java.util.UUID;
  * {@link #NETWORK}, since the base's sixteen channels are all taken once other mods are there. The Flux Vault takes the power the machines leave over and charges
  * Lead Flux Crystals in a Crystal Charger at its floor; the Stratum Tank takes the Thermal Brine
  * the Growth Chamber leaves over and fills a cauldron with water out of three fluids; the Depot
- * takes a chest of goods and the charged crystals, and hands iron back out as nuggets.
+ * takes a chest of goods and the charged crystals, and hands iron back out as nuggets. Beside
+ * it stands a chest with the tools and the Arc Suit, ready to be used.
  *
  * <p>Built once and left alone, as the base is: the water, the lava and the charge of one rack's
  * crystals are there before the stores stand, and go over to them as they form.
@@ -73,6 +76,8 @@ public final class ShowroomStores extends BenchStations.Station {
     private static final BlockPos EMPTY_CRYSTALS = new BlockPos(7, 2, 1);
     private static final BlockPos GOODS = new BlockPos(15, 2, 1);
     private static final BlockPos NUGGET_CHEST = new BlockPos(20, 2, 11);
+    /** The three tools and the suit, each with its crystal, the modules, and one more crystal of every metal. */
+    private static final BlockPos GEAR_CHEST = new BlockPos(20, 2, 1);
     private static final List<Item> KINDS = List.of(Items.IRON_BLOCK, Items.COPPER_INGOT, Items.GOLD_NUGGET, Items.REDSTONE,
             Items.OAK_LOG, Items.COBBLESTONE);
 
@@ -218,8 +223,24 @@ public final class ShowroomStores extends BenchStations.Station {
         store.hatch(store.floor()).filter().setStackInSlot(0, StoreRigs.only(new ItemStack(Items.IRON_NUGGET)));
         ShowroomStations.send(pad(helper, store.floor().east(), Direction.WEST, network, false), NUGGETS, TransferKind.ITEM);
         ShowroomStations.chest(helper, NUGGET_CHEST);
+        gear(ShowroomStations.chest(helper, GEAR_CHEST));
         ShowroomStations.take(pad(helper, NUGGET_CHEST.south(), Direction.NORTH, network, false), NUGGETS, TransferKind.ITEM,
                 ShowroomStations.KEEP);
+    }
+
+    private static void gear(IItemHandler chest) {
+        for (int place = 0; place < ModItems.gear().size(); place++) {
+            ItemStack tool = ModItems.gear().get(place).toStack();
+            ItemStack ready = ((Gear) tool.getItem()).takesCrystal() ? GearRigs.fitted(tool, GearRigs.full(GearRigs.LITHIUM)) : tool;
+            ShowroomStations.stock(chest, place, place + 1, () -> ready);
+        }
+        for (GearModule module : GearModule.values()) {
+            ShowroomStations.stock(chest, 9 + module.ordinal(), 10 + module.ordinal(), () -> GearRigs.module(module));
+        }
+        for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
+            ItemStack crystal = GearRigs.full(grade);
+            ShowroomStations.stock(chest, 18 + grade, 19 + grade, () -> crystal);
+        }
     }
 
     private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID on, boolean diamond) {

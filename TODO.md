@@ -104,7 +104,9 @@ machienes/multiblocks / 4 more stuff"
     to change are in `design/world-storage-tools.md`, section 10. Untested in game, on the click list. His
     own test: "warehouse, hmm thats hard, 1 item type per block is kinda little but built it like this and i test
     and see if i like it".
-  - [ ] Tools and the Arc Suit.
+  - [x] Tools and the Arc Suit: the Tuning Drill, the Arc Cutter, the Arc Caster and the Arc Suit with five
+    modules. Built 2026-12-23 (`knowledge/tools-and-suit.md`); the calls that are his to change are in
+    `design/world-storage-tools.md`, section 11. Untested in game, on the click list.
 - [x] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
   Built 2026-12-23: five, Lead / Nickel / Silver / Lithium / Darmstadtium, times four a step from 2M
   FE (`design/battery-chemistries.md`, section 8, with the calls that are his to change). A world that
@@ -942,6 +944,21 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
 - [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
       front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
+- [ ] **The tools and the Arc Suit (2026-12-23)**. `runClient -Pshowroom`, then `/showroom go stores`: the chest at the
+      north end has one of each, charged, with the modules and more crystals beside them.
+      - Any of them: pick a Flux Crystal up in the inventory and right-click the tool with it; the crystal in the picture
+        changes and the old one is on the cursor. Used crouched at nothing the tool opens its window; a piece you
+        wear opens on a right click in the inventory.
+      - **Tuning Drill**: its window has three buttons, 1x1, 3x3 and vein. On 3x3 nine blocks are outlined before the
+        swing and nine go; crouched only one. On vein one swing takes the whole ore. After some stone the
+        window says how much faster it has become on stone.
+      - **Arc Cutter**: cut an oak at its foot: the whole tree falls, leaves and all. Put a log hut against a tree: it
+        stays.
+      - **Arc Caster**: shoot into a few zombies at night: a crack, a blue arc, and it jumps from one to the next. Your
+        dog and a cow beside them take nothing.
+      - **Arc Suit**: with the crystal in the chestplate the armour bar is full, taken out it is leather. Sight: the
+        night is bright. Flight: jump twice. Servo: walk up a hill without jumping. Damper: jump off a tower.
+        Look at the suit on yourself from behind and in front (F5).
 - [ ] **The stores (2026-12-23; every client needs the new jar, the protocol is 5)**. `runClient -Pshowroom`, then
       `/showroom go stores`; or by hand:
       - Any of them: put the controller down, carry Flux Glass and casing, press the Build tab. The walls are

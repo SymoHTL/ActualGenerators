@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "D": {
+      "tag": "c:ingots/darmstadtium"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    }
+  },
+  "pattern": [
+    "DBD",
+    "M M",
+    "DBD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:flight_module"
+  }
+}

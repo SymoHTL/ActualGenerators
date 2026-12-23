@@ -50,10 +50,30 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_DARMSTADTIUM);
         tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
         tag(Tags.Items.TOOLS_WRENCH).add(ModItems.WRENCH.get());
+        gear();
         ores();
     }
 
     /** The ores' items: the blocks' tags copied over, then the lump, the dust and the ingot. */
+    /**
+     * What the game and other mods ask a tool's tag for: which enchantments go on it, whether a
+     * tree or a sheep takes it, whether a mob wears it.
+     */
+    private void gear() {
+        tag(ItemTags.PICKAXES).add(ModItems.TUNING_DRILL.get());
+        tag(ItemTags.SHOVELS).add(ModItems.TUNING_DRILL.get());
+        tag(Tags.Items.MINING_TOOL_TOOLS).add(ModItems.TUNING_DRILL.get());
+        tag(ItemTags.AXES).add(ModItems.ARC_CUTTER.get());
+        tag(Tags.Items.TOOLS_SHEAR).add(ModItems.ARC_CUTTER.get());
+        tag(Tags.Items.MELEE_WEAPON_TOOLS).add(ModItems.ARC_CUTTER.get());
+        tag(Tags.Items.RANGED_WEAPON_TOOLS).add(ModItems.ARC_CASTER.get());
+        tag(ItemTags.VANISHING_ENCHANTABLE).add(ModItems.ARC_CASTER.get());
+        tag(ItemTags.HEAD_ARMOR).add(ModItems.ARC_HELMET.get());
+        tag(ItemTags.CHEST_ARMOR).add(ModItems.ARC_CHESTPLATE.get());
+        tag(ItemTags.LEG_ARMOR).add(ModItems.ARC_LEGGINGS.get());
+        tag(ItemTags.FOOT_ARMOR).add(ModItems.ARC_BOOTS.get());
+    }
+
     private void ores() {
         copy(Tags.Blocks.ORES, Tags.Items.ORES);
         copy(Tags.Blocks.ORES_IN_GROUND_STONE, Tags.Items.ORES_IN_GROUND_STONE);

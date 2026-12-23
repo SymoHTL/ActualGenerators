@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "H": {
+      "item": "actualgenerators:copper_heating_coil"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "HHH",
+    "SMS",
+    " PB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:arc_caster"
+  }
+}

@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -290,6 +291,13 @@ public class FilterMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (!LockedSlot.isSwappedAway(clickType, button, hostSlot)) {
+            super.clicked(slotId, button, clickType, player);
+        }
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int index) {
         // Nothing here takes items, so a shift-click has nowhere to send them.
         return ItemStack.EMPTY;
@@ -298,22 +306,5 @@ public class FilterMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return !filter().isEmpty();
-    }
-
-    /** The filter cannot be moved out from under its own window. */
-    private static class LockedSlot extends Slot {
-        LockedSlot(Inventory inventory, int index, int x, int y) {
-            super(inventory, index, x, y);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
     }
 }
