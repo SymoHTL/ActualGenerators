@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -20,6 +21,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.state.BlockState;
+
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A burst battery: an enormous buffer with an enormous throughput, and a slow leak for sitting on
@@ -124,6 +127,11 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         if (level != null && !level.isClientSide && !ownLeak) {
             passed.add(level.getGameTime(), moved);
         }
+    }
+
+    @Override
+    public @Nullable WorkSound workSound() {
+        return null;
     }
 
     @Override

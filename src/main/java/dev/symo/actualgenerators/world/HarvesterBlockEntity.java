@@ -119,11 +119,6 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return "[Harvester]";
     }
 
-    @Override
-    protected boolean collectsWhatLies() {
-        return true;
-    }
-
     // ------------------------------------------------------------------ what is ripe
 
     @Override

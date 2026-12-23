@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModSounds;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
@@ -1601,6 +1602,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (state.hasProperty(MultiblockControllerBlock.FORMED)
                 && state.getValue(MultiblockControllerBlock.FORMED) != (found != null)) {
             level.setBlock(worldPosition, state.setValue(MultiblockControllerBlock.FORMED, found != null), Block.UPDATE_ALL);
+            if (found != null) {
+                // Only here: a controller loaded with its chunk stands already and forms nothing.
+                level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
+            }
         }
         wake();
         setChanged();

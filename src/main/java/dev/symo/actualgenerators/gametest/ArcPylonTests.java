@@ -22,8 +22,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,6 +34,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -152,6 +156,53 @@ public final class ArcPylonTests {
                 .thenIdle(45)
                 .thenExecute(() -> helper.assertTrue(late[0].getHealth() < late[0].getMaxHealth(), "the creeper that came was not struck"))
                 .thenSucceed();
+    }
+
+    /**
+     * A mob an arc did not kill has nobody to go for, and neither do those it calls. The arc was the
+     * placer's stand-in's, who stood at the ball: whatever survived walked up to the pylon and brought
+     * its kind along, and piglins held it against the placer (Symo, 2026-12-23: "why does the arc
+     * pylon attrakt mobs?").
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void nobodyItStrikesGoesForIt(GameTestHelper helper) {
+        List<Mob> struck = new ArrayList<>();
+        Mob[] called = new Mob[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    struck.add(awake(helper, EntityType.HUSK, FOOT.offset(-2, 0, -2)));
+                    struck.add(awake(helper, EntityType.ZOMBIFIED_PIGLIN, FOOT.offset(2, 0, -2)));
+                    Piglin piglin = awake(helper, EntityType.PIGLIN, FOOT.offset(-2, 0, 2));
+                    piglin.setImmuneToZombification(true);
+                    struck.add(piglin);
+                    struck.add(awake(helper, EntityType.WARDEN, FOOT.offset(2, 0, 2)));
+                    called[0] = awake(helper, EntityType.ZOMBIFIED_PIGLIN, FOOT.offset(4, 0, 0));
+                    stand(helper, "all");
+                })
+                .thenIdle(ONE_ARC)
+                .thenExecuteFor(40, () -> {
+                    struck.forEach(mob -> assertGoesForNobody(helper, mob));
+                    assertGoesForNobody(helper, called[0]);
+                })
+                .thenExecute(() -> struck.forEach(mob ->
+                        helper.assertTrue(mob.getHealth() < mob.getMaxHealth(), mob.getType() + " was struck")))
+                .thenSucceed();
+    }
+
+    /** A mob with its wits about it that cannot walk off. */
+    private static <M extends Mob> M awake(GameTestHelper helper, EntityType<M> type, BlockPos at) {
+        M mob = WorldMachineRigs.still(helper, type, at, true);
+        mob.setNoAi(false);
+        mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        return mob;
+    }
+
+    private static void assertGoesForNobody(GameTestHelper helper, Mob mob) {
+        String who = mob.getType() + " that an arc struck, or that was called,";
+        helper.assertTrue(!(mob.getTarget() instanceof FakePlayer), who + " goes for the pylon");
+        helper.assertTrue(!(mob.getLastHurtByMob() instanceof FakePlayer), who + " holds it against the pylon");
+        helper.assertTrue(mob.getBrain().getMemoryInternal(MemoryModuleType.ANGRY_AT) == null
+                || mob.getBrain().getMemoryInternal(MemoryModuleType.ANGRY_AT).isEmpty(), who + " is angry with the placer");
     }
 
     // ------------------------------------------------------------------ what it keeps

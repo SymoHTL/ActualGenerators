@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "bottom": "actualgenerators:block/pressure_casing_top",
+    "front": "actualgenerators:block/flux_vault_front",
+    "side": "actualgenerators:block/pressure_casing",
+    "top": "actualgenerators:block/pressure_casing_top"
+  }
+}

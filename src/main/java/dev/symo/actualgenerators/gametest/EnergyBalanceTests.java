@@ -710,7 +710,7 @@ public final class EnergyBalanceTests {
     @GameTest(template = ARENA, timeoutTicks = 800)
     public static void geothermalTapRate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
         Supplier<GeothermalTapBlockEntity> generator = () -> at(helper, tap, GeothermalTapBlockEntity.class);
         BlockPos door = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         Outlet outlet = pastHatch(helper, door, Direction.EAST);

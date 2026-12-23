@@ -272,9 +272,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     right) / 64 (ctrl). Four boxed steppers in a row shouted louder than the things that matter
     ("still way too prominent").
   - Defaults that are settled: spread NEAREST_FIRST on every sending pad's link (it is what "send it over there"
-    means), In's redstone mode Ignored, Out's Needs a signal and Push's Needs no signal
+    means), In's and Push's redstone mode Ignored and Out's Needs a signal
     (`PadAction.startsWith`; Out's is his word of 2026-12-18, "pad output redstone should
-    default to needs a signal", Push's the agent's reading of "defaulted to redstone off"), priority 0, keep 0, amount and delay at the tier's limit.
+    default to needs a signal", Push's his of 2026-12-23, "passthough sshould be on ignore redstone
+    default not no signal"), priority 0, keep 0, amount and delay at the tier's limit.
   - How it is actually built, and what not to undo:
     - **A pad is a door for whatever the block behind it pushes** (`PadPassthrough`, the pad
       block's item, fluid and energy capabilities per face, `PadFace.pushItems/pushFluid/
@@ -330,6 +331,24 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       only, the two of that name in `ForeignStructureTests`. HAZARD, no gate: a block whose sides
       each show a PART of its slots and two of them the same part is planned as two; the item
       handler's contract has no question that tells it apart from a furnace.
+    - **An altar is one machine made of single blocks** (2026-12-23). Symo: "i made a draconic evolution
+      crafting setup, 1 network, 21 pads, 18 on injectors with prio -1 and keep 1 item in and energy in,
+      then in the fusion crafter keep 1 and prio 0 but Ae2 doesnt push into it". A fusion core and
+      eighteen injectors were nineteen machines, none of which takes a recipe whole, and five equal
+      furnaces were one part that a Keep of 1 lets in nowhere; a hopper pushes item by item, so it
+      worked. Now: (1) a machine whose pads ALL have a Keep may be part of one
+      (`Machine.mayBePartOfOne`), and when no machine takes the pattern whole and every block the pads
+      reach is empty, those blocks take it together; (2) a part no route takes whole is shared over the
+      routes, at most a receiver's Keep each (`Plan.shareOut`), which also lets a multiblock of ours take
+      a part too big for one hatch over two; (3) the pattern's first item goes to the pad of the highest
+      priority; (4) a mod's altar can be known by name (`ForeignMachines.isAltar`): Draconic Evolution's
+      core and the injectors that know it are one machine, one item an injector, nothing while anything
+      lies in it, the made item included. An injector learns its core when an item goes into the core or
+      somebody clicks it, so the first pattern after building goes by the Keep. Pooling any empty blocks
+      without a Keep was dropped: it made one machine of two of another mod's
+      (`PatternPushTests.thePortsOfAnotherModsStructureAreOneMachineToAPattern`). Cost: nothing on a tick;
+      on a refused push one look at the receivers' slots and at most one more plan. Gates
+      `PatternAltarTests` (every run) and `DraconicEvolutionTests` (`-Pcompat`).
     - **Nothing about the network is computed twice while nothing changes.** A network keeps
       its loaded pads and injectors (`Network.loaded`, `loadedInjectors`), its senders per
       channel and kind (`Network.senders`) and, on every sending link, that link's sorted
@@ -662,19 +681,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       receiver ask In's, the timed senders and a redstone reader Out's, the push door and a whole
       pattern Push's (`PadFace.pushesOn`). A fresh link: In `ALWAYS` ("Ignored"), Out
       `WITH_SIGNAL` ("Needs a signal", since 2026-12-19; `WITHOUT_SIGNAL` before), Push
-      `WITHOUT_SIGNAL` ("Needs no signal": a signal stops it), all three `ALWAYS` on the
+      `ALWAYS` (since 2026-12-23; `WITHOUT_SIGNAL` before, and a pad placed before keeps it, since
+      a save names the mode of every action), all three `ALWAYS` on the
       redstone kind, where a signal is the thing carried; `PadAction.startsWith` is the one place.
       Symo, 2026-12-15: "redstone signal needs to be settable for each action (In, Out, Push) not
       all for 1 (Out and Push are defaulted to redstone off". Until 2026-12-16 a link had ONE
       mode for everything it did, default `ALWAYS`. "Redstone off" read as "Needs no signal" is
-      the agent's reading. What it costs: a fresh sender sends nothing until a signal reaches
+      the agent's reading, and wrong for both. What it costs: a fresh sender sends nothing until a signal reaches
       the pad's own block or Out is set to Ignored, and it wears the bright red corners until
       then (`PadLook`). Fifty-five rig lines set Out to Ignored for that reason.
       In the window: a torch button under each role (the torch, and a chip with the mode's
       picture on its colour; unlit while the role is off, the mode kept), a left click one on,
       a right click one back. Gate `inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`,
       green on its first run and then red three ways: `startsWith` returning `ALWAYS`, the push
-      door asking Out's mode, the receivers asking Out's mode.
+      door asking Out's mode, the receivers asking Out's mode. Its line on a fresh Push was red
+      with the old `startsWith` on 2026-12-23.
     - **Four spreads** (`Distribution`, the SENDING pad's own per channel per kind since
       2026-12-16: `PadChannel.distribution`, save key `Spread`, the ordinal; a cycling button of
       four, which is the cap, settable before the pad is on a network). Symo's pick: "Per sending
@@ -704,13 +725,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       in itself, and a sender's turn is `PadChannel.takeTurn()` (a counter, the list takes it
       modulo each run's length). Round robin and Random therefore reach a lower priority only
       behind every receiver above it, exactly as Nearest first does. Even split needs more,
-      because it stops at a share: `LinkTransfer.Split` (made only when the receivers are of
-      more than one priority) shares among the first run and lets the walk into the next run
-      only when NO pad of the runs so far took all it was offered; the share of the lower run
-      is what is left over its own pads. A whole pattern (`WholePush.push`) sorts the machines
-      by the best priority among their receivers and plans run by run. What it does not do:
-      a receiver that is part-full or held by its block's rate counts as full for that send
-      (it took less than its share), and setting a priority does not itself drop a cached
+      because it stops at a share: see the next entry. A whole pattern (`WholePush.push`) sorts the
+      machines by the best priority among their receivers and plans run by run. What it does not do:
+      setting a priority does not itself drop a cached
       list (the menu's `afterChange` touches the network, which does). Gates
       `PadPriorityTests` and three cases in `PatternPushTests`; red on 2026-12-20 before the
       change (18 of the 21 new tests, each with its own message), and by mutation after it:
@@ -720,6 +737,18 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the furnace above is busy"). The old test of the cursor
       (`theRoundRobinCursorWalksTheQueue`) was rewritten to the turn: its expectation changed
       on purpose.
+    - **Even split hands a full receiver's share on in the same send** (2026-12-23, his "spawner
+      siphon is full of energy while the crystal charger is empty"). A share was what is on offer
+      over the number of receivers, given once: with one charger that had room among nine full
+      crystals' machines the charger got a tenth of the pad's rate and the siphon stayed full.
+      `logistics/Turns` is the order a mover walks its receivers in: under Even split a round
+      gives every receiver of a run its share, the next round shares what is left among those that
+      took all they were offered, at most `ROUNDS` (4) rounds, and only then the next priority's
+      run. A receiver that took less than its share is out for that send, so a full one is asked
+      once a send, as before. The other spreads are one walk. All eight loops of `LinkTransfer`
+      go through it. Gate `SpreadTests` (every kind, by the timed pass and through the door; one
+      hungry among full ones gets it all, equals still share evenly), red on the old code and
+      again with `ROUNDS = 1`.
     - **Even split shares what is on offer, not the budget.** A pass with room for 160 items and
       a chest holding 64 must not hand all 64 to the first receiver; the share comes from
       `min(budget, available)`. Same in all three movers.

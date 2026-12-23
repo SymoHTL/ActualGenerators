@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -29,8 +30,8 @@ import java.util.stream.Stream;
  * <p>A cube of three, five, seven or nine. The floor and the crown are casing, and that is where
  * the hatches go; the four walls between them are Flux Glass or the same casing, mixed as the
  * player likes ("C but the walls can be casing too (top and bottom have to be casings) hatches
- * only allowed at teh top and the bottom"). The controller stands in the middle of the front
- * wall, one block above the floor.
+ * only allowed at teh top and the bottom"). The controller stands where every controller does, in
+ * the middle of the front of the lowest course, which is the floor's front edge.
  *
  * <p>A store makes nothing and pays for nothing, so it takes no upgrade and never works. Its
  * doors are its hatches and the front of the controller itself, both ways: the one controller
@@ -79,15 +80,6 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
     @Override
     public Component previewLabel(int width, int height, int depth) {
         return super.previewLabel(width, width, width);
-    }
-
-    /** The cube round the controller: it stands in the middle of the front wall, one above the floor. */
-    @Override
-    public final BlockPos[] bounds(int width, int height, int depth) {
-        Direction facing = facing(getBlockState());
-        Direction right = facing.getClockWise();
-        BlockPos corner = worldPosition.below().relative(right.getOpposite(), width / 2);
-        return corners(corner, corner.relative(right, width - 1).above(width - 1).relative(facing.getOpposite(), width - 1));
     }
 
     /** Every size there is stands in one place: tried the largest first. */
@@ -186,6 +178,12 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         return stop(isFormed() ? Halt.NONE : Halt.NOT_FORMED);
+    }
+
+    /** It only holds what passes, and that has no sound. */
+    @Override
+    public final @Nullable WorkSound workSound() {
+        return null;
     }
 
     @Override

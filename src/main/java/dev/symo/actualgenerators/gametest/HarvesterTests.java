@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
-import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -13,7 +12,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -306,27 +304,6 @@ public final class HarvesterTests {
             }).thenIdle(20);
         }
         steps.thenSucceed();
-    }
-
-    /** What lies in its area goes into its slots; what lies outside, and what another mod holds there, does not. */
-    @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void itPicksUpWhatLiesInItsArea(GameTestHelper helper) {
-        ItemEntity[] held = new ItemEntity[1];
-        helper.startSequence()
-                .thenExecute(() -> {
-                    stand(helper, MACHINE).setArea(new WorkArea(5, 3, 5, 0, 0, 0));
-                    WorldMachineRigs.lying(helper, Items.APPLE, MACHINE.offset(2, 0, 2));
-                    WorldMachineRigs.lying(helper, Items.STICK, MACHINE.offset(4, 0, 0));
-                    held[0] = WorldMachineRigs.lying(helper, Items.EGG, MACHINE.offset(-2, 0, 0));
-                    held[0].getPersistentData().putBoolean("PreventRemoteMovement", true);
-                })
-                .thenIdle(50)
-                .thenExecute(() -> {
-                    helper.assertValueEqual(held(helper, Items.APPLE), 1, "the apples it picked up");
-                    helper.assertValueEqual(WorldMachineRigs.count(harvester(helper, MACHINE).outputHandler()), 1, "all it picked up");
-                    helper.assertTrue(held[0].isAlive(), "an item another mod holds in place still lies there");
-                })
-                .thenSucceed();
     }
 
     /** Full slots: the crop stands ripe, nothing of it is lost, and it is cut once there is room. */

@@ -35,6 +35,11 @@ public abstract class StructurePorts implements ForeignMachines {
         return port;
     }
 
+    /** {@link ForeignMachines#isAltar}, free to name the mod's classes. */
+    protected boolean altar(Level level, BlockPos structure) {
+        return false;
+    }
+
     @Override
     public final @Nullable BlockPos structureOf(Level level, BlockPos port) {
         if (moved) {
@@ -71,6 +76,19 @@ public abstract class StructurePorts implements ForeignMachines {
         } catch (LinkageError changed) {
             gone(changed);
             return port;
+        }
+    }
+
+    @Override
+    public final boolean isAltar(Level level, BlockPos structure) {
+        if (moved) {
+            return false;
+        }
+        try {
+            return altar(level, structure);
+        } catch (LinkageError changed) {
+            gone(changed);
+            return false;
         }
     }
 

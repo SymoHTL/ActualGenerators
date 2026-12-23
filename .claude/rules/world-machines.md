@@ -36,10 +36,14 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   `BlockShifterTests.aBlockSomebodyElseTookMeanwhileIsNotInItsSlotsToo` and its siblings in `HarvesterTests` and
   `PumpTests`.
 - **What a machine takes goes into its own slots or tank or stays where it is**: full, it stands still and says so,
-  and nothing is thrown on the ground. The one exception is a pylon's full tank, whose orbs lie there. Gates:
+  and nothing is thrown on the ground. The exceptions are a pylon's: the orbs of a full tank, and what the mob that
+  filled its slots dropped past them, which it takes up again (`KEY_FELL_FOR`). Gates:
   `BlockShifterTests.withFullSlotsTheBlockStaysAndGoesOnceThereIsRoom`,
   `HarvesterTests.withFullSlotsTheCropStaysRipe`, `PumpTests.withoutRoomInItsTankTheSourceStays`,
   `ArcPylonTests.withFullSlotsItStrikesNobodyAndGoesOnOnceThereIsRoom`.
+- **What lies in a machine's area is not the machine's**: it takes no item and no orb that it did not bring about
+  itself (Symo, 2026-12-23: "why tf does the harvester collect dropped items?"). Gate:
+  `AreaMachineTests.whatLiesInItsAreaIsLeftThere`, over all four.
 - **Pump takes nothing from a pool that would run dry**: "Pump" draws from a source the game puts back (2x2, three in a
   row) or from a pool of more than `endlessPoolSources` sources and leaves the world as it was; only "Drain" takes a
   source away, and it asks the claim. Gates: `PumpTests.aPoolThatWouldRunDryIsLeftAlone`,
@@ -48,6 +52,10 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`).
 - **An arc never strikes a player, a tame, a young or a named mob**, whatever the button says. Gate:
   `ArcPylonTests.itStrikesOnlyWhomItsButtonSays`.
+- **An arc has no attacker**: the damage names nobody, and the kill is the placer's through `lastHurtByPlayer`. With the
+  stand-in as its attacker whatever lived came for the pylon (Symo, 2026-12-23: "why does the arc pylon attrakt
+  mobs?"), and piglins held it against the placer, whose id the stand-in has. Gate:
+  `ArcPylonTests.nobodyItStrikesGoesForIt`.
 - **A machine two blocks tall has one block entity, in its foot.** Every click, tool and break on the other half goes
   through `MachineBlock.mainPosOf` / `clicked`, never `getBlockEntity(clicked position)`. Gates:
   `ArcPylonTests.everyToolReachesThePylonThroughItsBall`, `ArcPylonTests.brokenAtEitherHalfItIsGoneAndGivesOneItem`,

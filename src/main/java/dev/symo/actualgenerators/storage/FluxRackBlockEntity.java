@@ -169,10 +169,15 @@ public class FluxRackBlockEntity extends BlockEntity {
         changed();
     }
 
+    /** The save key of a cell. */
+    public static String cellKey(int cell) {
+        return KEY_CELL + cell;
+    }
+
     @Override
     public void removeComponentsFromTag(CompoundTag tag) {
         for (int cell = 0; cell < CELLS; cell++) {
-            tag.remove(KEY_CELL + cell);
+            tag.remove(cellKey(cell));
         }
     }
 

@@ -75,7 +75,8 @@ was, four for a trunk of 2x2, whether the leaves dropped one or not.
 Two blocks tall since Symo's "maybe we make the arc pylon 2 high?" (2026-12-23). The foot has the
 block entity; `MachineBlock.mainPosOf(state, pos)` leads every click, wrench, card and break there, and
 the Jade plugin leads the tooltip there (client only, nothing tests it). What dies while a pylon
-strikes dies of it (`striking`): the drops go into its slots, the experience into its tank at 20 mB a
+strikes dies of it (`striking`; the arc names no attacker, the kill is the placer's through
+`lastHurtByPlayer`, for a named one is what every survivor goes for): the drops go into its slots, the experience into its tank at 20 mB a
 point as Liquid Experience (`c:experience`), and a click on the tank with an empty hand drinks it.
 
 `whatTheDeadLeaveIsInItsSlotsAndItsTank` was red once in a run (r284, "Expected the helmets it got to

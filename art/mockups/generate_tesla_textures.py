@@ -81,8 +81,39 @@ def cable(live):
     return picture
 
 
+def bundle():
+    """The end of a standing rod, however thick: the strands cut through, side by side, a charge
+    on a few of them. A strand is three pixels and a gap of one, so the bundle runs on into the
+    next block (Symo, 2026-12-23: "everythign needs conencted textures"; the loose block's end,
+    a square wound round a core, made a grid of squares)."""
+    picture = image()
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle([0, 0, B - 1, B - 1], fill=INK)
+    for row in range(4):
+        for column in range(4):
+            x, y = column * 4, row * 4
+            draw.rectangle([x, y, x + 2, y + 2], fill=COPPER)
+            draw.line([(x, y), (x + 1, y)], fill=COPPER_LIGHT)
+            px(draw, x, y + 1, COPPER_LIGHT)
+            px(draw, x + 2, y + 2, COPPER_DARK)
+            px(draw, x + 1, y + 1, SPARK if (column + 2 * row) % 8 == 1 else COPPER_DARK)
+    return picture
+
+
+def rimmed(picture, outer_light, outer_dark, inner):
+    """The picture where the structure ends: a rim two pixels wide round it, lit from the upper left."""
+    picture = picture.copy()
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle([1, 1, B - 2, B - 2], outline=inner)
+    draw.line([(0, B - 1), (B - 1, B - 1)], fill=outer_dark)
+    draw.line([(B - 1, 0), (B - 1, B - 1)], fill=outer_dark)
+    draw.line([(0, 0), (B - 1, 0)], fill=outer_light)
+    draw.line([(0, 0), (0, B - 1)], fill=outer_light)
+    return picture
+
+
 def cable_top(live):
-    """The end of a rod: the strands cut through, wound round a dark core."""
+    """The end of a loose rod: the strands cut through, wound round a dark core."""
     picture = image()
     draw = ImageDraw.Draw(picture)
     draw.rectangle([0, 0, B - 1, B - 1], fill=INK)
@@ -151,6 +182,15 @@ def cage_top(live):
         px(draw, spot[0], spot[1], INK)
         px(draw, spot[0] + 1, spot[1] + 1, STEEL_DARK)
     draw.rectangle([7, 7, 8, 8], fill=SPARK if live else DEAD_DARK)
+    return picture
+
+
+def cage_plate():
+    """The picked plate without its bevel, which is for where the ring ends: from block to block
+    the ring is one plate, with its bolts and its charge."""
+    picture = cage_top(True)
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle([0, 0, B - 1, B - 1], outline=STEEL)
     return picture
 
 
@@ -260,6 +300,24 @@ def check():
     top = [picture.getpixel((x, 0)) for x in range(B)]
     bottom = [picture.getpixel(((x - 1) % B, B - 1)) for x in range(B)]
     assert top == bottom, "the cable does not tile upwards"
+    # The ends of the rod and of the ring run on both ways, and end in a rim that leaves their middle alone.
+    ends = bundle()
+    for x in range(B):
+        for y in range(B):
+            assert ends.getpixel((x, y))[:3] == INK or x % 4 != 3 and y % 4 != 3, f"a strand of the bundle over its gap at {x},{y}"
+    for name, plain, rim in (("bundle", ends, bundle_end()), ("cage", cage_plate(), cage_top(True))):
+        for y in range(B):
+            for x in range(B):
+                if RIM <= min(x, y) and max(x, y) < B - RIM:
+                    assert plain.getpixel((x, y)) == rim.getpixel((x, y)), f"the {name}'s end is not its plate at {x},{y}"
+        edge = [plain.getpixel((n, B - 1)) != rim.getpixel((n, B - 1)) for n in range(B)]
+        assert sum(edge) >= B * 3 // 4, f"the {name}'s end has no rim"
+    assert len({cage_plate().getpixel((n, m)) for n in range(B) for m in (0, B - 1)}) == 1, "the cage's plate has an edge"
+
+
+def bundle_end():
+    """The bundle where the rod ends: a copper clamp round it."""
+    return rimmed(bundle(), COPPER_LIGHT, COPPER_DARK, INK)
 
 
 def main():
@@ -268,11 +326,13 @@ def main():
         save(cable(False), "tesla_coil"),
         save(cable(True), "tesla_coil_formed"),
         save(cable_top(False), "tesla_coil_top"),
-        save(cable_top(True), "tesla_coil_top_formed"),
+        save(bundle_end(), "tesla_coil_top_formed"),
+        save(bundle(), "tesla_coil_top_panel"),
         save(cage(False), "capacitance_cage"),
         save(cage(True), "capacitance_cage_formed"),
         save(cage_top(False), "capacitance_cage_top"),
         save(cage_top(True), "capacitance_cage_top_formed"),
+        save(cage_plate(), "capacitance_cage_top_panel"),
         save(deck_edge(), "polymer_decking"),
         save(deck_edge(), "polymer_decking_formed"),
         save(plate(), "polymer_decking_panel"),

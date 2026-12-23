@@ -1172,8 +1172,9 @@ public final class LogicPadTests {
      * In, Out and Push each have their own redstone mode (Symo, 2026-12-15: "redstone signal
      * needs to be settable for each action (In, Out, Push) not all for 1 (Out and Push are
      * defaulted to redstone off"), and a fresh pad starts with Out waiting for a signal (Symo,
-     * 2026-12-18: "pad output redstone should default to needs a signal"), Push stopped by one
-     * and In taking whatever the signal says. On the redstone kind all three ignore it: a
+     * 2026-12-18: "pad output redstone should default to needs a signal"), Push and In taking
+     * whatever the signal says (his word of 2026-12-23: "passthough sshould be on ignore redstone
+     * default not no signal"). On the redstone kind all three ignore it: a
      * sender that waited for a signal at its block would never send the one it is there to
      * read. With one mode for the whole link a pad set to stop sending on a signal stopped
      * taking on it too.
@@ -1188,7 +1189,7 @@ public final class LogicPadTests {
                     "In's redstone mode on a fresh " + kind + " link");
             helper.assertValueEqual(link.redstoneMode(PadAction.OUT), signals ? RedstoneMode.ALWAYS : RedstoneMode.WITH_SIGNAL,
                     "Out's redstone mode on a fresh " + kind + " link");
-            helper.assertValueEqual(link.redstoneMode(PadAction.PUSH), signals ? RedstoneMode.ALWAYS : RedstoneMode.WITHOUT_SIGNAL,
+            helper.assertValueEqual(link.redstoneMode(PadAction.PUSH), RedstoneMode.ALWAYS,
                     "Push's redstone mode on a fresh " + kind + " link");
         }
 
@@ -1222,15 +1223,15 @@ public final class LogicPadTests {
                     IItemHandler door = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
                             helper.absolutePos(SOURCE_PAD), Direction.NORTH);
                     helper.assertTrue(door != null, "the rig: the pad's own face answers");
-                    helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 16,
+                    helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 0,
                             "dirt handed back by a Push as a fresh pad has it while a signal is on");
-                    out.setRedstoneMode(PadAction.PUSH, RedstoneMode.ALWAYS);
+                    out.setRedstoneMode(PadAction.PUSH, RedstoneMode.WITHOUT_SIGNAL);
                     helper.assertValueEqual(out.redstoneMode(PadAction.OUT), RedstoneMode.WITH_SIGNAL,
                             "Out's redstone mode after Push's was set");
                     helper.assertValueEqual(out.redstoneMode(PadAction.IN), RedstoneMode.ALWAYS,
                             "In's redstone mode after Push's was set");
-                    helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 0,
-                            "dirt handed back by a Push set to ignore the signal");
+                    helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.DIRT, 16), false).getCount(), 16,
+                            "dirt handed back by a Push that a signal stops, while one is on");
                     helper.assertValueEqual(count(helper, NEAR, Items.DIRT), 16, "dirt at the other end");
                     out.setPush(false);
                     helper.setBlock(besideSender, Blocks.AIR);
@@ -3609,7 +3610,7 @@ public final class LogicPadTests {
     }
 
     /** The picker the last click opened. */
-    private static NetworkPickerMenu picker(GameTestHelper helper, ServerPlayer player) {
+    static NetworkPickerMenu picker(GameTestHelper helper, ServerPlayer player) {
         if (player.containerMenu instanceof NetworkPickerMenu picker) {
             return picker;
         }
@@ -3618,7 +3619,7 @@ public final class LogicPadTests {
     }
 
     /** The pad window the last click opened. */
-    private static LogicPadMenu padWindow(GameTestHelper helper, ServerPlayer player) {
+    static LogicPadMenu padWindow(GameTestHelper helper, ServerPlayer player) {
         if (player.containerMenu instanceof LogicPadMenu menu) {
             return menu;
         }
@@ -3627,7 +3628,7 @@ public final class LogicPadTests {
     }
 
     /** Clicks the named network in the open picker. */
-    private static void pick(GameTestHelper helper, ServerPlayer player, String name) {
+    static void pick(GameTestHelper helper, ServerPlayer player, String name) {
         NetworkPickerMenu picker = picker(helper, player);
         List<LinkNetworkManager.Summary> choices = picker.choices();
         for (int index = 0; index < choices.size(); index++) {

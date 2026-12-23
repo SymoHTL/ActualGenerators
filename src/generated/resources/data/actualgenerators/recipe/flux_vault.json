@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "L": {
+      "tag": "c:storage_blocks/lead"
+    },
+    "P": {
+      "item": "actualgenerators:pressure_casing"
+    }
+  },
+  "pattern": [
+    " B ",
+    "PFP",
+    " L "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:flux_vault"
+  }
+}

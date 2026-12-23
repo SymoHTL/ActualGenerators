@@ -252,7 +252,7 @@ public final class ModBlocks {
     /** The wall block of every multiblock. No block entity, no tick. */
     public static final DeferredBlock<MultiblockCasingBlock> MACHINE_CASING = BLOCKS.registerBlock(
             "machine_casing",
-            MultiblockCasingBlock::new,
+            properties -> new MultiblockCasingBlock(properties, "machine_casing"),
             shell());
 
     /** The plate under a Geothermal Fissure Tap: the bore, laid on the ground. Same block, different look. */
@@ -399,11 +399,17 @@ public final class ModBlocks {
             properties -> new MultiblockCasingBlock(properties, "distillation_tray"),
             shell());
 
-    /** The Chemical Reactor's faces: framed panes, solid (Symo's call 3, "not see through"). */
-    public static final DeferredBlock<MultiblockCasingBlock> REACTOR_GLASS = BLOCKS.registerBlock(
+    /**
+     * The windows of the Chemical Reactor and the Growth Chamber: clear panes in one steel frame a
+     * window (Symo, 2026-12-23: "reactor glass should also be see through"; they were solid before).
+     */
+    public static final DeferredBlock<LatticeBlock> REACTOR_GLASS = BLOCKS.registerBlock(
             "reactor_glass",
-            properties -> new MultiblockCasingBlock(properties, "reactor_glass"),
-            shell().sound(SoundType.GLASS));
+            properties -> new LatticeBlock(properties, "reactor_glass"),
+            shell().sound(SoundType.GLASS)
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false));
 
     /** Sugar to ethanol to ethylene, brine to salt and lithium: the controller of a column of casing and trays. */
     public static final DeferredBlock<RefineryBlock> REFINERY = BLOCKS.registerBlock(

@@ -44,6 +44,9 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   scenes and the test rigs (`MultiblockRigs`) all ask those hooks. The largest size is never under the
   smallest whatever the config says.
 - **"The multiblock" means every block of it, controller included.**
+- **The controller sits in the lowest course, in the middle of the front** of whatever stands there (Symo,
+  2026-12-23), a plate's and a ring's too. Gate:
+  `MultiblockPlanTests.everyControllerIsInTheMiddleOfTheFrontOfTheLowestCourse` (walks `MultiblockPlan.all`).
 - **Never polled.** `revalidate` is a flag set by `shellChanged`, `besideShellChanged` and a chunk load. A
   look walks the SHAPE, not the box. Gate:
   `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`.
@@ -140,7 +143,15 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   block state, no block entity. A wall's detail tiles and the coils' glow are decided in `ShellPattern` and
   nowhere else; each block kind has its own `shares` (a hundred in all, `wrongShares`). Gate:
   `ShellPatternTests`, and by hand the art scripts (`.claude/rules/art.md`).
-- **`getModelData` reads no block more than two from its own**: Sodium's chunk slice holds no more. HAZARD: no
+- **Every block of every standing multiblock runs on into the next one, tops and ends too**, and a hatch
+  wears the plate of every wall it goes into. Gates in `ConnectedTextureTests`, over all plans and sizes:
+  `everyBlockOfAStandingMultiblockRunsOnIntoTheNext`, `everyHatchWearsThePlateOfEveryWallItGoesInto`,
+  `aHatchIsRimmedAsTheWallItIsLetInto` (`ShellPattern.wallOf`, the edge of the structure included),
+  `theGuideShowsWhatBuildLays`. HAZARD: they read the models' JSON; what the client draws from it is not run.
+- **Glass is seen through** (`LatticeBlock`, `noOcclusion`, a translucent model of its own surface). Gate:
+  `ConnectedTextureTests.reactorGlassIsSeenThrough`.
+- **`getModelData` reads no block more than two from its own**: Sodium's chunk slice holds no more. Gate for
+  a hatch's look round itself: `ConnectedTextureTests.aHatchLooksNoFurtherThanTwoBlocks`. HAZARD for the rest: no
   gate; a recording `BlockGetter` in a gametest would be one.
 
 ## Each multiblock

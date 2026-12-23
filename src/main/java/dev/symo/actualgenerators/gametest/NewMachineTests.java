@@ -94,7 +94,7 @@ import static dev.symo.actualgenerators.recipe.ChemicalRecipe.Kind.GROWING;
 public final class NewMachineTests {
     private static final String EMPTY = "empty";
     private static final String FIELD = "field";
-    /** 34 by 7 by 35: the largest ring is thirty-one across and thirty-two deep. */
+    /** 34 by 7 by 35: the largest ring is thirty-one across and thirty-one deep. */
     private static final String RING = "ring";
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     private static final List<ChemicalRecipe.Kind> KINDS = List.of(GROWING, DRILLING, COLLIDING);
@@ -111,17 +111,17 @@ public final class NewMachineTests {
     /** The table of {@code art/mockups/generate_new_machine_candidates.py}, {@code NOTE}, at the shapes he picked. */
     private static final Map<ChemicalRecipe.Kind, List<Drawn>> SHEET = Map.of(
             GROWING, List.of(
-                    new Drawn(3, 4, 3, 2, Map.of("pressure_casing", 26, "reactor_glass", 7)),
-                    new Drawn(5, 6, 5, 36, Map.of("pressure_casing", 74, "reactor_glass", 15)),
-                    new Drawn(7, 8, 7, 126, Map.of("pressure_casing", 146, "reactor_glass", 23))),
+                    new Drawn(3, 4, 3, 2, Map.of("pressure_casing", 25, "reactor_glass", 8)),
+                    new Drawn(5, 6, 5, 36, Map.of("pressure_casing", 73, "reactor_glass", 16)),
+                    new Drawn(7, 8, 7, 126, Map.of("pressure_casing", 145, "reactor_glass", 24))),
             DRILLING, List.of(
                     new Drawn(5, 8, 5, 1, Map.of("extreme_temperature_casing", 32, "drill_pipe", 7, "derrick_frame", 44)),
                     new Drawn(7, 11, 7, 4, Map.of("extreme_temperature_casing", 56, "drill_pipe", 10, "derrick_frame", 80)),
                     new Drawn(9, 14, 9, 9, Map.of("extreme_temperature_casing", 88, "drill_pipe", 13, "derrick_frame", 124))),
             COLLIDING, List.of(
-                    new Drawn(15, 5, 16, 1, Map.of("extreme_temperature_casing", 87, "beam_tube", 45, "beam_magnet", 125, "detector", 51)),
-                    new Drawn(23, 5, 24, 4, Map.of("extreme_temperature_casing", 119, "beam_tube", 77, "beam_magnet", 181, "detector", 51)),
-                    new Drawn(31, 5, 32, 9, Map.of("extreme_temperature_casing", 151, "beam_tube", 109, "beam_magnet", 325, "detector", 51))));
+                    new Drawn(15, 3, 15, 1, Map.of("extreme_temperature_casing", 63, "beam_tube", 47, "beam_magnet", 125, "detector", 5)),
+                    new Drawn(23, 3, 23, 4, Map.of("extreme_temperature_casing", 95, "beam_tube", 79, "beam_magnet", 181, "detector", 5)),
+                    new Drawn(31, 3, 31, 9, Map.of("extreme_temperature_casing", 127, "beam_tube", 111, "beam_magnet", 325, "detector", 5))));
 
     /**
      * What the hologram, Build and the calculator lay at every stop is the shape on the sheet he
@@ -1291,12 +1291,12 @@ public final class NewMachineTests {
         return helper.getLevel().getRecipeManager().getAllRecipesFor(kind.type());
     }
 
-    private static Item item(String path) {
+    static Item item(String path) {
         return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, path));
     }
 
     /** The machine with a hatch in every door it has, the item ones netherite; under way or fresh. */
-    private static void build(GameTestHelper helper, BlockPos corner, ChemicalRecipe.Kind kind, int stop, boolean underWay) {
+    static void build(GameTestHelper helper, BlockPos corner, ChemicalRecipe.Kind kind, int stop, boolean underWay) {
         MultiblockRigs.buildPlant(helper, corner, kind, stop, pos -> true);
         doors(helper, corner, kind, stop);
         if (underWay) {
@@ -1330,11 +1330,11 @@ public final class NewMachineTests {
         return EnergyBalanceTests.at(helper, pos, ChemicalPlantBlockEntity.class);
     }
 
-    private static DrillingRigBlockEntity rig(GameTestHelper helper, BlockPos pos) {
+    static DrillingRigBlockEntity rig(GameTestHelper helper, BlockPos pos) {
         return EnergyBalanceTests.at(helper, pos, DrillingRigBlockEntity.class);
     }
 
-    private static ParticleColliderBlockEntity ring(GameTestHelper helper, BlockPos pos) {
+    static ParticleColliderBlockEntity ring(GameTestHelper helper, BlockPos pos) {
         return EnergyBalanceTests.at(helper, pos, ParticleColliderBlockEntity.class);
     }
 
@@ -1343,13 +1343,13 @@ public final class NewMachineTests {
     }
 
     /** Never short of power this tick. */
-    private static void power(GameTestHelper helper, BlockPos controller) {
+    static void power(GameTestHelper helper, BlockPos controller) {
         ChemicalPlantBlockEntity plant = plant(helper, controller);
         plant.energyStorage().setEnergy(plant.energyStorage().capacity());
     }
 
     /** What the machine keeps, changed as a save that was edited, and read back. */
-    private static void load(GameTestHelper helper, BlockPos controller, Consumer<CompoundTag> change) {
+    static void load(GameTestHelper helper, BlockPos controller, Consumer<CompoundTag> change) {
         var registries = helper.getLevel().registryAccess();
         CompoundTag tag = plant(helper, controller).saveWithoutMetadata(registries);
         change.accept(tag);
@@ -1360,12 +1360,12 @@ public final class NewMachineTests {
         return plant(helper, controller).saveWithoutMetadata(helper.getLevel().registryAccess()).getInt("Beam");
     }
 
-    private static void fill(GameTestHelper helper, BlockPos pos, FluidStack fluid) {
+    static void fill(GameTestHelper helper, BlockPos pos, FluidStack fluid) {
         helper.assertValueEqual(hatch(helper, pos).tank().fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE), fluid.getAmount(),
                 "the hatch takes its fluid");
     }
 
-    private static void put(GameTestHelper helper, BlockPos pos, Item item, int count) {
+    static void put(GameTestHelper helper, BlockPos pos, Item item, int count) {
         IItemHandler slots = hatch(helper, pos).items();
         ItemStack left = new ItemStack(item, count);
         for (int slot = 0; slot < slots.getSlots() && !left.isEmpty(); slot++) {

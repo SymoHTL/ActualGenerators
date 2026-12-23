@@ -5,13 +5,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** A shell block you see through, the Drilling Rig's frame: no face between two of them, light and all goes through. */
+/** A shell block you see through, the Drilling Rig's frame and Reactor Glass: no face between two of them, light and all goes through. */
 public class LatticeBlock extends MultiblockCasingBlock {
     public LatticeBlock(Properties properties) {
         super(properties);
     }
 
-    protected LatticeBlock(Properties properties, String surface) {
+    /** One that is a surface of its own, with a rim where its own kind ends. */
+    public LatticeBlock(Properties properties, String surface) {
         super(properties, surface);
     }
 

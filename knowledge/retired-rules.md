@@ -24,6 +24,11 @@ every quote and date, is in git: `git show 9a6a264:CLAUDE.md`.
 | 2026-12-20 | priority counts under Nearest first only | priority decides before the spread, under every spread; `logic-pads.md` |
 | 2026-12-21 | "nothing is frozen yet" (his, of 2026-12-15) | ids, config keys and save keys are only added; `frozen-ids.md` |
 | 2026-12-22 | a new item gets its line in one of the FTB Continuum 2 era lists | that pack gets fixes only; the line goes into `not-in-this-pack.txt` |
+| 2026-12-23 | Push starts at "Needs no signal" | Push starts at Ignored (his "passthough sshould be on ignore redstone default not no signal"); a placed pad keeps what it has; `logic-pads.md` |
+| 2026-12-23 | an even split leaves a full receiver's share for the next send | the others get it in the same send (`Turns`); `logic-pads.md` |
+| 2026-12-23 | Reactor Glass is not see-through (his call 3 of 2026-12-09, "yes solid") | it is (his "reactor glass should also be see through"); `refinery-and-reactor.md` |
+| 2026-12-23 | the tap's controller stands in the cap, the chamber's and the collider's one block above the floor | every controller sits in the lowest course, in the middle of the front; `multiblocks.md` |
+| 2026-12-23 | a part of a pattern is never split over two routes | never over two machines; over the doors of one it is; `logic-pads.md` |
 | 2026-12-23 | the rules, their stories and the list of standing gates in one CLAUDE.md of 165,000 bytes, loaded into every session (he asked for it to shrink) | a short CLAUDE.md, `.claude/rules/` loaded with the files they cover, stories here; gate `checkTheInstructionFilesStayTrue` |
 
 Two things the old file said that were already untrue when it was split: a "Crystal Resonator" among the

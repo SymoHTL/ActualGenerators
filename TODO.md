@@ -3,6 +3,34 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## From the showroom (Symo, 2026-12-23)
+
+His words: "the crystal charger swaps between -90k to idle every other tick with a max crystal inside /
+also i still think there is smth wrong with like the max transfer, spawner siphon is full of energy
+while the crystal charger is empty / reactor glass should also be see through"
+
+"i found a bug with the AE2 passthrough, i made a draconic evolution crafting setup, 1 network, 21 pads,
+18 on injectors with prio -1 and keep 1 item in and energy in, then in the fusion crafter keep 1 and prio
+0 but Ae2 doesnt push into it, when i place a hopper next tot the provider and copy the settings of trhe
+passthourgh pad to the one the hopper points at everythign works, also passthough sshould be on ignore
+redstone default not no signal"
+
+"also every multiblock heart/brain block needs to be on the bottommost middle (crystal grower is y +1) and
+everythign needs conencted textures bro, dont worry about continuum anymore we stopped playing"
+
+"the supercollider should have a way smaller "housing""
+
+Built 2026-12-23, not yet seen in a client (the clicks are under "In game, not yet seen"):
+
+- [x] 1, the Crystal Charger works evenly instead of in jumps.
+- [x] 2, an even split hands a full receiver's share to the ones that still take, in the same send.
+- [x] 3, Reactor Glass is see through.
+- [x] 4, a pattern of AE2 into a Draconic Evolution fusion setup (an altar and its pedestals).
+- [x] 5, a fresh pad's Push starts on "Ignored".
+- [x] 6, the controller of every multiblock sits in the bottom course, in the middle of the front.
+- [x] 7, every block of every multiblock has a connected texture.
+- [x] 8, the Particle Collider's housing is much smaller.
+
 ## General improvements (Symo, 2026-12-22; `design/recipe-viewer.md`)
 
 His words: "ok, general improvements we need todo, 1 JEI multiblock tier calculator / 2 JEI
@@ -38,12 +66,10 @@ machienes/multiblocks / 4 more stuff"
   furnace: its hatch does not know its furnace.
 - [ ] His to change in the chemicals: an AE2 pattern with a chemical in it is refused whole, as
   before; the rate and the price are a fluid's; radioactive ones move like any other.
-- [ ] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" There is no sound of
-  ours: no sound file, no registered sound, and every machine works without a noise. What is heard
-  is the game's own (the click in a window, blocks placed and broken, an upgrade fitted, a Filter
-  taking a block's contents, Corium's burn, the Tesla Array's thunder and rain). Twelve samples went to him the same day, six
-  moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`). Picked that night
-  (section 3 there): Laboratory everywhere but the Electric Blast Furnace, which is Workshop. To build.
+- [x] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" Twelve samples went to him the
+  same day, six moments in two styles; picked that night (`design/sounds.md` section 3): Laboratory everywhere but the
+  Electric Blast Furnace, which is Workshop. Built 2026-12-23, reviewed by ear the same day and made again but for two (`design/sounds.md` section 5);
+  every clip has his yes since the third page (section 6); untested in game, on the click list, with the calls that are his to change in section 4 there.
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/
   wrench-and-other-mods.md`); untested in game, on the click list.
@@ -66,6 +92,13 @@ machienes/multiblocks / 4 more stuff"
   - [ ] His to change in the four: two recipes that differ from the sheet, the first boxes, whom an arc
     spares, which trees stay, the windows' layout, the German names (`design/world-storage-tools.md`,
     section 8). And his own question, "maybe we make the arc pylon 2 high?": built two high.
+  - [x] From the showroom, 2026-12-23: "why tf does the harvester collect dropped items?" It takes nothing it
+    did not cut itself now, and the Arc Pylon nothing its own dead did not drop. "why does the arc pylon
+    attrakt mobs?" The arc has no attacker any more, so what survives one has nobody to go for. Untested
+    in game, on the click list.
+  - [ ] "why does the block place/breaker thingy stack items to 72?" (2026-12-23) Every machine's slot holds
+    eight batches, and with its Stack Upgrades a batch is nine blocks. His to say whether a slot should
+    stop at whole stacks (64, 128, ...).
   - [ ] Their place in the sounds, once both branches are on the main line: they are silent now.
   - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
     connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
@@ -891,6 +924,22 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Crystal Charger and the even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the
+      largest crystal in it: the charger's FE/t stays one steady number instead of jumping between -90k and
+      idle, and no siphon sits full while the charger is empty.
+- [ ] **AE2 into the Draconic Evolution fusion setup (2026-12-23)**. One network, the provider's pad, the core's pad on
+      priority 0, the injectors' on -1. Click the core once (it finds its injectors), then ask AE2 for the
+      craft: the first item of the pattern lies on the core, one item on every injector, the craft starts with the
+      redstone signal, and the next one goes in when the made item is out. No Keep needed.
+- [ ] **A fresh pad's Push says "Ignored" (2026-12-23)**. Place a new pad, open Push: Redstone is on "Ignored". A pad
+      that stood before keeps what it had.
+- [ ] **Controllers at the bottom, joined walls, glass (2026-12-23)**. Every structure from before says it is not
+      formed until its controller stands in the lowest course, in the middle of the front (what is in it stays): Growth
+      Chamber, Geothermal Fissure Tap (in the plate's front edge now), Particle Collider. Then look at the
+      roofs and the edges: one plate with one rim round it, no grid; a hatch at an edge has the wall's own edge
+      (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
+- [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
+      front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
 - [ ] **The four machines that work in the world (2026-12-23; every client needs the new jar, the
       protocol is 4)**. `runClient -Pshowroom`, then `/showroom go world` and `/showroom go plants`; or
       by hand:
@@ -904,11 +953,22 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
         says why it stands still. On "Drain" the pool is gone from the top down, and cobblestone in its slot
         fills the hole.
       - **Harvester**: ripe wheat is cut and stands there young in the same moment. An oak comes down
-        whole and a sapling stands where its trunk was.
+        whole and a sapling stands where its trunk was. Throw a stone into its area: it stays there.
       - **Arc Pylon**: two blocks tall. Zombies in its box are struck by arcs that jump from one to
         the next; their drops are in its slots, the tank fills with Liquid Experience and a click on it
         with an empty hand gives you the levels. A cow is struck only after the button says all, your dog
-        never. With the mouse on its ball, Jade shows the machine.
+        never. What an arc did not kill goes on as before and does not walk up to the pylon. With the mouse on
+        its ball, Jade shows the machine.
+- [ ] **Sounds (2026-12-23; the playing is client code no test loads)**. In the showroom, with the Blocks slider up and
+      subtitles on: (1) Walk past the Resonance Crusher while it works: a low, quiet ringing that goes on without a gap or a click,
+      another note for another ore, and it fades within a second or two of the last item. (2) Walk along several machines
+      of one kind: it gets no louder than two of them, and the loop hands over as you walk without popping. (3) Finish a
+      multiblock with its last block: one short clank; leave and come back: none. (4) The Particle Collider from a standing
+      beam: the note climbs for a minute, a strike when a batch is through. (5) The Tesla Array at work, its small and its
+      largest size: the larger is deeper. (6) The Drilling Rig on its way down clanks about once a second; an explosion
+      beside a working Growth Chamber cracks. (7) Link a pad, then leave the network: one dull knock each, the second lower. (8) Set
+      `machineVolume = 0` in `config/actualgenerators-client.toml`: the machines are silent, the Linking Tool is not. Say
+      of each clip whether it annoys after five minutes: most run all day.
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
       server changed, the main line's jar every client too: its protocol is 3)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;

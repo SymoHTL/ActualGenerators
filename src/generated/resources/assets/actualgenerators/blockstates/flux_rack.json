@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/flux_rack"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/flux_rack_formed"
+    }
+  }
+}

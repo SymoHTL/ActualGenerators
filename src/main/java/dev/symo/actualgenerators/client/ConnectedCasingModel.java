@@ -1,19 +1,15 @@
 package dev.symo.actualgenerators.client;
 
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonObject;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.BlockElementFace;
@@ -33,9 +29,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.ChunkRenderTypeSet;
+import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.neoforged.neoforge.client.model.IDynamicBakedModel;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.client.model.data.ModelProperty;
@@ -62,7 +62,8 @@ import java.util.function.Function;
  * and a casing its own face. Where a formed shell block stands past an edge, that edge's rim and
  * corners are drawn from the {@code panel} texture, the plain plate that runs on into the next
  * block; where nothing formed stands there, from the frame, the block's own rim. A block with
- * nothing formed round it is therefore drawn exactly as its frame texture. Which neighbours are
+ * nothing formed round it is therefore drawn exactly as its frame texture, and a rim runs past a
+ * joined block's edge in a straight line, without the corner it has where it ends. Which neighbours are
  * joined is read off the blocks round it when the chunk is built ({@link Baked#getModelData}),
  * the way connected-texture mods do it, so there is no block state to carry and no block entity
  * to ask.
@@ -89,45 +90,48 @@ import java.util.function.Function;
  * {@code se} or {@code sw} say which corner of the block the texture's top-left corner lands
  * on, {@code swap} runs its rows the other way; the texture is laid from the block's own
  * corners, so a ring on the tap's plate bends round the plate's centre from above and from
- * below alike. And on a hatch, every face wears a marker for what it lets through, read off the
+ * below alike. That is for a piece that is laid. Any other block whose ends are not its sides says
+ * {@code end_panel} and {@code end_frame}: the plate its top and bottom run on with into the next
+ * block's, and the same with the rim where they end; and a hatch's {@code panel_<name>_end} is
+ * that plate of a wall it stands in. And on a hatch, every face wears a marker for what it lets through, read off the
  * hatch's faces: input, output, or the two split along the diagonal.
  *
  * <p>{@code see_through} is for a block with holes, the Drilling Rig's girders: it is drawn on the
  * cutout layer, and every face from behind as well, so that through the near side of a leg one
  * sees its far side and not the sky.
  *
- * <p>{@code own_surface} is for a block that joins its own kind and nothing else: Flux Glass, the
- * Flux Rack, the Crate. Past an edge where anything else stands it wears its own rim, so a window
- * let into a casing wall is framed, and a loose one joins nothing.
+ * <p>{@code own_surface} is for a block that joins its own kind and nothing else: the two glasses,
+ * the Flux Rack, the Crate. Past an edge where anything else stands it wears its own rim, so a
+ * window let into a casing wall is framed, and a loose one joins nothing.
  *
  * <p>{@code cells} is the Flux Rack's: the middle of every face is four cells, each drawn from
  * the same quarter of {@code cell_0} (empty) to {@code cell_5} by the crystal in it, read off the
- * rack when the chunk is built and off the stack for the item ({@link #cellsOf}).
+ * rack when the chunk is built ({@link FluxRackBlockEntity#look}) and off the stack for the item.
  *
  * <p>A block that stands in more than one kind of wall -- a hatch, which goes into a casing box
- * and into the array's deck alike -- names the other surfaces it {@code joins}: for each, a
- * {@code panel_<name>} texture, drawn along an edge past which a formed block of THAT surface
- * stands ({@link MultiblockCasingBlock#surface()}), so a hatch let into the deck is rimmed with
- * decking and one in a casing wall with casing plate. Symo, 2026-09-09: "always make sure every
+ * and into the array's deck alike -- names the {@code wall} its {@code panel} and {@code frame}
+ * are of and the other surfaces it {@code joins} ({@link MultiblockCasingBlock#surface()}): for
+ * each, a {@code panel_<name>} texture, the plate that wall runs on with, and a
+ * {@code frame_<name>}, the rim it has where it ends. Which wall it is let into is read off the
+ * blocks round it ({@link ShellPattern#wallOf}), and it is rimmed as a block of that wall is on
+ * every side: a hatch in the deck runs on in decking and ends in the deck's rim. Symo, 2026-09-09: "always make sure every
  * hatch and the multiblock controller have full connectable textures with their machines".
  *
  * <p>Model JSON: {@code {"loader": "actualgenerators:connected_casing", "textures": {"panel":
- * ..., "frame": ..., "particle": ..., "top": ..., "front": ..., "variant_1": ...,
- * "panel_polymer_decking": ..., "glow": ...}, "top_map": "nw", "front": "north", "variants": 4,
- * "shares": [55, 17, 12, 10, 6], "glows": true, "see_through": true, "own_surface": true, "cells": true,
- * "joins": ["polymer_decking"]}}, written by
- * datagen; shares that are not one a tile, each above nought, adding up to a hundred, are
+ * ..., "frame": ..., "particle": ..., "top": ..., "end_panel": ..., "end_frame": ..., "front": ...,
+ * "variant_1": ..., "panel_polymer_decking": ..., "frame_polymer_decking": ..., "glow": ...}, "top_map": "nw", "front": "north",
+ * "variants": 4, "shares": [55, 17, 12, 10, 6], "glows": true, "see_through": true, "own_surface": true,
+ * "cells": true, "wall": "machine_casing", "joins": ["polymer_decking"]}}, written by datagen; shares that are not one a tile, each above nought, adding up to a hundred, are
  * refused ({@link ShellPattern#shares}).
  */
 public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCasingModel> {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "connected_casing");
     public static final IGeometryLoader<ConnectedCasingModel> LOADER = ConnectedCasingModel::read;
 
-    /**
-     * Four bits per direction: nothing formed there (0), a formed block rimmed with the plain
-     * panel (1), or one of the {@code joins} surfaces (2 and up).
-     */
+    /** A bit per direction: whether a formed block stands there, so that the block runs on into it. */
     private static final ModelProperty<Integer> JOINED = new ModelProperty<>();
+    /** The wall a block with {@code joins} is let into, by its place among them ({@link ShellPattern#wallOf}). */
+    private static final ModelProperty<Integer> WALL = new ModelProperty<>();
     /** Two bits per direction: the {@link IoMode} of a hatch's face, for its marker. */
     private static final ModelProperty<Integer> MARKERS = new ModelProperty<>();
     /** Which middle tile this block wears, from its position. */
@@ -137,11 +141,13 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
      * that the run goes on past that side; 0 for a block that does not glow.
      */
     private static final ModelProperty<Integer> GLOW = new ModelProperty<>();
-    /** What is in a rack's cells, {@link FluxRackBlockEntity#CELL_BITS} bits a cell; absent for every other block. */
-    static final ModelProperty<Integer> CELLS = new ModelProperty<>();
+    /** What is in a rack's cells, as {@link FluxRackBlockEntity#look} says it; absent for every other block. */
+    private static final ModelProperty<Integer> CELLS = new ModelProperty<>();
     /** The glowing tiles by which of a face's edges the run goes on past: neither, u-min, u-max, both. */
     private static final String[] GLOW_TILES = {"glow_alone", "glow_right_end", "glow_left_end", "glow"};
     private static final float RIM = 2.0F;
+    /** How many ways a face's four edges can be, each with something formed past it or not. */
+    private static final int WAYS = 16;
     private static final float[] BANDS = {0.0F, RIM, 16.0F - RIM, 16.0F};
     /** Per face, the neighbours past the texture's u-min, u-max, v-min and v-max edges. */
     private static final Direction[][] EDGES = new Direction[Direction.values().length][];
@@ -187,21 +193,21 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
     /** Of a hundred blocks, how many wear the plain panel and then each detail tile; empty for none. */
     private final int[] shares;
     private final boolean glows;
-    /** The other surfaces this block is rimmed with when it stands in them, by name. */
-    private final List<String> joins;
+    /** The walls a hatch goes into, by name: the one its own panel and frame are of, then those it {@code joins}. Empty for any other block. */
+    private final List<String> walls;
     /** Detail tiles on the lowest of the block's courses only ({@link ShellPattern#middleFor(net.minecraft.world.level.BlockGetter, BlockPos, BlockState, int[], boolean)}). */
     private final boolean lowestCourseOnly;
     private final boolean seeThrough;
     private final boolean ownSurface;
     private final boolean cells;
 
-    private ConnectedCasingModel(@Nullable TopMap topMap, @Nullable Direction front, int[] shares, boolean glows, List<String> joins,
+    private ConnectedCasingModel(@Nullable TopMap topMap, @Nullable Direction front, int[] shares, boolean glows, List<String> walls,
                                  boolean lowestCourseOnly, boolean seeThrough, boolean ownSurface, boolean cells) {
         this.topMap = topMap;
         this.front = front;
         this.shares = shares;
         this.glows = glows;
-        this.joins = joins;
+        this.walls = walls;
         this.lowestCourseOnly = lowestCourseOnly;
         this.seeThrough = seeThrough;
         this.ownSurface = ownSurface;
@@ -211,16 +217,17 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
     private static ConnectedCasingModel read(JsonObject json, JsonDeserializationContext context) {
         TopMap topMap = json.has("top_map") ? TopMap.valueOf(GsonHelper.getAsString(json, "top_map").toUpperCase(Locale.ROOT)) : null;
         Direction front = json.has("front") ? Direction.byName(GsonHelper.getAsString(json, "front")) : null;
-        List<String> joins = new ArrayList<>();
+        List<String> walls = new ArrayList<>();
         if (json.has("joins")) {
+            walls.add(GsonHelper.getAsString(json, "wall"));
             for (var name : GsonHelper.getAsJsonArray(json, "joins")) {
-                joins.add(name.getAsString());
+                walls.add(name.getAsString());
             }
         }
         return new ConnectedCasingModel(topMap, front, ShellPattern.shares(json), GsonHelper.getAsBoolean(json, "glows", false),
-                List.copyOf(joins), GsonHelper.getAsBoolean(json, "lowest_course_only", false),
-                GsonHelper.getAsBoolean(json, "see_through", false),
-                GsonHelper.getAsBoolean(json, "own_surface", false), GsonHelper.getAsBoolean(json, "cells", false));
+                List.copyOf(walls), GsonHelper.getAsBoolean(json, "lowest_course_only", false),
+                GsonHelper.getAsBoolean(json, "see_through", false), GsonHelper.getAsBoolean(json, "own_surface", false),
+                GsonHelper.getAsBoolean(json, "cells", false));
     }
 
     @Override
@@ -230,11 +237,31 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                            ModelState state,
                            ItemOverrides overrides) {
         TextureAtlasSprite frame = sprites.apply(context.getMaterial("frame"));
-        // The plain panel first, then the plate of each surface this block may stand in.
-        TextureAtlasSprite[] panels = new TextureAtlasSprite[joins.size() + 1];
+        // The plain panel first, then the plate of each surface this block may stand in; and their rims.
+        TextureAtlasSprite[] panels = new TextureAtlasSprite[Math.max(walls.size(), 1)];
+        TextureAtlasSprite[] frames = new TextureAtlasSprite[panels.length];
         panels[0] = sprites.apply(context.getMaterial("panel"));
-        for (int i = 0; i < joins.size(); i++) {
-            panels[i + 1] = sprites.apply(context.getMaterial("panel_" + joins.get(i)));
+        frames[0] = frame;
+        for (int i = 1; i < panels.length; i++) {
+            panels[i] = sprites.apply(context.getMaterial("panel_" + walls.get(i)));
+            frames[i] = sprites.apply(context.getMaterial("frame_" + walls.get(i)));
+        }
+        // The same for the top and the bottom: another plate where a surface has one for its ends.
+        TextureAtlasSprite endFrame = context.hasMaterial("end_frame") ? sprites.apply(context.getMaterial("end_frame")) : null;
+        TextureAtlasSprite[] endPanels = panels.clone();
+        if (context.hasMaterial("end_panel")) {
+            endPanels[0] = sprites.apply(context.getMaterial("end_panel"));
+        }
+        TextureAtlasSprite[] endFrames = frames.clone();
+        if (endFrame != null) {
+            endFrames[0] = endFrame;
+        }
+        for (int i = 1; i < panels.length; i++) {
+            String end = walls.get(i) + "_end";
+            if (context.hasMaterial("panel_" + end)) {
+                endPanels[i] = sprites.apply(context.getMaterial("panel_" + end));
+                endFrames[i] = sprites.apply(context.getMaterial("frame_" + end));
+            }
         }
         TextureAtlasSprite top = context.hasMaterial("top") ? sprites.apply(context.getMaterial("top")) : null;
         TextureAtlasSprite frontSprite = front != null && context.hasMaterial("front") ? sprites.apply(context.getMaterial("front")) : null;
@@ -262,11 +289,11 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             contents[i] = sprites.apply(context.getMaterial("cell_" + i));
         }
         // No rim of its own and none of another surface: a face is one picture, drawn as one quad.
-        boolean seamless = joins.isEmpty() && frontSprite == null && !cells
+        boolean seamless = walls.isEmpty() && frontSprite == null && !cells
                 && frame.contents().name().equals(panels[0].contents().name());
-        return new Baked(frame, panels, joins, middles, shares, glowTiles, seamless, top, topMap == null ? TopMap.NW : topMap,
-                frontSprite == null ? null : front, frontSprite, markers, context.useAmbientOcclusion(), lowestCourseOnly, seeThrough,
-                ownSurface, contents, context.getTransforms());
+        return new Baked(frame, panels, frames, endFrame != null, endPanels, endFrames, walls, middles, shares, glowTiles, seamless, top,
+                topMap == null ? TopMap.NW : topMap, frontSprite == null ? null : front, frontSprite, markers,
+                context.useAmbientOcclusion(), lowestCourseOnly, seeThrough, ownSurface, contents, context.getTransforms());
     }
 
     static final class Baked implements IDynamicBakedModel {
@@ -281,20 +308,25 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final int[] shares;
         /** Whether a face is one quad of its middle tile, there being no rim to draw. */
         private final boolean seamless;
-        private final List<String> joins;
-        /** What an edge can be: the block's own rim, the plain panel, then each joined surface. */
-        private final int base;
-        /** How many ways a face's four edges can be, {@code base} to the fourth. */
+        private final List<String> walls;
+        /** How many ways a face can be laid by its edges: one for a face with no rim. */
         private final int combos;
         /**
-         * Per middle tile, per face and per way its edges can be, the quads: laid the first time a
-         * chunk asks and kept. A hatch may stand in five kinds of wall, which is 7,776 ways its
-         * faces can be; a world shows a handful of them, and laying them all at load kept lists
-         * for every one of thirty-seven hatches.
+         * Per wall a hatch is let into (one for any other block), per middle tile, per face and per
+         * way its edges can be, the quads: laid the first time a chunk asks and kept, a wall's
+         * whole table too. A hatch may stand in five kinds of wall; a world shows a handful of the
+         * ways its faces can be, and laying them all at load kept lists for every one of
+         * thirty-seven hatches.
          */
-        private final AtomicReferenceArray<List<BakedQuad>> quads;
+        private final AtomicReferenceArray<AtomicReferenceArray<List<BakedQuad>>> quads;
         /** What each entry of {@link #quads} is laid from: the sprites, and the quads they share. */
         private final TextureAtlasSprite[] panels;
+        /** The rim each wall has where the structure ends, the block's own first. */
+        private final TextureAtlasSprite[] frames;
+        /** Whether the block's own top and bottom are not its sides; and every wall's plates and rims there. */
+        private final boolean ownEnds;
+        private final TextureAtlasSprite[] endPanels;
+        private final TextureAtlasSprite[] endFrames;
         private final TextureAtlasSprite[] middleTiles;
         private final @Nullable TextureAtlasSprite top;
         private final TopMap topMap;
@@ -302,12 +334,12 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final @Nullable TextureAtlasSprite frontSprite;
         private final Map<Cell, BakedQuad> cells = new ConcurrentHashMap<>();
         private final boolean seeThrough;
+        private final boolean ownSurface;
         /** Per face and per mode, the marker quad; empty where there is nothing to mark. */
         private final List<List<BakedQuad>> markerQuads = new ArrayList<>(Direction.values().length * 4);
         /** Per horizontal face (by its 2D value) and per glowing tile, the quad; null for a block that never glows. */
         private final @Nullable List<List<BakedQuad>> glowQuads;
         private final boolean lowestCourseOnly;
-        private final boolean ownSurface;
         /** Per face, quarter and what is in it, the quad of a rack's cell; empty for a block without cells. */
         private final List<BakedQuad> cellQuads = new ArrayList<>();
         /** A rack as an item by what is in its cells: made on the first look at one and kept. */
@@ -315,40 +347,44 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final ItemTransforms transforms;
         private final ItemOverrides overrides;
 
-        Baked(TextureAtlasSprite frame, TextureAtlasSprite[] panels, List<String> joins, TextureAtlasSprite[] middleTiles,
-              int[] shares, @Nullable TextureAtlasSprite[] glowTiles, boolean seamless,
-              @Nullable TextureAtlasSprite top, TopMap topMap,
-              @Nullable Direction front, @Nullable TextureAtlasSprite frontSprite,
-              TextureAtlasSprite[] markers, boolean ambientOcclusion, boolean lowestCourseOnly, boolean seeThrough,
-              boolean ownSurface, TextureAtlasSprite[] contents, ItemTransforms transforms) {
+        Baked(TextureAtlasSprite frame, TextureAtlasSprite[] panels, TextureAtlasSprite[] frames, boolean ownEnds,
+              TextureAtlasSprite[] endPanels, TextureAtlasSprite[] endFrames, List<String> walls,
+              TextureAtlasSprite[] middleTiles, int[] shares,
+              @Nullable TextureAtlasSprite[] glowTiles, boolean seamless, @Nullable TextureAtlasSprite top, TopMap topMap,
+              @Nullable Direction front, @Nullable TextureAtlasSprite frontSprite, TextureAtlasSprite[] markers,
+              boolean ambientOcclusion, boolean lowestCourseOnly, boolean seeThrough, boolean ownSurface,
+              TextureAtlasSprite[] contents, ItemTransforms transforms) {
             this.frame = frame;
             this.panels = panels;
+            this.frames = frames;
+            this.ownEnds = ownEnds;
+            this.endPanels = endPanels;
+            this.endFrames = endFrames;
             this.middleTiles = middleTiles;
             this.top = top;
             this.topMap = topMap;
             this.front = front;
             this.frontSprite = frontSprite;
             this.seeThrough = seeThrough;
+            this.ownSurface = ownSurface;
             this.lowestCourseOnly = lowestCourseOnly;
             this.ambientOcclusion = ambientOcclusion;
             this.middles = middleTiles.length;
             this.shares = shares;
             this.seamless = seamless;
-            this.joins = joins;
-            this.base = panels.length + 1;
-            this.combos = seamless ? 1 : base * base * base * base;
-            this.quads = new AtomicReferenceArray<>(Math.max(middles, 1) * Direction.values().length * combos);
-            this.ownSurface = ownSurface;
+            this.walls = walls;
+            this.combos = seamless && !ownEnds ? 1 : WAYS;
+            this.quads = new AtomicReferenceArray<>(panels.length);
             this.transforms = transforms;
             this.overrides = contents.length == 0 ? ItemOverrides.EMPTY : new CellOverrides();
             FaceBakery bakery = new FaceBakery();
             if (contents.length > 0) {
                 for (Direction face : Direction.values()) {
                     for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                        float u = cell % 2 == 0 ? RIM : 8.0F;
+                        float v = cell / 2 == 0 ? RIM : 8.0F;
                         for (TextureAtlasSprite content : contents) {
-                            float u = cell % 2 == 0 ? RIM : 8.0F;
-                            float v = cell / 2 == 0 ? RIM : 8.0F;
-                            cellQuads.add(region(bakery, face, content, u, v, u + 8.0F - RIM, v + 8.0F - RIM));
+                            cellQuads.add(region(bakery, face, content, u, v, u + 8.0F - RIM, v + 8.0F - RIM, 0.0F, 0.0F));
                         }
                     }
                 }
@@ -372,22 +408,32 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         }
 
         /** The quads of a face, laid on the first ask; two threads that ask at once lay the same list. */
-        private List<BakedQuad> quads(int middle, Direction face, int combo) {
+        private List<BakedQuad> quads(int wall, int middle, Direction face, int combo) {
+            AtomicReferenceArray<List<BakedQuad>> inWall = quads.get(wall);
+            if (inWall == null) {
+                quads.compareAndSet(wall, null, new AtomicReferenceArray<>(Math.max(middles, 1) * Direction.values().length * combos));
+                inWall = quads.get(wall);
+            }
             int at = (middle * Direction.values().length + face.ordinal()) * combos + combo;
-            List<BakedQuad> laid = quads.get(at);
+            List<BakedQuad> laid = inWall.get(at);
             if (laid == null) {
                 FaceBakery bakery = new FaceBakery();
-                TextureAtlasSprite own = face == front && frontSprite != null ? frontSprite : frame;
-                // A controller's front stays its front whatever tiles its other faces draw from.
-                TextureAtlasSprite centre = face == front && frontSprite != null ? frontSprite
-                        : middles == 0 ? own : middleTiles[middle];
-                laid = top != null && face.getAxis() == Direction.Axis.Y ? laid(bakery, face, top, topMap)
-                        : seamless ? List.of(whole(bakery, face, centre, 0.0F))
-                        : bake(bakery, cells, face, combo, base, panels, own, cellQuads.isEmpty() ? centre : null);
+                boolean end = face.getAxis() == Direction.Axis.Y;
+                boolean ownEnd = end && ownEnds;
+                boolean inFront = face == front && frontSprite != null;
+                TextureAtlasSprite rim = inFront ? frontSprite : (end ? endFrames : frames)[wall];
+                // A controller's front stays its front whatever tiles its other faces draw from; an end wears no detail.
+                TextureAtlasSprite centre = inFront ? frontSprite
+                        : ownEnd ? endPanels[0]
+                        : middles == 0 ? frame : middleTiles[middle];
+                laid = top != null && end ? laid(bakery, face, top, topMap)
+                        : seamless && !ownEnd ? List.of(whole(bakery, face, centre, 0.0F))
+                        : bake(bakery, cells, face, combo, (end ? endPanels : panels)[wall], rim,
+                                cellQuads.isEmpty() ? centre : null);
                 if (seeThrough) {
                     laid = andFromBehind(laid);
                 }
-                quads.set(at, laid);
+                inWall.set(at, laid);
             }
             return laid;
         }
@@ -408,49 +454,54 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         }
 
         /**
-         * The nine quads of a face whose edges are as {@code combo} says (u-min, u-max, v-min,
-         * v-max, each a digit in {@code base}): the block's own rim along an edge with nothing
-         * formed past it, the plate of what stands past it otherwise, a corner taking its u edge's.
-         * Eight where {@code centre} is null: the middle is a rack's cells, laid on their own.
+         * The nine quads of a face whose edges are as {@code combo} says (a bit each for u-min,
+         * u-max, v-min and v-max): the {@code rim} along an edge with nothing formed past it, the
+         * wall's plate, {@code panel}, along one it runs on over.
+         * A corner with the rim along one edge only is the piece of that rim beside it once more, so
+         * the rim runs on into the next block's; the rim's own corner is for where two edges end.
+         * Eight quads where {@code centre} is null: the middle is a rack's cells, laid on their own.
          */
         private static List<BakedQuad> bake(FaceBakery bakery, Map<Cell, BakedQuad> cells, Direction face, int combo,
-                                            int base, TextureAtlasSprite[] panels, TextureAtlasSprite own,
+                                            TextureAtlasSprite panel, TextureAtlasSprite rim,
                                             @Nullable TextureAtlasSprite centre) {
             int[] edge = new int[4];
             for (int i = 0; i < 4; i++) {
-                edge[i] = combo % base;
-                combo /= base;
+                edge[i] = combo >> i & 1;
             }
             List<BakedQuad> list = new ArrayList<>(9);
             for (int bu = 0; bu < 3; bu++) {
                 for (int bv = 0; bv < 3; bv++) {
                     int alongU = bu == 0 ? edge[0] : bu == 2 ? edge[1] : -1;
                     int alongV = bv == 0 ? edge[2] : bv == 2 ? edge[3] : -1;
-                    if (alongU < 0 && alongV < 0 && centre == null) {
+                    if (centre == null && alongU < 0 && alongV < 0) {
                         continue;
                     }
-                    TextureAtlasSprite sprite = alongU == 0 || alongV == 0 ? own
+                    TextureAtlasSprite sprite = alongU == 0 || alongV == 0 ? rim
                             : alongU < 0 && alongV < 0 ? centre
-                            : panels[(alongU > 0 ? alongU : alongV) - 1];
+                            : panel;
                     int u = bu;
                     int v = bv;
-                    list.add(cells.computeIfAbsent(new Cell(face, bu, bv, sprite), cell -> {
-                        return region(bakery, face, sprite, BANDS[u], BANDS[v], BANDS[u + 1], BANDS[v + 1]);
-                    }));
+                    // The rim of the u edge runs on along v, that of the v edge along u.
+                    float alongTheU = alongV == 0 && alongU > 0 ? bu == 0 ? RIM : -RIM : 0.0F;
+                    float alongTheV = alongU == 0 && alongV > 0 ? bv == 0 ? RIM : -RIM : 0.0F;
+                    list.add(cells.computeIfAbsent(new Cell(face, bu, bv, alongTheU != 0, alongTheV != 0, sprite),
+                            cell -> region(bakery, face, sprite, BANDS[u], BANDS[v], BANDS[u + 1], BANDS[v + 1], alongTheU, alongTheV)));
                 }
             }
             return List.copyOf(list);
         }
 
-        /** One quad over a part of a face, drawn with the same part of {@code sprite}. */
-        private static BakedQuad region(FaceBakery bakery, Direction face, TextureAtlasSprite sprite, float u0, float v0, float u1, float v1) {
+        /** One quad over a part of a face, drawn with the part of {@code sprite} that lies {@code alongU} and {@code alongV} further. */
+        private static BakedQuad region(FaceBakery bakery, Direction face, TextureAtlasSprite sprite,
+                                        float u0, float v0, float u1, float v1, float alongU, float alongV) {
             Vector3f[] box = box(face, u0, u1, v0, v1);
-            BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{u0, v0, u1, v1}, 0));
+            BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{
+                    u0 + alongU, v0 + alongV, u1 + alongU, v1 + alongV}, 0));
             return bakery.bakeQuad(box[0], box[1], element, sprite, face, BlockModelRotation.X0_Y0, null, true);
         }
 
-        /** A ninth of a face drawn with one sprite: the key its quad is baked under once. */
-        private record Cell(Direction face, int u, int v, TextureAtlasSprite sprite) {
+        /** A ninth of a face drawn with one sprite, a corner maybe as a rim running on: the key its quad is baked under once. */
+        private record Cell(Direction face, int u, int v, boolean onAlongU, boolean onAlongV, TextureAtlasSprite sprite) {
         }
 
         /** One quad across a top or bottom face, its texture laid from the block's corners as {@code map} says. */
@@ -498,8 +549,9 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         }
 
         /**
-         * Read once per block when its chunk section is built: the six neighbours' states, and for
-         * a glowing coil the hash of the up to four beside it that are coils too. Nothing per frame.
+         * Read once per block when its chunk section is built: the six neighbours' states, for a
+         * glowing coil the hash of the up to four beside it that are coils too, and for a hatch
+         * with no wall beside it the blocks one further. Nothing per frame.
          */
         @Override
         public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
@@ -512,11 +564,9 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                 BlockPos next = pos.relative(direction);
                 BlockState beside = level.getBlockState(next);
                 boolean formed = beside.hasProperty(MultiblockCasingBlock.FORMED) && beside.getValue(MultiblockCasingBlock.FORMED);
-                if (formed) {
-                    String surface = beside.getBlock() instanceof MultiblockCasingBlock casing ? casing.surface() : null;
-                    int value = ownSurface ? !loose && own != null && own.equals(surface) ? 1 : 0
-                            : 1 + (surface == null ? 0 : joins.indexOf(surface) + 1);
-                    joined |= value << (direction.ordinal() * 4);
+                if (formed && (!ownSurface || !loose && own != null
+                        && beside.getBlock() instanceof MultiblockCasingBlock casing && own.equals(casing.surface()))) {
+                    joined |= 1 << direction.ordinal();
                 }
                 if (lit && direction.getAxis().isHorizontal()
                         && (!formed || beside.getBlock() == state.getBlock() && ShellPattern.glows(next))) {
@@ -533,6 +583,7 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                 data = data.derive().with(CELLS, rack.look()).build();
             }
             return data.derive().with(JOINED, joined).with(MARKERS, markers)
+                    .with(WALL, walls.isEmpty() ? 0 : ShellPattern.wallOf(level, pos, walls))
                     .with(MIDDLE, ShellPattern.middleFor(level, pos, state, shares, lowestCourseOnly))
                     .with(GLOW, glow).build();
         }
@@ -566,7 +617,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             Integer joined = data.get(JOINED);
             Integer middle = data.get(MIDDLE);
             int tile = middle == null || middles == 0 ? 0 : Math.min(middle, middles - 1);
-            List<BakedQuad> face = quads(tile, side, combo(side, joined == null ? 0 : joined));
+            Integer wall = data.get(WALL);
+            List<BakedQuad> face = quads(wall == null ? 0 : wall, tile, side, combo(side, joined == null ? 0 : joined));
             return cellQuads.isEmpty() ? face : withCells(face, side, data.get(CELLS));
         }
 
@@ -580,15 +632,15 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             return all;
         }
 
-        /** Which way a face's four edges are, out of the six directions' values. */
+        /** Which way a face's four edges are, out of the six directions' bits. */
         private int combo(Direction face, int joined) {
-            if (combos == 1) {
+            if (combos == 1 || seamless && face.getAxis().isHorizontal()) {
                 return 0;
             }
             Direction[] edges = EDGES[face.ordinal()];
             int index = 0;
-            for (int edge = edges.length - 1; edge >= 0; edge--) {
-                index = index * base + Math.min(base - 1, (joined >> (edges[edge].ordinal() * 4)) & 15);
+            for (int edge = 0; edge < edges.length; edge++) {
+                index |= (joined >> edges[edge].ordinal() & 1) << edge;
             }
             return index;
         }
