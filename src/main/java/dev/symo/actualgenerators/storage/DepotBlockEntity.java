@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.StoreItems;
@@ -104,6 +105,12 @@ public class DepotBlockEntity extends StoreBlockEntity {
     @Override
     public StoreItems doorItems() {
         return stock;
+    }
+
+    /** Anything: which of it comes in is the hatch's own Filter's to say. */
+    @Override
+    protected HatchIntake buildIntake(ServerLevel level) {
+        return HatchIntake.anyOf(stack -> true);
     }
 
     @Override

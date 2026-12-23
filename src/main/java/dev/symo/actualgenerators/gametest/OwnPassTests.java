@@ -586,6 +586,61 @@ public final class OwnPassTests {
                 null, null, 400);
     }
 
+    // ------------------------------------------------------------------ the stores
+
+    /** Water into the top of a Stratum Tank and out at its foot, both by the hatches' own pass. */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void stratumTankRunsOnItsOwnPass(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 5);
+        store(helper, "stratum_tank", rig, HatchKind.FLUID, tank(Fluids.WATER), drain(),
+                () -> rig.tank().tank().stored(), 1_000);
+    }
+
+    /** Cobblestone into the top of a Depot and out at its foot, both by the hatches' own pass. */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void depotRunsOnItsOwnPass(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        for (int x = 0; x < 3; x++) {
+            StoreRigs.crate(helper, rig.inside(x, 0, 0), ItemStack.EMPTY, 0);
+        }
+        store(helper, "depot", rig, HatchKind.ITEM, source(new ItemStack(Items.COBBLESTONE)), sink(),
+                () -> rig.depot().stock().holdings().stream().mapToLong(holding -> holding.count()).sum(), 64);
+    }
+
+    /**
+     * A store between a full neighbour and an empty one. It never "works", so what is read is what
+     * came through: at least {@code least} a tick, and drawn is handed on or still in the store.
+     */
+    private static void store(GameTestHelper helper, String name, StoreRigs.Store rig, HatchKind kind,
+                              Object from, Object to, java.util.function.LongSupplier held, long least) {
+        Door in = new Door(rig.crown(), rig.crown().above(), from);
+        Door out = new Door(rig.floor(), rig.floor().east(), to);
+        long stocked = in.held();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, in.past(), from);
+                    ForeignInventories.install(helper, out.past(), to);
+                    rig.lay(kind);
+                })
+                .thenExecuteAfter(SETTLE, () -> {
+                    held.getAsLong();
+                    rig.hatch(in.hatch()).setAuto(true);
+                    rig.hatch(out.hatch()).setAuto(true);
+                })
+                .thenIdle(WINDOW)
+                .thenExecute(() -> {
+                    long drew = stocked - in.held();
+                    long got = out.held();
+                    ActualGenerators.LOGGER.info(String.format(Locale.ROOT,
+                            "[balance] %-22s own  drew %,d past its input hatch, gave %,d past its output hatch and holds %,d after %d ticks",
+                            name, drew, got, held.getAsLong(), WINDOW));
+                    helper.assertValueEqual(got + held.getAsLong(), drew, name + ": what was given on and what it holds, of what it drew");
+                    helper.assertTrue(got >= least * WINDOW, String.format(Locale.ROOT,
+                            "%s gave %,d on in %d ticks by its hatches' own pass, under %,d a tick", name, got, WINDOW, least));
+                })
+                .thenSucceed();
+    }
+
     /** A hatch, the block past its open face and the store that stands there. */
     private record Door(BlockPos hatch, BlockPos past, Object store) {
         long held() {
