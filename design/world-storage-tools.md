@@ -264,3 +264,36 @@ What differs from the sheet, all of it his to change:
 - German: Blockversetzer and the other names in `ModGermanLanguageProvider`; the area is "Zone".
 - In the showroom they stand in a place of their own (`/showroom go world`), the Pump beside the
   Refinery, whose water it brings (`knowledge/showroom.md`).
+
+## 9. The stores before the build: pictures and open calls (2026-12-23)
+
+Asked for in section 7: the rack as a connected texture, walls of glass and casing mixed, hatches in
+floor and crown only. Three sheets, drawn from the textures the blocks would have:
+
+- `art/mockups/candidates/store_blocks.png` and `stores_built.png`, by
+  `art/mockups/generate_store_textures.py` (`--selftest`: one GREEN, nineteen RED on 2026-12-23)
+- `art/mockups/candidates/store_windows.png`, by `art/mockups/generate_store_windows.py`, which stops
+  when a line runs out of its window
+
+Asked of him: how the glass looks (framed / a thin line at every block / wired), what it is called
+(Sight Glass / Clear Reactor Glass / Vault Glass), what Build lays for walls, and the racks' name.
+Reactor Glass cannot be the glass of the stores: he picked it "not see through".
+
+Taken unless he says otherwise:
+
+- **Glass**: eight Glass round one Machine Casing give eight. It joins its own kind only, so its frame
+  goes round the whole window; casing beside it runs on.
+- **Racks and Crates** join their own kind too: a rack its own metal, a Crate every Crate. The cells
+  of a rack are dark while it is loose and lit in a vault that stands.
+- **The controller** stands in the front wall, one block above the floor, and is a door both ways for
+  pipes, pads and AE2. No other controller has doors; the stores are the exception.
+- **A Crate alone** works as a drawer: a click with items puts them in, an empty hand takes a stack,
+  pipes and pads reach it. In a Depot only the Depot's doors do.
+- **Depot**: ingot, block and nugget of one metal are one number shown as three entries. A click takes
+  a stack, a right click half of one, a shifted click sends it to the inventory, a click with
+  something in the hand puts it in.
+- **Tank**: a bucket on a line of the list takes that fluid, a full one on the gauge pours in. The
+  heaviest fluid is drawn lowest; every hatch reaches every fluid.
+- **Hatches**: one slot for the pads' Filter in every fluid and item hatch, on every multiblock. Empty,
+  it lets everything through.
+- **Vault**: the window says what the racks' number makes of them ("125 racks together: 5.66 times").
