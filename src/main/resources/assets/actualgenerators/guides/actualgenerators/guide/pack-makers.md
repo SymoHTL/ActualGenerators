@@ -57,9 +57,11 @@ group, gives the unit. The server file's sections:
   `crystalsPerDoubling` how many crystals double a vault (200), `bucketsPerBlock` and `fluids` what a tank
   holds (256 and 8), `items` what a Crate holds (65,536).
 - `gear`: the [tools and the Arc Suit](tools-and-suit.md). Its lists have one entry a crystal, the smallest
-  first: `digsAs` (the tool material it digs like), `digSpeed`, `casterDamage`, `casterJumps`, `casterReach`,
-  `suitArmour`, `suitToughness`, `suitStandsFirm`. What things cost: `energyPerBlock` (200), `casterEnergy` (2,000),
-  `suitEnergyPerDamage` (5,000), `flightEnergy` (500), `moduleEnergy` (20) and `damperEnergy` (1,000).
+  first: `digsAs` (the tool material it digs like), `digSpeed`, `drillHit`, `cutterHit`, `casterDamage`,
+  `casterJumps`, `casterReach`, `suitArmour`, `suitToughness`, `suitStandsFirm`. What things cost: `energyPerBlock`
+  (200), `casterEnergy` (2,000), `suitEnergyPerDamage` (5,000), `flightEnergy` (500), `moduleEnergy` (20) and
+  `damperEnergy` (1,000). The rest is one number each, explained in the file: how often drill and cutter hit, how much
+  of a vein or a tree one cut takes, the drill's tuning, the arc's jumps, the Servo Module and `enchantability`.
 - `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy

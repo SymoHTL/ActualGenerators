@@ -103,10 +103,11 @@ public final class TreeFeller {
     /**
      * The logs that grew here, out of all that touch: a beam of a house against the trunk is wood of
      * the same kind and no part of the tree. A tree is read from its leaves down. From a log with
-     * leaves on it the wood goes down, slantwise only where nothing stands straight below it and
-     * nothing straight above the other: a trunk leans that way, a post under a beam does not. It goes
-     * up, and up among the leaves it goes sideways too, and along a branch that lies, but only
-     * {@link #MOST_ASIDE} logs on. So what touches the bare trunk from the side is never reached.
+     * leaves on it the wood goes straight down and up as far as it stands. Every other step is one
+     * of {@link #MOST_ASIDE}: sideways and up among the leaves, along a branch that lies, and
+     * slantwise down where a trunk leans, which has nothing straight below it, neither wood nor
+     * earth, and nothing straight above the other log. So what touches the bare trunk from the side
+     * is never reached, and a roof that slopes away from the leaves ends as a beam does.
      */
     private static List<BlockPos> ownLogs(ServerLevel level, List<BlockPos> touching) {
         LongOpenHashSet cluster = new LongOpenHashSet(touching.size());
@@ -132,15 +133,15 @@ public final class TreeFeller {
                 int aside = own.get(at.asLong());
                 BlockState log = level.getBlockState(at);
                 boolean lies = log.hasProperty(BlockStateProperties.AXIS) && log.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y;
-                boolean stands = cluster.contains(at.below().asLong());
+                boolean stands = cluster.contains(at.below().asLong()) || isFoot(level, at, log);
                 for (BlockPos next : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
                     boolean straight = next.getX() == at.getX() && next.getZ() == at.getZ();
                     int up = next.getY() - at.getY();
-                    boolean trunk = straight || up < 0 && !stands && !cluster.contains(next.above().asLong());
-                    if (!trunk && !lies && (up < 0 || at.getY() < crown)) {
+                    boolean leans = up < 0 && !stands && !cluster.contains(next.above().asLong());
+                    if (!straight && !leans && !lies && (up < 0 || at.getY() < crown)) {
                         continue;
                     }
-                    int reached = trunk ? aside : aside + 1;
+                    int reached = straight ? aside : aside + 1;
                     if (reached <= MOST_ASIDE && cluster.contains(next.asLong()) && reached < own.getOrDefault(next.asLong(), Integer.MAX_VALUE)) {
                         own.put(next.asLong(), reached);
                         edge.enqueue(next.asLong());
@@ -155,21 +156,29 @@ public final class TreeFeller {
     /**
      * A trunk two logs wide that leans moves over by one from one layer to the next, and a column
      * that begins there has nothing above it to be reached from. Under a layer of four the next one
-     * has four as well.
+     * has four as well, one step aside. A layer with four straight below it does not lean: what
+     * stands beside those is a wall.
      */
     private static void wholeTrunks(LongOpenHashSet cluster, Long2IntOpenHashMap own, LongArrayFIFOQueue edge) {
         for (long packed : own.keySet().toLongArray()) {
             BlockPos corner = BlockPos.of(packed);
-            if (squareOf(own.keySet(), corner) < 4) {
+            BlockPos below = corner.below();
+            if (squareOf(own.keySet(), corner) < 4 || squareOf(cluster, below) == 4) {
                 continue;
             }
-            BlockPos below = corner.below();
+            int aside = 1;
+            for (BlockPos at : BlockPos.betweenClosed(corner, corner.offset(1, 0, 1))) {
+                aside = Math.max(aside, own.get(at.asLong()) + 1);
+            }
+            if (aside > MOST_ASIDE) {
+                continue;
+            }
             for (BlockPos shifted : BlockPos.betweenClosed(below.offset(-1, 0, -1), below.offset(1, 0, 1))) {
                 int reached = squareOf(own.keySet(), shifted);
                 if (reached >= 2 && reached < 4 && squareOf(cluster, shifted) == 4) {
                     for (BlockPos at : BlockPos.betweenClosed(shifted.immutable(), shifted.offset(1, 0, 1))) {
                         if (!own.containsKey(at.asLong())) {
-                            own.put(at.asLong(), 0);
+                            own.put(at.asLong(), aside);
                             edge.enqueue(at.asLong());
                         }
                     }

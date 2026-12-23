@@ -436,7 +436,7 @@ Circuit Board.
 
 - The suit's recipes in the shape of the game's armour did not fit nine slots with their extras; the table above holds
   what is built.
-- A hit with the drill or the cutter costs 200 FE like a block, and so does a click that strips or shears; the hits are
+- A hit with the drill or the cutter costs 200 FE like a block, and so does a click that strips, shears or carves; the hits are
   the game's own pickaxe's and axe's.
 - The Arc Caster cannot be enchanted at all. It sounds like the game's lightning, quieter and higher.
 - The modules are called Sight Module, Breather Module, Flight Module, Servo Module, Damper Module.
@@ -444,7 +444,7 @@ Circuit Board.
 - Mangroves and the fungi of the Nether are no trees to the Arc Cutter, as to the Harvester; there it cuts one log.
 - Logs of the same wood that touch a tree's leaves look like branches and go with it: up to four logs on from the
   last leaf, and what stands straight under or over those. Nothing tells a post under a beam from a trunk under a
-  crown. The house behind it stays, and so does one that only touches the trunk. The same now holds for the
+  crown. A tree that leans more than four times (none of the game's does) is cut log by log. The house behind it stays, and so does one that only touches the trunk. The same now holds for the
   Harvester.
 - What a thing costs stands in its tooltip, and once more in the tooltip of the charge bar in its window.
 - The player is told at a tenth of the charge, and a tool is empty when what is left does not pay for one more block or shot:

@@ -58,7 +58,9 @@ paths:
   nor Mending. Gates: `GearTests`, `ArcSuitTests`.
 - **What takes FE names its price before it is paid** (`Gear.costs`, `GearModule.costs`, in the tooltip), and a gesture that
   does nothing for want of charge says why. Gates: `GearTests.everyPieceOfGearSaysWhatItCosts`,
-  `GearTests.aToolWithoutChargeIsNoToolAndSaysSo`, `GearTests.aCutterStripsAndShears`.
+  `GearTests.aToolWithoutChargeIsNoToolAndSaysSo`, `GearTests.aCutterStripsAndShears`,
+  `GearTests.aCutterPaysForAPumpkinAHiveAndAWolfsArmour` (they ask the tool in the hand and tell no method of the item's).
+  HAZARD: a block of another mod's that asks the same way is served for nothing.
 - **The game never asks a tool in creative** (`mineBlock`), so what a hit brings along goes through
   `ArcToolItem.hitInCreative` as well. Gates: `GearTests.aDrillTakesTheSameBlocksInCreative`,
   `GearTests.aCutterFellsATreeInCreative`.

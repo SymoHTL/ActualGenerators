@@ -51,8 +51,9 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
 - **The Harvester sows out of the harvest, in the same tick** (`HarvesterTests.whatIsRipeIsCutAndSownAgainOutOfTheHarvest`),
   and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`). What belongs to a
   tree is `TreeFeller`'s to say, for the Arc Cutter too: read from the leaves down, so a house against the trunk stays,
-  and wood in the leaves takes four logs with it at most and what stands straight under or over them. Gates:
+  and every step but straight up and down is one of the four that wood in the leaves takes with it. Gates:
   `GearTests.aCutterBringsDownEveryKindOfTreeWhole`, `GearTests.aHouseAgainstATreeStaysWhenTheTreeGoes`,
+  `GearTests.aWallAtATrunkOfFourAndAFloorAroundAFootStay`, `GearTests.aRoofAndAThickWallGoNoFartherThanABranch`,
   `GearTests.aBeamThroughTheLeavesGoesAShortWayWithTheTree`, `GearTests.aPostUnderABranchGoesWithTheTree`.
 - **An arc never strikes a player, a tame, a young or a named mob**, whatever the button says. Gate:
   `ArcPylonTests.itStrikesOnlyWhomItsButtonSays`.

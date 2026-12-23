@@ -43,12 +43,20 @@ logs on. Found while testing it against ten kinds of tree the game grows, sixty 
 - **A log laid into the leaves looks like a branch**, and the leaves beside it say 1 a tick later. Nothing tells the two
   apart. So it goes with the tree, and so do four logs on from it, but not the house behind it.
 - **A post under such a log looks like the trunk under a crown** and goes down to the ground with it; the guide says to
-  keep a house of the same wood clear of the leaves. A trunk leans, so the wood is followed slantwise down too, and
-  through posts that was a short cut: a beam on two posts went two logs farther than four (2026-12-23, found by
-  `GearTests.aPostUnderABranchGoesWithTheTree`). Slantwise is a trunk's way only onto a log with no log over it.
-  Four and not three: with three, one log of one cherry tree in sixty was left standing. With four, two hundred trees of
-  every kind came down whole (2026-12-23; the test grows six of each).
+  keep a house of the same wood clear of the leaves.
+- **A trunk leans, and following it is what lets a house in.** Slantwise down cost nothing at first, and so did the
+  layer of four that moves over under a leaning trunk of four. Four ways a house went with it, all of 2026-12-23: a beam
+  on two posts two logs farther than four, a sloping roof and a wall two logs thick to their ends
+  (`GearTests.aRoofAndAThickWallGoNoFartherThanABranch`), a whole wall against the bare trunk of a dark oak, a floor of
+  logs around a foot (`GearTests.aWallAtATrunkOfFourAndAFloorAroundAFootStay`). Now every step but straight up and down
+  is one of the four; slantwise goes only from a log with neither wood nor earth under it onto one with no log over it,
+  and a trunk of four leans only where there are not four straight below it.
+  Four and not three: with three, one log of one cherry tree in sixty was left standing. With four, and leaning counted,
+  two hundred trees of every kind came down whole (2026-12-24; the test grows six of each). A tree of another mod's that
+  leans more than four times keeps its foot and is cut log by log.
 - What touches the bare trunk from the side is never reached, whatever stands on earth there.
+- A test of a house in the leaves ties it to the trunk with logs: wood that touches only leaves is never looked at, and
+  such a test was green with the defect in it.
 
 Mangroves and the fungi of the Nether are no trees here: no log on earth, or no leaves.
 
