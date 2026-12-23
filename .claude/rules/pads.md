@@ -73,7 +73,8 @@ sends; Keep holds N in the target.
 - **In, Out and Push each have their own redstone mode** (`PadAction`, asked through `canRun`). A fresh
   link: Out needs a signal, In and Push ignore it, all three ignore it on the redstone kind. That start is
   `PadAction.startsWith` and nowhere else. Gate:
-  `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`.
+  `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`; a placed pad keeps
+  its modes through a save: `PadLifecycleTests.aPadComesBackFromItsSaveAsItWas`.
 - **Only Out is held to an Amount and a Delay.** A send carries the SENDING pad's Amount; a receiving pad
   takes all its block has room for (Keep still stops items, fluids and chemicals); what is pushed in through a pad's
   door is not counted at all. Gates in `ForeignInventoryTests`: `aReceivingPadTakesAllASendCarriesOfItems`,

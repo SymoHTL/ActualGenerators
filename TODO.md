@@ -1300,8 +1300,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - The pads' redstone per job, the spread per pad, buttons that cycle both ways (2026-12-16, run
   on the server only). Survival, the showroom world:
   - A role that is off shows its torch unlit.
-  - A hopper into a pad with Push on: items pass. A redstone block beside the pad: the hopper
-    keeps them. Push's torch to Ignored: they pass, while Out on the same pad is still held.
+  - A hopper into a pad with Push on: items pass, with a redstone block beside the pad too (a
+    fresh pad's Push ignores redstone). Push's torch to Needs no signal: the hopper keeps them.
   - The spread button on a pad with NO network: it cycles (NF, RR, RN, ES; right click back).
     Two sending pads on one channel into two chests, one NF and one RR: the first fills the
     nearest chest only, the second fills the two in turn.
