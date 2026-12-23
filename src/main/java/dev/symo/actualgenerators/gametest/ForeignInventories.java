@@ -120,7 +120,8 @@ public final class ForeignInventories {
 
     /**
      * A container of lava that moves so much a call and holds sixteen buckets, as Mekanism's Gauge
-     * Dropper does with 250 mB; one that moves nothing refuses what it is given.
+     * Dropper does with 250 mB; one that moves nothing refuses what it is given, and one that moves
+     * less than nothing promises that much and then moves none.
      */
     static final class Flask implements IFluidHandlerItem {
         private static final String CALL = "ActualGeneratorsFlaskCall";
@@ -153,7 +154,8 @@ public final class ForeignInventories {
         }
 
         private int move(int wanted, int room, int sign, FluidAction action) {
-            int moved = Math.min(Math.min(wanted, room), read(stack, CALL));
+            int call = read(stack, CALL);
+            int moved = Math.min(Math.min(wanted, room), action.execute() ? Math.max(call, 0) : Math.abs(call));
             if (action.execute()) {
                 CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(HELD, tag.getInt(HELD) + sign * moved));
             }
