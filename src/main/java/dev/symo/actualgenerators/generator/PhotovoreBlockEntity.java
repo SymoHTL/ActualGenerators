@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import com.mojang.authlib.GameProfile;
@@ -23,7 +24,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.jetbrains.annotations.Nullable;
@@ -203,16 +203,14 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     /**
-     * Whether its placer may break the block, asked the way a player's break is asked: the world
-     * border, spawn protection, then the break event every claim mod listens to, fired by a
-     * stand-in carrying the placer's id (one no player placed asks as NeoForge's own stand-in).
-     * The event comes right before the block goes, never as a question without a break.
+     * Whether its placer may break the block, asked through a stand-in carrying the placer's id
+     * (one no player placed asks as NeoForge's own stand-in). A light another mod took down while
+     * it was asked is no meal: that mod has paid for it already.
      */
     private boolean mayEat(ServerLevel level, BlockPos target, BlockState state) {
         FakePlayer standIn = placer == null ? FakePlayerFactory.getMinecraft(level)
                 : FakePlayerFactory.get(level, new GameProfile(placer, STAND_IN_NAME));
-        return standIn.mayInteract(level, target)
-                && !CommonHooks.fireBlockBreak(level, GameType.SURVIVAL, standIn, target, state).isCanceled();
+        return AsPlayer.breaking(level, standIn, GameType.SURVIVAL, target, state) == AsPlayer.Break.MINE;
     }
 
     /** Called when a player places it; its meals are asked for in their name from then on. */

@@ -202,6 +202,33 @@ public final class PhotovoreTests {
         // nobody else is, so it cannot touch another test.
     }
 
+    /** A light another mod took down while it was asked is no meal: the block paid that mod's player already. */
+    @GameTest(template = TOWER, timeoutTicks = 300)
+    public static void aLightSomebodyElseTookMeanwhileIsNoMeal(GameTestHelper helper) {
+        BlockPos light = PHOTOVORE.above(2);
+        BlockPos at = helper.absolutePos(light);
+        boolean[] asked = new boolean[1];
+        Consumer<BlockEvent.BreakEvent> other = event -> {
+            if (event.getPos().equals(at)) {
+                asked[0] = true;
+                helper.setBlock(light, Blocks.AIR);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(PHOTOVORE, ModBlocks.PHOTOVORE.get());
+                    helper.setBlock(light, Blocks.GLOWSTONE);
+                    NeoForge.EVENT_BUS.addListener(other);
+                })
+                .thenIdle(230)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(other);
+                    helper.assertTrue(asked[0], "the rig: it went for the glowstone");
+                    helper.assertValueEqual(photovore(helper).energyStorage().stored(), 0L, "FE out of a light another mod took");
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = TOWER, timeoutTicks = 200)
     public static void menuReportsTheRoomToTheScreen(GameTestHelper helper) {
         helper.startSequence()

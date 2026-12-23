@@ -250,8 +250,8 @@ tick.
 - **Drilling Rig** — **Built.** A derrick of three sizes (5×8×5 to 9×14×9) that
   drills down to the bedrock, a number in its window and never a block of the
   world, and then brings raw ore up for as long as it has FE and Drilling Mud.
-  Every chunk has four ores of its own, which the Thermal Probe reads; rigs in
-  one chunk share it.
+  Every chunk has up to four ores of its own (two in the Nether, none in the
+  End), which the Thermal Probe reads; rigs in one chunk share it.
 - **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
   whose size is the speed of its beam: 2, 7 or 14 TeV. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo

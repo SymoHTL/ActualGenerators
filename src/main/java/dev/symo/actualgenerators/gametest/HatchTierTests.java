@@ -18,6 +18,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -172,6 +174,35 @@ public class HatchTierTests {
         swapInAClaim(helper, false);
     }
 
+    /**
+     * A mod that takes the old hatch down itself while it is asked has given the player its item:
+     * the swap hands over no second one, and the held hatch stays in hand.
+     */
+    @GameTest(template = ARENA)
+    public static void aHatchSomebodyElseTookDownMeanwhileIsNotHandedOverAgain(GameTestHelper helper) {
+        BlockPos spot = new BlockPos(2, 2, 2);
+        BlockPos at = helper.absolutePos(spot);
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "hatch-swapper");
+        Consumer<BlockEvent.BreakEvent> other = event -> {
+            if (event.getPos().equals(at) && event.getPlayer() == player) {
+                helper.setBlock(spot, Blocks.AIR);
+            }
+        };
+        helper.setBlock(spot, ModBlocks.FLUID_INPUT_HATCH.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.ITEM_INPUT_HATCH.get()));
+        NeoForge.EVENT_BUS.addListener(other);
+        try {
+            LogicPadTests.rightClick(helper, player, spot, true);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(other);
+        }
+        helper.assertValueEqual(player.getInventory().countItem(ModBlocks.FLUID_INPUT_HATCH.get().asItem()), 0,
+                "hatches handed over for one another mod took down");
+        helper.assertValueEqual(player.getInventory().countItem(ModBlocks.ITEM_INPUT_HATCH.get().asItem()), 1,
+                "the held hatch, which found no wall to go into");
+        helper.succeed();
+    }
+
     private static void swapInAClaim(GameTestHelper helper, boolean refuseTheBreak) {
         BlockPos spot = new BlockPos(2, 2, 2);
         BlockPos at = helper.absolutePos(spot);
@@ -193,11 +224,21 @@ public class HatchTierTests {
         hatch(helper, spot).tank().fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE);
         player.getInventory().clearContent();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.ITEM_INPUT_HATCH.get()));
+        // A hatch the claim refuses is told to no neighbour: they hear of the old one going and of nothing else.
+        List<BlockState> told = new ArrayList<>();
+        Consumer<BlockEvent.NeighborNotifyEvent> neighbours = event -> {
+            if (event.getPos().equals(at)) {
+                told.add(event.getState());
+            }
+        };
         NeoForge.EVENT_BUS.addListener(breaks);
         NeoForge.EVENT_BUS.addListener(places);
+        NeoForge.EVENT_BUS.addListener(neighbours);
         try {
             LogicPadTests.rightClick(helper, player, spot, true);
             player.setShiftKeyDown(false);
+            helper.assertValueEqual(told, refuseTheBreak ? List.of() : List.of(Blocks.AIR.defaultBlockState()),
+                    "what the neighbours of a refused swap were told");
             if (refuseTheBreak) {
                 helper.assertBlockPresent(ModBlocks.FLUID_INPUT_HATCH.get(), spot);
                 helper.assertValueEqual(hatch(helper, spot).tank().getFluidAmount(), 1_000, "a refused break: the tank stays full");
