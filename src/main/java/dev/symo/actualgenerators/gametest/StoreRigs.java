@@ -1,11 +1,13 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -17,12 +19,11 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.fluids.FluidStack;
-
-import java.util.function.Consumer;
 
 /**
  * The three stores as a test lays them: the cube Build lays, its near corner at a place, the
@@ -69,18 +70,28 @@ final class StoreRigs {
         /** The cube alone, round whatever stands inside and in its hatches' places already. */
         Store lay() {
             MultiblockPlan plan = MultiblockPlan.of(controller);
-            plan.step(Extent.WIDTH, size - plan.size(Extent.WIDTH));
+            while (plan.size(Extent.WIDTH) != size) {
+                int step = plan.size(Extent.WIDTH) < size ? 1 : -1;
+                helper.assertTrue(plan.canStep(Extent.WIDTH, step), "the rig: a store " + size + " wide is a size there is");
+                plan.step(Extent.WIDTH, step);
+            }
             var box = plan.box();
             BlockPos last = controllerPos();
             for (BlockPos at : BlockPos.betweenClosed(box.min(), box.max())) {
                 BlockPos pos = corner.offset(at.subtract(box.min()));
                 Block wanted = plan.blockAt(box, at);
-                if (wanted != null && !pos.equals(last) && helper.getBlockState(pos).isAir()) {
+                if (wanted != null && !pos.equals(last) && !ours(pos)) {
                     helper.setBlock(pos, wanted);
                 }
             }
-            helper.setBlock(last, MultiblockRigs.facingNorth(controller));
+            helper.setBlock(last, controller.defaultBlockState()
+                    .setValue(MultiblockControllerBlock.FACING, net.minecraft.core.Direction.NORTH));
             return this;
+        }
+
+        /** Laid by the test already: a hatch, a rack, a Crate. The template's own floor is not. */
+        private boolean ours(BlockPos pos) {
+            return BuiltInRegistries.BLOCK.getKey(helper.getBlockState(pos).getBlock()).getNamespace().equals(ActualGenerators.MODID);
         }
 
         <T extends StoreBlockEntity> T at(Class<T> type) {
@@ -155,13 +166,5 @@ final class StoreRigs {
 
     static ItemStack only(FluidStack fluid) {
         return filter(FilterContents.Entry.ofFluid(fluid));
-    }
-
-    /** Every place a store of this size takes, cleared. */
-    static void clear(GameTestHelper helper, BlockPos corner, int size, Consumer<BlockPos> each) {
-        for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(size - 1, size - 1, size - 1))) {
-            helper.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR);
-            each.accept(pos);
-        }
     }
 }

@@ -2,16 +2,19 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
-import java.util.List;
+import dev.symo.actualgenerators.storage.TankLayers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.fluids.FluidStack;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 /** The layers as they lie in the tank, and a line for each beside them. */
 public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
-    /** A layer is drawn at least this tall, so a bucket in a tank of thousands is there to see. */
+    /** A layer is drawn at least this tall, in pixels. */
     private static final int THINNEST = 2;
 
     public StratumTankScreen(StratumTankMenu menu, Inventory playerInventory, Component title) {
@@ -22,17 +25,17 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
     protected void renderStore(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box gauge = StratumTankMenu.GAUGE_FILL;
         Chrome.well(graphics, leftPos, topPos, gauge);
-        int left = gauge.height();
-        int bottom = topPos + gauge.y() + gauge.height();
+        int foot = topPos + gauge.y() + gauge.height();
         int layers = menu.rows();
+        List<FluidStack> lowestFirst = IntStream.range(0, layers).mapToObj(layer -> menu.fluidAt(layers - 1 - layer)).toList();
+        float[] heights = TankLayers.heights(lowestFirst, (int) Math.min(Integer.MAX_VALUE, menu.capacity()), gauge.height(), THINNEST);
+        float below = 0;
         for (int layer = 0; layer < layers && menu.capacity() > 0; layer++) {
-            FluidStack fluid = menu.fluidAt(layers - 1 - layer);
-            // What is still to come keeps its thinnest: the top layers are never pushed out.
-            int most = left - (layers - 1 - layer) * THINNEST;
-            int height = Math.clamp(Math.round(gauge.height() * (double) fluid.getAmount() / menu.capacity()), THINNEST, Math.max(THINNEST, most));
-            bottom -= height;
-            left -= height;
-            Chrome.drawFluidColumn(graphics, fluid, leftPos + gauge.x(), bottom, gauge.width(), height);
+            int from = Math.round(below);
+            below += heights[layer];
+            int height = Math.round(below) - from;
+            int bottom = foot - from - height;
+            Chrome.drawFluidColumn(graphics, lowestFirst.get(layer), leftPos + gauge.x(), bottom, gauge.width(), height);
             graphics.fill(leftPos + gauge.x(), bottom, leftPos + gauge.x() + gauge.width(), bottom + 1, Chrome.HOVER);
         }
         for (int mark = 8; mark < gauge.height(); mark += 8) {

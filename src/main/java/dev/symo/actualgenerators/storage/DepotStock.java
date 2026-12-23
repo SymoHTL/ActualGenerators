@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.StoreItems;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -64,8 +65,10 @@ public final class DepotStock implements StoreItems {
     private final Map<ItemFamily, Holding> holdings = new LinkedHashMap<>();
     private final List<CrateBlockEntity> empties = new ArrayList<>();
     private final List<Slot> slots = new ArrayList<>();
+    @NotSaved("counted again by the first look at the inside")
     private int crates;
     /** Game time a kind ran out at, -1 for none: its slots go with the next tick. */
+    @NotSaved("a note for the next tick: the first look after a load lists only what there is")
     private long ranOutAt = -1;
 
     /** {@code inside} hands every Crate that stands in the Depot and is loaded to whoever asks. */

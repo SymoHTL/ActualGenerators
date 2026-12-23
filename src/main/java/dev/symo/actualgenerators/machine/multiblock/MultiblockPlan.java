@@ -277,6 +277,11 @@ public final class MultiblockPlan {
         return wanted instanceof HeatingCoilBlock ? coil() : wanted;
     }
 
+    /** Whether a block is one the player fills the inside with, which the shape itself does not ask for. */
+    public boolean fillsTheInside(BlockState state) {
+        return controller.interiorPart(state);
+    }
+
     /** {@link #blockAt} as it looks once the structure stands: joined to its neighbours, the tap's plate in its rings. */
     public @Nullable BlockState stateAt(Structure box, BlockPos pos) {
         Block wanted = blockAt(box, pos);
