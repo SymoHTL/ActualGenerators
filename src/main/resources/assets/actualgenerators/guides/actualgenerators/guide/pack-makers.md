@@ -52,6 +52,10 @@ group, gives the unit. The server file's sections:
   `nickel_flux_crystal`, `silver_flux_crystal`, `lithium_flux_crystal` and
   `darmstadtium_flux_crystal`: what each crystal holds (`capacity`) and how fast it moves it
   (`transferRate`).
+- `flux_vault`, `stratum_tank`, `depot` and `crate`: the [Stores](stores.md). `maxSize` is the longest side of each
+  (9, up to 15), `crystalFactor` what a crystal in a rack is worth against one on its own (10),
+  `crystalsPerDoubling` how many crystals double a vault (200), `bucketsPerBlock` and `fluids` what a tank
+  holds (256 and 8), `items` what a Crate holds (65,536).
 - `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy
@@ -90,9 +94,10 @@ a fluid ingredient `{"amount": 250, "tag": "minecraft:water"}`, an item result
 - `actualgenerators:colliding`, the [Particle Collider](particle-collider.md): the same fields, and
   `beam`, the TeV it needs (0). A ring whose `topBeam` is under it does not run the recipe.
 
-Three more are crafting recipes with a rule of their own: `actualgenerators:hatch_shaped` and
+Four more are crafting recipes with a rule of their own: `actualgenerators:hatch_shaped` and
 `actualgenerators:hatch_shapeless` make a hatch out of a hatch and keep the fluid and the name
-it carries, and `actualgenerators:filter_copy` copies a filter.
+it carries, `actualgenerators:filter_copy` copies a filter, and `actualgenerators:rack_crystals` puts Flux
+Crystals into a Flux Rack.
 
 ## Tags
 

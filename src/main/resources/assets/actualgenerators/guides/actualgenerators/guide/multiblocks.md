@@ -164,9 +164,9 @@ stays sealed.
 
 ## Hatches
 
-The controller's own faces move nothing. Everything in or out goes through a **hatch**: a casing
+The controller's own faces move nothing, a [store's](stores.md) front excepted. Everything in or out goes through a **hatch**: a casing
 with a door in it, set anywhere the structure's shell goes (the walls of a box, the cap of a tap,
-the deck of an array). Item, energy and fluid hatches each come as an **input hatch** and an
+the deck of an array, the floor and the crown of a store). Item, energy and fluid hatches each come as an **input hatch** and an
 **output hatch**: the opening behind the glyph is blue with an arrow in for input, rust with an
 arrow out for output, so a wall of hatches reads from across the room, and one is crafted into
 the other in a crafting grid, grade, contents and all. A structure takes as many of each as you like, but
@@ -187,7 +187,13 @@ open face wears a marker in the hatch's colour. Crouch and use
 the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
 anything. What it does to a machine is on [the chassis page](machines.md). Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
-energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
+energy output hatch on OUT beside a bank is a furnace running with no pipes at all.
+
+The window of an item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter's
+**IN** side says what may come in, in an output hatch its **OUT** side what may go there: two output hatches
+with a Filter each sort what a Refinery makes. An empty slot lets everything through.
+
+Crouch and use a hatch on a casing, or on another hatch, and it takes its place and hands the
 old block back; hold one and every spot it may go is framed green.
 
 Hatches come in grades. An **Iron**, **Gold**, **Diamond**, **Netherite** or **Ultimate** hatch
@@ -230,7 +236,7 @@ it has been spent down.
   - **Formed**: full signal while the box stands.
   - **Working**: full signal while the controller is working.
   - **Energy**: how full the buffer is, nought to fifteen.
-  - **Items**: how full the slots are, nought to fifteen.
+  - **Items**: how full the slots are, nought to fifteen; on a tank or a Depot, how full the store is.
   - **Efficiency**: the controller's efficiency, nought to fifteen.
 
   A reporting hatch powers what touches it, a lamp or dust beside it, and nothing through a

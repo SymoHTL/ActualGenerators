@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.PipeBenchmark.Hall;
 import dev.symo.actualgenerators.gametest.PipeBenchmark.Load;
@@ -21,6 +20,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -29,14 +29,20 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
-import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.DepotStock;
+import dev.symo.actualgenerators.storage.ItemFamily;
+import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -57,10 +63,12 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.StructureBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.StructureMode;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -74,6 +82,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -124,6 +133,9 @@ public final class BenchStations {
                 new ChemicalPlant(ChemicalRecipe.Kind.COLLIDING),
                 new Tap(),
                 new Array(),
+                new Stored("flux_vault", HatchKind.ENERGY),
+                new Stored("stratum_tank", HatchKind.FLUID),
+                new Stored("depot", HatchKind.ITEM),
                 new MachineHall(),
                 new HologramStation(),
                 new HallStation("pipez", "pipez", PipeBenchmark.Pipez::new, "matched"),
@@ -1216,6 +1228,266 @@ public final class BenchStations {
                 return clipped;
             }
             return meter.perTick() < 0 ? null : "it spent no power";
+        }
+    }
+
+    /**
+     * A store at its largest with everything inside it that goes in: a rack of the best crystals or
+     * a Crate of its own kind in every spot, or as many fluids as the tank holds. Eight hatches in
+     * the crown pull from what stands on them and eight in the floor push into what stands beside
+     * them, all of the last tier, a Filter for its own kind in each that lets items or fluids out.
+     */
+    private static final class Stored extends Station {
+        private static final int DOORS = 8;
+        private static final int BEST_RUNG = 4;
+        private final HatchKind kind;
+        /** What stands at each hatch: refilled or emptied every tick, and how much that was. */
+        private final List<LongSupplier> doors = new ArrayList<>();
+        private final long[] passed = new long[2 * DOORS];
+        private StoreRigs.@Nullable Store rig;
+        private int ticks;
+
+        Stored(String name, HatchKind kind) {
+            super(name, "flowing");
+            this.kind = kind;
+        }
+
+        private int size() {
+            int most = switch (kind) {
+                case ENERGY -> ServerConfig.valueOr(ServerConfig.VAULT_MAX_SIZE, 9);
+                case FLUID -> ServerConfig.valueOr(ServerConfig.TANK_MAX_SIZE, 9);
+                default -> ServerConfig.valueOr(ServerConfig.DEPOT_MAX_SIZE, 9);
+            };
+            return most % 2 == 0 ? most - 1 : most;
+        }
+
+        /** Half of what a Crate holds of an item. */
+        private static int half() {
+            return ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536) / 2;
+        }
+
+        @Override
+        public Vec3i claim() {
+            return new Vec3i(size() + 4, size() + 4, size() + 4);
+        }
+
+        @Override
+        void raise(GameTestHelper helper) {
+            int size = size();
+            StoreRigs.Store store = switch (kind) {
+                case ENERGY -> StoreRigs.vault(helper, CORNER, size);
+                case FLUID -> StoreRigs.tank(helper, CORNER, size);
+                default -> StoreRigs.depot(helper, CORNER, size);
+            };
+            rig = store;
+            List<ItemStack> items = kind == HatchKind.ITEM ? kinds(helper) : List.of();
+            int spot = 0;
+            for (BlockPos at : store.inside()) {
+                if (kind == HatchKind.ENERGY) {
+                    StoreRigs.rack(helper, at, BEST_RUNG);
+                } else if (kind == HatchKind.ITEM) {
+                    StoreRigs.crate(helper, at, items.get(spot % items.size()), half());
+                }
+                spot++;
+            }
+            for (int door = 0; door < DOORS; door++) {
+                // Two rows of the crown with a block between two hatches; every second block of the floor's two sides.
+                int along = 1 + 2 * (door % 4);
+                BlockPos in = CORNER.offset(along, size - 1, door < 4 ? 2 : 4);
+                BlockPos out = CORNER.offset(door < 4 ? 0 : size - 1, 0, along);
+                Direction away = door < 4 ? Direction.WEST : Direction.EAST;
+                HatchBlockEntity from = PadsFluidEnergy.hatch(helper, in,
+                        ModBlocks.hatch(kind, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                HatchBlockEntity into = PadsFluidEnergy.hatch(helper, out,
+                        ModBlocks.hatch(kind, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                from.setAuto(true);
+                into.setAuto(true);
+                switch (kind) {
+                    case ENERGY -> {
+                        doors.add(charged(PadsFluidEnergy.bank(helper, in.above())));
+                        doors.add(drained(PadsFluidEnergy.bank(helper, out.relative(away))));
+                    }
+                    case FLUID -> {
+                        FluidStack fluid = new FluidStack(FLUIDS.get().get(door), 1);
+                        into.filter().setStackInSlot(0, StoreRigs.only(fluid));
+                        doors.add(well(helper, in.above(), fluid));
+                        doors.add(basin(helper, out.relative(away)));
+                    }
+                    default -> {
+                        into.filter().setStackInSlot(0, StoreRigs.only(items.get(door)));
+                        doors.add(full(helper, in.above(), items.get(door)));
+                        doors.add(emptied(helper, out.relative(away)));
+                    }
+                }
+            }
+            store.lay();
+        }
+
+        /** Water, lava, corium and the mod's chemicals: as many fluids as a tank takes. */
+        private static final java.util.function.Supplier<List<Fluid>> FLUIDS = () -> {
+            List<Fluid> fluids = new ArrayList<>(List.of(Fluids.WATER, Fluids.LAVA, ModFluids.CORIUM.get()));
+            ModFluids.CHEMICALS.forEach(chemical -> fluids.add(chemical.source().get()));
+            return fluids.subList(0, DOORS);
+        };
+
+        /** Items with no block or nugget of their own, a kind for every Crate as far as the game has them. */
+        private static List<ItemStack> kinds(GameTestHelper helper) {
+            List<ItemStack> kinds = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR && item.getDefaultMaxStackSize() == 64)
+                    .map(ItemStack::new).filter(stack -> ItemFamily.of(helper.getLevel(), stack).forms().size() == 1).limit(1_000).toList();
+            if (kinds.size() < DOORS) {
+                throw new GameTestAssertException("the rig: only " + kinds.size() + " items stand alone");
+            }
+            return kinds;
+        }
+
+        private static LongSupplier charged(MachineBlockEntity bank) {
+            return () -> {
+                long room = bank.energyStorage().capacity() - bank.energyStorage().stored();
+                bank.energyStorage().setEnergy(bank.energyStorage().capacity());
+                return room;
+            };
+        }
+
+        private static LongSupplier drained(MachineBlockEntity bank) {
+            return () -> {
+                long held = bank.energyStorage().stored();
+                bank.energyStorage().setEnergy(0);
+                return held;
+            };
+        }
+
+        private static LongSupplier well(GameTestHelper helper, BlockPos at, FluidStack fluid) {
+            HatchBlockEntity well = PadsFluidEnergy.hatch(helper, at,
+                    ModBlocks.hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+            return () -> well.tank().fill(fluid.copyWithAmount(Integer.MAX_VALUE), IFluidHandler.FluidAction.EXECUTE);
+        }
+
+        private static LongSupplier basin(GameTestHelper helper, BlockPos at) {
+            HatchBlockEntity basin = PadsFluidEnergy.hatch(helper, at,
+                    ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+            return () -> basin.tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE).getAmount();
+        }
+
+        private static LongSupplier full(GameTestHelper helper, BlockPos at, ItemStack item) {
+            BarrelBlockEntity barrel = barrel(helper, at);
+            return () -> {
+                long put = 0;
+                for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
+                    int room = item.getMaxStackSize() - barrel.getItem(slot).getCount();
+                    if (room > 0) {
+                        barrel.setItem(slot, item.copyWithCount(item.getMaxStackSize()));
+                        put += room;
+                    }
+                }
+                return put;
+            };
+        }
+
+        private static LongSupplier emptied(GameTestHelper helper, BlockPos at) {
+            BarrelBlockEntity barrel = barrel(helper, at);
+            return () -> {
+                long held = 0;
+                for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
+                    held += barrel.removeItemNoUpdate(slot).getCount();
+                }
+                return held;
+            };
+        }
+
+        private static BarrelBlockEntity barrel(GameTestHelper helper, BlockPos at) {
+            helper.setBlock(at, Blocks.BARREL);
+            return EnergyBalanceTests.at(helper, at, BarrelBlockEntity.class);
+        }
+
+        /** Half full of everything it holds: a hatch that brings more than its twin takes fills nothing up in a window. */
+        private void hold() {
+            StoreRigs.Store store = java.util.Objects.requireNonNull(rig);
+            switch (kind) {
+                case ENERGY -> {
+                    MachineEnergyStorage charge = store.vault().energyStorage();
+                    charge.setEnergy(charge.capacity() / 2);
+                }
+                case FLUID -> {
+                    LayeredTank tank = store.tank().tank();
+                    int each = tank.capacity() / 2 / DOORS;
+                    for (Fluid fluid : FLUIDS.get()) {
+                        tank.drain(new FluidStack(fluid, Integer.MAX_VALUE), IFluidHandler.FluidAction.EXECUTE);
+                        tank.fill(new FluidStack(fluid, each), IFluidHandler.FluidAction.EXECUTE);
+                    }
+                }
+                default -> {
+                    DepotStock stock = store.depot().stock();
+                    for (ItemStack item : kinds(helper()).subList(0, DOORS)) {
+                        DepotStock.Holding holding = stock.holding(ItemFamily.of(helper().getLevel(), item));
+                        long over = (holding == null ? 0 : holding.count()) - half();
+                        if (over > 0) {
+                            stock.extract(holding, 0, (int) over, false);
+                        } else {
+                            stock.insert(item, (int) -over, false);
+                        }
+                    }
+                }
+            }
+        }
+
+        @Override
+        void opened() {
+            java.util.Arrays.fill(passed, 0);
+            ticks = 0;
+            hold();
+            doors.forEach(LongSupplier::getAsLong);
+        }
+
+        @Override
+        void tick() {
+            for (int door = 0; door < doors.size(); door++) {
+                passed[door] += doors.get(door).getAsLong();
+            }
+            ticks++;
+        }
+
+        private double perTick(int first) {
+            long sum = 0;
+            for (int door = first; door < passed.length; door += 2) {
+                sum += passed[door];
+            }
+            return ticks == 0 ? 0 : (double) sum / ticks;
+        }
+
+        @Override
+        String report() {
+            String unit = switch (kind) {
+                case ENERGY -> "FE";
+                case FLUID -> "mB";
+                default -> "items";
+            };
+            return String.format(Locale.ROOT, "%d wide: %,.0f %s a tick in through %d hatches, %,.0f %s a tick out through %d",
+                    size(), perTick(0), unit, DOORS, perTick(1), unit, DOORS);
+        }
+
+        @Override
+        @Nullable String fault() {
+            StoreRigs.Store store = java.util.Objects.requireNonNull(rig);
+            StoreBlockEntity standing = store.at(StoreBlockEntity.class);
+            String size = notTheLargest(standing);
+            if (size != null) {
+                return size;
+            }
+            if (ticks == 0) {
+                return "no tick of it was counted";
+            }
+            for (int door = 0; door < passed.length; door++) {
+                if (passed[door] == 0) {
+                    return "nothing passed through its " + (door % 2 == 0 ? "input" : "output") + " hatch " + door / 2;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        void clear() {
+            doors.clear();
+            rig = null;
         }
     }
 

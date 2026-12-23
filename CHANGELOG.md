@@ -40,6 +40,12 @@ The game's text is in English and German; the guide is in English.
   tick, fells whole trees and replants them) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster.
+- Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
+  Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
+  **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
+  its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
+  casing. A Crate on its own is a drawer.
+- Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.

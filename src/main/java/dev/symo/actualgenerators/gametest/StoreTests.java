@@ -11,6 +11,11 @@ import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.DepotMenu;
+import dev.symo.actualgenerators.menu.FluxVaultMenu;
+import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.StoreMenu;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -25,6 +30,7 @@ import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.storage.TankLayers;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -32,6 +38,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -41,6 +48,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -57,8 +65,10 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** The Stratum Tank, the Flux Vault and the Depot, and the rack and the Crate that go inside. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -284,6 +294,8 @@ public class StoreTests {
         float[] over = TankLayers.heights(fluids, 10_000, 7, 0.125F);
         helper.assertTrue(over[0] == 0.125F && over[1] == 6.75F && over[2] == 0.125F,
                 "one that holds five times its room stands full to the top: " + Arrays.toString(over));
+        float[] even = TankLayers.heights(List.of(new FluidStack(Fluids.LAVA, 50_000), new FluidStack(Fluids.WATER, 50_000)), 10_000, 7, 0.125F);
+        helper.assertTrue(even[0] == 3.5F && even[1] == 3.5F, "and of two there is as much of, each has half: " + Arrays.toString(even));
         helper.assertValueEqual(TankLayers.heights(List.of(), 0, 7, 0.125F).length, 0, "layers of an empty tank that does not stand");
         helper.succeed();
     }
@@ -470,6 +482,103 @@ public class StoreTests {
                     helper.assertValueEqual(depot.stock().holding(iron.family()).count(), (200L - 32 - 64) * 9, "nuggets' worth of iron left");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Every line of the three standing windows fits its box in every shipped language, at every
+     * figure it can come to: the walk over all windows ({@code MachineFrameworkTests}) opens
+     * controllers that stand alone, and a standing store draws other lines than those. Charge,
+     * flow and room are swept at every power of ten and at the edges the formatter rounds at, the
+     * crystals and Crates up to what a config of 15 blocks lets in, the fluids up to a full int.
+     */
+    @GameTest(template = ARENA)
+    public static void everyLineOfAStandingStoresWindowFits(GameTestHelper helper) {
+        StoreRigs.Store vault = StoreRigs.vault(helper, CORNER, 3).lay(HatchKind.ENERGY);
+        StoreRigs.Store tank = StoreRigs.tank(helper, CORNER.offset(4, 0, 0), 3).lay(HatchKind.FLUID);
+        StoreRigs.Store depot = StoreRigs.depot(helper, CORNER.offset(0, 4, 0), 3).lay(HatchKind.ITEM);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    Map<String, String> failures = new LinkedHashMap<>();
+                    int[] measured = {0};
+                    FluxVaultMenu charge = new FluxVaultMenu(1, player.getInventory(), opened(helper, vault));
+                    StratumTankMenu layers = new StratumTankMenu(2, player.getInventory(), opened(helper, tank));
+                    DepotMenu list = new DepotMenu(3, player.getInventory(), opened(helper, depot));
+                    int first = MultiblockControllerMenu.MULTIBLOCK_DATA_SIZE;
+                    int most = 13 * 13 * 13;
+                    List<Fluid> fluids = BuiltInRegistries.FLUID.stream().filter(fluid -> fluid.isSource(fluid.defaultFluidState())).toList();
+                    for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                        for (long figure : figures(Long.MAX_VALUE)) {
+                            wide(charge, MachineMenu.DATA_CAPACITY, 4, figure);
+                            for (long stored : new long[]{0, figure / 2, figure}) {
+                                wide(charge, MachineMenu.DATA_ENERGY, 4, stored);
+                                for (long flow : new long[]{figure / 1_000_000, -figure / 1_000, figure, -figure}) {
+                                    wide(charge, first, 4, flow);
+                                    drawn(charge, language, failures, measured);
+                                }
+                            }
+                        }
+                        for (int crystals : new int[]{0, 1, 9, 99, 999, 1_372, most * FluxRackBlockEntity.CELLS}) {
+                            charge.setData(first + 4, crystals);
+                            drawn(charge, language, failures, measured);
+                            charge.setData(first + 4, 0);
+                        }
+                        for (long figure : figures(Integer.MAX_VALUE)) {
+                            wide(layers, first, 2, figure);
+                            for (int from = 0; from < fluids.size(); from += 8) {
+                                layers.setFluids(fluids.subList(from, Math.min(fluids.size(), from + 8)).stream()
+                                        .map(fluid -> new FluidStack(fluid, (int) Math.max(1, figure))).toList());
+                                drawn(layers, language, failures, measured);
+                            }
+                        }
+                        for (int crates : new int[]{0, 1, 9, 125, 999, most}) {
+                            list.setData(first, crates);
+                            list.setData(first + 1, 0);
+                            drawn(list, language, failures, measured);
+                        }
+                    }
+                    if (!failures.isEmpty()) {
+                        helper.fail(PadWindowTests.LineCheck.report("the standing stores' windows", failures));
+                    }
+                    MachineFrameworkTests.assertWindow(helper, "flux_vault, standing", charge);
+                    MachineFrameworkTests.assertWindow(helper, "stratum_tank, standing", layers);
+                    MachineFrameworkTests.assertWindow(helper, "depot, standing", list);
+                    helper.assertTrue(measured[0] > 5_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+                })
+                .thenSucceed();
+    }
+
+    /** What the server sends a client that opens this store's window. */
+    private static RegistryFriendlyByteBuf opened(GameTestHelper helper, StoreRigs.Store rig) {
+        rig.at(StoreBlockEntity.class);
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        buffer.writeBlockPos(helper.absolutePos(rig.controllerPos()));
+        return buffer;
+    }
+
+    /** Every power of ten up to {@code most}, the number under it, and those that round to one digit more. */
+    private static List<Long> figures(long most) {
+        List<Long> figures = new ArrayList<>(List.of(0L, most));
+        for (long power = 1; power <= most / 10; power *= 10) {
+            for (long figure : new long[]{power, power * 10 - 1, power / 10 * 99 + power / 100 * 96, power / 1_000 * 1_577}) {
+                figures.add(figure);
+            }
+        }
+        return figures;
+    }
+
+    /** Puts a number over the data values it travels in, as the wire does. */
+    private static void wide(MachineMenu<?> menu, int first, int pieces, long value) {
+        for (int piece = 0; piece < pieces; piece++) {
+            menu.setData(first + piece, (int) (value >> 16 * piece & 0xFFFF));
+        }
+    }
+
+    private static void drawn(StoreMenu<?> menu, Map.Entry<String, Map<String, String>> language, Map<String, String> failures, int[] measured) {
+        PadWindowTests.LineCheck check = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), menu.extraChrome(), failures, measured);
+        for (PadWindowText.Line line : menu.storeLines()) {
+            check.fitsAsWritten(menu.getClass().getSimpleName() + ", " + line.box().name(), line);
+        }
     }
 
     // ------------------------------------------------------------------ the walls
