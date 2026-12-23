@@ -1112,9 +1112,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether a wrench may turn this block's front now. A controller whose multiblock stands says no. */
-    public boolean mayTurn() {
-        return true;
+    /** Why a wrench may not turn this block's front now, as the message the player reads; null when it may. */
+    public @Nullable String whyNoTurn() {
+        return null;
     }
 
     /**

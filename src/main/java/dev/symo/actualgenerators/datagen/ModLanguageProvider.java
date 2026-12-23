@@ -168,6 +168,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
         add("item.actualgenerators.thermal_probe.no_ores", "No ores for a Drilling Rig here");
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
+        add("item.actualgenerators.tuned_to", "Tuned to %s materials");
+        add("item.actualgenerators.tuned_to.one", "Tuned to %s material");
+        add("item.actualgenerators.wrench.hint", "Turns a machine · Used crouched, takes it down; its stored FE is lost");
+        add("item.actualgenerators.wrench.hint.hatch", "Used crouched on a hatch, switches its auto input or output");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
         add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch and use: what it shows");
@@ -401,7 +405,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.output", "output");
         add("message.actualgenerators.wrench.on", "Auto %s on");
         add("message.actualgenerators.wrench.off", "Auto %s off");
-        add("message.actualgenerators.wrench.standing", "Not turned: its multiblock stands or is being built");
+        add("message.actualgenerators.wrench.standing", "Not turned: its multiblock stands");
+        add("message.actualgenerators.wrench.building", "Not turned: its multiblock is being built");
+        add("message.actualgenerators.wrench.half_down", "Not turned: half taken down, press Build to finish the resize");
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");

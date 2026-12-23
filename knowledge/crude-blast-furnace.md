@@ -14,7 +14,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   Machines are built from one `MACHINE_CASING` plus what says what they do (two flavour
   ingredients for the first ones, a furnace's or a plant's product for the later ones,
   `design/re-gating.md`); **the casing is four steel round a Refractory Bricks block, four a
-  craft, and steel comes out of the Crude Blast Furnace and nowhere else**, which is the
+  craft, and steel comes out of a blast furnace and nowhere else, the Crude one first**, which is the
   progression's first gate (Symo, 2026-09-09; `design/progression.md`). Until 2026-12-16 the
   centre of a machine was a Machine Frame, eight steel in a ring; it was removed on his word
   ("i think we should remove the machine frame and replace it with the machine casing"), a

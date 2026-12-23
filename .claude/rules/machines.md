@@ -61,11 +61,20 @@ until it has them.
   overclock the expensive one. That is intended. Overclock persists across recipes and decays only out of
   work or power.
 - **Passive generators take Energy upgrades only** (`acceptsUpgrade`): the world pays them, so speed would
-  conjure FE. The others are refused at the slot. They warm up instead of overclocking (`usesWarmupRamp`):
+  conjure FE. The others are refused at the slot; the Geothermal Fissure Tap and the Tesla Array
+  take no upgrade at all. They warm up instead of overclocking (`usesWarmupRamp`):
   from `generatorWarmupFloor` of the rating to exactly the rating, never past it. Tests assert against
   `ratedEnergyPerTick`, the live figure is `generatedEnergyPerTick`. Event-driven generators hold the ramp
   open for a configured window per event (`warmTicksPerImpact`).
 - Breaking a machine spills everything it held, through `MachineBlockEntity.spill` and nothing else.
+- **What a machine LEARNED leaves on its item, as a fluid does**: a Resonance Crusher's calibrations are the
+  component `CALIBRATIONS`, sorted so that two crushers that know the same stack. The README said so for two
+  weeks while the block forgot them. Gate: `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`.
+- **A block set for a player goes through `PlaceAs.player`**: it is set quietly, the place event is asked, and only
+  a block the claim lets stand is told to its neighbours and clients. A refused one fired observers in the claim
+  that had refused it. Gates: `WrenchOnMachinesTests.aRefusedTurnIsToldToNoNeighbour`,
+  `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock`. HAZARD: a new place that sets a block for a player
+  with `setBlock` and asks after is not seen; no gate.
 
 ## Work
 

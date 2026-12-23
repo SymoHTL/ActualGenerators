@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -10,13 +11,14 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbility;
 
+import java.util.List;
 import java.util.Set;
-
 
 /**
  * A wrench to every other mod: it is in {@code c:tools/wrench} and says what it can do
@@ -52,6 +54,12 @@ public class WrenchItem extends Item {
     }
 
     @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("item.actualgenerators.wrench.hint").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.wrench.hint.hatch").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         return click(context);
     }
@@ -82,6 +90,10 @@ public class WrenchItem extends Item {
                 && hatch.transferKind() != null ? toggle(level, hatch, player) : InteractionResult.PASS;
     }
 
+    /**
+     * The IN or OUT switch of the hatch's own window, so whoever may open that window may flip it:
+     * a use of the block, not a change of it, and a claim open to use is open to this.
+     */
     private static InteractionResult toggle(Level level, HatchBlockEntity hatch, Player player) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;

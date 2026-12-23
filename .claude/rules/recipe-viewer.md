@@ -31,5 +31,5 @@ Code map: `knowledge/recipe-viewer.md`. His picks: `design/recipe-viewer.md`.
   `RecipePageTests.aBillLongerThanThePageSaysHowManyItLeavesOut`.
 - **A shorter way to write a number is still that number** (810 mB once read "1B"). Gate: the number reading of
   `RecipePageTests.everyCalculatorPageFitsInEveryState`.
-- HAZARD: the categories, `PageDrawing`, `BoxPicture`, clicks on a window's arrow, the crusher's "+" and
-  `RateScreen` are client code; a client gametest would be the gate.
+- HAZARD: the categories, `PageDrawing`, `BoxPicture`, clicks on a window's arrow, the crusher's "+", `RateScreen`
+  and the machines drawn beside a page (a controller a pack took out is left off them) are client code; a client gametest would be the gate.

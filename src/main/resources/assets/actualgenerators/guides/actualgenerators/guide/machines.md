@@ -24,11 +24,12 @@ Use the **Wrench** on a machine and it turns a quarter clockwise, its side setti
 its front. Crouch and use it, and the machine comes down into your inventory with everything it
 held: upgrades, the items in its slots, a batch it was working on. What finds no room falls where
 the machine stood, and the FE in its buffer is lost, as under a pickaxe. A controller whose
-multiblock stands is not turned, since the structure needs it where it is; it can still be taken
-down.
+multiblock stands, is being built or is half taken down is not turned, since the structure needs it
+where it is; it can still be taken down.
 
 Any other mod's wrench does the same, and ours turns other mods' machines or takes them down
 where that mod lets any wrench do it. In somebody else's claim neither happens.
+On a hatch, crouched, it is a switch and not a change: whoever may open the hatch there may flip it.
 
 ## Auto-input and auto-output
 

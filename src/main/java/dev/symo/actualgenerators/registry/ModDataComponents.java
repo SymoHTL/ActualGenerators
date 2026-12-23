@@ -9,6 +9,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.component.ItemContainerContents;
 import java.util.List;
 import net.neoforged.bus.api.IEventBus;
@@ -93,6 +94,17 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("next_seed", builder -> builder
                     .persistent(Codec.LONG)
                     .networkSynchronized(ByteBufCodecs.VAR_LONG));
+
+    /**
+     * The recipes a Resonance Crusher has calibrated, on its item: a crusher broken and placed
+     * back knows them still. Sorted, so two crushers that know the same are one stack. Until
+     * 2026-12-23 every calibration was gone with the block, while the README said it was kept.
+     * Gate {@code ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials}.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<ResourceLocation>>> CALIBRATIONS =
+            DATA_COMPONENTS.registerComponentType("calibrations", builder -> builder
+                    .persistent(ResourceLocation.CODEC.listOf())
+                    .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
     private ModDataComponents() {
     }

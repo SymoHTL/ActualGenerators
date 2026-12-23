@@ -46,7 +46,7 @@ Left out on purpose: energy upgrades (they widen a buffer and change no rate) an
 heat pocket (that is the Thermal Probe's to tell; the page says "while the heat below it lasts").
 
 A Drilling Rig's ore is reckoned at the most a chunk can have of it (`ChunkOres.bestShare`, the
-choice's `share`), and the page says "Up to 45% of the ore". Until 2026-12-23 the page gave a rig
+choice's `share`), and the page says "Up to 50% of the ore" in the Overworld and "Up to 67%" for quartz and gold in the Nether. Until 2026-12-23 the page gave a rig
 the whole of what it brings up as the one ore picked, 1.5 to 10 times too much, and every test
 was green: the calculator was compared with the running machine for FE only. Found by an
 acceptance judge reading the code; gate `MultiblockPlanTests.aRigIsReckonedAtWhatItsBestChunkBringsUp`

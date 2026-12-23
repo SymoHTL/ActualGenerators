@@ -75,7 +75,7 @@ sends; Keep holds N in the target.
   kind. That start is `PadAction.startsWith` and nowhere else. Gate:
   `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`.
 - **Only Out is held to an Amount and a Delay.** A send carries the SENDING pad's Amount; a receiving pad
-  takes all its block has room for (Keep still stops items and fluids); what is pushed in through a pad's
+  takes all its block has room for (Keep still stops items, fluids and chemicals); what is pushed in through a pad's
   door is not counted at all. Gates in `ForeignInventoryTests`: `aReceivingPadTakesAllASendCarriesOfItems`,
   `aReceivingPadTakesAllASendCarriesOfAFluid`, `aReceivingPadTakesAllASendCarriesOfEnergy`,
   `aChargePushedThroughAPadIsAllSomewhereAfterwards`, `aPushIsHeldToNoPadsAmountOfItems`,

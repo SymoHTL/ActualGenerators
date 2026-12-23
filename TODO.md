@@ -894,9 +894,13 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       as our Wrench does.
 - [ ] **The Wrench on our own machines (2026-12-22)**. A click on a Resonance Crusher turns it a quarter
       clockwise and opens no window; a crouched click puts it into the inventory with its upgrades
-      and items. The controller of a standing multiblock says "Not turned: its multiblock stands or is
-      being built" on a click and comes down with the batch it works on on a crouched one. The same with AE2's or
-      Create's wrench.
+      and items. The controller of a standing multiblock says "Not turned: its multiblock stands" on a click
+      ("... is being built" while Build runs) and comes down with the batch it works on on a crouched one. The
+      same with AE2's or Create's wrench. Hold the mouse over the Wrench: two lines, what it does and that the
+      stored FE is lost.
+- [ ] **A crusher keeps its calibrations when it comes off (2026-12-23)**. Calibrate a Resonance Crusher on iron
+      ore, break it or take it down: its tooltip says "Tuned to 1 material"; placed back it crushes iron at full
+      speed at once.
 - [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
       client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
       at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the
@@ -950,7 +954,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       the Crude Blast Furnace's fuel. What to look at in each: nothing over anything else, no
       black or purple block in the picture, no stutter while the size is stepped on the Tesla
       Array (its largest is the worst). (7) A Drilling Rig's Output (2026-12-23): under the ore
-      stands "Up to 45% of the ore" beside the rate, and a Goal asks for more rigs than before.
+      stands "Up to 50% of the ore" (Nether quartz and gold: 67%) beside the rate, and a Goal asks for more rigs than before.
 - [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
       with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
       Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,

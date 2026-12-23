@@ -210,16 +210,29 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(ModBlocks.RESONANCE_CRUSHER.get(), CrushingCategory.TYPE);
-        registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
-        registration.addRecipeCatalyst(ModBlocks.CRUDE_BLAST_FURNACE.get(), WorthCategory.FUEL);
-        // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.
-        registration.addRecipeCatalyst(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
-        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
-            registration.addRecipeCatalyst(ModBlocks.plant(kind), ChemicalCategory.type(kind));
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
         }
-        registration.addRecipeCatalyst(ModBlocks.ANNIHILATION_FURNACE.get(), WorthCategory.ANNIHILATION);
+        // The viewer asks for the catalysts before it asks for the recipes.
+        calculators.read(level.getRecipeManager(), level.registryAccess());
+        controllerRuns(registration, ModBlocks.CRUDE_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
+        controllerRuns(registration, ModBlocks.CRUDE_BLAST_FURNACE.get(), WorthCategory.FUEL);
+        // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.
+        controllerRuns(registration, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            controllerRuns(registration, ModBlocks.plant(kind), ChemicalCategory.type(kind));
+        }
+        controllerRuns(registration, ModBlocks.ANNIHILATION_FURNACE.get(), WorthCategory.ANNIHILATION);
         registration.addRecipeCatalyst(ModBlocks.PHOTOVORE.get(), WorthCategory.PHOTOVORE);
         registration.addRecipeCatalyst(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), WorthCategory.COMBUSTOR);
-        registration.addRecipeCatalyst(ModBlocks.GEOTHERMAL_TAP.get(), WorthCategory.BRINE);
+        controllerRuns(registration, ModBlocks.GEOTHERMAL_TAP.get(), WorthCategory.BRINE);
+    }
+
+    /** A controller stands beside what it runs, unless a pack took its recipe out: nobody can have that one. */
+    private void controllerRuns(IRecipeCatalystRegistration registration, Block controller, RecipeType<?> page) {
+        if (calculators.of(controller) != null) {
+            registration.addRecipeCatalyst(controller, page);
+        }
     }
 }

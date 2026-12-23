@@ -107,5 +107,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     config says what it is *worth*. Batch room must reserve the bonus too (`result + 1` per item)
     or a full slot loses items. Progress is keyed to the recipe id — swapping the input resets it,
     or a cheap crush would finish an expensive one.
-  - Crystal Resonator: player-placed end crystals beam at it (heal-target masquerade), no dragon
-    involved; overdraw → detonation.
+    The list leaves with the block on its item (`ModDataComponents.CALIBRATIONS`). Until 2026-12-23 it did
+    not: README and the class's own comment said a calibration survives being broken, no test asked, and every
+    crusher that was moved calibrated again. An acceptance judge read the README against the save code and
+    found it. Gate `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`.

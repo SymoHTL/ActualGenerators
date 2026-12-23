@@ -6,9 +6,7 @@ import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import java.util.function.BooleanSupplier;
 import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.event.EventHooks;
 
-import net.neoforged.neoforge.common.util.BlockSnapshot;
 
 import net.minecraft.world.entity.player.Player;
 
@@ -37,6 +35,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.PlaceAs;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
@@ -645,8 +644,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * looks for its box the new way round.
      */
     @Override
-    public boolean mayTurn() {
-        return structure == null && building == null && halfDown == null;
+    public @Nullable String whyNoTurn() {
+        if (building != null) {
+            return "message.actualgenerators.wrench.building";
+        }
+        if (halfDown != null) {
+            return "message.actualgenerators.wrench.half_down";
+        }
+        return structure != null ? "message.actualgenerators.wrench.standing" : null;
     }
 
     @Override
@@ -1176,7 +1181,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * <p>Nothing here is our decision to make: a chunk somebody else claimed is theirs, and this
      * is how a claim mod is told about a block going down. {@link ServerLevel#mayInteract} covers
      * spawn protection and the world border, {@link Player#mayUseItemAt} covers adventure mode,
-     * and {@link EventHooks#onBlockPlace} is the event FTB Chunks and every other protection mod
+     * and {@link PlaceAs} asks the event FTB Chunks and every other protection mod
      * cancels — they check the placing entity, which is why a build carries the real player and
      * never a fake one (a fake player is a thing the claim's owner has to allow separately, and
      * most never do). A refusal puts the block back and is counted; the whole chunk is then left
@@ -1193,10 +1198,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             refused(chunk);
             return false;
         }
-        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
-        level.setBlock(pos, wanted.defaultBlockState(), Block.UPDATE_ALL);
-        if (EventHooks.onBlockPlace(player, snapshot, Direction.UP)) {
-            snapshot.restore(Block.UPDATE_ALL);
+        if (!PlaceAs.player(level, player, pos, wanted.defaultBlockState())) {
             refused(chunk);
             return false;
         }

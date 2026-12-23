@@ -8,8 +8,8 @@ navigation:
 # Getting started
 
 Everything routes through one part: the **Machine Casing**, four steel round a Refractory Brick,
-four at a time. Steel comes out of the [Crude Blast Furnace](crude-blast-furnace.md) and nowhere
-else, so that furnace is the first thing to build.
+four at a time. Steel comes out of a blast furnace and nowhere else, and the
+[Crude Blast Furnace](crude-blast-furnace.md) is the one you can build without any, so it comes first.
 
 <RecipeFor id="actualgenerators:machine_casing" />
 
