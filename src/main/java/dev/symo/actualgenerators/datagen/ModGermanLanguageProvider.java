@@ -33,6 +33,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.annihilation_furnace", "Annihilationsofen");
         add("block.actualgenerators.annihilation_furnace.floor_empty", "Der Boden ist leer");
         add("block.actualgenerators.annihilation_furnace.floor_full", "Der Boden ist voll");
+        add("block.actualgenerators.annihilation_furnace.floor_whole_buckets", "Nur ein ganzer Eimer geht auf den Boden oder herunter");
+        add("block.actualgenerators.annihilation_furnace.floor_not_this", "Das passt nicht in diesen Behälter");
         add("block.actualgenerators.bauxite_ore", "Bauxiterz");
         add("block.actualgenerators.capacitance_cage", "Kapazitätskäfig");
         add("block.actualgenerators.beam_magnet", "Strahlmagnet");
@@ -726,6 +728,10 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.gold_tier_upgrade", "Goldstufen-Upgrade");
         add("item.actualgenerators.hammer", "Hammer");
         add("item.actualgenerators.holds_fluid", "Hält %s mB %s");
+        add("item.actualgenerators.tuned_to", "Auf %s Materialien abgestimmt");
+        add("item.actualgenerators.tuned_to.one", "Auf %s Material abgestimmt");
+        add("item.actualgenerators.wrench.hint", "Dreht eine Maschine · Geduckt benutzt, baut er sie ab; ihre gespeicherten FE gehen verloren");
+        add("item.actualgenerators.wrench.hint.hatch", "Geduckt an einer Luke benutzt, schaltet er deren automatischen Ein- oder Ausgang");
         add("item.actualgenerators.iron_dust", "Eisenstaub");
         add("item.actualgenerators.iron_tier_upgrade", "Eisenstufen-Upgrade");
         add("item.actualgenerators.lead_dust", "Bleistaub");
@@ -765,6 +771,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.hint", "Benutzen: liest die Hitzetasche und die Erze unter diesem Chunk");
         add("item.actualgenerators.thermal_probe.ores", "Für eine Bohranlage hier: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
+        add("item.actualgenerators.thermal_probe.no_ores", "Keine Erze für eine Bohranlage hier");
         add("item.actualgenerators.thermal_probe.none", "Keine Hitzetasche unter diesem Chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert mit dem Strukturboden auf y=%s oder tiefer");
         add("item.actualgenerators.thermal_sludge_bucket", "Thermalschlamm-Eimer");
@@ -830,6 +837,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.height", "Höhe %s");
         add("jei.actualgenerators.calculator.depth", "Tiefe %s");
         add("jei.actualgenerators.calculator.made_of", "Besteht aus");
+        add("jei.actualgenerators.calculator.made_of.more", "Aus (+%s)");
         add("jei.actualgenerators.calculator.count", "%s insgesamt");
         add("jei.actualgenerators.calculator.no_recipe", "Kein Rezept");
         add("jei.actualgenerators.calculator.needs_heat", "Braucht Hitze %s");
@@ -854,6 +862,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.depth.2", "im Boden ist");
         add("jei.actualgenerators.calculator.note.sky.1", "Alle Stäbe frei");
         add("jei.actualgenerators.calculator.note.sky.2", "zum Himmel");
+        add("jei.actualgenerators.calculator.note.share.1", "Bis zu %s%%");
+        add("jei.actualgenerators.calculator.note.share.2", "des Erzes");
         add("jei.actualgenerators.calculator.a_minute", "%s pro Minute");
         add("jei.actualgenerators.calculator.set.hint", "Rate eingeben, die kleinste Box dafür finden");
         add("jei.actualgenerators.calculator.boxes.hint", "Die größte Box schafft das Ziel nicht allein");
@@ -884,6 +894,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.nothing", "Nichts mehr zu bauen");
         add("message.actualgenerators.build.rebuild", "Umbau: %s ab, %s auf");
         add("message.actualgenerators.build.refused", "Du darfst dort nicht bauen");
+        add("message.actualgenerators.build.outside", "Ein Teil läge außerhalb der Welt: Controller versetzen oder kleiner bauen");
         add("message.actualgenerators.build.standing", "Es steht; der Reiter Größe bringt es auf die neue Größe");
         add("message.actualgenerators.build.started", "Baue %s Blöcke");
         add("message.actualgenerators.build.started.one", "Baue %s Block");
@@ -891,5 +902,10 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.tooFar", "Bau gestoppt: du bist zu weit weg");
         add("message.actualgenerators.wrench.off", "Auto-%s aus");
         add("message.actualgenerators.wrench.on", "Auto-%s an");
+        add("message.actualgenerators.wrench.standing", "Nicht gedreht: der Multiblock steht");
+        add("message.actualgenerators.wrench.building", "Nicht gedreht: der Multiblock wird gerade gebaut");
+        add("message.actualgenerators.wrench.half_down", "Nicht gedreht: halb abgebaut, Bauen drücken beendet die Größenänderung");
+        add("message.actualgenerators.wrench.refused", "Du darfst hier keine Blöcke ändern");
+        add("message.actualgenerators.break.gone", "Etwas anderes war schneller");
     }
 }

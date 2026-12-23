@@ -104,23 +104,7 @@ public final class ForeignStructureTests {
     public static void aPatternGoesWholeIntoOneOritechRefineryOfTwo(GameTestHelper helper) {
         List<Set<BlockPos>> structures = new ArrayList<>();
         helper.startSequence()
-                .thenExecute(() -> {
-                    for (BlockPos anchor : ANCHORS) {
-                        helper.setBlock(anchor, facing(block("oritech:refinery_block").defaultBlockState(), Direction.NORTH));
-                        BlockPos at = helper.absolutePos(anchor);
-                        if (!(helper.getLevel().getBlockEntity(at) instanceof MultiblockMachineController controller)) {
-                            throw new GameTestAssertException("the rig: Oritech's refinery is no multiblock controller");
-                        }
-                        Set<BlockPos> cores = new HashSet<>();
-                        for (BlockPos next = controller.getNextMissingCore(); next != null && cores.size() < 64; next = controller.getNextMissingCore()) {
-                            helper.getLevel().setBlock(next, block("oritech:machine_core_1").defaultBlockState(), Block.UPDATE_ALL);
-                            cores.add(next.immutable());
-                        }
-                        helper.assertTrue(cores.size() > 1 && controller.initMultiblock(helper.getLevel().getBlockState(at)),
-                                "the rig: the refinery at " + anchor + " stands on its " + cores.size() + " cores");
-                        structures.add(cores);
-                    }
-                })
+                .thenExecute(() -> ANCHORS.forEach(anchor -> structures.add(refinery(helper, anchor))))
                 .thenIdle(5)
                 .thenExecute(() -> onePatternEach(helper, "an oritech refinery", structures,
                         new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("oritech:clay_catalyst_beads"))), new FluidStack(oil(), 1_000)))
@@ -130,25 +114,37 @@ public final class ForeignStructureTests {
     /** Advanced Rocketry's Chemical Reactor: an item hatch and two fluid hatches that do not know their controller. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 300)
     public static void aPatternGoesWholeIntoOneRocketryReactorOfTwo(GameTestHelper helper) {
-        ResourceLocation id = ResourceLocation.parse("adv_rocketry:chemical_reactor");
         List<Set<BlockPos>> structures = new ArrayList<>();
         helper.startSequence()
-                .thenExecute(() -> {
-                    for (BlockPos anchor : ANCHORS) {
-                        BlockPos at = helper.absolutePos(anchor.above());
-                        helper.setBlock(anchor.above(), facing(block(id.toString()).defaultBlockState(), Direction.NORTH));
-                        List<ProjectorBlueprint.Cell> cells = ProjectorBlueprint.cells(helper.getLevel().registryAccess(), id, at, Direction.NORTH);
-                        BlueprintPlacer.place(helper.getLevel(), cells.stream().filter(cell -> !cell.position().equals(at)).toList(), Direction.NORTH);
-                        Set<BlockPos> blocks = new HashSet<>();
-                        cells.forEach(cell -> blocks.add(cell.position().immutable()));
-                        structures.add(blocks);
-                        helper.assertTrue(helper.getLevel().getBlockEntity(at) instanceof MultiblockMachine machine && machine.scanStructure(),
-                                "the rig: the reactor at " + anchor + " stands");
-                    }
-                })
+                .thenExecute(() -> ANCHORS.forEach(anchor -> structures.add(reactor(helper, anchor))))
                 .thenIdle(5)
                 .thenExecute(() -> onePatternEach(helper, "a rocketry chemical reactor", structures,
                         new ItemStack(Items.BONE, 2), new FluidStack(Fluids.WATER, 100)))
+                .thenSucceed();
+    }
+
+    /**
+     * Two pads on one structure of Oritech or Advanced Rocketry, on two blocks of it or two sides
+     * of one, reach one store, and each side of it hands out another object: with a single slot
+     * free a pattern of two items waits, and nothing of it moves.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 300)
+    public static void twoPadsOnOneOritechRefineryAreTwoWaysIntoOneStore(GameTestHelper helper) {
+        List<Set<BlockPos>> structures = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> structures.add(refinery(helper, ANCHORS.getFirst())))
+                .thenIdle(5)
+                .thenExecute(() -> noHalfPattern(helper, "an oritech refinery", structures.getFirst(), false))
+                .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 300)
+    public static void twoPadsOnOneRocketryHatchAreTwoWaysIntoOneStore(GameTestHelper helper) {
+        List<Set<BlockPos>> structures = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> structures.add(reactor(helper, ANCHORS.getFirst())))
+                .thenIdle(5)
+                .thenExecute(() -> noHalfPattern(helper, "a rocketry item hatch", structures.getFirst(), true))
                 .thenSucceed();
     }
 
@@ -248,6 +244,74 @@ public final class ForeignStructureTests {
                 "a third waits while both hold one");
         LOGGER.info("[compat] a pattern of {} and {} mB of {} into two of {}, a pad on each item and each fluid port: {}",
                 item, fluid.getAmount(), BuiltInRegistries.FLUID.getKey(fluid.getFluid()), name, held(helper, itemPorts, fluidPorts, item, fluid));
+    }
+
+    /** One of Oritech's refineries with its controller at the anchor, and the blocks its ports are on. */
+    private static Set<BlockPos> refinery(GameTestHelper helper, BlockPos anchor) {
+        helper.setBlock(anchor, facing(block("oritech:refinery_block").defaultBlockState(), Direction.NORTH));
+        BlockPos at = helper.absolutePos(anchor);
+        if (!(helper.getLevel().getBlockEntity(at) instanceof MultiblockMachineController controller)) {
+            throw new GameTestAssertException("the rig: Oritech's refinery is no multiblock controller");
+        }
+        Set<BlockPos> cores = new HashSet<>();
+        for (BlockPos next = controller.getNextMissingCore(); next != null && cores.size() < 64; next = controller.getNextMissingCore()) {
+            helper.getLevel().setBlock(next, block("oritech:machine_core_1").defaultBlockState(), Block.UPDATE_ALL);
+            cores.add(next.immutable());
+        }
+        helper.assertTrue(cores.size() > 1 && controller.initMultiblock(helper.getLevel().getBlockState(at)),
+                "the rig: the refinery at " + anchor + " stands on its " + cores.size() + " cores");
+        return cores;
+    }
+
+    /** One of Advanced Rocketry's chemical reactors with its controller over the anchor, and all its blocks. */
+    private static Set<BlockPos> reactor(GameTestHelper helper, BlockPos anchor) {
+        ResourceLocation id = ResourceLocation.parse("adv_rocketry:chemical_reactor");
+        BlockPos at = helper.absolutePos(anchor.above());
+        helper.setBlock(anchor.above(), facing(block(id.toString()).defaultBlockState(), Direction.NORTH));
+        List<ProjectorBlueprint.Cell> cells = ProjectorBlueprint.cells(helper.getLevel().registryAccess(), id, at, Direction.NORTH);
+        BlueprintPlacer.place(helper.getLevel(), cells.stream().filter(cell -> !cell.position().equals(at)).toList(), Direction.NORTH);
+        Set<BlockPos> blocks = new HashSet<>();
+        cells.forEach(cell -> blocks.add(cell.position().immutable()));
+        helper.assertTrue(helper.getLevel().getBlockEntity(at) instanceof MultiblockMachine machine && machine.scanStructure(),
+                "the rig: the reactor at " + anchor + " stands");
+        return blocks;
+    }
+
+    /**
+     * Two pads on two ports of one store, on one block of it or on two, every slot a pipe can fill
+     * but one taken: a pattern of two items is refused and nothing of it moves.
+     */
+    private static void noHalfPattern(GameTestHelper helper, String name, Set<BlockPos> structure, boolean oneBlock) {
+        List<ItemStack> pattern = List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL));
+        List<Port> open = ports(helper, structure, structure, (pos, side) -> itemsAt(helper, pos, side) instanceof IItemHandler handler
+                && pattern.stream().allMatch(stack -> ItemHandlerHelper.insertItem(handler, stack.copy(), true).isEmpty()));
+        Port first = open.isEmpty() ? null : open.getFirst();
+        Port second = open.stream().filter(port -> first != null && port.side != first.side && port.pos.equals(first.pos) == oneBlock
+                && !port.pos.relative(port.side).equals(first.pos.relative(first.side))).findFirst().orElse(null);
+        helper.assertTrue(second != null, "the rig: " + name + " takes items at two ports, " + open.size() + " open faces");
+        IItemHandler store = itemsAt(helper, first.pos, first.side);
+        List<Integer> free = new ArrayList<>();
+        for (int slot = 0; slot < store.getSlots(); slot++) {
+            if (store.insertItem(slot, pattern.getFirst().copy(), true).isEmpty()) {
+                free.add(slot);
+            }
+        }
+        for (int slot : free.subList(0, free.size() - 1)) {
+            helper.assertTrue(store.insertItem(slot, new ItemStack(Items.COBBLESTONE), false).isEmpty(), "the rig: slot " + slot + " of " + name + " is taken");
+        }
+        LogicPadTests.barrel(helper, SOURCE);
+        ModernIndustrializationTests.link(helper, List.of(padOn(helper, inTheRig(helper, first.pos), first.side),
+                padOn(helper, inTheRig(helper, second.pos), second.side)));
+        boolean went = face(helper, SOURCE_PAD).pushWhole(pattern.stream().map(ItemStack::copy).toList(), List.of(), EnumSet.of(Direction.SOUTH), null);
+        List<String> holds = new ArrayList<>();
+        for (int slot = 0; slot < store.getSlots(); slot++) {
+            if (store.getStackInSlot(slot).is(Items.RAW_IRON) || store.getStackInSlot(slot).is(Items.COAL)) {
+                holds.add(store.getStackInSlot(slot).toString());
+            }
+        }
+        helper.assertTrue(!went && holds.isEmpty(), "a pattern of two items and one free slot of " + free.size() + " in " + name + ": "
+                + (went ? "it was taken" : "it was refused") + " and the store holds " + holds);
+        LOGGER.info("[compat] a pattern of two items at {} with one free slot of {}: refused, nothing moved", name, free.size());
     }
 
     private static List<Port> ports(GameTestHelper helper, Set<BlockPos> structure, Set<BlockPos> taken, BiPredicate<BlockPos, Direction> takes) {

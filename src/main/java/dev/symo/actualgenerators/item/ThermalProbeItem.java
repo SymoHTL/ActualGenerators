@@ -37,10 +37,7 @@ public class ThermalProbeItem extends Item {
             ChunkPos chunk = new ChunkPos(player.blockPosition());
             player.displayClientMessage(reading(server, chunk), true);
             // In the chat and not on the action bar: four ores do not fit there, and it is a list to go back to.
-            List<ChunkOres.Ore> ores = ChunkOres.under(server, chunk);
-            if (!ores.isEmpty()) {
-                player.displayClientMessage(ores(ores), false);
-            }
+            player.displayClientMessage(ores(ChunkOres.under(server, chunk)), false);
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
@@ -58,8 +55,11 @@ public class ThermalProbeItem extends Item {
                 compact(remaining), compact(capacity), remaining * 100 / capacity, fullBelow);
     }
 
-    /** What a Drilling Rig over a chunk brings up, the most of one ore first, each with its share. */
+    /** What a Drilling Rig over a chunk brings up, the most of one ore first, each with its share, or that there is nothing. */
     public static Component ores(List<ChunkOres.Ore> ores) {
+        if (ores.isEmpty()) {
+            return Component.translatable("item.actualgenerators.thermal_probe.no_ores");
+        }
         int whole = ores.stream().mapToInt(ChunkOres.Ore::share).sum();
         return Component.translatable("item.actualgenerators.thermal_probe.ores", ComponentUtils.formatList(ores,
                 Component.literal(", "), ore -> Component.translatable("item.actualgenerators.thermal_probe.ore",

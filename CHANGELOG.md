@@ -27,14 +27,15 @@ The game's text is in English and German; the guide is in English.
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
   **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
-  **Drilling Rig** (raw ore from under the bedrock, each chunk its own four),
+  **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four),
   **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
   Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
   ten times its size and rate) and the **Flux Coupler**.
-- The **Wrench** is a wrench to other mods: it turns their machines and takes them down where
-  a mod lets any wrench do that, and their wrenches flip a hatch's IN or OUT toggle as ours does.
+- The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
+  it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
+  a mod lets any wrench do that, and their wrenches do it to ours.
 - One chassis for every machine: input and output per side, redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,

@@ -26,7 +26,8 @@ several times as long and yields no bonus. After that the material is learned, a
 run is quick and pays the bonus yield. The window shows whether the material in the slot is
 learned or still being calibrated, and so does Jade.
 
-The learned list rides on the **Config Card**: copy a calibrated crusher's configuration and paste
+A crusher that is broken or taken down keeps its list, and its tooltip says how many materials it is
+tuned to. The list rides on the **Config Card** too: copy a calibrated crusher's configuration and paste
 it onto a fresh one, and the new machine already knows every frequency the old one found. Tune
 once per material, per base.
 

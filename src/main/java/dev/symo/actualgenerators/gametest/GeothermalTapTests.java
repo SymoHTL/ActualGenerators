@@ -32,6 +32,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -126,6 +127,14 @@ public final class GeothermalTapTests {
         helper.assertTrue(player.gameMode.useItem(player, level, probe, InteractionHand.MAIN_HAND).consumesAction(),
                 "using the probe is a use");
         helper.assertTrue(player.getMainHandItem().is(ModItems.THERMAL_PROBE.get()), "and it is not used up");
+        helper.assertTrue(LogicPadTests.heard(player).contains("item.actualgenerators.thermal_probe.ores"),
+                "it says which ores lie there, but said: " + LogicPadTests.heard(player));
+        // The End has no ores for a rig, and a probe that says nothing about them says nothing at all.
+        ServerPlayer inTheEnd = LogicPadTests.testPlayer(helper);
+        inTheEnd.setItemInHand(InteractionHand.MAIN_HAND, probe);
+        inTheEnd.gameMode.useItem(inTheEnd, level.getServer().getLevel(Level.END), probe, InteractionHand.MAIN_HAND);
+        helper.assertTrue(LogicPadTests.heard(inTheEnd).contains("item.actualgenerators.thermal_probe.no_ores"),
+                "it says that there are none in the End, but said: " + LogicPadTests.heard(inTheEnd));
         helper.succeed();
     }
 

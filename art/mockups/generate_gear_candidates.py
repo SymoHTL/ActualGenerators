@@ -5,6 +5,9 @@ Crystal that is set into them showing in its own colour. Run from the repo root:
     python art/mockups/generate_gear_candidates.py              check(), one sheet
     python art/mockups/generate_gear_candidates.py --selftest   check() on broken input
 
+The armour is the game's iron armour with its shades on our ramps, the rule for every piece the
+game already has (.claude/rules/art.md, "A piece the game already has is the game's piece in our colours"),
+and what makes it ours laid on top.
 
 check() asserts what a sheet would otherwise have to be read for:
 - a tool is 16x16, in one piece, fills a slot from corner to corner and is no full square;

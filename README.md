@@ -250,8 +250,8 @@ tick.
 - **Drilling Rig** — **Built.** A derrick of three sizes (5×8×5 to 9×14×9) that
   drills down to the bedrock, a number in its window and never a block of the
   world, and then brings raw ore up for as long as it has FE and Drilling Mud.
-  Every chunk has four ores of its own, which the Thermal Probe reads; rigs in
-  one chunk share it.
+  Every chunk has up to four ores of its own (two in the Nether, none in the
+  End), which the Thermal Probe reads; rigs in one chunk share it.
 - **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
   whose size is the speed of its beam: 2, 7 or 14 TeV. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
@@ -264,7 +264,7 @@ tick.
   *calibration*: several times as long, and it pays the plain yield only. After
   that the frequency is written down — the material runs at full speed and the
   crusher shakes a bonus loose on top. Calibration is one-time per material, it
-  survives being mined up, and the standard Config Card copies it to the next
+  stays with the crusher when it is broken or taken down, and the standard Config Card copies it to the next
   crusher, so the work is never done twice. Ores and raw lumps double into
   dust, vanilla's and our lead, nickel, silver, wolframite and bauxite, through
   the common `c:ores/*` and `c:raw_materials/*` tags, so another mod's ore
@@ -498,17 +498,19 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**,
-crouched and used on a hatch, flips its IN or OUT toggle, and so does any other mod's
-wrench. Ours turns another mod's machine or takes it down where that mod lets any wrench do
-it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
+card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**
+used on a machine turns it; used crouched it takes the machine down into your inventory with
+everything it held but the FE in its buffer, which is lost as under a pickaxe. A controller whose
+multiblock stands, is being built or is half taken down is not turned. Crouched and used on a
+hatch it flips the IN or OUT toggle. Any other mod's wrench does the same to ours, and ours turns
+another mod's machine or takes it down where that mod lets any wrench do it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
 Drilling Rig would bring up there.
 
 ### Crafting
 
 Everything routes through one **Machine Casing**: four steel round a Refractory
-Bricks block make four, and steel comes out of the Crude Blast Furnace and nowhere
-else, which is the first gate of the progression. A machine is a casing plus the
+Bricks block make four, and steel comes out of a blast furnace and nowhere else, the
+Crude one first, which is the first gate of the progression. A machine is a casing plus the
 things that say what it does — gold, copper and salt for the Corrosion Cell,
 amethyst or quartz, copper and steel for the Impact Dynamo, a Magnet and sticky
 pistons for the Resonance Crusher, an enchanting table and an enchanted book for
@@ -569,7 +571,7 @@ mod's own logic — install what you like.
 - **GuideME** — an in-game guide with a page for everything: the chassis,
   upgrades and tiers, every generator, the Resonance Crusher, storage, and the whole of
   Logic Pads. Craft it from a book and a copper ingot; the recipe only exists
-  when GuideME is installed, and the mod never compiles against it.
+  when GuideME is installed, and the mod runs without it.
 - **EMI** — planned; recipe viewing for all machines.
 
 ## Languages
