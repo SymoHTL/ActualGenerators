@@ -53,6 +53,9 @@ The game's text is in English and German; the guide is in English.
   Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
 - Every multiblock has its controller in the middle of the front of its lowest course and is one
   connected surface once it stands; Reactor Glass is see-through.
+- Machines are heard while they work: the crusher at the frequency of its material, the collider
+  at the speed of its beam, a multiblock when it forms, the Linking Tool when it links and
+  unlinks. Subtitles in both languages, and a volume for the machines in the client config.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says

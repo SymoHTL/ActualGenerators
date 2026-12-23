@@ -23,6 +23,7 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.sounds.SoundSource;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 
 import java.util.Set;
 import java.util.HashSet;
@@ -36,6 +37,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -1472,6 +1474,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (state.hasProperty(MultiblockControllerBlock.FORMED)
                 && state.getValue(MultiblockControllerBlock.FORMED) != (found != null)) {
             level.setBlock(worldPosition, state.setValue(MultiblockControllerBlock.FORMED, found != null), Block.UPDATE_ALL);
+            if (found != null) {
+                // Only here: a controller loaded with its chunk stands already and forms nothing.
+                level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
+            }
         }
         wake();
         setChanged();

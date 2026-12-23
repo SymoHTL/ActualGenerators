@@ -3,8 +3,9 @@ package dev.symo.actualgenerators.config;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Client-side choices: what a held Linking Tool draws. Flipped from the tool itself (crouch and
- * use it) and saved here, so they stick between sessions and never touch the server.
+ * Client-side choices: what a held Linking Tool draws, a seeded storm, how loud the machines are.
+ * The tool's are flipped from the tool itself (crouch and use it), the rest in the file. They stick
+ * between sessions and never touch the server.
  */
 public final class ClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
@@ -24,6 +25,9 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue STORM_RAIN;
     /** Bolts onto the cages, and the thunder with them. */
     public static final ModConfigSpec.BooleanValue STORM_BOLTS;
+
+    /** How loud the machines are, in per cent of what each is drawn at. */
+    private static final ModConfigSpec.IntValue MACHINE_VOLUME;
 
     public static final ModConfigSpec SPEC;
 
@@ -48,6 +52,11 @@ public final class ClientConfig {
                 .define("bolts", true);
         BUILDER.pop();
 
+        BUILDER.push("sounds");
+        MACHINE_VOLUME = BUILDER.comment("How loud the machines are, in per cent; 0 is silent. The game's own Blocks slider counts on top.")
+                .defineInRange("machineVolume", 100, 0, 100);
+        BUILDER.pop();
+
         SPEC = BUILDER.build();
     }
 
@@ -57,6 +66,11 @@ public final class ClientConfig {
     /** The value, or on before the config has loaded (the overlay defaults to showing everything). */
     public static boolean get(ModConfigSpec.BooleanValue value) {
         return !SPEC.isLoaded() || value.get();
+    }
+
+    /** The share of its own loudness a machine is played at: 0 to 1, all of it before the config has loaded. */
+    public static float machineVolume() {
+        return SPEC.isLoaded() ? MACHINE_VOLUME.get() / 100.0F : 1.0F;
     }
 
     public static void set(ModConfigSpec.BooleanValue value, boolean on) {

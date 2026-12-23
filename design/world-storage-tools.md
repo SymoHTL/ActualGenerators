@@ -271,7 +271,8 @@ What differs from the sheet, all of it his to change:
   whatever else is two blocks tall. What it takes it takes as a netherite pickaxe would.
 - A Harvester leaves trees alone that stand on no earth: mangroves on their roots, the huge fungi of
   the Nether on nylium.
-- The four are silent on this branch. When the sounds are in, each needs its place there.
+- The four hum as every one-block machine does (`MachineBlockEntity.workSound`): none has a clip of its
+  own.
 - German: Blockversetzer and the other names in `ModGermanLanguageProvider`; the area is "Zone".
 - In the showroom they stand in a place of their own (`/showroom go world`), the Pump beside the
   Refinery, whose water it brings (`knowledge/showroom.md`).

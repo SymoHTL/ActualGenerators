@@ -6,6 +6,11 @@ paths:
   - "src/main/java/**/storage/**"
   - "src/main/java/**/logistics/EnergyInjector*.java"
   - "src/main/java/**/config/ServerConfig.java"
+  - "src/main/java/**/client/MachineSounds.java"
+  - "src/main/java/**/registry/ModSounds.java"
+  - "src/main/java/**/datagen/ModSoundProvider.java"
+  - "src/main/java/**/gametest/SoundTests.java"
+  - "art/sounds/**"
   - "src/main/java/**/gametest/EnergyBalanceTests.java"
   - "src/main/java/**/gametest/MachineFrameworkTests.java"
   - "src/main/java/**/gametest/BillTests.java"
@@ -24,7 +29,8 @@ Code maps: `knowledge/machine-framework.md`, `knowledge/energy-and-balance.md`,
 
 It gets, in the same commit: a place on the energy and cost ladders in its design note, a balance row, a
 line in `ENERGY_TIER` if it spends, a line in `COST_TIER`, a line in the table of
-`everyMachineThatIsNotWorkingSaysWhy`, German and English text, a guide page. The walkers below are red
+`everyMachineThatIsNotWorkingSaysWhy`, German and English text, a guide page, a work
+sound (`workSound`) or the hum. The walkers below are red
 until it has them.
 
 - **Every machine has a balance row.** Gate: `MachineFrameworkTests.everyMachineHasABalanceRow` over the
@@ -99,6 +105,19 @@ until it has them.
   (`setChanged`), never `syncToClients`. Gates:
   `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient` and the `edge` reading
   (`Told.queued`).
+
+## Sounds
+
+- **A working machine is heard, and that is the one thing it sends**: one sound every `BEAT_TICKS` while it works
+  (`MachineBlockEntity.workSound`, `beat`), nothing when it starts or stops. Something that happens in the work is a
+  `strike`, at most one a second. A machine that only holds what passes has no work sound; a multiblock has one of its
+  own, never the hum of a one-block machine nor another multiblock's (the Refinery and the Chemical Reactor share one). Pads are silent; linking answers through `LinkSound`.
+- The client makes loops out of the beats (`MachineSounds`) and plays the two nearest of each sound (`HeardMachines`).
+  A sound is registered in `ModSounds`, has a clip of the same name, one channel, and a subtitle in both languages.
+- **A clip is made by `art/sounds/generate_sounds.py`**, never recorded or taken from another mod. Something heard once is a
+  second at most. Gate for the clips, by hand: its `--check` and `--selftest`.
+- Gate: `SoundTests`. HAZARD: the loops, the fading and the volume key (`machineVolume`) are client code no gametest
+  loads. `knowledge/sounds.md`.
 
 ## Energy
 

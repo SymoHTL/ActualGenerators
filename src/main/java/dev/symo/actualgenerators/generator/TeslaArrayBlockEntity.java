@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -14,6 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModSounds;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -79,6 +81,9 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     private static final String KEY_SEED_MODE = "SeedMode";
     private static final String KEY_STORM = "StormUntil";
     private static final String KEY_LAST_SIGNAL = "LastSignal";
+    /** The larger the array, the deeper it sounds. */
+    public static final float SMALLEST_PITCH = 1.25F;
+    public static final float LARGEST_PITCH = 0.79F;
 
     /** How the seeding fires without a click, if at all. */
     public enum SeedMode {
@@ -495,6 +500,12 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             }
         }
         return true;
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.TESLA_WORK, 0.8F)
+                .at((size() - 1) / (double) (TeslaShape.MAX_SIZE - 1), SMALLEST_PITCH, LARGEST_PITCH);
     }
 
     @Override
