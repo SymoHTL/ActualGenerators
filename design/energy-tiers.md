@@ -59,8 +59,7 @@ upgraded crafted (all base materials + how long for a max size/upgraded machine)
   (`energy_tiers.energyPerTick`), and each machine that makes things names its tier
   (`energyTier` in its section). The old per-machine figures (`energyPerTick` of the crusher,
   `energyPerItemTickPerHeat` of the furnace, `energyPerOperationTick` of the plants) stay defined
-  and unread, their comments saying so (CLAUDE.md, "What a world keeps by name stays
-  registered").
+  and unread, their comments saying so (`.claude/rules/saves.md`, "Frozen names").
 - The Electric Blast Furnace draws its tier on copper coils and more on hotter ones by the ratio
   of the heats (`tier x heat / copper heat` an item), and finishes sooner by the same ratio, so an
   item still costs the same on any coil.

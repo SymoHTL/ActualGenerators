@@ -7,7 +7,7 @@ metadata:
 
 # The Tesla Array as built
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **The Tesla Array is the third shape: one huge coil on a hexagonal deck** (`generator/
   TeslaShape` + `TeslaArrayBlock*`, Symo 2026-09-08: "1 big tesla coil in the middle, gets wider

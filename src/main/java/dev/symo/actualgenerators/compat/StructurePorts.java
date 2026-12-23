@@ -30,6 +30,11 @@ public abstract class StructurePorts implements ForeignMachines {
         return true;
     }
 
+    /** {@link ForeignMachines#storeAt}, free to name the mod's classes. */
+    protected BlockPos store(Level level, BlockPos port) {
+        return port;
+    }
+
     @Override
     public final @Nullable BlockPos structureOf(Level level, BlockPos port) {
         if (moved) {
@@ -53,6 +58,19 @@ public abstract class StructurePorts implements ForeignMachines {
         } catch (LinkageError changed) {
             gone(changed);
             return true;
+        }
+    }
+
+    @Override
+    public final BlockPos storeAt(Level level, BlockPos port) {
+        if (moved) {
+            return port;
+        }
+        try {
+            return store(level, port);
+        } catch (LinkageError changed) {
+            gone(changed);
+            return port;
         }
     }
 

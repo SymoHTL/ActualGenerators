@@ -1,6 +1,6 @@
 # Tesla Array: Symo's picks (2026-09-07 to 09-08)
 
-Symo's picks for the Tesla Array: the 2026-09-07 tower field (coil look, cloud seeding, End bill), the 2026-09-08 rebuild into one huge coil on a hexagonal deck with one size slider, and the same evening's four asks after it worked in game (no altitude, S2 rod and P3 decking textures, storm drawn after the weather, bigger bolts). Symo's asks and picks as built, verbatim where it matters; where it lives in code is in CLAUDE.md.
+Symo's picks for the Tesla Array: the 2026-09-07 tower field (coil look, cloud seeding, End bill), the 2026-09-08 rebuild into one huge coil on a hexagonal deck with one size slider, and the same evening's four asks after it worked in game (no altitude, S2 rod and P3 decking textures, storm drawn after the weather, bigger bolts). Symo's asks and picks as built, verbatim where it matters; where it lives in code is in `.claude/rules/multiblocks.md`.
 
 Built 2026-09-07, untested in game (Symo said not to start the client). Design note plus three
 candidate sheets went first, per `knowledge/design-before-build.md`; the sheets are

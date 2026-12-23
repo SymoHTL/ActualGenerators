@@ -40,7 +40,7 @@ public class BlastSmeltingCategory extends PageCategory<RecipeHolder<BlastSmelti
 
     @Override
     protected Calculator calculator(RecipeHolder<BlastSmeltingRecipe> holder) {
-        return RecipePage.byHand(holder.value(), crude(), electric()) ? crude() : electric();
+        return RecipePage.byHand(holder.value(), crude()) ? crude() : electric();
     }
 
     @Override

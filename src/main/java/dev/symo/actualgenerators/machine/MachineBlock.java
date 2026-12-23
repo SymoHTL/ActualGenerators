@@ -32,7 +32,16 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -176,6 +185,58 @@ public abstract class MachineBlock extends BaseEntityBlock {
             }
         }
         return drops;
+    }
+
+    /**
+     * A wrench's plain click: the front goes one step round, unless a standing multiblock hangs on
+     * it, asking the claim as that player the way a block set there does. Gate
+     * {@code WrenchOnMachinesTests}.
+     */
+    public void turn(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
+        if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
+            return;
+        }
+        String whyNot = machine.whyNoTurn();
+        if (whyNot != null) {
+            player.displayClientMessage(Component.translatable(whyNot), true);
+            return;
+        }
+        if (!AsPlayer.place(level, player, pos, state.setValue(FACING, state.getValue(FACING).getClockWise()))) {
+            player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
+            return;
+        }
+        machine.turned();
+        level.playSound(null, pos, state.getSoundType(level, pos, player).getPlaceSound(), SoundSource.BLOCKS, 0.5F, 1.2F);
+    }
+
+    /**
+     * A wrench's crouched click: the block comes off as a pickaxe takes it, asking the claim as
+     * that player, and the block and everything it held go into the player's inventory; what has
+     * no room there falls where the block stood. A creative player gets what it held and no
+     * block, as with a pickaxe. Gate {@code WrenchOnMachinesTests}.
+     */
+    public void takeDown(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
+        AsPlayer.Break asked = AsPlayer.breaking(level, player, pos, state);
+        asked.sayWhyNot(player);
+        if (asked != AsPlayer.Break.MINE) {
+            return;
+        }
+        BlockEntity machine = level.getBlockEntity(pos);
+        List<ItemStack> held = MachineBlockEntity.takeOut(level, pos);
+        // The block's own item last: a plant's hatches take its fluids as it goes, and the item
+        // carries only what they had no room for.
+        List<ItemStack> handed = new ArrayList<>();
+        if (!player.isCreative()) {
+            handed.addAll(getDrops(state, level, pos, machine, player, player.getMainHandItem()));
+        }
+        handed.addAll(held);
+        level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, getId(state));
+        level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state));
+        // Never Inventory.add: for a creative player with no room left it deletes the stack.
+        IItemHandler inventory = new PlayerMainInvWrapper(player.getInventory());
+        for (ItemStack stack : handed) {
+            MachineBlockEntity.spill(level, pos, ItemHandlerHelper.insertItemStacked(inventory, stack, false));
+        }
     }
 
     @Override

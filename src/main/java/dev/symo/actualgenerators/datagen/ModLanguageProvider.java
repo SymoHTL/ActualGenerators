@@ -151,7 +151,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket and the ores under this chunk");
         add("item.actualgenerators.thermal_probe.ores", "For a Drilling Rig here: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
+        add("item.actualgenerators.thermal_probe.no_ores", "No ores for a Drilling Rig here");
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
+        add("item.actualgenerators.tuned_to", "Tuned to %s materials");
+        add("item.actualgenerators.tuned_to.one", "Tuned to %s material");
+        add("item.actualgenerators.wrench.hint", "Turns a machine · Used crouched, takes it down; its stored FE is lost");
+        add("item.actualgenerators.wrench.hint.hatch", "Used crouched on a hatch, switches its auto input or output");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
         add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch and use: what it shows");
@@ -260,6 +265,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.build.blocked", "%s in the way");
         add("gui.actualgenerators.multiblock.build.refused", "%s not yours to build in");
         add("message.actualgenerators.build.refused", "You may not build there");
+        add("message.actualgenerators.build.outside", "Part of it would be outside the world: move the controller or pick a smaller size");
         add("message.actualgenerators.build.missing", "Out of %s");
         add("message.actualgenerators.build.nothing", "Nothing left to build");
         add("message.actualgenerators.build.started", "Building %s blocks");
@@ -324,6 +330,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.height", "Height %s");
         add("jei.actualgenerators.calculator.depth", "Depth %s");
         add("jei.actualgenerators.calculator.made_of", "Made of");
+        add("jei.actualgenerators.calculator.made_of.more", "Made of (+%s)");
         add("jei.actualgenerators.calculator.count", "%s in all");
         add("jei.actualgenerators.calculator.no_recipe", "No recipe");
         add("jei.actualgenerators.calculator.needs_heat", "Needs heat %s");
@@ -348,6 +355,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.depth.2", "below it lasts");
         add("jei.actualgenerators.calculator.note.sky.1", "Every rod under");
         add("jei.actualgenerators.calculator.note.sky.2", "open sky");
+        add("jei.actualgenerators.calculator.note.share.1", "Up to %s%%");
+        add("jei.actualgenerators.calculator.note.share.2", "of the ore");
         add("jei.actualgenerators.calculator.a_minute", "%s a minute");
         add("jei.actualgenerators.calculator.set.hint", "Type a rate and get the smallest box that reaches it");
         add("jei.actualgenerators.calculator.boxes.hint", "The largest box does not reach the goal alone");
@@ -372,6 +381,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.furnace.efficiency.hint", "The share of its worth every item pays");
         add("block.actualgenerators.annihilation_furnace.floor_full", "The floor is full");
         add("block.actualgenerators.annihilation_furnace.floor_empty", "Nothing on the floor to take");
+        add("block.actualgenerators.annihilation_furnace.floor_whole_buckets", "Only a whole bucket goes on or off the floor");
+        add("block.actualgenerators.annihilation_furnace.floor_not_this", "This cannot hold what is on the floor");
         add("jade.actualgenerators.hatch.unformed", "Not formed");
         add("gui.actualgenerators.hatch.no_structure", "No structure");
         add("gui.actualgenerators.hatch.controller.hint", "Click: open its window");
@@ -382,6 +393,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.output", "output");
         add("message.actualgenerators.wrench.on", "Auto %s on");
         add("message.actualgenerators.wrench.off", "Auto %s off");
+        add("message.actualgenerators.wrench.standing", "Not turned: its multiblock stands");
+        add("message.actualgenerators.wrench.building", "Not turned: its multiblock is being built");
+        add("message.actualgenerators.wrench.half_down", "Not turned: half taken down, press Build to finish the resize");
+        add("message.actualgenerators.wrench.refused", "You may not change blocks here");
+        add("message.actualgenerators.break.gone", "Something else took it first");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");

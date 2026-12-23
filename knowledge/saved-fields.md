@@ -60,5 +60,5 @@ final fields (caches the class builds once), types it cannot make a second value
 `BlockCapabilityCache`, a recipe manager, a structure, a `GlobalPos`), and state that lives
 outside the block entity (a network's `SavedData`, the heat pockets). A key read back as
 another type than it was written still loads as 0 and is not seen either (the HAZARD "A save
-key keeps its type" in `CLAUDE.md`). A new field of one of those types needs its own reload
+key keeps its type" in `.claude/rules/saves.md`). A new field of one of those types needs its own reload
 test.

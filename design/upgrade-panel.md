@@ -68,4 +68,4 @@ either: his to change.
 `MachineFrameworkTests.everyRowOfTheUpgradePanelFits`,
 `aShiftClickFitsAnUpgradeInItsOwnSlotWhetherThePanelIsOutOrNot` and the panel's part of `noWindowDrawsTwoThingsInTheSamePlace`. The screen's half (the click on
 the tab, the drawing, what is remembered) is client code no gametest loads: a HAZARD in
-`CLAUDE.md`.
+`.claude/rules/windows.md`.

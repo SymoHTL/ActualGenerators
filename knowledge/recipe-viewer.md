@@ -45,8 +45,21 @@ largest box the page says how many of them it takes.
 Left out on purpose: energy upgrades (they widen a buffer and change no rate) and a chunk's own
 heat pocket (that is the Thermal Probe's to tell; the page says "while the heat below it lasts").
 
+A Drilling Rig's ore is reckoned at the most a chunk can have of it (`ChunkOres.bestShare`, the
+choice's `share`), and the page says "Up to 50% of the ore" in the Overworld and "Up to 67%" for quartz and gold in the Nether. Until 2026-12-23 the page gave a rig
+the whole of what it brings up as the one ore picked, 1.5 to 10 times too much, and every test
+was green: the calculator was compared with the running machine for FE only. Found by an
+acceptance judge reading the code; gate `MultiblockPlanTests.aRigIsReckonedAtWhatItsBestChunkBringsUp`
+(red: "12 of 12 ores are reckoned wrong").
+
 ## Traps met
 
+- **A page that cuts a list says so.** The Blocks tab has 28 slots; a pack whose recipes make a
+  wall out of more kinds of things lost the rest without a word. The heading says "Made of (+3)"
+  now — gate `RecipePageTests.aBillLongerThanThePageSaysHowManyItLeavesOut`.
+- **A pack that takes a furnace out leaves its recipes behind.** With the Electric Blast Furnace's
+  recipe gone, tungsten stood on the Crude Blast Furnace's page. `RecipePage.hasAPage` asks the
+  furnaces that can be had — gate `RecipePageTests.aFurnaceRecipeIsShownOnlyOnAFurnaceThatRunsIt`.
 - **A rounded unit is another number.** 810 mB a minute was written "1B" once "810 mB" did not
   fit its 29 pixels: the short form rounded to whole buckets. The text walkers were green, since
   the line fitted; it was seen in a picture of the page. `RecipePageTests` now reads every form a

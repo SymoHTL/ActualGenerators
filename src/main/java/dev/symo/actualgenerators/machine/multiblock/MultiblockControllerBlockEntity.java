@@ -5,10 +5,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import java.util.function.BooleanSupplier;
-import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.event.EventHooks;
 
-import net.neoforged.neoforge.common.util.BlockSnapshot;
 
 import net.minecraft.world.entity.player.Player;
 
@@ -36,6 +33,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -637,6 +635,28 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         wake();
     }
 
+    /**
+     * The box is measured from the controller's front, so a controller of a box that stands, is
+     * being built or was left half taken down keeps the front it has; any other is turned, and
+     * looks for its box the new way round.
+     */
+    @Override
+    public @Nullable String whyNoTurn() {
+        if (building != null) {
+            return "message.actualgenerators.wrench.building";
+        }
+        if (halfDown != null) {
+            return "message.actualgenerators.wrench.half_down";
+        }
+        return structure != null ? "message.actualgenerators.wrench.standing" : null;
+    }
+
+    @Override
+    public void turned() {
+        super.turned();
+        requestRevalidation();
+    }
+
     @Override
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
         if (revalidate) {
@@ -689,7 +709,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                     : "message.actualgenerators.build.nothing"), true);
             return;
         }
-        if (!mayWalk(server, Walk.BUILD, player)) {
+        if (refusedOutsideTheWorld(server, player) || !mayWalk(server, Walk.BUILD, player)) {
             return;
         }
         BlockPos[] corners = previewBounds();
@@ -721,6 +741,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
+     * Says so and does nothing where the box would reach past the world's top or bottom: no block
+     * is ever laid there, so the box could not stand, and a resize would have taken down one that does.
+     */
+    private boolean refusedOutsideTheWorld(ServerLevel server, ServerPlayer player) {
+        BlockPos[] corners = previewBounds();
+        if (!server.isOutsideBuildHeight(corners[0]) && !server.isOutsideBuildHeight(corners[1])) {
+            return false;
+        }
+        player.displayClientMessage(Component.translatable("message.actualgenerators.build.outside"), true);
+        return true;
+    }
+
+    /**
      * Everything a box from {@code min} to {@code max} still needs laid, lowest course last so
      * the list is worked from its end, and how many spots something foreign stands in: a block
      * where a wall goes, or inside, where the box will not form round it. Positions in
@@ -746,7 +779,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (!cleared && alreadyRight(min, max, pos, there)) {
                 continue;
             }
-            if (!cleared && (!there.canBeReplaced() || !server.mayInteract(player, pos))) {
+            if (!cleared && (!there.canBeReplaced() || !server.mayInteract(player, pos)
+                    || server.isOutsideBuildHeight(pos))) {
                 inTheWay++;
                 continue;
             }
@@ -784,7 +818,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             startBuild(player);
             return;
         }
-        if (!mayWalk(server, Walk.REBUILD, player)) {
+        if (refusedOutsideTheWorld(server, player) || !mayWalk(server, Walk.REBUILD, player)) {
             return;
         }
         Rebuild plan = rebuildPlan(server, player);
@@ -1156,9 +1190,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * Lay one block for a player, the way that player placing it by hand would be laid.
      *
      * <p>Nothing here is our decision to make: a chunk somebody else claimed is theirs, and this
-     * is how a claim mod is told about a block going down. {@link ServerLevel#mayInteract} covers
-     * spawn protection and the world border, {@link Player#mayUseItemAt} covers adventure mode,
-     * and {@link EventHooks#onBlockPlace} is the event FTB Chunks and every other protection mod
+     * is how a claim mod is told about a block going down. {@link Player#mayUseItemAt} covers
+     * adventure mode, and {@link AsPlayer} spawn protection, the world border and the event FTB
+     * Chunks and every other protection mod
      * cancels — they check the placing entity, which is why a build carries the real player and
      * never a fake one (a fake player is a thing the claim's owner has to allow separately, and
      * most never do). A refusal puts the block back and is counted; the whole chunk is then left
@@ -1171,14 +1205,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return false;
         }
         ItemStack stack = new ItemStack(wanted);
-        if (!level.mayInteract(player, pos) || !player.mayUseItemAt(pos, Direction.UP, stack)) {
-            refused(chunk);
-            return false;
-        }
-        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
-        level.setBlock(pos, wanted.defaultBlockState(), Block.UPDATE_ALL);
-        if (EventHooks.onBlockPlace(player, snapshot, Direction.UP)) {
-            snapshot.restore(Block.UPDATE_ALL);
+        if (!player.mayUseItemAt(pos, Direction.UP, stack)
+                || !AsPlayer.place(level, player, pos, wanted.defaultBlockState())) {
             refused(chunk);
             return false;
         }
@@ -1192,9 +1220,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /**
      * Takes one of the structure's own blocks down for a player, the way that player breaking it
-     * by hand would be: {@link ServerLevel#mayInteract} and the break event a claim mod cancels
-     * ({@link CommonHooks#fireBlockBreak}, the real player again), then the block into the
-     * player's inventory, or on the ground at the controller when there is no room.
+     * by hand would be ({@link AsPlayer#breaking}, the real player again), then the block into the
+     * player's inventory, or on the ground at the controller when there is no room. One that
+     * another mod took down while it was asked is down, and that mod has handed it over.
      */
     private boolean takeDownFor(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState there) {
         long chunk = ChunkPos.asLong(pos);
@@ -1202,10 +1230,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             refusedByBuild++;
             return false;
         }
-        if (!level.mayInteract(player, pos)
-                || CommonHooks.fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, there).isCanceled()) {
+        AsPlayer.Break asked = AsPlayer.breaking(level, player, pos, there);
+        if (asked == AsPlayer.Break.REFUSED) {
             refused(chunk);
             return false;
+        }
+        if (asked == AsPlayer.Break.GONE) {
+            return true;
         }
         ItemStack back = asItem(there, level.getBlockEntity(pos));
         level.removeBlock(pos, false);
@@ -1228,9 +1259,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return stack;
     }
 
-    /** Whether the player still has one of that block to give. */
+    /** Whether the player still has one of that block to give, whatever it is called: as {@link #take} takes it and the list counts it. */
     private boolean has(ServerPlayer player, Block wanted) {
-        return player.isCreative() || player.getInventory().contains(new ItemStack(wanted));
+        return player.isCreative() || player.getInventory().contains(stack -> stack.is(wanted.asItem()));
     }
 
     /** One of that block out of the player's inventory. */

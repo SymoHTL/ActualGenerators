@@ -47,7 +47,7 @@ server and the client config with the type of its default, `config <server|clien
 `ClientConfig.SPEC` in the same walk. A key no longer used stays defined, its comment saying it
 does nothing. Seen red on 2026-12-12 with `machines.speedPerUpgrade` renamed `speedPerUpgradeX`
 and `machines.maxSpeedUpgrades` made a long: all four lines named. A new meaning or unit under
-the same name and type is not seen (CLAUDE.md, HAZARD list).
+the same name and type is not seen (`.claude/rules/saves.md`, HAZARD list).
 
 Not covered, each a way to lose a world that the lists do not see:
 

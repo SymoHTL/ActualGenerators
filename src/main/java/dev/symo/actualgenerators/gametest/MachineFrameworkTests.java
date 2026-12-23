@@ -2201,12 +2201,17 @@ public final class MachineFrameworkTests {
 
     /** The slots a machine hands out of, which only the machine names ({@code autoOutputHandler}). */
     private static @org.jetbrains.annotations.Nullable IItemHandler outputsOf(MachineBlockEntity machine) {
+        return slotsOf(machine, "autoOutputHandler");
+    }
+
+    /** What a machine hands out of ({@code autoOutputHandler}) or takes into ({@code autoInputHandler}). */
+    static @org.jetbrains.annotations.Nullable IItemHandler slotsOf(MachineBlockEntity machine, String name) {
         try {
-            java.lang.reflect.Method method = MachineBlockEntity.class.getDeclaredMethod("autoOutputHandler");
+            java.lang.reflect.Method method = MachineBlockEntity.class.getDeclaredMethod(name);
             method.setAccessible(true);
             return (IItemHandler) method.invoke(machine);
         } catch (ReflectiveOperationException e) {
-            throw new GameTestAssertException("the walk cannot read a machine's output slots: " + e);
+            throw new GameTestAssertException("the walk cannot read a machine's slots: " + e);
         }
     }
 

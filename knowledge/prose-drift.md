@@ -1,6 +1,6 @@
 # Prose that kept a word or a fact the mod had dropped
 
-**Rule** (CLAUDE.md, "One word for one thing, and a name starts every word with a capital"):
+**Rule** (`.claude/rules/words.md`, "One word for one thing, and a name starts every word with a capital"):
 gate `checkProseUsesNoRetiredWord` in `./gradlew build`.
 
 ## What happened (2026-12-18)

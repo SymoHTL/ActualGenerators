@@ -9,7 +9,7 @@ metadata:
 
 LIVING: when the code changes, this file changes in the same commit. Symo's picks and the numbers
 he picked from are in `design/refinery-and-reactor.md` (section 8 records what he said and what
-was built). The rules stand in CLAUDE.md beside their gates.
+was built). The rules stand in `.claude/rules/multiblocks.md` beside their gates.
 
 ## One controller class, two shapes
 

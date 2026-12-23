@@ -120,7 +120,7 @@ Every network row in the picker ends in an eye. Click it and the network is laid
 whose it is and where its centre is; every channel that carries something, with how many loaded
 pads send and receive on it; every pad, with a dot for its reach (green in, red
 out, grey when its chunk is not loaded) and a letter and arrows per link in the channel's colour
-(I, F, E, R for the kind; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
+(I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
 line for the words, and a pad's label sits on its line. Click a pad or injector line and the block
 flashes red in the world for seven and a half seconds, through walls, tool in hand or not, so it can be found.
 Nothing in it changes anything, and looking joins nothing; Back is the picker.

@@ -5,7 +5,9 @@ import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -23,9 +25,12 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -77,6 +82,8 @@ public final class FtbChunksClaimTests {
     private static final String OWNERS_PHOTOVORE = "ftbchunks_owners_photovore";
     private static final String BUILD = "ftbchunks_build";
     private static final String KICKED = "ftbchunks_kicked";
+    private static final String WRENCH = "ftbchunks_wrench";
+    private static final String FLOOR = "ftbchunks_floor";
 
     private FtbChunksClaimTests() {
     }
@@ -120,6 +127,61 @@ public final class FtbChunksClaimTests {
             helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the owner's own card sets up the pad it names");
             helper.assertTrue(items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 5,
                     "and the one its flood reaches");
+        } finally {
+            unclaimEverything(helper.getLevel().getServer());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A stranger's Wrench neither turns nor takes down a machine in the owner's claim, not even
+     * where the claim lets everyone use its blocks: turning one is an edit, as breaking it is. The
+     * owner's Wrench does both. A hatch's toggle is a use, the switch in its window: a stranger
+     * flips it with the Wrench where the claim lets everyone use its blocks and nowhere else.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, batch = WRENCH, timeoutTicks = 100)
+    public static void aStrangersWrenchLeavesAMachineInTheOwnersClaimAlone(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "ftb_owner");
+        ServerPlayer stranger = player(helper, "ftb_stranger");
+        Vec3 beside = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
+        BlockState bank = ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH);
+        helper.setBlock(SOURCE, bank);
+        helper.setBlock(NEAR, ModBlocks.ITEM_INPUT_HATCH.get());
+        claimTheTest(helper, owner);
+        try {
+            for (ServerPlayer player : List.of(owner, stranger)) {
+                player.setPos(beside);
+                player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+            }
+            for (boolean open : new boolean[]{false, true}) {
+                if (open) {
+                    everyoneMayUseTheBlocksOf(owner);
+                }
+                for (boolean crouching : new boolean[]{false, true}) {
+                    LogicPadTests.rightClick(helper, stranger, SOURCE, crouching);
+                    stranger.closeContainer();
+                    helper.assertTrue(helper.getBlockState(SOURCE) == bank, "a stranger's " + (crouching ? "crouched " : "")
+                            + "click of the Wrench in the owner's claim" + (open ? ", open to everyone's use," : "")
+                            + " leaves the machine as it was: " + helper.getBlockState(SOURCE));
+                    helper.assertValueEqual(stranger.getInventory().countItem(ModBlocks.SURGE_BANK.get().asItem()), 0,
+                            "the machines the stranger carries");
+                }
+                LogicPadTests.rightClick(helper, stranger, NEAR, false);
+                boolean mayUse = stranger.containerMenu != stranger.inventoryMenu;
+                stranger.closeContainer();
+                LogicPadTests.rightClick(helper, stranger, NEAR, true);
+                stranger.closeContainer();
+                HatchBlockEntity hatch = helper.getBlockEntity(NEAR);
+                helper.assertValueEqual(mayUse, open, "a stranger opens the window of a hatch in the owner's claim, open to everyone: " + open);
+                helper.assertValueEqual(hatch.auto(), open, "a stranger flips the toggle of a hatch in the owner's claim, open to everyone: " + open);
+            }
+            LogicPadTests.rightClick(helper, owner, SOURCE, false);
+            helper.assertValueEqual(helper.getBlockState(SOURCE).getValue(MachineBlock.FACING), Direction.EAST,
+                    "the front after the owner's click");
+            LogicPadTests.rightClick(helper, owner, SOURCE, true);
+            helper.assertBlockPresent(Blocks.AIR, SOURCE);
+            helper.assertValueEqual(owner.getInventory().countItem(ModBlocks.SURGE_BANK.get().asItem()), 1,
+                    "the machines the owner carries after a crouched click");
         } finally {
             unclaimEverything(helper.getLevel().getServer());
         }
@@ -289,6 +351,63 @@ public final class FtbChunksClaimTests {
     @AfterBatch(batch = KICKED)
     public static void takeBackTheKickedBuildersClaims(ServerLevel level) {
         takeBackEveryClaim(level, KICKED);
+    }
+
+    /**
+     * A stranger's bucket neither pours on nor takes from the floor of a furnace in the owner's
+     * claim, not even where the claim lets everyone use its blocks (so the click reaches the
+     * controller): the floor is the world. The owner's does both.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = AnnihilationFurnaceTests.ARENA, batch = FLOOR,
+            timeoutTicks = 100)
+    public static void aStrangersBucketLeavesTheFloorOfAFurnaceInTheOwnersClaimAlone(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "ftb_owner");
+        ServerPlayer stranger = player(helper, "ftb_stranger");
+        BlockPos controller = MultiblockRigs.controllerPos(AnnihilationFurnaceTests.CORNER, AnnihilationFurnaceTests.WIDTH);
+        BlockPos floor = AnnihilationFurnaceTests.CORNER.offset(1, 1, 1);
+        helper.startSequence()
+                .thenExecute(() -> MultiblockRigs.buildBox(helper, AnnihilationFurnaceTests.CORNER,
+                        ModBlocks.ANNIHILATION_FURNACE.get(), AnnihilationFurnaceTests.WIDTH, AnnihilationFurnaceTests.HEIGHT,
+                        AnnihilationFurnaceTests.DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    claimTheTest(helper, owner);
+                    try {
+                        everyoneMayUseTheBlocksOf(owner);
+                        for (ServerPlayer player : List.of(owner, stranger)) {
+                            player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller.north(2))));
+                        }
+                        click(helper, stranger, controller, Items.LAVA_BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.AIR, "a stranger's lava is not on the floor in the owner's claim");
+                        helper.assertTrue(stranger.getMainHandItem().is(Items.LAVA_BUCKET), "and still in the stranger's bucket");
+                        click(helper, owner, controller, Items.LAVA_BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.LAVA, "the owner's lava is on the floor of the owner's furnace");
+                        click(helper, stranger, controller, Items.BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.LAVA, "a stranger's bucket leaves the owner's lava on the floor");
+                        helper.assertTrue(stranger.getMainHandItem().is(Items.BUCKET), "and stays empty");
+                        click(helper, owner, controller, Items.BUCKET);
+                        helper.assertBlock(floor, block -> block == Blocks.AIR, "the owner's bucket takes the lava back");
+                        helper.assertTrue(owner.getMainHandItem().is(Items.LAVA_BUCKET), "and holds it");
+                    } finally {
+                        unclaimEverything(helper.getLevel().getServer());
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos controller, Item held) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+        AnnihilationFurnaceTests.clickFront(helper, player, controller);
+    }
+
+    @AfterBatch(batch = FLOOR)
+    public static void takeBackTheFloorsClaims(ServerLevel level) {
+        takeBackEveryClaim(level, FLOOR);
+    }
+
+    @AfterBatch(batch = WRENCH)
+    public static void takeBackTheWrenchsClaims(ServerLevel level) {
+        takeBackEveryClaim(level, WRENCH);
     }
 
     @AfterBatch(batch = CARD)

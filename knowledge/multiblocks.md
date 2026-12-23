@@ -7,7 +7,7 @@ metadata:
 
 # The multiblock framework
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **Every press answers.** A button whose only effect is somewhere else in the world is
   indistinguishable from a broken one: `startBuild` says what it started, what is in the way or
@@ -55,10 +55,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   five shapes are cached for it (`SHAPES_KEPT`) and all but the standing one are dropped. Gate
   `MultiblockPlanTests.theSmallestStopStandsOnTheFloorOfTheNext` (every controller that comes in
   stops, found by a walk; red: "growth_chamber does not stand, tesla_array does not stand").
+  A larger box laid round a smaller standing one by hand puts the smaller out first, always:
+  every controller's next size takes away a block of the standing one, but the tap's, whose plate
+  grows ring by ring and is seen from beside (asked by a judge on 2026-12-22, no bug).
   **Every block asks permission, or it is a griefing tool** (`placeFor`: `level.mayInteract`
-  for spawn and the border, `player.mayUseItemAt` for adventure mode, then a `BlockSnapshot`,
-  the `setBlock`, and `EventHooks.onBlockPlace` -- restoring the snapshot and counting
-  `buildRefused` when it comes back cancelled). A plain `setBlock` fires NO event, so a claim
+  for spawn and the border, `player.mayUseItemAt` for adventure mode, then `AsPlayer.place`: a
+  `BlockSnapshot`, a `setBlock` nobody is told of, and `EventHooks.onBlockPlace` -- restoring the
+  snapshot and counting `buildRefused` when it comes back cancelled). **A box that reaches past the
+  world's top or bottom is refused outright** (`refusedOutsideTheWorld`, before Build and before a
+  Resize takes anything down): `setBlock` answers false up there and nobody asked it, so a furnace
+  pressed at the build limit took 64 casings and laid none of them (the acceptance judge,
+  2026-12-23). A plain `setBlock` fires NO event, so a claim
   mod would never hear it: FTB Chunks cancels `BlockEvent.EntityPlaceEvent` at `HIGHEST`
   (`NeoEventListeners.blockPlace` -> `FTBChunks.blockPlace`, which checks
   `entity instanceof ServerPlayer` against that chunk's team), which is why a build carries the
@@ -137,7 +144,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   popover and its Cancel and asks the server for the plan once more: before, the outline
   stayed and the popover was gone (Symo, 2026-12-18: "the outline only disappears after
   repoening the menu and pressing cancel, the resize menu should remember that it was open").
-  Client code, no gate (CLAUDE.md, HAZARD).
+  Client code, no gate (`.claude/rules/multiblocks.md`, HAZARD).
 - **Multiblocks are boxes, and the box is the grade** (`machine/multiblock/`, Symo: "structure
   size replaces tiers", "like Modern Industrialization ... like Extreme Reactors, ports for
   energy, I/O, redstone", "i want really good multiblocks"). A hollow cuboid of the
@@ -284,9 +291,19 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   extraction), never its duration -- a one-line switch if Symo wants the other. Zero heat:
   `commit()` refuses and nothing is consumed. **The floor is poured through the controller**
   (`AnnihilationFurnaceBlock.useItemOn`, formed only: a heating fluid in hand goes on to the
-  first empty floor block through `FluidUtil.tryEmptyContainerAndStow` on the private `Floor`
-  handler, an empty container takes the first source back; whole buckets only, `setBlock` with
-  `UPDATE_ALL` so the casing's `besideShellChanged` re-reads the heat). Corium placed on the floor
+  first empty floor block, an empty container takes the first source back; whole buckets only).
+  The container is asked first whether a whole bucket goes through it in one click
+  (`movesAClick`), then the world is asked and changed as the player (`AsPlayer`), then the
+  container is worked for real by `FluidUtil` against the private `Bucketful`, one block of floor as
+  a tank; the other way round one container of a stack is lost when the world says no.
+  **`FluidUtil`'s own trial is no such question: it calls ANY amount moved a success.** For a day
+  the furnace asked that, and Mekanism's Gauge Dropper, which takes 250 mB a click, emptied the
+  floor and stayed empty (found by the acceptance judge on 2026-12-23, never merged; gates
+  `AnnihilationFurnaceTests.aContainerThatMovesNoWholeBucketLeavesAFurnacesFloorAsItWas` and,
+  `-Pcompat` only, `MekanismChemicalTests.aGaugeDropperLeavesTheLavaOnAFurnacesFloor`). Until
+  2026-12-23 nobody asked: a stranger's bucket took the floor out of a claim that lets everyone
+  use its blocks. The neighbours are told, so the casing's `besideShellChanged` re-reads the heat.
+  Corium placed on the floor
   stays; it does not cool. Rigs: 3x7x3 is batch 5 over one floor block, 5x7x5 is 45 over nine.
 - **The preview is ghost blocks** (`MultiblockPreviewRenderer.ghost`: the block's own baked model
   through `Sheets.translucentCullBlockSheet()` behind a `Ghost` vertex consumer that fixes the

@@ -156,7 +156,8 @@ buckets of brine to one of Corium: the heat the [Annihilation Furnace](multibloc
 Before a single casing: use the probe anywhere and it reads the chunk you stand in on the action
 bar. How much heat is down there and how full the pocket is, or that there is no pocket at all,
 and the height the box's floor has to be at or below for the full rating. A second line, in the
-chat, says which ores a [Drilling Rig](drilling-rig.md) would bring up there. Walk, use, walk.
+chat, says which ores a [Drilling Rig](drilling-rig.md) would bring up there, or that it would
+bring up none. Walk, use, walk.
 
 <RecipeFor id="actualgenerators:thermal_probe" />
 

@@ -7,7 +7,7 @@ metadata:
 
 # Hatches
 
-Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in CLAUDE.md beside their gates; this is the map and the story.
+Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
 - **A hatch goes ONE way, and its faces have three states** (`HatchDirection` INPUT/OUTPUT on
   `HatchBlock`, thirty blocks `ModBlocks.HATCHES` by kind, direction and grade, ids
@@ -90,9 +90,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (`collectImplicitComponents`; the loot table copies it), the tooltip says what it holds, and
   placing it fills the tank again (`everyBlockOfOursThatHoldsAFluidGivesItBack`). Before, every
   one of the three gave a full hatch back empty. **A swap is a break and a place by the player**:
-  `CommonHooks.fireBlockBreak` first (a refusal leaves the wall as it was), then
-  `EventHooks.onBlockPlace` (a refusal lets the old hatch off as a pickaxe takes it and keeps the
-  held one), so a claim hears both (`HatchTierTests.aHatchSwapTheClaimRefuses...`).
+  `AsPlayer.breaking` first (a refusal leaves the wall as it was; a hatch another mod took down
+  while it was asked is not handed over again), then `AsPlayer.swap` (a refusal lets the old hatch
+  off as a pickaxe takes it and keeps the held one), so a claim hears both, and the player is told
+  which of the three it was (`HatchTierTests.aHatchSwapTheClaimRefuses...`).
   **A held hatch swaps into a wall on a CROUCH-click** (`HatchBlockItem.onItemUseFirst`
   on a casing or a hatch of another kind, Symo 2026-09-08: a plain click places it against the
   casing like any other block, and taking the clicked block's place is the other way round: the old block comes back to the player; Symo: "when i

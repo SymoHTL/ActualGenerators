@@ -37,4 +37,4 @@ and after `./gradlew runServer` it read 21 and `injectorCapacity = 32000000`.
 - A key whose MEANING or UNIT changes after 0.1.0 gets a new name, so an old value is dropped
   instead of read with the new meaning, and the old name stays defined so it is never taken
   again. The names and types are in `frozen-ids.txt` since 2026-12-12 (`knowledge/frozen-ids.md`);
-  the meaning is CLAUDE.md's HAZARD list.
+  the meaning is `.claude/rules/saves.md`'s HAZARD list.

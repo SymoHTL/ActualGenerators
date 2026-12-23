@@ -1,0 +1,45 @@
+---
+paths:
+  - "src/main/java/**/item/**"
+  - "src/main/java/**/machine/MachineBlock.java"
+  - "src/main/java/**/machine/multiblock/MultiblockEvents.java"
+  - "src/main/java/**/menu/FluxCouplerMenu.java"
+  - "src/main/java/**/gametest/Wrench*.java"
+  - "src/main/java/**/gametest/Flux*.java"
+  - "src/main/java/**/gametest/CrystalChargerTests.java"
+---
+
+# Tools and items
+
+- **An item that acts on a block hooks `onItemUseFirst`**: a block whose click opens a window consumes the click
+  before `useOn`.
+- **Linking Tool**: linking only; no wrench mode, no pickup mode, no mode switch. **Config Card**, cheap and early: copies and
+  pastes machine AND pad settings, one component at a time (`MACHINE_CONFIG` or `PAD_CONFIG`); used at nothing it
+  is blanked.
+- **The Wrench is a wrench to every other mod, and theirs is one to us**: it is in `c:tools/wrench` and answers
+  `WrenchItem.ABILITIES` by name; any item of that tag, crouched on a hatch, flips the hatch's toggle
+  (`MultiblockEvents.onWrenchClick`). Gates: `AutoIoTests.theWrenchSaysItIsAWrench`; `-Pcompat` only
+  `WrenchTests`. HAZARD: a new tool of ours that other mods have a tag for goes into that tag; no gate.
+- **A wrench, whichever mod made it, turns a machine on a click and takes it down on a crouched one**
+  (`WrenchItem.click`, `MachineBlock.turn`, `MachineBlock.takeDown`): a turn is one step clockwise and asks the
+  place event; a take-down asks the break event and puts the block and all it spills into the player's inventory,
+  the rest on the floor; a machine somebody took down on that very event is not handed over again. A controller
+  that stands, is being built or is half taken down is not turned and says which (`whyNoTurn`), nor is a hatch.
+  The hatch's toggle is a USE, the switch of its own window: a claim open to use is open to it. Gates:
+  `WrenchOnMachinesTests`, `BuildInterruptionTests.aControllerThatIsBuildingIsNotTurnedAndSaysSo`,
+  `BuildInterruptionTests.aControllerHalfTakenDownIsNotTurnedAndSaysWhatToDo`; `-Pcompat` only
+  `WrenchTests.everyModsWrenchTurnsAMachineOfOursAndTakesItDown`,
+  `FtbChunksClaimTests.aStrangersWrenchLeavesAMachineInTheOwnersClaimAlone`.
+  `knowledge/wrench-and-other-mods.md`.
+- **Flux Crystals are several items of ONE class** (`FluxCrystalItem`), each with the standard FE item capability at
+  stack size 1, optional always. What a crystal holds and how fast it moves it are ITS OWN, out of its own config
+  section: ask the stack in hand, never "a crystal". Two kinds are never one stack, one batch of the Charger or one
+  pile in the Coupler's output. A new crystal gets its line in the test's table. Gate: `FluxCrystalTests`. Picks:
+  `design/battery-chemistries.md`, `design/world-storage-tools.md`.
+- **The Flux Coupler has no buffer** and draws straight from the working crystal. In a hand it shows the crystal it
+  holds (`FluxCouplerItem.shownCrystal`, an override on `SHOWN_CRYSTAL`, one picture a crystal under
+  `item/flux_coupler/`). Gate: `FluxCrystalTests.theCouplerShowsEveryCrystalItHolds`. HAZARD: that the property is
+  registered on the client is not gated.
+- **An item-hosted menu never puts a `SlotItemHandler` over a component-backed handler** (a `SimpleContainer` with
+  write-back) and re-reads the item before every click and on close (`refreshFromItem`). Gate:
+  `FluxCouplerTests.aClickOrACloseAfterAPassDoesNotGiveTheCrystalItsChargeBack`.

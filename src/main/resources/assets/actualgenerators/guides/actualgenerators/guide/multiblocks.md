@@ -111,6 +111,10 @@ rate you want and the page turns to the smallest structure, coils and upgrades t
 says how many of the largest it takes. A click on the arrow in a controller's window opens its
 pages.
 
+A [Drilling Rig](drilling-rig.md) is reckoned over the best chunk for the ore you picked, one where
+it is the main ore: the page says up to how much of what comes up it is. Where the Thermal Probe
+reads less, so does the rig, and several rigs need a chunk each.
+
 ## Building it
 
 The tab on the right edge of a controller's window builds the structure for you. It lays the
@@ -180,7 +184,7 @@ on, the hatch moves things through its open faces itself, pulling in or pushing 
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
 open face wears a marker in the hatch's colour. Crouch and use
 the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
-anything. The Wrench turns other mods' machines too, or takes them down, where that mod lets any wrench do it. Placed, a hatch is
+anything. What it does to a machine is on [the chassis page](machines.md). Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
 old block back; hold one and every spot it may go is framed green.
@@ -272,7 +276,8 @@ nine floor blocks; one bucket in the middle spreads, but only the source block c
 Corium comes out of a [Chemical Reactor](refinery-and-reactor.md), made from the brine a
 Geothermal Fissure Tap brings up. You never have to open
 the box: a bucket of corium or lava used on the controller goes on to the floor, and an empty
-bucket used on it takes one back. Corium placed on the floor stays; it does not cool.
+bucket used on it takes one back; whole buckets only. Corium placed on the floor stays; it does
+not cool.
 
 ### Efficiency
 

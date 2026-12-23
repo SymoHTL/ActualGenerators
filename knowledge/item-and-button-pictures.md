@@ -72,4 +72,4 @@ just plain squares, we need icons". Every square button was a `fill` in its stat
   cycles. A square button box the walk did not see is red, so a new one is red until it wears
   a picture. Seen red before the pictures existed; mutation `iconsame` (two settings of one
   button given one glyph) red with its own message.
-- Not gated: that the screen draws THAT picture (client code; a HAZARD in `CLAUDE.md`).
+- Not gated: that the screen draws THAT picture (client code; a HAZARD in `.claude/rules/windows.md`).

@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -451,33 +452,8 @@ public final class BuildInterruptionTests {
         int[] stoodAtTheLoss = new int[1];
         ServerPlayer[] back = new ServerPlayer[1];
         helper.startSequence()
-                .thenExecute(() -> {
-                    // The floor under the bigger box is dug out first, as a player has to.
-                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
-                        helper.setBlock(pos, Blocks.AIR);
-                    }
-                    AnnihilationFurnaceTests.clearBox(helper);
-                    if (job.resizes()) {
-                        MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
-                                AnnihilationFurnaceTests.WIDTH, AnnihilationFurnaceTests.HEIGHT, AnnihilationFurnaceTests.DEPTH,
-                                pos -> true);
-                    } else {
-                        helper.setBlock(CONTROLLER, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
-                                .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
-                    }
-                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), job.given));
-                })
-                .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
-                    if (job.resizes()) {
-                        helper.assertTrue(machine.isFormed(), "the rig: the small box stands");
-                        machine.setPreviewSize(Extent.WIDTH, 5);
-                        machine.setPreviewSize(Extent.DEPTH, 5);
-                    }
-                    helper.assertValueEqual(standing(helper), job.standsFirst, "the rig: casings standing before the press");
-                    pressTheTab(helper, player);
-                    helper.assertTrue(machine.isBuilding(), "the rig: the press started " + job.name);
-                })
+                .thenExecute(() -> layOut(helper, job, player))
+                .thenExecuteAfter(5, () -> begin(helper, job, player))
                 .thenExecuteAfter(job.ticksIn, () -> {
                     AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
                     int left = machine.buildLeft();
@@ -523,6 +499,87 @@ public final class BuildInterruptionTests {
                             what + ": casings the player is left with (none made, none lost)");
                 })
                 .thenSucceed();
+    }
+
+    /** What stands before the press, and the casings in the player's hands. */
+    private static void layOut(GameTestHelper helper, Job job, ServerPlayer player) {
+        // The floor under the bigger box is dug out first, as a player has to.
+        for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
+            helper.setBlock(pos, Blocks.AIR);
+        }
+        AnnihilationFurnaceTests.clearBox(helper);
+        if (job.resizes()) {
+            MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
+                    AnnihilationFurnaceTests.WIDTH, AnnihilationFurnaceTests.HEIGHT, AnnihilationFurnaceTests.DEPTH,
+                    pos -> true);
+        } else {
+            helper.setBlock(CONTROLLER, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                    .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+        }
+        player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), job.given));
+    }
+
+    /** The press that starts the job, a few ticks after {@link #layOut}. */
+    private static void begin(GameTestHelper helper, Job job, ServerPlayer player) {
+        AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+        if (job.resizes()) {
+            helper.assertTrue(machine.isFormed(), "the rig: the small box stands");
+            machine.setPreviewSize(Extent.WIDTH, 5);
+            machine.setPreviewSize(Extent.DEPTH, 5);
+        }
+        helper.assertValueEqual(standing(helper), job.standsFirst, "the rig: casings standing before the press");
+        pressTheTab(helper, player);
+        helper.assertTrue(machine.isBuilding(), "the rig: the press started " + job.name);
+    }
+
+    // ------------------------------------------------------------------ a wrench on a controller at work
+
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aControllerThatIsBuildingIsNotTurnedAndSaysSo(GameTestHelper helper) {
+        clickTheControllerWithAWrench(helper, Job.BUILD);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aControllerHalfTakenDownIsNotTurnedAndSaysWhatToDo(GameTestHelper helper) {
+        clickTheControllerWithAWrench(helper, Job.COMING_DOWN);
+    }
+
+    /**
+     * A click of the Wrench on a controller part-way through its job, and one after a second press
+     * has stopped it: not turned while it is at work, whichever way round it works; stopped, a
+     * build has nothing that hangs on the front and is turned, a resize has half its old walls up
+     * and is not. Each refusal names its own reason (a stopped resize said "its multiblock stands").
+     */
+    private static void clickTheControllerWithAWrench(GameTestHelper helper, Job job) {
+        ServerPlayer player = builder(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+        helper.startSequence()
+                .thenExecute(() -> layOut(helper, job, player))
+                .thenExecuteAfter(5, () -> begin(helper, job, player))
+                .thenExecuteAfter(job.ticksIn, () -> {
+                    LogicPadTests.rightClick(helper, player, CONTROLLER, false);
+                    assertFrontAndWord(helper, player, job.name + " under way", Direction.NORTH, "message.actualgenerators.wrench.building");
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isBuilding(),
+                            job.name + " goes on after the click");
+                    pressTheTab(helper, player);
+                    helper.assertTrue(!AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isBuilding(),
+                            "the rig: a second press stops " + job.name);
+                    LogicPadTests.rightClick(helper, player, CONTROLLER, false);
+                    if (job.resizes()) {
+                        assertFrontAndWord(helper, player, job.name + " stopped", Direction.NORTH, "message.actualgenerators.wrench.half_down");
+                    } else {
+                        assertFrontAndWord(helper, player, job.name + " stopped", Direction.EAST, STOPPED);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void assertFrontAndWord(GameTestHelper helper, ServerPlayer player, String when, Direction front, String word) {
+        helper.assertValueEqual(helper.getBlockState(CONTROLLER).getValue(MultiblockControllerBlock.FACING), front,
+                "the front after a click of the wrench, " + when);
+        List<String> heard = LogicPadTests.heard(player);
+        helper.assertValueEqual(heard.isEmpty() ? "nothing" : heard.get(heard.size() - 1), word,
+                "the last thing the player was told, " + when);
     }
 
     /** A player at the controller, with a connection: a death sends its player a packet. */

@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-22T19:41:38.535548	Loot Tables
+// 1.21.1	2026-12-23T09:13:55.283238	Loot Tables
 c3789d45c1565da0a7a527bb260141397d3b8fd8 data/actualgenerators/loot_table/blocks/aluminum_block.json
 bb444147b4eada94a8f350bb7fcbe45efcbd20a2 data/actualgenerators/loot_table/blocks/annihilation_furnace.json
 e9bf0a1dee9f80a4ba4f098001e2e5d8b08b033b data/actualgenerators/loot_table/blocks/bauxite_ore.json
@@ -79,7 +79,7 @@ ae4217f054d6542822290a931ea61c835f45fa1b data/actualgenerators/loot_table/blocks
 6d0acfa36528f1444c0732ac98ce6638a393d7f3 data/actualgenerators/loot_table/blocks/redstone_hatch.json
 ef4702a54316a449f0f0cf7fdc96b8696e3e3183 data/actualgenerators/loot_table/blocks/refinery.json
 37e14b877c801ac95f072200454baf9110373916 data/actualgenerators/loot_table/blocks/refractory_bricks.json
-8a9f31a2499d25909610563230d73c68f4de9fe0 data/actualgenerators/loot_table/blocks/resonance_crusher.json
+bab435030d83cc75508e86080ce00ed1af125d95 data/actualgenerators/loot_table/blocks/resonance_crusher.json
 e386590e31fb63356240894cb238feb2ee0cff72 data/actualgenerators/loot_table/blocks/rock_salt.json
 858f10849b0e39a20fbf4bec3969f6db7bd731cc data/actualgenerators/loot_table/blocks/salt_block.json
 7a9b6192c7881e966bc2c069d4686c448eb2aa22 data/actualgenerators/loot_table/blocks/silver_block.json

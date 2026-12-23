@@ -24,7 +24,7 @@ is read first):
   pattern already, use it instead of asking. A direction he states covers every sibling.
 - An in-game bug gets a test for its CLASS (walk every window / menu / machine / block) before
   the instance is fixed; he reported text overflow three times before it had a guard.
-- New machines are placed on his balance ladder (in CLAUDE.md beside the balance-row rule) in the
+- New machines are placed on his balance ladder (in `.claude/rules/machines.md` beside the balance-row rule) in the
   design note, bare and fitted.
 - Every "start mc" hands over `TODO.md` ("In game, not yet seen") unprompted; every in-game report is answered
   with what he has not yet seen.

@@ -1,6 +1,6 @@
 # Hatches: input and output blocks, own windows (2026-09-09 to 09-11)
 
-Symo's 2026-09-09 evening asks for input/output hatches (one block per direction, shapeless conversion, both directly craftable, wrench crouch-click toggles auto, controllers say which they take), then the same night's reversal to hatches with their own slots, tanks and windows (model B, built 2026-09-11); untested in game. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in CLAUDE.md.
+Symo's 2026-09-09 evening asks for input/output hatches (one block per direction, shapeless conversion, both directly craftable, wrench crouch-click toggles auto, controllers say which they take), then the same night's reversal to hatches with their own slots, tanks and windows (model B, built 2026-09-11); untested in game. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in `.claude/rules/multiblocks.md`.
 
 Symo, 2026-09-09 evening, after the Crude Blast Furnace shipped: "we have multiple item hatches
 but we dont know where input or output is, i guess we have to make input and output ones, they

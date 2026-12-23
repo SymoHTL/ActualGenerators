@@ -47,10 +47,17 @@ machienes/multiblocks / 4 more stuff"
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/
   wrench-and-other-mods.md`); untested in game, on the click list.
-- [ ] A wrench, ours or another mod's, on a machine or a controller of ours: today nothing. His pick
+- [x] A wrench, ours or another mod's, on a machine or a controller of ours. His pick
   2026-12-22: "Turn + pick up": a click turns the block, a crouched click takes it down into the
   inventory with what is in it; a controller whose multiblock stands is not turned; on a hatch the
-  crouched click stays the IN or OUT toggle. To build.
+  crouched click stays the IN or OUT toggle. Built that night; untested in game, on the click list.
+- [ ] His to change in it: a plain click on a hatch still opens its window; a standing multiblock's
+  controller can be taken down by the crouched click; the FE in the machine is lost, a Surge Bank's
+  too, as under a pickaxe.
+- [ ] A press of Build or Resize that has to wait for its walk (the ninth within a second or two on one
+  controller) is dropped without a word when another player presses the same controller before its turn
+  comes (`MultiblockControllerBlockEntity.mayWalk` keeps one waiting press). Found by the acceptance judge
+  2026-12-23 reading the code; older than the Wrench, nobody has reported it.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
@@ -182,12 +189,12 @@ for), then what he added. A box is ticked when the thing is built AND its test w
   only disappears after repoening the menu and pressing cancel, the resize menu should remember
   that it was open otherwise works". Built 2026-12-19, box open: the popover is remembered per
   controller for the session (`MultiblockPreview.isResizing`). Client code no gametest loads,
-  so there is no test to see red (CLAUDE.md, HAZARD); it waits for his eyes.
+  so there is no test to see red (`.claude/rules/windows.md`, HAZARD); it waits for his eyes.
 - [ ] Step 14: "yes works but like the text/ I/O-icons has a darker color/frontshadow when the
   mouse is left/right of the text". Built 2026-12-19, box open: every plate of the overlay is
   drawn before any word or triangle (`LinkOverlayRenderer.draw`). The cause is read off the
   game's source (a text batch is sorted by distance, the plate rides in it), not seen; client
-  code, no test (CLAUDE.md, HAZARD); it waits for his eyes.
+  code, no test (`.claude/rules/windows.md`, HAZARD); it waits for his eyes.
 - [x] Step 16: "works 1 problem i see tho is that is extremely OP now for mob farming, i sadly
   think it has to burn items". Built 2026-12-19: Corium burns a dropped item as lava does and
   spares netherite. Seen red: "cobblestone dropped into Corium is still there after two
@@ -524,7 +531,7 @@ code (2026-12-15) found these, none of them built:
   `everyCyclingButtonGoesOnWithALeftClickAndBackWithARight` (3,326 presses in 56 windows; red
   for 135 buttons with every back id stepping forward) and the build step
   `checkCyclesGoBothWays` (red six ways). Not gated: that the screen sends the back id on a
-  right click (client code; CLAUDE.md HAZARD).
+  right click (client code; `.claude/rules/windows.md` HAZARD).
 - [x] "i cant put more than a stack into machines which can stack to multiple slots". Done
   2026-12-16: a hand puts in what the block takes and carries out a stack at a time, every slot
   of every window (`everySlotTakesByHandWhatItHoldsAndGivesAStackAtATime`, red before: 542 of
@@ -678,7 +685,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
    `gradle.properties`; from that commit on a line of either list is only ever added
    (`design/release-0.1.md`, "His picks of 2026-12-20, late").
    - Done 2026-12-18: that a machine pays its energy tier is a reading of its balance row
-     (`EnergyBalanceTests.tier`, CLAUDE.md "Every machine has a balance row"); it was a
+     (`EnergyBalanceTests.tier`, `.claude/rules/machines.md` "Every machine has a balance row"); it was a
      HAZARD and the row the acceptance judge failed. Test code only, nothing to click.
    - The guide read against the code (his "rerun the guide check", 2026-12-18; two readers, 22
      pages, every finding confirmed in the code before a page changed). Fixed: 32 stale or
@@ -691,7 +698,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      - [x] **Priority and the three turning spreads.** His pick of 2026-12-20: "Priority first
        (Recommended)". Built 2026-12-21: under every spread the receivers of the highest
        priority are served first, on the clock, through a pad's door and for a whole pattern
-       (`PadPriorityTests`, twelve, and three cases of `PatternPushTests`; CLAUDE.md "Priority
+       (`PadPriorityTests`, twelve, and three cases of `PatternPushTests`; `.claude/rules/pads.md` "Priority
        decides before the spread"). Untested in game; on the click list below.
      - [x] **A label's filter on a pad that could not get one.** His pick of 2026-12-20:
        "Remember + count (Recommended)". Built 2026-12-21: the network remembers the pads, the
@@ -767,7 +774,7 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      between thousands, a decimal comma: "1.000 FE", "8,4 MFE/t"), the lines a menu or the
      server builds carrying the number and not its text, the text walkers reading the German
      file with German separators, a gate that separators come from one place, and the
-     `Locale.ROOT` rule in `CLAUDE.md` rewritten with it. Until then a German client reads
+     `Locale.ROOT` rule in `.claude/rules/words.md` rewritten with it. Until then a German client reads
      "1,000 FE". On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
      date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
@@ -875,11 +882,30 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
-- [ ] **The Wrench on other mods' blocks (2026-12-22; only the server needs the new jar)**. With our
+- [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
+      server changed, the main line's jar every client too: its protocol is 3)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
       a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
       mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
       as our Wrench does.
+- [ ] **The Wrench on our own machines (2026-12-22)**. A click on a Resonance Crusher turns it a quarter
+      clockwise and opens no window; a crouched click puts it into the inventory with its upgrades
+      and items. The controller of a standing multiblock says "Not turned: its multiblock stands" on a click
+      ("... is being built" while Build runs) and comes down with the batch it works on on a crouched one. The
+      same with AE2's or Create's wrench. Hold the mouse over the Wrench: two lines, what it does and that the
+      stored FE is lost.
+- [ ] **A crusher keeps its calibrations when it comes off (2026-12-23)**. Calibrate a Resonance Crusher on iron
+      ore, break it or take it down: its tooltip says "Tuned to 1 material"; placed back it crushes iron at full
+      speed at once.
+- [ ] **What the review of the Wrench changed besides (2026-12-23)**. (1) A formed Annihilation Furnace: a bucket of
+      lava used on the controller goes on to the floor, an empty one takes it back. With Mekanism's Gauge Dropper the
+      lava stays and the line over the hotbar says "Only a whole bucket goes on or off the floor". In a claim that
+      lets others use blocks and not build, a friend's bucket changes nothing and says "You may not build there" or "You may not change blocks here". (2) A controller placed a
+      few blocks under the world's top, Build pressed: "Part of it would be outside the world: move the controller
+      or pick a smaller size", and no casing leaves the inventory. (3) Name a stack of Machine Casing in an anvil and press Build: it lays them.
+      (4) In the recipe viewer, a calculator's Blocks page: where the bill is longer than the page its heading reads
+      "Made of (+3)", the number of lines left out. The steel page draws the Crude Blast Furnace, the pages for
+      tungsten and aluminium the Electric one.
 - [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
       client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
       at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the
@@ -893,7 +919,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       window counts up; a piston pushed or pulled back beside it: "Shaken", the arrow jumps back by a
       tenth, at most once in five seconds. A chamber of the first size on a floor laid for the
       second stands. (4) A Thermal Probe used in a chunk: under the heat line a chat
-      line with four ores and their percent. A rig there with FE and Drilling Mud: "Drilling: n of
+      line with four ores and their percent (in the End: "No ores for a Drilling Rig here"). A rig there with FE and Drilling Mud: "Drilling: n of
       m", then those ores in those shares; a second rig in the same chunk: "Shared by 2 rigs" and
       half the FE. (5) A collider with lead and nickel: "Beam: n of 2 TeV" climbs for a minute,
       then a Darmstadtium Ingot every 20 s; the power cut for a second costs five of the climb. An
@@ -932,7 +958,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       the Annihilation Furnace, Photovore, Enchantment Combustor, Geothermal Fissure Tap and
       the Crude Blast Furnace's fuel. What to look at in each: nothing over anything else, no
       black or purple block in the picture, no stutter while the size is stepped on the Tesla
-      Array (its largest is the worst).
+      Array (its largest is the worst). (7) A Drilling Rig's Output (2026-12-23): under the ore
+      stands "Up to 50% of the ore" (Nether quartz and gold: 67%) beside the rate, and a Goal asks for more rigs than before.
 - [ ] **AE2 patterns of items and fluids (2026-12-22, run on the server only)**: a pattern provider
       with a pad, Push on for Items and Fluids on one channel; a Modern Industrialization
       Electric Blast Furnace with a pad on its item input hatch and one on its fluid input hatch,

@@ -330,17 +330,12 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         super.dropContents(level, pos);
         dropAll(level, pos, inputs);
         dropAll(level, pos, outputs);
-        if (!processing.isEmpty()) {
-            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), processing);
-        }
+        spill(level, pos, processing);
     }
 
     private static void dropAll(Level level, BlockPos pos, ItemStackHandler handler) {
         for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
-            }
+            spill(level, pos, handler.getStackInSlot(slot));
         }
     }
 

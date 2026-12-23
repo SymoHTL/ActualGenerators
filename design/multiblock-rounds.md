@@ -1,6 +1,6 @@
 # Multiblocks: rounds two to six (2026-09-06)
 
-Symo's multiblock requests rounds two to five (preview, 3x7x3 furnace, Corium, hatch windows, efficiency; the tap as a multiblock, fluid hatch, tank click-to-fill, Thermal Probe; the tap as a flat plate with a 3x3 cap of Geothermal Casing, guide scenes) built 2026-09-06; round six's fourth take accepted in game 2026-09-06, earlier rounds seen in game with it; calls made without asking. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in CLAUDE.md.
+Symo's multiblock requests rounds two to five (preview, 3x7x3 furnace, Corium, hatch windows, efficiency; the tap as a multiblock, fluid hatch, tank click-to-fill, Thermal Probe; the tap as a flat plate with a 3x3 cap of Geothermal Casing, guide scenes) built 2026-09-06; round six's fourth take accepted in game 2026-09-06, earlier rounds seen in game with it; calls made without asking. Symo's asks and picks as built, verbatim where it matters; where it lives in code is in `.claude/rules/multiblocks.md`.
 
 Round two, built 2026-09-06 from Symo's verbatim request: "i want really good multiblocks, so we
 either need a visualization tool or the core multiblock itself needs a preview button, also i

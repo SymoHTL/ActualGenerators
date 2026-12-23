@@ -25,4 +25,11 @@ public final class OritechCompat extends StructurePorts {
     protected @Nullable BlockPos structure(Level level, BlockPos port) {
         return level.getBlockEntity(port) instanceof MachineCoreEntity core && core.isEnabled() ? core.getControllerPos() : null;
     }
+
+    /** A core has no slot and no tank: every one of a machine's cores shows its controller's. */
+    @Override
+    protected BlockPos store(Level level, BlockPos port) {
+        BlockPos controller = structure(level, port);
+        return controller == null ? port : controller;
+    }
 }

@@ -8,7 +8,7 @@ metadata:
 # The Growth Chamber, the Drilling Rig and the Particle Collider
 
 LIVING: when the code changes, this file changes in the same commit. The sheet Symo picked from and
-his picks word for word are in `design/new-machines.md` section 4. The rules stand in CLAUDE.md
+his picks word for word are in `design/new-machines.md` section 4. The rules stand in `.claude/rules/multiblocks.md`
 beside their gates.
 
 ## Three plants whose shape is data
