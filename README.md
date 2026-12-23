@@ -60,7 +60,7 @@ Nine, every one of them built:
 | Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
 | Early | Photovore | Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
 | Early | Corrosion Cell | A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
-| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in a side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Output Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
+| Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in the middle of the plate's front edge, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Output Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
 | Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Extreme Temperature Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
@@ -119,7 +119,7 @@ Every machine in the mod ships with the same chassis:
   deliberate: it caps what any one machine can cost the server, whatever the
   player bolts onto it.
 - **Slots grow with the batch** — a slot holds a configured number of
-  operations' worth (eight by default), never less than a stack, so the batch
+  operations' worth (eight by default), rounded up to whole stacks, so the batch
   is the only cap on what a machine can be fed and a fitted machine visibly
   holds more than a bare one. An AE2 pattern
   provider pushes until the slot says no; a slot stuck at sixty-four would have
@@ -407,7 +407,8 @@ An AE2 pattern provider's pattern goes whole to one machine. Every pad on the
 provider's faces is one door, and all of a pattern's ingredients go to a single
 block whose pads take every one of them (a hatch counts as its structure's
 controller): a Metallurgic Infuser with one pad for the metal and one for the
-infusing item gets both. Items and fluids go together, and the hatches of one
+infusing item gets both. Draconic Evolution's fusion core and its injectors take
+a pattern between them, and so does any other altar whose pads all have a Keep. Items and fluids go together, and the hatches of one
 standing multiblock of Modern Industrialization, Immersive Engineering, Oritech,
 NuclearCraft or Advanced Rocketry count as one machine too, a pad on each input
 hatch. A pattern no machine can take whole is refused and

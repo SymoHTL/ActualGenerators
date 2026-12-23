@@ -291,8 +291,8 @@ public final class ServerConfig {
         MAX_STACK_UPGRADES = BUILDER.defineInRange("maxStackUpgrades", 4, 0, 64);
 
         BUILDER.comment(
-                "How many operations' worth a machine's input and output slots hold, never less",
-                "than a stack. Slots grow with the batch, so a machine fed by a pattern provider is",
+                "How many operations' worth a machine's input and output slots hold, rounded up to",
+                "whole stacks. Slots grow with the batch, so a machine fed by a pattern provider is",
                 "capped by its batch and nothing else; more here is more buffer, not more speed.");
         SLOT_OPERATIONS = BUILDER.defineInRange("slotOperations", 8, 2, 256);
 

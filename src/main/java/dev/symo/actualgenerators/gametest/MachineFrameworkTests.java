@@ -1535,6 +1535,45 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /**
+     * "why does the block place/breaker thingy stack items to 72?" (Symo, 2026-12-23): whatever is
+     * fitted, a machine's slot holds its operations' worth and stops at a whole number of stacks.
+     */
+    @GameTest(template = EMPTY)
+    public static void everySlotOfAMachineHoldsWholeStacks(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int machines = 0;
+        int pastAStack = 0;
+        BlockPos at = new BlockPos(1, 1, 1);
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(entry.get() instanceof MachineBlock)) {
+                continue;
+            }
+            helper.setBlock(at, entry.get());
+            if (!(helper.getBlockEntity(at) instanceof MachineBlockEntity machine) || !machine.acceptsUpgrade(UpgradeType.STACK)) {
+                continue;
+            }
+            machines++;
+            for (int fitted = 0; fitted <= machine.upgradeInventory().getSlotLimit(UpgradeType.STACK.ordinal()); fitted++) {
+                machine.upgradeInventory().setStackInSlot(UpgradeType.STACK.ordinal(), new ItemStack(ModItems.STACK_UPGRADE.get(), fitted));
+                int worth = MachineBlockEntity.slotOperations() * machine.maxBatch();
+                for (int holds : new int[]{machine.inputSlotLimit(), machine.outputSlotLimit()}) {
+                    pastAStack += holds > 64 ? 1 : 0;
+                    if (holds % 64 != 0 || holds < worth) {
+                        wrong.add(entry.getId().getPath() + " with " + fitted + " stack upgrades holds " + holds
+                                + " a slot, for " + worth + " items' worth of work");
+                    }
+                }
+            }
+        }
+        helper.setBlock(at, Blocks.AIR);
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException("a slot does not stop at whole stacks: " + wrong);
+        }
+        helper.assertTrue(machines > 0 && pastAStack > 0, "no machine was found whose slots grow with its batch");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY)
     public static void everyUpgradeHasItsOwnSlot(GameTestHelper helper) {
         UpgradeInventory upgrades = new UpgradeInventory(type -> type != UpgradeType.STACK, type -> 4, () -> {

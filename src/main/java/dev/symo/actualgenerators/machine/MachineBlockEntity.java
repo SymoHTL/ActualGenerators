@@ -400,7 +400,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /**
-     * What an input slot holds: a configured number of operations' worth, never less than a stack.
+     * What an input slot holds: a configured number of operations' worth, rounded up to whole stacks.
      *
      * <p>The slot limit is the feed rate. An AE2 pattern provider pushes until insertion is refused,
      * so a slot capped at sixty-four would cap a machine at sixty-four a tick whatever its batch
@@ -408,12 +408,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * the rate; the count is a config so a fitted machine visibly holds more than a bare one.
      */
     public int inputSlotLimit() {
-        return Math.max(64, slotOperations() * maxBatch() * inputsPerBatchItem());
+        return wholeStacks(slotOperations() * maxBatch() * inputsPerBatchItem());
     }
 
     /** What an output slot holds: the same number of operations' worth of results. */
     public int outputSlotLimit() {
-        return Math.max(64, slotOperations() * maxBatch() * outputsPerBatchItem());
+        return wholeStacks(slotOperations() * maxBatch() * outputsPerBatchItem());
+    }
+
+    /** At least so many items, as stacks of sixty-four: a slot that stops at 72 looks like a mistake ("Whole stacks", Symo). */
+    private static int wholeStacks(int items) {
+        return Math.max(1, Math.ceilDiv(items, 64)) * 64;
     }
 
     /** Operations' worth a slot holds. */
