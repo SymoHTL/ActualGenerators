@@ -405,7 +405,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     private static Component bannerText(int filters) {
-        return Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), filters);
+        return Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), Numbers.grouped(filters));
     }
 
     private void drawBay(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -1103,7 +1103,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         Component text = PadWindowText.valueText(field, kind, value);
         PadChannel link = menu.link();
         Component headline = switch (field) {
-            case LogicPadMenu.FIELD_PRIORITY -> tr("priority", value);
+            case LogicPadMenu.FIELD_PRIORITY -> tr("priority", Numbers.grouped(value));
             case LogicPadMenu.FIELD_KEEP -> {
                 if (kind == TransferKind.REDSTONE) {
                     yield value > 0 ? tr("full", text) : tr("full.off");
@@ -1117,7 +1117,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             case LogicPadMenu.FIELD_DELAY -> Component.translatable(menu.fieldIsAuto(field)
                             ? Counted.key("gui.actualgenerators.link.delay.auto", value)
                             : Counted.key("gui.actualgenerators.link.delay", value),
-                    value, Numbers.decimal(value / 20.0, 2));
+                    Numbers.grouped(value), Numbers.decimal(value / 20.0, 2));
             default -> tr(menu.fieldIsAuto(field) ? "amount.auto" : "amount", text);
         };
         return List.of(headline, hint(how));

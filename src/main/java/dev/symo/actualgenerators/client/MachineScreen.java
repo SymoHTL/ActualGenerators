@@ -363,7 +363,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     protected List<FormattedCharSequence> progressTooltip() {
         List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.actualgenerators.progress", percent(menu.progress()))
+        lines.add(Component.translatable("gui.actualgenerators.progress", Numbers.grouped(percent(menu.progress())))
                 .getVisualOrderText());
         if (menu.progress() <= 0) {
             lines.add(Component.translatable("gui.actualgenerators.progress.idle")
@@ -406,10 +406,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         double progress = menu.overclockProgress();
 
         List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.actualgenerators." + key, percent(progress)).getVisualOrderText());
+        lines.add(Component.translatable("gui.actualgenerators." + key, Numbers.grouped(percent(progress))).getVisualOrderText());
         if (warmup) {
             lines.add(Component.translatable("gui.actualgenerators.warmup.output",
-                            percent(menu.tuning().warmupMultiplier(progress)))
+                            Numbers.grouped(percent(menu.tuning().warmupMultiplier(progress))))
                     .withStyle(ChatFormatting.GREEN).getVisualOrderText());
         }
         lines.add(Component.translatable("gui.actualgenerators." + key + ".hint")
@@ -430,7 +430,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
         List<FormattedCharSequence> lines = new ArrayList<>();
         lines.add(ModItems.upgradeItem(type).toStack().getHoverName().getVisualOrderText());
-        lines.add(Component.translatable("gui.actualgenerators.upgrade.installed", installed, max)
+        lines.add(Component.translatable("gui.actualgenerators.upgrade.installed", Numbers.grouped(installed), Numbers.grouped(max))
                 .withStyle(ChatFormatting.GRAY).getVisualOrderText());
         for (Component effect : upgradeEffects(type, installed, max)) {
             lines.add(effect.getVisualOrderText());

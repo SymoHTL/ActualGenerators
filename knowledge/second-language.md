@@ -75,6 +75,15 @@ reads them. What to know before touching it:
 - What a German game shows has to be typed back in: `AmountExpression` reads "1.500" as
   fifteen hundred there and as one and a half in English. A mark that cannot stand between
   thousands is a decimal in both ("1.5M", "1,5M").
+- **A bare `int` in a line is written without any mark, in both languages.** The acceptance judge
+  found the first four on 2026-12-24 (an injector's tooltip said "32000000 of 32000000 FE"); there
+  were 154, because the first gate only looked for numbers somebody had formatted. All go through
+  `Numbers` now, short ones too, and `NumberTests.noLineIsHandedABareNumber` reads every compiled
+  class but the tests: an argument of a line, a literal, and in the window packages the text a
+  method gives back. It does not follow a variable. A coordinate is `Numbers.place`, a box of
+  blocks `Numbers.sides`, both without marks.
+- A language whose thousands mark is neither "," nor "." (an apostrophe, a narrow space) has it
+  taken out of what is typed before it is read.
 - A test asks in a language with `NumberTests.readIn`; the gametest server itself runs in
   English, so a German figure is wrong unnoticed everywhere else.
 

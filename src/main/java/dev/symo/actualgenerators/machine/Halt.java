@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.Numbers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -91,6 +92,6 @@ public enum Halt {
 
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
     public MutableComponent line(int number) {
-        return Component.translatable(key(), number);
+        return Component.translatable(key(), Numbers.sent(number));
     }
 }

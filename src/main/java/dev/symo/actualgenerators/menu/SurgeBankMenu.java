@@ -4,6 +4,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
@@ -102,7 +103,7 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
     public List<Component> readoutLines() {
         return List.of(
                 Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
-                Component.translatable("gui.actualgenerators.charge", (int) Math.round(chargeFraction() * 100)),
+                Component.translatable("gui.actualgenerators.charge", Numbers.grouped((int) Math.round(chargeFraction() * 100))),
                 isLeaking()
                         ? Component.translatable("gui.actualgenerators.leaking", TextWidth.number(leakPerTick()))
                                 .withStyle(ChatFormatting.DARK_RED)

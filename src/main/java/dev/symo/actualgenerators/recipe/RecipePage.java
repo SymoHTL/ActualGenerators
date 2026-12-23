@@ -134,7 +134,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         List<Component> needs = List.of();
         if (recipe.beam() > 0) {
             tool = ModBlocks.BEAM_MAGNET.get();
-            needs = List.of(Component.translatable("jei.actualgenerators.beam", recipe.beam()));
+            needs = List.of(Component.translatable("jei.actualgenerators.beam", Numbers.grouped(recipe.beam())));
         } else if (recipe.vein() != null) {
             tool = ModBlocks.DRILL_PIPE.get();
             Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);
@@ -170,7 +170,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         MultiblockPlan.Figures figures = plan.figures(choice);
         return lay(amounts(choice, false), amounts(choice, true),
                 new Setting(figures.ticks(), figures.fe() / figures.lot(), !byHand, byHand ? ModBlocks.CRUDE_BLAST_FURNACE.get() : plan.coil(),
-                        List.of(Component.translatable("jei.actualgenerators.heat", recipe.heat())), plan, choice), TALL);
+                        List.of(Component.translatable("jei.actualgenerators.heat", Numbers.grouped(recipe.heat()))), plan, choice), TALL);
     }
 
     /** Whether a recipe's page is the Crude Blast Furnace's: where it can run there and the furnace can be had. */

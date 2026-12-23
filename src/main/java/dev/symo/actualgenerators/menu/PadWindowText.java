@@ -205,13 +205,13 @@ public final class PadWindowText {
         if (Math.abs(value) < 9.95) {
             return Numbers.trimmed(value, 1);
         }
-        return String.valueOf(Math.round(value));
+        return Numbers.grouped(Math.round(value));
     }
 
     /** Millibuckets: "250mB" under a bucket, then buckets with as many decimals as fit ("1.25B", "12.5B", "999B"). */
     public static String buckets(long millibuckets) {
         if (Math.abs(millibuckets) < 1000) {
-            return millibuckets + "mB";
+            return Numbers.grouped(millibuckets) + "mB";
         }
         double buckets = millibuckets / 1000.0;
         String text;
@@ -220,7 +220,7 @@ public final class PadWindowText {
         } else if (Math.abs(buckets) < 100) {
             text = Numbers.trimmed(buckets, 1);
         } else if (Math.abs(buckets) < 1000) {
-            text = String.valueOf(Math.round(buckets));
+            text = Numbers.grouped(Math.round(buckets));
         } else {
             return compact(Math.round(buckets)) + "B";
         }
@@ -345,10 +345,10 @@ public final class PadWindowText {
     /** A number as its box shows it: "64", "40t", "1.5k", "250mB", "off". */
     public static Component valueText(int field, TransferKind kind, int value) {
         if (field == LogicPadMenu.FIELD_PRIORITY) {
-            return literal(String.valueOf(value));
+            return literal(Numbers.grouped(value));
         }
         if (field == LogicPadMenu.FIELD_DELAY) {
-            return literal(value + "t");
+            return literal(Numbers.grouped(value) + "t");
         }
         if (field == LogicPadMenu.FIELD_KEEP && value == 0) {
             return tr(kind == TransferKind.REDSTONE ? "value.any" : "value.off");
@@ -389,7 +389,7 @@ public final class PadWindowText {
         int delay = Math.max(1, flow.delay());
         String amount = kind.inMillibuckets() ? buckets(flow.amount()) : compact(flow.amount());
         return line(box, Tone.TEXT, tr("rate." + kind.name().toLowerCase(Locale.ROOT),
-                literal(rate(flow.amount() / (double) delay)), literal(amount), literal(String.valueOf(delay))));
+                literal(rate(flow.amount() / (double) delay)), literal(amount), literal(Numbers.grouped(delay))));
     }
 
     // ------------------------------------------------------------------ the network line

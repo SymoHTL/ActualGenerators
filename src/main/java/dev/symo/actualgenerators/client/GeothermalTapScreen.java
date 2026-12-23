@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import net.minecraft.ChatFormatting;
@@ -44,7 +45,7 @@ public class GeothermalTapScreen extends GeneratorScreen<GeothermalTapMenu> {
         int pocket = menu.pocketPermille();
         return List.of(
                 (pocket > 0
-                        ? Component.translatable("gui.actualgenerators.pocket", (pocket + 5) / 10)
+                        ? Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10))
                         : Component.translatable("gui.actualgenerators.pocket.none")).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.pocket.hint").withStyle(ChatFormatting.GRAY).getVisualOrderText());
     }

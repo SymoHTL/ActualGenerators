@@ -142,7 +142,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     /** What the weather is worth, as the figure after the multiplication sign: whole, or to one decimal. */
     public static String weatherFactor(int permille) {
-        return permille % 1000 == 0 ? String.valueOf(permille / 1000)
+        return permille % 1000 == 0 ? Numbers.grouped(permille / 1000)
                 : Numbers.decimal(permille / 1000.0, 1);
     }
 

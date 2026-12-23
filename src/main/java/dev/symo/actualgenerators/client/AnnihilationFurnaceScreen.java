@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
@@ -75,9 +76,9 @@ public class AnnihilationFurnaceScreen extends MachineScreen<AnnihilationFurnace
             return super.renderCustomTooltips(graphics, mouseX, mouseY);
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AnnihilationFurnaceMenu.EFFICIENCY_BAR)) {
             graphics.renderTooltip(font, lines(
-                    Component.translatable("gui.actualgenerators.furnace.efficiency", percentOf(menu.efficiencyPermille())),
+                    Component.translatable("gui.actualgenerators.furnace.efficiency", Numbers.grouped(percentOf(menu.efficiencyPermille()))),
                     Component.translatable("gui.actualgenerators.furnace.efficiency.parts",
-                            percentOf(menu.heatPermille()), percentOf(menu.loadPermille())),
+                            Numbers.grouped(percentOf(menu.heatPermille())), Numbers.grouped(percentOf(menu.loadPermille()))),
                     Component.translatable("gui.actualgenerators.furnace.efficiency.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;

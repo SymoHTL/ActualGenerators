@@ -1085,6 +1085,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.standing", "Es steht; der Reiter Größe bringt es auf die neue Größe");
         add("message.actualgenerators.build.started", "Baue %s Blöcke");
         add("message.actualgenerators.build.started.one", "Baue %s Block");
+        add("message.actualgenerators.build.already", "Daran wird schon gebaut");
         add("message.actualgenerators.build.stopped", "Bau gestoppt");
         add("message.actualgenerators.build.tooFar", "Bau gestoppt: du bist zu weit weg");
         add("message.actualgenerators.wrench.off", "Auto-%s aus");

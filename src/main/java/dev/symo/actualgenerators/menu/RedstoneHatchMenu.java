@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -58,7 +59,7 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
         MachineLayout.Box row = row(mode.ordinal());
         return PadWindowText.aligned(PadWindowText.part(row, "level", row.width() - 5 - LEVEL_WIDTH, 4, LEVEL_WIDTH, 8),
                 PadWindowText.Align.RIGHT, 0, PadWindowText.Tone.LIGHT,
-                Component.translatable("gui.actualgenerators.hatch.level", level));
+                Component.translatable("gui.actualgenerators.hatch.level", Numbers.grouped(level)));
     }
 
     /** Everything the window draws, for the layout test. */

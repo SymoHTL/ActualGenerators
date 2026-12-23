@@ -104,19 +104,19 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         for (int index = 0; index < sliders.length; index++, row++) {
             Component size = sliders.length == 1 ? plan.sizeName()
                     : Component.translatable("jei.actualgenerators.calculator." + sliders[index].name().toLowerCase(Locale.ROOT),
-                            plan.size(sliders[index]));
+                            Numbers.grouped(plan.size(sliders[index])));
             stepper(calculator, buttons, lines, row, 0, Act.SIZE, index, size);
         }
         if (plan.hasCoils()) {
             icons.add(new Icon(new Box("the coil", LEFT, ROWS_Y + row * ROW, 16, 16), new ItemStack(plan.coil())));
-            stepper(calculator, buttons, lines, row++, 18, Act.COIL, 0, Component.translatable("jei.actualgenerators.heat", plan.coil().heat()),
-                    Component.literal(Integer.toString(plan.coil().heat())));
+            stepper(calculator, buttons, lines, row++, 18, Act.COIL, 0, Component.translatable("jei.actualgenerators.heat", Numbers.grouped(plan.coil().heat())),
+                    Component.literal(Numbers.grouped(plan.coil().heat())));
         }
         for (UpgradeType type : plan.upgradesTaken()) {
             icons.add(new Icon(new Box("the " + type.name().toLowerCase(Locale.ROOT) + " upgrade", LEFT, ROWS_Y + row * ROW, 16, 16),
                     new ItemStack(ModItems.upgradeItem(type).get())));
             stepper(calculator, buttons, lines, row++, 18, Act.UPGRADE, type.ordinal(),
-                    Component.literal(plan.upgrades(type) + " / " + plan.maxUpgrades(type)));
+                    Component.literal(Numbers.grouped(plan.upgrades(type)) + " / " + Numbers.grouped(plan.maxUpgrades(type))));
         }
     }
 
@@ -153,7 +153,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         int leftOut = materials.size() - (MOST_SLOTS - rows * GRID);
         lines.add(PadWindowText.line(new Box("the materials' heading", RIGHT, heading, RIGHT_WIDTH, 9), Tone.TEXT,
                 leftOut <= 0 ? Component.translatable("jei.actualgenerators.calculator.made_of")
-                        : Component.translatable("jei.actualgenerators.calculator.made_of.more", leftOut)));
+                        : Component.translatable("jei.actualgenerators.calculator.made_of.more", Numbers.grouped(leftOut))));
         grid("material", materials, heading + 9, MOST_SLOTS / GRID - rows, slots);
     }
 
@@ -172,7 +172,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     /** "999", "1.2k", "12k": what the corner of a slot has room for. */
     static String shortCount(long count) {
         if (count < 1000) {
-            return Long.toString(count);
+            return Numbers.grouped(count);
         }
         if (count < 9_950) {
             return Numbers.multiplier(Math.round(count / 100.0) / 10.0) + "k";
@@ -202,7 +202,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         if (!plan.runs(choice)) {
             lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD,
                     Component.translatable(plan.hasBeam() ? "jei.actualgenerators.calculator.needs_beam"
-                            : "jei.actualgenerators.calculator.needs_heat", choice.heat())));
+                            : "jei.actualgenerators.calculator.needs_heat", Numbers.grouped(choice.heat()))));
             return;
         }
         Figures figures = plan.figures(choice);
@@ -220,7 +220,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         streams(choice, figures, false, 74, slots, lines);
         boolean tooFew = calculator.boxesWanted() > 1;
         lines.add(PadWindowText.line(new Box("the products' heading", RIGHT, 115, 54, 9), tooFew ? Tone.BAD : Tone.MUTED,
-                tooFew ? Component.translatable("jei.actualgenerators.calculator.boxes", calculator.boxesWanted())
+                tooFew ? Component.translatable("jei.actualgenerators.calculator.boxes", Numbers.grouped(calculator.boxesWanted()))
                         : Component.translatable(plan.generates() ? "jei.actualgenerators.calculator.makes_fe" : "jei.actualgenerators.calculator.makes")));
         buttons.add(new Button(new Box("the rate button", RIGHT + 56, 113, 30, 11),
                 Component.translatable("jei.actualgenerators.calculator.set"), Act.RATE, 0, 1, false));
@@ -236,7 +236,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
                 // Right of the one ore: how much of what a rig brings up it is, at the most.
                 for (int line = 1; line <= 2; line++) {
                     lines.add(PadWindowText.line(new Box("share " + line, RIGHT + 31, 117 + line * 9, RIGHT_WIDTH - 31, 9), Tone.MUTED,
-                            Component.translatable("jei.actualgenerators.calculator.note.share." + line, Math.round(choice.share() * 100))));
+                            Component.translatable("jei.actualgenerators.calculator.note.share." + line, Numbers.grouped(Math.round(choice.share() * 100)))));
                 }
             }
         }
@@ -271,7 +271,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             x += 2 * STEP + 5;
         }
         Component which = !choice.key().isEmpty() ? Component.translatable("jei.actualgenerators.calculator.choice." + choice.key())
-                : Component.translatable("jei.actualgenerators.calculator.of", calculator.choiceIndex() + 1, calculator.choices().size());
+                : Component.translatable("jei.actualgenerators.calculator.of", Numbers.grouped(calculator.choiceIndex() + 1), Numbers.grouped(calculator.choices().size()));
         lines.add(PadWindowText.line(new Box("which of them", x, 26, RIGHT + RIGHT_WIDTH - x, 9), Tone.MUTED, which));
     }
 

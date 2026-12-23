@@ -123,7 +123,7 @@ public final class GearPower {
         if (before - paid < least(gear)) {
             player.displayClientMessage(saysWhyNot(gear), true);
         } else if (before > low && before - paid <= low) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.gear.low", gear.getHoverName(), LOW_PERCENT), true);
+            player.displayClientMessage(Component.translatable("message.actualgenerators.gear.low", gear.getHoverName(), Numbers.sent(LOW_PERCENT)), true);
         }
         return paid;
     }

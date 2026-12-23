@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -188,7 +189,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
 
     @Override
     public Component sizeName(int width, int height, int depth) {
-        return Component.translatable("gui.actualgenerators.tesla.size", width);
+        return Component.translatable("gui.actualgenerators.tesla.size", Numbers.sent(width));
     }
 
     /** A formed structure sets the slider to its own size, not to its width in blocks. */
@@ -314,7 +315,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     public Component previewLabel(int width, int height, int depth) {
         TeslaShape.Layout layout = TeslaShape.layout(width);
         return Component.translatable("gui.actualgenerators.tesla.preview.label",
-                width, layout.across(), layout.height());
+                Numbers.sent(width), Numbers.sent(layout.across()), Numbers.sent(layout.height()));
     }
 
     /** Coil blocks in the structure that stands: what the array is paid for. */

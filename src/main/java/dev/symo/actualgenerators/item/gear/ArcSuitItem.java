@@ -199,7 +199,7 @@ public class ArcSuitItem extends ArmorItem implements Gear {
 
     /** What the whole suit gives with this crystal. */
     public static Component gives(int grade) {
-        return Component.translatable("gui.actualgenerators.gear.suit", Math.round(GearStats.armour(grade)), Math.round(GearStats.toughness(grade)),
-                Math.round(GearStats.standsFirm(grade) * 100));
+        return Component.translatable("gui.actualgenerators.gear.suit", Numbers.sent(Math.round(GearStats.armour(grade))), Numbers.sent(Math.round(GearStats.toughness(grade))),
+                Numbers.sent(Math.round(GearStats.standsFirm(grade) * 100)));
     }
 }

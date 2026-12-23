@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
@@ -48,7 +49,7 @@ public final class WindowText {
     /** The number written on a bar sixteen tall: centred, white on the fill. */
     public static Line barPercent(MachineLayout.Box bar, int percent) {
         return PadWindowText.aligned(PadWindowText.part(bar, "text", 0, 4, bar.width(), 8), Align.CENTRE, 0, Tone.LIGHT,
-                Component.literal(percent + "%"));
+                Component.literal(Numbers.grouped(percent) + "%"));
     }
 
     // ------------------------------------------------------------------ the side panel

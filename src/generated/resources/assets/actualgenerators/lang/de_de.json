@@ -999,6 +999,7 @@
   "jei.actualgenerators.under": "Unter: %s",
   "jei.actualgenerators.worth": "%s FE",
   "message.actualgenerators.break.gone": "Etwas anderes war schneller",
+  "message.actualgenerators.build.already": "Daran wird schon gebaut",
   "message.actualgenerators.build.inTheWay": "%s Blöcke im Weg, rot markiert; erst abbauen",
   "message.actualgenerators.build.inTheWay.one": "%s Block im Weg, rot markiert; erst abbauen",
   "message.actualgenerators.build.missing": "Fehlt: %s",

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -182,7 +183,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     @Override
     public Component previewLabel(int width, int height, int depth) {
         return Component.translatable("gui.actualgenerators.tap.preview.label",
-                width + "×" + height + "×" + depth, width * depth);
+                Numbers.sides(width, height, depth), Numbers.sent(width * depth));
     }
 
     /** Blocks in the plate: the bore. Zero while nothing is formed. */

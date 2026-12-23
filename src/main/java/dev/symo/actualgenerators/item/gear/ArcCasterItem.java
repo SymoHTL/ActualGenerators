@@ -215,7 +215,7 @@ public class ArcCasterItem extends ArcToolItem {
 
     /** What a shot is, in one line. */
     public static Component shot(int grade) {
-        return Component.translatable("gui.actualgenerators.gear.shot", Math.round(GearStats.casterDamage(grade)),
-                GearStats.casterJumps(grade), GearStats.casterReach(grade));
+        return Component.translatable("gui.actualgenerators.gear.shot", Numbers.sent(Math.round(GearStats.casterDamage(grade))),
+                Numbers.sent(GearStats.casterJumps(grade)), Numbers.sent(GearStats.casterReach(grade)));
     }
 }

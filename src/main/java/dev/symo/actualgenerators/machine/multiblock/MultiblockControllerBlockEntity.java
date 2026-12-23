@@ -48,10 +48,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Stream;
@@ -128,10 +130,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * A press that walks the box (Build, Rebuild, the rebuild plan) spends one of
      * {@link #WALKS_AT_ONCE}, and they come back one every {@link #TICKS_PER_WALK}. A press with
-     * none left waits, the last one kept (a plan never displaces a build), and is answered on the
-     * tick one comes back: a client sending the button every tick costs a walk every quarter
-     * second, never one a packet. At the biggest Tesla Array a walk is tens of thousands of
-     * positions (review, 2026-12-12).
+     * none left waits, the last one of each player kept (a plan never displaces a build), and is
+     * answered on the tick one comes back, whoever pressed first before the others: a client
+     * sending the button every tick costs a walk every quarter second, never one a packet. At the
+     * biggest Tesla Array a walk is tens of thousands of positions (review, 2026-12-12).
      */
     public static final int WALKS_AT_ONCE = 8;
     public static final int TICKS_PER_WALK = 5;
@@ -139,7 +141,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private int walksLeft = WALKS_AT_ONCE;
     @NotSaved("the press budget: a load starts it full")
     private long walksCountedAt;
-    private @Nullable Waiting waiting;
+    /** One press a player, in the order they came. */
+    @NotSaved("presses of players who are here now, answered within seconds")
+    private final Map<UUID, Waiting> waiting = new LinkedHashMap<>();
 
     private enum Walk { BUILD, REBUILD, PLAN }
 
@@ -452,7 +456,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** The label the preview hangs over a structure of this size. */
     public Component previewLabel(int width, int height, int depth) {
         return Component.translatable("gui.actualgenerators.multiblock.preview.label",
-                width + "×" + height + "×" + depth, (width - 2) * (height - 2) * (depth - 2));
+                Numbers.sides(width, height, depth), Numbers.sent((width - 2) * (height - 2) * (depth - 2)));
     }
 
     /** {@code [min, max]} of the box with these two opposite corners. */
@@ -675,7 +679,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (building != null) {
             buildTick(level);
         }
-        if (waiting != null) {
+        if (!waiting.isEmpty()) {
             answerTheWaitingPress(level);
         }
         super.serverTick(level, pos, state);
@@ -885,8 +889,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             walksLeft--;
             return true;
         }
-        if (waiting == null || walk != Walk.PLAN || waiting.walk() == Walk.PLAN) {
-            waiting = new Waiting(walk, player);
+        Waiting before = waiting.get(player.getUUID());
+        if (before == null || walk != Walk.PLAN || before.walk() == Walk.PLAN) {
+            waiting.put(player.getUUID(), new Waiting(walk, player));
         }
         return false;
     }
@@ -908,9 +913,15 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (walksLeft <= 0) {
             return;
         }
-        Waiting press = waiting;
-        waiting = null;
+        Iterator<Waiting> presses = waiting.values().iterator();
+        Waiting press = presses.next();
+        presses.remove();
         if (press.player().hasDisconnected()) {
+            return;
+        }
+        if (building != null && press.walk() != Walk.PLAN) {
+            // It asked for a start, and one that came first has started since: answered now it would stop that.
+            press.player().displayClientMessage(Component.translatable("message.actualgenerators.build.already"), true);
             return;
         }
         switch (press.walk()) {
@@ -1149,7 +1160,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** A size as the resize popover names it: {@code 5×7×5}; the array says its size instead. */
     public Component sizeName(int width, int height, int depth) {
-        return Component.literal(width + "×" + height + "×" + depth);
+        return Component.literal(Numbers.sides(width, height, depth));
     }
 
     /**
@@ -2133,7 +2144,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
         /** The outer size as a player would say it: {@code 5×7×5}. */
         public String describe() {
-            return sizeX() + "×" + sizeY() + "×" + sizeZ();
+            return Numbers.sides(sizeX(), sizeY(), sizeZ());
         }
 
         public CompoundTag save() {

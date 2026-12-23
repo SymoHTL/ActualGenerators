@@ -1174,6 +1174,57 @@ public final class AnnihilationFurnaceTests {
                 .thenSucceed();
     }
 
+    /**
+     * Two players at one controller, both past its budget: each press is answered, in the order they came. Until
+     * 2026-12-24 the controller kept one waiting press for everybody, and the second player's threw the first one's
+     * away without a word. And a Build that waited does not stop the build that started before its turn came.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void everyPlayersWaitingPressIsAnswered(GameTestHelper helper) {
+        ServerPlayer first = LogicPadTests.testPlayer(helper, "ag-first");
+        ServerPlayer second = LogicPadTests.testPlayer(helper, "ag-second");
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER.above(), WIDTH);
+        int answered = 2 * MultiblockControllerBlockEntity.TICKS_PER_WALK + 2;
+        Runnable bothPress = () -> {
+            for (int press = 0; press < MultiblockControllerBlockEntity.WALKS_AT_ONCE; press++) {
+                press(helper, first, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+            }
+            press(helper, first, controller);
+            press(helper, second, controller);
+            helper.assertTrue(!furnace(helper, controller).isBuilding(), "both presses wait");
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get());
+                    // Wide enough that its build is still going when the second press has its turn.
+                    furnace(helper, controller).setPreviewSize(Extent.WIDTH, 5);
+                    furnace(helper, controller).setPreviewSize(Extent.DEPTH, 5);
+                    for (ServerPlayer player : List.of(first, second)) {
+                        player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    }
+                })
+                .thenExecuteAfter(2, bothPress)
+                .thenExecuteAfter(answered, () -> {
+                    // Neither carries a casing: a build starts, says so and ends for want of blocks.
+                    helper.assertTrue(!LogicPadTests.heard(first).isEmpty(), "the first player's waiting Build was never answered");
+                    helper.assertTrue(!LogicPadTests.heard(second).isEmpty(), "the second player's waiting Build was never answered");
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "nothing is built out of two empty bags");
+                    first.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 150));
+                })
+                .thenExecuteAfter(MultiblockControllerBlockEntity.WALKS_AT_ONCE * MultiblockControllerBlockEntity.TICKS_PER_WALK, bothPress)
+                .thenExecuteAfter(answered, () -> {
+                    helper.assertTrue(!LogicPadTests.heard(first).contains("message.actualgenerators.build.stopped")
+                            && !LogicPadTests.heard(second).contains("message.actualgenerators.build.stopped"),
+                            "the second player's waiting Build stopped the build of the first");
+                    helper.assertTrue(LogicPadTests.heard(second).contains("message.actualgenerators.build.already"),
+                            "the second player is not told why the press does nothing: " + LogicPadTests.heard(second));
+                })
+                .thenExecuteAfter(20, () -> helper.assertTrue(furnace(helper, controller).isFormed(),
+                        "the first player's build goes on to its end; the first player was told " + LogicPadTests.heard(first)
+                                + ", the second " + LogicPadTests.heard(second)))
+                .thenSucceed();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);

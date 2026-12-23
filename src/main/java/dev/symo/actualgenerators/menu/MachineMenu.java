@@ -255,14 +255,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** What the tier slot's tooltip says a tier buys this machine. */
     public List<Component> tierEffects(MachineTier tier) {
         return List.of(Component.translatable("gui.actualgenerators.tier.speed", Numbers.multiplier(tier.speedMultiplier())),
-                Component.translatable("gui.actualgenerators.tier.batch", tier.batchMultiplier()));
+                Component.translatable("gui.actualgenerators.tier.batch", Numbers.grouped(tier.batchMultiplier())));
     }
 
     /** An upgrade row's lines with {@code installed} of its type fitted. */
     public List<Component> upgradeLines(UpgradeType type, int installed, int max) {
         List<Component> lines = new ArrayList<>(MachineLayout.UPGRADE_ROW_LINES);
         lines.add(Component.translatable("gui.actualgenerators.upgrades.row",
-                Component.translatable("gui.actualgenerators.upgrades.type." + type.name().toLowerCase(java.util.Locale.ROOT)), installed, max));
+                Component.translatable("gui.actualgenerators.upgrades.type." + type.name().toLowerCase(java.util.Locale.ROOT)), Numbers.grouped(installed), Numbers.grouped(max)));
         if (installed <= 0) {
             lines.add(nothingFitted());
             return lines;
@@ -305,7 +305,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** The price of running hot: a consumer pays it in power drawn, a generator in yield an item. */
     private Component priceOfSpeed(MachineTuning tuning, double speed) {
         return isGenerator()
-                ? costs("yield", String.valueOf(Math.round(tuning.generatorEfficiency(speed) * 100)))
+                ? costs("yield", Numbers.grouped(Math.round(tuning.generatorEfficiency(speed) * 100)))
                 : costs("power", Numbers.multiplier(tuning.energyCostMultiplier(speed)));
     }
 

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ImpactDynamoMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -28,7 +29,7 @@ public class ImpactDynamoScreen extends GeneratorScreen<ImpactDynamoMenu> {
     protected List<FormattedCharSequence> gaugeTooltip() {
         return List.of(
                 Component.translatable("gui.actualgenerators.fell",
-                        menu.lastFallDistance(), menu.maxFallDistance()).getVisualOrderText(),
+                        Numbers.grouped(menu.lastFallDistance()), Numbers.grouped(menu.maxFallDistance())).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.fell.hint").getVisualOrderText());
     }
 }

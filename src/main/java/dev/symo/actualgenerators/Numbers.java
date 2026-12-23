@@ -16,8 +16,9 @@ import java.util.Locale;
  * window, a tooltip, a recipe page. A line the server puts together and sends (over the hotbar, in
  * the chat) takes {@link #sent}, or it says its number the server's way. Gates:
  * {@code checkNumbersAreWrittenOneWay} in {@code ./gradlew build}, no {@code "%,d"}, {@code "%.1f"}
- * or decimal point put in by hand anywhere else; {@code LogicPadTests.testPlayer}, which throws on
- * a message that brings a number already written.
+ * or decimal point put in by hand anywhere else; {@code NumberTests.noLineIsHandedABareNumber}, no
+ * line given an int or a long that did not come through here; {@code LogicPadTests.testPlayer},
+ * which throws on a message that brings a number already written.
  */
 public final class Numbers {
     /** What stands between thousands, and what before the first decimal. */
@@ -39,7 +40,27 @@ public final class Numbers {
 
     /** Grouped digits, because six-figure FE numbers are unreadable without them. */
     public static String grouped(long value) {
-        return marked(String.format(Locale.ROOT, "%,d", value));
+        return isShort(value) ? Long.toString(value) : marked(String.format(Locale.ROOT, "%,d", value));
+    }
+
+    /** Three digits have no mark in any language, and most numbers of a window are that short in every frame. */
+    private static boolean isShort(long value) {
+        return value > -1000 && value < 1000;
+    }
+
+    /** A coordinate, without marks: the game's own debug screen and commands write it so. */
+    public static String coordinate(int value) {
+        return Integer.toString(value);
+    }
+
+    /** A place in the world: "-1204 64 2310". */
+    public static String place(int x, int y, int z) {
+        return coordinate(x) + " " + coordinate(y) + " " + coordinate(z);
+    }
+
+    /** The sides of a box of blocks: "5×7×5". None is ever a thousand long. */
+    public static String sides(int width, int height, int depth) {
+        return width + "×" + height + "×" + depth;
     }
 
     /** A number with this many decimals, all of them written: "1.50". */
@@ -98,7 +119,7 @@ public final class Numbers {
 
     /** Grouped digits for a line the server sends: the marks are put in by the client that reads it. */
     public static MutableComponent sent(long value) {
-        return sentAs(String.format(Locale.ROOT, "%,d", value));
+        return isShort(value) ? Component.empty().append(Long.toString(value)) : sentAs(String.format(Locale.ROOT, "%,d", value));
     }
 
     /** {@link #decimal} for a line the server sends. */

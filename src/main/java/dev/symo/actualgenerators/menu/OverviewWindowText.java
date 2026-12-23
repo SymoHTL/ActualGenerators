@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
@@ -65,8 +66,8 @@ public final class OverviewWindowText {
 
     /** Where reach is measured from, on a line of its own; the bare numbers where the word does not fit. */
     public static Line centre(int x, int y, int z) {
-        return PadWindowText.line(NetworkOverviewMenu.CENTRE, Tone.MUTED, tr("centre", x, y, z),
-                Component.literal(x + " " + y + " " + z));
+        return PadWindowText.line(NetworkOverviewMenu.CENTRE, Tone.MUTED, tr("centre", Numbers.coordinate(x), Numbers.coordinate(y),
+                Numbers.coordinate(z)), Component.literal(Numbers.place(x, y, z)));
     }
 
     public static Line back() {
@@ -101,12 +102,12 @@ public final class OverviewWindowText {
 
     /** A heading with its count in brackets after it: "Pads (1)" needs no form for one. The key is named whole. */
     public static Row padsHeader(int pads) {
-        return new Row(Tone.MUTED, false, List.of(Component.translatable(KEY + "pads", pads)));
+        return new Row(Tone.MUTED, false, List.of(Component.translatable(KEY + "pads", Numbers.grouped(pads))));
     }
 
     /** As {@link #padsHeader}. */
     public static Row injectorsHeader(int injectors) {
-        return new Row(Tone.MUTED, false, List.of(Component.translatable(KEY + "injectors", injectors)));
+        return new Row(Tone.MUTED, false, List.of(Component.translatable(KEY + "injectors", Numbers.grouped(injectors))));
     }
 
     public static Row injectorsNone() {
@@ -134,7 +135,7 @@ public final class OverviewWindowText {
             text.append(joiner).append(brevity == 0 ? kindName(kind) : Component.literal(kindLetter(kind)));
             joiner = brevity == 0 ? ", " : brevity == 1 ? " " : "";
         }
-        return text.append(DOT).append(tr("channel.counts", channel.senders(), channel.receivers()));
+        return text.append(DOT).append(tr("channel.counts", Numbers.grouped(channel.senders()), Numbers.grouped(channel.receivers())));
     }
 
     /** What a channel carries, written out, for its tooltip. */
@@ -186,7 +187,7 @@ public final class OverviewWindowText {
 
     /** "x y z", and the dimension when it is not the network's home. */
     public static MutableComponent position(NetworkOverview overview, GlobalPos at) {
-        MutableComponent text = Component.literal(at.pos().getX() + " " + at.pos().getY() + " " + at.pos().getZ());
+        MutableComponent text = Component.literal(Numbers.place(at.pos().getX(), at.pos().getY(), at.pos().getZ()));
         if (!at.dimension().equals(overview.home())) {
             text.append(DOT).append(at.dimension().location().getPath());
         }

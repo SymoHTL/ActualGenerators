@@ -25,8 +25,10 @@ paths:
   `MachineFrameworkTests.everyLineThatCountsHasAFormForOne`, `checkCountsAreWrittenOneWay`.
 - **A number a player reads is written by `Numbers`**, in the marks of the language the game is in ("1,234.5",
   "1.234,5"), never the computer's; a line the server sends brings `Numbers.sent`, which its reader's client marks, and a
-  typed number is read in the same marks. A new language says its two marks. Gates: `checkNumbersAreWrittenOneWay`,
-  `NumberTests`, `LogicPadTests.testPlayer` (throws on a message whose number is already written).
+  typed number is read in the same marks. A new language says its two marks. A line handed a bare `int` is the shape
+  of the defect: the game writes it without a mark. Gates: `checkNumbersAreWrittenOneWay`,
+  `NumberTests.noLineIsHandedABareNumber` (reads the compiled classes), the rest of `NumberTests`,
+  `LogicPadTests.testPlayer` (throws on a message whose number is already written).
 - **Every item is named on a guide page, and every page parses as GuideME reads it.** Gates:
   `checkTheGuideNamesEveryItem`, `checkTheGuidePagesParse`.
 - The README and the newest CHANGELOG section name the NeoForge the mod is built on. Gate:

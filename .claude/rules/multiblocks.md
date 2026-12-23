@@ -54,8 +54,10 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `validate`, `standsBetween`). Gates: `MultiblockPlanTests.theShoppingListIsWhatBuildTakes`,
   `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
 - **A walk over a structure on a press comes out of the controller's budget** (`WALKS_AT_ONCE`,
-  `TICKS_PER_WALK`); a press past it waits and is answered. Gate:
-  `AnnihilationFurnaceTests.aPressThatWalksTheBoxIsAnsweredAtTheControllersPace`.
+  `TICKS_PER_WALK`); a press past it waits, one for each player, and is answered in turn; one whose turn comes
+  while something is being built says so and is dropped, never the build. Gates:
+  `AnnihilationFurnaceTests.aPressThatWalksTheBoxIsAnsweredAtTheControllersPace`,
+  `everyPlayersWaitingPressIsAnswered`.
 - **Upgrades**: the Electric Blast Furnace and the plants (Refinery, Chemical Reactor, Growth Chamber,
   Drilling Rig, Particle Collider) take the four upgrade items and no tier; every other controller takes
   none. The slots and their tab are there only while the box stands (`upgradeSlotsShown`, `hasUpgradeTab`).

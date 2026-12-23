@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.compat.jade;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -103,7 +104,7 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
                 tooltip.add(Component.translatable("jade.actualgenerators.link.paused").withStyle(ChatFormatting.RED));
             }
             if (pad.contains(KEY_SIGNAL)) {
-                tooltip.add(Component.translatable("jade.actualgenerators.link.signal", pad.getByte(KEY_SIGNAL))
+                tooltip.add(Component.translatable("jade.actualgenerators.link.signal", Numbers.grouped(pad.getByte(KEY_SIGNAL)))
                         .withStyle(ChatFormatting.RED));
             }
             for (Tag channelEntry : pad.getList(KEY_CHANNELS, Tag.TAG_COMPOUND)) {

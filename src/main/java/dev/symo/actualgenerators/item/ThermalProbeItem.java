@@ -52,7 +52,7 @@ public class ThermalProbeItem extends Item {
         long remaining = pockets.remaining(level, chunk, level.getGameTime());
         int fullBelow = level.getMinBuildHeight() + ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FULL_DEPTH, 8);
         return Component.translatable("item.actualgenerators.thermal_probe.pocket",
-                compact(remaining), compact(capacity), remaining * 100 / capacity, fullBelow);
+                compact(remaining), compact(capacity), Numbers.sent(remaining * 100 / capacity), Numbers.sent(fullBelow));
     }
 
     /** What a Drilling Rig over a chunk brings up, the most of one ore first, each with its share, or that there is nothing. */
@@ -63,7 +63,7 @@ public class ThermalProbeItem extends Item {
         int whole = ores.stream().mapToInt(ChunkOres.Ore::share).sum();
         return Component.translatable("item.actualgenerators.thermal_probe.ores", ComponentUtils.formatList(ores,
                 Component.literal(", "), ore -> Component.translatable("item.actualgenerators.thermal_probe.ore",
-                        ore.recipe().value().results().getFirst().getHoverName(), Math.round(100.0 * ore.share() / whole))));
+                        ore.recipe().value().results().getFirst().getHoverName(), Numbers.sent(Math.round(100.0 * ore.share() / whole)))));
     }
 
     /** 34.2M, 820k, 999: what fits on an action bar. */

@@ -80,10 +80,11 @@ machienes/multiblocks / 4 more stuff"
 - [ ] His to change in it: a plain click on a hatch still opens its window; a standing multiblock's
   controller can be taken down by the crouched click; the FE in the machine is lost, a Surge Bank's
   too, as under a pickaxe.
-- [ ] A press of Build or Resize that has to wait for its walk (the ninth within a second or two on one
-  controller) is dropped without a word when another player presses the same controller before its turn
-  comes (`MultiblockControllerBlockEntity.mayWalk` keeps one waiting press). Found by the acceptance judge
-  2026-12-23 reading the code; older than the Wrench, nobody has reported it.
+- [x] A press of Build or Resize that has to wait for its walk (the ninth within a second or two on one
+  controller) was dropped without a word when another player pressed the same controller before its turn
+  came. Found by the acceptance judge 2026-12-23 reading the code. Fixed 2026-12-24: every player's press
+  waits for itself (`AnnihilationFurnaceTests.everyPlayersWaitingPressIsAnswered`). Needs two players to
+  see in the game; nothing to click alone.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. The order: world machines, stores, tools.
@@ -818,6 +819,9 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      FE", a pad's rate "8,4M", a recipe page its seconds as "7,5 s", Jade the same; Build on a
      multiblock says "1.234 Blöcke"; "1.500" typed into a pad's Amount is fifteen hundred and
      "1,5M" one and a half million; back in English all of it reads "1,000" and "8.4M".
+     In both languages: the tooltip on an injector in the network's overview says "32,000,000 of
+     32,000,000 FE" (it said "32000000" until 2026-12-24), and the Resize popover of a Tesla
+     Array from its second size up counts its blocks the same way.
      On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets

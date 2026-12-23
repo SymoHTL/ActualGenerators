@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
@@ -180,7 +181,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
 
     @Override
     public Component sizeName(int width, int height, int depth) {
-        return Component.translatable("gui.actualgenerators.ebf.size", width);
+        return Component.translatable("gui.actualgenerators.ebf.size", Numbers.sent(width));
     }
 
     @Override
@@ -201,8 +202,8 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     @Override
     public Component previewLabel(int width, int height, int depth) {
         int stop = Math.clamp(width, MIN_STOP, MAX_STOP);
-        return Component.translatable("gui.actualgenerators.ebf.preview.label", stop,
-                side(stop) + "×" + tall(stop) + "×" + side(stop), interiorAt(stop));
+        return Component.translatable("gui.actualgenerators.ebf.preview.label", Numbers.sent(stop),
+                Numbers.sides(side(stop), tall(stop), side(stop)), Numbers.sent(interiorAt(stop)));
     }
 
     /**

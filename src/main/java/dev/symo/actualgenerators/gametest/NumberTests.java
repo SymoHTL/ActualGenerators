@@ -14,19 +14,35 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LineNumberNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Numbers in the marks of the language the game is in: "1,234.5" in English, "1.234,5" in German
@@ -46,6 +62,11 @@ public final class NumberTests {
         if (lines == null) {
             throw new GameTestAssertException("the mod ships no language file " + language);
         }
+        return readWith(lines, what);
+    }
+
+    /** The same with the lines of a language of a test's own. */
+    private static <T> T readWith(Map<String, String> lines, Supplier<T> what) {
         Language before = Language.getInstance();
         Language.inject(new Language() {
             @Override
@@ -190,6 +211,15 @@ public final class NumberTests {
         works(wrong, "1.000*2", 2L, 2_000L);
         works(wrong, "1,2,3", null, null);
         works(wrong, ",", null, null);
+        // A translation with marks of its own is read the way it writes.
+        for (String mark : List.of("'", "\u202f")) {
+            Map<String, String> marks = Map.of(Numbers.THOUSANDS, mark, Numbers.DECIMAL, ",");
+            String written = readWith(marks, () -> Numbers.grouped(1_234_567));
+            OptionalLong read = readWith(marks, () -> AmountExpression.parse(written, null));
+            if (!written.equals("1" + mark + "234" + mark + "567") || read.isEmpty() || read.getAsLong() != 1_234_567) {
+                wrong.add(written + " with a thousands mark of its own is " + read);
+            }
+        }
         if (!wrong.isEmpty()) {
             helper.fail("typed numbers read wrong: " + String.join("; ", wrong));
         }
@@ -244,5 +274,115 @@ public final class NumberTests {
         helper.assertValueEqual(readIn("en_us", message::getString), "Stone: 12,345 of 131,072", "the line in English");
         helper.assertValueEqual(readIn("de_de", message::getString), "Stone: 12.345 von 131.072", "the same line in German");
         helper.succeed();
+    }
+
+    /** What only a developer runs or reads, and the one place that writes numbers. */
+    private static final Set<String> NOT_FOR_PLAYERS = Set.of("gametest", "bench", "datagen", "Numbers.class");
+    /** Where a method that gives text gives it to a window, a tooltip or a recipe page. */
+    private static final Set<String> DRAWN = Set.of("client", "menu", "recipe", "compat");
+    private static final String OWN = "dev/symo/actualgenerators/";
+    private static final Pattern A_NUMBER_AMONG = Pattern.compile("\\(.*[IJDFSB].*\\).*");
+
+    /**
+     * No line a player reads is handed a bare number, or one turned into text by hand. The game writes an int as it
+     * is, so an injector's window said "32000000 of 32000000 FE" in both languages (2026-12-24), and no test of the
+     * writers in {@link Numbers} sees a line that goes past them. So this reads the compiled classes, the client's
+     * too, which a server cannot load: every int, long, float or double among a line's arguments, in a piece of
+     * literal text or in the text a method of a window gives back has come through {@link Numbers}, however small it
+     * is today. HAZARD: a number made text, kept in a variable and handed on from there is not seen (looked through
+     * by hand on 2026-12-24: the two boxes a number is typed into).
+     */
+    @GameTest(template = EMPTY)
+    public static void noLineIsHandedABareNumber(GameTestHelper helper) {
+        List<String> bare = new ArrayList<>();
+        int[] lines = new int[1];
+        Path root = ModList.get().getModFileById(ActualGenerators.MODID).getFile().findResource(OWN);
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".class")).sorted().toList()) {
+                String part = root.relativize(file).getName(0).toString();
+                if (NOT_FOR_PLAYERS.contains(part)) {
+                    continue;
+                }
+                ClassNode read = new ClassNode();
+                new ClassReader(Files.readAllBytes(file)).accept(read, 0);
+                for (MethodNode method : read.methods) {
+                    bareNumbers(read, method, DRAWN.contains(part), bare, lines);
+                }
+            }
+        } catch (IOException failed) {
+            throw new GameTestAssertException("cannot read the mod's classes: " + failed);
+        }
+        helper.assertTrue(lines[0] > 200, "only " + lines[0] + " lines found in the mod's classes; the scan has lost them");
+        helper.assertTrue(bare.isEmpty(), bare.size() + " numbers go into a line past Numbers: " + bare);
+        helper.succeed();
+    }
+
+    private static void bareNumbers(ClassNode read, MethodNode method, boolean drawn, List<String> bare, int[] lines) {
+        boolean givesText = drawn && method.desc.endsWith(")Ljava/lang/String;") && !method.name.equals("toString");
+        int line = 0;
+        for (AbstractInsnNode step : method.instructions) {
+            if (step instanceof LineNumberNode number) {
+                line = number.line;
+            }
+            if (step instanceof MethodInsnNode call && isALine(call)) {
+                lines[0]++;
+            }
+            if (!isANumberLeftBare(step)) {
+                continue;
+            }
+            AbstractInsnNode next = following(step);
+            boolean argument = next != null && next.getOpcode() == Opcodes.AASTORE && isALine(consumer(next));
+            boolean text = next instanceof MethodInsnNode call && call.desc.endsWith("Ljava/lang/String;)" + returned(call))
+                    && isAComponent(call) && !call.name.startsWith("translatable") && !call.name.equals("tr");
+            boolean given = givesText && next != null && next.getOpcode() == Opcodes.ARETURN;
+            if (argument || text || given) {
+                bare.add(read.sourceFile + ":" + line);
+            }
+        }
+    }
+
+    private static final String COMPONENT = "net/minecraft/network/chat/Component";
+
+    /** A call that makes a line out of a key and what goes into it: the game's own, or one of ours that hands it on. */
+    private static boolean isALine(@Nullable MethodInsnNode call) {
+        return call != null && call.desc.contains("[Ljava/lang/Object;)") && isAComponent(call);
+    }
+
+    private static boolean isAComponent(MethodInsnNode call) {
+        return returned(call).equals("L" + COMPONENT + ";") || returned(call).equals("Lnet/minecraft/network/chat/MutableComponent;");
+    }
+
+    private static String returned(MethodInsnNode call) {
+        return call.desc.substring(call.desc.indexOf(')') + 1);
+    }
+
+    /** A number boxed as it is, turned into text, or put between two pieces of text. */
+    private static boolean isANumberLeftBare(AbstractInsnNode step) {
+        if (step instanceof InvokeDynamicInsnNode joined) {
+            return joined.name.equals("makeConcatWithConstants")
+                    && A_NUMBER_AMONG.matcher(joined.desc.replaceAll("L[^;]+;", "")).matches();
+        }
+        return step instanceof MethodInsnNode call && call.owner.startsWith("java/lang/")
+                && (call.name.equals("valueOf") || call.name.equals("toString"))
+                && call.desc.matches("\\([IJDFSB]\\)L.*");
+    }
+
+    /** What is done next with the value just made, over a jump past the other half of a choice too. */
+    private static @Nullable AbstractInsnNode following(AbstractInsnNode step) {
+        AbstractInsnNode next = step.getNext();
+        while (next != null && (next.getOpcode() < 0 || next.getOpcode() == Opcodes.GOTO)) {
+            next = next instanceof JumpInsnNode jump ? jump.label : next.getNext();
+        }
+        return next;
+    }
+
+    /** The call that takes the array an argument was just put into. */
+    private static @Nullable MethodInsnNode consumer(AbstractInsnNode stored) {
+        for (AbstractInsnNode next = stored.getNext(); next != null; next = next.getNext()) {
+            if (next instanceof MethodInsnNode call && call.desc.contains("[Ljava/lang/Object;")) {
+                return call;
+            }
+        }
+        return null;
     }
 }
