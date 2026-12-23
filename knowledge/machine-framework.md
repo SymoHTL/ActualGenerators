@@ -74,9 +74,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     style): both multiply recipe lookups, capability lookups, slot scans and sync payload.
     One batched op is O(1) regardless of batch size.
   - Batch cap bounds worst-case per-tick cost per machine — keep it capped.
-  - **Slots hold `slotOperations` operations' worth (config, default 8), never less than a
-    stack** (`MachineItemHandler`, limit = `max(64, slotOperations × maxBatch × per-batch-item
-    count)`; the crusher sizes from its loaded recipes, result + 1 for the bonus). Two would cover
+  - **Slots hold `slotOperations` operations' worth (config, default 8), rounded up to whole
+    stacks** (`MachineItemHandler`, limit = `slotOperations × maxBatch × per-batch-item count` up to
+    the next multiple of 64; "why does the block place/breaker thingy stack items to 72?", then
+    "Whole stacks", Symo, 2026-12-23); the crusher sizes from its loaded recipes, result + 1 for the bonus). Two would cover
     the rate; eight is so a fitted machine visibly holds more than a bare one (Symo: "netherite +
     4 stack upgrades should also make input bigger"). An AE2 pattern provider pushes until insert refuses, so the slot
     limit IS the feed rate, and a 64-slot capped a netherite machine at 64 a tick. Symo's call

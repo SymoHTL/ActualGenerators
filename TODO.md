@@ -96,10 +96,10 @@ machienes/multiblocks / 4 more stuff"
     did not cut itself now, and the Arc Pylon nothing its own dead did not drop. "why does the arc pylon
     attrakt mobs?" The arc has no attacker any more, so what survives one has nobody to go for. Untested
     in game, on the click list.
-  - [ ] "why does the block place/breaker thingy stack items to 72?" (2026-12-23) Every machine's slot holds
-    eight batches, and with its Stack Upgrades a batch is nine blocks. His to say whether a slot should
-    stop at whole stacks (64, 128, ...).
-  - [ ] Their place in the sounds, once both branches are on the main line: they are silent now.
+  - [x] "why does the block place/breaker thingy stack items to 72?" (2026-12-23) Every machine's slot holds
+    eight batches, and with its Stack Upgrades a batch is nine blocks. He picked "Whole stacks": a slot is
+    rounded up to 64, 128 and so on, on every machine. Untested in game, on the click list.
+  - [x] Their place in the sounds: they hum like every one-block machine. Untested in game.
   - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
     connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
   - [ ] Tools and the Arc Suit.
@@ -296,7 +296,7 @@ for), then what he added. A box is ticked when the thing is built AND its test w
 - [x] "pad output redstone should default to needs a signal". Built 2026-12-19. Seen red:
   "Expected Out's redstone mode on a fresh ITEM link to be WITH_SIGNAL, but was
   WITHOUT_SIGNAL". A fresh sender now sends nothing until a signal reaches its own block or
-  Out is set to Ignored. Push was not named and still starts at "Needs no signal": his call.
+  Out is set to Ignored. Push was not named then; since 2026-12-23 it starts at Ignored (his word).
 
 ## His review of 2026-12-17, after 16 minutes in the showroom
 
@@ -948,7 +948,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
         the numbers. A bare machine stops at 5, one with an Ultimate Tier Upgrade at 33.
       - **Block Shifter**: put it down facing a block. The first stone takes two seconds, every other half
         a one. The button beside the ramp goes from Break to Place to Swap. Take it down and put it
-        down: it still knows the stone.
+        down: it still knows the stone. With four Stack Upgrades and an Ultimate Tier Upgrade or without one, a
+        slot fills to 64, 128 or another whole number of stacks, never to 72.
       - **Pump**: over a 2x2 of water on "Pump" the tank fills and the water stays; over a single source it
         says why it stands still. On "Drain" the pool is gone from the top down, and cobblestone in its slot
         fills the hole.
@@ -970,7 +971,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       `machineVolume = 0` in `config/actualgenerators-client.toml`: the machines are silent, the Linking Tool is not. Say
       of each clip whether it annoys after five minutes: most run all day.
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
-      server changed, the main line's jar every client too: its protocol is 3)**. With our
+      server changed, the main line's jar every client too: its protocol is 4)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
       a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
       mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,

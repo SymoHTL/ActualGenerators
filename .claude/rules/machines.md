@@ -82,8 +82,9 @@ until it has them.
 ## Work
 
 - **At most one operation a tick, always** (`ticksForOperation` floors at 1): throughput scales by batch,
-  never by looping operations or adding lines or slots. Slots hold `slotOperations` operations' worth and
-  never less than a stack (`MachineItemHandler`); saturation is surfaced (`isSpeedSaturated`).
+  never by looping operations or adding lines or slots. Slots hold `slotOperations` operations' worth, rounded
+  up to whole stacks (`MachineItemHandler`; gate: `everySlotOfAMachineHoldsWholeStacks`); saturation is surfaced
+  (`isSpeedSaturated`).
 - **An operation's size is fixed when it starts.** Gate:
   `ResonanceCrusherTests.anOperationCrushesTheBatchItStartedWith`.
 - **Progress is a SHARE of the whole, never a count of ticks** (`WHOLE_OPERATION`; a tick adds

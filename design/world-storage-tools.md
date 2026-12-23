@@ -254,6 +254,8 @@ kind. An arc has no attacker now; the kill still counts as the placer's for drop
 And: "why does the block place/breaker thingy stack items to 72?" A machine's slot holds eight
 batches (`slotOperations`), never less than a stack; with Stack Upgrades for nine blocks a batch that is
 72. It is every machine's rule since the Resonance Crusher, so that a batch is never cut short by a slot.
+Asked whether slots should round up to whole stacks, he picked "Whole stacks": every machine's slot does
+now, so those 72 are 128.
 
 What differs from the sheet, all of it his to change:
 
