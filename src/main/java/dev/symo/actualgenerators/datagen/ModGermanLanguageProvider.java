@@ -778,6 +778,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.drilling_mud_bucket", "Bohrschlamm-Eimer");
         add("item.actualgenerators.scintillator_crystal", "Szintillatorkristall");
         add("item.actualgenerators.darmstadtium_ingot", "Darmstadtiumbarren");
+        add("item.actualgenerators.darmstadtium_flux_crystal", "Darmstadtium-Fluxkristall");
+        add("item.actualgenerators.silver_flux_crystal", "Silber-Fluxkristall");
         add("item.actualgenerators.tier_upgrade.hint", "Geduckt an Maschine oder Pad benutzen; eine höhere Stufe tauscht die eingebaute aus");
         add("item.actualgenerators.tier_upgrade.installed", "Jetzt Stufe %s");
         add("item.actualgenerators.tier_upgrade.lower", "Schon Stufe %s oder besser");

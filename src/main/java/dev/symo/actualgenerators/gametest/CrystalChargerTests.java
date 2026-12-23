@@ -181,7 +181,8 @@ public final class CrystalChargerTests {
                     machine.energyStorage().setEnergy(machine.energyStorage().getMaxEnergyStored());
                     machine.inputHandler().insertItem(0, ModItems.LEAD_FLUX_CRYSTAL.toStack(count), false);
                 })
-                .thenIdle(20)
+                // Half of what a bare charger takes over a Lead crystal.
+                .thenIdle(10)
                 .thenExecute(() -> {
                     CrystalChargerBlockEntity machine = machine(helper);
                     ItemStack working = machine.processing();

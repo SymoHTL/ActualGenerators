@@ -7,7 +7,9 @@ item_ids:
   - actualgenerators:surge_bank
   - actualgenerators:lead_flux_crystal
   - actualgenerators:nickel_flux_crystal
+  - actualgenerators:silver_flux_crystal
   - actualgenerators:lithium_flux_crystal
+  - actualgenerators:darmstadtium_flux_crystal
   - actualgenerators:crystal_charger
   - actualgenerators:flux_coupler
 ---
@@ -26,14 +28,16 @@ idle. Fill it before the load comes, not instead of a generator.
 ## Flux Crystals
 
 A **Flux Crystal** is a battery item with a fixed capacity, exposing the ordinary Forge Energy item
-capability, so any mod's battery slot or charger works with it. There are three, each made out of
-two of the one before and ten times its size and rate:
+capability, so any mod's battery slot or charger works with it. There are five, each made out of
+two of the one before and four times its size and rate:
 
 | Crystal | Holds | Moves |
 |---|---|---|
-| Lead Flux Crystal | 5,000,000 FE | 50,000 FE/t |
-| Nickel Flux Crystal | 50,000,000 FE | 500,000 FE/t |
-| Lithium Flux Crystal | 500,000,000 FE | 5,000,000 FE/t |
+| Lead Flux Crystal | 2,000,000 FE | 20,000 FE/t |
+| Nickel Flux Crystal | 8,000,000 FE | 80,000 FE/t |
+| Silver Flux Crystal | 32,000,000 FE | 320,000 FE/t |
+| Lithium Flux Crystal | 128,000,000 FE | 1,280,000 FE/t |
+| Darmstadtium Flux Crystal | 512,000,000 FE | 5,120,000 FE/t |
 
 A full one and an empty one of the same crystal are otherwise identical items, so each stacks; two
 kinds never share a stack. A crystal in a crafting recipe is used up with whatever charge it holds,
@@ -46,7 +50,11 @@ crystal is a faster one wherever you use it.
 
 <RecipeFor id="actualgenerators:nickel_flux_crystal" />
 
+<RecipeFor id="actualgenerators:silver_flux_crystal" />
+
 <RecipeFor id="actualgenerators:lithium_flux_crystal" />
+
+<RecipeFor id="actualgenerators:darmstadtium_flux_crystal" />
 
 Crystals are optional everywhere. Energy travels through [Logic Pads](logic-pads.md); crystals are
 for carrying it in a pocket, or for autocrafting it, since an empty-to-full pattern is a recipe like
@@ -77,8 +85,8 @@ its working slot. Right click opens its window: an input slot for crystals, the 
 feeds itself from, an output slot where the empties stack, an energy upgrade slot, and an on/off
 button. It has no buffer of its own and spends nothing unless something is asking.
 
-It hands out charge at the rate of the crystal in its working slot, so a Lithium Flux Crystal
-charges your gear a hundred times as fast as a Lead one. Empties of two kinds do not share the
+It hands out charge at the rate of the crystal in its working slot, so a Darmstadtium Flux
+Crystal charges your gear 256 times as fast as a Lead one. Empties of two kinds do not share the
 output slot: take the old empties out before you load another kind, or the coupler stops with the
 spent crystal still in its working slot.
 

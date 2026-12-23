@@ -74,6 +74,16 @@ Columns: 5
 200  48 104	Lithium Gem 3
 240 104 150	Lithium Gem 4
 255 190 214	Lithium Gem 5
+ 74  40  10	Silver Gem 1
+128  74  16	Silver Gem 2
+196 124  32	Silver Gem 3
+238 178  76	Silver Gem 4
+255 228 162	Silver Gem 5
+ 44  12  84	Darmstadtium Gem 1
+ 84  26 140	Darmstadtium Gem 2
+132  48 204	Darmstadtium Gem 3
+180 108 240	Darmstadtium Gem 4
+226 188 255	Darmstadtium Gem 5
 # --- Heat: geothermal, combustion, danger states ---
  74  20  14	Heat 1
 128  40  20	Heat 2

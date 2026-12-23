@@ -14,9 +14,21 @@
       }
     },
     {
-      "model": "actualgenerators:item/flux_coupler/holding_lithium_flux_crystal",
+      "model": "actualgenerators:item/flux_coupler/holding_silver_flux_crystal",
       "predicate": {
         "actualgenerators:crystal": 3.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/flux_coupler/holding_lithium_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 4.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/flux_coupler/holding_darmstadtium_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 5.0
       }
     }
   ],

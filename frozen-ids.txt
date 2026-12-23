@@ -38,6 +38,8 @@ config server crude_blast_furnace.minHeight int
 config server crystal_charger.capacity long
 config server crystal_charger.crystalsAtOnce int
 config server crystal_charger.transferRate int
+config server darmstadtium_flux_crystal.capacity long
+config server darmstadtium_flux_crystal.transferRate int
 config server drilling_rig.capacityPerOperation long
 config server drilling_rig.energyTier int
 config server drilling_rig.oreShares list
@@ -145,6 +147,8 @@ config server resonance_crusher.energyTier int
 config server resonance_crusher.ticksPerOperation int
 config server resonance_crusher.transferRate int
 config server resonance_crusher.tunedBonusPermille int
+config server silver_flux_crystal.capacity long
+config server silver_flux_crystal.transferRate int
 config server spawner_siphon.capacity long
 config server spawner_siphon.energyPerSpawn int
 config server spawner_siphon.sampleIntervalTicks int
@@ -334,6 +338,7 @@ minecraft:item actualgenerators:corium_bucket
 minecraft:item actualgenerators:corrosion_cell
 minecraft:item actualgenerators:crude_blast_furnace
 minecraft:item actualgenerators:crystal_charger
+minecraft:item actualgenerators:darmstadtium_flux_crystal
 minecraft:item actualgenerators:darmstadtium_ingot
 minecraft:item actualgenerators:deepslate_bauxite_ore
 minecraft:item actualgenerators:deepslate_lead_ore
@@ -442,6 +447,7 @@ minecraft:item actualgenerators:scintillator_crystal
 minecraft:item actualgenerators:silicon
 minecraft:item actualgenerators:silver_block
 minecraft:item actualgenerators:silver_dust
+minecraft:item actualgenerators:silver_flux_crystal
 minecraft:item actualgenerators:silver_ingot
 minecraft:item actualgenerators:silver_ore
 minecraft:item actualgenerators:spawner_siphon
