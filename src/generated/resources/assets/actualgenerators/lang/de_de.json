@@ -914,5 +914,22 @@
   "message.actualgenerators.wrench.off": "Auto-%s aus",
   "message.actualgenerators.wrench.on": "Auto-%s an",
   "message.actualgenerators.wrench.refused": "Du darfst hier keine Blöcke ändern",
-  "message.actualgenerators.wrench.standing": "Nicht gedreht: der Multiblock steht"
+  "message.actualgenerators.wrench.standing": "Nicht gedreht: der Multiblock steht",
+  "subtitles.actualgenerators.annihilation.roar": "Annihilationsofen dröhnt",
+  "subtitles.actualgenerators.chamber.crack": "Kristall knackt",
+  "subtitles.actualgenerators.chamber.work": "Kristallzuchtkammer brodelt",
+  "subtitles.actualgenerators.collider.beam": "Teilchenstrahl singt",
+  "subtitles.actualgenerators.collider.strike": "Teilchen stoßen zusammen",
+  "subtitles.actualgenerators.crusher.work": "Resonanzbrecher klingt",
+  "subtitles.actualgenerators.electric_furnace.work": "Elektrischer Hochofen funkt",
+  "subtitles.actualgenerators.furnace.breath": "Kohlenfeuer lodert",
+  "subtitles.actualgenerators.machine.hum": "Maschine brummt",
+  "subtitles.actualgenerators.multiblock.forms": "Multiblock fügt sich",
+  "subtitles.actualgenerators.plant.bubble": "Anlage blubbert",
+  "subtitles.actualgenerators.rig.clank": "Bohrgestänge scheppert",
+  "subtitles.actualgenerators.rig.work": "Bohranlage bohrt",
+  "subtitles.actualgenerators.tap.steam": "Dampf zischt",
+  "subtitles.actualgenerators.tesla.work": "Tesla-Anlage knistert",
+  "subtitles.actualgenerators.tool.link": "Netzwerk verbunden",
+  "subtitles.actualgenerators.tool.unlink": "Netzwerk getrennt"
 }
