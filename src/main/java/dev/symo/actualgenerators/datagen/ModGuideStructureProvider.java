@@ -4,8 +4,12 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.MultiblockRigs;
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
@@ -13,6 +17,9 @@ import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CrateBlock;
+import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +36,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -59,6 +67,8 @@ public class ModGuideStructureProvider implements DataProvider {
     private static final List<ChemicalRecipe.Kind> SHAPED = List.of(ChemicalRecipe.Kind.GROWING,
             ChemicalRecipe.Kind.DRILLING, ChemicalRecipe.Kind.COLLIDING);
     public static final String TESLA_ARRAY = "tesla_array";
+    /** Five blocks along each edge: large enough to see a store's inside, small enough for a page. */
+    private static final int STORE = 5;
 
     private final PackOutput.PathProvider structures;
 
@@ -84,6 +94,9 @@ public class ModGuideStructureProvider implements DataProvider {
             }
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
+            write(output, "stratum_tank", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID));
+            write(output, "flux_vault", store(ModBlocks.FLUX_VAULT.get(), HatchKind.ENERGY));
+            write(output, "depot", store(ModBlocks.DEPOT.get(), HatchKind.ITEM));
         });
     }
 
@@ -231,6 +244,58 @@ public class ModGuideStructureProvider implements DataProvider {
         return structure;
     }
 
+    /**
+     * A store five along each edge as its hologram lays it, an input hatch in the middle of the
+     * crown, an output hatch in the floor's edge and a redstone hatch across from it. The vault
+     * has a rack of each crystal along the glass and the Depot a course of Crates.
+     */
+    private static Structure store(Block controller, HatchKind kind) {
+        MultiblockPlan plan = MultiblockPlan.of(controller).sizes().stream()
+                .filter(size -> size.size(Extent.WIDTH) == STORE).findFirst().orElseThrow();
+        var box = plan.box();
+        int far = STORE - 1;
+        int middle = STORE / 2;
+        Structure structure = new Structure(STORE, STORE, STORE);
+        Map<BlockPos, BlockState> hatches = Map.of(
+                new BlockPos(middle, far, middle), formed(ModBlocks.hatch(kind, HatchDirection.INPUT, MachineTier.NONE).get()),
+                new BlockPos(far, 0, middle), formed(ModBlocks.hatch(kind, HatchDirection.OUTPUT, MachineTier.NONE).get()),
+                new BlockPos(0, 0, middle), formed(ModBlocks.REDSTONE_HATCH.get()));
+        for (int x = 0; x < STORE; x++) {
+            for (int y = 0; y < STORE; y++) {
+                for (int z = 0; z < STORE; z++) {
+                    BlockPos at = new BlockPos(x, y, z);
+                    BlockState state = hatches.getOrDefault(at, plan.stateAt(box, box.min().offset(at)));
+                    if (state != null && !state.isAir()) {
+                        structure.put(x, y, z, state);
+                    }
+                }
+            }
+        }
+        for (int x = 1; x < far; x++) {
+            for (int z = 1; z < far; z++) {
+                if (kind == HatchKind.ENERGY) {
+                    structure.put(x, 1, z, formed(ModBlocks.FLUX_RACK.get()), rackOf((x + z) % ModItems.fluxCrystals().size()));
+                } else if (kind == HatchKind.ITEM) {
+                    structure.put(x, 1, z, formed(ModBlocks.CRATE.get()).setValue(CrateBlock.FILL, (x + z) % 4));
+                }
+            }
+        }
+        return structure;
+    }
+
+    /** What a Flux Rack full of the crystal of a rung saves, so its cells show it. */
+    private static CompoundTag rackOf(int rung) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", BuiltInRegistries.BLOCK.getKey(ModBlocks.FLUX_RACK.get()).toString());
+        for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+            CompoundTag crystal = new CompoundTag();
+            crystal.putString("id", ModItems.fluxCrystals().get(rung).getId().toString());
+            crystal.putInt("count", 1);
+            tag.put(FluxRackBlockEntity.cellKey(cell), crystal);
+        }
+        return tag;
+    }
+
     /** A 3×7×3 furnace on a bucket of corium, an item hatch left, an energy hatch right, a redstone hatch behind. */
     private static Structure furnace() {
         Structure box = new Structure(3, 7, 3);
@@ -251,12 +316,12 @@ public class ModGuideStructureProvider implements DataProvider {
         return box;
     }
 
-    /** A 5×5 plate under the 3×3 cap, the tap in the cap's front, a fluid hatch left of it and an energy hatch right. */
+    /** A 5×5 plate under the 3×3 cap, the tap in the plate's front edge, a fluid hatch in the cap's left and an energy hatch in its right. */
     private static Structure tap() {
         Structure plate = new Structure(5, 2, 5);
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
-                plate.put(x, 0, z, formed(ModBlocks.GEOTHERMAL_CASING.get()));
+                plate.put(x, 0, z, formed(ModBlocks.GEOTHERMAL_CASING.get()).setValue(CoilPiece.COIL, CoilPiece.at(x - 2, z - 2, 2, 2)));
             }
         }
         for (int x = 1; x <= 3; x++) {
@@ -264,7 +329,7 @@ public class ModGuideStructureProvider implements DataProvider {
                 plate.put(x, 1, z, formed(ModBlocks.MACHINE_CASING.get()));
             }
         }
-        plate.put(2, 1, 1, controller(ModBlocks.GEOTHERMAL_TAP.get()));
+        plate.put(2, 0, 0, controller(ModBlocks.GEOTHERMAL_TAP.get()));
         plate.put(1, 1, 2, formed(ModBlocks.FLUID_OUTPUT_HATCH.get()));
         plate.put(3, 1, 2, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
         return plate;
@@ -343,6 +408,11 @@ public class ModGuideStructureProvider implements DataProvider {
         }
 
         void put(int x, int y, int z, BlockState state) {
+            put(x, y, z, state, null);
+        }
+
+        /** With what its block entity saves, for a block whose look is in there. */
+        void put(int x, int y, int z, BlockState state, @Nullable CompoundTag saved) {
             int index = palette.indexOf(state);
             if (index < 0) {
                 index = palette.size();
@@ -355,6 +425,9 @@ public class ModGuideStructureProvider implements DataProvider {
             pos.add(IntTag.valueOf(z));
             block.put("pos", pos);
             block.putInt("state", index);
+            if (saved != null) {
+                block.put("nbt", saved);
+            }
             blocks.add(block);
         }
 

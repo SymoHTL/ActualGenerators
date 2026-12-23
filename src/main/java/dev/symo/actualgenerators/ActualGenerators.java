@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,6 +27,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.fml.ModList;
 import dev.symo.actualgenerators.compat.advancedrocketry.AdvancedRocketryCompat;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.draconicevolution.DraconicCompat;
 import dev.symo.actualgenerators.compat.immersiveengineering.IeCompat;
 import dev.symo.actualgenerators.compat.mekanism.MekanismCompat;
 import dev.symo.actualgenerators.compat.mi.MiCompat;
@@ -43,6 +45,7 @@ public class ActualGenerators {
         // The ores add themselves to the block and item registers below, so they load first.
         ModOres.init();
         ModFluids.register(modEventBus);
+        ModSounds.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
         ModBlockEntities.register(modEventBus);
@@ -70,6 +73,9 @@ public class ActualGenerators {
         }
         if (ModList.get().isLoaded("oritech")) {
             OritechCompat.init();
+        }
+        if (ModList.get().isLoaded("draconicevolution")) {
+            DraconicCompat.init();
         }
         if (ModList.get().isLoaded("nuclearcraft")) {
             NuclearCraftCompat.init();

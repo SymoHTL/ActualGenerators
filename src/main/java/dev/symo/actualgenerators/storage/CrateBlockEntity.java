@@ -91,6 +91,10 @@ public class CrateBlockEntity extends BlockEntity {
         if (stack.isEmpty() || amount <= 0 || !(level instanceof ServerLevel server)) {
             return 0;
         }
+        if (stack.has(ModDataComponents.CRATE.get())) {
+            // A full Crate in a Crate in a Crate has no end, and every one of them is saved with the last.
+            return 0;
+        }
         ItemFamily kind = isEmpty() ? ItemFamily.of(server, stack) : family();
         int form = kind == null ? -1 : kind.formOf(stack);
         if (form < 0) {
@@ -239,7 +243,9 @@ public class CrateBlockEntity extends BlockEntity {
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         if (!isEmpty()) {
-            components.set(ModDataComponents.CRATE.get(), new CrateContents(item.copy(), count));
+            ItemFamily kind = family();
+            components.set(ModDataComponents.CRATE.get(), kind == null ? new CrateContents(item.copy(), count, item.copy(), 1)
+                    : new CrateContents(item.copy(), count, kind.forms().get(kind.main()).copy(), kind.unit(kind.main())));
         }
     }
 

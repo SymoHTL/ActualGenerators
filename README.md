@@ -124,6 +124,12 @@ Every machine in the mod ships with the same chassis:
   holds more than a bare one. An AE2 pattern
   provider pushes until the slot says no; a slot stuck at sixty-four would have
   capped a netherite machine at sixty-four a tick whatever its batch said.
+- **You hear what works** — every machine has a sound while it works: the crusher
+  rings at the frequency of its material, the collider climbs with its beam, a
+  larger Tesla Array is deeper. Of each kind only the two nearest are played, so a
+  wall of crushers is not a wall of noise. All of it is on the game's Blocks slider,
+  has subtitles, and `machineVolume` in the client config takes the machines down
+  or off.
 
 ### Multiblocks
 
@@ -132,7 +138,7 @@ Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical R
 Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
 a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
 is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
-cap of Machine Casing on top and the controller in the cap's side; the Tesla Array a hexagon of
+cap of Machine Casing on top and the controller in the plate's front edge; the Tesla Array a hexagon of
 Polymer Decking with one huge coil rod standing on it. Place the last block and it forms on the
 next tick, every casing and hatch lighting its seams; break one and it all goes dark the same
 tick.
@@ -357,7 +363,7 @@ too and the sending pad's own, so two pads sending on one channel can each
 spread their own way. Priority decides before the spread, whichever it is: the
 receivers of the highest priority are served first, and a lower one gets only
 what they have no room for. In, Out and Push each have a redstone mode of their own
-(on a fresh pad Out needs a signal, Push needs no signal and In ignores it), and
+(on a fresh pad Out needs a signal, In and Push ignore it), and
 every button that cycles goes on with a left click and back with a right. The
 **Filter** item in the link's slot is per link as well. A Filter is set
 up in its own window: one list of entries, an Add button, which offers an
@@ -658,7 +664,7 @@ src/main/java/dev/symo/actualgenerators/
   datagen/                  data providers; run with ./gradlew runData (not in the jar)
   gametest/                 gametests; run with ./gradlew runGameTestServer (not in the jar)
   bench/                    the bench world and the showroom (dev only, not in the jar)
-src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), the guide's pages
+src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), sounds (scripted), the guide's pages
 src/generated/resources/                        everything datagen owns -- never hand-edit
 src/main/templates/META-INF/neoforge.mods.toml  mod metadata template
 tools/sparkreport.py                            reads and diffs the dev client's spark profiles

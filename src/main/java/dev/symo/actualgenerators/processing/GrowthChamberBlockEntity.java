@@ -7,9 +7,11 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -69,11 +71,6 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
     }
 
     @Override
-    protected int controllerHeight() {
-        return 1;
-    }
-
-    @Override
     public Block shellCasing() {
         return ModBlocks.PRESSURE_CASING.get();
     }
@@ -95,6 +92,11 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
     }
 
     // ------------------------------------------------------------------ quiet
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.CHAMBER_WORK, 0.4F);
+    }
 
     @Override
     public GrowthChamberBlockEntity getListener() {
@@ -125,6 +127,7 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
             return false;
         }
         quietUntil = now + ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100);
+        strike(ModSounds.CHAMBER_CRACK, 0.5F, 1.0F);
         return true;
     }
 

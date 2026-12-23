@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "G": {
+      "item": "actualgenerators:flux_glass"
+    },
+    "T": {
+      "item": "actualgenerators:distillation_tray"
+    }
+  },
+  "pattern": [
+    " T ",
+    "GFG",
+    " T "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:stratum_tank"
+  }
+}

@@ -56,6 +56,10 @@ public final class ModRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FilterCopyRecipe>> FILTER_COPY =
             RECIPE_SERIALIZERS.register("filter_copy", () -> new SimpleCraftingRecipeSerializer<>(FilterCopyRecipe::new));
 
+    /** A Flux Rack and crystals in a crafting grid (recipe/RackCrystalsRecipe). */
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<RackCrystalsRecipe>> RACK_CRYSTALS =
+            RECIPE_SERIALIZERS.register("rack_crystals", () -> new SimpleCraftingRecipeSerializer<>(RackCrystalsRecipe::new));
+
     /** A hatch crafted into another hatch, keeping what it carried (recipe/HatchRecipe). */
     public static final DeferredHolder<RecipeSerializer<?>, HatchRecipe.ShapedSerializer> HATCH_SHAPED =
             RECIPE_SERIALIZERS.register("hatch_shaped", HatchRecipe.ShapedSerializer::new);

@@ -20,7 +20,7 @@ each used when they are there and never required.
   that counts, and it is sent to every client that joins.
 - `config/actualgenerators-client.toml`: what one player sees. `overlay` switches the Linking
   Tool's pads, lines, reach and its drawing through walls; `storm` switches the Tesla Array's
-  cloud, rain and bolts.
+  cloud, rain and bolts; `sounds` sets how loud the machines are.
 
 Every key has its default and its range, and a comment above it, or above the first key of its
 group, gives the unit. The server file's sections:

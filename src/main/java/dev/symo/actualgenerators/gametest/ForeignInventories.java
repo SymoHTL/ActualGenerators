@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -85,6 +86,12 @@ public final class ForeignInventories {
                 Vat vat = vatAt(level, pos);
                 return vat == null || tank < vat.inputs.getTanks();
             }
+
+            @Override
+            public boolean isAltar(Level level, BlockPos structure) {
+                Vat vat = vatAt(level, structure);
+                return vat != null && vat.altar;
+            }
         });
     }
 
@@ -95,6 +102,15 @@ public final class ForeignInventories {
     private static <T> @Nullable T installed(Level level, BlockPos pos, Class<T> type) {
         Object found = INSTALLED.get(GlobalPos.of(level.dimension(), pos));
         return type.isInstance(found) ? type.cast(found) : null;
+    }
+
+    /** What a test installed at {@code pos}. */
+    static <T> T at(GameTestHelper helper, BlockPos pos, Class<T> type) {
+        T found = installed(helper.getLevel(), helper.absolutePos(pos), type);
+        if (found == null) {
+            throw new GameTestAssertException("the rig: no " + type.getSimpleName() + " at " + pos);
+        }
+        return found;
     }
 
     /** Stands the stand-in block at {@code pos} with this handler behind every face of it. */
@@ -675,6 +691,8 @@ public final class ForeignInventories {
         final Tanks inputs;
         private final int outputs;
         private final @Nullable BlockPos structure;
+        /** The block that stands for its structure says so: a crafting altar. */
+        boolean altar;
 
         Vat(int slots, Tanks inputs, int outputs, @Nullable BlockPos structure) {
             this.slots = new ItemStackHandler(slots);

@@ -1,0 +1,9 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "own_surface": true,
+  "textures": {
+    "frame": "actualgenerators:block/crate_2",
+    "panel": "actualgenerators:block/crate_2_panel",
+    "particle": "actualgenerators:block/crate_2"
+  }
+}

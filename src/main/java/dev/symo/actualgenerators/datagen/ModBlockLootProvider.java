@@ -5,14 +5,15 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.world.ArcPylonBlock;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.advancements.critereon.StatePropertiesPredicate;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
@@ -78,6 +79,13 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.BEAM_TUBE.get());
         dropSelf(ModBlocks.DETECTOR.get());
         add(ModBlocks.TESLA_ARRAY.get(), block -> itselfCarrying(block, ModDataComponents.NEXT_SEED.get()));
+        // The stores: each keeps what it holds on its item, but for the Depot, whose stock lies in its Crates.
+        dropSelf(ModBlocks.FLUX_GLASS.get());
+        add(ModBlocks.FLUX_RACK.get(), block -> itselfCarrying(block, DataComponents.CONTAINER));
+        add(ModBlocks.CRATE.get(), block -> itselfCarrying(block, ModDataComponents.CRATE.get()));
+        add(ModBlocks.STRATUM_TANK.get(), this::itselfWithItsFluid);
+        add(ModBlocks.FLUX_VAULT.get(), block -> itselfCarrying(block, ModDataComponents.ENERGY.get()));
+        dropSelf(ModBlocks.DEPOT.get());
         dropSelf(ModBlocks.POLYMER_DECKING.get());
         dropSelf(ModBlocks.TESLA_COIL.get());
         dropSelf(ModBlocks.CAPACITANCE_CAGE.get());
@@ -95,7 +103,8 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
     /**
      * The block itself with one component its block entity puts on its item: a hatch's tank, a
      * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner), what a
-     * Resonance Crusher has calibrated, the kinds a Block Shifter knows.
+     * Resonance Crusher has calibrated, the kinds a Block Shifter knows, a Flux Rack's crystals, a
+     * Crate's items, a Flux Vault's charge.
      */
     private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
         return LootTable.lootTable().withPool(applyExplosionCondition(block, carrying(block, carried)));

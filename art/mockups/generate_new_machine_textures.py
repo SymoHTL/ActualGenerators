@@ -11,7 +11,8 @@ check() is run before anything is written:
 - only the lattice has holes, its rim has none, and at least a third of its panel is open;
 - the drum, the magnet and the detector close their frame while they are loose;
 - a panel meets the next block: the bands repeat sideways, the cross and the rack both ways, the
-  pipe upwards;
+  pipe upwards, and a lid's plate is one colour along all four of its edges, with a strap round
+  its formed texture;
 - a detail tile is its panel outside the middle ten pixels, shows something, and no two are alike;
 - the tube's straight reads the same from both of its long sides and the bend's two ends are the
   straight's end, so the beam has no step however the pieces are turned;
@@ -70,6 +71,16 @@ def strapped(tile, light, dark):
         dot(out, 1, y, dark)
         dot(out, SIZE - 2, y, light)
         dot(out, SIZE - 1, y, dark)
+    return out
+
+
+def lipped(tile, light, dark):
+    """The end of a lid: the same strap all round it."""
+    out = tile.copy()
+    for inset, colour in ((0, light), (1, dark)):
+        for n in range(inset, SIZE - inset):
+            for x, y in ((n, inset), (n, SIZE - 1 - inset), (inset, n), (SIZE - 1 - inset, n)):
+                dot(out, x, y, colour)
     return out
 
 
@@ -394,7 +405,8 @@ def everything():
     block("pressure_casing_formed", drum_formed, DRUM)
     block("pressure_casing_panel", drum(), DRUM)
     block("pressure_casing_top", ringed(rgba(lid(STEEL)), STEEL[0]), DRUM)
-    block("pressure_casing_top_formed", rgba(lid(STEEL)), DRUM)
+    block("pressure_casing_top_formed", lipped(rgba(lid(STEEL)), STEEL[3], STEEL[0]), DRUM)
+    block("pressure_casing_top_panel", rgba(lid(STEEL)), DRUM)
     block("derrick_frame", rgba(red_lattice()), LATTICE)
     block("derrick_frame_formed", girder(), LATTICE)
     block("derrick_frame_panel", cross(), LATTICE)
@@ -406,7 +418,8 @@ def everything():
     block("beam_magnet_formed", strapped(tank(), SILVER[3], SILVER[0]), TANK)
     block("beam_magnet_panel", tank(), TANK)
     block("beam_magnet_top", ringed(rgba(lid(BLUE)), BLUE[0]), TANK)
-    block("beam_magnet_top_formed", rgba(lid(BLUE)), TANK)
+    block("beam_magnet_top_formed", lipped(rgba(lid(BLUE)), SILVER[3], SILVER[0]), TANK)
+    block("beam_magnet_top_panel", rgba(lid(BLUE)), TANK)
     block("detector", rack_framed(), RACK)
     block("detector_formed", rack_framed(), RACK)
     block("detector_panel", rack(), RACK)
@@ -468,6 +481,17 @@ def check_meets(textures):
         assert image.getpixel((x, 0))[:3] in CASING or image.getpixel((x, SIZE - 1))[:3] in STEEL, f"drill_pipe_formed breaks at column {x}"
 
 
+def check_lids(textures):
+    for name in ("pressure_casing_top", "beam_magnet_top"):
+        plate, ended = textures[f"{name}_panel"][1], textures[f"{name}_formed"][1]
+        edge = [p for p in pixels() if min(p) == 0 or max(p) == SIZE - 1]
+        colours = {plate.getpixel(p) for p in edge}
+        assert len(colours) == 1, f"{name}_panel does not run on into the next lid: {len(colours)} colours along its edge"
+        assert not [p for p in edge if ended.getpixel(p) in colours], f"{name}_formed has no strap where the lid ends"
+        inner = [p for p in pixels() if 2 <= min(p) and max(p) <= SIZE - 3 and plate.getpixel(p) != ended.getpixel(p)]
+        assert not inner, f"{name}_formed is not its plate at {inner[0]}"
+
+
 def check_tube(textures):
     straight, bend = textures["beam_tube_formed"][1], textures["beam_tube_bend"][1]
     for x, y in pixels():
@@ -505,6 +529,7 @@ def check(textures=None, colours=None):
         stray = [p for p in pixels() if (min(p) == 0 or max(p) == SIZE - 1) and image.getpixel(p)[:3] not in ramp]
         assert not stray, f"{name} does not close its frame at {stray[0]}"
     check_meets(textures)
+    check_lids(textures)
     for panel, names in details_of(textures).items():
         plain = textures[panel][1]
         seen = []
@@ -558,6 +583,9 @@ def selftest():
         ("the bend's beam a pixel out at its end", broken("beam_tube_bend", spot(0, 6, GLASS[1])), "left end is not the straight's"),
         ("a front over the wall's rim", broken("drilling_rig_front_formed", spot(1, 1, STEEL[4])), "rim is not extreme_temperature_casing_formed's"),
         ("the crystal at half alpha", broken("scintillator_crystal", spot(8, 6, FLUX[3] + (128,))), "half-clear"),
+        ("the drum's lid with a bolt on its edge", broken("pressure_casing_top_panel", spot(0, 8, STEEL[4])), "does not run on into the next lid"),
+        ("the magnet's lid without its strap", broken("beam_magnet_top_formed", lambda image: rgba(lid(BLUE))), "has no strap"),
+        ("the strapped lid with another middle", broken("beam_magnet_top_formed", spot(8, 8, SILVER[4])), "is not its plate"),
         ("a ramp the palette does not hold", dict(colours=[c for c in palette() if c != BLUE[2]]), "is not in art/palette.gpl"),
     ]
     green = True

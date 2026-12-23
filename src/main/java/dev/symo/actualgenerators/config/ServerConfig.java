@@ -909,7 +909,7 @@ public final class ServerConfig {
         BUILDER.comment("Ticks before a block a claim kept the machine from is asked about again.");
         AREA_REFUSED_TICKS = BUILDER.defineInRange("refusedAgainTicks", 1200, 20, 72_000);
 
-        BUILDER.comment("Ticks between two looks for items on the ground, for the machines that take them up.");
+        BUILDER.comment("Ticks between two looks of an Arc Pylon for what its dead dropped while its slots were full.");
         AREA_COLLECT_TICKS = BUILDER.defineInRange("collectTicks", 20, 1, 1200);
 
         BUILDER.pop();

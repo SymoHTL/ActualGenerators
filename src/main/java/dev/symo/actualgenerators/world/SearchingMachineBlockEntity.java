@@ -14,7 +14,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -163,9 +162,6 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         lookOn = false;
         watch(level);
-        if (outputs.getSlots() > 0 && collectsWhatLies()) {
-            collect(level);
-        }
         if (job.isEmpty()) {
             progress = 0;
             Halt whyNot = whyNotStart();
@@ -191,11 +187,6 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             }
         }
         return finish(level) || paid || stop(Halt.NO_ROOM);
-    }
-
-    /** Whether it takes up what lies in its area. */
-    protected boolean collectsWhatLies() {
-        return false;
     }
 
     /** In the middle of a pass it goes on with it the next tick. */
