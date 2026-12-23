@@ -11,6 +11,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -175,7 +176,8 @@ public class CrateBlockEntity extends BlockEntity {
         }
         ItemFamily kind = family();
         return kind == null || kind.formOf(stack) >= 0 ? says()
-                : Component.translatable("message.actualgenerators.crate.another_kind", kind.forms().get(kind.main()).getHoverName());
+                : Component.translatable("message.actualgenerators.crate.another_kind",
+                        ComponentUtils.formatList(kind.inOrder(), ItemStack::getHoverName));
     }
 
     /** What is in it, for the line over the hotbar. */

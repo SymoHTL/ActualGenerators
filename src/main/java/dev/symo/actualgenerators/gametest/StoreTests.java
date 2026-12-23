@@ -357,6 +357,8 @@ public class StoreTests {
         LogicPadTests.rightClick(helper, player, SPOT, false);
         helper.assertValueEqual(player.getMainHandItem().getCount(), 5, "dirt still in the hand: a Crate holds one kind");
         helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.crate.another_kind", "and the player is told so");
+        helper.assertValueEqual(crate.saysWhyNot(new ItemStack(Items.DIRT)).getString(), "This Crate takes only Iron Ingot, Block of Iron, Iron Nugget",
+                "with every form that does go in");
         IItemHandler pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(SPOT), Direction.UP);
         helper.assertTrue(pipe != null && ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.IRON_BLOCK, 10), false).isEmpty(),
                 "a pipe puts ten blocks in");
@@ -800,13 +802,17 @@ public class StoreTests {
      * A Depot made smaller hands its Crates back or lays them again, each with what is in it, in
      * survival and in creative, and the Resize line says how many go inside again. In creative what
      * a rebuild takes out is not handed back; a Crate with something in it is, a full bag or not. Mutations: no
-     * {@code KeepsContents.holds} in {@code takeDownFor}, and {@code filling} without {@code back}.
+     * {@code KeepsContents.holds} in {@code takeDownFor}, none in {@code buildTick} (the Crate is there
+     * twice), and {@code filling} without {@code back}.
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aDepotMadeSmallerLosesNoCrate(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         var sequence = helper.startSequence();
-        for (var mode : List.of(net.minecraft.world.level.GameType.SURVIVAL, net.minecraft.world.level.GameType.CREATIVE)) {
+        for (int round = 0; round < 3; round++) {
+            var mode = round == 0 ? net.minecraft.world.level.GameType.SURVIVAL : net.minecraft.world.level.GameType.CREATIVE;
+            boolean fullBag = round == 1;
+            String when = mode.getName() + (fullBag ? " with a full bag" : "");
             StoreRigs.Store rig = StoreRigs.depot(helper, CORNER.above(), 5);
             // The three wide one is laid behind the same controller.
             BlockPos near = rig.inside(0, 0, 0);
@@ -827,7 +833,7 @@ public class StoreTests {
                         player.setGameMode(mode);
                         player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
                         player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(64));
-                        if (mode == net.minecraft.world.level.GameType.CREATIVE) {
+                        if (fullBag) {
                             fillTheBag(player);
                         }
                         depot.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 3);
@@ -835,7 +841,7 @@ public class StoreTests {
                                 .map(line -> line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents told
                                         ? told.getKey() + " " + told.getArgs()[1] : line.getString()).toList();
                         helper.assertValueEqual(lines, mode == net.minecraft.world.level.GameType.CREATIVE ? List.of()
-                                : List.of("gui.actualgenerators.multiblock.filling.one 1"), "what the Resize says goes inside, in " + mode.getName());
+                                : List.of("gui.actualgenerators.multiblock.filling.one 1"), "what the Resize says goes inside, in " + when);
                         depot.startRebuild(player);
                     })
                     .thenExecuteAfter(80, () -> {
@@ -859,8 +865,8 @@ public class StoreTests {
                                 stone += held.item().is(Items.COBBLESTONE) ? held.count() : 0;
                             }
                         }
-                        helper.assertTrue(stone >= 700 && iron >= 450, "the 700 cobblestone and the 450 nuggets' worth of iron are in the Depot"
-                                + " or handed back after a Resize in " + mode.getName() + ", but there are " + stone + " and " + iron);
+                        helper.assertTrue(stone == 700 && iron == 450, "the 700 cobblestone and the 450 nuggets' worth of iron are in the Depot"
+                                + " or handed back, once, after a Resize in " + when + ", but there are " + stone + " and " + iron);
                     });
         }
         sequence.thenSucceed();

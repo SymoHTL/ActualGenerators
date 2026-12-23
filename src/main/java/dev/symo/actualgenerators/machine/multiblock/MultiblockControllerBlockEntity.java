@@ -1283,7 +1283,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (!level.getBlockState(pos).isAir() || !placeFor(level, player, pos, part, block)) {
                 continue;
             }
-            part.consume(1, player);
+            if (KeepsContents.holds(part)) {
+                // There is one of it, in creative too: laid and kept, what is in it would be there twice.
+                part.shrink(1);
+            } else {
+                part.consume(1, player);
+            }
             placed = block.defaultBlockState();
             budget--;
         }

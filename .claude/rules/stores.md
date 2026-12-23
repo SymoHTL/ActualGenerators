@@ -44,6 +44,9 @@ every hatch has to do is in `.claude/rules/multiblocks.md`.
   `StoreTests.aDepotTakenDownLeavesItsItemsInTheCrates`, `StoreTests.aDepotMadeSmallerLosesNoCrate`.
 - **A block that keeps things on its item is a `KeepsContents`**: with something in it, it comes out in creative too, by
   hand, by a Resize and by a hatch swapped in. Gate: `StoreTests.aFullStoreBrokenInCreativeIsNotLost`.
+- **No loot table that copies something onto the item asks the dice whether the item survives an explosion**
+  (`ModBlockLootProvider.itselfCarrying`): what is in the block would be gone with it. It holds for every block of ours.
+  Gate: `StoreTests.whatABlockKeepsOnItsItemOutlivesAnExplosion`.
 - **What a click or a Resize hands back goes through `Inventory.placeItemBackInInventory`, or `Inventory.add`
   after asking for room**: in creative `add` alone deletes what has none. Gate: `StoreTests.aCrystalSwappedOutWithAFullBagIsNotLost`,
   `StoreTests.aDepotMadeSmallerLosesNoCrate`.

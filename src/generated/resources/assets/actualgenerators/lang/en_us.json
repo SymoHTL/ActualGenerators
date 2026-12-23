@@ -959,7 +959,7 @@
   "message.actualgenerators.build.started.one": "Building %s block",
   "message.actualgenerators.build.stopped": "Build stopped",
   "message.actualgenerators.build.tooFar": "Build stopped: you are too far away",
-  "message.actualgenerators.crate.another_kind": "Only %s goes into this Crate",
+  "message.actualgenerators.crate.another_kind": "This Crate takes only %s",
   "message.actualgenerators.crate.empty": "Empty",
   "message.actualgenerators.crate.holds": "%1$s: %2$s of %3$s",
   "message.actualgenerators.crate.no_filled_ones": "A Crate with something in it goes into no Crate",

@@ -806,7 +806,6 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
             Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
             Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
-            Map.entry("message.actualgenerators.crate.another_kind", "an item's name"),
             Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
             Map.entry("gui.actualgenerators.plant.shared", "the rigs over one chunk, two at the least"),
             Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),

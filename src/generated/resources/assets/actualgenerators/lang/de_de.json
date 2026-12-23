@@ -959,7 +959,7 @@
   "message.actualgenerators.build.started.one": "Baue %s Block",
   "message.actualgenerators.build.stopped": "Bau gestoppt",
   "message.actualgenerators.build.tooFar": "Bau gestoppt: du bist zu weit weg",
-  "message.actualgenerators.crate.another_kind": "In diese Kiste passt nur %s",
+  "message.actualgenerators.crate.another_kind": "Diese Kiste nimmt nur %s",
   "message.actualgenerators.crate.empty": "Leer",
   "message.actualgenerators.crate.holds": "%1$s: %2$s von %3$s",
   "message.actualgenerators.crate.no_filled_ones": "Eine Kiste mit Inhalt passt in keine Kiste",

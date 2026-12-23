@@ -43,7 +43,9 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
@@ -959,11 +961,11 @@ public final class EnergyBalanceTests {
     /** See {@link #stratumTankCapacity}: a Crate for every block of room. */
     @GameTest(template = PLATFORM)
     public static void depotCapacity(GameTestHelper helper) {
-        int crate = dev.symo.actualgenerators.config.ServerConfig.valueOr(dev.symo.actualgenerators.config.ServerConfig.CRATE_ITEMS, 65_536);
+        long crate = CrateBlockEntity.capacityFor(ItemFamily.of(helper.getLevel(), new ItemStack(Items.COBBLESTONE)));
         for (int inside = 1; inside <= 7; inside += 2) {
             int crates = inside * inside * inside;
             note("depot", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide, %,d Crates: holds %,d items",
-                    inside + 2, crates, (long) crates * crate));
+                    inside + 2, crates, crates * crate));
         }
         helper.assertTrue(crate >= 64, "a Crate holds a stack at the least: " + crate);
         helper.succeed();

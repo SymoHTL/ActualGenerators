@@ -158,8 +158,8 @@ broken within its reach, when something inside a box changes, or when a chunk it
 loads. What stands goes on standing while you lay blocks beside it, and a tap whose plate you
 widen by hand is the wider one on the last plate.
 
-A box will not form round anything inside it but air, and on the floor, a heating fluid. Nothing
-forms round two controllers. Casings and hatches cannot be pushed by pistons, so a sealed box
+A box will not form round anything inside it but air, and on the floor, a heating fluid; a
+[store](stores.md) has its Flux Racks or Crates in there as well. Nothing forms round two controllers. Casings and hatches cannot be pushed by pistons, so a sealed box
 stays sealed.
 
 ## Hatches
@@ -192,7 +192,8 @@ energy output hatch on OUT beside a bank is a furnace running with no pipes at a
 The window of an item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter's
 **IN** side says what may come in, in an output hatch its **OUT** side what may go there: two output hatches
 with a Filter each sort what a Refinery makes. An empty slot lets everything through. When no output hatch
-lets a product through, the machine stops and says **Filter keeps it in**.
+lets a product through, the machine stops and says **Filter keeps it in**. The Geothermal Fissure Tap alone runs
+on: it is there for the power, and brine no hatch takes is lost, as it is with a full one.
 
 Crouch and use a hatch on a casing, or on another hatch, and it takes its place and hands the
 old block back; hold one and every spot it may go is framed green. A standing structure refuses a
