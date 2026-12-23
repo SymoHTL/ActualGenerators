@@ -8,11 +8,18 @@
   "loader": "actualgenerators:connected_casing",
   "textures": {
     "frame": "actualgenerators:block/energy_input_hatch_formed",
+    "frame_extreme_temperature_casing": "actualgenerators:block/extreme_temperature_casing_formed",
+    "frame_polymer_decking": "actualgenerators:block/polymer_decking_formed",
+    "frame_pressure_casing": "actualgenerators:block/pressure_casing_formed",
+    "frame_pressure_casing_end": "actualgenerators:block/pressure_casing_top_formed",
+    "frame_refractory_bricks": "actualgenerators:block/refractory_bricks_formed",
     "panel": "actualgenerators:block/machine_casing_panel",
     "panel_extreme_temperature_casing": "actualgenerators:block/extreme_temperature_casing_panel",
     "panel_polymer_decking": "actualgenerators:block/polymer_decking_panel",
     "panel_pressure_casing": "actualgenerators:block/pressure_casing_panel",
+    "panel_pressure_casing_end": "actualgenerators:block/pressure_casing_top_panel",
     "panel_refractory_bricks": "actualgenerators:block/refractory_bricks_panel",
     "particle": "actualgenerators:block/energy_input_hatch_formed"
-  }
+  },
+  "wall": "machine_casing"
 }

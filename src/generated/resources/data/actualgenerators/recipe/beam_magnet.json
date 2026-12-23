@@ -8,13 +8,16 @@
     "M": {
       "item": "actualgenerators:magnet"
     },
+    "T": {
+      "item": "actualgenerators:beam_tube"
+    },
     "X": {
       "item": "actualgenerators:extreme_temperature_casing"
     }
   },
   "pattern": [
     "MKM",
-    "X X",
+    "XTX",
     "MKM"
   ],
   "result": {

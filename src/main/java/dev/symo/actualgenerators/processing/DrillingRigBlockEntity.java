@@ -92,11 +92,6 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     }
 
     @Override
-    protected int controllerHeight() {
-        return 0;
-    }
-
-    @Override
     public Block shellCasing() {
         return ModBlocks.EXTREME_TEMPERATURE_CASING.get();
     }

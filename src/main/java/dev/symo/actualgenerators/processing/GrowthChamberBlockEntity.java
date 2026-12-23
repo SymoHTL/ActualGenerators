@@ -69,11 +69,6 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
     }
 
     @Override
-    protected int controllerHeight() {
-        return 1;
-    }
-
-    @Override
     public Block shellCasing() {
         return ModBlocks.PRESSURE_CASING.get();
     }

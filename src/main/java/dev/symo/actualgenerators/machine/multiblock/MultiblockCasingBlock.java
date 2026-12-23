@@ -21,7 +21,7 @@ public class MultiblockCasingBlock extends Block {
     /** The same property on the casing, the hatches and the controller: one look for a formed box. */
     public static final BooleanProperty FORMED = MultiblockControllerBlock.FORMED;
 
-    /** What a block beside this one rims itself with when it joins this one, or null for the casing's plate. */
+    /** What a hatch beside this one rims itself with, or null for a block no hatch is let into. */
     private final @Nullable String surface;
 
     public MultiblockCasingBlock(Properties properties) {
@@ -34,7 +34,10 @@ public class MultiblockCasingBlock extends Block {
         registerDefaultState(getStateDefinition().any().setValue(FORMED, false));
     }
 
-    /** The surface a formed block of this kind presents to the connected models round it: the name a model's {@code joins} lists. */
+    /**
+     * The surface a formed block of this kind presents to the connected models round it: the name
+     * a hatch's model has for the wall ({@code wall} and {@code joins}, {@link ShellPattern#wallOf}).
+     */
     public @Nullable String surface() {
         return surface;
     }

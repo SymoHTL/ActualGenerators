@@ -94,6 +94,44 @@ public final class MultiblockPlanTests {
     }
 
     /**
+     */
+    @GameTest(template = EMPTY)
+    public static void everyControllerIsInTheMiddleOfTheFrontOfTheLowestCourse(GameTestHelper helper) {
+        Map<String, String> wrong = new TreeMap<>();
+        int looked = 0;
+        for (MultiblockPlan plan : MultiblockPlan.all()) {
+            for (MultiblockPlan size : plan.sizes()) {
+                Structure box = size.box();
+                BlockPos at = null;
+                int front = box.max().getZ();
+                for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                    Block laid = size.blockAt(box, pos);
+                    if (laid != null) {
+                        front = Math.min(front, pos.getZ());
+                    }
+                    if (laid == size.block()) {
+                        at = pos.immutable();
+                    }
+                }
+                String name = BuiltInRegistries.BLOCK.getKey(plan.block()).getPath();
+                // The plan's controller looks north, so the front is the lowest z anything of it stands
+                // at (the Array's six sides leave a row of its box empty); an even wall has two middles.
+                int left = at == null ? 0 : at.getX() - box.min().getX();
+                int right = at == null ? 0 : box.max().getX() - at.getX();
+                if (at == null || at.getY() != box.min().getY() || at.getZ() != front || Math.abs(left - right) > 1) {
+                    wrong.putIfAbsent(name, name + " at " + size.sizeName().getString() + ": the controller is "
+                            + (at == null ? "nowhere in its box" : (at.getY() - box.min().getY()) + " above the lowest course, "
+                            + (at.getZ() - front) + " behind the front, with " + left + " and " + right + " blocks beside it"));
+                }
+                looked++;
+            }
+        }
+        helper.assertTrue(looked >= 10 * 3, "sizes looked at: " + looked);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " controllers are not in the bottommost middle: " + String.join("; ", wrong.values()));
+        helper.succeed();
+    }
+
+    /**
      * The smallest size of a machine that comes in stops, on a floor laid for the next one: it
      * stands, as the small one. The finder read the floor, took it for the larger size and gave up
      * when the rest of that was not there.
