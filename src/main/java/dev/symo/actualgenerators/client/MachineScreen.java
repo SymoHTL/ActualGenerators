@@ -49,6 +49,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final int ENERGY_HEIGHT = MachineLayout.ENERGY_FILL.height();
     /** The window sheet's ground colour, for painting over a baked-in piece a window does not use. */
     private static final int GUI_BACKGROUND = 0xFFC6C6C6;
+    /** The rows of the sheet's window above everything baked into it, and those with the player's slots. */
+    private static final int WINDOW_TOP = 12;
+    private static final int WINDOW_BOTTOM = 86;
     private static final int ENERGY_SPRITE_U = 176;
     private static final int ENERGY_SPRITE_V = 16;
 
@@ -152,9 +155,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         sideConfigOpen = menu.sidePanelOpenAtStart();
         menu.setUpgradesOpen(upgradesRemembered);
         this.imageWidth = MachineLayout.WIDTH;
-        this.imageHeight = MachineLayout.HEIGHT;
-        // Clear of the bottom row, which ends at 96.
-        this.inventoryLabelY = 100;
+        this.imageHeight = menu.windowHeight();
     }
 
     /**
@@ -200,7 +201,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(texture(), leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        renderWindow(graphics);
         if (!menu.hasEnergyBar()) {
             // The meter's frame is baked into the sheet; a machine with no energy paints over it.
             graphics.fill(leftPos + ENERGY_X - 1, topPos + ENERGY_Y - 1,
@@ -244,6 +245,19 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             Chrome.iconButton(graphics, leftPos, topPos, menu.modeButton(), modeColour(),
                     menu.icon(menu.modeButton()), mouseX, mouseY);
         }
+    }
+
+    /** The sheet's window; a taller one is its top, one plain row of its middle drawn out, and its bottom. */
+    private void renderWindow(GuiGraphics graphics) {
+        if (imageHeight == MachineLayout.HEIGHT) {
+            graphics.blit(texture(), leftPos, topPos, 0, 0, imageWidth, imageHeight);
+            return;
+        }
+        int middle = imageHeight - WINDOW_TOP - WINDOW_BOTTOM;
+        graphics.blit(texture(), leftPos, topPos, 0, 0, imageWidth, WINDOW_TOP);
+        graphics.blit(texture(), leftPos, topPos + WINDOW_TOP, imageWidth, middle, 0, WINDOW_TOP, imageWidth, 1, 256, 256);
+        graphics.blit(texture(), leftPos, topPos + WINDOW_TOP + middle, 0, MachineLayout.HEIGHT - WINDOW_BOTTOM,
+                imageWidth, WINDOW_BOTTOM);
     }
 
     /** The colour of the mode button, for a machine that has one. */
@@ -620,7 +634,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
-        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
+        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle, imageHeight));
     }
 
     /** A machine slot can hold more than a stack; a count that would run out of the slot is written short. */

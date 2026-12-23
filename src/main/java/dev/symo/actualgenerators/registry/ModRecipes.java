@@ -1,11 +1,12 @@
 package dev.symo.actualgenerators.registry;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
+import dev.symo.actualgenerators.recipe.RackCrystalsRecipe;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;

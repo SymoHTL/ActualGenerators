@@ -1,0 +1,202 @@
+package dev.symo.actualgenerators.storage;
+
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.menu.StratumTankMenu;
+import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * One tank for up to eight fluids, 256 buckets for every block inside. They lie in layers behind
+ * the glass, the heaviest lowest, and every door reaches every one of them ({@link LayeredTank}).
+ *
+ * <p>The fluids are the controller's: they stay in it when a wall falls, and leave on its item.
+ * The layers are drawn on the client, which hears of a change at most every {@link #SHOW_EVERY}
+ * ticks, and not at all while no wall has glass in it.
+ */
+public class StratumTankBlockEntity extends StoreBlockEntity {
+    private static final String KEY_FLUIDS = "Fluids";
+    private static final int MB_PER_BUCKET = 1000;
+    /** The least time between two packets about the layers. */
+    private static final int SHOW_EVERY = 10;
+
+    private final LayeredTank tank = new LayeredTank(this::tankCapacity,
+            () -> ServerConfig.valueOr(ServerConfig.TANK_FLUIDS, 8), this::fluidsChanged);
+
+    @NotSaved("looked at again by the first validation after a load")
+    private boolean hasGlass;
+    @NotSaved("whether a change waits to be sent: a load sends everything")
+    private boolean unshown;
+    @NotSaved("game time of the last packet: a load sends everything")
+    private long shownAt;
+
+    public StratumTankBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.STRATUM_TANK.get(), pos, state, () -> 0L,
+                () -> ServerConfig.valueOr(ServerConfig.TANK_MAX_SIZE, 9));
+    }
+
+    @Override
+    public Block shellCasing() {
+        return ModBlocks.MACHINE_CASING.get();
+    }
+
+    @Override
+    protected HatchKind keeps() {
+        return HatchKind.FLUID;
+    }
+
+    // ------------------------------------------------------------------ the fluids
+
+    public LayeredTank tank() {
+        return tank;
+    }
+
+    /** Millibuckets, all fluids together; nothing while no walls stand round them. */
+    public int tankCapacity() {
+        return isFormed() ? capacityOf(interiorVolume()) : 0;
+    }
+
+    public static int capacityOf(int blocksInside) {
+        long buckets = (long) blocksInside * ServerConfig.valueOr(ServerConfig.TANK_BUCKETS_PER_BLOCK, 256);
+        return (int) Math.min(Integer.MAX_VALUE, buckets * MB_PER_BUCKET);
+    }
+
+    private void fluidsChanged() {
+        setChanged();
+        if (level == null || level.isClientSide || !hasGlass) {
+            return;
+        }
+        if (level.getGameTime() - shownAt >= SHOW_EVERY) {
+            show();
+        } else {
+            unshown = true;
+        }
+    }
+
+    private void show() {
+        unshown = false;
+        shownAt = level == null ? 0 : level.getGameTime();
+        syncToClients();
+    }
+
+    /** Sends a change that came too soon after the last one: the chassis comes by once an idle interval. */
+    @Override
+    protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
+        if (unshown) {
+            show();
+        }
+        return super.tickWork(level, pos, state);
+    }
+
+    @Override
+    protected void onStructureValidated(ServerLevel level) {
+        super.onStructureValidated(level);
+        Structure box = structure();
+        boolean glass = false;
+        if (box != null) {
+            for (BlockPos pos : BlockPos.betweenClosed(box.min().above(), box.max().below())) {
+                if (Structure.onSurface(box.min(), box.max(), pos) && level.getBlockState(pos).is(ModBlocks.FLUX_GLASS.get())) {
+                    glass = true;
+                    break;
+                }
+            }
+        }
+        if (glass && !hasGlass) {
+            unshown = true;
+        }
+        hasGlass = glass;
+    }
+
+    /** The tank's fill is what a hatch reports as its contents. */
+    @Override
+    public int report(HatchSignal mode) {
+        return mode == HatchSignal.ITEMS ? level(tank.stored(), tank.capacity()) : super.report(mode);
+    }
+
+    // ------------------------------------------------------------------ doors
+
+    @Override
+    public @Nullable IEnergyStorage hatchEnergy() {
+        return null;
+    }
+
+    @Override
+    public @Nullable IEnergyStorage energyForSide(@Nullable Direction side) {
+        return null;
+    }
+
+    @Override
+    public IFluidHandler doorFluids() {
+        return tank;
+    }
+
+    @Override
+    public @Nullable IFluidHandler fluidsForSide(@Nullable Direction side) {
+        return isDoor(side) ? tank : null;
+    }
+
+    // ------------------------------------------------------------------ window, item, save
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return new StratumTankMenu(containerId, playerInventory, this);
+    }
+
+    /** The fluids leave on the controller's own item. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (!tank.fluids().isEmpty()) {
+            components.set(ModDataComponents.FLUIDS.get(), tank.fluids().stream().map(SimpleFluidContent::copyOf).toList());
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        List<FluidStack> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of()).stream()
+                .map(SimpleFluidContent::copy).toList();
+        if (!held.isEmpty()) {
+            tank.set(held);
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_FLUIDS);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.put(KEY_FLUIDS, tank.save(registries));
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        tank.load(tag.getList(KEY_FLUIDS, Tag.TAG_COMPOUND), registries);
+    }
+}

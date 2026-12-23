@@ -97,7 +97,7 @@ public class MachineItemHandler extends ItemStackHandler {
         for (ItemStack stack : incoming) {
             int left = stack.getCount();
             for (int slot = 0; slot < kinds.length && left > 0; slot++) {
-                if (counts[slot] > 0 && ItemStack.isSameItemSameComponents(kinds[slot], stack)) {
+                if (counts[slot] > 0 && ItemStack.isSameItemSameComponents(kinds[slot], stack) && isItemValid(slot, stack)) {
                     int more = Math.clamp(limitFor(slot, stack) - counts[slot], 0, left);
                     counts[slot] += more;
                     left -= more;

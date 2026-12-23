@@ -282,6 +282,24 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> DRILL_PIPE =
             ITEMS.registerSimpleBlockItem(ModBlocks.DRILL_PIPE);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> STRATUM_TANK =
+            ITEMS.registerSimpleBlockItem(ModBlocks.STRATUM_TANK);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_VAULT =
+            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_VAULT);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_RACK =
+            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_RACK);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DEPOT =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DEPOT);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CRATE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CRATE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_GLASS =
+            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_GLASS);
+
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PARTICLE_COLLIDER =
             ITEMS.registerSimpleBlockItem(ModBlocks.PARTICLE_COLLIDER);
 

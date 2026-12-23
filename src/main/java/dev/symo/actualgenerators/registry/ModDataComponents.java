@@ -1,21 +1,23 @@
 package dev.symo.actualgenerators.registry;
 
-import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.ActualGenerators;
-import com.mojang.serialization.Codec;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
+import dev.symo.actualgenerators.storage.CrateContents;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.component.ItemContainerContents;
-import java.util.List;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.List;
 
 
 public final class ModDataComponents {
@@ -114,6 +116,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("blocks_left", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** What a Crate holds, on its item. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CrateContents>> CRATE =
+            DATA_COMPONENTS.registerComponentType("crate", builder -> builder
+                    .persistent(CrateContents.CODEC)
+                    .networkSynchronized(CrateContents.STREAM_CODEC));
 
     private ModDataComponents() {
     }

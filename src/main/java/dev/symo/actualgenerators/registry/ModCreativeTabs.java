@@ -72,6 +72,12 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ARC_PYLON.get());
                         output.accept(ModItems.ENERGY_INJECTOR.get());
                         output.accept(ModItems.SURGE_BANK.get());
+                        output.accept(ModItems.FLUX_VAULT.get());
+                        output.accept(ModItems.FLUX_RACK.get());
+                        output.accept(ModItems.STRATUM_TANK.get());
+                        output.accept(ModItems.DEPOT.get());
+                        output.accept(ModItems.CRATE.get());
+                        output.accept(ModItems.FLUX_GLASS.get());
                         output.accept(ModItems.CRYSTAL_CHARGER.get());
                         for (var crystal : ModItems.fluxCrystals()) {
                             output.accept(crystal.get());

@@ -33,7 +33,16 @@ public final class WindowText {
     }
 
     public static Line inventory(Component label) {
-        return PadWindowText.line(INVENTORY, Tone.TEXT, label);
+        return inventory(label, MachineLayout.HEIGHT);
+    }
+
+    /** The same in a window this tall. */
+    public static Line inventory(Component label, int windowHeight) {
+        return PadWindowText.line(inventoryBox(windowHeight), Tone.TEXT, label);
+    }
+
+    public static MachineLayout.Box inventoryBox(int windowHeight) {
+        return INVENTORY.down(windowHeight - MachineLayout.HEIGHT);
     }
 
     /** The number written on a bar sixteen tall: centred, white on the fill. */

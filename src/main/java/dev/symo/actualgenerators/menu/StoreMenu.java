@@ -1,0 +1,137 @@
+package dev.symo.actualgenerators.menu;
+
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.MenuType;
+
+/**
+ * The window of a store: what lies in it, drawn as {@link #storeLines()} in {@link #storeChrome()}'s
+ * boxes. It has none of a machine's bars and buttons, for a store does no work; before it stands
+ * it has the preview row every controller has, and says what the size on the steppers would hold.
+ *
+ * <p>What it holds is a list, which no container data carries: a store that changed sends it to
+ * whoever has the window open, at most every {@link #SEND_EVERY} ticks, and at once after a click.
+ */
+public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockControllerMenu<T> {
+    /** The least time between two lists to one open window. */
+    private static final int SEND_EVERY = 10;
+
+    private final Player viewer;
+    private boolean sent;
+    private int sentChange;
+    private long sentAt;
+
+    protected StoreMenu(MenuType<?> type, int containerId, Inventory playerInventory, T machine, ContainerData data) {
+        super(type, containerId, playerInventory, machine, data);
+        viewer = playerInventory.player;
+    }
+
+    // ------------------------------------------------------------------ what it does not have
+
+    @Override
+    protected final void addMachineSlots() {
+        // What it holds is a list, not slots.
+    }
+
+    @Override
+    protected final int machineSlotCount() {
+        return 0;
+    }
+
+    @Override
+    public final boolean hasRamp() {
+        return false;
+    }
+
+    @Override
+    public final boolean hasEnergyBar() {
+        return false;
+    }
+
+    @Override
+    public final boolean hasRedstoneButton() {
+        return false;
+    }
+
+    // ------------------------------------------------------------------ before it stands
+
+    /** What a cube of this size would hold: the second of the three lines before anything stands. */
+    protected abstract Component wouldHold(int size);
+
+    /** Blocks inside a cube this long. */
+    protected static int inside(int size) {
+        int inner = Math.max(0, size - 2);
+        return inner * inner * inner;
+    }
+
+    @Override
+    public final List<Component> unformedLines() {
+        return List.of(super.unformedLines().getFirst(), wouldHold(previewSize(Extent.WIDTH)),
+                Component.translatable("gui.actualgenerators.store.hatches"));
+    }
+
+    @Override
+    public final List<Component> readoutLines() {
+        return formed() ? List.of() : unformedLines();
+    }
+
+    // ------------------------------------------------------------------ once it does
+
+    /** Every line of a standing store's window. */
+    public abstract List<PadWindowText.Line> storeLines();
+
+    /** Every box of a standing store's window that is not one of its lines. */
+    public abstract List<MachineLayout.Box> storeChrome();
+
+    @Override
+    public final List<MachineLayout.Box> extraChrome() {
+        if (!formed()) {
+            return super.extraChrome();
+        }
+        List<MachineLayout.Box> chrome = new ArrayList<>(super.extraChrome());
+        chrome.addAll(storeChrome());
+        for (PadWindowText.Line line : storeLines()) {
+            chrome.add(line.box());
+        }
+        return chrome;
+    }
+
+    // ------------------------------------------------------------------ the list
+
+    /** A number that is another one after every change of the list. */
+    protected int changes() {
+        return 0;
+    }
+
+    /** Sends the list, or what changed in it, to the one who has the window open. */
+    protected void send(ServerPlayer player) {
+    }
+
+    /** The next tick sends the list, however short ago the last one went: a click shows what it did. */
+    protected final void sendSoon() {
+        sentAt = Long.MIN_VALUE / 2;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (!(viewer instanceof ServerPlayer player) || !formed()) {
+            return;
+        }
+        long now = player.level().getGameTime();
+        int change = changes();
+        if (!sent || change != sentChange && now - sentAt >= SEND_EVERY) {
+            sent = true;
+            sentChange = change;
+            sentAt = now;
+            send(player);
+        }
+    }
+}

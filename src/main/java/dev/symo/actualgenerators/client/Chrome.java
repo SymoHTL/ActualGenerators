@@ -1,41 +1,41 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.menu.Icons;
-import net.minecraft.ChatFormatting;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item;
-import net.minecraft.tags.TagKey;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.HolderSet;
-import net.minecraft.Util;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
-import net.minecraft.locale.Language;
-import net.minecraft.network.chat.FormattedText;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
-
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -100,6 +100,20 @@ final class Chrome {
     /** The frame round a 16x16 slot at the given slot position. */
     static void slotFrame(GuiGraphics graphics, int x, int y) {
         graphics.blit(SHEET, x - 1, y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, SLOT_SPRITE_SIZE, SLOT_SPRITE_SIZE);
+    }
+
+    /** A faded picture of what an empty slot takes. */
+    static void slotHint(GuiGraphics graphics, int x, int y, ItemStack picture) {
+        graphics.renderFakeItem(picture, x, y);
+        graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, 0x30FFFFFF);
+    }
+
+    /** The dark hollow a gauge or a bar fills, with its edge a pixel wider all round. */
+    static void well(GuiGraphics graphics, int left, int top, MachineLayout.Box fill) {
+        int x = left + fill.x();
+        int y = top + fill.y();
+        graphics.fill(x - 1, y - 1, x + fill.width() + 1, y + fill.height() + 1, BUTTON_EDGE);
+        graphics.fill(x, y, x + fill.width(), y + fill.height(), 0xFF202020);
     }
 
     /** A box with an edge and a fill, lit when the mouse is over it. */
@@ -275,7 +289,13 @@ final class Chrome {
 
     /** A count in the unit of its kind: items as they are, millibuckets in buckets, FE in k and M. */
     /** A slot count past three digits, written short so it stays inside the slot: "1.2k", "16k". */
-    static String compactCount(int count) {
+    static String compactCount(long count) {
+        if (count >= 1_000_000) {
+            // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
+            long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
+            long tenths = count / (unit / 10);
+            return (tenths < 100 ? tenths / 10 + "." + tenths % 10 : String.valueOf(count / unit)) + (unit == 1_000_000 ? "M" : "G");
+        }
         if (count < 1000) {
             return String.valueOf(count);
         }
