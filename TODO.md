@@ -897,6 +897,9 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - [ ] **A crusher keeps its calibrations when it comes off (2026-12-23)**. Calibrate a Resonance Crusher on iron
       ore, break it or take it down: its tooltip says "Tuned to 1 material"; placed back it crushes iron at full
       speed at once.
+- [ ] **The furnace's floor after a wait (2026-12-23)**. Pour one bucket of Corium on the controller of a formed
+      5x7x5, wait ten seconds, pour eight more: every one goes in and the heat reads 100%; the tenth says
+      "The floor is full".
 - [ ] **What the review of the Wrench changed besides (2026-12-23)**. (1) A formed Annihilation Furnace: a bucket of
       lava used on the controller goes on to the floor, an empty one takes it back. With Mekanism's Gauge Dropper the
       lava stays and the line over the hotbar says "Only a whole bucket goes on or off the floor". In a claim that

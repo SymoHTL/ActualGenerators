@@ -275,8 +275,9 @@ nine floor blocks; one bucket in the middle spreads, but only the source block c
 
 Corium comes out of a [Chemical Reactor](refinery-and-reactor.md), made from the brine a
 Geothermal Fissure Tap brings up. You never have to open
-the box: a bucket of corium or lava used on the controller goes on to the floor, and an empty
-bucket used on it takes one back; whole buckets only. Corium placed on the floor stays; it does
+the box: a bucket of corium or lava used on the controller goes on to the floor, on a block
+that is empty or that the fluid has only spread to, and an empty bucket used on it takes one
+back; whole buckets only. Corium placed on the floor stays; it does
 not cool.
 
 ### Efficiency
