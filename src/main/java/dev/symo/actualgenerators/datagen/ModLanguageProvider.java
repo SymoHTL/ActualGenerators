@@ -381,6 +381,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.furnace.efficiency.hint", "The share of its worth every item pays");
         add("block.actualgenerators.annihilation_furnace.floor_full", "The floor is full");
         add("block.actualgenerators.annihilation_furnace.floor_empty", "Nothing on the floor to take");
+        add("block.actualgenerators.annihilation_furnace.floor_whole_buckets", "Only a whole bucket goes on or off the floor");
+        add("block.actualgenerators.annihilation_furnace.floor_not_this", "This cannot hold what is on the floor");
         add("jade.actualgenerators.hatch.unformed", "Not formed");
         add("gui.actualgenerators.hatch.no_structure", "No structure");
         add("gui.actualgenerators.hatch.controller.hint", "Click: open its window");
@@ -395,6 +397,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.building", "Not turned: its multiblock is being built");
         add("message.actualgenerators.wrench.half_down", "Not turned: half taken down, press Build to finish the resize");
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
+        add("message.actualgenerators.break.gone", "Something else took it first");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");

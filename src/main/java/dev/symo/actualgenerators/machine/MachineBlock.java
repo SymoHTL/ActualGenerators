@@ -217,10 +217,8 @@ public abstract class MachineBlock extends BaseEntityBlock {
      */
     public void takeDown(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
         AsPlayer.Break asked = AsPlayer.breaking(level, player, pos, state);
+        asked.sayWhyNot(player);
         if (asked != AsPlayer.Break.MINE) {
-            if (asked == AsPlayer.Break.REFUSED) {
-                player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
-            }
             return;
         }
         BlockEntity machine = level.getBlockEntity(pos);

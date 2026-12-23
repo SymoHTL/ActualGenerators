@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.machine;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -37,7 +38,15 @@ public final class AsPlayer {
         /** Whoever heard the question took it down there and then, and has what it gave. */
         GONE,
         /** It stands, and is the asker's to take down now. */
-        MINE
+        MINE;
+
+        /** Every press answers: why the block does not come down, and nothing where it does. */
+        public void sayWhyNot(ServerPlayer player) {
+            if (this != MINE) {
+                player.displayClientMessage(Component.translatable(this == REFUSED
+                        ? "message.actualgenerators.wrench.refused" : "message.actualgenerators.break.gone"), true);
+            }
+        }
     }
 
     private AsPlayer() {
