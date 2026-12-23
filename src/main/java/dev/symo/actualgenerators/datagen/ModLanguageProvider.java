@@ -38,6 +38,21 @@ public class ModLanguageProvider extends LanguageProvider {
     @Override
     protected void addTranslations() {
         add("itemGroup." + ActualGenerators.MODID + ".main", "Actual Generators");
+        add("subtitles.actualgenerators.machine.hum", "Machine hums");
+        add("subtitles.actualgenerators.crusher.work", "Resonance Crusher rings");
+        add("subtitles.actualgenerators.furnace.breath", "Heat roars");
+        add("subtitles.actualgenerators.electric_furnace.work", "Electric Blast Furnace arcs");
+        add("subtitles.actualgenerators.plant.bubble", "Plant bubbles");
+        add("subtitles.actualgenerators.chamber.work", "Growth Chamber chimes");
+        add("subtitles.actualgenerators.chamber.crack", "Crystal cracks");
+        add("subtitles.actualgenerators.rig.work", "Drilling Rig grinds");
+        add("subtitles.actualgenerators.rig.clank", "Drill pipe clanks");
+        add("subtitles.actualgenerators.collider.beam", "Particle beam sings");
+        add("subtitles.actualgenerators.collider.strike", "Particles collide");
+        add("subtitles.actualgenerators.tesla.work", "Tesla Array crackles");
+        add("subtitles.actualgenerators.multiblock.forms", "Multiblock forms");
+        add("subtitles.actualgenerators.tool.link", "Network joined");
+        add("subtitles.actualgenerators.tool.unlink", "Network left");
 
         add(ModBlocks.CORROSION_CELL.get(), "Corrosion Cell");
         add(ModBlocks.HYDROSTATIC_GENERATOR.get(), "Hydrostatic Generator");

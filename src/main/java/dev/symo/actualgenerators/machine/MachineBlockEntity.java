@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.machine;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -11,6 +12,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -28,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -140,6 +144,10 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private final EnergyMeter worked = new EnergyMeter();
     @NotSaved("the game time of this block's newest tick, which says what tick a figure is of: set by the first tick after a load")
     private long tickedAt = -1;
+    @NotSaved("the game time of the next beat of the work sound: a machine at work says so again at once after a load")
+    private long nextBeat;
+    @NotSaved("the game time the next strike may be heard at: a second at most")
+    private long quietUntilStrike;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
                                  BlockPos pos,
@@ -544,6 +552,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
         if (didWork) {
             hurryTransferIfSlotsAreTight();
             hurryTransferIfBufferIsTight(workedEnergy);
+            beat(level, pos);
         }
 
         ticksSinceAutoIo++;
@@ -588,6 +597,34 @@ public abstract class MachineBlockEntity extends BlockEntity {
             return halt;
         }
         return level != null && level.getGameTime() < saidUntil ? cutShort : Halt.NONE;
+    }
+
+    /**
+     * What this machine sounds like while it works, or null for one that makes no noise. Asked once
+     * a beat, so a pitch that follows the work follows it here.
+     */
+    public @Nullable WorkSound workSound() {
+        return WorkSound.of(ModSounds.MACHINE_HUM, 0.25F);
+    }
+
+    /** Says the work sound again, a beat after the last: the one thing a machine at work sends to anybody. */
+    private void beat(ServerLevel level, BlockPos pos) {
+        if (level.getGameTime() < nextBeat) {
+            return;
+        }
+        nextBeat = level.getGameTime() + WorkSound.BEAT_TICKS;
+        WorkSound sound = workSound();
+        if (sound != null) {
+            level.playSound(null, pos, sound.sound().get(), SoundSource.BLOCKS, sound.volume(), sound.pitch());
+        }
+    }
+
+    /** One thing that happened in the work, heard once: a second apart at least, however fast the machine is. */
+    protected final void strike(Supplier<SoundEvent> sound, float volume, float pitch) {
+        if (level instanceof ServerLevel server && server.getGameTime() >= quietUntilStrike) {
+            quietUntilStrike = server.getGameTime() + WorkSound.STRIKE_TICKS;
+            server.playSound(null, worldPosition, sound.get(), SoundSource.BLOCKS, volume, pitch);
+        }
     }
 
     /** The number the line of {@link #halt()} has in it, for a reason that has one: the beam a collision asks for. */

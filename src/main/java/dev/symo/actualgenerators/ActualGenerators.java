@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -43,6 +44,7 @@ public class ActualGenerators {
         // The ores add themselves to the block and item registers below, so they load first.
         ModOres.init();
         ModFluids.register(modEventBus);
+        ModSounds.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
         ModBlockEntities.register(modEventBus);

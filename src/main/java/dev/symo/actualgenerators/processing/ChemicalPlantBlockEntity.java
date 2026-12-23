@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchFluidView;
@@ -37,6 +38,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -484,6 +486,11 @@ public abstract class ChemicalPlantBlockEntity extends MultiblockControllerBlock
         progress = Math.max(0, progress - lost);
         setChanged();
         return true;
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.PLANT_BUBBLE, 0.5F);
     }
 
     @Override

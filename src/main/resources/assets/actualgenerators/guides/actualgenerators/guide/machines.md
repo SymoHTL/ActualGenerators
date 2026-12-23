@@ -52,6 +52,14 @@ redstone modes: Ignored, Needs a signal and Needs no signal.
 Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
 
+## What you hear
+
+A machine is heard while it works and falls silent when it stops, so a base that goes quiet tells you something ran
+out. The Resonance Crusher rings at the frequency of its material, the Particle Collider climbs with its beam and strikes
+when a batch is through, a larger Tesla Array is deeper, and a multiblock chimes when it forms. Of each kind the two
+nearest machines are played. The game's Blocks slider sets how loud; `machineVolume` in
+`config/actualgenerators-client.toml` takes the machines down (100 to 0) without touching anything else.
+
 ## The Config Card
 
 The **Config Card** copies a machine's whole configuration: face modes, auto switches, redstone

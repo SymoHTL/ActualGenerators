@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkSound;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -484,10 +485,14 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
             PadFace pad = padBlock.face(face);
             if (pad != null) {
+                UUID before = pad.networkId();
                 manager.join(pad, id, by);
+                LinkSound.answer(level, pos, before, pad.networkId());
             }
         } else if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
+            UUID before = injector.networkId();
             manager.joinInjector(injector, id, by);
+            LinkSound.answer(level, pos, before, injector.networkId());
         }
     }
 
@@ -495,10 +500,14 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
             PadFace pad = padBlock.face(face);
             if (pad != null) {
+                UUID before = pad.networkId();
                 manager.leave(pad);
+                LinkSound.answer(level, pos, before, pad.networkId());
             }
         } else if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
+            UUID before = injector.networkId();
             manager.leaveInjector(injector);
+            LinkSound.answer(level, pos, before, injector.networkId());
         }
     }
 

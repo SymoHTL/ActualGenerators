@@ -5,7 +5,7 @@ Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?"
 No. There is no sound file and no registered sound of ours, and every machine works without a noise.
 What is heard is the game's own: the click in a window, blocks placed and broken (the autobuild's
 too), an upgrade or a tier fitted, a Filter taking a block's contents, Corium's burn, the Tesla
-Array's thunder and rain. Nothing below is built. His first answer the same
+Array's thunder and rain. That was 2026-12-22; built on 2026-12-23 (section 4). His first answer the same
 day: "Mixed, I'll say which", a style a row; the rows are section 3.
 
 ## 1. What there is to pick
@@ -55,3 +55,12 @@ Asked which rows are Laboratory, he ticked five of the six; the one left is Work
 The machines without a sample follow the row they are nearest to: the Crude Blast Furnace, the
 Annihilation Furnace, the Geothermal Tap and the Drilling Rig the Electric Blast Furnace's, the rest
 the Resonance Crusher's. That split is not his, and his to change.
+
+## 4. Built (2026-12-23)
+
+Fifteen clips made by `art/sounds/generate_sounds.py`; how they are played is `knowledge/sounds.md`. Heard in no game
+yet. The agent's calls, his to change: every volume, pitch and subtitle; one shared breath for the Crude Blast Furnace,
+the Annihilation Furnace and the Geothermal Tap, one bubbling for the Refinery and the Chemical Reactor, one quiet hum for
+every one-block machine but the crusher; the hatches, the Surge Bank and the Energy Injector silent, since they only hold
+what passes; the two nearest machines of a kind are played, the rest not; pasting a Config Card and breaking a pad make
+no sound of ours; the volume is a line in the client config and not a screen.

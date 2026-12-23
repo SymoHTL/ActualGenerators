@@ -12,12 +12,14 @@ import java.util.stream.Stream;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -278,6 +280,11 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** FE/t it is actually making: the rating, scaled by however warm it has got. */
     public int generatedEnergyPerTick() {
         return warmed(ratedEnergyPerTick());
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.FURNACE_BREATH, 0.5F);
     }
 
     @Override

@@ -1,0 +1,570 @@
+package dev.symo.actualgenerators.gametest;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.machine.HeardMachines;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.WorkSound;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.processing.GrowthChamberBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModSounds;
+import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+/**
+ * What the mod is heard to do, up to the packet: which sound the server says, where, how often and
+ * at what pitch, and which of the machines at work a player's game plays ({@link HeardMachines}).
+ * The playing itself, {@code client/MachineSounds}, is client code no gametest loads.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class SoundTests {
+    private static final String PLATFORM = "platform";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final BlockPos MACHINE = new BlockPos(1, 1, 1);
+    private static final BlockPos OTHER = new BlockPos(3, 1, 3);
+    private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    private static final String ASSETS = "/assets/" + ActualGenerators.MODID + "/";
+
+    private SoundTests() {
+    }
+
+    // ------------------------------------------------------------------ the files
+
+    /**
+     * Every sound registered has its entry in {@code sounds.json}, one clip that is there and in
+     * one channel (the game places no other in the world), and a subtitle in every shipped
+     * language; and there is no entry and no clip that nothing plays.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everySoundHasItsClipAndItsSubtitle(GameTestHelper helper) {
+        JsonObject index = JsonParser.parseString(new String(bytes(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        List<String> wrong = new ArrayList<>();
+        Set<String> entries = new HashSet<>(index.keySet());
+        Set<String> clips = clips();
+        for (var holder : ModSounds.SOUND_EVENTS.getEntries()) {
+            ResourceLocation id = holder.getId();
+            if (!entries.remove(id.getPath())) {
+                wrong.add(id + " has no entry in sounds.json");
+                continue;
+            }
+            JsonObject entry = index.getAsJsonObject(id.getPath());
+            JsonArray sounds = entry.getAsJsonArray("sounds");
+            String clip = ModSounds.file(id);
+            String named = sounds.get(0).isJsonObject()
+                    ? sounds.get(0).getAsJsonObject().get("name").getAsString() : sounds.get(0).getAsString();
+            if (sounds.size() != 1 || !named.equals(ActualGenerators.MODID + ":" + clip)) {
+                wrong.add(id + " names " + sounds + " and not the clip " + clip);
+            } else if (!clips.remove(clip)) {
+                wrong.add(id + " has no clip " + clip + ".ogg");
+            } else if (channels(bytes(ASSETS + "sounds/" + clip + ".ogg")) != 1) {
+                wrong.add(id + " is not in one channel");
+            }
+            String subtitle = entry.has("subtitle") ? entry.get("subtitle").getAsString() : "";
+            for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                if (language.getValue().getOrDefault(subtitle, "").isBlank()) {
+                    wrong.add(id + " has no subtitle in " + language.getKey());
+                }
+            }
+        }
+        entries.forEach(entry -> wrong.add("sounds.json has " + entry + ", which is no sound of the mod"));
+        clips.forEach(clip -> wrong.add("nothing plays " + clip + ".ogg"));
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " sounds are not whole: " + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    private static byte[] bytes(String resource) {
+        try (InputStream in = SoundTests.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new GameTestAssertException("the mod has no " + resource);
+            }
+            return in.readAllBytes();
+        } catch (IOException failed) {
+            throw new GameTestAssertException("cannot read " + resource + ": " + failed);
+        }
+    }
+
+    private static Set<String> clips() {
+        Path folder = ModList.get().getModFileById(ActualGenerators.MODID).getFile()
+                .findResource("assets/" + ActualGenerators.MODID + "/sounds");
+        try (Stream<Path> files = Files.list(folder)) {
+            Set<String> clips = new HashSet<>();
+            files.map(file -> file.getFileName().toString()).forEach(name -> clips.add(name.replaceFirst("\\.ogg$", "")));
+            return clips;
+        } catch (IOException failed) {
+            throw new GameTestAssertException("cannot list the clips: " + failed);
+        }
+    }
+
+    /** The channel count of an ogg file: the byte after the version in its first vorbis packet. */
+    private static int channels(byte[] ogg) {
+        byte[] head = {1, 'v', 'o', 'r', 'b', 'i', 's'};
+        for (int at = 0; at < Math.min(ogg.length - 12, 256); at++) {
+            int same = 0;
+            while (same < head.length && ogg[at + same] == head[same]) {
+                same++;
+            }
+            if (same == head.length) {
+                return ogg[at + head.length + 4];
+            }
+        }
+        return 0;
+    }
+
+    // ------------------------------------------------------------------ which machine says what
+
+    /**
+     * Every machine of the registry sounds like something while it works but the three kinds that
+     * only hold what passes; a multiblock never sounds like a one-block machine, and what is said
+     * stays inside what the game plays.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyMachineSoundsLikeSomethingWhileItWorks(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        Set<ResourceLocation> said = new HashSet<>();
+        int machines = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            helper.setBlock(MACHINE, entry.get());
+            if (!(helper.getLevel().getBlockEntity(helper.absolutePos(MACHINE)) instanceof MachineBlockEntity machine)) {
+                continue;
+            }
+            machines++;
+            WorkSound sound = machine.workSound();
+            boolean silent = machine instanceof HatchBlockEntity || machine instanceof SurgeBankBlockEntity
+                    || machine instanceof EnergyInjectorBlockEntity;
+            if (silent != (sound == null)) {
+                wrong.add(entry.getId().getPath() + (silent ? " only holds what passes and says it works" : " works in silence"));
+            }
+            if (sound == null) {
+                continue;
+            }
+            ResourceLocation id = sound.sound().get().getLocation();
+            said.add(id);
+            if (!ModSounds.goesRound(id)) {
+                wrong.add(entry.getId().getPath() + " works to " + id + ", which does not go round");
+            }
+            if (machine instanceof MultiblockControllerBlockEntity && id.equals(ModSounds.MACHINE_HUM.getId())) {
+                wrong.add(entry.getId().getPath() + " is a multiblock and hums like a one-block machine");
+            }
+            if (sound.volume() <= 0 || sound.volume() > 1 || sound.pitch() < 0.5F || sound.pitch() > 2.0F) {
+                wrong.add(entry.getId().getPath() + " asks for a volume or a pitch the game does not play: " + sound);
+            }
+        }
+        helper.setBlock(MACHINE, Blocks.AIR);
+        for (var holder : ModSounds.SOUND_EVENTS.getEntries()) {
+            if (ModSounds.goesRound(holder.getId()) && !said.contains(holder.getId())) {
+                wrong.add("no machine works to " + holder.getId());
+            }
+        }
+        helper.assertTrue(machines > 20, "the walk found the machines: " + machines);
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** What pitch says: the crusher its frequency, the collider its beam, the array its size, each from one end to the other. */
+    @GameTest(template = ARENA)
+    public static void aPitchSaysTheFrequencyTheBeamAndTheSize(GameTestHelper helper) {
+        near(helper, ResonanceCrusherBlockEntity.pitchedAt(100).pitch(), ResonanceCrusherBlockEntity.LOWEST_PITCH, "the lowest frequency");
+        near(helper, ResonanceCrusherBlockEntity.pitchedAt(1_000).pitch(), ResonanceCrusherBlockEntity.HIGHEST_PITCH, "the highest");
+        near(helper, ResonanceCrusherBlockEntity.pitchedAt(0).pitch(), 1.0F, "nothing to crush");
+
+        helper.setBlock(MACHINE, ModBlocks.PARTICLE_COLLIDER.get());
+        ParticleColliderBlockEntity ring = EnergyBalanceTests.at(helper, MACHINE, ParticleColliderBlockEntity.class);
+        near(helper, ring.workSound().pitch(), ParticleColliderBlockEntity.SLOWEST_PITCH, "a ring without a beam");
+
+        helper.setBlock(MACHINE, ModBlocks.TESLA_ARRAY.get());
+        TeslaArrayBlockEntity array = EnergyBalanceTests.at(helper, MACHINE, TeslaArrayBlockEntity.class);
+        helper.assertValueEqual(array.size(), 1, "an array set to its smallest");
+        near(helper, array.workSound().pitch(), TeslaArrayBlockEntity.SMALLEST_PITCH, "the smallest array");
+        for (int step = 1; step < 5; step++) {
+            float before = array.workSound().pitch();
+            array.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, step + 1);
+            helper.assertTrue(array.workSound().pitch() < before, "a larger array is lower: " + array.workSound().pitch() + " after " + before);
+        }
+        near(helper, array.workSound().pitch(), TeslaArrayBlockEntity.LARGEST_PITCH, "the largest array");
+        helper.setBlock(MACHINE, Blocks.AIR);
+        helper.succeed();
+    }
+
+    private static void near(GameTestHelper helper, float pitch, float wanted, String what) {
+        helper.assertTrue(Math.abs(pitch - wanted) < 0.001F, what + " sounds at " + pitch + " and not at " + wanted);
+    }
+
+    // ------------------------------------------------------------------ the beat
+
+    /**
+     * A machine at work is said every two seconds and no more often, whatever it does in between;
+     * one that stands still is not said at all, and one that stops is not said again.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aMachineAtWorkIsHeardEveryTwoSecondsAndAnIdleOneNever(GameTestHelper helper) {
+        Ear ear = new Ear(helper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+                    helper.setBlock(OTHER, ModBlocks.RESONANCE_CRUSHER.get());
+                    crusher(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, 64), false);
+                    power(helper, OTHER);
+                })
+                .thenExecuteFor(3 * WorkSound.BEAT_TICKS, () -> power(helper, MACHINE))
+                .thenExecute(() -> {
+                    List<Heard> beats = ear.at(MACHINE);
+                    helper.assertValueEqual(beats.size(), 3, "beats in " + 3 * WorkSound.BEAT_TICKS + " ticks of work");
+                    for (int beat = 1; beat < beats.size(); beat++) {
+                        helper.assertValueEqual(beats.get(beat).at() - beats.get(beat - 1).at(), (long) WorkSound.BEAT_TICKS,
+                                "ticks from one beat to the next");
+                    }
+                    WorkSound sound = crusher(helper, MACHINE).workSound();
+                    helper.assertValueEqual(beats.getLast().sound(), ModSounds.CRUSHER_WORK.getId(), "what is heard");
+                    helper.assertTrue(beats.getLast().pitch() == sound.pitch() && sound.pitch() != 1.0F,
+                            "at the pitch of the iron ore's frequency, " + sound.pitch() + ": " + beats.getLast().pitch());
+                    helper.assertValueEqual(ear.at(OTHER).size(), 0, "sounds of the crusher with nothing to crush");
+                    EnergyBalanceTests.empty(crusher(helper, MACHINE).inputHandler());
+                    ear.heard.clear();
+                })
+                .thenIdle(2 * WorkSound.BEAT_TICKS)
+                .thenExecute(() -> {
+                    ear.close();
+                    helper.assertValueEqual(ear.at(MACHINE).size(), 0, "sounds of the crusher once its ore is gone");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the strikes
+
+    /**
+     * A multiblock is heard once when it forms: not again while it stands, not when its chunk
+     * comes back, and again when a wall taken out is laid back.
+     */
+    @GameTest(template = ARENA)
+    public static void aMultiblockIsHeardWhenItFormsAndNotWhenItIsLoaded(GameTestHelper helper) {
+        Ear ear = new Ear(helper);
+        BlockPos controller = CrudeBlastFurnaceTests.CONTROLLER;
+        BlockPos wall = CORNER.offset(0, 2, 1);
+        helper.startSequence()
+                .thenExecute(() -> CrudeBlastFurnaceTests.build(helper, 4))
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(CrudeBlastFurnaceTests.furnace(helper).isFormed(), "the furnace stands");
+                    helper.assertValueEqual(ear.count(controller, ModSounds.MULTIBLOCK_FORMS.getId()), 1, "times it was heard to form");
+                    Saves.reload(helper, controller);
+                })
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(CrudeBlastFurnaceTests.furnace(helper).isFormed(), "it stands after a load");
+                    helper.assertValueEqual(ear.count(controller, ModSounds.MULTIBLOCK_FORMS.getId()), 1, "times it was heard to form, loaded again");
+                    helper.setBlock(wall, Blocks.AIR);
+                })
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(!CrudeBlastFurnaceTests.furnace(helper).isFormed(), "a brick is out of it");
+                    helper.setBlock(wall, ModBlocks.REFRACTORY_BRICKS.get());
+                })
+                .thenExecuteAfter(10, () -> {
+                    ear.close();
+                    helper.assertTrue(CrudeBlastFurnaceTests.furnace(helper).isFormed(), "and back in");
+                    helper.assertValueEqual(ear.count(controller, ModSounds.MULTIBLOCK_FORMS.getId()), 2, "times it was heard to form, laid back");
+                })
+                .thenSucceed();
+    }
+
+    /** A fitted rig drills a block faster than a strike lasts and is heard to strike once a second, not for every block. */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aFastRigIsHeardToStrikeOnceASecond(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.DRILLING, 1);
+        Ear ear = new Ear(helper);
+        int[] depth = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.DRILLING, 1, false))
+                .thenExecuteAfter(2, () -> {
+                    NewMachineTests.fill(helper, MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.DRILLING, 1).fluidIn(),
+                            new FluidStack(ModFluids.DRILLING_MUD.source().get(), 1_000));
+                    // A test's floor is five blocks above the bottom of the world: a rig that far up has a way to go.
+                    NewMachineTests.load(helper, controller, tag -> tag.putInt("Depth", -500));
+                    EnergyBalanceTests.fit(NewMachineTests.rig(helper, controller), true);
+                    NewMachineTests.power(helper, controller);
+                    NewMachineTests.rig(helper, controller).wake();
+                    ear.heard.clear();
+                })
+                .thenExecuteFor(6 * WorkSound.STRIKE_TICKS + 5, () -> {
+                    NewMachineTests.power(helper, controller);
+                    depth[0] = NewMachineTests.rig(helper, controller).depth();
+                })
+                .thenExecute(() -> {
+                    ear.close();
+                    List<Heard> clanks = ear.of(controller, ModSounds.RIG_CLANK.getId());
+                    helper.assertTrue(clanks.size() >= 3 && clanks.size() <= 7, "strikes in six seconds: " + clanks.size());
+                    helper.assertTrue(500 + depth[0] > 2 * clanks.size(), "more blocks than strikes: " + (500 + depth[0]) + " against " + clanks.size());
+                    for (int strike = 1; strike < clanks.size(); strike++) {
+                        long apart = clanks.get(strike).at() - clanks.get(strike - 1).at();
+                        helper.assertTrue(apart >= WorkSound.STRIKE_TICKS, "ticks from one strike to the next: " + apart);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** A chamber is heard to crack when it is shaken, and a shake that costs it nothing is not heard. */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void aShakenChamberIsHeardToCrack(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.GROWING, 1);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.GROWING, 1);
+        Vec3 blast = helper.absoluteVec(new Vec3(10.5, 2.5, 3.5));
+        Ear ear = new Ear(helper);
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.GROWING, 1, true))
+                .thenExecuteAfter(2, () -> {
+                    helper.getLevel().explode(null, blast.x, blast.y, blast.z, 0.5F, Level.ExplosionInteraction.NONE);
+                    helper.assertValueEqual(ear.count(controller, ModSounds.CHAMBER_CRACK.getId()), 0, "cracks of a chamber with nothing in it");
+                    NewMachineTests.put(helper, hatches.itemIn(), Items.QUARTZ, 2);
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("lead_dust"), 2);
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("tungsten_dust"), 2);
+                    NewMachineTests.fill(helper, hatches.fluidIn(), new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 100));
+                })
+                .thenWaitUntil(() -> {
+                    NewMachineTests.power(helper, controller);
+                    helper.assertTrue(EnergyBalanceTests.at(helper, controller, GrowthChamberBlockEntity.class).progressFraction() > 0.01, "it grows");
+                })
+                .thenExecute(() -> {
+                    NewMachineTests.load(helper, controller, tag -> tag.putLong("QuietUntil", 0));
+                    helper.getLevel().explode(null, blast.x, blast.y, blast.z, 0.5F, Level.ExplosionInteraction.NONE);
+                    helper.getLevel().explode(null, blast.x, blast.y, blast.z, 0.5F, Level.ExplosionInteraction.NONE);
+                    ear.close();
+                    helper.assertValueEqual(ear.count(controller, ModSounds.CHAMBER_CRACK.getId()), 1, "cracks of two explosions at once");
+                })
+                .thenSucceed();
+    }
+
+    /** A ring hums higher as its beam climbs, and is heard to strike when its batch is through. */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void aRingClimbsInPitchAndStrikesWhenItsBatchIsThrough(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        Ear ear = new Ear(helper);
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, 1, false))
+                .thenExecuteAfter(2, () -> {
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("lead_ingot"), 1);
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("nickel_ingot"), 1);
+                })
+                .thenExecuteFor(3 * WorkSound.BEAT_TICKS, () -> NewMachineTests.power(helper, controller))
+                .thenExecute(() -> {
+                    List<Heard> beats = ear.of(controller, ModSounds.COLLIDER_BEAM.getId());
+                    helper.assertTrue(beats.size() >= 3, "beats on the way up: " + beats.size());
+                    for (int beat = 1; beat < beats.size(); beat++) {
+                        helper.assertTrue(beats.get(beat).pitch() > beats.get(beat - 1).pitch(), "each higher than the last: " + beats);
+                    }
+                    helper.assertValueEqual(ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()), 0, "strikes with nothing made yet");
+                    NewMachineTests.load(helper, controller, tag -> {
+                        tag.putInt("Beam", 1_000_000);
+                        tag.putInt("Progress", MachineBlockEntity.WHOLE_OPERATION - 1);
+                    });
+                    EnergyBalanceTests.underWay(helper, NewMachineTests.ring(helper, controller));
+                })
+                .thenWaitUntil(() -> {
+                    NewMachineTests.power(helper, controller);
+                    helper.assertValueEqual(NewMachineTests.ring(helper, controller).lot(), 0, "batches in the ring");
+                })
+                .thenExecute(() -> {
+                    ear.close();
+                    helper.assertValueEqual(ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()), 1, "strikes of one batch");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the tool
+
+    /**
+     * The Linking Tool is heard to join and to let go, at the pad and at the injector, from every
+     * window that does it; a press that changes nothing is not heard.
+     */
+    @GameTest(template = PLATFORM)
+    public static void theLinkingToolIsHeardToJoinAndToLetGo(GameTestHelper helper) {
+        BlockPos pad = LogicPadTests.SOURCE_PAD;
+        BlockPos second = LogicPadTests.NEAR_PAD;
+        BlockPos injector = new BlockPos(4, 1, 4);
+        LogicPadTests.barrel(helper, LogicPadTests.SOURCE);
+        LogicPadTests.barrel(helper, LogicPadTests.NEAR);
+        helper.setBlock(injector, ModBlocks.ENERGY_INJECTOR.get());
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "sound_tool_user");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.LINKING_TOOL.toStack());
+        String name = "Heard to join";
+        Ear ear = new Ear(helper);
+
+        LogicPadTests.rightClick(helper, player, pad, false);
+        LogicPadTests.picker(helper, player).create(player, name);
+        ear.expect(pad, ModSounds.TOOL_LINK.getId(), "a pad on a network of its own");
+
+        LogicPadTests.rightClick(helper, player, second, false);
+        LogicPadTests.pick(helper, player, name);
+        ear.expect(second, ModSounds.TOOL_LINK.getId(), "a pad on a network picked");
+
+        LogicPadTests.rightClick(helper, player, injector, false);
+        LogicPadTests.pick(helper, player, name);
+        ear.expect(injector, ModSounds.TOOL_LINK.getId(), "an injector on a network picked");
+
+        LogicPadTests.rightClick(helper, player, second, false);
+        LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_PICK);
+        LogicPadTests.pick(helper, player, name);
+        ear.expect(second, null, "a pad put on the network it is on");
+
+        LogicPadTests.rightClick(helper, player, second, false);
+        LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_PICK);
+        LogicPadTests.picker(helper, player).clickMenuButton(player, NetworkPickerMenu.BUTTON_LEAVE);
+        ear.expect(second, ModSounds.TOOL_UNLINK.getId(), "a pad let go in the picker");
+
+        LogicPadTests.rightClick(helper, player, pad, false);
+        LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_LEAVE);
+        ear.expect(pad, ModSounds.TOOL_UNLINK.getId(), "a pad let go in its own window");
+        LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_LEAVE);
+        ear.expect(pad, null, "a pad on no network let go again");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        LogicPadTests.rightClick(helper, player, injector, false);
+        if (!(player.containerMenu instanceof EnergyInjectorMenu window)) {
+            throw new GameTestAssertException("the click did not open the injector's window, but "
+                    + player.containerMenu.getClass().getSimpleName());
+        }
+        window.clickMenuButton(player, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
+        ear.expect(injector, ModSounds.TOOL_UNLINK.getId(), "an injector let go in its own window");
+        ear.close();
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ which of them are played
+
+    /**
+     * Of each sound the two nearest machines are played, none past earshot, none that has gone
+     * quiet, none that is no longer there; a machine is news when it was silent or changes its sound.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aWallOfMachinesIsTwoMachinesLoud(GameTestHelper helper) {
+        HeardMachines heard = new HeardMachines();
+        ResourceLocation crusher = ModSounds.CRUSHER_WORK.getId();
+        ResourceLocation hum = ModSounds.MACHINE_HUM.getId();
+        Vec3 ear = new Vec3(0.5, 0.5, 0.5);
+        for (int x = 40; x >= 1; x--) {
+            helper.assertTrue(heard.beat(new BlockPos(x, 0, 0), crusher, 0.5F, 1.0F, 100), "a machine not heard before is news");
+        }
+        heard.beat(new BlockPos(0, 9, 0), hum, 0.25F, 1.0F, 100);
+        heard.beat(new BlockPos(0, 0, 19), hum, 0.25F, 1.0F, 100);
+        helper.assertValueEqual(places(heard.loud(ear, 100, pos -> true)),
+                List.of(new BlockPos(1, 0, 0), new BlockPos(2, 0, 0), new BlockPos(0, 9, 0)), "the machines played among forty crushers and two that hum");
+
+        helper.assertTrue(!heard.beat(new BlockPos(2, 0, 0), crusher, 0.5F, 1.2F, 140), "the next beat of a machine heard is no news");
+        helper.assertTrue(heard.beat(new BlockPos(3, 0, 0), hum, 0.5F, 1.0F, 140), "another sound from the same place is");
+        long quiet = 100 + HeardMachines.QUIET_AFTER;
+        helper.assertValueEqual(places(heard.loud(ear, quiet, pos -> true)).getFirst(), new BlockPos(1, 0, 0),
+                "a machine is played until its next beat is " + HeardMachines.QUIET_AFTER + " ticks out");
+        helper.assertValueEqual(places(heard.loud(ear, quiet + 1, pos -> true)), List.of(new BlockPos(2, 0, 0), new BlockPos(3, 0, 0)),
+                "the machines played once the rest have gone quiet");
+        helper.assertValueEqual(places(heard.loud(ear, quiet + 1, pos -> pos.getX() != 2)), List.of(new BlockPos(3, 0, 0)),
+                "the machines played with one of them taken down");
+        helper.assertTrue(heard.loud(ear, 0, pos -> true).isEmpty() && heard.isEmpty(), "a clock set back forgets them all");
+        helper.assertTrue(HeardMachines.QUIET_AFTER > WorkSound.BEAT_TICKS && HeardMachines.QUIET_AFTER < 2 * WorkSound.BEAT_TICKS,
+                "a machine is quiet after one beat missed, not two");
+        helper.succeed();
+    }
+
+    private static List<BlockPos> places(List<HeardMachines.Heard> loud) {
+        return loud.stream().map(HeardMachines.Heard::pos).toList();
+    }
+
+    // ------------------------------------------------------------------ the rig
+
+    private static ResonanceCrusherBlockEntity crusher(GameTestHelper helper, BlockPos pos) {
+        return EnergyBalanceTests.at(helper, pos, ResonanceCrusherBlockEntity.class);
+    }
+
+    private static void power(GameTestHelper helper, BlockPos pos) {
+        crusher(helper, pos).energyStorage().setEnergy(crusher(helper, pos).energyStorage().capacity());
+    }
+
+    private record Heard(BlockPos pos, ResourceLocation sound, float volume, float pitch, long at) {
+    }
+
+    /** Hears every sound the server sends out of this test's level, and answers for one block at a time. */
+    private static final class Ear {
+        private final GameTestHelper helper;
+        private final List<Heard> heard = new ArrayList<>();
+        private final Consumer<PlayLevelSoundEvent.AtPosition> listener = this::hear;
+
+        Ear(GameTestHelper helper) {
+            this.helper = helper;
+            NeoForge.EVENT_BUS.addListener(PlayLevelSoundEvent.AtPosition.class, listener);
+        }
+
+        private void hear(PlayLevelSoundEvent.AtPosition event) {
+            if (event.getLevel() == helper.getLevel() && event.getSound() != null
+                    && event.getSound().value().getLocation().getNamespace().equals(ActualGenerators.MODID)) {
+                heard.add(new Heard(BlockPos.containing(event.getPosition()), event.getSound().value().getLocation(),
+                        event.getNewVolume(), event.getNewPitch(), helper.getLevel().getGameTime()));
+            }
+        }
+
+        List<Heard> at(BlockPos relative) {
+            BlockPos pos = helper.absolutePos(relative);
+            return heard.stream().filter(sound -> sound.pos().equals(pos)).toList();
+        }
+
+        List<Heard> of(BlockPos relative, ResourceLocation sound) {
+            return at(relative).stream().filter(one -> one.sound().equals(sound)).toList();
+        }
+
+        int count(BlockPos relative, ResourceLocation sound) {
+            return of(relative, sound).size();
+        }
+
+        /** What was heard at one block since the last time it was asked: this one sound, or nothing. */
+        void expect(BlockPos relative, ResourceLocation sound, String what) {
+            helper.assertValueEqual(at(relative).stream().map(Heard::sound).toList(), sound == null ? List.of() : List.of(sound),
+                    what + ": what is heard");
+            heard.clear();
+        }
+
+        void close() {
+            NeoForge.EVENT_BUS.unregister(listener);
+        }
+    }
+}

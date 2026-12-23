@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
@@ -13,6 +14,7 @@ import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -172,6 +174,11 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     // ------------------------------------------------------------------ work
 
     @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.RIG_WORK, 0.7F);
+    }
+
+    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         boolean worked;
         if (isFormed() && lot() == 0 && ores(level).isEmpty()) {
@@ -194,6 +201,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         if (bore >= WHOLE_OPERATION) {
             bore = 0;
             depth++;
+            strike(ModSounds.RIG_CLANK, 0.6F, 1.0F);
         }
         setChanged();
         return true;

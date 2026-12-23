@@ -121,6 +121,12 @@ Every machine in the mod ships with the same chassis:
   holds more than a bare one. An AE2 pattern
   provider pushes until the slot says no; a slot stuck at sixty-four would have
   capped a netherite machine at sixty-four a tick whatever its batch said.
+- **You hear what works** — every machine has a sound while it works: the crusher
+  rings at the frequency of its material, the collider climbs with its beam, a
+  larger Tesla Array is deeper. Of each kind only the two nearest are played, so a
+  wall of crushers is not a wall of noise. All of it is on the game's Blocks slider,
+  has subtitles, and `machineVolume` in the client config takes the machines down
+  or off.
 
 ### Multiblocks
 
@@ -635,7 +641,7 @@ src/main/java/dev/symo/actualgenerators/
   datagen/                  data providers; run with ./gradlew runData (not in the jar)
   gametest/                 gametests; run with ./gradlew runGameTestServer (not in the jar)
   bench/                    the bench world and the showroom (dev only, not in the jar)
-src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), the guide's pages
+src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), sounds (scripted), the guide's pages
 src/generated/resources/                        everything datagen owns -- never hand-edit
 src/main/templates/META-INF/neoforge.mods.toml  mod metadata template
 tools/sparkreport.py                            reads and diffs the dev client's spark profiles
