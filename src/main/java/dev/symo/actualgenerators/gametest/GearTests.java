@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
@@ -16,9 +17,11 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -40,6 +43,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -60,6 +64,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -110,6 +115,44 @@ public final class GearTests {
         ItemStack drill = fitted(ModItems.TUNING_DRILL.toStack(), crystal);
         TuningDrillItem.setMode(drill, mode);
         return drill;
+    }
+
+    /** What it costs is told before it is paid: every tool, the suit's chestplate and every module name their price. */
+    @GameTest(template = EMPTY)
+    public static void everyPieceOfGearSaysWhatItCosts(GameTestHelper helper) {
+        Map<Item, Integer> prices = new HashMap<>(Map.of(ModItems.TUNING_DRILL.get(), GearStats.energyPerBlock(),
+                ModItems.ARC_CUTTER.get(), GearStats.energyPerBlock(), ModItems.ARC_CASTER.get(), GearStats.casterEnergy(),
+                ModItems.ARC_CHESTPLATE.get(), GearStats.energyPerDamage()));
+        for (GearModule module : GearModule.values()) {
+            prices.put(ModItems.gearModule(module).get(), module == GearModule.DAMPER ? GearStats.damperEnergy() : GearStats.moduleEnergy(module));
+        }
+        helper.assertValueEqual(prices.size(), (int) ModItems.gear().stream().filter(gear -> ((Gear) gear.get()).takesCrystal()).count()
+                + GearModule.values().length, "the rig: everything that takes FE is listed");
+        prices.forEach((item, fe) -> {
+            List<Component> tooltip = new ArrayList<>();
+            ItemStack stack = new ItemStack(item);
+            item.appendHoverText(stack, Item.TooltipContext.of(helper.getLevel()), tooltip, TooltipFlag.NORMAL);
+            List<Object> told = tooltip.stream().map(Component::getContents).filter(TranslatableContents.class::isInstance)
+                    .map(TranslatableContents.class::cast).filter(line -> line.getKey().startsWith("gui.actualgenerators.gear.costs."))
+                    .map(line -> line.getArgs()[0]).toList();
+            helper.assertTrue(fe > 0, "the rig: " + item + " costs something");
+            helper.assertValueEqual(told, List.of(Numbers.grouped(fe)), item + ": the FE its tooltip names");
+        });
+        helper.succeed();
+    }
+
+    /** Full hits a second: the drill's a pickaxe's, the cutter's an axe's. */
+    @GameTest(template = EMPTY)
+    public static void theToolsHitAsOftenAsTheGamesOwn(GameTestHelper helper) {
+        Map.of(ModItems.TUNING_DRILL.get(), Items.IRON_PICKAXE, ModItems.ARC_CUTTER.get(), Items.DIAMOND_AXE).forEach((ours, theirs) ->
+                helper.assertValueEqual(slower(fitted(new ItemStack(ours), full(LEAD))), slower(new ItemStack(theirs)),
+                        ours + " and " + theirs + ": hits a second less than the bare hand's four, in hundredths"));
+        helper.succeed();
+    }
+
+    private static long slower(ItemStack tool) {
+        return tool.getAttributeModifiers().modifiers().stream().filter(entry -> entry.attribute().is(Attributes.ATTACK_SPEED))
+                .mapToLong(entry -> Math.round(entry.modifier().amount() * -100)).sum();
     }
 
     // ---- the crystal in it
@@ -175,7 +218,11 @@ public final class GearTests {
         BlockPos at = new BlockPos(4, 3, 4);
         Map<Item, Block> work = Map.of(ModItems.TUNING_DRILL.get(), Blocks.IRON_ORE, ModItems.ARC_CUTTER.get(), Blocks.OAK_PLANKS);
         work.forEach((tool, block) -> {
-            for (ItemStack stack : List.of(new ItemStack(tool), fitted(new ItemStack(tool), crystal(DARMSTADTIUM, 0)))) {
+            for (String why : List.of("no_crystal", "empty", "too_little")) {
+                ItemStack stack = new ItemStack(tool);
+                if (!why.equals("no_crystal")) {
+                    fitted(stack, crystal(DARMSTADTIUM, why.equals("empty") ? 0 : A_BLOCK - 1));
+                }
                 BlockState state = block.defaultBlockState();
                 helper.assertValueEqual(stack.getDestroySpeed(state), 1.0F, tool + ": its speed on " + block);
                 helper.assertTrue(!stack.isCorrectToolForDrops(state), tool + " gets nothing out of " + block);
@@ -185,8 +232,19 @@ public final class GearTests {
                 stand(helper, player, new Vec3(4.5, 2, 6.5), at);
                 player.gameMode.handleBlockBreakAction(helper.absolutePos(at), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
                         Direction.SOUTH, 320, 0);
-                String said = GearPower.crystal(stack).isEmpty() ? "message.actualgenerators.gear.no_crystal" : "message.actualgenerators.gear.empty";
+                String said = "message.actualgenerators.gear." + why;
                 helper.assertValueEqual(LogicPadTests.heard(player), List.of(said), tool + ": what the player is told");
+
+                // A blow with it is a blow with the hand, free, and says so as well.
+                long before = charge(player);
+                Mob mob = target(helper, EntityType.HUSK, new BlockPos(6, 2, 6));
+                player.attack(mob);
+                helper.assertTrue(lost(mob) <= 1.0, tool + ", " + why + ": a blow took " + lost(mob));
+                helper.assertValueEqual(LogicPadTests.heard(player), List.of(said, said), tool + ": what the player is told of a blow");
+                breakBlock(helper, player, at);
+                helper.assertValueEqual(charge(player), before, tool + ", " + why + ": its charge after a blow and a block");
+                mob.discard();
+                sweep(helper);
             }
         });
         helper.succeed();
@@ -211,6 +269,16 @@ public final class GearTests {
         breakBlock(helper, player, at);
         helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.gear.empty", "the message at nothing");
         helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 5, "cobblestone of five stones, the last with the last of the charge");
+
+        // A rest that pays for no whole block digs none: it is not taken for less than a block costs.
+        player.setItemInHand(InteractionHand.MAIN_HAND, drill(TuningDrillItem.Mode.SINGLE, crystal(LEAD, A_BLOCK + A_BLOCK / 2)));
+        helper.setBlock(at, Blocks.STONE);
+        breakBlock(helper, player, at);
+        helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.gear.too_little", "the message at half a block's FE");
+        helper.setBlock(at, Blocks.STONE);
+        breakBlock(helper, player, at);
+        helper.assertValueEqual(charge(player), (long) A_BLOCK / 2, "FE left after a second block it cannot pay for");
+        helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 6, "cobblestone, and none of the block it could not pay for");
         sweep(helper);
         helper.succeed();
     }
@@ -238,6 +306,13 @@ public final class GearTests {
             }
             helper.assertTrue(!stack.isDamageableItem(), item + " does not wear out");
         });
+        for (var gear : ModItems.gear()) {
+            helper.assertValueEqual(gear.toStack().getEnchantmentValue(), 14, gear.getId() + ": how well it takes to a table");
+        }
+        ItemStack caster = ModItems.ARC_CASTER.toStack();
+        List<ResourceLocation> onCaster = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).listElements()
+                .filter(caster::supportsEnchantment).map(one -> one.key().location()).toList();
+        helper.assertValueEqual(onCaster, List.of(), "enchantments the Arc Caster takes");
         helper.succeed();
     }
 
@@ -431,6 +506,25 @@ public final class GearTests {
         helper.succeed();
     }
 
+    /** The cutter as well: the whole tree, nothing on the ground, and crouched the one log. */
+    @GameTest(template = ARENA)
+    public static void aCutterFellsATreeInCreative(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(4, 2, 4);
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 0)));
+        player.setGameMode(GameType.CREATIVE);
+        stand(helper, player, new Vec3(4.5, 2, 6.5), foot);
+        for (boolean crouched : new boolean[]{true, false}) {
+            tree(helper, foot);
+            player.setShiftKeyDown(crouched);
+            player.gameMode.handleBlockBreakAction(helper.absolutePos(foot), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                    Direction.SOUTH, 320, 0);
+            int left = gone(helper, foot.offset(-1, 0, -1), foot.offset(1, 4, 1));
+            helper.assertValueEqual(45 - left, crouched ? 12 : 0, "logs and leaves left of thirteen, " + (crouched ? "crouched" : "standing"));
+        }
+        helper.assertValueEqual(lying(helper, null), 0, "items lying about");
+        helper.succeed();
+    }
+
     /** What the drill does to one block its enchantments do to all of them. */
     @GameTest(template = ARENA)
     public static void silkTouchOnADrillCountsForEveryBlock(GameTestHelper helper) {
@@ -463,19 +557,21 @@ public final class GearTests {
 
         // The most first, and a seventeenth kind takes the place of the one cut least.
         Tuning tuning = Tuning.NONE;
-        List<Block> kinds = BuiltInRegistries.BLOCK.stream().skip(1).limit(Tuning.KINDS + 1).toList();
-        for (int place = 0; place < Tuning.KINDS; place++) {
-            for (int times = 0; times < Tuning.KINDS + 1 - place; times++) {
+        int most = GearStats.tuningKinds();
+        helper.assertValueEqual(most, 16, "kinds a drill remembers, by the config's own default");
+        List<Block> kinds = BuiltInRegistries.BLOCK.stream().skip(1).limit(most + 1).toList();
+        for (int place = 0; place < most; place++) {
+            for (int times = 0; times < most + 1 - place; times++) {
                 tuning = tuning.withOneMore(kinds.get(place).defaultBlockState(), 1_000);
             }
         }
         List<Integer> counts = tuning.kinds().stream().map(Tuning.Kind::cut).toList();
         helper.assertValueEqual(counts, IntStream.iterate(17, cutNow -> cutNow - 1).limit(16).boxed().toList(), "blocks cut, the most first");
-        tuning = tuning.withOneMore(kinds.get(Tuning.KINDS).defaultBlockState(), 1_000);
-        helper.assertValueEqual(tuning.kinds().size(), Tuning.KINDS, "kinds it remembers");
-        helper.assertValueEqual(tuning.cut(kinds.get(Tuning.KINDS - 1).defaultBlockState()), 0, "the one cut least, forgotten");
+        tuning = tuning.withOneMore(kinds.get(most).defaultBlockState(), 1_000);
+        helper.assertValueEqual(tuning.kinds().size(), most, "kinds it remembers");
+        helper.assertValueEqual(tuning.cut(kinds.get(most - 1).defaultBlockState()), 0, "the one cut least, forgotten");
         helper.assertValueEqual(tuning.cut(kinds.getFirst().defaultBlockState()), 17, "the one cut most");
-        helper.assertValueEqual(tuning.cut(kinds.get(Tuning.KINDS).defaultBlockState()), 1, "the new one");
+        helper.assertValueEqual(tuning.cut(kinds.get(most).defaultBlockState()), 1, "the new one");
 
         // And all of it survives a save.
         ItemStack kept = drill(TuningDrillItem.Mode.VEIN, crystal(NICKEL, 1_234));
@@ -601,6 +697,40 @@ public final class GearTests {
                 .thenSucceed();
     }
 
+    /**
+     * A post under a log in the leaves looks like the trunk under the crown, so it goes with the tree
+     * down to the ground; one under a log past the fourth stands with it. The guide says so.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aPostUnderABranchGoesWithTheTree(GameTestHelper helper) {
+        List<BlockPos> beam = new ArrayList<>();
+        List<BlockPos> stays = new ArrayList<>();
+        int[] height = new int[1];
+        helper.startSequence().thenExecuteAfter(1, () -> {
+            grow(helper, TREES.getFirst(), 1);
+            height[0] = standing(helper, false).stream().mapToInt(BlockPos::getY).min().orElseThrow();
+            for (int along = 1; along <= 12; along++) {
+                beam.add(new BlockPos(FOOT.getX() + along, height[0], FOOT.getZ()));
+            }
+            beam.forEach(pos -> helper.setBlock(pos, Blocks.OAK_LOG));
+        }).thenExecuteAfter(3, () -> {
+            int last = beam.stream().filter(pos -> isInLeaves(helper, pos)).mapToInt(BlockPos::getX).max().orElseThrow();
+            for (int up = 2; up < height[0]; up++) {
+                helper.setBlock(new BlockPos(last + 3, up, FOOT.getZ()), Blocks.OAK_LOG);
+                BlockPos beyond = new BlockPos(last + 6, up, FOOT.getZ());
+                helper.setBlock(beyond, Blocks.OAK_LOG);
+                stays.add(beyond);
+            }
+            beam.stream().filter(pos -> pos.getX() > last + 4).forEach(stays::add);
+            helper.assertTrue(height[0] >= 4 && stays.size() >= 5, "the rig: a beam at " + height[0] + " with " + stays.size() + " logs in the open");
+        }).thenExecuteAfter(3, () -> {
+            breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
+            List<BlockPos> left = standing(helper, true);
+            helper.assertTrue(left.containsAll(stays) && left.size() == stays.size(), "of a beam on two posts stand " + left + " and not " + stays);
+            sweep(helper);
+        }).thenSucceed();
+    }
+
     /** Wood laid into the leaves looks like a branch, so some of it goes with the tree, but never the house behind it. */
     @GameTest(template = FIELD, timeoutTicks = 200)
     public static void aBeamThroughTheLeavesGoesAShortWayWithTheTree(GameTestHelper helper) {
@@ -677,11 +807,27 @@ public final class GearTests {
 
         Sheep other = helper.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(2, 2, 6));
         player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 0)));
+        int heard = LogicPadTests.heard(player).size();
         player.interactOn(other, InteractionHand.MAIN_HAND);
         helper.assertTrue(!other.isSheared(), "an empty cutter shears nothing");
         helper.setBlock(at, Blocks.OAK_LOG);
         LogicPadTests.rightClick(helper, player, at, false);
         helper.assertBlockPresent(Blocks.OAK_LOG, at);
+        List<String> said = LogicPadTests.heard(player);
+        helper.assertValueEqual(said.subList(heard, said.size()), List.of("message.actualgenerators.gear.empty", "message.actualgenerators.gear.empty"),
+                "what the player is told of a sheep and of a log");
+
+        // Where a charged one would do nothing either, it is silent.
+        player.interactOn(sheep, InteractionHand.MAIN_HAND);
+        helper.setBlock(at, Blocks.STONE);
+        LogicPadTests.rightClick(helper, player, at, false);
+        helper.assertValueEqual(LogicPadTests.heard(player).size(), said.size(), "messages after a click on a shorn sheep and one on stone");
+
+        // In creative nothing is paid, so an empty crystal will do.
+        player.setGameMode(GameType.CREATIVE);
+        helper.setBlock(at, Blocks.OAK_LOG);
+        LogicPadTests.rightClick(helper, player, at, false);
+        helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, at);
         helper.succeed();
     }
 
@@ -808,9 +954,14 @@ public final class GearTests {
         ServerPlayer player = shoot(helper, ModItems.ARC_CASTER.toStack(), feet, mob);
         helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.no_crystal"), "told without a crystal");
         player = shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), crystal(LEAD, A_SHOT - 1)), feet, mob);
-        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.empty"), "told with a crystal too low for a shot");
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.too_little"), "told with a crystal too low for a shot");
         helper.assertValueEqual(charge(player), (long) A_SHOT - 1, "its charge");
+        player = shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), crystal(LEAD, 0)), feet, mob);
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.empty"), "told with an empty crystal");
         helper.assertValueEqual(lost(mob), 0.0, "health lost");
+        player = shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), crystal(LEAD, A_SHOT + 1)), feet, mob);
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.gear.too_little"), "told with the last shot");
+        helper.assertTrue(lost(mob) > 0, "the last shot hits");
         helper.succeed();
     }
 

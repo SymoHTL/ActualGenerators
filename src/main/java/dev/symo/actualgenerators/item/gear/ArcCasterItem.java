@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
@@ -192,6 +193,16 @@ public class ArcCasterItem extends ArcToolItem {
     @Override
     public boolean isEnchantable(ItemStack stack) {
         return false;
+    }
+
+    @Override
+    public long least() {
+        return Math.max(1, GearStats.casterEnergy());
+    }
+
+    @Override
+    public Component costs() {
+        return Component.translatable("gui.actualgenerators.gear.costs.caster", Numbers.grouped(GearStats.casterEnergy()));
     }
 
     @Override

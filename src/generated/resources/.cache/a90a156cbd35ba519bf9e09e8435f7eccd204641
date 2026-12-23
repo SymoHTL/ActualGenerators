@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-23T22:55:44.6497804	Tags for minecraft:item mod id actualgenerators
+// 1.21.1	2026-12-23T23:45:32.2391409	Tags for minecraft:item mod id actualgenerators
 0db42dad97fb93c4b7cb2aec7a24b15e385f5ac1 data/actualgenerators/tags/item/blast_fuel.json
 06d7b566752609e868b3bd8b97d05a2c357aeea0 data/c/tags/item/dusts.json
 f3f28c6a58f1d7ad2f3c8a647f95a113ebdd48cb data/c/tags/item/dusts/aluminum.json
@@ -57,7 +57,6 @@ e3585c969e99227ee34826512a394a0d91265f13 data/c/tags/item/tools/shear.json
 6d897eb655a467d9c47b7569ad4d168c22ebd97a data/c/tags/item/tools/wrench.json
 e3585c969e99227ee34826512a394a0d91265f13 data/minecraft/tags/item/axes.json
 17a61d3b6bc3ca9ef30dbcfb3d5dbfced6d3ace1 data/minecraft/tags/item/chest_armor.json
-1d6dc909f5ff1747240b3b9b7992d64f4bc3fa8a data/minecraft/tags/item/enchantable/vanishing.json
 0b2e9c56e0e15240e4d35d7acdf34f3c571c0383 data/minecraft/tags/item/foot_armor.json
 a909a0db97c50c4608777b154e34835abea329fd data/minecraft/tags/item/head_armor.json
 c441ce4e501d1ba1ce85fadad15fc72cf365f76e data/minecraft/tags/item/leg_armor.json

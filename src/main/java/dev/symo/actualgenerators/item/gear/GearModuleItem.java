@@ -24,6 +24,7 @@ public class GearModuleItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(module.tells().copy().withStyle(ChatFormatting.GRAY));
+        tooltip.add(module.costs().copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.gear_module.hint",
                 Component.translatable("item.actualgenerators.arc_" + module.piece().getName())).withStyle(ChatFormatting.DARK_GRAY));
     }

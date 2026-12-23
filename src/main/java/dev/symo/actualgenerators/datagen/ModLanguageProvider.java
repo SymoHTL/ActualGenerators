@@ -217,6 +217,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.damper_module", "Damper Module");
         add("item.actualgenerators.gear_module.hint", "Goes into: %s");
         add("message.actualgenerators.gear.empty", "%s: the Flux Crystal is empty");
+        add("message.actualgenerators.gear.too_little", "%1$s: too little left in the Flux Crystal, it needs %2$s FE");
+        add("gui.actualgenerators.gear.costs.drill", "%s FE a block or hit");
+        add("gui.actualgenerators.gear.costs.cutter", "%s FE a block, hit or click");
+        add("gui.actualgenerators.gear.costs.caster", "%s FE a shot");
+        add("gui.actualgenerators.gear.costs.suit", "%s FE for each point of damage it takes off");
+        add("gui.actualgenerators.gear.costs.module", "%s FE/t while it does something");
+        add("gui.actualgenerators.gear.costs.damper", "%s FE for each block of a fall that would hurt");
         add("message.actualgenerators.gear.low", "%1$s: less than %2$s%% left");
         add("message.actualgenerators.gear.no_crystal", "%s: no Flux Crystal in it");
         add("gui.actualgenerators.gear.no_crystal", "No Flux Crystal in it");

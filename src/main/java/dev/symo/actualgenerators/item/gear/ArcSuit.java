@@ -43,8 +43,6 @@ public final class ArcSuit {
     private static final Map<ArmorItem.Type, Integer> SHARE = Map.of(ArmorItem.Type.HELMET, 3, ArmorItem.Type.CHESTPLATE, 8,
             ArmorItem.Type.LEGGINGS, 6, ArmorItem.Type.BOOTS, 3);
     private static final double WHOLE = 20;
-    /** With the player's own 0.6 it is a whole block and what lies on it. */
-    private static final double STEP = 0.5;
     /** Slower than this, squared and in blocks a tick, nobody is walking. */
     private static final double STANDS = 1.0E-4;
 
@@ -87,7 +85,7 @@ public final class ArcSuit {
         set(player, Attributes.ARMOR_TOUGHNESS, grade < 0 ? 0 : GearStats.toughness(grade) * share, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.KNOCKBACK_RESISTANCE, grade < 0 ? 0 : GearStats.standsFirm(grade) * share, AttributeModifier.Operation.ADD_VALUE);
         boolean servo = works(player, GearModule.SERVO);
-        set(player, Attributes.STEP_HEIGHT, servo ? STEP : 0, AttributeModifier.Operation.ADD_VALUE);
+        set(player, Attributes.STEP_HEIGHT, servo ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.MOVEMENT_SPEED, servo ? GearStats.servoSpeed() : 0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         set(player, NeoForgeMod.CREATIVE_FLIGHT, works(player, GearModule.FLIGHT) ? 1 : 0, AttributeModifier.Operation.ADD_VALUE);
         MobEffectInstance sight = player.getEffect(MobEffects.NIGHT_VISION);

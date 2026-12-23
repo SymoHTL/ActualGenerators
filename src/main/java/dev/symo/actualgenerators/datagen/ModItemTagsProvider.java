@@ -67,7 +67,6 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(Tags.Items.TOOLS_SHEAR).add(ModItems.ARC_CUTTER.get());
         tag(Tags.Items.MELEE_WEAPON_TOOLS).add(ModItems.ARC_CUTTER.get());
         tag(Tags.Items.RANGED_WEAPON_TOOLS).add(ModItems.ARC_CASTER.get());
-        tag(ItemTags.VANISHING_ENCHANTABLE).add(ModItems.ARC_CASTER.get());
         tag(ItemTags.HEAD_ARMOR).add(ModItems.ARC_HELMET.get());
         tag(ItemTags.CHEST_ARMOR).add(ModItems.ARC_CHESTPLATE.get());
         tag(ItemTags.LEG_ARMOR).add(ModItems.ARC_LEGGINGS.get());

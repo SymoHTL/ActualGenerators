@@ -1,23 +1,19 @@
 package dev.symo.actualgenerators.item.gear;
 
-import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,7 +25,6 @@ import java.util.Locale;
  * <p>Every block goes through the player's own hands ({@code gameMode.destroyBlock}), so a claim is
  * asked for each, the enchantments on the drill count for each, and each is paid for on its own.
  */
-@EventBusSubscriber(modid = ActualGenerators.MODID)
 public class TuningDrillItem extends ArcToolItem {
     public enum Mode {
         SINGLE, FACE, VEIN;
@@ -137,7 +132,7 @@ public class TuningDrillItem extends ArcToolItem {
         try {
             for (BlockPos pos : rest) {
                 // Something that heard of the block before may have taken the drill, or emptied it.
-                if (player.getMainHandItem() != drill || !GearPower.canPay(player, drill, 0)) {
+                if (player.getMainHandItem() != drill || !GearPower.works(player, drill)) {
                     return;
                 }
                 if (player.level().mayInteract(player, pos)) {
@@ -149,28 +144,11 @@ public class TuningDrillItem extends ArcToolItem {
         }
     }
 
-    /**
-     * The moment a block is hit. In creative the block goes at once and {@link #mineBlock} is never
-     * asked, so the others go here; in every other mode a drill that cannot dig says why.
-     */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    static void onHit(PlayerInteractEvent.LeftClickBlock event) {
-        if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START || !(event.getEntity() instanceof ServerPlayer player)
-                || event.getHand() != InteractionHand.MAIN_HAND) {
-            return;
-        }
-        ItemStack tool = player.getMainHandItem();
-        if (!(tool.getItem() instanceof ArcToolItem) || tool.getItem() instanceof ArcCasterItem) {
-            return;
-        }
-        if (GearPower.grade(tool) < 0 || !player.hasInfiniteMaterials() && GearPower.energy(tool) <= 0) {
-            player.displayClientMessage(GearPower.saysWhyNot(tool), true);
-        } else if (player.isCreative() && tool.getItem() instanceof TuningDrillItem) {
-            Direction face = event.getFace();
-            BlockPos pos = event.getPos();
-            take(player, tool, DrillReach.alongWith(player.level(), player, tool, pos,
-                    face != null ? face : DrillReach.faceOf(player.level(), player, pos, player.level().getBlockState(pos))));
-        }
+    /** The others go before the block that is hit; the drill is not tuned by it. */
+    @Override
+    protected void hitInCreative(ServerPlayer player, ItemStack drill, BlockPos pos, @Nullable Direction face) {
+        take(player, drill, DrillReach.alongWith(player.level(), player, drill, pos,
+                face != null ? face : DrillReach.faceOf(player.level(), player, pos, player.level().getBlockState(pos))));
     }
 
     // ---- fighting with it
@@ -180,10 +158,14 @@ public class TuningDrillItem extends ArcToolItem {
         return GearStats.drillHit(grade);
     }
 
-    /** As the game's pickaxes. */
     @Override
     protected double hitSpeed() {
-        return -2.8;
+        return GearStats.drillHitSpeed();
+    }
+
+    @Override
+    public Component costs() {
+        return Component.translatable("gui.actualgenerators.gear.costs.drill", Numbers.grouped(GearStats.energyPerBlock()));
     }
 
     @Override
