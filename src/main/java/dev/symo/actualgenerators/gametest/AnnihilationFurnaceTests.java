@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
@@ -35,6 +36,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -52,6 +54,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -594,7 +597,7 @@ public final class AnnihilationFurnaceTests {
     }
 
     /** Right-clicks the north face of the controller with what is in hand, as a player standing in front of it would. */
-    private static void clickFront(GameTestHelper helper, ServerPlayer player, BlockPos controller) {
+    static void clickFront(GameTestHelper helper, ServerPlayer player, BlockPos controller) {
         BlockPos worldPos = helper.absolutePos(controller);
         BlockHitResult hit = new BlockHitResult(
                 worldPos.getCenter().relative(Direction.NORTH, 0.5), Direction.NORTH, worldPos, false);
@@ -790,6 +793,172 @@ public final class AnnihilationFurnaceTests {
                     helper.assertTrue(machine.buildRefused() > 0, "and the window says it was refused");
                     helper.assertTrue(!machine.isFormed(), "so the box is not formed");
                     helper.assertValueEqual(machine.buildBlocked(), 0, "nothing was in the way; it was not allowed");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A box that would reach past the world's top is not begun: up there nothing can be laid, a
+     * spot reads as air for ever, and every press took a casing for each of them (the acceptance
+     * judge, 2026-12-23).
+     */
+    @GameTest(template = ARENA)
+    public static void aBoxThatReachesOutOfTheWorldTakesNoBlockAndSaysSo(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos below = helper.absolutePos(CORNER);
+        // The controller stands one above the box's floor, so its top course is past the last block.
+        BlockPos controller = below.atY(level.getMaxBuildHeight() - 2);
+        try {
+            level.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+                    .setValue(MultiblockControllerBlock.FACING, Direction.NORTH), Block.UPDATE_ALL);
+            if (!(level.getBlockEntity(controller) instanceof AnnihilationFurnaceBlockEntity machine)) {
+                throw new GameTestAssertException("no furnace at the top of the world");
+            }
+            player.setPos(Vec3.atCenterOf(controller));
+            player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+            for (int press = 0; press < 2; press++) {
+                machine.startBuild(player);
+                for (int tick = 0; tick < 10; tick++) {
+                    machine.serverTick(level, controller, machine.getBlockState());
+                }
+            }
+            helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 64,
+                    "casings a player keeps whose box reaches out of the world");
+            helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.build.outside",
+                    "message.actualgenerators.build.outside"), "what each press said");
+            helper.assertTrue(!AsPlayer.place(level, player, controller.atY(level.getMaxBuildHeight()),
+                    Blocks.STONE.defaultBlockState()), "no block is laid past the world's top");
+        } finally {
+            BlockPos.betweenClosed(controller.offset(-4, -2, -4), controller.offset(4, 1, 4))
+                    .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * And a furnace that stands as high as the world goes is not taken down for one size taller:
+     * its old walls would have come off for a box that can never stand.
+     */
+    @GameTest(template = ARENA)
+    public static void aResizeThatReachesOutOfTheWorldLeavesTheBoxStanding(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        // The box's top course is the last one of the world.
+        BlockPos corner = CORNER.atY(level.getMaxBuildHeight() - HEIGHT - helper.absolutePos(BlockPos.ZERO).getY());
+        BlockPos controller = controllerPos(WIDTH).atY(corner.getY() + controllerPos(WIDTH).getY() - CORNER.getY());
+        int[] standing = new int[1];
+        int[] blocked = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(), WIDTH, HEIGHT, DEPTH, pos -> true);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the rig: a furnace stands as high as the world goes");
+                    standing[0] = casings(helper, corner);
+                    machine.setPreviewSize(Extent.HEIGHT, HEIGHT + 2);
+                    machine.planRebuild(player);
+                    blocked[0] = machine.planBlocked();
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
+                })
+                .thenExecuteAfter(20, () -> {
+                    int left = casings(helper, corner);
+                    boolean formed = furnace(helper, controller).isFormed();
+                    BlockPos.betweenClosed(corner, corner.offset(WIDTH, HEIGHT - 1, DEPTH)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    helper.assertValueEqual(left, standing[0], "casings of the box that stands");
+                    helper.assertTrue(formed, "and it still stands");
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 64,
+                            "casings the player keeps");
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.build.outside"),
+                            "what the press said");
+                    helper.assertTrue(blocked[0] > 0, "and the popover counts the blocks past the top as in the way");
+                })
+                .thenSucceed();
+    }
+
+    private static int casings(GameTestHelper helper, BlockPos corner) {
+        return (int) BlockPos.betweenClosedStream(corner, corner.offset(WIDTH, HEIGHT - 1, DEPTH))
+                .filter(pos -> helper.getBlockState(pos).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get())).count();
+    }
+
+    /**
+     * The floor of a furnace is the world: pouring on it is a block placed and taking it back a
+     * block broken, and a claim that lets everyone use its blocks still says no to both.
+     */
+    @GameTest(template = ARENA)
+    public static void aClaimIsAskedForTheFluidOnAFurnacesFloor(GameTestHelper helper) {
+        BlockPos controller = controllerPos(WIDTH);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos floor = helper.absolutePos(FLOOR);
+        Consumer<BlockEvent.EntityPlaceEvent> places = event -> event.setCanceled(event.getPos().equals(floor) || event.isCanceled());
+        Consumer<BlockEvent.BreakEvent> breaks = event -> event.setCanceled(event.getPos().equals(floor) || event.isCanceled());
+        helper.startSequence()
+                .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    NeoForge.EVENT_BUS.addListener(places);
+                    NeoForge.EVENT_BUS.addListener(breaks);
+                    try {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+                        clickFront(helper, player, controller);
+                        helper.assertBlock(FLOOR, block -> block == Blocks.AIR, "a refused bucket is not on the floor");
+                        helper.assertTrue(player.getMainHandItem().is(Items.LAVA_BUCKET), "it is still in the hand");
+                        helper.setBlock(FLOOR, Blocks.LAVA);
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+                        clickFront(helper, player, controller);
+                        helper.assertBlock(FLOOR, block -> block == Blocks.LAVA, "lava the claim keeps is still on the floor");
+                        helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "and the bucket is empty");
+                        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.build.refused",
+                                "message.actualgenerators.build.refused"), "what each click said");
+                    } finally {
+                        NeoForge.EVENT_BUS.unregister(places);
+                        NeoForge.EVENT_BUS.unregister(breaks);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A mod that takes a wall down itself while it is asked (a vein miner) has given the player
+     * its item: a resize that hands over another makes a casing out of nothing.
+     */
+    @GameTest(template = ARENA)
+    public static void aWallSomebodyElseTookDownMeanwhileIsNotHandedOverAgain(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, WIDTH);
+        // Out of a box five wide, so a resize takes it down.
+        BlockPos wall = helper.absolutePos(CORNER.offset(0, 3, 1));
+        int given = 128;
+        Consumer<BlockEvent.BreakEvent> other = event -> {
+            if (event.getPos().equals(wall) && event.getPlayer() == player) {
+                helper.getLevel().removeBlock(wall, false);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), WIDTH, HEIGHT, DEPTH, pos -> true);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), given));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    machine.setPreviewSize(Extent.WIDTH, 5);
+                    machine.setPreviewSize(Extent.DEPTH, 5);
+                    NeoForge.EVENT_BUS.addListener(other);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
+                })
+                .thenExecuteAfter(40, () -> {
+                    NeoForge.EVENT_BUS.unregister(other);
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the big box stands");
+                    // 25 walls came down, one of them by the other mod, and 97 went up.
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()),
+                            given - 97 + 24, "casings after a resize one of whose walls another mod took down");
                 })
                 .thenSucceed();
     }

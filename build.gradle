@@ -473,6 +473,43 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// Whether a player may set or break a block is asked in one place (machine/AsPlayer): spawn
+// protection and the event a claim mod answers, the block told to nobody until it may stand, and
+// another look after a break was asked, since whoever heard may have taken the block down itself.
+// Three places asked by hand, and each had one of the three wrong (2026-12-23). The gametests may
+// fire what they like. A place that changes the world for a player and asks NOBODY is not seen.
+def checkTheClaimIsAskedOneWay = tasks.register('checkTheClaimIsAskedOneWay') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def pattern = ~/\b(?:fireBlockBreak|onBlockPlace|onMultiBlockPlace|new\s+(?:BlockEvent\s*\.\s*)?(?:BreakEvent|EntityPlaceEvent|EntityMultiPlaceEvent))\s*\(/
+        def offenders = []
+        def asked = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            code.eachLine { line ->
+                if (line =~ pattern) {
+                    if (file.name == 'AsPlayer.java') {
+                        asked++
+                    } else {
+                        offenders << "${root.relativize(file.toPath())}: ${line.trim()}"
+                    }
+                }
+            }
+        }
+        if (asked != 2) {
+            throw new GradleException("checkTheClaimIsAskedOneWay: AsPlayer asks ${asked} times and not twice (a place, a break); nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkTheClaimIsAskedOneWay: a claim asked past machine/AsPlayer:\n  "
+                    + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkTheClaimIsAskedOneWay: a place and a break are asked in AsPlayer and nowhere else")
+    }
+}
+tasks.named('check') { dependsOn checkTheClaimIsAskedOneWay }
+
 // A step of a gametest sequence (thenExecute, thenWaitUntil) catches GameTestAssertException and
 // nothing else: any other exception thrown inside one ends the whole server ("Game test server
 // crashed"), with no "required tests" line and every later result lost. A rig helper that said

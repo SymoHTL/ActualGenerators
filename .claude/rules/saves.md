@@ -60,10 +60,19 @@ paths:
 
 ## Claims
 
-- **Anything that changes the world for a player asks the claim AS that player**: `CommonHooks.fireBlockBreak`,
-  `EventHooks.onBlockPlace`, `mayInteract`. The Photovore eats as its placer (`KEY_PLACER`), the card's flood asks for
-  every pad (`mayTouch`), a hatch swap is a break and then a place. Gates:
-  `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`, `LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`,
-  `HatchTierTests.aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`,
-  `HatchTierTests.aHatchSwapTheClaimRefusesToPlaceGivesTheOldHatchBack`; `-Pcompat` only `FtbChunksClaimTests` (its
-  players are exactly `ServerPlayer`: Architectury counts a subclass as a fake player).
+- **Anything that changes the world for a player asks the claim AS that player**, through `AsPlayer` (`mayInteract`,
+  then the place or the break event). The Photovore eats as its placer (`KEY_PLACER`), the card's flood asks for
+  every pad (`mayTouch`), a hatch swap is a break and then a place, a bucket on a furnace's floor is a place or a
+  break. A claim open to everyone's USE still refuses all of them. Gates:
+  - asked at all: `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
+    `LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`,
+    `HatchTierTests.aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`,
+    `HatchTierTests.aHatchSwapTheClaimRefusesToPlaceGivesTheOldHatchBack`,
+    `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock`,
+    `AnnihilationFurnaceTests.aClaimIsAskedForTheFluidOnAFurnacesFloor`; `-Pcompat` only `FtbChunksClaimTests` (its
+    players are exactly `ServerPlayer`: Architectury counts a subclass as a fake player);
+  - a refusal told to no neighbour: `WrenchOnMachinesTests.aRefusedTurnIsToldToNoNeighbour`;
+  - a block another mod took on the break event is not paid out twice:
+    `HatchTierTests.aHatchSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
+    `AnnihilationFurnaceTests.aWallSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
+    `PhotovoreTests.aLightSomebodyElseTookMeanwhileIsNoMeal`.

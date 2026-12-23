@@ -282,6 +282,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.build.blocked", "%s in the way");
         add("gui.actualgenerators.multiblock.build.refused", "%s not yours to build in");
         add("message.actualgenerators.build.refused", "You may not build there");
+        add("message.actualgenerators.build.outside", "Part of it would be outside the world: move the controller or pick a smaller size");
         add("message.actualgenerators.build.missing", "Out of %s");
         add("message.actualgenerators.build.nothing", "Nothing left to build");
         add("message.actualgenerators.build.started", "Building %s blocks");

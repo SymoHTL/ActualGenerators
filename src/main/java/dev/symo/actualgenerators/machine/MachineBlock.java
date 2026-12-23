@@ -39,7 +39,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -202,7 +201,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
             player.displayClientMessage(Component.translatable(whyNot), true);
             return;
         }
-        if (!PlaceAs.player(level, player, pos, state.setValue(FACING, state.getValue(FACING).getClockWise()))) {
+        if (!AsPlayer.place(level, player, pos, state.setValue(FACING, state.getValue(FACING).getClockWise()))) {
             player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
             return;
         }
@@ -217,12 +216,11 @@ public abstract class MachineBlock extends BaseEntityBlock {
      * block, as with a pickaxe. Gate {@code WrenchOnMachinesTests}.
      */
     public void takeDown(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
-        if (CommonHooks.fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled()) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
-            return;
-        }
-        if (!level.getBlockState(pos).is(this)) {
-            // Whoever heard the break event took it down there and then, and has what it gave.
+        AsPlayer.Break asked = AsPlayer.breaking(level, player, pos, state);
+        if (asked != AsPlayer.Break.MINE) {
+            if (asked == AsPlayer.Break.REFUSED) {
+                player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
+            }
             return;
         }
         BlockEntity machine = level.getBlockEntity(pos);

@@ -204,7 +204,9 @@ buttons have their ids to themselves").
   gives every claim back): a stranger's config card sets up no pad in the owner's claim and the
   owner's does; a stranger's Photovore eats no light in the owner's claim and the owner's own
   Photovore does; a stranger's Build lays nothing in a claim whose blocks everyone may use (so
-  the window opens) and the owner's lays the box. Broken on purpose 2026-12-12, each red with
+  the window opens) and the owner's lays the box; a stranger's bucket neither pours on nor takes
+  from the floor of a furnace in such a claim and the owner's does both (2026-12-23). Broken on
+  purpose 2026-12-12 (the bucket 2026-12-23: a pour and a take that ask nobody), each red with
   its own message: the card's claim check answering yes (`ConfigCardItem.mayTouch`), the
   Photovore asking `mayInteract` only, the build skipping the place event, and the Photovore's
   stand-in made the game's own fake player instead of one with its placer's id (red for the

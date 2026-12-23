@@ -112,6 +112,9 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `aBuildAsksPermissionForEveryBlock`, `aRebuildTakesDownOnlyItsOwnBlocksAndLaysTheRest`,
   `theSlidersKeepTheirSizeWhenTheWindowIsReopened`, `theWindowsBuildButtonLaysTheBox` and the helper
   `assertLaidFromTheGround`.
+- **A size that reaches past the world's top or bottom is refused before a block moves**: Build paid for every block
+  it could not lay up there. Gates: `AnnihilationFurnaceTests.aBoxThatReachesOutOfTheWorldTakesNoBlockAndSaysSo`,
+  `AnnihilationFurnaceTests.aResizeThatReachesOutOfTheWorldLeavesTheBoxStanding`.
 - **The tab says what the size still takes** (`needs`, `needLines`), walked by the client at most once a
   second and only while shown. Build takes what the list counts, a renamed block included. Gates:
   `MultiblockPlanTests.theShoppingListIsWhatBuildTakes`,
