@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.Map;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -70,6 +71,11 @@ public final class ItemFamily {
     public int formAt(int slot) {
         int larger = forms.size() - 1 - main();
         return slot <= larger ? main() + slot : forms.size() - 1 - slot;
+    }
+
+    /** The forms the way every door and window shows them: ingot, block, nugget. */
+    public List<ItemStack> inOrder() {
+        return IntStream.range(0, forms.size()).mapToObj(slot -> forms.get(formAt(slot))).toList();
     }
 
     /** Which of those slots a form has. */

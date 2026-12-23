@@ -333,7 +333,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.hatch.not_this_kind", "The %1$s takes no %2$s");
         add("message.actualgenerators.crate.empty", "Empty");
         add("message.actualgenerators.crate.no_filled_ones", "A Crate with something in it goes into no Crate");
-        add("message.actualgenerators.crate.another_kind", "Only %s goes into this Crate");
+        add("message.actualgenerators.crate.another_kind", "This Crate takes only %s");
         add("gui.actualgenerators.depot.no_room", "No Crate has room for it");
         add("message.actualgenerators.crate.holds", "%1$s: %2$s of %3$s");
         add("gui.actualgenerators.store.hatches", "Hatches: floor and crown only");

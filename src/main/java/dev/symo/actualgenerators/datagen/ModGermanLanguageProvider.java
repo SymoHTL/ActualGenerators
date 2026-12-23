@@ -551,7 +551,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.hatch.not_this_kind", "%1$s nimmt diese Luke nicht: %2$s");
         add("message.actualgenerators.crate.empty", "Leer");
         add("message.actualgenerators.crate.no_filled_ones", "Eine Kiste mit Inhalt passt in keine Kiste");
-        add("message.actualgenerators.crate.another_kind", "In diese Kiste passt nur %s");
+        add("message.actualgenerators.crate.another_kind", "Diese Kiste nimmt nur %s");
         add("gui.actualgenerators.depot.no_room", "Keine Kiste hat Platz dafür");
         add("message.actualgenerators.crate.holds", "%1$s: %2$s von %3$s");
         add("gui.actualgenerators.store.hatches", "Luken: nur Boden und Decke");
