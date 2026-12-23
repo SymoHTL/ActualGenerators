@@ -40,8 +40,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.common.util.BlockSnapshot;
-import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -199,21 +197,16 @@ public abstract class MachineBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
             return;
         }
-        if (!machine.mayTurn()) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.standing"), true);
+        String whyNot = machine.whyNoTurn();
+        if (whyNot != null) {
+            player.displayClientMessage(Component.translatable(whyNot), true);
             return;
         }
-        BlockSnapshot before = BlockSnapshot.create(level.dimension(), level, pos);
-        level.setBlock(pos, state.setValue(FACING, state.getValue(FACING).getClockWise()), UPDATE_ALL);
-        boolean refused = EventHooks.onBlockPlace(player, before, Direction.UP);
-        if (refused) {
-            level.setBlock(pos, state, UPDATE_ALL);
-        }
-        machine.turned();
-        if (refused) {
+        if (!PlaceAs.player(level, player, pos, state.setValue(FACING, state.getValue(FACING).getClockWise()))) {
             player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
             return;
         }
+        machine.turned();
         level.playSound(null, pos, state.getSoundType(level, pos, player).getPlaceSound(), SoundSource.BLOCKS, 0.5F, 1.2F);
     }
 
@@ -226,6 +219,10 @@ public abstract class MachineBlock extends BaseEntityBlock {
     public void takeDown(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
         if (CommonHooks.fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled()) {
             player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
+            return;
+        }
+        if (!level.getBlockState(pos).is(this)) {
+            // Whoever heard the break event took it down there and then, and has what it gave.
             return;
         }
         BlockEntity machine = level.getBlockEntity(pos);

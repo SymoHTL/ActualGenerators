@@ -725,7 +725,7 @@
   "item.actualgenerators.thermal_brine_bucket": "Thermalsole-Eimer",
   "item.actualgenerators.thermal_probe": "Thermosonde",
   "item.actualgenerators.thermal_probe.hint": "Benutzen: liest die Hitzetasche und die Erze unter diesem Chunk",
-  "item.actualgenerators.thermal_probe.no_ores": "Keine Erze für einen Bohrturm hier",
+  "item.actualgenerators.thermal_probe.no_ores": "Keine Erze für eine Bohranlage hier",
   "item.actualgenerators.thermal_probe.none": "Keine Hitzetasche unter diesem Chunk",
   "item.actualgenerators.thermal_probe.ore": "%s %s%%",
   "item.actualgenerators.thermal_probe.ores": "Für eine Bohranlage hier: %s",
@@ -736,6 +736,8 @@
   "item.actualgenerators.tier_upgrade.lower": "Schon Stufe %s oder besser",
   "item.actualgenerators.tier_upgrade.refused": "Nichts hier nimmt eine Stufe",
   "item.actualgenerators.tier_upgrade.tooltip": "Maschine: Tempo x%s, Charge x%s · Pad: %s Items/t, %s mB/t, %s FE/t",
+  "item.actualgenerators.tuned_to": "Auf %s Materialien abgestimmt",
+  "item.actualgenerators.tuned_to.one": "Auf %s Material abgestimmt",
   "item.actualgenerators.tungsten_dust": "Wolframstaub",
   "item.actualgenerators.tungsten_ingot": "Wolframbarren",
   "item.actualgenerators.ultimate_tier_upgrade": "Ultimatives Stufen-Upgrade",
@@ -751,6 +753,8 @@
   "item.actualgenerators.upgrade.speed": "Lässt eine Maschine schneller laufen, bis zu ihrem Limit. Der Stromverbrauch steigt überlinear.",
   "item.actualgenerators.upgrade.stack": "Verarbeitet mehr Items je Arbeitsgang statt öfter. Der Stromverbrauch steigt linear — der effiziente Weg zu skalieren.",
   "item.actualgenerators.wrench": "Schraubenschlüssel",
+  "item.actualgenerators.wrench.hint": "Dreht eine Maschine · Geduckt benutzt, baut er sie ab; ihre gespeicherten FE gehen verloren",
+  "item.actualgenerators.wrench.hint.hatch": "Geduckt an einer Luke benutzt, schaltet er deren automatischen Ein- oder Ausgang",
   "itemGroup.actualgenerators.main": "Actual Generators",
   "jade.actualgenerators.calibrating": "Kalibriert %s Hz",
   "jade.actualgenerators.coil_heat": "Hitze %s",
@@ -848,8 +852,10 @@
   "message.actualgenerators.build.started.one": "Baue %s Block",
   "message.actualgenerators.build.stopped": "Bau gestoppt",
   "message.actualgenerators.build.tooFar": "Bau gestoppt: du bist zu weit weg",
+  "message.actualgenerators.wrench.building": "Nicht gedreht: der Multiblock wird gerade gebaut",
+  "message.actualgenerators.wrench.half_down": "Nicht gedreht: halb abgebaut, Bauen drücken beendet die Größenänderung",
   "message.actualgenerators.wrench.off": "Auto-%s aus",
   "message.actualgenerators.wrench.on": "Auto-%s an",
   "message.actualgenerators.wrench.refused": "Du darfst hier keine Blöcke ändern",
-  "message.actualgenerators.wrench.standing": "Nicht gedreht: der Multiblock steht oder wird gerade gebaut"
+  "message.actualgenerators.wrench.standing": "Nicht gedreht: der Multiblock steht"
 }
