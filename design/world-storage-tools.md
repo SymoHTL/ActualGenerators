@@ -275,16 +275,31 @@ floor and crown only. Three sheets, drawn from the textures the blocks would hav
 - `art/mockups/candidates/store_windows.png`, by `art/mockups/generate_store_windows.py`, which stops
   when a line runs out of its window
 
-Asked of him: how the glass looks (framed / a thin line at every block / wired), what it is called
-(Sight Glass / Clear Reactor Glass / Vault Glass), what Build lays for walls, and the racks' name.
+His answers, the same day:
+
+| Asked | Pick |
+|---|---|
+| How the glass looks | "1: steel frame" |
+| Its name | "Structural Glass"; told that Mekanism has a block of that name: "Flux Glass" |
+| What Build lays for walls | "Whatever I carry": glass first, casing where the glass runs out |
+| The racks' name, per metal | "no its 1 rack type no?", then: "One Flux Rack, 4 cells" |
+
 Reactor Glass cannot be the glass of the stores: he picked it "not see through".
+
+**One Flux Rack** and not five. It is made empty, out of 4 Polymer and a Capacitance Cage, and has four
+cells. A crystal goes in with a click or at the crafting table (a rack and up to four crystals), metals
+may be mixed, each cell shows its own. A cell holds ten times its crystal, so four of a kind are the 40
+times of section 7. The vault doubles with every 200 crystals in it, which is every 50 full racks: an
+empty cell adds nothing. The drawn sheets still show five racks.
 
 Taken unless he says otherwise:
 
 - **Glass**: eight Glass round one Machine Casing give eight. It joins its own kind only, so its frame
   goes round the whole window; casing beside it runs on.
-- **Racks and Crates** join their own kind too: a rack its own metal, a Crate every Crate. The cells
-  of a rack are dark while it is loose and lit in a vault that stands.
+- **Racks and Crates** join their own kind too. The cells of a rack are dark while it is loose and lit
+  in a vault that stands.
+- **What is in a crystal** set into a rack goes over to the vault when it stands, as far as there is
+  room.
 - **The controller** stands in the front wall, one block above the floor, and is a door both ways for
   pipes, pads and AE2. No other controller has doors; the stores are the exception.
 - **A Crate alone** works as a drawer: a click with items puts them in, an empty hand takes a stack,
