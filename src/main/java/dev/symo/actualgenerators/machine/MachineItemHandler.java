@@ -16,7 +16,7 @@ import java.util.function.IntSupplier;
  *
  * <p>The limit is a supplier, so it follows the stack upgrades and the tier as they come and go:
  * an input slot holds a configured number of operations' worth of items, an output slot as many
- * operations' worth of results, and never less than a vanilla stack. That is what makes a machine's throughput the
+ * operations' worth of results, in whole stacks. That is what makes a machine's throughput the
  * batch and only the batch. An AE2 pattern provider pushes until insertion is refused, so the slot
  * limit <em>is</em> the items per tick a machine can be fed, and a slot capped at sixty-four would
  * cap a netherite machine at sixty-four a tick whatever its batch said. More slots would only move

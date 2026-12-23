@@ -55,8 +55,8 @@ More items per operation. A machine never does more than one operation a tick, w
 onto it, so once it finishes something every tick the only way to more throughput is a bigger
 operation.
 
-The slots grow with the batch: each holds eight operations' worth (a server config), never less
-than a stack, so a netherite machine with a full stack row holds a few hundred ore where a bare
+The slots grow with the batch: each holds eight operations' worth (a server config), rounded up
+to whole stacks, so a netherite machine with a full stack row holds a few hundred ore where a bare
 one holds sixty-four. A pattern provider pushes until the slot says no, so the batch is the only
 cap on what a machine can be fed.
 
