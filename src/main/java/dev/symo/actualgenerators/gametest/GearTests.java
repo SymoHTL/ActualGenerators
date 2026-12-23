@@ -61,6 +61,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -943,19 +944,7 @@ public final class GearTests {
         BlockPos hive = new BlockPos(6, 2, 4);
         BlockState full = Blocks.BEEHIVE.defaultBlockState().setValue(BeehiveBlock.HONEY_LEVEL, 5);
         ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 0)));
-        // A wolf looks its owner up among the players of the level, and a test's player never joined.
-        Wolf wolf = new Wolf(EntityType.WOLF, helper.getLevel()) {
-            @Override
-            public LivingEntity getOwner() {
-                return player;
-            }
-        };
-        wolf.tame(player);
-        wolf.setNoAi(true);
-        wolf.setPos(helper.absoluteVec(new Vec3(6.5, 2, 6.5)));
-        helper.getLevel().addFreshEntity(wolf);
-        wolf.setBodyArmorItem(new ItemStack(Items.WOLF_ARMOR));
-        player.setPos(wolf.position().add(1, 0, 0));
+        Wolf wolf = wolfInArmour(helper, player);
         Runnable clicks = () -> {
             helper.setBlock(pumpkin, Blocks.PUMPKIN);
             helper.setBlock(hive, full);
@@ -982,6 +971,73 @@ public final class GearTests {
         LogicPadTests.rightClick(helper, player, pumpkin, false);
         LogicPadTests.rightClick(helper, player, hive, false);
         helper.assertValueEqual(charge(player), 3L * A_BLOCK, "FE left after two clicks that did nothing");
+
+        // In creative nothing is paid, so a crystal with nothing in it will do for all three.
+        int told = LogicPadTests.heard(player).size();
+        player.setGameMode(GameType.CREATIVE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 0)));
+        wolf.setBodyArmorItem(new ItemStack(Items.WOLF_ARMOR));
+        clicks.run();
+        helper.assertBlockPresent(Blocks.CARVED_PUMPKIN, pumpkin);
+        helper.assertValueEqual(helper.getBlockState(hive).getValue(BeehiveBlock.HONEY_LEVEL), 0, "honey left in the hive in creative");
+        helper.assertTrue(!wolf.hasArmor(), "the wolf's armour is off in creative");
+        helper.assertTrue(player.getMainHandItem().is(ModItems.ARC_CUTTER.get()), "the cutter is back in the hand after the wolf");
+        helper.assertValueEqual(LogicPadTests.heard(player).size(), told, "messages after the clicks in creative");
+        wolf.discard();
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** A wolf of the player's own. It looks its owner up among the players of the level, and a test's player never joined. */
+    private static Wolf wolfInArmour(GameTestHelper helper, ServerPlayer owner) {
+        Wolf wolf = new Wolf(EntityType.WOLF, helper.getLevel()) {
+            @Override
+            public LivingEntity getOwner() {
+                return owner;
+            }
+        };
+        wolf.tame(owner);
+        wolf.setNoAi(true);
+        wolf.setPos(helper.absoluteVec(new Vec3(6.5, 2, 6.5)));
+        helper.getLevel().addFreshEntity(wolf);
+        wolf.setBodyArmorItem(new ItemStack(Items.WOLF_ARMOR));
+        owner.setPos(wolf.position().add(1, 0, 0));
+        return wolf;
+    }
+
+    /** A claim that refuses the click on a block or on a mob is heard before the cutter does anything. */
+    @GameTest(template = ARENA)
+    public static void aClaimKeepsAPumpkinAHiveAndAWolfsArmour(GameTestHelper helper) {
+        BlockPos pumpkin = new BlockPos(4, 2, 4);
+        BlockPos hive = new BlockPos(6, 2, 4);
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 3 * A_BLOCK)));
+        Wolf wolf = wolfInArmour(helper, player);
+        helper.setBlock(pumpkin, Blocks.PUMPKIN);
+        helper.setBlock(hive, Blocks.BEEHIVE.defaultBlockState().setValue(BeehiveBlock.HONEY_LEVEL, 5));
+        Consumer<PlayerInteractEvent.RightClickBlock> blocks = event -> event.setCanceled(event.isCanceled() || event.getEntity() == player);
+        Consumer<PlayerInteractEvent.EntityInteract> mobs = event -> event.setCanceled(event.isCanceled() || event.getEntity() == player);
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, blocks);
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.EntityInteract.class, mobs);
+        try {
+            LogicPadTests.rightClick(helper, player, pumpkin, false);
+            LogicPadTests.rightClick(helper, player, hive, false);
+            player.interactOn(wolf, InteractionHand.MAIN_HAND);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(blocks);
+            NeoForge.EVENT_BUS.unregister(mobs);
+        }
+        List<String> taken = new ArrayList<>();
+        if (!helper.getBlockState(pumpkin).is(Blocks.PUMPKIN)) {
+            taken.add("pumpkin");
+        }
+        if (helper.getBlockState(hive).getValue(BeehiveBlock.HONEY_LEVEL) != 5) {
+            taken.add("hive");
+        }
+        if (!wolf.hasArmor()) {
+            taken.add("wolf");
+        }
+        helper.assertValueEqual(taken, List.of(), "what the cutter took in a claim");
+        helper.assertValueEqual(charge(player), 3L * A_BLOCK, "FE left after three clicks a claim refused");
         wolf.discard();
         sweep(helper);
         helper.succeed();

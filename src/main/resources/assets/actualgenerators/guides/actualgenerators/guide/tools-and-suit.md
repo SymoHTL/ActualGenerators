@@ -79,7 +79,7 @@ what stands straight under or over those. Keep a house of the same wood clear of
 
 It also strips logs, scrapes copper, shears sheep, carves pumpkins, empties hives and takes a wolf's armour off. It
 takes leaves and cobwebs whole and cuts everything else an axe cuts. A block, a hit on a mob and a click that does something cost 200 FE each, leaves nothing.
-Mangroves and the fungi of the Nether are cut log by log.
+Mangroves, the fungi of the Nether and trees that lean more than four logs to the side are cut log by log.
 
 <RecipeFor id="actualgenerators:arc_cutter" />
 

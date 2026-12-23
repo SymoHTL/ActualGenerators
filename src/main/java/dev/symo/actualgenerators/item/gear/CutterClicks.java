@@ -58,11 +58,18 @@ final class CutterClicks {
                 || !(event.getTarget() instanceof Wolf wolf) || !wolf.isOwnedBy(player) || !wolf.hasArmor()) {
             return;
         }
-        if (GearPower.liveGrade(cutter) < 0) {
+        if (!GearPower.works(player, cutter)) {
             ArcCutterItem.refused(true, cutter, player);
             return;
         }
-        InteractionResult did = wolf.interact(player, event.getHand());
+        // The wolf asks the hand, and in creative the cutter in it may have nothing left to shear with.
+        player.setItemInHand(event.getHand(), new ItemStack(Items.SHEARS));
+        InteractionResult did;
+        try {
+            did = wolf.interact(player, event.getHand());
+        } finally {
+            player.setItemInHand(event.getHand(), cutter);
+        }
         if (did.consumesAction()) {
             if (!wolf.hasArmor()) {
                 ArcCutterItem.paid(did, cutter, player);
