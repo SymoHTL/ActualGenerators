@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.WholePush;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -15,10 +16,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -26,6 +29,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -66,6 +70,8 @@ public final class ForeignInventories {
                 (level, pos, state, blockEntity, side) -> installed(level, pos, IFluidHandler.class), STAND_IN);
         event.registerBlock(Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, blockEntity, side) -> installed(level, pos, IEnergyStorage.class), STAND_IN);
+        event.registerItem(Capabilities.FluidHandler.ITEM,
+                (stack, context) -> Flask.isOne(stack) ? new Flask(stack) : null, STAND_IN);
         Chemicals.ask(new StandInChemicals());
         WholePush.ask(new ForeignMachines() {
             @Override
@@ -110,6 +116,90 @@ public final class ForeignInventories {
         INSTALLED.put(GlobalPos.of(helper.getLevel().dimension(), absolute), handler);
         helper.getLevel().updateNeighborsAt(absolute, STAND_IN);
         return handler;
+    }
+
+    /**
+     * A container of lava that moves so much a call and holds sixteen buckets, as Mekanism's Gauge
+     * Dropper does with 250 mB; one that moves nothing refuses what it is given.
+     */
+    static final class Flask implements IFluidHandlerItem {
+        private static final String CALL = "ActualGeneratorsFlaskCall";
+        private static final String HELD = "ActualGeneratorsFlaskHeld";
+        private final ItemStack stack;
+
+        private Flask(ItemStack stack) {
+            this.stack = stack;
+        }
+
+        static ItemStack of(int aCall, int held) {
+            ItemStack stack = new ItemStack(STAND_IN);
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                tag.putInt(CALL, aCall);
+                tag.putInt(HELD, held);
+            });
+            return stack;
+        }
+
+        static boolean isOne(ItemStack stack) {
+            return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(CALL);
+        }
+
+        static int held(ItemStack stack) {
+            return read(stack, HELD);
+        }
+
+        private static int read(ItemStack stack, String key) {
+            return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt(key);
+        }
+
+        private int move(int wanted, int room, int sign, FluidAction action) {
+            int moved = Math.min(Math.min(wanted, room), read(stack, CALL));
+            if (action.execute()) {
+                CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(HELD, tag.getInt(HELD) + sign * moved));
+            }
+            return moved;
+        }
+
+        @Override
+        public ItemStack getContainer() {
+            return stack;
+        }
+
+        @Override
+        public int getTanks() {
+            return 1;
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return new FluidStack(Fluids.LAVA, held(stack));
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            return 16_000;
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack fluid) {
+            return fluid.is(Fluids.LAVA);
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            return isFluidValid(0, resource) ? move(resource.getAmount(), getTankCapacity(0) - held(stack), 1, action) : 0;
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            return isFluidValid(0, resource) ? drain(resource.getAmount(), action) : FluidStack.EMPTY;
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            int moved = move(maxDrain, held(stack), -1, action);
+            return moved == 0 ? FluidStack.EMPTY : new FluidStack(Fluids.LAVA, moved);
+        }
     }
 
     /**

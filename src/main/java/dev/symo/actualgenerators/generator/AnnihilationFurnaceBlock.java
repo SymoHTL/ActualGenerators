@@ -28,6 +28,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -75,19 +76,39 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
             return ItemInteractionResult.SUCCESS;
         }
         BlockPos spot = firstOnTheFloor(level, furnace.structure(), pouring);
-        Bucketful bucketful = new Bucketful(pouring || spot == null ? FluidStack.EMPTY
-                : new FluidStack(level.getFluidState(spot).getType(), FluidType.BUCKET_VOLUME));
-        // Tried first: the world is asked and changed only for a bucket that then goes through.
-        if (spot == null || !move(stack, bucketful, asker, pouring, false).isSuccess()) {
-            player.displayClientMessage(Component.translatable(pouring
-                    ? "block.actualgenerators.annihilation_furnace.floor_full"
-                    : "block.actualgenerators.annihilation_furnace.floor_empty"), true);
+        if (spot == null) {
+            say(player, pouring ? "floor_full" : "floor_empty");
+            return ItemInteractionResult.CONSUME;
+        }
+        FluidStack there = pouring ? FluidStack.EMPTY
+                : new FluidStack(level.getFluidState(spot).getType(), FluidType.BUCKET_VOLUME);
+        // Asked first: the world is asked and changed only for a bucket that then goes through.
+        int moves = movesAClick(stack, there);
+        if (moves < FluidType.BUCKET_VOLUME) {
+            say(player, moves > 0 ? "floor_whole_buckets" : "floor_not_this");
         } else if (pouring ? pour(server, asker, spot, stack, held) : take(server, asker, spot)) {
-            player.setItemInHand(hand, move(stack, bucketful, asker, pouring, true).getResult());
-        } else {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.refused"), true);
+            player.setItemInHand(hand, move(stack, new Bucketful(there), asker, pouring).getResult());
         }
         return ItemInteractionResult.CONSUME;
+    }
+
+    private static void say(Player player, String what) {
+        player.displayClientMessage(Component.translatable("block.actualgenerators.annihilation_furnace." + what), true);
+    }
+
+    /**
+     * How much of a bucket the container gives in one go, or takes of what is {@code there}.
+     * {@link FluidUtil}'s own trial calls any amount a success, and the floor has whole buckets
+     * only: a container that takes 250 mB a call emptied the floor and stayed empty. Gate
+     * {@code AnnihilationFurnaceTests.aContainerThatMovesNoWholeBucketLeavesAFurnacesFloorAsItWas}.
+     */
+    private static int movesAClick(ItemStack container, FluidStack there) {
+        IFluidHandlerItem one = container.copyWithCount(1).getCapability(Capabilities.FluidHandler.ITEM);
+        if (one == null) {
+            return 0;
+        }
+        return there.isEmpty() ? one.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE).getAmount()
+                : one.fill(there, IFluidHandler.FluidAction.SIMULATE);
     }
 
     /** The first empty block of the floor, or the first with a source that heats, or null. */
@@ -102,24 +123,30 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
         return null;
     }
 
-    private static FluidActionResult move(ItemStack held, Bucketful floor, Player player, boolean pouring, boolean really) {
-        return pouring ? FluidUtil.tryEmptyContainerAndStow(held, floor, null, FluidType.BUCKET_VOLUME, player, really)
-                : FluidUtil.tryFillContainerAndStow(held, floor, null, FluidType.BUCKET_VOLUME, player, really);
+    private static FluidActionResult move(ItemStack held, Bucketful floor, Player player, boolean pouring) {
+        return pouring ? FluidUtil.tryEmptyContainerAndStow(held, floor, null, FluidType.BUCKET_VOLUME, player, true)
+                : FluidUtil.tryFillContainerAndStow(held, floor, null, FluidType.BUCKET_VOLUME, player, true);
     }
 
     /**
      * The floor is the world, and a claim that lets everyone use its blocks still says no to a
-     * bucket: a pour is a block placed by this player and a take a block broken. Gate
+     * bucket: a pour is a block placed by this player and a take a block broken. Either says why
+     * not. Gate
      * {@code AnnihilationFurnaceTests.aClaimIsAskedForTheFluidOnAFurnacesFloor}.
      */
     private static boolean pour(ServerLevel level, ServerPlayer player, BlockPos spot, ItemStack bucket, FluidStack held) {
-        return player.mayUseItemAt(spot, Direction.UP, bucket)
-                && AsPlayer.place(level, player, spot, held.getFluid().defaultFluidState().createLegacyBlock());
+        if (player.mayUseItemAt(spot, Direction.UP, bucket)
+                && AsPlayer.place(level, player, spot, held.getFluid().defaultFluidState().createLegacyBlock())) {
+            return true;
+        }
+        player.displayClientMessage(Component.translatable("message.actualgenerators.build.refused"), true);
+        return false;
     }
 
     private static boolean take(ServerLevel level, ServerPlayer player, BlockPos spot) {
-        return AsPlayer.breaking(level, player, spot, level.getBlockState(spot)) == AsPlayer.Break.MINE
-                && level.setBlock(spot, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        AsPlayer.Break asked = AsPlayer.breaking(level, player, spot, level.getBlockState(spot));
+        asked.sayWhyNot(player);
+        return asked == AsPlayer.Break.MINE && level.setBlock(spot, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
     }
 
     /**

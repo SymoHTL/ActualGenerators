@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.machine.multiblock;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -61,7 +62,9 @@ public class HatchBlockItem extends BlockItem {
         // A swap is a break and a place by this player, and a claim mod hears both: the break
         // first, while nothing has changed yet, so a refusal leaves the wall as it was.
         ServerLevel server = taker.serverLevel();
-        if (AsPlayer.breaking(server, taker, pos, there) != AsPlayer.Break.MINE) {
+        AsPlayer.Break asked = AsPlayer.breaking(server, taker, pos, there);
+        asked.sayWhyNot(taker);
+        if (asked != AsPlayer.Break.MINE) {
             return InteractionResult.FAIL;
         }
         BlockEntity was = level.getBlockEntity(pos);
@@ -74,6 +77,7 @@ public class HatchBlockItem extends BlockItem {
             // stays in hand and the spot stays empty. Never the old block back: its slots are
             // already on the floor, and restoring them would make them twice.
             giveBack(player, old);
+            player.displayClientMessage(Component.translatable("message.actualgenerators.build.refused"), true);
             return InteractionResult.FAIL;
         }
         SoundType sound = placed.getSoundType(level, pos, player);

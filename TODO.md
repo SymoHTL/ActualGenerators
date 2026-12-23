@@ -54,6 +54,10 @@ machienes/multiblocks / 4 more stuff"
 - [ ] His to change in it: a plain click on a hatch still opens its window; a standing multiblock's
   controller can be taken down by the crouched click; the FE in the machine is lost, a Surge Bank's
   too, as under a pickaxe.
+- [ ] A press of Build or Resize that has to wait for its walk (the ninth within a second or two on one
+  controller) is dropped without a word when another player presses the same controller before its turn
+  comes (`MultiblockControllerBlockEntity.mayWalk` keeps one waiting press). Found by the acceptance judge
+  2026-12-23 reading the code; older than the Wrench, nobody has reported it.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
@@ -893,6 +897,15 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - [ ] **A crusher keeps its calibrations when it comes off (2026-12-23)**. Calibrate a Resonance Crusher on iron
       ore, break it or take it down: its tooltip says "Tuned to 1 material"; placed back it crushes iron at full
       speed at once.
+- [ ] **What the review of the Wrench changed besides (2026-12-23)**. (1) A formed Annihilation Furnace: a bucket of
+      lava used on the controller goes on to the floor, an empty one takes it back. With Mekanism's Gauge Dropper the
+      lava stays and the line over the hotbar says "Only a whole bucket goes on or off the floor". In a claim that
+      lets others use blocks and not build, a friend's bucket changes nothing and says "You may not build there" or "You may not change blocks here". (2) A controller placed a
+      few blocks under the world's top, Build pressed: "Part of it would be outside the world: move the controller
+      or pick a smaller size", and no casing leaves the inventory. (3) Name a stack of Machine Casing in an anvil and press Build: it lays them.
+      (4) In the recipe viewer, a calculator's Blocks page: where the bill is longer than the page its heading reads
+      "Made of (+3)", the number of lines left out. The steel page draws the Crude Blast Furnace, the pages for
+      tungsten and aluminium the Electric one.
 - [ ] **The Growth Chamber, the Drilling Rig and the Particle Collider (2026-12-22; no test loads the
       client's side)**. In the showroom (`runClient -Pshowroom`, `/showroom go plants`) the three stand
       at their first size and run. For the building: creative, flat ground, each controller placed alone, its window opened, the

@@ -147,7 +147,9 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
 
 - **Annihilation Furnace**: shell is the Extreme Temperature Casing; runs on heat and pays by efficiency
   (heat x load scales what a batch PAYS, never its duration); the floor is poured through the controller, and
-  Corium on it never cools.
+  Corium on it never cools. **The floor has whole buckets only**: a container that moves less in a click, asked
+  itself and not through `FluidUtil`'s trial (any amount is a success there), changes nothing and is told why.
+  Gate: `AnnihilationFurnaceTests.aContainerThatMovesNoWholeBucketLeavesAFurnacesFloorAsItWas`.
 - **Crude Blast Furnace** (`knowledge/crude-blast-furnace.md`): 3x3 of Refractory Bricks, three or four tall,
   no FE at all, fire a burn-tick pool from any coal, consume-first, makes steel and nothing else. It stokes
   before it takes the batch, so a fuel that is also an ingredient is not counted twice (HAZARD: no shipped
