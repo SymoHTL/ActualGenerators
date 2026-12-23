@@ -82,6 +82,12 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         return super.previewLabel(width, width, width);
     }
 
+    /** A cube, whatever height and depth it is asked with: its one slider is the width. */
+    @Override
+    public final BlockPos[] bounds(int width, int height, int depth) {
+        return super.bounds(width, width, width);
+    }
+
     /** Every size there is stands in one place: tried the largest first. */
     @Override
     protected final Stream<BlockPos[]> locate(ServerLevel level) {

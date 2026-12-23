@@ -927,6 +927,48 @@ public final class EnergyBalanceTests {
         helper.succeed();
     }
 
+    /** The Flux Vault, full of one crystal's racks: what each size of it holds, the smallest crystal and the best. */
+    @GameTest(template = PLATFORM)
+    public static void fluxVaultCapacity(GameTestHelper helper) {
+        for (int kind : new int[]{0, dev.symo.actualgenerators.registry.ModItems.fluxCrystals().size() - 1}) {
+            long before = 0;
+            for (int inside = 1; inside <= 7; inside += 2) {
+                int[] crystals = new int[dev.symo.actualgenerators.registry.ModItems.fluxCrystals().size()];
+                crystals[kind] = 4 * inside * inside * inside;
+                long holds = dev.symo.actualgenerators.storage.FluxVaultBlockEntity.capacityOf(crystals);
+                note("flux_vault", kind == 0 ? "bare" : "max", String.format(Locale.ROOT, "%d wide, %,d crystals: holds %,d FE",
+                        inside + 2, crystals[kind], holds));
+                helper.assertTrue(holds > before * inside, "a larger vault is worth more than its room alone: " + holds + " after " + before);
+                before = holds;
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The Stratum Tank and the Depot take no power: their number is what a block of room is worth. */
+    @GameTest(template = PLATFORM)
+    public static void stratumTankCapacity(GameTestHelper helper) {
+        for (int inside = 1; inside <= 7; inside += 2) {
+            int holds = dev.symo.actualgenerators.storage.StratumTankBlockEntity.capacityOf(inside * inside * inside);
+            note("stratum_tank", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide: holds %,d buckets", inside + 2, holds / 1_000));
+            helper.assertTrue(holds > 0 && holds < Integer.MAX_VALUE, "a tank " + (inside + 2) + " wide holds a number a pipe can read: " + holds);
+        }
+        helper.succeed();
+    }
+
+    /** See {@link #stratumTankCapacity}: a Crate for every block of room. */
+    @GameTest(template = PLATFORM)
+    public static void depotCapacity(GameTestHelper helper) {
+        int crate = dev.symo.actualgenerators.config.ServerConfig.valueOr(dev.symo.actualgenerators.config.ServerConfig.CRATE_ITEMS, 65_536);
+        for (int inside = 1; inside <= 7; inside += 2) {
+            int crates = inside * inside * inside;
+            note("depot", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide, %,d Crates: holds %,d items",
+                    inside + 2, crates, (long) crates * crate));
+        }
+        helper.assertTrue(crate >= 64, "a Crate holds a stack at the least: " + crate);
+        helper.succeed();
+    }
+
     /** The injector's price is per item, per bucket and per FE moved, never per tick. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void energyInjectorPrices(GameTestHelper helper) {

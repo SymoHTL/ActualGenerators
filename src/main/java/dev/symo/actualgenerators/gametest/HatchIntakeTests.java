@@ -309,6 +309,42 @@ public final class HatchIntakeTests {
 
     // ------------------------------------------------------------------ the rig
 
+    /**
+     * A Depot with two Crates: with a Filter for iron dust in its input hatch it takes the dust and
+     * leaves the rest of the drawer, and without one it takes both kinds there is a Crate for.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void depotPullsOnlyWhatItUses(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(ModItems.IRON_DUST.get()));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+                    StoreRigs.crate(helper, rig.inside(1, 0, 0), ItemStack.EMPTY, 0);
+                    ForeignInventories.install(helper, rig.crown().above(), drawer);
+                    rig.lay(HatchKind.ITEM);
+                })
+                .thenExecuteAfter(10, () -> {
+                    rig.depot();
+                    HatchBlockEntity hatch = rig.hatch(rig.crown());
+                    hatch.filter().setStackInSlot(0, StoreRigs.only(new ItemStack(ModItems.IRON_DUST.get())));
+                    hatch.setAuto(true);
+                })
+                .thenExecuteAfter(60, () -> {
+                    helper.assertValueEqual(kinds(rig), List.of(ModItems.IRON_DUST.get()),
+                            "what a Depot takes through a hatch whose Filter names iron dust");
+                    rig.hatch(rig.crown()).filter().setStackInSlot(0, ItemStack.EMPTY);
+                })
+                .thenExecuteAfter(60, () -> helper.assertTrue(kinds(rig).size() == 2 && kinds(rig).contains(Items.DIRT),
+                        "without the Filter the dirt comes in too, but the Depot holds " + kinds(rig)))
+                .thenSucceed();
+    }
+
+    private static List<Item> kinds(StoreRigs.Store depot) {
+        return depot.depot().stock().holdings().stream().filter(holding -> holding.count() > 0)
+                .map(holding -> holding.family().forms().get(holding.family().main()).getItem()).toList();
+    }
+
     private record Door(BlockPos hatch, BlockPos past, Object store) {
     }
 

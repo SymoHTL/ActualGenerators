@@ -141,7 +141,8 @@ public final class BillTests {
             Map.entry("geothermal_tap", 3), Map.entry("surge_bank", 3), Map.entry("photovore", 3),
             Map.entry("flux_coupler", 3),
             Map.entry("annihilation_furnace", 4),
-            Map.entry("tesla_array", 5));
+            Map.entry("tesla_array", 5),
+            Map.entry("stratum_tank", 2), Map.entry("flux_vault", 3), Map.entry("depot", 3));
 
     /**
      * Every machine of a cost tier costs at least this many times the dearest of the tier below

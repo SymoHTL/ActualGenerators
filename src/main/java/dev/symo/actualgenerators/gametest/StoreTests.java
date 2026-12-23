@@ -1,0 +1,659 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.menu.DepotMenu;
+import dev.symo.actualgenerators.menu.StratumTankMenu;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CrateBlock;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.DepotBlockEntity;
+import dev.symo.actualgenerators.storage.DepotStock;
+import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
+import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** The Stratum Tank, the Flux Vault and the Depot, and the rack and the Crate that go inside. */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public class StoreTests {
+    private static final String PLATFORM = "platform";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    private static final BlockPos SPOT = new BlockPos(2, 2, 2);
+    /** Ticks a laid structure has had its look at itself after. */
+    private static final int STANDS = 5;
+
+    // ------------------------------------------------------------------ the rack and the vault
+
+    /** Ten times each crystal, and all of it twice with every two hundred crystals beside each other. */
+    @GameTest(template = ARENA)
+    public static void aVaultHoldsTenTimesItsCrystalsAndMoreTheMoreThereAre(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
+        StoreRigs.rack(helper, rig.inside(0, 0, 0), 0);
+        StoreRigs.rack(helper, rig.inside(1, 0, 0), 0);
+        StoreRigs.rack(helper, rig.inside(2, 2, 2), 4);
+        rig.lay(HatchKind.ENERGY);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    FluxVaultBlockEntity vault = rig.vault();
+                    helper.assertValueEqual(List.of(vault.crystals(0), vault.crystals(1), vault.crystals(4)), List.of(8, 0, 4),
+                            "the Lead, Nickel and Darmstadtium crystals the vault counts");
+                    int factor = ServerConfig.valueOr(ServerConfig.VAULT_CRYSTAL_FACTOR, 10);
+                    int doubling = ServerConfig.valueOr(ServerConfig.VAULT_CRYSTALS_PER_DOUBLING, 200);
+                    double alone = factor * (8.0 * crystal(0).capacity() + 4.0 * crystal(4).capacity());
+                    helper.assertValueEqual(vault.energyStorage().capacity(), Math.round(alone * Math.pow(2, 12.0 / doubling)),
+                            "FE a vault holds with eight Lead and four Darmstadtium crystals");
+                    long one = FluxVaultBlockEntity.capacityOf(new int[]{doubling, 0, 0, 0, 0});
+                    long two = FluxVaultBlockEntity.capacityOf(new int[]{2 * doubling, 0, 0, 0, 0});
+                    helper.assertValueEqual(two, 4 * one, "FE of twice " + doubling + " crystals: twice as many, each worth twice as much");
+                })
+                .thenSucceed();
+    }
+
+    /** Each quarter of a rack's face is a cell: a crystal goes in there, a second one hands the first back. */
+    @GameTest(template = PLATFORM)
+    public static void eachCellOfARackIsClickedOnItsOwn(GameTestHelper helper) {
+        helper.setBlock(SPOT, ModBlocks.FLUX_RACK.get());
+        FluxRackBlockEntity rack = EnergyBalanceTests.at(helper, SPOT, FluxRackBlockEntity.class);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        for (Direction face : Direction.Plane.HORIZONTAL) {
+            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                ItemStack held = new ItemStack(crystal(cell), 2);
+                FluxCrystalItem.setEnergy(held, 1_000L * (cell + 1));
+                player.setItemInHand(InteractionHand.MAIN_HAND, held);
+                click(helper, player, SPOT, face, cell % 2 == 0 ? 0.25 : 0.75, cell < 2 ? 0.75 : 0.25, false);
+                helper.assertTrue(rack.crystal(cell).is(crystal(cell)), "the click on the " + face + " face's cell " + cell
+                        + " put the crystal in there, but it holds " + rack.crystal(cell));
+                helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "crystals left of two in the hand");
+                helper.assertValueEqual(FluxCrystalItem.energyOf(rack.crystal(cell)), 1_000L * (cell + 1), "FE on the crystal in the cell");
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(crystal(4)));
+            click(helper, player, SPOT, face, 0.25, 0.75, false);
+            helper.assertTrue(rack.crystal(0).is(crystal(4)), "a crystal clicked into a full cell takes its place");
+            helper.assertValueEqual(count(player, crystal(0)), 1, "and the one that was in there is the player's again");
+            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                player.getInventory().clearContent();
+                click(helper, player, SPOT, face, cell % 2 == 0 ? 0.25 : 0.75, cell < 2 ? 0.75 : 0.25, false);
+                helper.assertTrue(rack.crystal(cell).isEmpty(), "an empty hand takes cell " + cell + "'s crystal out");
+                helper.assertValueEqual(count(player, crystal(cell == 0 ? 4 : cell)), 1, "and holds it, from cell " + cell);
+            }
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    /** A rack and up to four crystals on a crafting grid, any metals together: the same rack, filled. */
+    @GameTest(template = PLATFORM)
+    public static void aRackIsFilledOnTheCraftingGrid(GameTestHelper helper) {
+        ItemStack charged = new ItemStack(crystal(2));
+        FluxCrystalItem.setEnergy(charged, 12_345L);
+        ItemStack made = craft(helper, ModBlocks.FLUX_RACK.toStack(), new ItemStack(crystal(0)), charged, new ItemStack(crystal(4)));
+        NonNullList<ItemStack> cells = FluxRackBlockEntity.crystalsIn(made);
+        helper.assertValueEqual(cells.stream().map(ItemStack::getItem).toList(),
+                List.<Item>of(crystal(0), crystal(2), crystal(4), Items.AIR), "the cells of a rack crafted with three crystals");
+        helper.assertValueEqual(FluxCrystalItem.energyOf(cells.get(1)), 12_345L, "FE on the crystal that was charged");
+        ItemStack more = craft(helper, made, new ItemStack(crystal(1)));
+        helper.assertValueEqual(FluxRackBlockEntity.crystalsIn(more).stream().map(ItemStack::getItem).toList(),
+                List.<Item>of(crystal(0), crystal(2), crystal(4), crystal(1)), "and once more with a fourth");
+        helper.assertTrue(craft(helper, ModBlocks.FLUX_RACK.toStack(), new ItemStack(crystal(0)), new ItemStack(crystal(0)),
+                new ItemStack(crystal(0)), new ItemStack(crystal(0)), new ItemStack(crystal(0))).isEmpty(), "five crystals fit no rack");
+        helper.succeed();
+    }
+
+    /** The charge of the crystals in a rack goes into the vault once, and its controller carries all of it away and back. */
+    @GameTest(template = ARENA)
+    public static void aVaultsChargeLeavesOnItsControllerAndComesBack(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
+        FluxRackBlockEntity rack = StoreRigs.rack(helper, rig.inside(0, 0, 0), 0);
+        ItemStack full = new ItemStack(crystal(0));
+        FluxCrystalItem.setEnergy(full, 1_500_000L);
+        rack.put(0, full);
+        rig.lay(HatchKind.ENERGY);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    helper.assertValueEqual(rig.vault().energyStorage().stored(), 1_500_000L, "FE the vault took over from the crystal");
+                    helper.assertValueEqual(FluxCrystalItem.energyOf(rack.crystal(0)), 0L, "FE left on the crystal");
+                    rig.vault().energyStorage().setEnergy(7_654_321L);
+                    ItemStack controller = takenDown(helper, player, rig.controllerPos());
+                    helper.assertValueEqual(controller.getOrDefault(ModDataComponents.ENERGY.get(), 0L), 7_654_321L, "FE on the vault's item");
+                    player.setItemInHand(InteractionHand.MAIN_HAND, controller);
+                    player.setYRot(0);
+                    click(helper, player, rig.controllerPos().west(), Direction.EAST, 0.5, 0.5, true);
+                })
+                .thenExecuteAfter(STANDS, () -> helper.assertValueEqual(rig.vault().energyStorage().stored(), 7_654_321L,
+                        "FE in the vault that stands again"))
+                .thenSucceed();
+    }
+
+    /** With fewer racks a vault keeps all it holds, gives of it, and takes none until there is room again. */
+    @GameTest(template = ARENA)
+    public static void aVaultWithFewerRacksKeepsWhatItHoldsAndTakesNothing(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
+        BlockPos taken = rig.inside(1, 0, 0);
+        BlockPos wall = rig.inside(1, 0, -1).above();
+        StoreRigs.rack(helper, rig.inside(0, 0, 0), 0);
+        StoreRigs.rack(helper, taken, 0);
+        rig.lay(HatchKind.ENERGY);
+        long[] held = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    held[0] = rig.vault().energyStorage().capacity();
+                    rig.vault().energyStorage().setEnergy(held[0]);
+                    helper.setBlock(wall, Blocks.AIR);
+                    helper.setBlock(taken, Blocks.AIR);
+                })
+                .thenExecuteAfter(STANDS, () -> helper.setBlock(wall, ModBlocks.FLUX_GLASS.get()))
+                .thenExecuteAfter(STANDS, () -> {
+                    FluxVaultBlockEntity vault = rig.vault();
+                    helper.assertValueEqual(vault.crystalCount(), 4, "crystals the vault counts with one rack gone");
+                    helper.assertTrue(vault.energyStorage().capacity() < held[0], "and it holds less: " + vault.energyStorage().capacity());
+                    helper.assertValueEqual(vault.energyStorage().stored(), held[0], "FE in it, none of it lost");
+                    IEnergyStorage in = energy(helper, rig.crown(), Direction.UP);
+                    IEnergyStorage out = energy(helper, rig.floor(), Direction.EAST);
+                    helper.assertValueEqual(in.receiveEnergy(1_000, false), 0, "FE it takes while it holds more than it has room for");
+                    helper.assertValueEqual(out.extractEnergy(1_000, false), 1_000, "FE it gives all the same");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the tank
+
+    /** Several fluids in one tank: every open hatch and the controller's front give any of them, a Filter picks. */
+    @GameTest(template = ARENA)
+    public static void anyDoorOfATankGivesAnyOfItsFluids(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 5).lay(HatchKind.FLUID);
+        FluidStack lava = new FluidStack(Fluids.LAVA, 4_000);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    IFluidHandler in = fluids(helper, rig.crown(), Direction.UP);
+                    helper.assertValueEqual(in.fill(new FluidStack(Fluids.WATER, 9_000), FluidAction.EXECUTE), 9_000, "mB of water taken");
+                    helper.assertValueEqual(in.fill(lava.copyWithAmount(9_000), FluidAction.EXECUTE), 9_000, "mB of lava taken beside it");
+                    helper.assertTrue(in.drain(lava, FluidAction.EXECUTE).isEmpty(), "an input hatch gives nothing");
+
+                    IFluidHandler out = fluids(helper, rig.floor(), Direction.EAST);
+                    helper.assertValueEqual(out.fill(lava, FluidAction.EXECUTE), 0, "mB an output hatch takes");
+                    helper.assertTrue(FluidStack.matches(out.drain(lava, FluidAction.EXECUTE), lava), "it gives the lava asked for by name");
+                    helper.assertValueEqual(shown(out), 2, "fluids it shows with no Filter in it");
+                    rig.hatch(rig.floor()).filter().setStackInSlot(0, StoreRigs.only(lava));
+                    helper.assertValueEqual(shown(out), 1, "fluids it shows with a Filter for lava in it");
+                    helper.assertTrue(out.drain(new FluidStack(Fluids.WATER, 1_000), FluidAction.EXECUTE).isEmpty(), "the water it no longer gives");
+                    helper.assertTrue(out.drain(500, FluidAction.EXECUTE).is(Fluids.LAVA), "asked for any fluid it gives the Filter's");
+
+                    IFluidHandler front = fluids(helper, rig.controllerPos(), Direction.NORTH);
+                    helper.assertValueEqual(front.drain(new FluidStack(Fluids.WATER, 1_000), FluidAction.EXECUTE).getAmount(), 1_000,
+                            "mB of water out of the controller's front");
+                    helper.assertValueEqual(front.fill(new FluidStack(Fluids.WATER, 1_000), FluidAction.EXECUTE), 1_000, "and into it");
+                    helper.assertValueEqual(rig.tank().tank().stored(), 9_000 + 9_000 - 4_500, "mB left in the tank");
+                })
+                .thenSucceed();
+    }
+
+    /** A bucket on a tank's input hatch only pours in, on its output hatch it only takes out. */
+    @GameTest(template = ARENA)
+    public static void aBucketOnATanksHatchGoesTheHatchsWay(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 5).lay(HatchKind.FLUID);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    LayeredTank tank = rig.tank().tank();
+                    tank.fill(new FluidStack(Fluids.WATER, 5_000), FluidAction.EXECUTE);
+                    bucket(helper, player, rig.crown(), Direction.UP, Items.LAVA_BUCKET, Items.BUCKET);
+                    helper.assertValueEqual(tank.stored(), 6_000, "mB after a lava bucket on the input hatch");
+                    bucket(helper, player, rig.crown(), Direction.UP, Items.BUCKET, Items.BUCKET);
+                    bucket(helper, player, rig.floor(), Direction.EAST, Items.LAVA_BUCKET, Items.LAVA_BUCKET);
+                    helper.assertValueEqual(tank.stored(), 6_000, "mB after an empty bucket on the input and a full one on the output hatch");
+                    bucket(helper, player, rig.floor(), Direction.EAST, Items.BUCKET, Items.WATER_BUCKET);
+                    helper.assertValueEqual(tank.stored(), 5_000, "mB after an empty bucket on the output hatch");
+                })
+                .thenSucceed();
+    }
+
+    /** So many kinds and no more; the room is shared, and a kind that ran out makes place for another. */
+    @GameTest(template = PLATFORM)
+    public static void aTankKeepsAFewKindsAtTheMost(GameTestHelper helper) {
+        LayeredTank tank = new LayeredTank(() -> 10_000, () -> 2, () -> {
+        });
+        FluidStack brine = new FluidStack(BuiltInRegistries.FLUID.getOptional(ActualGenerators.id("thermal_brine")).orElseThrow(), 1_000);
+        tank.fill(new FluidStack(Fluids.WATER, 6_000), FluidAction.EXECUTE);
+        helper.assertValueEqual(tank.fill(new FluidStack(Fluids.LAVA, 6_000), FluidAction.EXECUTE), 4_000, "mB of lava into the room the water left");
+        tank.drain(new FluidStack(Fluids.WATER, 2_000), FluidAction.EXECUTE);
+        helper.assertValueEqual(tank.fill(brine, FluidAction.EXECUTE), 0, "mB of a third kind into a tank for two");
+        tank.drain(new FluidStack(Fluids.WATER, 4_000), FluidAction.EXECUTE);
+        helper.assertValueEqual(tank.fill(brine, FluidAction.EXECUTE), 1_000, "mB of it once the water is gone");
+        helper.assertValueEqual(tank.fluids().size(), 2, "kinds in the tank");
+        helper.succeed();
+    }
+
+    /** The fluids leave on the controller and come back with it; a hatch reports how full the tank is. */
+    @GameTest(template = ARENA)
+    public static void aTanksFluidsLeaveOnItsController(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 3).lay(HatchKind.FLUID);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    StratumTankBlockEntity tank = rig.tank();
+                    helper.assertValueEqual(tank.report(HatchSignal.ITEMS), 0, "the signal of an empty tank");
+                    tank.tank().fill(new FluidStack(Fluids.WATER, 3_000), FluidAction.EXECUTE);
+                    helper.assertValueEqual(tank.report(HatchSignal.ITEMS), 1, "of one with three buckets in it");
+                    tank.tank().fill(new FluidStack(Fluids.LAVA, Integer.MAX_VALUE), FluidAction.EXECUTE);
+                    helper.assertValueEqual(tank.report(HatchSignal.ITEMS), 15, "and of a full one");
+                    ItemStack controller = takenDown(helper, player, rig.controllerPos());
+                    player.setItemInHand(InteractionHand.MAIN_HAND, controller);
+                    player.setYRot(0);
+                    click(helper, player, rig.controllerPos().west(), Direction.EAST, 0.5, 0.5, true);
+                })
+                .thenExecuteAfter(STANDS, () -> {
+                    LayeredTank tank = rig.tank().tank();
+                    helper.assertValueEqual(tank.stored(), tank.capacity(), "mB in the tank that stands again");
+                    helper.assertValueEqual(tank.fluids().size(), 2, "kinds in it");
+                    LogicPadTests.rightClick(helper, player, rig.controllerPos(), false);
+                    if (!(player.containerMenu instanceof StratumTankMenu window)) {
+                        throw new GameTestAssertException("a click on the tank opens its window");
+                    }
+                    int lava = window.fluids().get(0).is(Fluids.LAVA) ? 0 : 1;
+                    window.broadcastChanges();
+                    lava = window.fluidAt(0).is(Fluids.LAVA) ? 0 : 1;
+                    window.setCarried(new ItemStack(Items.BUCKET));
+                    window.clickMenuButton(player, StratumTankMenu.BUTTON_FLUID + lava);
+                    helper.assertTrue(window.getCarried().is(Items.LAVA_BUCKET), "a bucket on the lava's row of the window comes up with lava, not "
+                            + window.getCarried());
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the Crate and the Depot
+
+    /** A Crate on its own: a stack goes in by a click, an empty hand takes one, a pipe does both. */
+    @GameTest(template = PLATFORM)
+    public static void aCrateOnItsOwnIsADrawer(GameTestHelper helper) {
+        CrateBlockEntity crate = StoreRigs.crate(helper, SPOT, ItemStack.EMPTY, 0);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 40));
+        LogicPadTests.rightClick(helper, player, SPOT, false);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "the click put all forty ingots in");
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.crate.holds"), "and says what is in it");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT, 5));
+        LogicPadTests.rightClick(helper, player, SPOT, false);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 5, "dirt still in the hand: a Crate holds one kind");
+        IItemHandler pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(SPOT), Direction.UP);
+        helper.assertTrue(pipe != null && pipe.insertItem(0, new ItemStack(Items.IRON_BLOCK, 10), false).isEmpty(), "a pipe puts ten blocks in");
+        helper.assertValueEqual(crate.count(), 40L * 9 + 10L * 81, "nuggets' worth of iron in it");
+        helper.assertTrue(helper.getBlockState(SPOT).getValue(CrateBlock.FILL) > 0, "its window shows something in it");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        LogicPadTests.rightClick(helper, player, SPOT, true);
+        helper.assertValueEqual(count(player, Items.IRON_INGOT), 0, "a crouched click only asks");
+        LogicPadTests.rightClick(helper, player, SPOT, false);
+        helper.assertValueEqual(count(player, Items.IRON_INGOT), 64, "ingots an empty hand takes");
+        helper.succeed();
+    }
+
+    /** A Crate leaves with what is in it, and one that holds something goes into no other: that has no end. */
+    @GameTest(template = PLATFORM)
+    public static void aFullCrateGoesIntoNoCrate(GameTestHelper helper) {
+        StoreRigs.crate(helper, SPOT, new ItemStack(Items.COBBLESTONE), 1_000);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        ItemStack full = takenDown(helper, player, SPOT);
+        helper.assertTrue(full.has(ModDataComponents.CRATE.get()), "the thousand cobblestone left in the Crate: " + full);
+        CrateBlockEntity other = StoreRigs.crate(helper, SPOT, ItemStack.EMPTY, 0);
+        helper.assertValueEqual(other.insert(full, 1, false), 0, "full Crates another Crate takes");
+        helper.assertValueEqual(other.insert(ModBlocks.CRATE.toStack(), 1, false), 1, "empty ones it does");
+        helper.succeed();
+    }
+
+    /** A metal is one amount in a Depot: a block put in comes out as ingots or nuggets, from the hatch too. */
+    @GameTest(template = ARENA)
+    public static void aDepotCountsAMetalAsOneAmount(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+        StoreRigs.crate(helper, rig.inside(2, 1, 2), new ItemStack(Items.DIRT), 7);
+        rig.lay(HatchKind.ITEM);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    helper.assertValueEqual(stock.crateCount(), 2, "Crates the Depot counts");
+                    helper.assertTrue(items(helper, rig.crown(), Direction.UP).insertItem(0, new ItemStack(Items.IRON_BLOCK, 2), false).isEmpty(),
+                            "two blocks of iron go in at the top");
+                    IItemHandler out = items(helper, rig.floor(), Direction.EAST);
+                    helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 5), 5, "nuggets out at the foot");
+                    helper.assertValueEqual(taken(out, Items.IRON_INGOT, 17), 17, "ingots of the 157 nuggets left");
+                    helper.assertValueEqual(taken(out, Items.IRON_BLOCK, 1), 0, "blocks of the four nuggets left then");
+                    helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 64), 4, "nuggets of them");
+                    helper.assertValueEqual(stock.emptyCrates(), 1, "Crates with nothing in them again");
+                    rig.hatch(rig.floor()).filter().setStackInSlot(0, StoreRigs.only(new ItemStack(Items.IRON_INGOT)));
+                    helper.assertValueEqual(taken(out, Items.DIRT, 1), 0, "dirt out of a hatch whose Filter names iron ingots");
+                    helper.assertValueEqual(rig.depot().itemsForSide(Direction.EAST), null, "a door in the controller's side");
+                    helper.assertTrue(items(helper, rig.controllerPos(), Direction.NORTH).insertItem(0, new ItemStack(Items.DIRT), false).isEmpty(),
+                            "the controller's front takes dirt");
+                })
+                .thenSucceed();
+    }
+
+    /** The items are the Crates' own: no wall, no controller and no hatch takes one of them with it. */
+    @GameTest(template = ARENA)
+    public static void aDepotTakenDownLeavesItsItemsInTheCrates(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        CrateBlockEntity iron = StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+        CrateBlockEntity dirt = StoreRigs.crate(helper, rig.inside(1, 0, 0), ItemStack.EMPTY, 0);
+        helper.setBlock(rig.crown(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get());
+        rig.hatch(rig.crown()).items().insertItem(0, new ItemStack(Items.IRON_INGOT, 5), false);
+        rig.lay(HatchKind.ITEM);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    helper.assertValueEqual(total(stock), 45L, "nuggets' worth in the Depot: the five ingots that lay in the hatch before it stood");
+                    stock.insert(new ItemStack(Items.IRON_INGOT), 95, false);
+                    stock.insert(new ItemStack(Items.DIRT), 300, false);
+                    helper.assertTrue(iron.drawer() == null && dirt.drawer() == null, "a Crate in a standing Depot has no door of its own");
+                    ItemStack controller = takenDown(helper, player, rig.controllerPos());
+                    player.setItemInHand(InteractionHand.MAIN_HAND, controller);
+                })
+                .thenExecuteAfter(STANDS, () -> {
+                    helper.assertValueEqual(List.of(iron.count(), dirt.count()), List.of(900L, 300L), "what the two Crates hold with the controller gone");
+                    helper.assertTrue(iron.drawer() != null, "and each is a drawer again");
+                    player.setYRot(0);
+                    click(helper, player, rig.controllerPos().west(), Direction.EAST, 0.5, 0.5, true);
+                })
+                .thenExecuteAfter(STANDS, () -> helper.assertValueEqual(total(rig.depot().stock()), 1_200L, "what the Depot counts when it stands again"))
+                .thenSucceed();
+    }
+
+    /** The Depot's window: a click puts the cursor's stack in, a cell gives a stack, half, or fills the bag. */
+    @GameTest(template = ARENA)
+    public static void aDepotsWindowPutsInAndTakesOut(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 200);
+        StoreRigs.crate(helper, rig.inside(1, 0, 0), ItemStack.EMPTY, 0);
+        rig.lay(HatchKind.ITEM);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    LogicPadTests.rightClick(helper, player, rig.controllerPos(), false);
+                    if (!(player.containerMenu instanceof DepotMenu window)) {
+                        throw new GameTestAssertException("a click on the Depot opens its window");
+                    }
+                    DepotBlockEntity depot = rig.depot();
+                    window.setCarried(new ItemStack(Items.DIRT, 30));
+                    window.clickMenuButton(player, DepotMenu.BUTTON_PUT_ONE);
+                    helper.assertValueEqual(window.getCarried().getCount(), 29, "dirt on the cursor after one went in");
+                    window.clickMenuButton(player, DepotMenu.BUTTON_PUT);
+                    helper.assertTrue(window.getCarried().isEmpty(), "and after the rest did");
+                    window.broadcastChanges();
+
+                    // What the client hears of it, and what it makes of that.
+                    DepotStock.Holding iron = depot.stock().holdings().stream()
+                            .filter(holding -> holding.family().formOf(new ItemStack(Items.IRON_INGOT)) >= 0).findFirst().orElseThrow();
+                    DepotStock.Holding dirt = depot.stock().holdings().stream().filter(holding -> holding != iron).findFirst().orElseThrow();
+                    window.update(List.of(new DepotMenu.Row(0, iron.family().forms(), iron.count()), new DepotMenu.Row(1, dirt.family().forms(), dirt.count())));
+                    helper.assertValueEqual(names(window.cells("")), List.of("30 dirt", "200 iron_ingot", "22 iron_block", "1800 iron_nugget"),
+                            "the cells, by name, a metal's forms side by side");
+                    helper.assertValueEqual(names(window.cells("nugget")), List.of("1800 iron_nugget"), "those a search for \"nugget\" leaves");
+                    helper.assertValueEqual(window.cells("@minecraft").size(), 4, "those of the game itself");
+                    helper.assertValueEqual(window.cells("@create").size(), 0, "those of a mod that is not in there");
+
+                    int ingots = -1;
+                    for (int row = 0; row < 2 && ingots < 0; row++) {
+                        window.clickMenuButton(player, DepotMenu.takeButton(new DepotMenu.Cell(row, 1, ItemStack.EMPTY, 0), DepotMenu.Take.HALF));
+                        ingots = window.getCarried().is(Items.IRON_INGOT) ? row : -1;
+                    }
+                    helper.assertTrue(ingots >= 0, "a right click on the ingots' cell takes some of them, but the cursor holds " + window.getCarried());
+                    helper.assertValueEqual(window.getCarried().getCount(), 32, "half a stack");
+                    DepotMenu.Cell cell = new DepotMenu.Cell(ingots, 1, ItemStack.EMPTY, 0);
+                    helper.assertTrue(!window.clickMenuButton(player, DepotMenu.takeButton(cell, DepotMenu.Take.STACK)), "a full cursor takes no more");
+                    window.setCarried(ItemStack.EMPTY);
+                    window.clickMenuButton(player, DepotMenu.takeButton(cell, DepotMenu.Take.INTO_INVENTORY));
+                    helper.assertValueEqual(count(player, Items.IRON_INGOT), 64, "ingots a shift click brings into the bag");
+                    helper.assertValueEqual(depot.stock().holding(iron.family()).count(), (200L - 32 - 64) * 9, "nuggets' worth of iron left");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the walls
+
+    /** The walls take no hatch: a crouched swap there would bring the store down, so it says so and does nothing. */
+    @GameTest(template = ARENA)
+    public static void aStandingStoreTakesHatchesInItsFloorAndTopOnly(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 5).lay(HatchKind.FLUID);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos wall = CORNER.offset(0, 2, 2);
+        BlockPos top = CORNER.offset(1, 4, 1);
+        ItemStack hatches = ModBlocks.hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NONE).toStack(4);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.tank();
+                    player.setItemInHand(InteractionHand.MAIN_HAND, hatches.copy());
+                    LogicPadTests.rightClick(helper, player, wall, true);
+                    helper.assertBlockPresent(ModBlocks.FLUX_GLASS.get(), wall);
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.hatch.not_here"), "what the player is told");
+                    LogicPadTests.rightClick(helper, player, top, true);
+                    helper.assertBlockPresent(ModBlocks.hatch(HatchKind.FLUID, HatchDirection.OUTPUT, MachineTier.NONE).get(), top);
+                })
+                .thenExecuteAfter(STANDS, () -> helper.assertValueEqual(rig.tank().structure().hatches().size(), 3, "hatches of the standing tank"))
+                .thenSucceed();
+    }
+
+    /** "Whatever I carry": the glass first, casing where it runs out, and the Crates carried go inside. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void buildLaysTheGlassCarriedThenCasingAndTheCrates(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.setBlock(rig.controllerPos(), MultiblockRigs.facingNorth(ModBlocks.DEPOT.get()));
+        // Floor and crown are 25 each, one of them the controller; the walls are three courses of 16.
+        int shell = 49;
+        int walls = 48;
+        int glass = 20;
+        player.getInventory().add(ModBlocks.FLUX_GLASS.toStack(glass));
+        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(64));
+        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(shell + walls - glass - 64));
+        player.getInventory().add(ModBlocks.CRATE.toStack(4));
+        player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
+        MultiblockControllerBlockEntity controller = EnergyBalanceTests.at(helper, rig.controllerPos(), DepotBlockEntity.class);
+        controller.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 5);
+        controller.startBuild(player);
+        helper.startSequence()
+                .thenExecuteAfter(60, () -> {
+                    DepotBlockEntity depot = rig.depot();
+                    int laid = 0;
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER, CORNER.offset(4, 4, 4))) {
+                        laid += helper.getBlockState(pos).is(ModBlocks.FLUX_GLASS.get()) ? 1 : 0;
+                    }
+                    helper.assertValueEqual(laid, glass, "Flux Glass in the walls");
+                    helper.assertValueEqual(depot.stock().crateCount(), 4, "Crates inside");
+                    helper.assertTrue(player.getInventory().isEmpty(), "nothing is left in the bag: " + player.getInventory().items);
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ what it costs
+
+    /**
+     * A Depot of the usual size with a kind in every Crate, asked the dearest things: an item it
+     * has no Crate for, and a walk past every slot, as a storage bus does. Logged for the report;
+     * the bound only catches a walk that got worse by an order of magnitude.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aFullDepotStaysCheap(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 7);
+        List<Item> kinds = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR && item != Items.STICK).limit(125).toList();
+        int next = 0;
+        for (BlockPos pos : rig.inside()) {
+            StoreRigs.crate(helper, pos.immutable(), new ItemStack(kinds.get(next++)), 1);
+        }
+        rig.lay(HatchKind.ITEM);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    stock.crateCount();
+                    long refused = best(() -> stock.insert(new ItemStack(Items.STICK), 64, true));
+                    long[] seen = new long[1];
+                    long walk = best(() -> {
+                        for (int slot = 0; slot < stock.getSlots(); slot++) {
+                            seen[0] += stock.getStackInSlot(slot).getCount();
+                        }
+                    });
+                    long recount = best(() -> {
+                        rig.depot().revalidate();
+                        stock.crateCount();
+                    });
+                    ActualGenerators.LOGGER.info(String.format(Locale.ROOT,
+                            "[perf] a Depot of %d Crates, %d slots: an item it has no room for %,d ns, every slot read %,d us, looked at anew %,d us",
+                            stock.crateCount(), stock.getSlots(), refused, walk / 1_000, recount / 1_000));
+                    helper.assertTrue(refused < 100_000, "one refused item asked " + refused + " ns of a full Depot");
+                    helper.assertTrue(walk < 5_000_000, "a walk past its slots took " + walk / 1_000 + " us");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ rigs
+
+    private static long best(Runnable what) {
+        long best = Long.MAX_VALUE;
+        for (int round = 0; round < 200; round++) {
+            long started = System.nanoTime();
+            what.run();
+            best = Math.min(best, System.nanoTime() - started);
+        }
+        return best;
+    }
+
+    private static FluxCrystalItem crystal(int rung) {
+        return ModItems.fluxCrystals().get(rung).get();
+    }
+
+    /** Right-clicks a face at a place on it: from its left and its lower edge, as the player sees it. */
+    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos, Direction face, double across, double up, boolean crouching) {
+        player.setShiftKeyDown(crouching);
+        BlockPos at = helper.absolutePos(pos);
+        Direction right = face.getAxis().isHorizontal() ? face.getCounterClockWise() : Direction.EAST;
+        Vec3 spot = at.getCenter().relative(face, 0.5).relative(right, across - 0.5).add(0, face.getAxis().isHorizontal() ? up - 0.5 : 0, 0);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(spot, face, at, false));
+    }
+
+    /** Clicks a hatch with one bucket and looks at which one is in the hand after it. */
+    private static void bucket(GameTestHelper helper, ServerPlayer player, BlockPos hatch, Direction face, Item held, Item after) {
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+        click(helper, player, hatch, face, 0.5, 0.5, false);
+        player.closeContainer();
+        helper.assertTrue(player.getMainHandItem().is(after), "a click with " + held + " on the " + (face == Direction.UP ? "input" : "output")
+                + " hatch leaves " + after + " in the hand, but there is " + player.getMainHandItem());
+    }
+
+    /** Takes a block down as a player does; the one item it left, off the floor. */
+    private static ItemStack takenDown(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+        player.gameMode.destroyBlock(helper.absolutePos(pos));
+        List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(pos)).inflate(1.5));
+        helper.assertValueEqual(dropped.size(), 1, "items on the floor after " + pos + " was taken down");
+        ItemStack item = dropped.getFirst().getItem().copy();
+        dropped.getFirst().discard();
+        return item;
+    }
+
+    private static ItemStack craft(GameTestHelper helper, ItemStack... on) {
+        List<ItemStack> grid = new ArrayList<>(List.of(on));
+        while (grid.size() < 9) {
+            grid.add(ItemStack.EMPTY);
+        }
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
+    }
+
+    private static int count(ServerPlayer player, Item item) {
+        return player.getInventory().countItem(item);
+    }
+
+    private static long total(DepotStock stock) {
+        return stock.holdings().stream().mapToLong(DepotStock.Holding::count).sum();
+    }
+
+    private static List<String> names(List<DepotMenu.Cell> cells) {
+        return cells.stream().map(cell -> cell.count() + " " + BuiltInRegistries.ITEM.getKey(cell.stack().getItem()).getPath()).toList();
+    }
+
+    /** How many of an item a handler gives, every slot asked. */
+    private static int taken(IItemHandler from, Item item, int amount) {
+        int taken = 0;
+        for (int slot = 0; slot < from.getSlots() && taken < amount; slot++) {
+            if (from.getStackInSlot(slot).is(item)) {
+                taken += from.extractItem(slot, amount - taken, false).getCount();
+            }
+        }
+        return taken;
+    }
+
+    private static int shown(IFluidHandler tanks) {
+        int shown = 0;
+        for (int tank = 0; tank < tanks.getTanks(); tank++) {
+            shown += tanks.getFluidInTank(tank).isEmpty() ? 0 : 1;
+        }
+        return shown;
+    }
+
+    private static IFluidHandler fluids(GameTestHelper helper, BlockPos pos, Direction side) {
+        return there(helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(pos), side), pos);
+    }
+
+    private static IItemHandler items(GameTestHelper helper, BlockPos pos, Direction side) {
+        return there(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), side), pos);
+    }
+
+    private static IEnergyStorage energy(GameTestHelper helper, BlockPos pos, Direction side) {
+        return there(helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(pos), side), pos);
+    }
+
+    private static <T> T there(T handler, BlockPos pos) {
+        if (handler == null) {
+            throw new GameTestAssertException("the block at " + pos + " has no door on that side");
+        }
+        return handler;
+    }
+}

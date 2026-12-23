@@ -804,6 +804,9 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
+            Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
+            Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
             Map.entry("gui.actualgenerators.plant.shared", "the rigs over one chunk, two at the least"),
             Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.multiblock.rebuild.plan", "two counts with no noun after them"),
@@ -1955,7 +1958,8 @@ public final class MachineFrameworkTests {
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
                 ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
                 ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
-                ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get())) {
+                ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get(), ModBlocks.STRATUM_TANK.get(),
+                ModBlocks.FLUX_VAULT.get(), ModBlocks.DEPOT.get())) {
             fresh.put(controller, Halt.NOT_FORMED);
         }
         // Stores: nothing they do stops, so there is nothing to say.
@@ -2023,7 +2027,7 @@ public final class MachineFrameworkTests {
         }
         for (MachineMenu.TextLine line : menu.textLines()) {
             net.minecraft.network.chat.TextColor colour = line.text().getStyle().getColor();
-            if (line.box() == MachineLayout.STATUS || colour == null) {
+            if (line.box().equals(MachineLayout.status(menu.windowHeight())) || colour == null) {
                 continue;
             }
             int rgb = colour.getValue();
@@ -2109,7 +2113,9 @@ public final class MachineFrameworkTests {
                 dev.symo.actualgenerators.processing.DrillingRigBlockEntity.class,
                 "NewMachineTests.aRigBrokenWhileItDrillsGivesItsMudBackAndNoOre",
                 dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.class,
-                "NewMachineTests.aColliderBrokenWhileItRunsGivesBackWhatItTook");
+                "NewMachineTests.aColliderBrokenWhileItRunsGivesBackWhatItTook",
+                dev.symo.actualgenerators.storage.DepotBlockEntity.class,
+                "StoreTests.aDepotTakenDownLeavesItsItemsInTheCrates");
         BlockPos spot = new BlockPos(1, 1, 1);
         List<String> wrong = new ArrayList<>();
         int found = 0;
