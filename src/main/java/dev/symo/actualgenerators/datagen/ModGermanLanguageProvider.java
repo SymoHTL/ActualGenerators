@@ -840,6 +840,13 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.damper_module", "Dämpfermodul");
         add("item.actualgenerators.gear_module.hint", "Gehört in: %s");
         add("message.actualgenerators.gear.empty", "%s: Der Fluxkristall ist leer");
+        add("message.actualgenerators.gear.too_little", "%1$s: zu wenig im Fluxkristall, gebraucht werden %2$s FE");
+        add("gui.actualgenerators.gear.costs.drill", "%s FE je Block oder Schlag");
+        add("gui.actualgenerators.gear.costs.cutter", "%s FE je Block, Schlag oder Klick");
+        add("gui.actualgenerators.gear.costs.caster", "%s FE je Schuss");
+        add("gui.actualgenerators.gear.costs.suit", "%s FE je Schadenspunkt, den sie abhält");
+        add("gui.actualgenerators.gear.costs.module", "%s FE/t, solange es etwas tut");
+        add("gui.actualgenerators.gear.costs.damper", "%s FE je Block eines Sturzes, der wehtäte");
         add("message.actualgenerators.gear.low", "%1$s: weniger als %2$s%% übrig");
         add("message.actualgenerators.gear.no_crystal", "%s: kein Fluxkristall darin");
         add("gui.actualgenerators.gear.no_crystal", "Kein Fluxkristall darin");

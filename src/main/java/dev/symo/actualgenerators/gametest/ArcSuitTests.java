@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearPower;
@@ -194,6 +195,30 @@ public final class ArcSuitTests {
                     helper.assertValueEqual(GearPower.energy(chest(dry)), before, "the charge of a suit that has air around it");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Whoever may fly takes no harm from a fall and the game asks nobody about it, so with both modules
+     * the Damper is paid only once the Flight Module is switched off.
+     */
+    @GameTest(template = EMPTY)
+    public static void aFallHurtsNobodyWhileFlightWorks(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(LEAD), GearModule.FLIGHT, GearModule.DAMPER);
+        long before = GearPower.energy(chest(player));
+        player.causeFallDamage(23, 1, player.damageSources().fall());
+        helper.assertValueEqual(player.getHealth(), 20.0F, "health after a fall with the Flight Module on");
+        helper.assertValueEqual(GearPower.energy(chest(player)), before, "the charge, the Damper not asked");
+
+        ArcSuitItem.flip(chest(player), 0);
+        ArcSuit.refresh(player);
+        player.causeFallDamage(23, 1, player.damageSources().fall());
+        helper.assertValueEqual(player.getHealth(), 20.0F, "health after a fall with it switched off");
+        helper.assertValueEqual(before - GearPower.energy(chest(player)), 20_000L, "FE the Damper took");
+
+        player = wearing(helper, crystal(LEAD, 0), GearModule.FLIGHT, GearModule.DAMPER);
+        player.causeFallDamage(10, 1, player.damageSources().fall());
+        helper.assertValueEqual(player.getHealth(), 13.0F, "health after a fall with an empty crystal");
+        helper.succeed();
     }
 
     /** It flies while there is charge, pays only in the air, and lets go of the sky when it is spent or taken off. */

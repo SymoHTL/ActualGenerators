@@ -52,9 +52,16 @@ paths:
 - **An item stays where it is while its own window is open**: its slot is a `LockedSlot`, and `clicked` refuses
   `LockedSlot.isSwappedAway`, since a number key over another slot trades it away without asking its own. Gate:
   `GearTests.noItemIsTakenFromUnderItsOwnWindow` (every item of ours that opens a window).
-- **The tools and the Arc Suit are as good as the Flux Crystal in them** (`GearPower.liveGrade`; -1, empty or none, is no
-  tool and leather): a number of theirs is a list in the config section `gear` with one entry a crystal. They take FE
-  and never give it, never wear out and take neither Unbreaking nor Mending. Gates: `GearTests`, `ArcSuitTests`.
+- **The tools and the Arc Suit are as good as the Flux Crystal in them** (`GearPower.liveGrade`; -1 is no tool and leather:
+  no crystal, or less in it than `Gear.least`, one block or one shot): a number of theirs is a list in the config
+  section `gear` with one entry a crystal. They take FE and never give it, never wear out and take neither Unbreaking
+  nor Mending. Gates: `GearTests`, `ArcSuitTests`.
+- **What takes FE names its price before it is paid** (`Gear.costs`, `GearModule.costs`, in the tooltip), and a gesture that
+  does nothing for want of charge says why. Gates: `GearTests.everyPieceOfGearSaysWhatItCosts`,
+  `GearTests.aToolWithoutChargeIsNoToolAndSaysSo`, `GearTests.aCutterStripsAndShears`.
+- **The game never asks a tool in creative** (`mineBlock`), so what a hit brings along goes through
+  `ArcToolItem.hitInCreative` as well. Gates: `GearTests.aDrillTakesTheSameBlocksInCreative`,
+  `GearTests.aCutterFellsATreeInCreative`.
 - **Every block a tool takes besides the one hit is broken as the player** (`gameMode.destroyBlock`), so a claim is asked
   for each and Silk Touch counts for each; what the drill will take and what its outline shows is one
   question (`DrillReach.alongWith`). Gate: `GearTests.aClaimIsAskedForEveryBlockOfADrillAndEveryLogOfACutter`.

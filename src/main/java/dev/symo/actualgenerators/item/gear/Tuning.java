@@ -16,12 +16,13 @@ import java.util.List;
  * What a Tuning Drill has cut, kind by kind, the most first (Symo's concept: a drill that tunes
  * itself to what it digs, {@code design/world-storage-tools.md}, section 6).
  *
- * <p>Sixteen kinds, and a seventeenth takes the place of the one cut least: a drill is tuned to
- * what its owner digs, not to everything it ever touched. A count stops where the drill is fully
+ * <p>It remembers {@link GearStats#tuningKinds} of them, and one more takes the place of the one cut
+ * least: a drill is tuned to what its owner digs, not to everything it ever touched. A count stops where the drill is fully
  * tuned, so nothing on the item changes any more once it is.
  */
 public record Tuning(List<Kind> kinds) {
-    public static final int KINDS = 16;
+    /** As many as the config may ask for; what a client is sent is never longer. */
+    private static final int MOST_KINDS = 64;
     public static final Tuning NONE = new Tuning(List.of());
 
     /** One kind of block and how many of it the drill has cut. */
@@ -35,7 +36,7 @@ public record Tuning(List<Kind> kinds) {
 
     public static final Codec<Tuning> CODEC = Kind.CODEC.listOf().xmap(Tuning::new, Tuning::kinds);
     public static final StreamCodec<RegistryFriendlyByteBuf, Tuning> STREAM_CODEC =
-            Kind.STREAM_CODEC.apply(ByteBufCodecs.list(KINDS)).map(Tuning::new, Tuning::kinds);
+            Kind.STREAM_CODEC.apply(ByteBufCodecs.list(MOST_KINDS)).map(Tuning::new, Tuning::kinds);
 
     public Tuning {
         kinds = List.copyOf(kinds);
@@ -60,7 +61,7 @@ public record Tuning(List<Kind> kinds) {
         ResourceLocation block = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         List<Kind> next = new ArrayList<>(kinds);
         next.removeIf(kind -> kind.block().equals(block));
-        if (next.size() >= KINDS) {
+        while (next.size() >= GearStats.tuningKinds()) {
             next.removeLast();
         }
         int place = 0;

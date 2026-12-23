@@ -945,15 +945,18 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
       front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
 - [ ] **The tools and the Arc Suit (2026-12-23)**. `runClient -Pshowroom`, then `/showroom go stores`: the chest at the
-      north end has one of each, charged, with the modules and more crystals beside them.
+      north end has one of each, charged, with the modules and more crystals beside them. Then `/gamemode survival`: in
+      creative nothing costs charge, nothing drops, the drill does not tune and a worn piece opens no window.
+      - Any of them: the tooltip says what it costs. With the crystal taken out, a hit on a block, a mob or a log
+        says that there is none in it.
       - Any of them: pick a Flux Crystal up in the inventory and right-click the tool with it; the crystal in the picture
         changes and the old one is on the cursor. Used crouched at nothing the tool opens its window; a piece you
         wear opens on a right click in the inventory.
       - **Tuning Drill**: its window has three buttons, 1x1, 3x3 and vein. On 3x3 nine blocks are outlined before the
         swing and nine go; crouched only one. On vein one swing takes the whole ore. After some stone the
         window says how much faster it has become on stone.
-      - **Arc Cutter**: cut an oak at its foot: the whole tree falls, leaves and all. Put a log hut against a tree: it
-        stays.
+      - **Arc Cutter**: cut an oak at its foot: the whole tree falls, leaves and all. Put a log hut against the trunk: it
+        stays. Logs of the same wood that touch the leaves go with the tree, four logs far.
       - **Arc Caster**: shoot into a few zombies at night: a crack, a blue arc, and it jumps from one to the next. Your
         dog and a cow beside them take nothing.
       - **Arc Suit**: with the crystal in the chestplate the armour bar is full, taken out it is leather. Sight: the

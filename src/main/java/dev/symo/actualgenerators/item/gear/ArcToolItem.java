@@ -1,7 +1,10 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.menu.GearMenu;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,16 +28,48 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /** What the Tuning Drill, the Arc Cutter and the Arc Caster do the same way. */
+@EventBusSubscriber(modid = ActualGenerators.MODID)
 public abstract class ArcToolItem extends Item implements Gear {
-    /** As steel would be: the game's iron tools have 14, its diamond ones 10. */
-    public static final int ENCHANTABILITY = 14;
-
     protected ArcToolItem(Properties properties) {
         super(properties.stacksTo(1));
+    }
+
+    @Override
+    public long least() {
+        return Math.max(1, GearStats.energyPerBlock());
+    }
+
+    // ---- the moment a block is hit
+
+    /** In creative the block goes at once and {@link #mineBlock} is never asked: what goes with it goes here. */
+    protected void hitInCreative(ServerPlayer player, ItemStack stack, BlockPos pos, @Nullable Direction face) {
+    }
+
+    /** In every other mode a tool that cannot dig says why. The Caster never digs and has nothing to say. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void onHit(PlayerInteractEvent.LeftClickBlock event) {
+        if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START || !(event.getEntity() instanceof ServerPlayer player)
+                || event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof ArcToolItem tool) || tool instanceof ArcCasterItem) {
+            return;
+        }
+        if (!GearPower.works(player, stack)) {
+            player.displayClientMessage(GearPower.saysWhyNot(stack), true);
+        } else if (player.isCreative()) {
+            tool.hitInCreative(player, stack, event.getPos(), event.getFace());
+        }
     }
 
     // ---- its window
@@ -85,9 +120,14 @@ public abstract class ArcToolItem extends Item implements Gear {
                 .build();
     }
 
+    /** Without charge a blow is a blow with the hand, costs nothing and says why. */
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        return GearPower.liveGrade(stack) >= 0;
+        boolean live = GearPower.liveGrade(stack) >= 0;
+        if (!live && attacker instanceof ServerPlayer player) {
+            player.displayClientMessage(GearPower.saysWhyNot(stack), true);
+        }
+        return live;
     }
 
     @Override
@@ -106,7 +146,7 @@ public abstract class ArcToolItem extends Item implements Gear {
 
     @Override
     public int getEnchantmentValue(ItemStack stack) {
-        return ENCHANTABILITY;
+        return GearStats.enchantability();
     }
 
     @Override
@@ -152,6 +192,7 @@ public abstract class ArcToolItem extends Item implements Gear {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(GearPower.saysCharge(stack).copy().withStyle(ChatFormatting.GRAY));
         says(stack, tooltip);
+        tooltip.add(costs().copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(hint().copy().withStyle(ChatFormatting.DARK_GRAY));
     }
 

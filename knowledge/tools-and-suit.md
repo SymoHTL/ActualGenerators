@@ -14,7 +14,8 @@ LIVING: when the code changes, this file changes in the same commit. Symo's pick
 ## One crystal, battery and grade
 
 `GearPower` is the one place that knows the crystal: slot 0 of the component `SLOTS`, modules from slot 1 on.
-`grade` is its place in `ModItems.fluxCrystals()`, `liveGrade` the same or -1 with nothing left in it; every number is
+`grade` is its place in `ModItems.fluxCrystals()`, `liveGrade` the same or -1 when what is left is less than
+`Gear.least` (one block, one shot, for the suit 1 FE), so nothing is ever done for less than it costs; every number is
 `GearStats.<what>(grade)` out of the config section `gear`. `door` is the FE capability: it takes at the
 crystal's own rate and never gives, so no machine drains a tool. The picture is one model a crystal
 (`GearPower.SHOWN_CRYSTAL`), as the Flux Coupler has it. A Crystal Charger takes crystals and no tools.
@@ -22,7 +23,7 @@ crystal's own rate and never gives, so no machine drains a tool. The picture is 
 ## The Tuning Drill
 
 `DrillReach.alongWith` answers which blocks go with the one that is hit; the server breaks by it
-(`TuningDrillItem.mineBlock`, and `onHit` in creative, where the game never asks `mineBlock`) and the client draws it
+(`TuningDrillItem.mineBlock`, and `hitInCreative`, since the game never asks `mineBlock` there) and the client draws it
 (`DrillOutline`, asked again when the look, the setting or the crouch changes and else every four ticks). Each block
 goes through `gameMode.destroyBlock`, so claims, Silk Touch, statistics and other mods' events see a player's break. The
 tuning is a component with sixteen kinds, the most cut first; the one cut least gives way to a new kind.
@@ -30,7 +31,7 @@ tuning is a component with sixteen kinds, the most cut first; the one cut least 
 ## A tree and the house beside it
 
 `world/TreeFeller` serves the Arc Cutter and the Harvester. A tree is read from its leaves down
-(`ownLogs`): logs with leaves on them, then the wood under them, and aside only among the leaves and at most three
+(`ownLogs`): logs with leaves on them, then the wood under them, and aside only among the leaves and at most four
 logs on. Found while testing it against ten kinds of tree the game grows, sixty seeds each:
 
 - **Leaves of a tree that has just grown can say one step too many.** The game's own pass over a new tree
@@ -41,6 +42,10 @@ logs on. Found while testing it against ten kinds of tree the game grows, sixty 
   themselves. Nobody has to cut those.
 - **A log laid into the leaves looks like a branch**, and the leaves beside it say 1 a tick later. Nothing tells the two
   apart. So it goes with the tree, and so do four logs on from it, but not the house behind it.
+- **A post under such a log looks like the trunk under a crown** and goes down to the ground with it; the guide says to
+  keep a house of the same wood clear of the leaves. A trunk leans, so the wood is followed slantwise down too, and
+  through posts that was a short cut: a beam on two posts went two logs farther than four (2026-12-23, found by
+  `GearTests.aPostUnderABranchGoesWithTheTree`). Slantwise is a trunk's way only onto a log with no log over it.
   Four and not three: with three, one log of one cherry tree in sixty was left standing. With four, two hundred trees of
   every kind came down whole (2026-12-23; the test grows six of each).
 - What touches the bare trunk from the side is never reached, whatever stands on earth there.
@@ -59,7 +64,8 @@ Array's storm (`TeslaArrayBlockEntity.stormAt`) the shot is free.
 `ArcSuit.refresh` puts seven attribute modifiers on the player, on an equipment change and once a second from the
 worn chestplate's `inventoryTick`; it compares before it writes, so a second in which nothing changed costs seven
 comparisons. They are transient: nothing of it is saved on the player. The pieces themselves have leather's armour, and
-the crystal adds what is missing to the grade's. A hit is paid for after it (`LivingDamageEvent.Post`) by the suit's share
+the crystal adds what is missing to the grade's. The game asks nobody about a fall of a player who may fly
+(`Player.causeFallDamage`), so with the Flight Module at work the Damper is never paid. A hit is paid for after it (`LivingDamageEvent.Post`) by the suit's share
 of what armour took off. Sight is night vision without icon or bubbles, and only that one is taken away again.
 
 ## The windows

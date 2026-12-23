@@ -103,7 +103,8 @@ public final class TreeFeller {
     /**
      * The logs that grew here, out of all that touch: a beam of a house against the trunk is wood of
      * the same kind and no part of the tree. A tree is read from its leaves down. From a log with
-     * leaves on it the wood goes down, slantwise only where nothing stands straight below; it goes
+     * leaves on it the wood goes down, slantwise only where nothing stands straight below it and
+     * nothing straight above the other: a trunk leans that way, a post under a beam does not. It goes
      * up, and up among the leaves it goes sideways too, and along a branch that lies, but only
      * {@link #MOST_ASIDE} logs on. So what touches the bare trunk from the side is never reached.
      */
@@ -135,7 +136,7 @@ public final class TreeFeller {
                 for (BlockPos next : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
                     boolean straight = next.getX() == at.getX() && next.getZ() == at.getZ();
                     int up = next.getY() - at.getY();
-                    boolean trunk = straight || up < 0 && !stands;
+                    boolean trunk = straight || up < 0 && !stands && !cluster.contains(next.above().asLong());
                     if (!trunk && !lies && (up < 0 || at.getY() < crown)) {
                         continue;
                     }

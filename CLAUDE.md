@@ -25,7 +25,7 @@ its file yourself**: nothing loads it then.
 | `.claude/rules/pads.md` | Logic Pads, networks, filters, labels, movers, AE2 patterns, chemicals |
 | `.claude/rules/windows.md` | menus, screens, buttons, text in boxes, tooltips, holograms |
 | `.claude/rules/recipe-viewer.md` | JEI pages and the multiblock calculator |
-| `.claude/rules/items.md` | Wrench, Linking Tool, Config Card, Flux Crystals, Flux Coupler |
+| `.claude/rules/items.md` | Wrench, Linking Tool, Config Card, Flux Crystals, Flux Coupler, the tools and the Arc Suit |
 | `.claude/rules/saves.md` | saves, frozen ids, config keys, payloads, claims |
 | `.claude/rules/content.md` | datagen, recipes, materials, ores, tags |
 | `.claude/rules/words.md` | names, both languages, README, CHANGELOG, guide |

@@ -76,9 +76,13 @@ public final class GearPower {
         return grade(gear) + 1;
     }
 
-    /** The grade that counts now: -1 as well when there is nothing left in the crystal. */
+    /** The grade that counts now: -1 as well when what is left in the crystal is good for nothing. */
     public static int liveGrade(ItemStack gear) {
-        return energy(gear) > 0 ? grade(gear) : -1;
+        return energy(gear) >= least(gear) ? grade(gear) : -1;
+    }
+
+    private static long least(ItemStack gear) {
+        return gear.getItem() instanceof Gear kind ? kind.least() : 1;
     }
 
     public static long energy(ItemStack gear) {
@@ -89,14 +93,19 @@ public final class GearPower {
         return FluxCrystalItem.capacity(crystal(gear));
     }
 
-    /** Whether this much is there. In creative nothing is paid, but a crystal has to be in it. */
+    /** Whether it does anything in these hands. In creative nothing is paid, but a crystal has to be in it. */
+    public static boolean works(Player player, ItemStack gear) {
+        return player.hasInfiniteMaterials() ? grade(gear) >= 0 : liveGrade(gear) >= 0;
+    }
+
+    /** Whether it works and this much is there. */
     public static boolean canPay(Player player, ItemStack gear, long fe) {
-        return player.hasInfiniteMaterials() ? grade(gear) >= 0 : energy(gear) > 0 && energy(gear) >= fe;
+        return works(player, gear) && (player.hasInfiniteMaterials() || energy(gear) >= fe);
     }
 
     /**
      * Takes FE out of the crystal, as much as is there, and says what that was. The player is told
-     * when it runs low and when it is empty.
+     * when it runs low and when what is left is good for nothing more.
      */
     public static long pay(Player player, ItemStack gear, long fe) {
         if (player.hasInfiniteMaterials()) {
@@ -111,8 +120,8 @@ public final class GearPower {
         FluxCrystalItem.setEnergy(crystal, before - paid);
         slots(gear).setStackInSlot(SLOT_CRYSTAL, crystal);
         long low = FluxCrystalItem.capacity(crystal) / 100 * LOW_PERCENT;
-        if (before == paid) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.gear.empty", gear.getHoverName()), true);
+        if (before - paid < least(gear)) {
+            player.displayClientMessage(saysWhyNot(gear), true);
         } else if (before > low && before - paid <= low) {
             player.displayClientMessage(Component.translatable("message.actualgenerators.gear.low", gear.getHoverName(), LOW_PERCENT), true);
         }
@@ -121,6 +130,9 @@ public final class GearPower {
 
     /** Why a tool does nothing. */
     public static Component saysWhyNot(ItemStack gear) {
+        if (energy(gear) > 0) {
+            return Component.translatable("message.actualgenerators.gear.too_little", gear.getHoverName(), Numbers.grouped(least(gear)));
+        }
         return Component.translatable(crystal(gear).isEmpty() ? "message.actualgenerators.gear.no_crystal"
                 : "message.actualgenerators.gear.empty", gear.getHoverName());
     }

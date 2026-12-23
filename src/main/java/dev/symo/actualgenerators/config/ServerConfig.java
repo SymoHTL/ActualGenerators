@@ -265,6 +265,11 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_FLIGHT_ENERGY;
     public static final ModConfigSpec.IntValue GEAR_DAMPER_ENERGY;
     public static final ModConfigSpec.IntValue GEAR_SERVO_SPEED;
+    public static final ModConfigSpec.IntValue GEAR_SERVO_STEP;
+    public static final ModConfigSpec.IntValue GEAR_TUNING_KINDS;
+    public static final ModConfigSpec.IntValue GEAR_ENCHANTABILITY;
+    public static final ModConfigSpec.DoubleValue GEAR_DRILL_HITS_PER_SECOND;
+    public static final ModConfigSpec.DoubleValue GEAR_CUTTER_HITS_PER_SECOND;
 
     public static final ModConfigSpec SPEC;
 
@@ -1230,7 +1235,16 @@ public final class ServerConfig {
                 List.of(8.0, 8.0, 8.0, 9.0, 9.0), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "FE a block costs the drill, and a log the cutter. A hit with either costs the same.");
+                "Full hits a second with the drill; the game's pickaxes have 1.2.");
+        GEAR_DRILL_HITS_PER_SECOND = BUILDER.defineInRange("drillHitsPerSecond", 1.2, 0.1, 20.0);
+
+        BUILDER.comment(
+                "Full hits a second with the cutter; the game's better axes have 1.0.");
+        GEAR_CUTTER_HITS_PER_SECOND = BUILDER.defineInRange("cutterHitsPerSecond", 1.0, 0.1, 20.0);
+
+        BUILDER.comment(
+                "FE a block costs the drill and the cutter. A hit with either costs the same, and so does",
+                "a click with the cutter that strips, scrapes or shears.");
         GEAR_ENERGY_PER_BLOCK = BUILDER.defineInRange("energyPerBlock", 200, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
@@ -1248,6 +1262,10 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Permille of its speed a fully tuned drill gains on that block: 1000 is twice as fast.");
         GEAR_TUNING_GAIN = BUILDER.defineInRange("tuningGain", 1000, 0, 100000);
+
+        BUILDER.comment(
+                "Kinds of block a drill remembers; the one it cut least makes room for a new one.");
+        GEAR_TUNING_KINDS = BUILDER.defineInRange("tuningKinds", 16, 1, 64);
 
         BUILDER.comment(
                 "The most logs one cut takes down.");
@@ -1318,6 +1336,15 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Permille of walking speed the Servo adds.");
         GEAR_SERVO_SPEED = BUILDER.defineInRange("servoSpeed", 200, 0, 10000);
+
+        BUILDER.comment(
+                "Thousandths of a block the Servo adds to the step its wearer walks up; the player's own is 600.");
+        GEAR_SERVO_STEP = BUILDER.defineInRange("servoStep", 500, 0, 10000);
+
+        BUILDER.comment(
+                "How well the tools and the suit take to an enchanting table; the game's iron tools have 14,",
+                "its diamond ones 10.");
+        GEAR_ENCHANTABILITY = BUILDER.defineInRange("enchantability", 14, 1, 1000);
 
         BUILDER.pop();
 
@@ -1537,6 +1564,14 @@ public final class ServerConfig {
     }
 
     /** The same, for the amounts that are counted in longs rather than ints. */
+    public static double valueOr(ModConfigSpec.DoubleValue value, double fallback) {
+        try {
+            return value.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return fallback;
+        }
+    }
+
     public static long valueOr(ModConfigSpec.LongValue value, long fallback) {
         try {
             return value.get();

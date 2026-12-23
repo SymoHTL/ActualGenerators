@@ -21,6 +21,9 @@ public final class GearStats {
     private static final double[] TOUGHNESS = {0, 8, 10, 12, 16};
     private static final double[] STANDS_FIRM = {0, 0, 0.2, 0.4, 0.6};
 
+    /** The game's base of {@code Attributes.ATTACK_SPEED}. */
+    private static final double PLAYER_HITS_PER_SECOND = 4;
+
     private GearStats() {
     }
 
@@ -54,6 +57,19 @@ public final class GearStats {
         return ServerConfig.tierValue(ServerConfig.GEAR_CUTTER_HIT, grade, CUTTER_HIT);
     }
 
+    /** What the drill adds to the player's own four full hits a second. */
+    static double drillHitSpeed() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_DRILL_HITS_PER_SECOND, 1.2) - PLAYER_HITS_PER_SECOND;
+    }
+
+    static double cutterHitSpeed() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_HITS_PER_SECOND, 1.0) - PLAYER_HITS_PER_SECOND;
+    }
+
+    public static int enchantability() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_ENCHANTABILITY, 14);
+    }
+
     public static int energyPerBlock() {
         return ServerConfig.valueOr(ServerConfig.GEAR_ENERGY_PER_BLOCK, 200);
     }
@@ -72,6 +88,10 @@ public final class GearStats {
 
     static int tuningGain() {
         return ServerConfig.valueOr(ServerConfig.GEAR_TUNING_GAIN, 1000);
+    }
+
+    public static int tuningKinds() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_TUNING_KINDS, 16);
     }
 
     static int cutterMostLogs() {
@@ -137,5 +157,10 @@ public final class GearStats {
 
     static double servoSpeed() {
         return ServerConfig.valueOr(ServerConfig.GEAR_SERVO_SPEED, 200) / 1000.0;
+    }
+
+    /** Blocks on top of the player's own 0.6: at 0.5 a whole block is a step, and what lies on it. */
+    static double servoStep() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_SERVO_STEP, 500) / 1000.0;
     }
 }

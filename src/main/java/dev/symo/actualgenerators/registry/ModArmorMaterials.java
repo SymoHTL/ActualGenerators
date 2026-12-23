@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.item.gear.ArcToolItem;
+import dev.symo.actualgenerators.item.gear.GearStats;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -22,7 +22,7 @@ public final class ModArmorMaterials {
 
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> ARC_SUIT = MATERIALS.register("arc_suit",
             () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 1, ArmorItem.Type.CHESTPLATE, 3, ArmorItem.Type.LEGGINGS, 2,
-                    ArmorItem.Type.BOOTS, 1), ArcToolItem.ENCHANTABILITY, SoundEvents.ARMOR_EQUIP_IRON, () -> Ingredient.EMPTY,
+                    ArmorItem.Type.BOOTS, 1), GearStats.enchantability(), SoundEvents.ARMOR_EQUIP_IRON, () -> Ingredient.EMPTY,
                     List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "arc_suit"))), 0, 0));
 
     private ModArmorMaterials() {

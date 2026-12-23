@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.Numbers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ArmorItem;
 
@@ -36,5 +37,11 @@ public enum GearModule {
     /** What it does, in one line. */
     public Component tells() {
         return Component.translatable("gui.actualgenerators.gear.module." + id());
+    }
+
+    /** What it draws, in one line. */
+    public Component costs() {
+        return this == DAMPER ? Component.translatable("gui.actualgenerators.gear.costs.damper", Numbers.grouped(GearStats.damperEnergy()))
+                : Component.translatable("gui.actualgenerators.gear.costs.module", Numbers.grouped(GearStats.moduleEnergy(this)));
     }
 }

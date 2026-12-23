@@ -32,7 +32,10 @@ opens when you use the tool crouched at nothing.
 
 A [Flux Coupler](energy-storage.md) in your bag charges the crystal in the tool, and so does any charger
 of another mod. A Crystal Charger takes crystals only, so take the crystal out for that. Nothing can draw
-charge out of a tool. You are told when it falls under a tenth and when it is empty.
+charge out of a tool. You are told when it falls under a tenth and when what is left does not pay for one more
+block or shot: from then on it is no tool until it is charged. What each one costs stands in its tooltip.
+
+In creative nothing is paid, but there has to be a crystal in it.
 
 | Crystal | Digs like | Speed | Arc Caster | Arc Suit |
 |---|---|---|---|---|
@@ -44,7 +47,8 @@ charge out of a tool. You are told when it falls under a tenth and when it is em
 
 ## Tuning Drill
 
-Pickaxe and shovel in one, 200 FE a block. Its window has three buttons:
+Pickaxe and shovel in one, 200 FE a block. A hit with it on a mob costs the same, and what breaks at a touch costs
+nothing. Its window has three buttons:
 
 - **1x1**: the block it hits.
 - **3x3**: the face around that block, flat to the side you hit. What comes along is dug with a pickaxe
@@ -57,20 +61,25 @@ The blocks that will go are outlined before you swing. Crouched, the drill digs 
 it is set to.
 
 **It tunes itself.** A drill gets faster at what it digs: after a thousand blocks of one kind it
-is twice as fast on that kind. It remembers sixteen kinds, and its window lists the best.
+is twice as fast on that kind. It remembers sixteen kinds, and its window lists the best. Blocks broken in
+creative do not count.
 
 <RecipeFor id="actualgenerators:tuning_drill" />
 
 ## Arc Cutter
 
-Cut any log of a tree and the whole tree comes down, 200 FE a log; the leaves come with it for
-nothing and drop what leaves drop. A tree stands on earth and has leaves of its own that you did not
-place. A house has none, so only the log you cut goes, and a house built against a trunk stays when
-the tree falls. Wood you laid into the leaves counts as a branch: it goes, and up to four logs past it. With too little charge for all of it the top comes down and the trunk stands.
+Cut any log of a tree and the whole tree comes down, up to 256 logs, 200 FE a log; the leaves come with it for
+nothing and drop what leaves drop. With too little charge for all of it the top comes down and the trunk stands.
 Crouched, it cuts one log.
 
-It also strips logs, scrapes copper, shears sheep and takes leaves and cobwebs whole. Mangroves and the
-fungi of the Nether are cut log by log.
+A tree stands on earth and has leaves of its own that you did not place. A house has none, so only the
+log you cut goes, and a house built against a trunk stays when the tree falls. But logs of the same wood that touch the
+leaves look like branches: they go with the tree, and so do up to four logs on from them and
+what stands straight under or over those. Keep a house of the same wood clear of the leaves.
+
+It also strips logs, scrapes copper and shears sheep, takes leaves and cobwebs whole and cuts everything else an
+axe cuts. A block, a hit on a mob and a click that does something cost 200 FE each, leaves nothing.
+Mangroves and the fungi of the Nether are cut log by log.
 
 <RecipeFor id="actualgenerators:arc_cutter" />
 
@@ -99,7 +108,8 @@ fifths with Darmstadtium.
 ### Modules
 
 Each goes into its own piece, by a right click with it in the inventory or in that piece's window,
-and has a switch there. A piece you wear opens its window on a right click in your inventory, with nothing on the cursor.
+and has a switch there. A piece you wear opens its window on a right click in your inventory, with nothing on the
+cursor; the creative inventory does not do that.
 
 | Module | Piece | Does | Draws |
 |---|---|---|---|
@@ -108,6 +118,9 @@ and has a switch there. A piece you wear opens its window on a right click in yo
 | Flight | Chestplate | You fly as in creative | 500 FE/t in the air |
 | Servo | Leggings | A fifth faster, and a whole block is a step | 20 FE/t while you walk |
 | Damper | Boots | Takes a fall | 1,000 FE for each block that would hurt |
+
+While the Flight Module works no fall hurts you, as in creative, and the Damper is not asked. When the crystal
+runs dry in the air both stop, so look at the charge before you go up.
 
 <RecipeFor id="actualgenerators:sight_module" />
 <RecipeFor id="actualgenerators:breather_module" />

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -30,12 +31,17 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * One piece of the Arc Suit. By itself it is leather; the Flux Crystal in the worn chestplate makes
  * all four pieces what they are ({@link ArcSuit}). Each piece takes modules of its own.
  */
 public class ArcSuitItem extends ArmorItem implements Gear {
+    /** What the suit looks like worn, by the crystal in the chestplate (none, then the ladder) and the layer. */
+    private static final Map<Integer, ResourceLocation> WORN = new ConcurrentHashMap<>();
+
     private final List<GearModule> modules;
 
     public ArcSuitItem(Holder<ArmorMaterial> material, Type type, Properties properties) {
@@ -123,7 +129,7 @@ public class ArcSuitItem extends ArmorItem implements Gear {
 
     @Override
     public int getEnchantmentValue(ItemStack stack) {
-        return ArcToolItem.ENCHANTABILITY;
+        return GearStats.enchantability();
     }
 
     @Override
@@ -158,9 +164,16 @@ public class ArcSuitItem extends ArmorItem implements Gear {
     public @Nullable ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
         ItemStack chest = entity instanceof LivingEntity wearer ? wearer.getItemBySlot(EquipmentSlot.CHEST) : ItemStack.EMPTY;
         int grade = chest.getItem() instanceof ArcSuitItem ? GearPower.grade(chest) : -1;
-        String colour = grade < 0 ? "empty" : ModItems.fluxCrystals().get(grade).getId().getPath().replace("_flux_crystal", "");
-        return ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
-                "textures/models/armor/arc_suit_" + colour + "_layer_" + (innerModel ? 2 : 1) + ".png");
+        return WORN.computeIfAbsent((grade + 1) * 2 + (innerModel ? 1 : 0), key -> {
+            String colour = grade < 0 ? "empty" : ModItems.fluxCrystals().get(grade).getId().getPath().replace("_flux_crystal", "");
+            return ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
+                    "textures/models/armor/arc_suit_" + colour + "_layer_" + (innerModel ? 2 : 1) + ".png");
+        });
+    }
+
+    @Override
+    public Component costs() {
+        return Component.translatable("gui.actualgenerators.gear.costs.suit", Numbers.grouped(GearStats.energyPerDamage()));
     }
 
     @Override
@@ -170,6 +183,7 @@ public class ArcSuitItem extends ArmorItem implements Gear {
             if (GearPower.grade(stack) >= 0) {
                 tooltip.add(gives(GearPower.grade(stack)).copy().withStyle(ChatFormatting.GRAY));
             }
+            tooltip.add(costs().copy().withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable("gui.actualgenerators.gear.fed").withStyle(ChatFormatting.GRAY));
         }

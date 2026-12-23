@@ -25,6 +25,14 @@ public interface Gear {
         return List.of();
     }
 
+    /** The least FE it does anything with: a tool with less in it than one block or one shot is empty. */
+    default long least() {
+        return 1;
+    }
+
+    /** What it takes out of the crystal and what for, in one line. */
+    Component costs();
+
     /** How it is fitted and opened, in one line. */
     default Component hint() {
         return Component.translatable("gui.actualgenerators.gear.hint."

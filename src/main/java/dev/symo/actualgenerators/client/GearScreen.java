@@ -114,7 +114,8 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
             return List.of();
         }
         if (gear.takesCrystal() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.ENERGY_FILL)) {
-            return List.of(GearPower.saysCharge(stack).getVisualOrderText());
+            return List.of(GearPower.saysCharge(stack).getVisualOrderText(),
+                    gear.costs().copy().withStyle(ChatFormatting.GRAY).getVisualOrderText());
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {

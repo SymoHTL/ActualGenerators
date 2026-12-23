@@ -412,7 +412,7 @@ the chestplate, the Servo into the leggings, the Damper into the boots, each wit
 window. The Servo draws only while its wearer moves, the Breather under water, Sight while it is on.
 
 **Enchantments.** Drill, Cutter and suit take the ones their kind takes in the game, but for Unbreaking and
-Mending: nothing here wears out. The Caster takes none but the curse of vanishing.
+Mending: nothing here wears out. The Caster takes none.
 
 **Recipes.** The crystal is the dear part, and it is bought once; the tool around it is steel, copper and one
 Circuit Board.
@@ -442,7 +442,19 @@ Circuit Board.
 - The modules are called Sight Module, Breather Module, Flight Module, Servo Module, Damper Module.
 - A piece of the suit that is worn opens its window on a right click in the inventory.
 - Mangroves and the fungi of the Nether are no trees to the Arc Cutter, as to the Harvester; there it cuts one log.
-- Wood laid into a tree's leaves counts as a branch and goes with it, up to four logs past the last leaf. The house
-  behind it stays, and so does one that only touches the trunk. The same now holds for the Harvester.
+- Logs of the same wood that touch a tree's leaves look like branches and go with it: up to four logs on from the
+  last leaf, and what stands straight under or over those. Nothing tells a post under a beam from a trunk under a
+  crown. The house behind it stays, and so does one that only touches the trunk. The same now holds for the
+  Harvester.
+- What a thing costs stands in its tooltip, and once more in the tooltip of the charge bar in its window.
+- The player is told at a tenth of the charge, and a tool is empty when what is left does not pay for one more block or shot:
+  no block is dug for less than it costs. The suit runs on what is left to the last FE.
+- In creative nothing is paid, but a crystal has to be in the tool. The drill takes its other blocks and the cutter the
+  whole tree there too, without drops, and the drill is not tuned by it. A worn piece opens no window from the
+  creative inventory.
+- While the Flight Module works no fall hurts and the Damper is not asked, as in creative flight: the game asks nobody
+  about a fall of a player who may fly. With the crystal dry in the air both are gone.
+- In the config as well (section `gear`): full hits a second of drill and cutter (1.2 and 1.0, the game's pickaxe and
+  axe), sixteen kinds a drill remembers, the Servo's half block, and enchantability 14.
 - A Crystal Charger takes no tools. They are charged by the Flux Coupler, by any other mod's charger, or by
   putting in a full crystal.
