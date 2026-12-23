@@ -204,10 +204,15 @@ public final class PadLifecycleTests {
         link.setAmount(1_000);
         link.setDelay(40);
         link.setRedstoneMode(PadAction.IN, RedstoneMode.WITHOUT_SIGNAL);
-        link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
-        link.setRedstoneMode(PadAction.PUSH, RedstoneMode.ALWAYS);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITHOUT_SIGNAL);
+        link.setRedstoneMode(PadAction.PUSH, RedstoneMode.WITHOUT_SIGNAL);
         link.setDistribution(Distribution.ROUND_ROBIN);
         pad.setPaused(true);
+        for (PadAction action : PadAction.values()) {
+            // A mode that is the default comes back "right" out of a save that never held it.
+            helper.assertTrue(link.redstoneMode(action) != action.startsWith(TransferKind.FLUID),
+                    "the rig: " + action + " is set to something other than a fresh pad's mode");
+        }
         helper.assertTrue(link.priority() == -5 && link.keepAmount() > 0 && link.delayTicks() == 40,
                 "the rig: the link took its numbers");
 
@@ -226,8 +231,8 @@ public final class PadLifecycleTests {
         helper.assertValueEqual(again.amount(), link.amount(), "amount");
         helper.assertValueEqual(again.delayTicks(), 40, "delay");
         helper.assertValueEqual(again.redstoneMode(PadAction.IN), RedstoneMode.WITHOUT_SIGNAL, "In's redstone mode");
-        helper.assertValueEqual(again.redstoneMode(PadAction.OUT), RedstoneMode.WITH_SIGNAL, "Out's redstone mode");
-        helper.assertValueEqual(again.redstoneMode(PadAction.PUSH), RedstoneMode.ALWAYS, "Push's redstone mode");
+        helper.assertValueEqual(again.redstoneMode(PadAction.OUT), RedstoneMode.WITHOUT_SIGNAL, "Out's redstone mode");
+        helper.assertValueEqual(again.redstoneMode(PadAction.PUSH), RedstoneMode.WITHOUT_SIGNAL, "Push's redstone mode");
         helper.assertValueEqual(again.distribution(), Distribution.ROUND_ROBIN, "its spread");
         helper.assertValueEqual(back.networkId(), pad.networkId(), "its network");
         helper.assertValueEqual(back.placer(), pad.placer(), "who placed it");
