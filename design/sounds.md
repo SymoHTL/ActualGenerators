@@ -119,4 +119,6 @@ The second "A multiblock forms ok" stood where the Resonance Crusher is on the p
 | Drilling Rig | nothing in it is struck any more. A: a long grind and the motor. B: the motor, sagging under load |
 | Growth Chamber, shaken | A: thick ice, more than an octave lower. B: one dull thud with a split in it |
 
-The third page (`art/sounds/generate_sound_page.py`) has only these open rows. His ears decide.
+The third page had only these open rows. His answer the same day, verbatim: "Geothermal Fissure Tap A / Drilling Rig A /
+Refinery, Chemical Reactor A / Growth Chamber A / Growth Chamber, shaken A". A is the clip in the mod for each, so every
+clip has his yes now. None of them has been heard in the game.

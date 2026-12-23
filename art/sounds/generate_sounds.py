@@ -8,7 +8,7 @@
 Needs ffmpeg with libvorbis. Every sample is worked out here with the pieces of
 generate_sound_candidates.py, whose clips are the ones Symo picked from first; nothing is taken from a
 recording, another mod or the game. What he said about each, three rounds of it on 2026-12-23, is in
-design/sounds.md, sections 5 and 6; generate_sound_page.py writes the page for the ones still open.
+design/sounds.md, sections 5 and 6; generate_sound_page.py writes the page for clips still open.
 
 Two sorts of clip. A LOOP is what a working machine sounds like: the client plays it round and round
 for as long as it hears that the machine works, so its end has to run into its start. It is worked
