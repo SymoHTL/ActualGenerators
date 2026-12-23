@@ -200,6 +200,7 @@ public class HatchTierTests {
                 "hatches handed over for one another mod took down");
         helper.assertValueEqual(player.getInventory().countItem(ModBlocks.ITEM_INPUT_HATCH.get().asItem()), 1,
                 "the held hatch, which found no wall to go into");
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.break.gone"), "what the click said");
         helper.succeed();
     }
 
@@ -239,6 +240,8 @@ public class HatchTierTests {
             player.setShiftKeyDown(false);
             helper.assertValueEqual(told, refuseTheBreak ? List.of() : List.of(Blocks.AIR.defaultBlockState()),
                     "what the neighbours of a refused swap were told");
+            helper.assertValueEqual(LogicPadTests.heard(player), List.of(refuseTheBreak ? "message.actualgenerators.wrench.refused"
+                    : "message.actualgenerators.build.refused"), "what the player of a refused swap was told");
             if (refuseTheBreak) {
                 helper.assertBlockPresent(ModBlocks.FLUID_INPUT_HATCH.get(), spot);
                 helper.assertValueEqual(hatch(helper, spot).tank().getFluidAmount(), 1_000, "a refused break: the tank stays full");

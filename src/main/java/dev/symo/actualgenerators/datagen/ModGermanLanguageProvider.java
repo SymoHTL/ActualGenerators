@@ -33,6 +33,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.annihilation_furnace", "Annihilationsofen");
         add("block.actualgenerators.annihilation_furnace.floor_empty", "Der Boden ist leer");
         add("block.actualgenerators.annihilation_furnace.floor_full", "Der Boden ist voll");
+        add("block.actualgenerators.annihilation_furnace.floor_whole_buckets", "Nur ein ganzer Eimer geht auf den Boden oder herunter");
+        add("block.actualgenerators.annihilation_furnace.floor_not_this", "Das passt nicht in diesen Behälter");
         add("block.actualgenerators.bauxite_ore", "Bauxiterz");
         add("block.actualgenerators.capacitance_cage", "Kapazitätskäfig");
         add("block.actualgenerators.beam_magnet", "Strahlmagnet");
@@ -921,5 +923,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.building", "Nicht gedreht: der Multiblock wird gerade gebaut");
         add("message.actualgenerators.wrench.half_down", "Nicht gedreht: halb abgebaut, Bauen drücken beendet die Größenänderung");
         add("message.actualgenerators.wrench.refused", "Du darfst hier keine Blöcke ändern");
+        add("message.actualgenerators.break.gone", "Etwas anderes war schneller");
     }
 }
