@@ -28,8 +28,8 @@ One block each, cost tier 1 to 3.
 | **Pump** | Drinks the pool under it, source by source, and leaves air or stone, your choice | It measures the pool once: one of over 10,000 sources counts as a sea and never goes down | A block update at the pool | 1 |
 | **Harvester** | Cuts and replants what is ripe on 9×9, and takes in what lies on the ground there | It never looks at the field: the game tells it when a plant grows | A plant's own growth | 1 |
 
-The item collector of the first list is part of the Harvester and of the Arc field. If he wants it as a
-machine of its own it is the smallest of all.
+The item collector of the first list was part of the Harvester and of the Arc field until 2026-12-23
+(section 8). If he wants it as a machine of its own it is the smallest of all.
 
 ## 3. Storage
 
@@ -185,7 +185,7 @@ work.
 
 - The arc field strikes hostile mobs only until a button says all; it never strikes a player, a tamed
   animal or one with a name tag.
-- The harvester takes in what lies on the ground in its box, and so does the arc field.
+- The harvester takes in what lies on the ground in its box, and so does the arc field (out again on 2026-12-23, section 8).
 - A tool's window opens on a crouched click at nothing, as the Config Card's gestures go.
 - Gun and arc field ask the claim and the server's rule for hurting players; the gun hits a player
   only where the server allows it.
@@ -244,6 +244,17 @@ Symo on the pylon, 2026-12-23, after the picks: "maybe we make the arc pylon 2 h
 it is two blocks tall, the foot and the ball, one machine and one item. The sheet with the redrawn
 pylon went to him the same day with the line that he should say so if something should change.
 
+Symo, 2026-12-23, playing the showroom: "why tf does the harvester collect dropped items?" It was this
+note's idea (section 2), not his. Out again, and out of the Arc Pylon with it: neither takes an item
+or an orb it did not bring about itself.
+
+Symo, the same day: "why does the arc pylon attrakt mobs?" Nobody had asked for that: the arc was the
+placer's stand-in's, who stands at the ball, so whatever an arc did not kill came for it and called its
+kind. An arc has no attacker now; the kill still counts as the placer's for drops and experience.
+And: "why does the block place/breaker thingy stack items to 72?" A machine's slot holds eight
+batches (`slotOperations`), never less than a stack; with Stack Upgrades for nine blocks a batch that is
+72. It is every machine's rule since the Resonance Crusher, so that a batch is never cut short by a slot.
+
 What differs from the sheet, all of it his to change:
 
 - **Two recipes, because of the cost ladder.** The Block Shifter takes one Dropper and not two (58
@@ -253,7 +264,7 @@ What differs from the sheet, all of it his to change:
 - The first box, while nobody has set one: the block in front of a Block Shifter, 5×5×5 under a Pump,
   5×3×5 round a Harvester, 5×5×5 round an Arc Pylon. The offset goes as far as the edge does.
 - An arc passes walls. A young animal is spared as well. A pylon with a full tank goes on and leaves
-  the experience lying as orbs; with full slots it strikes nobody. It takes orbs that lie in its box.
+  the experience lying as orbs; with full slots it strikes nobody.
   A charged arc with nobody left to strike waits for the next one. At most eight arcs are drawn, five
   times a second at most.
 - A Block Shifter leaves alone what holds something (a chest, a machine) and, in Swap, doors and

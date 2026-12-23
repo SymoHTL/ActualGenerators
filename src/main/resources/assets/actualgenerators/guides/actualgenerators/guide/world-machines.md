@@ -114,8 +114,8 @@ It cuts what is ripe and sows it again in the same tick, with a seed out of the 
   for a trunk of 2×2. Only the lowest log has to be in the box. A tree has leaves that grew there:
   the wall of a log house is none.
 
-It also picks up what lies on the ground in its box. What a pack's other plants need to be cut is a
-[tag](pack-makers.md).
+Items that lie in its box are not its harvest and stay where they are. What a pack's other plants
+need to be cut is a [tag](pack-makers.md).
 
 Trees that do not stand on earth are left alone: mangroves on their roots and the huge fungi of the
 Nether. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
@@ -138,6 +138,6 @@ What dies drops as if you had killed it, and the drops go into its slots. The ex
 tank as **Liquid Experience**, 20 mB a point. Click the tank with an empty hand and you drink it, or
 send it on through a face, a pipe or a [Logic Pad](logic-pads.md); any mod that knows
 `c:experience` takes it. With the tank full the experience lies there as orbs; with the slots full the
-pylon strikes nobody until there is room.
+pylon strikes nobody until there is room. It never takes an item that somebody dropped.
 
 A bare one throws an arc a second for 100 FE/t.

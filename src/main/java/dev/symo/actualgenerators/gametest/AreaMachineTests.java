@@ -16,12 +16,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -37,6 +42,7 @@ import java.util.stream.Stream;
 public final class AreaMachineTests {
     private static final String PLATFORM = "platform";
     private static final String FIELD = "field";
+    private static final String ARENA = "arena";
     private static final BlockPos MACHINE = new BlockPos(2, 2, 2);
     /** The longest edge by tier (design/world-storage-tools.md, section 5: "Middle (Recommended)"). */
     private static final int[] EDGES = {5, 9, 13, 17, 25, 33};
@@ -59,6 +65,41 @@ public final class AreaMachineTests {
         return tier == MachineTier.NONE ? ItemStack.EMPTY : Stream.of(ModItems.IRON_TIER_UPGRADE, ModItems.GOLD_TIER_UPGRADE,
                         ModItems.DIAMOND_TIER_UPGRADE, ModItems.NETHERITE_TIER_UPGRADE, ModItems.ULTIMATE_TIER_UPGRADE)
                 .toList().get(tier.ordinal() - 1).toStack();
+    }
+
+    /**
+     * Symo, 2026-12-23: "why tf does the harvester collect dropped items?" What lies in a machine's
+     * area is somebody's: none of the four takes an item or an orb that it did not bring about itself.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void whatLiesInItsAreaIsLeftThere(GameTestHelper helper) {
+        BlockPos at = new BlockPos(4, 2, 4);
+        GameTestSequence steps = helper.startSequence();
+        for (Block block : machines(helper)) {
+            ItemEntity[] apple = new ItemEntity[1];
+            ExperienceOrb[] orb = new ExperienceOrb[1];
+            steps.thenExecute(() -> {
+                AreaMachineBlockEntity machine = WorldMachineRigs.stand(helper, at, block, AreaMachineBlockEntity.class);
+                machine.setArea(new WorkArea(5, 3, 5, 0, 0, 0));
+                WorldMachineRigs.power(machine);
+                apple[0] = WorldMachineRigs.lying(helper, Items.APPLE, at.offset(2, 0, 0));
+                Vec3 there = Vec3.atBottomCenterOf(helper.absolutePos(at.offset(-2, 0, 0)));
+                orb[0] = new ExperienceOrb(helper.getLevel(), there.x, there.y, there.z, 5);
+                orb[0].setDeltaMovement(Vec3.ZERO);
+                helper.getLevel().addFreshEntity(orb[0]);
+            }).thenIdle(50).thenExecute(() -> {
+                AreaMachineBlockEntity machine = EnergyBalanceTests.at(helper, at, AreaMachineBlockEntity.class);
+                helper.assertTrue(apple[0].isAlive(), "an item that lay in the area of the " + nameOf(machine) + " is gone");
+                helper.assertTrue(orb[0].isAlive(), "an orb that lay in the area of the " + nameOf(machine) + " is gone");
+                helper.assertTrue(machine.box().isInside(apple[0].blockPosition()) && machine.box().isInside(orb[0].blockPosition()),
+                        "the rig: they lie in the area");
+                apple[0].discard();
+                orb[0].discard();
+                helper.setBlock(at.above(), Blocks.AIR);
+                helper.setBlock(at, Blocks.AIR);
+            });
+        }
+        steps.thenSucceed();
     }
 
     /**

@@ -66,6 +66,13 @@ machienes/multiblocks / 4 more stuff"
   - [ ] His to change in the four: two recipes that differ from the sheet, the first boxes, whom an arc
     spares, which trees stay, the windows' layout, the German names (`design/world-storage-tools.md`,
     section 8). And his own question, "maybe we make the arc pylon 2 high?": built two high.
+  - [x] From the showroom, 2026-12-23: "why tf does the harvester collect dropped items?" It takes nothing it
+    did not cut itself now, and the Arc Pylon nothing its own dead did not drop. "why does the arc pylon
+    attrakt mobs?" The arc has no attacker any more, so what survives one has nobody to go for. Untested
+    in game, on the click list.
+  - [ ] "why does the block place/breaker thingy stack items to 72?" (2026-12-23) Every machine's slot holds
+    eight batches, and with its Stack Upgrades a batch is nine blocks. His to say whether a slot should
+    stop at whole stacks (64, 128, ...).
   - [ ] Their place in the sounds, once both branches are on the main line: they are silent now.
   - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
     connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
@@ -904,11 +911,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
         says why it stands still. On "Drain" the pool is gone from the top down, and cobblestone in its slot
         fills the hole.
       - **Harvester**: ripe wheat is cut and stands there young in the same moment. An oak comes down
-        whole and a sapling stands where its trunk was.
+        whole and a sapling stands where its trunk was. Throw a stone into its area: it stays there.
       - **Arc Pylon**: two blocks tall. Zombies in its box are struck by arcs that jump from one to
         the next; their drops are in its slots, the tank fills with Liquid Experience and a click on it
         with an empty hand gives you the levels. A cow is struck only after the button says all, your dog
-        never. With the mouse on its ball, Jade shows the machine.
+        never. What an arc did not kill goes on as before and does not walk up to the pylon. With the mouse on
+        its ball, Jade shows the machine.
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
       server changed, the main line's jar every client too: its protocol is 3)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;

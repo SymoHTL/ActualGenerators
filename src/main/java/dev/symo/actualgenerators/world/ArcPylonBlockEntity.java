@@ -18,9 +18,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -54,8 +51,12 @@ import java.util.List;
 
 /**
  * Throws arcs at the mobs in its area. An arc strikes the nearest one and jumps on from mob to
- * mob, weaker with every jump. What dies drops as if the machine's placer had killed it; the
- * drops go into its slots and the experience into its tank, as a liquid that a click drinks.
+ * mob, weaker with every jump. Nobody it strikes knows whom to blame, so none comes for it or for
+ * its placer. What dies drops as if the placer had killed it; the
+ * drops go into its slots and the experience into its tank, as a liquid that a click drinks. What
+ * lies in its area otherwise is not its own and stays there (Symo, 2026-12-23: "why tf does the
+ * harvester collect dropped items?"); only what one of its dead dropped while its slots were full
+ * is taken up once they have room.
  *
  * <p>Hostile mobs only until its button says all of them, and even then never a player, an animal
  * somebody owns, a mob with a name tag or a young animal.
@@ -71,7 +72,13 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     private static final String KEY_ARCS = "Arcs";
     private static final String KEY_PROGRESS = "Progress";
+    /** On an item one of its dead dropped and it had no room for: the position of the pylon it is for. */
+    private static final String KEY_FELL_FOR = "actualgenerators:fell_for";
+    /** What other mods write on an item that lies there and is not to be picked up; read, never written. */
+    private static final String NOT_TO_BE_TAKEN = "PreventRemoteMovement";
 
+    /** How long a player's hit makes a death that player's, the game's own number. */
+    private static final int PLAYERS_KILL_TICKS = 100;
     /** Arcs drawn at most, and the ticks between two flashes: a fitted pylon strikes several times faster than anyone sees. */
     private static final int ARCS_SHOWN = 8;
     private static final int TICKS_BETWEEN_FLASHES = 4;
@@ -88,6 +95,10 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     @NotSaved("what does not fit lies in the area and is found there again")
     private boolean stuffed;
+    @NotSaved("a second after a load it looks once for what it left lying")
+    private boolean leftSome = true;
+    @NotSaved("a second at most; nought until the first tick after a load")
+    private long nextLook;
     @NotSaved("a claim is asked again after a load")
     private final Int2LongOpenHashMap refusedUntil = new Int2LongOpenHashMap();
     @NotSaved("a few ticks at most")
@@ -151,15 +162,20 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
-        if (isTimeToCollect(level)) {
-            stuffed = collect(level);
+        if (nextLook == 0) {
+            // The entities of a chunk load after its blocks.
+            lookLater(level, ServerConfig.valueOr(ServerConfig.AREA_COLLECT_TICKS, 20));
+        } else if (leftSome && level.getGameTime() >= nextLook) {
+            leftSome = takeUpItsOwn(level);
+            stuffed = leftSome;
         }
         if (stuffed) {
             return stop(Halt.NO_ROOM);
         }
         FakePlayer placer = standIn(level);
         placer.setPos(ball().subtract(0, placer.getEyeHeight(), 0));
-        DamageSource arc = new DamageSource(level.damageSources().source(DamageTypes.LIGHTNING_BOLT).typeHolder(), placer, placer);
+        // Lightning out of nowhere: with the stand-in named as whoever threw it, all it did not kill came for the ball.
+        DamageSource arc = level.damageSources().lightningBolt();
         List<Mob> mobs = null;
         if (arcs == 0) {
             mobs = mobs(level, arc);
@@ -240,7 +256,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         }
         if (stuffed) {
             // What fell cannot be picked up for half a second; until then it is no sign of room.
-            collectLater(level, FALLEN_WAIT);
+            lookLater(level, FALLEN_WAIT);
         }
         if (!shown.isEmpty() && level.getGameTime() >= nextFlash) {
             nextFlash = level.getGameTime() + TICKS_BETWEEN_FLASHES;
@@ -266,6 +282,9 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             if (CommonHooks.onPlayerAttackTarget(placer, next)) {
                 // Two arcs in one tick both count.
                 next.invulnerableTime = 0;
+                // Its placer's kill for what it drops, as a hit by a player leaves it.
+                next.lastHurtByPlayer = placer;
+                next.lastHurtByPlayerTime = PLAYERS_KILL_TICKS;
                 next.hurt(arc, damage);
                 path.add(at.toVector3f());
                 damage *= kept;
@@ -314,7 +333,9 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
                 drops.remove();
             } else {
                 drop.setItem(left);
+                drop.getPersistentData().putLong(KEY_FELL_FOR, worldPosition.asLong());
                 stuffed = true;
+                leftSome = true;
             }
         }
     }
@@ -336,17 +357,34 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return fits;
     }
 
-    /** What lies in the area, and the orbs with it: an orb goes in whole or stays. */
-    @Override
-    protected boolean collect(ServerLevel level) {
-        for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, AABB.of(box()), Entity::isAlive)) {
-            long points = (long) orb.getValue() * orb.count;
-            if (points * experienceUnit() <= tank.getCapacity() - tank.getFluidAmount()) {
-                store((int) points);
-                orb.discard();
+    /**
+     * What its own dead dropped while its slots were full, once a second at most and only while
+     * some of it may lie there. True when something still has no room.
+     */
+    private boolean takeUpItsOwn(ServerLevel level) {
+        lookLater(level, ServerConfig.valueOr(ServerConfig.AREA_COLLECT_TICKS, 20));
+        boolean left = false;
+        for (ItemEntity lying : level.getEntitiesOfClass(ItemEntity.class, AABB.of(box()), this::isItsOwn)) {
+            ItemStack rest = ItemHandlerHelper.insertItemStacked(outputs, lying.getItem().copy(), false);
+            if (rest.isEmpty()) {
+                lying.discard();
+            } else {
+                left = true;
+                lying.setItem(rest);
             }
         }
-        return super.collect(level);
+        return left;
+    }
+
+    private void lookLater(ServerLevel level, int ticks) {
+        nextLook = level.getGameTime() + ticks;
+    }
+
+    private boolean isItsOwn(ItemEntity lying) {
+        CompoundTag written = lying.getPersistentData();
+        return lying.isAlive() && !lying.hasPickUpDelay() && lying.getTarget() == null
+                && written.contains(KEY_FELL_FOR) && written.getLong(KEY_FELL_FOR) == worldPosition.asLong()
+                && !written.getBoolean(NOT_TO_BE_TAKEN);
     }
 
     /** The whole tank as experience for whoever clicked it; false when there is not a point in it. */

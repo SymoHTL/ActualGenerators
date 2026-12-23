@@ -46,6 +46,7 @@ key AnnihilationFurnaceBlockEntity Progress
 key AnnihilationFurnaceBlockEntity Rate
 key ArcPylonBlockEntity Arcs
 key ArcPylonBlockEntity Progress
+key ArcPylonBlockEntity actualgenerators:fell_for
 key AreaMachineBlockEntity Area
 key AreaMachineBlockEntity Mode
 key AreaMachineBlockEntity Outputs

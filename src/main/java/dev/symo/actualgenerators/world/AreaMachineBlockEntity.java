@@ -17,19 +17,15 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -59,8 +55,6 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     private static final String KEY_OUTPUTS = "Outputs";
     private static final String KEY_TANK = "Tank";
 
-    /** What other mods write on an item that lies there and is not to be picked up; read, never written. */
-    private static final String NOT_TO_BE_TAKEN = "PreventRemoteMovement";
 
     /** How a card says the area and the mode; anything else on it belongs to another machine. */
     private static final String CARD_AREA = "area=";
@@ -82,8 +76,6 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     @NotSaved("worked out from the area, the tier and the front whenever one of them changes")
     private @Nullable BoundingBox box;
-    @NotSaved("a second at most: when it next looks for what lies on the ground")
-    private long nextCollect;
 
     protected AreaMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacity,
                                      IntSupplier transferRate, SideConfig sides, int outputSlots, boolean hasTank) {
@@ -235,45 +227,6 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     @Override
     protected @Nullable IFluidHandler fluidTank() {
         return tank;
-    }
-
-    /**
-     * Takes up what lies in its area, once a second at most and for no FE. An item still too young
-     * to be picked up, one another mod keeps from machines and one meant for a player stay. True
-     * when something had no room.
-     */
-    protected boolean collect(ServerLevel level) {
-        if (!isTimeToCollect(level)) {
-            return false;
-        }
-        collectLater(level, ServerConfig.valueOr(ServerConfig.AREA_COLLECT_TICKS, 20));
-        boolean leftSome = false;
-        for (ItemEntity lying : level.getEntitiesOfClass(ItemEntity.class, AABB.of(box()), AreaMachineBlockEntity::isLoose)) {
-            ItemStack there = lying.getItem();
-            ItemStack left = ItemHandlerHelper.insertItemStacked(outputs, there.copy(), false);
-            if (left.isEmpty()) {
-                lying.discard();
-            } else {
-                leftSome = true;
-                if (left.getCount() < there.getCount()) {
-                    lying.setItem(left);
-                }
-            }
-        }
-        return leftSome;
-    }
-
-    protected final boolean isTimeToCollect(ServerLevel level) {
-        return level.getGameTime() >= nextCollect;
-    }
-
-    protected final void collectLater(ServerLevel level, int ticks) {
-        nextCollect = level.getGameTime() + ticks;
-    }
-
-    private static boolean isLoose(ItemEntity lying) {
-        return lying.isAlive() && !lying.hasPickUpDelay() && lying.getTarget() == null
-                && !lying.getPersistentData().getBoolean(NOT_TO_BE_TAKEN);
     }
 
     @Override
