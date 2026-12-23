@@ -31,8 +31,8 @@ The game's text is in English and German; the guide is in English.
   **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
   Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
-  three **Flux Crystals** (Lead, Nickel and Lithium, each made out of two of the one before and
-  ten times its size and rate) and the **Flux Coupler**.
+  five **Flux Crystals** (Lead, Nickel, Silver, Lithium and Darmstadtium, each made out of two of
+  the one before and four times its size and rate) and the **Flux Coupler**.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.

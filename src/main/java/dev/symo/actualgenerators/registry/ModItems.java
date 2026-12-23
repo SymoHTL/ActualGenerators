@@ -322,26 +322,35 @@ public final class ModItems {
             ITEMS.registerItem("unbound_link_card", properties -> new LinkUpgradeItem(properties.stacksTo(1)));
 
     /**
-     * Energy as an item: a standard FE battery that stacks. Three of them, each crafted out of two
-     * of the one before and ten times its size and rate (Symo's picks of 2026-12-18,
-     * {@code design/battery-chemistries.md}).
+     * Energy as an item: a standard FE battery that stacks. Five of them, each crafted out of two
+     * of the one before and four times its size and rate (Symo's picks of 2026-12-22,
+     * {@code design/world-storage-tools.md}, section 7).
      */
     public static final DeferredItem<FluxCrystalItem> LEAD_FLUX_CRYSTAL =
             ITEMS.registerItem("lead_flux_crystal", properties -> new FluxCrystalItem(properties,
-                    () -> ServerConfig.valueOr(ServerConfig.LEAD_FLUX_CRYSTAL_CAPACITY, 5_000_000L),
-                    () -> ServerConfig.valueOr(ServerConfig.LEAD_FLUX_CRYSTAL_TRANSFER, 50_000)));
+                    () -> ServerConfig.valueOr(ServerConfig.LEAD_FLUX_CRYSTAL_CAPACITY, 2_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.LEAD_FLUX_CRYSTAL_TRANSFER, 20_000)));
     public static final DeferredItem<FluxCrystalItem> NICKEL_FLUX_CRYSTAL =
             ITEMS.registerItem("nickel_flux_crystal", properties -> new FluxCrystalItem(properties,
-                    () -> ServerConfig.valueOr(ServerConfig.NICKEL_FLUX_CRYSTAL_CAPACITY, 50_000_000L),
-                    () -> ServerConfig.valueOr(ServerConfig.NICKEL_FLUX_CRYSTAL_TRANSFER, 500_000)));
+                    () -> ServerConfig.valueOr(ServerConfig.NICKEL_FLUX_CRYSTAL_CAPACITY, 8_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.NICKEL_FLUX_CRYSTAL_TRANSFER, 80_000)));
+    public static final DeferredItem<FluxCrystalItem> SILVER_FLUX_CRYSTAL =
+            ITEMS.registerItem("silver_flux_crystal", properties -> new FluxCrystalItem(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.SILVER_FLUX_CRYSTAL_CAPACITY, 32_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.SILVER_FLUX_CRYSTAL_TRANSFER, 320_000)));
     public static final DeferredItem<FluxCrystalItem> LITHIUM_FLUX_CRYSTAL =
             ITEMS.registerItem("lithium_flux_crystal", properties -> new FluxCrystalItem(properties,
-                    () -> ServerConfig.valueOr(ServerConfig.LITHIUM_FLUX_CRYSTAL_CAPACITY, 500_000_000L),
-                    () -> ServerConfig.valueOr(ServerConfig.LITHIUM_FLUX_CRYSTAL_TRANSFER, 5_000_000)));
+                    () -> ServerConfig.valueOr(ServerConfig.LITHIUM_FLUX_CRYSTAL_CAPACITY, 128_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.LITHIUM_FLUX_CRYSTAL_TRANSFER, 1_280_000)));
+    public static final DeferredItem<FluxCrystalItem> DARMSTADTIUM_FLUX_CRYSTAL =
+            ITEMS.registerItem("darmstadtium_flux_crystal", properties -> new FluxCrystalItem(properties,
+                    () -> ServerConfig.valueOr(ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY, 512_000_000L),
+                    () -> ServerConfig.valueOr(ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_TRANSFER, 5_120_000)));
 
     /** Every Flux Crystal, the smallest first. */
     public static List<DeferredItem<FluxCrystalItem>> fluxCrystals() {
-        return List.of(LEAD_FLUX_CRYSTAL, NICKEL_FLUX_CRYSTAL, LITHIUM_FLUX_CRYSTAL);
+        return List.of(LEAD_FLUX_CRYSTAL, NICKEL_FLUX_CRYSTAL, SILVER_FLUX_CRYSTAL, LITHIUM_FLUX_CRYSTAL,
+                DARMSTADTIUM_FLUX_CRYSTAL);
     }
 
     /** Carries crystals and keeps the rest of the inventory charged from them. */

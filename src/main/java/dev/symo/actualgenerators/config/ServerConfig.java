@@ -169,8 +169,12 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue LEAD_FLUX_CRYSTAL_TRANSFER;
     public static final ModConfigSpec.LongValue NICKEL_FLUX_CRYSTAL_CAPACITY;
     public static final ModConfigSpec.IntValue NICKEL_FLUX_CRYSTAL_TRANSFER;
+    public static final ModConfigSpec.LongValue SILVER_FLUX_CRYSTAL_CAPACITY;
+    public static final ModConfigSpec.IntValue SILVER_FLUX_CRYSTAL_TRANSFER;
     public static final ModConfigSpec.LongValue LITHIUM_FLUX_CRYSTAL_CAPACITY;
     public static final ModConfigSpec.IntValue LITHIUM_FLUX_CRYSTAL_TRANSFER;
+    public static final ModConfigSpec.LongValue DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY;
+    public static final ModConfigSpec.IntValue DARMSTADTIUM_FLUX_CRYSTAL_TRANSFER;
     public static final ModConfigSpec.LongValue CRYSTAL_CHARGER_CAPACITY;
     public static final ModConfigSpec.IntValue CRYSTAL_CHARGER_TRANSFER;
 
@@ -860,59 +864,80 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
-        // The three Flux Crystals, a section each, ten times the one before by default (Symo,
-        // 2026-12-18: "x10 a rung"; design/battery-chemistries.md).
+        // The five Flux Crystals, a section each, four times the one before by default (Symo,
+        // 2026-12-22: "i think the current crystals also scale too fast/high", then "5, with
+        // Silver" and "4x"; design/world-storage-tools.md, section 7). Until then there were three,
+        // ten times a step from 5,000,000 FE: a world whose file is older keeps those numbers.
         BUILDER.push("lead_flux_crystal");
 
         BUILDER.comment(
-                "FE a single Lead Flux Crystal, the first of the three, holds when full.",
+                "FE a single Lead Flux Crystal, the first of the five, holds when full.",
                 "This is the size of one 'unit' of craftable energy, so it sets what a recipe that",
                 "asks for a charged crystal is really asking a player to produce.");
-        LEAD_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 5_000_000L, 1L, Long.MAX_VALUE);
+        LEAD_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 2_000_000L, 1L, Long.MAX_VALUE);
 
         BUILDER.comment(
                 "FE/t a Lead Flux Crystal takes or gives through the standard item energy capability,",
                 "that is, in another mod's charger or battery slot, and what a Flux Coupler drawing on",
                 "one hands out before its energy upgrades. The Crystal Charger ignores this and uses",
                 "its own throughput, which is what makes it the fast way.");
-        LEAD_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 50_000, 0, Integer.MAX_VALUE);
+        LEAD_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 20_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
         BUILDER.push("nickel_flux_crystal");
 
-        BUILDER.comment("FE a single Nickel Flux Crystal, the second of the three, holds when full.");
-        NICKEL_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 50_000_000L, 1L, Long.MAX_VALUE);
+        BUILDER.comment("FE a single Nickel Flux Crystal, the second of the five, holds when full.");
+        NICKEL_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 8_000_000L, 1L, Long.MAX_VALUE);
 
         BUILDER.comment("FE/t a Nickel Flux Crystal takes or gives; see lead_flux_crystal.transferRate.");
-        NICKEL_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 500_000, 0, Integer.MAX_VALUE);
+        NICKEL_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 80_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("silver_flux_crystal");
+
+        BUILDER.comment("FE a single Silver Flux Crystal, the third of the five, holds when full.");
+        SILVER_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 32_000_000L, 1L, Long.MAX_VALUE);
+
+        BUILDER.comment("FE/t a Silver Flux Crystal takes or gives; see lead_flux_crystal.transferRate.");
+        SILVER_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 320_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
         BUILDER.push("lithium_flux_crystal");
 
-        BUILDER.comment("FE a single Lithium Flux Crystal, the third of the three, holds when full.");
-        LITHIUM_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 500_000_000L, 1L, Long.MAX_VALUE);
+        BUILDER.comment("FE a single Lithium Flux Crystal, the fourth of the five, holds when full.");
+        LITHIUM_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 128_000_000L, 1L, Long.MAX_VALUE);
 
         BUILDER.comment("FE/t a Lithium Flux Crystal takes or gives; see lead_flux_crystal.transferRate.");
-        LITHIUM_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 5_000_000, 0, Integer.MAX_VALUE);
+        LITHIUM_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 1_280_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("darmstadtium_flux_crystal");
+
+        BUILDER.comment("FE a single Darmstadtium Flux Crystal, the last of the five, holds when full.");
+        DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY = BUILDER.defineInRange("capacity", 512_000_000L, 1L, Long.MAX_VALUE);
+
+        BUILDER.comment("FE/t a Darmstadtium Flux Crystal takes or gives; see lead_flux_crystal.transferRate.");
+        DARMSTADTIUM_FLUX_CRYSTAL_TRANSFER = BUILDER.defineInRange("transferRate", 5_120_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 
         BUILDER.push("crystal_charger");
 
         BUILDER.comment(
-                "FE buffer, before energy upgrades. Fitted it holds two ticks of its largest lot (ten",
-                "default Lead Flux Crystals filled in a tick), so a charger fed every tick never waits on",
-                "its buffer.");
+                "FE buffer, before energy upgrades. Fitted it holds more than two ticks of all it can",
+                "move, so a charger fed every tick never waits on its buffer.");
         CRYSTAL_CHARGER_CAPACITY = BUILDER.defineInRange("capacity", 16_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment(
                 "FE/t it moves in or out of crystals, before energy upgrades.",
                 "This is the machine's whole speed: it neither converts nor loses anything, so the",
                 "only thing upgrades buy here is throughput. At 100,000 a default Lead Flux Crystal",
-                "fills in 50 ticks and a stack of 64 in about 2.7 minutes; a Nickel one takes ten times",
-                "as long and a Lithium one a hundred times.");
+                "fills in 20 ticks and a stack of 64 in about a minute; each kind above it takes four",
+                "times as long as the one below.");
         CRYSTAL_CHARGER_TRANSFER = BUILDER.defineInRange("transferRate", 100_000, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(

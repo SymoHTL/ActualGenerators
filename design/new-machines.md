@@ -77,7 +77,12 @@ one of the crystal it makes, so the first of each is found and the rest are grow
 | 1 Lithium Flux Crystal | 2 Nickel Flux Crystals, 2 Lithium Carbonate, 50 mB brine | 40 s | 4M |
 | 1 Scintillator Crystal | 1 Nether Quartz, 1 lead dust, 1 tungsten dust, 50 mB brine | 40 s | 4M |
 
-The Scintillator Crystal is new and only the Collider's detector takes it (lead tungstate, the
+Since 2026-12-23 there are five Flux Crystals and a chamber grows each out of two of the one below:
+Silver out of Nickel and 4 silver dust, Lithium out of Silver and 2 Lithium Carbonate, Darmstadtium
+out of Lithium and 2 Darmstadtium Ingots, 50 mB, 40 s and 4M FE each.
+
+The Scintillator Crystal is new and only the Collider's detector took it until the Darmstadtium
+Flux Crystal did (lead tungstate, the
 crystal the real detectors are made of). Brine is dear, 100,000 FE of tap work a millibucket, the
 largest tap about 810 mB a minute, so a recipe takes little of it. A Flux Crystal still takes two of
 the kind below, his pick of 2026-12-18; what the Autoclave saves is the Polymer and the Circuit

@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
@@ -18,8 +19,10 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -30,10 +33,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Every Flux Crystal there is, found by a walk over the registry: the Lead, the Nickel and the
- * Lithium one today (Symo's picks of 2026-12-18, {@code design/battery-chemistries.md}).
+ * Every Flux Crystal there is, found by a walk over the registry: the Lead, the Nickel, the
+ * Silver, the Lithium and the Darmstadtium one today (Symo's picks of 2026-12-22,
+ * {@code design/world-storage-tools.md}, section 7).
  *
- * <p>Until that day there was one crystal, and everything that held one asked the class for "the"
+ * <p>Until 2026-12-18 there was one crystal, and everything that held one asked the class for "the"
  * capacity. What these tests guard is that nothing still does: a crystal is a battery of ITS size
  * and rate in the capability another mod sees, in the Crystal Charger and in the Flux Coupler, and
  * two kinds never merge into one stack or one lot. A crystal added later is walked too, and is red
@@ -54,10 +58,18 @@ public final class FluxCrystalTests {
             new Figures(ServerConfig.LEAD_FLUX_CRYSTAL_CAPACITY, ServerConfig.LEAD_FLUX_CRYSTAL_TRANSFER),
             "nickel_flux_crystal",
             new Figures(ServerConfig.NICKEL_FLUX_CRYSTAL_CAPACITY, ServerConfig.NICKEL_FLUX_CRYSTAL_TRANSFER),
+            "silver_flux_crystal",
+            new Figures(ServerConfig.SILVER_FLUX_CRYSTAL_CAPACITY, ServerConfig.SILVER_FLUX_CRYSTAL_TRANSFER),
             "lithium_flux_crystal",
-            new Figures(ServerConfig.LITHIUM_FLUX_CRYSTAL_CAPACITY, ServerConfig.LITHIUM_FLUX_CRYSTAL_TRANSFER));
+            new Figures(ServerConfig.LITHIUM_FLUX_CRYSTAL_CAPACITY, ServerConfig.LITHIUM_FLUX_CRYSTAL_TRANSFER),
+            "darmstadtium_flux_crystal",
+            new Figures(ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY, ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_TRANSFER));
 
-    /** Where the chargers of the charger test stand: nine places on the platform, none beside another. */
+    /** Symo's step from one crystal to the next (2026-12-22, "4x"), and what each moves a tick of what it holds. */
+    private static final long STEP = 4;
+    private static final long TICKS_TO_EMPTY = 100;
+
+    /** Where the chargers of the charger test stand: nine places on each of two floors, none touching another. */
     private static final List<BlockPos> PLACES = places();
 
     private FluxCrystalTests() {
@@ -72,6 +84,7 @@ public final class FluxCrystalTests {
         List<FluxCrystalItem> crystals = crystals();
         long below = 0;
         int rateBelow = 0;
+        long madeBelow = 0;
         for (FluxCrystalItem crystal : crystals) {
             String name = name(crystal);
             Figures figures = CONFIG.get(name);
@@ -87,6 +100,13 @@ public final class FluxCrystalTests {
             check(capacity > below && rate > rateBelow,
                     name + " (" + capacity + " FE, " + rate + " FE/t) is no larger than the crystal below it ("
                             + below + " FE, " + rateBelow + " FE/t)");
+            // His ladder, off the values the config ships with, whatever a run has set.
+            long made = figures.capacity().getDefault();
+            check(madeBelow == 0 || made == madeBelow * STEP,
+                    name + " holds " + made + " FE as shipped, not " + STEP + " times the " + madeBelow + " of the crystal below it");
+            check(figures.transferRate().getDefault() == made / TICKS_TO_EMPTY,
+                    name + " moves " + figures.transferRate().getDefault() + " FE/t as shipped, not a hundredth of its " + made);
+            madeBelow = made;
             below = capacity;
             rateBelow = rate;
 
@@ -343,7 +363,46 @@ public final class FluxCrystalTests {
 
     // ------------------------------------------------------------------ the walk and the rig
 
-    /** Every Flux Crystal registered, the smallest first. Fewer than three is red. */
+    /**
+     * Each crystal is made out of two of the one before (Symo, 2026-12-18 and 2026-12-22), on the
+     * table and in the Growth Chamber, and out of no other crystal; the first out of none.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyCrystalIsMadeOutOfTwoOfTheOneBefore(GameTestHelper helper) {
+        FluxCrystalItem before = null;
+        for (FluxCrystalItem crystal : crystals()) {
+            int onTheTable = 0;
+            int grown = 0;
+            for (RecipeHolder<?> held : helper.getLevel().getRecipeManager().getRecipes()) {
+                if (!ActualGenerators.MODID.equals(held.id().getNamespace())) {
+                    continue;
+                }
+                List<SizedIngredient> takes;
+                if (held.value() instanceof ChemicalRecipe recipe) {
+                    if (recipe.results().stream().noneMatch(result -> result.is(crystal))) {
+                        continue;
+                    }
+                    grown++;
+                    takes = recipe.ingredients();
+                } else if (held.value().getResultItem(helper.getLevel().registryAccess()).is(crystal)) {
+                    onTheTable++;
+                    takes = held.value().getIngredients().stream().filter(one -> !one.isEmpty()).map(one -> new SizedIngredient(one, 1)).toList();
+                } else {
+                    continue;
+                }
+                for (FluxCrystalItem other : crystals()) {
+                    int asked = takes.stream().filter(one -> one.ingredient().test(new ItemStack(other))).mapToInt(SizedIngredient::count).sum();
+                    int wanted = other == before ? 2 : 0;
+                    check(asked == wanted, held.id() + " takes " + asked + " of " + name(other) + " for " + name(crystal) + ", not " + wanted);
+                }
+            }
+            check(onTheTable == 1, name(crystal) + " has " + onTheTable + " crafting recipes, not one");
+            check(grown == (before == null ? 0 : 1), name(crystal) + " is grown by " + grown + " recipes");
+            before = crystal;
+        }
+        helper.succeed();
+    }
+
     /**
      * A coupler shows the crystal it holds (Symo, 2026-12-19: "flux coupler should be B but then
      * have the crystal texture inside of it when a crystal is inside of it"). Every crystal the
@@ -506,6 +565,7 @@ public final class FluxCrystalTests {
         }
     }
 
+    /** Every Flux Crystal registered, the smallest first. Fewer than five is red. */
     private static List<FluxCrystalItem> crystals() {
         List<FluxCrystalItem> found = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
@@ -515,8 +575,8 @@ public final class FluxCrystalTests {
             }
         }
         found.sort((one, other) -> Long.compare(one.capacity(), other.capacity()));
-        if (found.size() < 3) {
-            throw new GameTestAssertException("the walk found " + found.size() + " Flux Crystals, there are three");
+        if (found.size() < 5) {
+            throw new GameTestAssertException("the walk found " + found.size() + " Flux Crystals, there are five");
         }
         List<FluxCrystalItem> listed = ModItems.fluxCrystals().stream().map(crystal -> (FluxCrystalItem) crystal.get()).toList();
         if (!listed.equals(found)) {
@@ -532,9 +592,11 @@ public final class FluxCrystalTests {
 
     private static List<BlockPos> places() {
         List<BlockPos> places = new ArrayList<>();
-        for (int x = 0; x <= 4; x += 2) {
-            for (int z = 0; z <= 4; z += 2) {
-                places.add(new BlockPos(x, 1, z));
+        for (int y = 1; y <= 3; y += 2) {
+            for (int x = 0; x <= 4; x += 2) {
+                for (int z = 0; z <= 4; z += 2) {
+                    places.add(new BlockPos(x, y, z));
+                }
             }
         }
         return List.copyOf(places);

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "actualgenerators:lithium_flux_crystal"
+    },
+    "D": {
+      "tag": "c:ingots/darmstadtium"
+    },
+    "S": {
+      "item": "actualgenerators:scintillator_crystal"
+    }
+  },
+  "pattern": [
+    " D ",
+    "CSC",
+    " D "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:darmstadtium_flux_crystal"
+  }
+}

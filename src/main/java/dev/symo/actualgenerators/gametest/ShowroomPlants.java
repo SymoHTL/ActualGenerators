@@ -176,7 +176,7 @@ public final class ShowroomPlants extends BenchStations.Station {
     /** A Crystal Charger set to empty what it gets, a pad on top for the crystals both ways and the power out. */
     private void discharger(GameTestHelper helper) {
         ShowroomStations.stock(ShowroomStations.chest(helper, CRYSTAL_CHEST), 0, 54, () -> FluxCrystalItem.withEnergy(
-                ModItems.LITHIUM_FLUX_CRYSTAL.toStack(), 1, ModItems.LITHIUM_FLUX_CRYSTAL.get().capacity()));
+                ModItems.DARMSTADTIUM_FLUX_CRYSTAL.toStack(), 1, ModItems.DARMSTADTIUM_FLUX_CRYSTAL.get().capacity()));
         ShowroomStations.send(pad(helper, CRYSTAL_CHEST.south(), Direction.NORTH, network, false), CRYSTALS, TransferKind.ITEM);
         CrystalChargerBlockEntity charger = ShowroomStations.machine(helper, DISCHARGER, ModBlocks.CRYSTAL_CHARGER.get(),
                 CrystalChargerBlockEntity.class);

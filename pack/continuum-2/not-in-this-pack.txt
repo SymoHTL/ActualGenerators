@@ -10,6 +10,7 @@
 # The Growth Chamber, the Drilling Rig and the Particle Collider (design/new-machines.md)
 actualgenerators:beam_magnet
 actualgenerators:beam_tube
+actualgenerators:darmstadtium_flux_crystal
 actualgenerators:darmstadtium_ingot
 actualgenerators:derrick_frame
 actualgenerators:detector
@@ -20,3 +21,4 @@ actualgenerators:growth_chamber
 actualgenerators:particle_collider
 actualgenerators:pressure_casing
 actualgenerators:scintillator_crystal
+actualgenerators:silver_flux_crystal

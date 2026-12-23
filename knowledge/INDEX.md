@@ -76,7 +76,7 @@ Design notes (`design/`):
 - [RUN_GUIDE.md](../pack/continuum-2/RUN_GUIDE.md) — 2026-12-20: how the jar and the one KubeJS script (`pack/continuum-2/kubejs/server_scripts/actualgenerators.js`) go into a Continuum 2 server, every client and a single-player instance, how to see that it took, what the script does and how to change it, the settings left for later
 - [new-machines.md](../design/new-machines.md) — 2026-12-22: tier 2: six candidates, his three (Growth Chamber, Drilling Rig, Particle Collider), the sheet with shapes, recipes and FE, his picks on it, what was built otherwise and what it costs
 - [world-storage-tools.md](../design/world-storage-tools.md) — 2026-12-22: what comes after them: world machines, storage, tools and armour; the candidates, his picks with his changes, and the sheet (looks, names, recipes, FE) and his picks off it
-- [battery-chemistries.md](../design/battery-chemistries.md) — the three Flux Crystals: his ask and picks
+- [battery-chemistries.md](../design/battery-chemistries.md) — the Flux Crystals: his ask, his picks of 2026-12-18 (three, x10) and what replaced them on 2026-12-23 (five, x4)
 - [pad-window.md](../design/pad-window.md) — the pad window, the pad's colour in the world and its looks (2026-12-11 to 16)
 - [pads-and-ae2-patterns.md](../design/pads-and-ae2-patterns.md) — a pattern goes whole to one machine (2026-12-13), items and fluids and other mods' multiblocks (2026-12-22)
 - [re-gating.md](../design/re-gating.md) — which recipes ask for the plants' and the furnace's products

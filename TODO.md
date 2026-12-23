@@ -61,10 +61,10 @@ machienes/multiblocks / 4 more stuff"
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
-- [ ] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
-  Picked that night (`design/world-storage-tools.md`, section 7): five tiers, Lead / Nickel / Silver /
-  Lithium / Darmstadtium, times four a step from 2M FE. To build, before the Flux Vault. A world that
-  has a config already keeps its old numbers for the three there are.
+- [x] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
+  Built 2026-12-23: five, Lead / Nickel / Silver / Lithium / Darmstadtium, times four a step from 2M
+  FE (`design/battery-chemistries.md`, section 8, with the calls that are his to change). A world that
+  has a config already keeps its old numbers for the three there were.
 
 ## FTB Continuum 2 (Symo, 2026-12-20)
 
@@ -897,6 +897,10 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - [ ] **A crusher keeps its calibrations when it comes off (2026-12-23)**. Calibrate a Resonance Crusher on iron
       ore, break it or take it down: its tooltip says "Tuned to 1 material"; placed back it crushes iron at full
       speed at once.
+- [ ] **Five Flux Crystals (2026-12-23)**. The creative tab and the recipe viewer show Lead, Nickel, Silver
+      (amber in a silver cup), Lithium and Darmstadtium (violet in a teal cup), smallest first; the tooltips
+      hold 2M / 8M / 32M / 128M / 512M FE. Load the Flux Coupler with a Silver and with a Darmstadtium one:
+      its picture holds an amber and a violet shard.
 - [ ] **The furnace's floor after a wait (2026-12-23)**. Pour one bucket of Corium on the controller of a formed
       5x7x5, wait ten seconds, pour eight more: every one goes in and the heat reads 100%; the tenth says
       "The floor is full".
@@ -1041,7 +1045,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;
     no item of another mod has lost its era.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
-  - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
+  - Crystal Charger, fully fitted, a Darmstadtium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.
   - Any generator on a full buffer with nothing drawing: its FE/t is 0 on that tick and comes
     back when something draws. A Photovore or an Impact Dynamo shows a figure on the tick it

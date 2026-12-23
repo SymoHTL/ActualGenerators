@@ -67,7 +67,7 @@ joins:
   mud (from the ground it drills for about two minutes before the first ore), the Growth Chamber
   growing quartz in the brine the tap sends up (channel 15 of the base's network) and the Particle
   Collider making Darmstadtium. The collider runs on a second Crystal Charger that empties a chest of
-  filled Lithium Flux Crystals: off the base's network it stood at 0 TeV for 7,000 ticks (the base makes
+  filled Darmstadtium Flux Crystals: off the base's network it stood at 0 TeV for 7,000 ticks (the base makes
   about 100,000 FE a tick, and its own charger takes that much). The others' power off the base's network, everything else on a network of their
   own, "Showroom Plants". The chamber stands forty blocks from the rig, which would shake it. The
   water is poured into two netherite hatches once, as the Tesla Array's is.

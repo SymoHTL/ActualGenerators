@@ -281,9 +281,10 @@ tick.
   base, not a vault.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
   for **Flux Crystals**: quantized, stackable energy items that expose the
-  *standard* FE item capability. There are three, the Lead, the Nickel and the Lithium
-  Flux Crystal, each crafted out of two of the one before and ten times its size and rate
-  (5,000,000 FE at 50,000 FE/t, then 50,000,000 and 500,000,000). That makes them ecosystem-native, not proprietary: any
+  *standard* FE item capability. There are five, the Lead, the Nickel, the Silver, the
+  Lithium and the Darmstadtium Flux Crystal, each crafted out of two of the one before and
+  four times its size and rate (2,000,000 FE at 20,000 FE/t for the first, 512,000,000 FE for
+  the last). That makes them ecosystem-native, not proprietary: any
   mod's battery slot drains them, any mod's item charger fills them, and any
   item automation moves them. Full and empty crystals stack (chests, AE2
   cells); the Crystal Charger is just the fast path plus the AE2
