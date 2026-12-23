@@ -77,8 +77,8 @@ log you cut goes, and a house built against a trunk stays when the tree falls. B
 leaves look like branches: they go with the tree, and so do up to four logs on from them and
 what stands straight under or over those. Keep a house of the same wood clear of the leaves.
 
-It also strips logs, scrapes copper and shears sheep, takes leaves and cobwebs whole and cuts everything else an
-axe cuts. A block, a hit on a mob and a click that does something cost 200 FE each, leaves nothing.
+It also strips logs, scrapes copper, shears sheep, carves pumpkins, empties hives and takes a wolf's armour off. It
+takes leaves and cobwebs whole and cuts everything else an axe cuts. A block, a hit on a mob and a click that does something cost 200 FE each, leaves nothing.
 Mangroves and the fungi of the Nether are cut log by log.
 
 <RecipeFor id="actualgenerators:arc_cutter" />

@@ -182,14 +182,14 @@ public class ArcCutterItem extends ArcToolItem {
     }
 
     /** A click with an empty cutter does nothing, and says so where a charged one would have done something. */
-    private static InteractionResult refused(boolean wouldDo, ItemStack stack, @Nullable Player player) {
+    static InteractionResult refused(boolean wouldDo, ItemStack stack, @Nullable Player player) {
         if (wouldDo && player instanceof ServerPlayer server) {
             server.displayClientMessage(GearPower.saysWhyNot(stack), true);
         }
         return InteractionResult.PASS;
     }
 
-    private static InteractionResult paid(InteractionResult did, ItemStack stack, @Nullable Player player) {
+    static InteractionResult paid(InteractionResult did, ItemStack stack, @Nullable Player player) {
         if (did.consumesAction() && player instanceof ServerPlayer server) {
             GearPower.pay(server, stack, GearStats.energyPerBlock());
         }

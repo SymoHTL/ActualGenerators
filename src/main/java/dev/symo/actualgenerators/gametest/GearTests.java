@@ -34,9 +34,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -48,6 +50,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -64,7 +67,10 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -762,6 +768,105 @@ public final class GearTests {
         sequence.thenSucceed();
     }
 
+    /** A roof that slopes away from the leaves, or a wall two logs thick, goes four logs far and no farther, as a beam does. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void aRoofAndAThickWallGoNoFartherThanABranch(GameTestHelper helper) {
+        int aside = 4;
+        int far = 7;
+        Map<String, List<BlockPos>> houses = new LinkedHashMap<>();
+        List<BlockPos> roof = new ArrayList<>();
+        List<BlockPos> thick = new ArrayList<>();
+        List<BlockPos> wall = new ArrayList<>();
+        for (int along = 0; along < far; along++) {
+            for (int wide = 0; wide < 2; wide++) {
+                roof.add(new BlockPos(along, -along, wide));
+                thick.add(new BlockPos(along, -along, wide));
+                if (along + 1 < far) {
+                    thick.add(new BlockPos(along + 1, -along, wide));
+                }
+                wall.add(new BlockPos(along, 0, wide));
+                wall.add(new BlockPos(along, -1, wide));
+            }
+        }
+        houses.put("a sloping roof", roof);
+        houses.put("a sloping roof two logs thick", thick);
+        houses.put("a wall two logs thick", wall);
+        List<String> wrong = new ArrayList<>();
+        var sequence = helper.startSequence();
+        houses.forEach((name, shape) -> {
+            for (int number = 1; number <= 3; number++) {
+                int seed = number;
+                List<BlockPos> house = new ArrayList<>();
+                sequence.thenExecuteAfter(1, () -> {
+                    grow(helper, TREES.getLast(), seed);
+                    // Its first log lies at the edge of the leaves, and a beam ties it to the trunk through them.
+                    BlockPos edge = standing(helper, false).stream().filter(leaf -> leaf.getY() >= far + 2 && leaf.getZ() == FOOT.getZ())
+                            .max(Comparator.comparingInt(BlockPos::getX)).orElseThrow();
+                    for (int x = FOOT.getX() + 2; x <= edge.getX(); x++) {
+                        house.add(new BlockPos(x, edge.getY(), edge.getZ()));
+                    }
+                    shape.forEach(at -> house.add(edge.east().offset(at)));
+                    house.forEach(pos -> helper.setBlock(pos, Blocks.JUNGLE_LOG));
+                }).thenExecuteAfter(3, () -> {
+                    int last = house.stream().filter(pos -> isInLeaves(helper, pos)).mapToInt(BlockPos::getX).max().orElseThrow();
+                    List<BlockPos> behind = house.stream().filter(pos -> pos.getX() > last + aside).toList();
+                    helper.assertTrue(behind.size() >= 2, "the rig: seed " + seed + " leaves " + behind.size() + " logs of " + name + " in the open");
+                    breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM))), FOOT);
+                    List<BlockPos> left = standing(helper, true);
+                    long gone = behind.stream().filter(pos -> !helper.getBlockState(pos).is(Blocks.JUNGLE_LOG)).count();
+                    if (gone > 0) {
+                        wrong.add(name + ", seed " + seed + ": " + gone + " of the " + behind.size() + " logs past the fourth went with the tree");
+                    }
+                    helper.assertTrue(house.containsAll(left), "seed " + seed + ": of the tree itself stand " + left);
+                    house.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    sweep(helper);
+                });
+            }
+        });
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong))).thenSucceed();
+    }
+
+    /** What touches the bare trunk is no part of the tree: a wall against a trunk of four, a floor of logs around the foot. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void aWallAtATrunkOfFourAndAFloorAroundAFootStay(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        List<BlockPos> house = new ArrayList<>();
+        var sequence = helper.startSequence();
+        for (Grown tree : List.of(TREES.getLast(), TREES.getFirst())) {
+            Block wood = tree.wide() ? Blocks.JUNGLE_LOG : Blocks.OAK_LOG;
+            sequence.thenExecuteAfter(1, () -> {
+                house.clear();
+                grow(helper, tree, 1);
+                for (int along = 0; along < 4; along++) {
+                    if (tree.wide()) {
+                        for (int up = 0; up < 4; up++) {
+                            house.add(FOOT.offset(2 + along, up, 0));
+                            house.add(FOOT.offset(2 + along, up, 1));
+                        }
+                    } else {
+                        house.add(FOOT.offset(1 + along, -1, 0));
+                        house.add(FOOT.offset(1 + along, -1, 1));
+                    }
+                }
+                house.forEach(pos -> helper.setBlock(pos, wood));
+            }).thenExecuteAfter(3, () -> {
+                helper.assertTrue(house.stream().noneMatch(pos -> isInLeaves(helper, pos)), "the rig: the house keeps clear of the leaves");
+                breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM))), FOOT);
+                long gone = house.stream().filter(pos -> !helper.getBlockState(pos).is(wood)).count();
+                if (gone > 0) {
+                    wrong.add((tree.wide() ? "a wall at a trunk of four" : "a floor around the foot") + ": " + gone + " of " + house.size() + " logs went with the tree");
+                }
+                List<BlockPos> left = standing(helper, true);
+                helper.assertTrue(house.containsAll(left), "of the tree itself stand " + left);
+                house.forEach(pos -> helper.setBlock(pos, pos.getY() < FOOT.getY() ? Blocks.STONE : Blocks.AIR));
+                standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                sweep(helper);
+            });
+        }
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong))).thenSucceed();
+    }
+
     /** From the top down, so what a crystal that runs dry leaves is a trunk on its foot and not wood in the air. */
     @GameTest(template = ARENA)
     public static void aCutterThatRunsDryLeavesTheTrunkStanding(GameTestHelper helper) {
@@ -828,6 +933,57 @@ public final class GearTests {
         helper.setBlock(at, Blocks.OAK_LOG);
         LogicPadTests.rightClick(helper, player, at, false);
         helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, at);
+        helper.succeed();
+    }
+
+    /** A pumpkin, a full hive and a wolf in armour ask the tool in the hand themselves: that click is paid for and told of too. */
+    @GameTest(template = ARENA)
+    public static void aCutterPaysForAPumpkinAHiveAndAWolfsArmour(GameTestHelper helper) {
+        BlockPos pumpkin = new BlockPos(4, 2, 4);
+        BlockPos hive = new BlockPos(6, 2, 4);
+        BlockState full = Blocks.BEEHIVE.defaultBlockState().setValue(BeehiveBlock.HONEY_LEVEL, 5);
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 0)));
+        // A wolf looks its owner up among the players of the level, and a test's player never joined.
+        Wolf wolf = new Wolf(EntityType.WOLF, helper.getLevel()) {
+            @Override
+            public LivingEntity getOwner() {
+                return player;
+            }
+        };
+        wolf.tame(player);
+        wolf.setNoAi(true);
+        wolf.setPos(helper.absoluteVec(new Vec3(6.5, 2, 6.5)));
+        helper.getLevel().addFreshEntity(wolf);
+        wolf.setBodyArmorItem(new ItemStack(Items.WOLF_ARMOR));
+        player.setPos(wolf.position().add(1, 0, 0));
+        Runnable clicks = () -> {
+            helper.setBlock(pumpkin, Blocks.PUMPKIN);
+            helper.setBlock(hive, full);
+            LogicPadTests.rightClick(helper, player, pumpkin, false);
+            LogicPadTests.rightClick(helper, player, hive, false);
+            player.interactOn(wolf, InteractionHand.MAIN_HAND);
+        };
+        clicks.run();
+        helper.assertBlockPresent(Blocks.PUMPKIN, pumpkin);
+        helper.assertValueEqual(helper.getBlockState(hive), full, "the hive after a click with an empty cutter");
+        helper.assertTrue(wolf.hasArmor(), "an empty cutter leaves the wolf its armour");
+        helper.assertValueEqual(LogicPadTests.heard(player), Collections.nCopies(3, "message.actualgenerators.gear.empty"),
+                "what the player is told of a pumpkin, a hive and a wolf");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 3 * A_BLOCK)));
+        clicks.run();
+        helper.assertBlockPresent(Blocks.CARVED_PUMPKIN, pumpkin);
+        helper.assertValueEqual(helper.getBlockState(hive).getValue(BeehiveBlock.HONEY_LEVEL), 0, "honey left in the hive");
+        helper.assertTrue(!wolf.hasArmor(), "the wolf's armour is off");
+        helper.assertValueEqual(charge(player), 0L, "FE left of what a pumpkin, a hive and a wolf cost");
+
+        // Clicks that shear nothing are free: a hive without honey, a carved pumpkin.
+        player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 3 * A_BLOCK)));
+        LogicPadTests.rightClick(helper, player, pumpkin, false);
+        LogicPadTests.rightClick(helper, player, hive, false);
+        helper.assertValueEqual(charge(player), 3L * A_BLOCK, "FE left after two clicks that did nothing");
+        wolf.discard();
+        sweep(helper);
         helper.succeed();
     }
 
