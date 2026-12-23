@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:item/handheld",
+  "overrides": [
+    {
+      "model": "actualgenerators:item/tuning_drill/lead_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/tuning_drill/nickel_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/tuning_drill/silver_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 3.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/tuning_drill/lithium_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 4.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/tuning_drill/darmstadtium_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 5.0
+      }
+    }
+  ],
+  "textures": {
+    "layer0": "actualgenerators:item/tuning_drill"
+  }
+}

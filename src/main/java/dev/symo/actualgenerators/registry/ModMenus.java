@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.FluxVaultMenu;
+import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
@@ -123,6 +124,10 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<FluxCouplerMenu>> FLUX_COUPLER =
             MENUS.register("flux_coupler", () -> IMenuTypeExtension.create(FluxCouplerMenu::new));
+
+    /** The window of every tool that lives off a Flux Crystal, and of each piece of the Arc Suit. */
+    public static final DeferredHolder<MenuType<?>, MenuType<GearMenu>> GEAR =
+            MENUS.register("gear", () -> IMenuTypeExtension.create(GearMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ResonanceCrusherMenu>> RESONANCE_CRUSHER =
             MENUS.register("resonance_crusher", () -> IMenuTypeExtension.create(ResonanceCrusherMenu::new));

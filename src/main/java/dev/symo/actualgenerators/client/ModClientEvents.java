@@ -1,18 +1,8 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
-import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.world.level.ItemLike;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraft.resources.ResourceLocation;
+import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
@@ -21,12 +11,23 @@ import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
-import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ItemLike;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
 
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class ModClientEvents {
@@ -65,6 +66,7 @@ public final class ModClientEvents {
         event.register(ModMenus.DEPOT.get(), DepotScreen::new);
         event.register(ModMenus.CRYSTAL_CHARGER.get(), CrystalChargerScreen::new);
         event.register(ModMenus.FLUX_COUPLER.get(), FluxCouplerScreen::new);
+        event.register(ModMenus.GEAR.get(), GearScreen::new);
         event.register(ModMenus.LOGIC_PAD.get(), LogicPadScreen::new);
         event.register(ModMenus.ENERGY_INJECTOR.get(), EnergyInjectorScreen::new);
         event.register(ModMenus.FILTER.get(), FilterScreen::new);
@@ -135,6 +137,9 @@ public final class ModClientEvents {
             // most three stacks looked at for every coupler a frame draws.
             ItemProperties.register(ModItems.FLUX_COUPLER.get(), FluxCouplerItem.SHOWN_CRYSTAL,
                     (stack, level, entity, seed) -> FluxCouplerItem.shownValue(stack));
+            for (var gear : ModItems.gear()) {
+                ItemProperties.register(gear.get(), GearPower.SHOWN_CRYSTAL, (stack, level, entity, seed) -> GearPower.shownValue(stack));
+            }
         });
     }
 

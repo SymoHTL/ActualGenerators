@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "T T",
+    "SMS",
+    " B "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:tuning_drill"
+  }
+}

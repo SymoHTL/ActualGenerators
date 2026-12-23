@@ -92,4 +92,7 @@ Crystal charges your gear 256 times as fast as a Lead one. Empties of two kinds 
 output slot: take the old empties out before you load another kind, or the coupler stops with the
 spent crystal still in its working slot.
 
+A Flux Crystal is also what runs the mod's own [tools and the Arc Suit](tools-and-suit.md), and the coupler
+charges the one inside them.
+
 <RecipeFor id="actualgenerators:flux_coupler" />

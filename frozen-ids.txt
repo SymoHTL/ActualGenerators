@@ -76,6 +76,31 @@ config server flux_coupler.intervalTicks int
 config server flux_vault.crystalFactor int
 config server flux_vault.crystalsPerDoubling int
 config server flux_vault.maxSize int
+config server gear.casterDamage list
+config server gear.casterEnergy int
+config server gear.casterJumpBlocks int
+config server gear.casterJumpKeeps int
+config server gear.casterJumps list
+config server gear.casterReach list
+config server gear.casterTicks int
+config server gear.cutterHit list
+config server gear.cutterMostLogs int
+config server gear.damperEnergy int
+config server gear.digSpeed list
+config server gear.digsAs list
+config server gear.drillHit list
+config server gear.energyPerBlock int
+config server gear.flightEnergy int
+config server gear.moduleEnergy int
+config server gear.neighbourHardness int
+config server gear.servoSpeed int
+config server gear.suitArmour list
+config server gear.suitEnergyPerDamage int
+config server gear.suitStandsFirm list
+config server gear.suitToughness list
+config server gear.tuningBlocks int
+config server gear.tuningGain int
+config server gear.veinBlocks int
 config server geothermal_tap.capacity long
 config server geothermal_tap.energyPerBrineMillibucket int
 config server geothermal_tap.energyPerTick int
@@ -209,6 +234,7 @@ config server world_machines.collectTicks int
 config server world_machines.lookAgainTicks int
 config server world_machines.positionsPerTick int
 config server world_machines.refusedAgainTicks int
+minecraft:armor_material actualgenerators:arc_suit
 minecraft:block actualgenerators:aluminum_block
 minecraft:block actualgenerators:annihilation_furnace
 minecraft:block actualgenerators:arc_pylon
@@ -362,11 +388,13 @@ minecraft:data_component_type actualgenerators:crate
 minecraft:data_component_type actualgenerators:energy
 minecraft:data_component_type actualgenerators:filter
 minecraft:data_component_type actualgenerators:fluids
+minecraft:data_component_type actualgenerators:gear_setting
 minecraft:data_component_type actualgenerators:last_network
 minecraft:data_component_type actualgenerators:machine_config
 minecraft:data_component_type actualgenerators:next_seed
 minecraft:data_component_type actualgenerators:pad_config
 minecraft:data_component_type actualgenerators:slots
+minecraft:data_component_type actualgenerators:tuning
 minecraft:fluid actualgenerators:corium
 minecraft:fluid actualgenerators:corium_flowing
 minecraft:fluid actualgenerators:drilling_mud
@@ -385,11 +413,18 @@ minecraft:item actualgenerators:aluminum_block
 minecraft:item actualgenerators:aluminum_dust
 minecraft:item actualgenerators:aluminum_ingot
 minecraft:item actualgenerators:annihilation_furnace
+minecraft:item actualgenerators:arc_boots
+minecraft:item actualgenerators:arc_caster
+minecraft:item actualgenerators:arc_chestplate
+minecraft:item actualgenerators:arc_cutter
+minecraft:item actualgenerators:arc_helmet
+minecraft:item actualgenerators:arc_leggings
 minecraft:item actualgenerators:arc_pylon
 minecraft:item actualgenerators:bauxite_ore
 minecraft:item actualgenerators:beam_magnet
 minecraft:item actualgenerators:beam_tube
 minecraft:item actualgenerators:block_shifter
+minecraft:item actualgenerators:breather_module
 minecraft:item actualgenerators:calcite_blend
 minecraft:item actualgenerators:calcite_dust
 minecraft:item actualgenerators:capacitance_cage
@@ -406,6 +441,7 @@ minecraft:item actualgenerators:corrosion_cell
 minecraft:item actualgenerators:crate
 minecraft:item actualgenerators:crude_blast_furnace
 minecraft:item actualgenerators:crystal_charger
+minecraft:item actualgenerators:damper_module
 minecraft:item actualgenerators:darmstadtium_flux_crystal
 minecraft:item actualgenerators:darmstadtium_ingot
 minecraft:item actualgenerators:deepslate_bauxite_ore
@@ -437,6 +473,7 @@ minecraft:item actualgenerators:ethanol_bucket
 minecraft:item actualgenerators:ethylene_bucket
 minecraft:item actualgenerators:extreme_temperature_casing
 minecraft:item actualgenerators:filter
+minecraft:item actualgenerators:flight_module
 minecraft:item actualgenerators:fluid_input_hatch
 minecraft:item actualgenerators:fluid_output_hatch
 minecraft:item actualgenerators:flux_coupler
@@ -519,6 +556,8 @@ minecraft:item actualgenerators:rock_salt
 minecraft:item actualgenerators:salt
 minecraft:item actualgenerators:salt_block
 minecraft:item actualgenerators:scintillator_crystal
+minecraft:item actualgenerators:servo_module
+minecraft:item actualgenerators:sight_module
 minecraft:item actualgenerators:silicon
 minecraft:item actualgenerators:silver_block
 minecraft:item actualgenerators:silver_dust
@@ -539,6 +578,7 @@ minecraft:item actualgenerators:thermal_sludge_bucket
 minecraft:item actualgenerators:tungsten_block
 minecraft:item actualgenerators:tungsten_dust
 minecraft:item actualgenerators:tungsten_ingot
+minecraft:item actualgenerators:tuning_drill
 minecraft:item actualgenerators:ultimate_energy_input_hatch
 minecraft:item actualgenerators:ultimate_energy_output_hatch
 minecraft:item actualgenerators:ultimate_fluid_input_hatch
@@ -564,6 +604,7 @@ minecraft:menu actualgenerators:energy_injector
 minecraft:menu actualgenerators:filter
 minecraft:menu actualgenerators:flux_coupler
 minecraft:menu actualgenerators:flux_vault
+minecraft:menu actualgenerators:gear
 minecraft:menu actualgenerators:geothermal_tap
 minecraft:menu actualgenerators:growth_chamber
 minecraft:menu actualgenerators:harvester

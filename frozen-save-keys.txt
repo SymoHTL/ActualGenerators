@@ -43,6 +43,8 @@ field FilterContents version
 field MachineConfigSnapshot learned
 field MachineConfigSnapshot redstone_mode
 field MachineConfigSnapshot side_modes
+field Tuning block
+field Tuning cut
 key AnnihilationFurnaceBlockEntity Duration
 key AnnihilationFurnaceBlockEntity Heat
 key AnnihilationFurnaceBlockEntity Pending

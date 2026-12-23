@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "L": {
+      "tag": "c:slimeballs"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "PLP",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:damper_module"
+  }
+}

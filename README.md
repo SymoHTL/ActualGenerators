@@ -341,6 +341,11 @@ tick.
   only throughput. A button flips it between filling crystals and emptying them,
   and partly-charged ones are welcome either way, which is how a mixed pile gets
   normalised back into something that stacks.
+- **Tools and the Arc Suit** — **Built.** Three tools and a suit of armour with a slot for a Flux Crystal, which
+  is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
+  **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
+  whole tree and leaves the house beside it standing; the **Arc Caster** throws an arc that jumps from
+  monster to monster; the **Arc Suit** takes five modules (Sight, Breather, Flight, Servo, Damper). Nothing wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory
   charged — tools, armor, any mod's gear that speaks the FE item capability. It holds

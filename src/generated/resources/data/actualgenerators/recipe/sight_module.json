@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "G": {
+      "tag": "c:glass_panes"
+    },
+    "X": {
+      "item": "actualgenerators:scintillator_crystal"
+    }
+  },
+  "pattern": [
+    "GXG",
+    " B "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:sight_module"
+  }
+}
