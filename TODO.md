@@ -952,7 +952,9 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
         swing and nine go; crouched only one. On vein one swing takes the whole ore. After some stone the
         window says how much faster it has become on stone.
       - **Arc Cutter**: cut an oak at its foot: the whole tree falls, leaves and all. Put a log hut against the trunk: it
-        stays. Logs of the same wood that touch the leaves go with the tree, four logs far.
+        stays. Logs of the same wood that touch the leaves go with the tree, four logs far. Use it on a pumpkin
+        (carved), a full hive (honeycombs) and your wolf in armour (the armour drops), each 200 FE; look whether
+        the arm swings and it sounds as with shears.
       - **Arc Caster**: shoot into a few zombies at night: a crack, a blue arc, and it jumps from one to the next. Your
         dog and a cow beside them take nothing.
       - **Arc Suit**: with the crystal in the chestplate the armour bar is full, taken out it is leather. Sight: the

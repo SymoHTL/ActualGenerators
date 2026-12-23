@@ -120,7 +120,7 @@ Items that lie in its box are not its harvest and stay where they are. What a pa
 need to be cut is a [tag](pack-makers.md).
 
 Trees that do not stand on earth are left alone: mangroves on their roots and the huge fungi of the
-Nether. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
+Nether. So are trees that lean more than four logs to the side. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
 as much as a carrot.
 
 ## Arc Pylon
