@@ -1,11 +1,12 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.processing.ChunkOres;
-import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Reads the heat pocket under the chunk the player stands in, before a single casing is placed:
@@ -67,14 +67,14 @@ public class ThermalProbeItem extends Item {
     }
 
     /** 34.2M, 820k, 999: what fits on an action bar. */
-    static String compact(long value) {
+    private static Component compact(long value) {
         if (value >= 1_000_000) {
-            return String.format(Locale.ROOT, "%.1fM", value / 1_000_000.0);
+            return Numbers.sent(value / 1_000_000.0, 1).append("M");
         }
         if (value >= 1_000) {
-            return String.format(Locale.ROOT, "%.0fk", value / 1_000.0);
+            return Numbers.sent(value / 1_000.0, 0).append("k");
         }
-        return Long.toString(value);
+        return Numbers.sent(value);
     }
 
     @Override

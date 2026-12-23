@@ -1027,6 +1027,8 @@
   "message.actualgenerators.wrench.on": "Auto %s on",
   "message.actualgenerators.wrench.refused": "You may not change blocks here",
   "message.actualgenerators.wrench.standing": "Not turned: its multiblock stands",
+  "number.actualgenerators.decimal": ".",
+  "number.actualgenerators.thousands": ",",
   "subtitles.actualgenerators.annihilation.roar": "Annihilation Furnace roars",
   "subtitles.actualgenerators.chamber.crack": "Crystal cracks",
   "subtitles.actualgenerators.chamber.work": "Growth Chamber simmers",

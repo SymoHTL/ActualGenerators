@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -26,7 +27,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -294,13 +294,13 @@ final class Chrome {
             // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
             long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
             long tenths = count / (unit / 10);
-            return (tenths < 100 ? tenths / 10 + "." + tenths % 10 : String.valueOf(count / unit)) + (unit == 1_000_000 ? "M" : "G");
+            return (tenths < 100 ? Numbers.tenths(tenths) : String.valueOf(count / unit)) + (unit == 1_000_000 ? "M" : "G");
         }
         if (count < 1000) {
             return String.valueOf(count);
         }
         if (count < 10_000) {
-            return String.format(Locale.ROOT, "%.1fk", count / 1000.0);
+            return Numbers.decimal(count / 1000.0, 1) + "k";
         }
         return count / 1000 + "k";
     }
@@ -323,7 +323,7 @@ final class Chrome {
     private static String scaled(int value, int unit, String suffix) {
         return value % unit == 0
                 ? value / unit + suffix
-                : String.format(java.util.Locale.ROOT, "%.1f%s", value / (double) unit, suffix);
+                : Numbers.decimal(value / (double) unit, 1) + suffix;
     }
 
     static int dim(int colour) {
