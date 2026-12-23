@@ -5,7 +5,7 @@ Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?"
 No. There is no sound file and no registered sound of ours, and every machine works without a noise.
 What is heard is the game's own: the click in a window, blocks placed and broken (the autobuild's
 too), an upgrade or a tier fitted, a Filter taking a block's contents, Corium's burn, the Tesla
-Array's thunder and rain. That was 2026-12-22; built on 2026-12-23 (section 4), most of it made again the same day (section 5). His first answer the same
+Array's thunder and rain. That was 2026-12-22; built on 2026-12-23 (section 4), most of it made again the same day (sections 5 and 6). His first answer the same
 day: "Mixed, I'll say which", a style a row; the rows are section 3.
 
 ## 1. What there is to pick
@@ -97,5 +97,26 @@ me thing of usb connection which is not good"
 | Every other machine | the same hum at half the volume; the same hum lies far behind the four workshop machines |
 | Linked, unlinked | one dull knock, 0.24 s, the second lower |
 
-A second idea (B) for eleven of the rows is only on the page (`art/sounds/generate_sound_round_2.py`). Not heard by him
-yet: his ears decide A or B a row. The volumes and what each is made of are the agent's.
+A second idea (B) for eleven of the rows was only on the page. His ears decided A or B a row (section 6). The volumes and what each is made of are the agent's.
+
+## 6. His ears on the second page, and the third round (2026-12-23)
+
+Verbatim: "A multiblock forms A / A multiblock forms ok / Crude Blast Furnace B / Annihilation Furnace B / Geothermal
+Fissure Tap the waves are too often in both / Drilling Rig wtf is that we are no jamaican band / Drilling Rig, another
+pipe goes down good / Particle Collider's beam (higher the faster it is) ok / Particle Collider, a collision B / Tesla
+Array (deeper the larger) A / Refinery, Chemical Reactor space out the beeps/boops waaaaay further / Growth Chamber B but
+space it out waaay further / Growth Chamber, shaken still to high / Every other machine, quiet ok i think / A pad or an
+injector linked A / Unlinked A"
+
+The second "A multiblock forms ok" stood where the Resonance Crusher is on the page, and is read as his yes to it.
+
+| Row | What became of it |
+|---|---|
+| Crude Blast Furnace, Annihilation Furnace, a collision | his B, as he heard it |
+| Growth Chamber | his B, a note every five to eight seconds (it was one a second), 24 s round |
+| Refinery, Chemical Reactor | a bubble or two every four to six seconds (it was seven a second), 20 s round |
+| Geothermal Fissure Tap | A: an even hiss that rises once in twenty seconds. B: no rise at all |
+| Drilling Rig | nothing in it is struck any more. A: a long grind and the motor. B: the motor, sagging under load |
+| Growth Chamber, shaken | A: thick ice, more than an octave lower. B: one dull thud with a split in it |
+
+The third page (`art/sounds/generate_sound_page.py`) has only these open rows. His ears decide.

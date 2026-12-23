@@ -41,7 +41,8 @@ machienes/multiblocks / 4 more stuff"
 - [x] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" Twelve samples went to him the
   same day, six moments in two styles; picked that night (`design/sounds.md` section 3): Laboratory everywhere but the
   Electric Blast Furnace, which is Workshop. Built 2026-12-23, reviewed by ear the same day and made again but for two (`design/sounds.md` section 5);
-  the second page waits for his ears, and it is untested in game,
+  his picks from the second page are in (section 6), the third page (tap, rig, plants, Growth Chamber) waits for his ears,
+  and it is untested in game,
   on the click list, with the calls that are his to change in section 4 there.
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/

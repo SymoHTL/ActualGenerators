@@ -43,10 +43,12 @@ them, and the round ones with their end laid over their start so the loop has no
 files (length, channels, loudness, the seam against the rest of the clip), `--selftest` proves each check red, `--page
 <file>` writes a page with a player for each.
 
-What his first review taught (2026-12-23; `design/sounds.md` section 5): a clip judged at full loudness on a page is not
-the clip in the game, so a page plays each at its volume (`generate_sound_round_2.py`, which refuses to write when a
+What his reviews taught (2026-12-23; `design/sounds.md` sections 5 and 6): a clip judged at full loudness on a page is not
+the clip in the game, so a page plays each at its volume (`generate_sound_page.py`, which refuses to write when a
 volume differs from the code's); a tone that runs all day stays under 400 Hz or it is "annoying as hell"; two notes up
-and two down are what a computer says when a stick is plugged in.
+and two down are what a computer says when a stick is plugged in. A struck note that comes back many times a second is a steel
+drum, whatever it is meant to be. In a loop one hears all day an event comes every five seconds or more, so such a loop is
+twenty seconds long (some 170 KB as a file, 1.8 MB unpacked in the client's memory).
 
 ## Cost
 

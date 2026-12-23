@@ -7,9 +7,8 @@
 
 Needs ffmpeg with libvorbis. Every sample is worked out here with the pieces of
 generate_sound_candidates.py, whose clips are the ones Symo picked from first; nothing is taken from a
-recording, another mod or the game. Two of the fifteen passed his ears on 2026-12-23 as they were (the
-Electric Blast Furnace, the Collider's beam); the rest were made again from what he said about each
-(design/sounds.md, section 5), and generate_sound_round_2.py has a second candidate for most of them.
+recording, another mod or the game. What he said about each, three rounds of it on 2026-12-23, is in
+design/sounds.md, sections 5 and 6; generate_sound_page.py writes the page for the ones still open.
 
 Two sorts of clip. A LOOP is what a working machine sounds like: the client plays it round and round
 for as long as it hears that the machine works, so its end has to run into its start. It is worked
@@ -64,8 +63,8 @@ def wrap(into, what, at=0.0, gain=1.0):
 
 
 def steady(samples, through):
-    """A filter or an echo as it is once it has been round: the third time round, kept."""
-    return through(samples * 3)[-len(samples):]
+    """A filter or an echo as it is once it has been round, kept: the third time, or the second of a long clip."""
+    return through(samples * (2 if len(samples) >= 8 * RATE else 3))[-len(samples):]
 
 
 def swell(samples, waves, depth):
@@ -126,12 +125,13 @@ def collider_beam():
 
 
 def collider_strike():
-    """One blow: a crack, the weight behind it, and the hall it rolls through."""
+    """The beams meet as a discharge: a snap, a quarter second of arc, the boom behind."""
     out = silence(1.0)
-    add(out, warm(tone(0.7, lambda t: 42 + 108 * math.exp(-t * 14), decay=0.16, attack=0.002), 2.2), 0, 1.0)
-    add(out, low(noise(0.12, 71, 0.018, 0.0005), 3200), 0, 1.5)
-    add(out, low(noise(0.8, 72, 0.17, 0.004), lambda t: 110 + 1500 * math.exp(-t * 13)), 0.004, 2.6)
-    return faded(room(out, 1.7, 0.3), 0.001, 0.4)
+    add(out, high(noise(0.03, 171, 0.004, 0.0002), 700), 0, 1.0)
+    arc = low(high(noise(0.28, 172), 500), 3000)
+    add(out, shaped(arc, lambda t: abs(math.sin(math.pi * 90 * t)) ** 3 * max(0.0, 1 - t / 0.27)), 0.004, 1.1)
+    add(out, warm(tone(0.8, lambda t: 38 + 60 * math.exp(-t * 9), decay=0.2, attack=0.012), 2.0), 0.01, 0.9)
+    return faded(room(out, 1.8, 0.3), 0.001, 0.4)
 
 
 def arcs(seconds, many, seed, longest):
@@ -159,35 +159,34 @@ def tesla_work():
 
 
 def plant_bubble():
-    """A kettle one stands beside: low bubbles in a vessel, the murmur far under them."""
-    out, dice = silence(4.0), random.Random(11)
-    for _ in range(30):
-        wrap(out, bubble(dice.uniform(0.09, 0.2), dice.uniform(70, 210), 0.5), dice.uniform(0, 4), dice.uniform(0.25, 0.8))
-    wrap(out, times(steady(hiss(4.0, 5), lambda x: low(low(x, 200), 260)), gusts(4.0, 6, least=0.6)), 0, 0.45)
-    return steady(out, lambda x: low(room(x, 1.2, 0.3), 900))
+    """A tank that turns over now and then: a bubble or two every four to six seconds, the murmur far under them."""
+    out = silence(20.0)
+    for at, pitches in ((3.0, (96, 112)), (7.6, (128,)), (12.6, (84, 101, 118)), (16.4, (109,))):
+        for step, pitch in enumerate(pitches):
+            wrap(out, bubble(0.24, pitch, 0.5), at + step * 0.13, 0.7 - 0.12 * step)
+    wrap(out, times(steady(hiss(20.0, 5), lambda x: low(low(x, 200), 260)), gusts(20.0, 6, (1, 2, 3), 0.7)), 0, 0.45)
+    return steady(out, lambda x: low(room(x, 1.4, 0.3), 800))
 
 
 def chamber_work():
-    """A pressure vessel: two low tones inside thick steel, a simmer, now and then the steel gives a little."""
-    out = silence(4.0)
-    for pitch, gain, waves in ((98, 0.22, 1), (98.5, 0.22, 2), (147, 0.2, 1), (196.25, 0.06, 2)):
-        wrap(out, swell(held(4.0, pitch), waves, 0.4), 0, gain)
-    dice = random.Random(17)
-    for _ in range(34):
-        wrap(out, low(bubble(dice.uniform(0.04, 0.09), dice.uniform(130, 280), 0.3), 320), dice.uniform(0, 4), dice.uniform(0.08, 0.28))
-    for at, pitch in ((0.7, 131), (2.1, 110), (3.2, 123)):
-        wrap(out, low(struck(0.5, pitch, ((1, 0.6, 0.09), (2.4, 0.2, 0.05)), int(at * 10), 0.3), 520), at, 0.5)
-    wrap(out, steady(hiss(4.0, 19), lambda x: low(low(x, 180), 180)), 0, 0.5)
-    return steady(out, lambda x: low(room(x, 1.8, 0.3), 1000))
+    """Something grows in there: a soft low note every five to eight seconds, over quiet air."""
+    out = silence(24.0)
+    for at, pitch, gain in ((2.5, 131, 0.8), (8.5, 196, 0.5), (13.5, 165, 0.65), (19.0, 98, 0.8)):
+        note = tone(1.5, pitch, "sine", 0.35, 0.03)
+        add(note, tone(1.5, pitch * 3, "sine", 0.08, 0.01), 0, 0.1)
+        wrap(out, faded(note, 0.03, 0.3), at, gain)
+    wrap(out, times(steady(hiss(24.0, 119), lambda x: low(low(x, 300), 300)), gusts(24.0, 120, (1, 2, 3), 0.6)), 0, 0.5)
+    wrap(out, held(24.0, 65.5), 0, 0.12)
+    return steady(out, lambda x: low(room(x, 2.0, 0.35), 1100))
 
 
 def chamber_crack():
-    """A crystal gives inside the vessel: ice, not glass."""
-    out = silence(0.7)
-    for at, seed, gain in ((0.0, 1, 1.0), (0.05, 2, 0.45), (0.12, 3, 0.6)):
-        add(out, low(high(noise(0.09, seed, 0.014, 0.0005), 450), 2300), at, gain * 1.4)
-        add(out, struck(0.3, 380 + 95 * seed, ((1, 0.5, 0.05), (1.47, 0.35, 0.04), (2.09, 0.15, 0.03)), seed, 0.05), at, gain * 0.7)
-    return faded(room(low(out, 3200), 0.9, 0.2), 0.001, 0.25)
+    """A crystal gives inside the vessel: thick ice on a lake, heard more in the ground than in the air."""
+    out = silence(0.8)
+    for at, seed, gain in ((0.0, 1, 1.0), (0.07, 3, 0.5)):
+        add(out, low(low(noise(0.12, seed, 0.02, 0.0008), 900), 1200), at, gain * 2.2)
+        add(out, struck(0.35, 118 + 14 * seed, ((1, 0.6, 0.06), (1.47, 0.3, 0.04)), seed, 0.0), at, gain * 0.6)
+    return faded(room(low(out, 1100), 1.2, 0.25), 0.001, 0.3)
 
 
 def machine_hum():
@@ -234,61 +233,52 @@ def electric_furnace_work():
 def in_the_hall(out):
     """The workshop's own hum far behind a machine of it, the same one that every plain machine has."""
     hum = machine_hum()
-    for at in (0.0, 2.0):
+    for at in range(0, len(out) // RATE, 2):
         wrap(out, hum, at, 0.05)
     return out
 
 
 def furnace_breath():
-    """A coal fire in brick: it roars low, is fed twice by the bellows, and the coal cracks."""
-    fire = times(steady(hiss(4.0, 14), lambda x: low(low(x, 260), 420)), gusts(4.0, 15, (1, 3, 5, 9, 14), 0.55))
-    out = wrap(silence(4.0), fire, 0, 2.6)
-    stroke = [math.sin(math.pi * min(1.0, (index / RATE) / 1.1)) ** 2 for index in range(int(1.1 * RATE))]
-    for at, seed in ((0.4, 16), (2.4, 17)):
-        wrap(out, times(band(noise(1.1, seed), 330, 0.9), stroke), at, 0.9)
-    wrap(out, crackle(4.0, 23, 16, 700, 2600), 0, 0.9)
-    return steady(in_the_hall(out), lambda x: room(x, 1.1, 0.2))
+    """Fire alone: no bellows, more of the coal."""
+    fire = times(steady(hiss(4.0, 114), lambda x: low(low(x, 340), 600)), gusts(4.0, 115, (1, 2, 3, 7, 11, 19), 0.4))
+    out = wrap(silence(4.0), fire, 0, 2.2)
+    wrap(out, crackle(4.0, 123, 34, 500, 2200), 0, 1.3)
+    return steady(out, lambda x: room(x, 1.0, 0.18))
 
 
 def annihilation_roar():
-    """Matter burning in molten rock: a roar one feels more than hears, and the melt turning over."""
-    out = wrap(silence(4.0), times(steady(hiss(4.0, 51), lambda x: low(low(x, 230), 420)), gusts(4.0, 52, least=0.6)), 0, 3.0)
-    wrap(out, steady(held(4.0, 48, "saw"), lambda x: low(low(x, 190), 190)), 0, 0.3)
-    dice = random.Random(53)
-    for index in range(9):
-        length = dice.uniform(0.22, 0.42)
-        glorp = low(warm(bubble(length, dice.uniform(70, 150), 0.7), 2.5), 520)
-        wrap(out, glorp, (index + dice.uniform(0, 0.8)) * 4 / 9, dice.uniform(0.4, 0.9))
-    return steady(in_the_hall(out), lambda x: room(x, 1.6, 0.25))
+    """The burn as a throb: a deep tone that swells twice a second, the roar behind it."""
+    throb = times(steady(held(4.0, 65, "saw"), lambda x: low(low(x, 300), 420)),
+                  [0.35 + 0.65 * (0.5 + 0.5 * math.sin(TAU * 8 * index / (4 * RATE))) ** 2 for index in range(4 * RATE)])
+    out = wrap(silence(4.0), throb, 0, 0.8)
+    wrap(out, times(steady(hiss(4.0, 151), lambda x: low(low(x, 260), 500)), gusts(4.0, 152, least=0.6)), 0, 2.0)
+    return steady(out, lambda x: room(x, 1.7, 0.28))
 
 
 def tap_steam():
-    """Steam out of a crack in the ground: it rushes and falls off as it likes, over a rumble and a gurgle."""
-    steam = steady(hiss(4.0, 61), lambda x: low(low(high(x, 420), 2200), 3800))
-    out = wrap(silence(4.0), times(steam, gusts(4.0, 62, (1, 2, 3, 5, 8), 0.18)), 0, 0.55)
-    wrap(out, times(steady(hiss(4.0, 63), lambda x: low(low(x, 95), 140)), gusts(4.0, 64, (1, 2, 5), 0.5)), 0, 4.2)
-    dice = random.Random(65)
-    for _ in range(16):
-        wrap(out, bubble(dice.uniform(0.08, 0.2), dice.uniform(80, 190), 0.8), dice.uniform(0, 4), dice.uniform(0.1, 0.35))
+    """Steam out of a crack in the ground: it hisses evenly over a rumble, and rises once in twenty seconds."""
+    steam = steady(hiss(20.0, 61), lambda x: low(low(high(x, 420), 1900), 3200))
+    rise = [0.42 + 0.58 * math.sin(math.pi * min(1.0, max(0.0, index / RATE - 6.0) / 8.0)) ** 2 for index in range(20 * RATE)]
+    out = wrap(silence(20.0), times(steam, rise), 0, 0.5)
+    wrap(out, steady(hiss(20.0, 63), lambda x: low(low(x, 95), 140)), 0, 1.7)
     return steady(in_the_hall(out), lambda x: room(x, 1.4, 0.25))
 
 
+def rough(seconds, seed, hertz, least):
+    """A level that shivers without a beat, as something hard does that is dragged over stone."""
+    wander = steady(hiss(seconds, seed), lambda x: low(low(x, hertz), hertz))
+    top = max(abs(value) for value in wander)
+    return [least + (1 - least) * min(1.0, 2.2 * abs(value) / top) for value in wander]
+
+
 def rig_work():
-    """A bit turning on rock under load: the motor, the teeth that chatter, the grind between them."""
-    dice = random.Random(31)
-    out = wrap(silence(4.0), steady(held(4.0, 55, "square", wobble=0.0006, wobble_waves=22), lambda x: low(low(x, 260), 500)), 0, 0.035)
-    wrap(out, steady(held(4.0, 110, "saw", wobble=0.0004, wobble_waves=22), lambda x: low(x, 520)), 0, 0.05)
-    load = gusts(4.0, 32, (1, 2, 3, 5), 0.55)
-    teeth = silence(4.0)
-    for index in range(44):
-        at = (index + dice.uniform(-0.12, 0.12)) * 4.0 / 44
-        bite = band(noise(0.1, dice.random(), 0.026, 0.002), dice.uniform(380, 1500), 1.1)
-        wrap(teeth, bite, at % 4.0, dice.uniform(0.5, 1.0))
-        if dice.random() < 0.3:
-            wrap(teeth, struck(0.12, dice.uniform(300, 440), ((1, 0.4, 0.03), (2.32, 0.25, 0.018)), index, 0.0), at % 4.0, 0.35)
-    wrap(out, times(teeth, load), 0, 2.2)
-    wrap(out, times(steady(hiss(4.0, 33), lambda x: low(band(x, 620, 0.7), 1500)), load), 0, 0.42)
-    return steady(in_the_hall(out), lambda x: room(x, 1.2, 0.2))
+    """A bit boring into rock: one long grind and the motor that turns it. Nothing in it is struck, so nothing rings."""
+    grind = times(steady(hiss(8.0, 31), lambda x: low(low(high(x, 160), 700), 1300)), rough(8.0, 32, 38, 0.25))
+    out = wrap(silence(8.0), swell(grind, 10, 0.3), 0, 2.4)
+    wrap(out, times(steady(hiss(8.0, 33), lambda x: low(low(x, 90), 130)), rough(8.0, 34, 14, 0.4)), 0, 2.0)
+    motor = steady(held(8.0, 58, "saw", wobble=0.0006, wobble_waves=3), lambda x: low(low(x, 300), 420))
+    wrap(out, swell(motor, 10, 0.15), 0, 0.3)
+    return steady(in_the_hall(out), lambda x: room(x, 1.0, 0.15))
 
 
 def rig_clank():
