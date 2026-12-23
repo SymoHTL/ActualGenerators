@@ -292,9 +292,15 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `commit()` refuses and nothing is consumed. **The floor is poured through the controller**
   (`AnnihilationFurnaceBlock.useItemOn`, formed only: a heating fluid in hand goes on to the
   first empty floor block, an empty container takes the first source back; whole buckets only).
-  `FluidUtil` works the container against the private `Bucketful`, one block of floor as a tank:
-  tried first, then the world is asked and changed as the player (`AsPlayer`), then the container
-  for real; the other way round one container of a stack is lost when the world says no. Until
+  The container is asked first whether a whole bucket goes through it in one click
+  (`movesAClick`), then the world is asked and changed as the player (`AsPlayer`), then the
+  container is worked for real by `FluidUtil` against the private `Bucketful`, one block of floor as
+  a tank; the other way round one container of a stack is lost when the world says no.
+  **`FluidUtil`'s own trial is no such question: it calls ANY amount moved a success.** For a day
+  the furnace asked that, and Mekanism's Gauge Dropper, which takes 250 mB a click, emptied the
+  floor and stayed empty (found by the acceptance judge on 2026-12-23, never merged; gates
+  `AnnihilationFurnaceTests.aContainerThatMovesNoWholeBucketLeavesAFurnacesFloorAsItWas` and,
+  `-Pcompat` only, `MekanismChemicalTests.aGaugeDropperLeavesTheLavaOnAFurnacesFloor`). Until
   2026-12-23 nobody asked: a stranger's bucket took the floor out of a claim that lets everyone
   use its blocks. The neighbours are told, so the casing's `besideShellChanged` re-reads the heat.
   Corium placed on the floor

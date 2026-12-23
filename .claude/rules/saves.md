@@ -75,4 +75,7 @@ paths:
   - a block another mod took on the break event is not paid out twice:
     `HatchTierTests.aHatchSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
     `AnnihilationFurnaceTests.aWallSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
-    `PhotovoreTests.aLightSomebodyElseTookMeanwhileIsNoMeal`.
+    `AnnihilationFurnaceTests.lavaSomebodyElseTookMeanwhileIsNotInTheBucketToo`,
+    `PhotovoreTests.aLightSomebodyElseTookMeanwhileIsNoMeal`;
+  - a click that is refused, or finds the block gone, says which of the two (`Break.sayWhyNot`): the same tests of
+    the hatch swap, the furnace's floor and `WrenchOnMachinesTests.aMachineSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`.

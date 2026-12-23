@@ -55,6 +55,7 @@ public final class WrenchOnMachinesTests {
     private static final BlockPos SPOT = new BlockPos(3, 2, 3);
     private static final String STANDING = "message.actualgenerators.wrench.standing";
     private static final String REFUSED = "message.actualgenerators.wrench.refused";
+    private static final String GONE = "message.actualgenerators.break.gone";
 
     private WrenchOnMachinesTests() {
     }
@@ -358,6 +359,7 @@ public final class WrenchOnMachinesTests {
             assertSame("the floor there", floor(helper), List.of());
             helper.assertBlockPresent(left, SPOT);
         }
+        helper.assertValueEqual(LogicPadTests.heard(player), List.of(GONE, GONE), "what the two clicks said");
         helper.succeed();
     }
 

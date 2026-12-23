@@ -20,6 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.minecraft.world.phys.Vec3;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.ForeignInventories.Flask;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -912,11 +913,79 @@ public final class AnnihilationFurnaceTests {
                         helper.assertBlock(FLOOR, block -> block == Blocks.LAVA, "lava the claim keeps is still on the floor");
                         helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "and the bucket is empty");
                         helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.build.refused",
-                                "message.actualgenerators.build.refused"), "what each click said");
+                                "message.actualgenerators.wrench.refused"), "what each click said");
                     } finally {
                         NeoForge.EVENT_BUS.unregister(places);
                         NeoForge.EVENT_BUS.unregister(breaks);
                     }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The floor has whole blocks of lava and nothing between: a container that takes or gives less
+     * than a bucket a click, or none of it, leaves the floor and itself as they were and says so.
+     * One that takes 250 mB emptied the floor and stayed empty (the acceptance judge, 2026-12-23):
+     * {@code FluidUtil}'s trial counts any amount as a success.
+     */
+    @GameTest(template = ARENA)
+    public static void aContainerThatMovesNoWholeBucketLeavesAFurnacesFloorAsItWas(GameTestHelper helper) {
+        BlockPos controller = controllerPos(WIDTH);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        String whole = "block.actualgenerators.annihilation_furnace.floor_whole_buckets";
+        helper.startSequence()
+                .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    clickWithAFlask(helper, player, controller, 250, 0, Blocks.LAVA, Blocks.LAVA, 0);
+                    clickWithAFlask(helper, player, controller, 0, 0, Blocks.LAVA, Blocks.LAVA, 0);
+                    clickWithAFlask(helper, player, controller, 250, 4_000, Blocks.AIR, Blocks.AIR, 4_000);
+                    clickWithAFlask(helper, player, controller, 1_000, 999, Blocks.AIR, Blocks.AIR, 999);
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of(whole,
+                            "block.actualgenerators.annihilation_furnace.floor_not_this", whole, whole), "what each click said");
+                    // One that moves whole buckets does both, whatever else it holds.
+                    clickWithAFlask(helper, player, controller, 1_000, 0, Blocks.LAVA, Blocks.AIR, 1_000);
+                    clickWithAFlask(helper, player, controller, 16_000, 4_500, Blocks.AIR, Blocks.LAVA, 3_500);
+                    helper.assertValueEqual(LogicPadTests.heard(player).size(), 4, "lines after two clicks that went through");
+                })
+                .thenSucceed();
+    }
+
+    private static void clickWithAFlask(GameTestHelper helper, ServerPlayer player, BlockPos controller,
+                                        int aCall, int held, Block floor, Block floorAfter, int heldAfter) {
+        String what = "a container moving " + aCall + " mB a call with " + held + " mB in it, over " + floor;
+        helper.setBlock(FLOOR, floor);
+        player.setItemInHand(InteractionHand.MAIN_HAND, Flask.of(aCall, held));
+        clickFront(helper, player, controller);
+        helper.assertBlock(FLOOR, block -> block == floorAfter, what + ": the floor is not " + floorAfter);
+        helper.assertValueEqual(Flask.held(player.getMainHandItem()), heldAfter, what + ": what it holds");
+    }
+
+    /** Lava another mod takes off the floor while the claim is asked is not in the bucket too, and the click says why. */
+    @GameTest(template = ARENA)
+    public static void lavaSomebodyElseTookMeanwhileIsNotInTheBucketToo(GameTestHelper helper) {
+        BlockPos controller = controllerPos(WIDTH);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos floor = helper.absolutePos(FLOOR);
+        Consumer<BlockEvent.BreakEvent> other = event -> {
+            if (event.getPos().equals(floor) && event.getPlayer() == player) {
+                helper.setBlock(FLOOR, Blocks.AIR);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    helper.setBlock(FLOOR, Blocks.LAVA);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+                    NeoForge.EVENT_BUS.addListener(other);
+                    try {
+                        clickFront(helper, player, controller);
+                    } finally {
+                        NeoForge.EVENT_BUS.unregister(other);
+                    }
+                    helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the bucket is empty");
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.break.gone"), "what the click said");
                 })
                 .thenSucceed();
     }
