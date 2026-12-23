@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -207,6 +208,30 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
             lines.add(Component.translatable("gui.actualgenerators.multiblock.needs", name,
                             Numbers.grouped(has), Numbers.grouped(need.lay()))
                     .withStyle(has >= need.lay() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        }
+        return lines;
+    }
+
+    /**
+     * Under the shopping list: how many of the blocks that belong inside (a vault's racks, a
+     * Depot's Crates) go in with what is in them. They are taken from the player as the walls are,
+     * so it is said before the press; none is asked for.
+     */
+    public static List<Component> fillingLines(MultiblockControllerBlockEntity.@Nullable Filling filling, Player player) {
+        List<Component> lines = new java.util.ArrayList<>();
+        if (filling == null || player.hasInfiniteMaterials()) {
+            return lines;
+        }
+        int room = filling.room();
+        int back = filling.back();
+        for (Block block : filling.blocks()) {
+            int laid = Math.min(room, player.getInventory().countItem(block.asItem()) + back);
+            if (laid > 0) {
+                lines.add(Component.translatable(Counted.key("gui.actualgenerators.multiblock.filling", laid), block.getName(), Numbers.grouped(laid))
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            room -= laid;
+            back = 0;
         }
         return lines;
     }

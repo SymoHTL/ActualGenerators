@@ -165,12 +165,13 @@ tick.
   that is another shape says where it stands and what goes where, and the finder, the
   hologram, the guide's scenes and the test rigs all draw from that one answer.
 - **Hatches are the only doors, and every hatch goes one way.** The controller's own faces
-  move nothing. Item, energy and fluid hatches each come as an **input hatch** (navy opening,
+  move nothing, but for the three stores, whose front is a door both ways. Item, energy and fluid hatches each come as an **input hatch** (navy opening,
   arrow in) and an **output hatch** (rust opening, arrow out), plus the **Redstone Hatch**; one
   is crafted into the other on its own, grade and contents kept. They go anywhere the shell goes, as many as
   you like, but only where the controller has something for them: a generator takes no energy
   input hatch, and the hologram frames green only where the hatch in your hand fits. A hatch
-  holds what goes through it, slots or a tank of its own, and never ticks: the controller
+  holds what goes through it, slots or a tank of its own (a store's holds nothing and opens
+  straight into the store), and never ticks: the controller
   gathers from every input hatch and drops into any output hatch, and a pad or a pipe on a
   hatch works whether the box stands or not.
 - **Nothing is scanned.** A casing has no block entity. The controller looks at its box only
@@ -182,21 +183,23 @@ tick.
   press the eye and a hologram of the structure stands round the controller, a ghost of every
   block still to place drawn as itself, orange where a floor wants a fluid, red through walls
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
-  hatch used on a casing while crouching takes its place. The sizes stick with the controller. The guide shows
+  hatch used on a casing while crouching takes its place; one the standing structure has no use
+  for, there or at all, is refused and says so. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
 - **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
   fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch, a
   Nether Star and a Darmstadtium Ingot): an energy hatch lends the buffer FE (a netherite one
   8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
   hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
-  a bigger tank (eight buckets to 4,096). The buffer is the controller's and is never clamped
+  a bigger tank (eight buckets to 4,096). On a store the grade makes no difference. The buffer is the controller's and is never clamped
   away: a rebuild or a lost hatch loses nothing.
 - **A hatch is a machine and is set up like one.** Click it and its own window opens: its slots
   or its tank, the structure's buffer on an energy hatch, and the same side panel every
   machine has: the hatch's six faces relative to how you placed it, the ones looking into the
   structure greyed out, and the IN toggle (on an input hatch) or the OUT toggle (on an output
   one) for whether the hatch moves things itself on the structure's transfer pass; no
-  redstone mode, the toggle is the switch. The **Wrench**, crouched and used on the hatch, flips that toggle
+  redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
+  as well: what may come in, or which product leaves here. The **Wrench**, crouched and used on the hatch, flips that toggle
   without opening anything. Every open face wears a marker. No pipes needed; the controller's
   name at the top of the window is a click away from its window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one

@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.machine.multiblock.StoreItems;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -124,8 +123,8 @@ public final class DepotStock implements StoreItems {
     }
 
     private void laySlots(Holding holding) {
-        for (int form = 0; form < holding.family.forms().size(); form++) {
-            slots.add(new Slot(holding, form));
+        for (int slot = 0; slot < holding.family.forms().size(); slot++) {
+            slots.add(new Slot(holding, holding.family.formAt(slot)));
         }
     }
 

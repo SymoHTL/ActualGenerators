@@ -24,7 +24,6 @@ import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -424,7 +423,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             if (lot > 0) {
                 // Done, and the products wait for room someone took meanwhile: that costs nothing.
                 setChanged();
-                return stop(Halt.NO_ROOM);
+                return stop(whyNoRoom(pending, List.of()));
             }
         }
         setChanged();
@@ -457,7 +456,7 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
             if (batch <= 0) {
                 // A recipe it could run, had it room, says more than one it is too cold for.
                 if (why == null || why == Halt.TOO_COLD) {
-                    why = whyNoRoom(true, false);
+                    why = whyNoRoom(recipe.results(), List.of());
                 }
                 continue;
             }

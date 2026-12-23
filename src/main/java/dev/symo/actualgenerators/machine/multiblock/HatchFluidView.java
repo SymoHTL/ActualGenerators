@@ -119,6 +119,16 @@ public final class HatchFluidView implements IFluidHandler {
         return FluidStack.EMPTY;
     }
 
+    /** Whether any hatch's Filter lets this fluid in. */
+    public boolean lets(FluidStack sample) {
+        for (HatchBlockEntity hatch : hatches) {
+            if (!hatch.isRemoved() && hatch.lets(sample)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Millibuckets of one fluid across every tank. */
     public int amountOf(Fluid fluid) {
         long total = 0;

@@ -33,7 +33,8 @@ floor, in the middle of the front.
 
 **Hatches go in the floor and the crown only**, and each stands in for one casing. The Build tab
 lays the walls out of the Flux Glass you carry and goes on with casing when the glass runs out; Flux
-Racks and Crates you carry go inside in the same go.
+Racks and Crates you carry go inside in the same go, and the Build button says how many. For more of them in
+a store that stands, take a block out of the wall, set them down inside and close it again.
 
 <RecipeFor id="actualgenerators:flux_glass" />
 
@@ -114,7 +115,8 @@ names or else the lowest layer, and an input hatch empties it.
 
 A Depot keeps its items in **Crates**, one kind of item to a Crate and 65,536 of it. A kind that
 fills its Crate goes on in the next empty one. An ingot, its block and its nuggets are one kind:
-put blocks in and take nuggets out.
+put blocks in and take nuggets out. An output hatch without a Filter gives out everything, a metal as
+ingots first, then as blocks, then as nuggets; put a Filter in it to say which.
 
 | Width | Crates | Items |
 |---|---|---|
@@ -134,7 +136,7 @@ click with something in your hand puts it in. The items stay in the Crates when 
 <BlockImage id="actualgenerators:crate" scale="4" />
 
 On its own a Crate is a drawer: a click with items puts them in, an empty hand takes a stack out, and
-a crouched empty hand reads how much is in it. Pipes, hoppers and pads reach it from every side. Broken, it keeps what it holds. Inside a
+a crouched empty hand reads how much is in it. A Crate with something in it goes into no other Crate. Pipes, hoppers and pads reach it from every side. Broken, it keeps what it holds. Inside a
 standing Depot only the Depot's doors reach it.
 
 <RecipeFor id="actualgenerators:crate" />

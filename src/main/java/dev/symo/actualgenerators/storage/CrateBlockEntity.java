@@ -168,6 +168,16 @@ public class CrateBlockEntity extends BlockEntity {
         return ItemStack.EMPTY;
     }
 
+    /** Why a stack a hand held out did not go in, for the line over the hotbar. */
+    public Component saysWhyNot(ItemStack stack) {
+        if (stack.has(ModDataComponents.CRATE.get())) {
+            return Component.translatable("message.actualgenerators.crate.no_filled_ones");
+        }
+        ItemFamily kind = family();
+        return kind == null || kind.formOf(stack) >= 0 ? says()
+                : Component.translatable("message.actualgenerators.crate.another_kind", kind.forms().get(kind.main()).getHoverName());
+    }
+
     /** What is in it, for the line over the hotbar. */
     public Component says() {
         ItemFamily kind = family();
@@ -200,7 +210,8 @@ public class CrateBlockEntity extends BlockEntity {
             if (kind == null || slot >= kind.forms().size()) {
                 return ItemStack.EMPTY;
             }
-            return kind.forms().get(slot).copyWithCount((int) Math.min(Integer.MAX_VALUE, count / kind.unit(slot)));
+            int form = kind.formAt(slot);
+            return kind.forms().get(form).copyWithCount((int) Math.min(Integer.MAX_VALUE, count / kind.unit(form)));
         }
 
         @Override
@@ -218,8 +229,10 @@ public class CrateBlockEntity extends BlockEntity {
             if (kind == null || slot >= kind.forms().size()) {
                 return ItemStack.EMPTY;
             }
-            ItemStack one = kind.forms().get(slot);
-            int taken = extract(slot, amount, simulate);
+            int form = kind.formAt(slot);
+            ItemStack one = kind.forms().get(form);
+            // A stack at a time, as every inventory gives: what asks may put it into a slot as it is.
+            int taken = extract(form, Math.min(amount, one.getMaxStackSize()), simulate);
             return taken == 0 ? ItemStack.EMPTY : one.copyWithCount(taken);
         }
 
@@ -227,13 +240,13 @@ public class CrateBlockEntity extends BlockEntity {
         public int getSlotLimit(int slot) {
             ItemFamily kind = family();
             return kind == null || slot >= kind.forms().size() ? ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536)
-                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind) / kind.unit(slot));
+                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind) / kind.unit(kind.formAt(slot)));
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             ItemFamily kind = family();
-            return !stack.isEmpty() && (kind == null ? slot == 0 : kind.formOf(stack) == slot);
+            return !stack.isEmpty() && (kind == null ? slot == 0 : kind.formOf(stack) >= 0 && kind.slotOf(kind.formOf(stack)) == slot);
         }
     }
 

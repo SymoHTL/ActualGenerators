@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -24,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * the cell that was clicked, into a free one when that is taken, and takes the clicked one's place
  * when all four are; an empty hand takes the clicked cell's crystal out.
  */
-public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock {
+public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock, KeepsContents {
     public static final String SURFACE = "flux_rack";
 
     public FluxRackBlock(Properties properties) {
@@ -37,6 +39,17 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock 
     }
 
     @Override
+    public DataComponentType<?> contents() {
+        return DataComponents.CONTAINER;
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        KeepsContents.dropInCreative(level, pos, state, player);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof FluxCrystalItem) || !(level.getBlockEntity(pos) instanceof FluxRackBlockEntity rack)) {
@@ -45,7 +58,8 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock 
         if (!level.isClientSide) {
             ItemStack old = rack.put(cellAt(hit), stack.copyWithCount(1));
             stack.consume(1, player);
-            give(player, old);
+            // Not Inventory.add: in creative that takes what has no room and it is gone.
+            player.getInventory().placeItemBackInInventory(old);
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
@@ -53,20 +67,16 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock 
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof FluxRackBlockEntity rack) || rack.crystal(cellAt(hit)).isEmpty()) {
+        // An empty hand only: whoever holds a block or a tool means that, not the crystal behind the click.
+        if (!player.getMainHandItem().isEmpty() || !(level.getBlockEntity(pos) instanceof FluxRackBlockEntity rack)
+                || rack.crystal(cellAt(hit)).isEmpty()) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
-            give(player, rack.take(cellAt(hit)));
+            player.getInventory().placeItemBackInInventory(rack.take(cellAt(hit)));
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    private static void give(Player player, ItemStack crystal) {
-        if (!crystal.isEmpty() && !player.getInventory().add(crystal)) {
-            player.drop(crystal, false);
-        }
     }
 
     /**

@@ -23,9 +23,11 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -596,14 +598,20 @@ public final class OwnPassTests {
                 () -> rig.tank().tank().stored(), 1_000);
     }
 
-    /** Cobblestone into the top of a Depot and out at its foot, both by the hatches' own pass. */
+    /**
+     * Cobblestone into the top of a Depot and out at its foot, both by the hatches' own pass. It
+     * carries a name, so that it has one form only: a mod pack packs plain cobblestone, and the
+     * sink would count a packed one as one.
+     */
     @GameTest(template = ARENA, timeoutTicks = 600)
     public static void depotRunsOnItsOwnPass(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        ItemStack stone = new ItemStack(Items.COBBLESTONE);
+        stone.set(DataComponents.CUSTOM_NAME, Component.literal("Cobblestone"));
         for (int x = 0; x < 3; x++) {
             StoreRigs.crate(helper, rig.inside(x, 0, 0), ItemStack.EMPTY, 0);
         }
-        store(helper, "depot", rig, HatchKind.ITEM, source(new ItemStack(Items.COBBLESTONE)), sink(),
+        store(helper, "depot", rig, HatchKind.ITEM, source(stone), sink(),
                 () -> rig.depot().stock().holdings().stream().mapToLong(holding -> holding.count()).sum(), 64);
     }
 

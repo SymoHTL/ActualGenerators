@@ -63,6 +63,20 @@ public final class ItemFamily {
         return Math.max(0, forms.size() - 2);
     }
 
+    /**
+     * Which form the slots of a door show, one after the other: the main one first, then the
+     * larger, then the smaller. What takes from the first slot it finds, a hopper, gets ingots.
+     */
+    public int formAt(int slot) {
+        int larger = forms.size() - 1 - main();
+        return slot <= larger ? main() + slot : forms.size() - 1 - slot;
+    }
+
+    /** Which of those slots a form has. */
+    public int slotOf(int form) {
+        return form >= main() ? form - main() : forms.size() - 1 - form;
+    }
+
     /** Which form a stack is, or -1 for one of another kind. */
     public int formOf(ItemStack stack) {
         for (int form = 0; form < forms.size(); form++) {

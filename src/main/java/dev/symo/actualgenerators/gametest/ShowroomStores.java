@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -40,8 +41,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The showroom's station for the three stores, east of the base and on its network, each five
- * wide with Flux Glass walls. The Flux Vault takes the power the machines leave over and charges
+ * The showroom's station for the three stores, east of the base, each five wide with Flux Glass
+ * walls. The vault's power comes off the base's network; the items run on one of their own,
+ * {@link #NETWORK}, since the base's sixteen channels are all taken once other mods are there. The Flux Vault takes the power the machines leave over and charges
  * Lead Flux Crystals in a Crystal Charger at its floor; the Stratum Tank takes the Thermal Brine
  * the Growth Chamber leaves over and fills a cauldron with water out of three fluids; the Depot
  * takes a chest of goods and the charged crystals, and hands iron back out as nuggets.
@@ -52,10 +54,12 @@ import java.util.UUID;
 public final class ShowroomStores extends BenchStations.Station {
     public static final String STORES = "showroom_stores";
 
-    // Channels of the base's network that nothing else of the showroom uses.
-    private static final int STOCK = 10;
-    private static final int EMPTIES = 11;
-    private static final int NUGGETS = 12;
+    public static final String NETWORK = "Showroom Stores";
+
+    // The channels of the stores' own network.
+    private static final int STOCK = 0;
+    private static final int EMPTIES = 1;
+    private static final int NUGGETS = 2;
 
     /** What the vault's pad fills it up to: a bottomless store would take the base's power for good. */
     private static final int KEEP_FE = 50_000_000;
@@ -64,6 +68,8 @@ public final class ShowroomStores extends BenchStations.Station {
     private static final BlockPos VAULT = new BlockPos(2, 2, 4);
     private static final BlockPos TANK = new BlockPos(10, 2, 4);
     private static final BlockPos DEPOT = new BlockPos(18, 2, 4);
+    /** The stores' network pays for what it moves out of the vault: a hatch in its floor feeds the injector. */
+    private static final BlockPos INJECTOR = VAULT.offset(SIZE / 2, 0, SIZE);
     private static final BlockPos EMPTY_CRYSTALS = new BlockPos(7, 2, 1);
     private static final BlockPos GOODS = new BlockPos(15, 2, 1);
     private static final BlockPos NUGGET_CHEST = new BlockPos(20, 2, 11);
@@ -73,6 +79,7 @@ public final class ShowroomStores extends BenchStations.Station {
     private final ShowroomStations.Base base;
     private final ShowroomStations.Watch watch = new ShowroomStations.Watch();
     private final List<PadFace> pads = new ArrayList<>();
+    private @Nullable UUID network;
     /** What the vault held at the last look; below nought before the first. */
     private long held = -1;
 
@@ -98,18 +105,20 @@ public final class ShowroomStores extends BenchStations.Station {
 
     @Override
     void raise(GameTestHelper helper) {
-        UUID network = base.network();
-        if (network == null) {
-            throw new GameTestAssertException("the rig: the stores are built after the base, whose network they stand on");
+        UUID showroom = base.network();
+        if (showroom == null) {
+            throw new GameTestAssertException("the rig: the stores are built after the base, whose power they take");
         }
         watch.start(helper.getLevel().getGameTime());
         LinkNetworkManager manager = LogicPadTests.manager(helper);
+        network = manager.create(NETWORK, helper.getLevel().dimension());
         for (int channel : List.of(STOCK, EMPTIES, NUGGETS)) {
             manager.setChannelKind(network, channel, TransferKind.ITEM, true);
         }
-        vault(helper, network);
+        vault(helper, showroom);
         tank(helper);
-        depot(helper, network);
+        depot(helper);
+        manager.wake(showroom);
         manager.wake(network);
     }
 
@@ -137,7 +146,7 @@ public final class ShowroomStores extends BenchStations.Station {
     }
 
     /** Racks of every crystal there is. The first one's are charged, and the vault takes that over. */
-    private void vault(GameTestHelper helper, UUID network) {
+    private void vault(GameTestHelper helper, UUID showroom) {
         StoreRigs.Store store = vaultRig(helper);
         int spot = 0;
         for (BlockPos at : store.inside()) {
@@ -150,7 +159,14 @@ public final class ShowroomStores extends BenchStations.Station {
         }
         fill(helper, VAULT, HatchSignal.ENERGY);
         store.lay(HatchKind.ENERGY);
-        PadFace power = pad(helper, store.crown().above(), Direction.DOWN, network, true);
+        helper.setBlock(INJECTOR.north(), ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NONE).get());
+        store.hatch(INJECTOR.north()).setAuto(true);
+        EnergyInjectorBlockEntity injector = ShowroomStations.machine(helper, INJECTOR, ModBlocks.ENERGY_INJECTOR.get(),
+                EnergyInjectorBlockEntity.class);
+        if (LogicPadTests.manager(helper).joinInjector(injector, network) == null) {
+            throw new GameTestAssertException("the rig: the stores' injector could not join " + network);
+        }
+        PadFace power = pad(helper, store.crown().above(), Direction.DOWN, showroom, true);
         ShowroomStations.take(power, ShowroomStations.POWER, TransferKind.ENERGY, KEEP_FE);
 
         BlockPos charger = store.floor().east();
@@ -184,7 +200,7 @@ public final class ShowroomStores extends BenchStations.Station {
         helper.setBlock(store.floor().east(), Blocks.CAULDRON);
     }
 
-    private void depot(GameTestHelper helper, UUID network) {
+    private void depot(GameTestHelper helper) {
         StoreRigs.Store store = depotRig(helper);
         for (BlockPos at : store.inside()) {
             helper.setBlock(at, ModBlocks.CRATE.get());
@@ -206,8 +222,8 @@ public final class ShowroomStores extends BenchStations.Station {
                 ShowroomStations.KEEP);
     }
 
-    private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, UUID network, boolean diamond) {
-        PadFace face = ShowroomStations.pad(helper, at, towards, network, diamond);
+    private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID on, boolean diamond) {
+        PadFace face = ShowroomStations.pad(helper, at, towards, on, diamond);
         pads.add(face);
         return face;
     }
@@ -260,5 +276,10 @@ public final class ShowroomStores extends BenchStations.Station {
     void clear() {
         pads.clear();
         held = -1;
+        UUID gone = network;
+        network = null;
+        if (gone != null) {
+            LogicPadTests.manager(helper()).delete(gone, LogicPadTests.testPlayer(helper(), "showroom", 2));
+        }
     }
 }

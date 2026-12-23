@@ -317,6 +317,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.not_endless", "Becken würde leer");
         add("gui.actualgenerators.halt.nothing_ripe", "Nichts ist reif");
         add("gui.actualgenerators.halt.no_target", "Kein Ziel");
+        add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
         add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");
         add("gui.actualgenerators.plant.shared", "Geteilt: %s Anlagen");
@@ -547,7 +548,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.crate", "Kiste");
         add("gui.actualgenerators.multiblock.either", "%s oder %s");
         add("message.actualgenerators.hatch.not_here", "%s nimmt hier keine Luke");
+        add("message.actualgenerators.hatch.not_this_kind", "%1$s nimmt diese Luke nicht: %2$s");
         add("message.actualgenerators.crate.empty", "Leer");
+        add("message.actualgenerators.crate.no_filled_ones", "Eine Kiste mit Inhalt passt in keine Kiste");
+        add("message.actualgenerators.crate.another_kind", "In diese Kiste passt nur %s");
+        add("gui.actualgenerators.depot.no_room", "Keine Kiste hat Platz dafür");
         add("message.actualgenerators.crate.holds", "%1$s: %2$s von %3$s");
         add("gui.actualgenerators.store.hatches", "Luken: nur Boden und Decke");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
@@ -594,6 +599,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.build.hint", "Baut aus deinem Inventar");
         add("gui.actualgenerators.multiblock.build.left", "%s übrig");
         add("gui.actualgenerators.multiblock.needs", "%s: %s / %s");
+        add("gui.actualgenerators.multiblock.filling", "%1$s: %2$s kommen hinein");
+        add("gui.actualgenerators.multiblock.filling.one", "%1$s: %2$s kommt hinein");
         add("gui.actualgenerators.multiblock.build.refused", "%s ohne Baurecht");
         add("gui.actualgenerators.multiblock.depth", "Tiefe: %s (%s bis %s)");
         add("gui.actualgenerators.multiblock.height", "Höhe: %s (%s bis %s)");
