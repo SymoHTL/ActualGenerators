@@ -3,6 +3,34 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## From the showroom (Symo, 2026-12-23)
+
+His words: "the crystal charger swaps between -90k to idle every other tick with a max crystal inside /
+also i still think there is smth wrong with like the max transfer, spawner siphon is full of energy
+while the crystal charger is empty / reactor glass should also be see through"
+
+"i found a bug with the AE2 passthrough, i made a draconic evolution crafting setup, 1 network, 21 pads,
+18 on injectors with prio -1 and keep 1 item in and energy in, then in the fusion crafter keep 1 and prio
+0 but Ae2 doesnt push into it, when i place a hopper next tot the provider and copy the settings of trhe
+passthourgh pad to the one the hopper points at everythign works, also passthough sshould be on ignore
+redstone default not no signal"
+
+"also every multiblock heart/brain block needs to be on the bottommost middle (crystal grower is y +1) and
+everythign needs conencted textures bro, dont worry about continuum anymore we stopped playing"
+
+"the supercollider should have a way smaller "housing""
+
+Built 2026-12-23, not yet seen in a client (the clicks are under "In game, not yet seen"):
+
+- [x] 1, the Crystal Charger works evenly instead of in jumps.
+- [x] 2, an even split hands a full receiver's share to the ones that still take, in the same send.
+- [x] 3, Reactor Glass is see through.
+- [x] 4, a pattern of AE2 into a Draconic Evolution fusion setup (an altar and its pedestals).
+- [x] 5, a fresh pad's Push starts on "Ignored".
+- [x] 6, the controller of every multiblock sits in the bottom course, in the middle of the front.
+- [x] 7, every block of every multiblock has a connected texture.
+- [x] 8, the Particle Collider's housing is much smaller.
+
 ## General improvements (Symo, 2026-12-22; `design/recipe-viewer.md`)
 
 His words: "ok, general improvements we need todo, 1 JEI multiblock tier calculator / 2 JEI
@@ -38,12 +66,10 @@ machienes/multiblocks / 4 more stuff"
   furnace: its hatch does not know its furnace.
 - [ ] His to change in the chemicals: an AE2 pattern with a chemical in it is refused whole, as
   before; the rate and the price are a fluid's; radioactive ones move like any other.
-- [ ] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" There is no sound of
-  ours: no sound file, no registered sound, and every machine works without a noise. What is heard
-  is the game's own (the click in a window, blocks placed and broken, an upgrade fitted, a Filter
-  taking a block's contents, Corium's burn, the Tesla Array's thunder and rain). Twelve samples went to him the same day, six
-  moments in two styles (`design/sounds.md`, `art/sounds/generate_sound_candidates.py`). Picked that night
-  (section 3 there): Laboratory everywhere but the Electric Blast Furnace, which is Workshop. To build.
+- [x] Sounds. Symo, 2026-12-22: "omg i just thought of it, do we have any sounds?" Twelve samples went to him the
+  same day, six moments in two styles; picked that night (`design/sounds.md` section 3): Laboratory everywhere but the
+  Electric Blast Furnace, which is Workshop. Built 2026-12-23, reviewed by ear the same day and made again but for two (`design/sounds.md` section 5);
+  every clip has his yes since the third page (section 6); untested in game, on the click list, with the calls that are his to change in section 4 there.
 - [x] The Wrench and other mods. Symo, 2026-12-22: "also i think our wrench isnt really compatible with
   any other mod". It works on their blocks and theirs on our hatches (`knowledge/
   wrench-and-other-mods.md`); untested in game, on the click list.
@@ -60,11 +86,27 @@ machienes/multiblocks / 4 more stuff"
   2026-12-23 reading the code; older than the Wrench, nobody has reported it.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
-  `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
-- [ ] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
-  Picked that night (`design/world-storage-tools.md`, section 7): five tiers, Lead / Nickel / Silver /
-  Lithium / Darmstadtium, times four a step from 2M FE. To build, before the Flux Vault. A world that
-  has a config already keeps its old numbers for the three there are.
+  `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. The order: world machines, stores, tools.
+  - [x] World machines: the Block Shifter, the Pump, the Harvester and the Arc Pylon. Built 2026-12-23
+    (`knowledge/world-machines.md`); untested in game, on the click list.
+  - [ ] His to change in the four: two recipes that differ from the sheet, the first boxes, whom an arc
+    spares, which trees stay, the windows' layout, the German names (`design/world-storage-tools.md`,
+    section 8). And his own question, "maybe we make the arc pylon 2 high?": built two high.
+  - [x] From the showroom, 2026-12-23: "why tf does the harvester collect dropped items?" It takes nothing it
+    did not cut itself now, and the Arc Pylon nothing its own dead did not drop. "why does the arc pylon
+    attrakt mobs?" The arc has no attacker any more, so what survives one has nobody to go for. Untested
+    in game, on the click list.
+  - [x] "why does the block place/breaker thingy stack items to 72?" (2026-12-23) Every machine's slot holds
+    eight batches, and with its Stack Upgrades a batch is nine blocks. He picked "Whole stacks": a slot is
+    rounded up to 64, 128 and so on, on every machine. Untested in game, on the click list.
+  - [x] Their place in the sounds: they hum like every one-block machine. Untested in game.
+  - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
+    connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
+  - [ ] Tools and the Arc Suit.
+- [x] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
+  Built 2026-12-23: five, Lead / Nickel / Silver / Lithium / Darmstadtium, times four a step from 2M
+  FE (`design/battery-chemistries.md`, section 8, with the calls that are his to change). A world that
+  has a config already keeps its old numbers for the three there were.
 
 ## FTB Continuum 2 (Symo, 2026-12-20)
 
@@ -254,7 +296,7 @@ for), then what he added. A box is ticked when the thing is built AND its test w
 - [x] "pad output redstone should default to needs a signal". Built 2026-12-19. Seen red:
   "Expected Out's redstone mode on a fresh ITEM link to be WITH_SIGNAL, but was
   WITHOUT_SIGNAL". A fresh sender now sends nothing until a signal reaches its own block or
-  Out is set to Ignored. Push was not named and still starts at "Needs no signal": his call.
+  Out is set to Ignored. Push was not named then; since 2026-12-23 it starts at Ignored (his word).
 
 ## His review of 2026-12-17, after 16 minutes in the showroom
 
@@ -882,8 +924,54 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The Crystal Charger and the even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the
+      largest crystal in it: the charger's FE/t stays one steady number instead of jumping between -90k and
+      idle, and no siphon sits full while the charger is empty.
+- [ ] **AE2 into the Draconic Evolution fusion setup (2026-12-23)**. One network, the provider's pad, the core's pad on
+      priority 0, the injectors' on -1. Click the core once (it finds its injectors), then ask AE2 for the
+      craft: the first item of the pattern lies on the core, one item on every injector, the craft starts with the
+      redstone signal, and the next one goes in when the made item is out. No Keep needed.
+- [ ] **A fresh pad's Push says "Ignored" (2026-12-23)**. Place a new pad, open Push: Redstone is on "Ignored". A pad
+      that stood before keeps what it had.
+- [ ] **Controllers at the bottom, joined walls, glass (2026-12-23)**. Every structure from before says it is not
+      formed until its controller stands in the lowest course, in the middle of the front (what is in it stays): Growth
+      Chamber, Geothermal Fissure Tap (in the plate's front edge now), Particle Collider. Then look at the
+      roofs and the edges: one plate with one rim round it, no grid; a hatch at an edge has the wall's own edge
+      (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
+- [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
+      front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
+- [ ] **The four machines that work in the world (2026-12-23; every client needs the new jar, the
+      protocol is 4)**. `runClient -Pshowroom`, then `/showroom go world` and `/showroom go plants`; or
+      by hand:
+      - Any of them: the **Area** tab at the window's right edge opens three rows of size and offset; an
+        arrow is one block, a right click or shift four; the eye draws the box in the world and it follows
+        the numbers. A bare machine stops at 5, one with an Ultimate Tier Upgrade at 33.
+      - **Block Shifter**: put it down facing a block. The first stone takes two seconds, every other half
+        a one. The button beside the ramp goes from Break to Place to Swap. Take it down and put it
+        down: it still knows the stone. With four Stack Upgrades and an Ultimate Tier Upgrade or without one, a
+        slot fills to 64, 128 or another whole number of stacks, never to 72.
+      - **Pump**: over a 2x2 of water on "Pump" the tank fills and the water stays; over a single source it
+        says why it stands still. On "Drain" the pool is gone from the top down, and cobblestone in its slot
+        fills the hole.
+      - **Harvester**: ripe wheat is cut and stands there young in the same moment. An oak comes down
+        whole and a sapling stands where its trunk was. Throw a stone into its area: it stays there.
+      - **Arc Pylon**: two blocks tall. Zombies in its box are struck by arcs that jump from one to
+        the next; their drops are in its slots, the tank fills with Liquid Experience and a click on it
+        with an empty hand gives you the levels. A cow is struck only after the button says all, your dog
+        never. What an arc did not kill goes on as before and does not walk up to the pylon. With the mouse on
+        its ball, Jade shows the machine.
+- [ ] **Sounds (2026-12-23; the playing is client code no test loads)**. In the showroom, with the Blocks slider up and
+      subtitles on: (1) Walk past the Resonance Crusher while it works: a low, quiet ringing that goes on without a gap or a click,
+      another note for another ore, and it fades within a second or two of the last item. (2) Walk along several machines
+      of one kind: it gets no louder than two of them, and the loop hands over as you walk without popping. (3) Finish a
+      multiblock with its last block: one short clank; leave and come back: none. (4) The Particle Collider from a standing
+      beam: the note climbs for a minute, a strike when a batch is through. (5) The Tesla Array at work, its small and its
+      largest size: the larger is deeper. (6) The Drilling Rig on its way down clanks about once a second; an explosion
+      beside a working Growth Chamber cracks. (7) Link a pad, then leave the network: one dull knock each, the second lower. (8) Set
+      `machineVolume = 0` in `config/actualgenerators-client.toml`: the machines are silent, the Linking Tool is not. Say
+      of each clip whether it annoys after five minutes: most run all day.
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
-      server changed, the main line's jar every client too: its protocol is 3)**. With our
+      server changed, the main line's jar every client too: its protocol is 4)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
       a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
       mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
@@ -897,6 +985,13 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - [ ] **A crusher keeps its calibrations when it comes off (2026-12-23)**. Calibrate a Resonance Crusher on iron
       ore, break it or take it down: its tooltip says "Tuned to 1 material"; placed back it crushes iron at full
       speed at once.
+- [ ] **Five Flux Crystals (2026-12-23)**. The creative tab and the recipe viewer show Lead, Nickel, Silver
+      (amber in a silver cup), Lithium and Darmstadtium (violet in a teal cup), smallest first; the tooltips
+      hold 2M / 8M / 32M / 128M / 512M FE. Load the Flux Coupler with a Silver and with a Darmstadtium one:
+      its picture holds an amber and a violet shard.
+- [ ] **The furnace's floor after a wait (2026-12-23)**. Pour one bucket of Corium on the controller of a formed
+      5x7x5, wait ten seconds, pour eight more: every one goes in and the heat reads 100%; the tenth says
+      "The floor is full".
 - [ ] **What the review of the Wrench changed besides (2026-12-23)**. (1) A formed Annihilation Furnace: a bucket of
       lava used on the controller goes on to the floor, an empty one takes it back. With Mekanism's Gauge Dropper the
       lava stays and the line over the hotbar says "Only a whole bucket goes on or off the floor". In a claim that
@@ -1038,7 +1133,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
     each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;
     no item of another mod has lost its era.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
-  - Crystal Charger, fully fitted, a Lithium Flux Crystal charging: the FE/t line is the
+  - Crystal Charger, fully fitted, a Darmstadtium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.
   - Any generator on a full buffer with nothing drawing: its FE/t is 0 on that tick and comes
     back when something draws. A Photovore or an Impact Dynamo shows a figure on the tick it
@@ -1205,8 +1300,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - The pads' redstone per job, the spread per pad, buttons that cycle both ways (2026-12-16, run
   on the server only). Survival, the showroom world:
   - A role that is off shows its torch unlit.
-  - A hopper into a pad with Push on: items pass. A redstone block beside the pad: the hopper
-    keeps them. Push's torch to Ignored: they pass, while Out on the same pad is still held.
+  - A hopper into a pad with Push on: items pass, with a redstone block beside the pad too (a
+    fresh pad's Push ignores redstone). Push's torch to Needs no signal: the hopper keeps them.
   - The spread button on a pad with NO network: it cycles (NF, RR, RN, ES; right click back).
     Two sending pads on one channel into two chests, one NF and one RR: the first fills the
     nearest chest only, the second fills the two in turn.

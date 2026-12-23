@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -62,7 +63,7 @@ public class LinkingToolItem extends Item {
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        BlockPos pos = context.getClickedPos();
+        BlockPos pos = MachineBlock.clicked(context);
         BlockEntity target = level.getBlockEntity(pos);
         if (target instanceof LogicPadBlockEntity padBlock) {
             PadFace face = padBlock.faceFor(context.getClickedFace());

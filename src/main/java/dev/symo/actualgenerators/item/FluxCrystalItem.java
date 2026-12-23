@@ -15,8 +15,8 @@ import java.util.function.LongSupplier;
 /**
  * Energy in a bottle: a stackable item holding a fixed amount of FE.
  *
- * <p>There are three of them, one class: the Lead, the Nickel and the Lithium Flux Crystal
- * (Symo's picks, {@code design/battery-chemistries.md}). What a crystal holds and how fast it
+ * <p>There are five of them, one class: the Lead, the Nickel, the Silver, the Lithium and the
+ * Darmstadtium Flux Crystal (Symo's picks, {@code design/world-storage-tools.md}, section 7). What a crystal holds and how fast it
  * moves charge are its own, read from its own section of the server config, so nothing asks
  * for the size of "a crystal" without the stack in hand.
  *

@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -31,8 +33,16 @@ public final class CarriedTooltip {
         List<SimpleFluidContent> fluids = event.getItemStack().getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
         int at = Math.min(1, event.getToolTip().size());
         if (!tuned.isEmpty()) {
-            event.getToolTip().add(at++, Component.translatable(Counted.key("item.actualgenerators.tuned_to", tuned.size()),
-                    Numbers.grouped(tuned.size())).withStyle(ChatFormatting.GRAY));
+            // A Resonance Crusher knows materials and a Block Shifter kinds of block.
+            event.getToolTip().add(at++, (event.getItemStack().is(ModItems.BLOCK_SHIFTER)
+                    ? Component.translatable(Counted.key("item.actualgenerators.knows_kinds", tuned.size()), Numbers.grouped(tuned.size()))
+                    : Component.translatable(Counted.key("item.actualgenerators.tuned_to", tuned.size()), Numbers.grouped(tuned.size())))
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (event.getItemStack().has(ModDataComponents.BLOCKS_LEFT.get())) {
+            int left = BlockShifterBlockEntity.blocksLeft(event.getItemStack());
+            event.getToolTip().add(at++, Component.translatable(Counted.key("item.actualgenerators.blocks_left", left),
+                    Numbers.grouped(left)).withStyle(ChatFormatting.GRAY));
         }
         for (SimpleFluidContent fluid : fluids) {
             if (fluid.isEmpty()) {

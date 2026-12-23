@@ -4,10 +4,12 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -84,7 +86,7 @@ public class TierUpgradeItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
+        BlockPos pos = MachineBlock.clicked(context);
         if (player == null || !player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }
@@ -134,6 +136,8 @@ public class TierUpgradeItem extends Item {
                 PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0),
                 PadWindowText.compact(tier.linkRate(TransferKind.FLUID)),
                 PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip.area", AreaMachineBlockEntity.edge(tier))
+                .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

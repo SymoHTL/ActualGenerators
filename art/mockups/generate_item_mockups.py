@@ -1011,8 +1011,17 @@ def geothermal_tap_side():
 
 
 def geothermal_tap_front(formed=False):
-    """The wellhead: a heat dial above a sight glass of corium. Formed, the rim burns like every shell block's."""
+    """The wellhead: a heat dial above a sight glass of corium. Formed, it is let into the
+    outermost ring of its plate, so the ring's fins run on into it from either side."""
     c = machine_casing()
+    if formed:
+        c.rect(0, 0, 15, 15, CASING[2])
+        for y, colour in FIN_ROWS.items():
+            c.hline(0, 15, y, colour)
+        # The recess the instruments sit in, a lit edge above and left of it as on every front.
+        c.rect(3, 2, 12, 14, CASING[1])
+        c.hline(3, 12, 2, CASING[3])
+        c.vline(3, 2, 14, CASING[3])
     c.rect(4, 3, 11, 8, CASING[0])
     c.rect(5, 4, 10, 7, NICKEL[2])
     c.hline(5, 10, 4, NICKEL[4])
@@ -1027,8 +1036,6 @@ def geothermal_tap_front(formed=False):
     c.dot(7, 11, MAGMA[3])
     c.dot(8, 10, MAGMA[2])
     if formed:
-        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-            c.dot(x, y, HEAT[3])
         c.hline(5, 10, 12, MAGMA[4])
         c.dot(6, 6, HEAT[3])
         c.dot(9, 6, HEAT[3])
@@ -1333,18 +1340,25 @@ def surge_bank_bottom():
     c.save("surge_bank_bottom", BLOCK_DIR)
 
 
-# The three Flux Crystals (Symo's pick of 2026-12-18, "B: chemistry colour"; the sheet is
+# The five Flux Crystals (Symo's pick of 2026-12-18, "B: chemistry colour"; the sheet is
 # design/battery-chemistries.md): the cut gem in its chemistry's colour, seated in a cup of the
-# metal it is made with. Darkest first, like every ramp here.
+# metal it is made with. Darkest first, like every ramp here. The silver and the darmstadtium one
+# came on 2026-12-22 ("5, with Silver"); their gems, amber and violet, are the agent's.
 LEAD_METAL = [(33, 36, 46), (52, 57, 71), (74, 80, 96), (99, 106, 122), (131, 138, 154)]
+# The Particle Collider's metal (design/new-machines.md): a teal no other metal here wears.
+DARMSTADTIUM = [(14, 44, 48), (24, 78, 84), (44, 122, 126), (92, 172, 170), (172, 224, 214)]
 LITHIUM_METAL = [(104, 100, 128), (150, 146, 176), (194, 192, 214), (224, 224, 238), (248, 248, 255)]
 LEAD_GEM = [(24, 26, 52), (44, 48, 96), (72, 80, 148), (112, 124, 196), (176, 188, 240)]
 NICKEL_GEM = [(10, 58, 40), (18, 100, 64), (36, 150, 92), (86, 204, 132), (176, 244, 196)]
+SILVER_GEM = [(74, 40, 10), (128, 74, 16), (196, 124, 32), (238, 178, 76), (255, 228, 162)]
 LITHIUM_GEM = [(84, 14, 48), (140, 26, 76), (200, 48, 104), (240, 104, 150), (255, 190, 214)]
+DARMSTADTIUM_GEM = [(44, 12, 84), (84, 26, 140), (132, 48, 204), (180, 108, 240), (226, 188, 255)]
 FLUX_CRYSTALS = (
     ("lead_flux_crystal", LEAD_GEM, LEAD_METAL),
     ("nickel_flux_crystal", NICKEL_GEM, NICKEL),
+    ("silver_flux_crystal", SILVER_GEM, SILVER),
     ("lithium_flux_crystal", LITHIUM_GEM, LITHIUM_METAL),
+    ("darmstadtium_flux_crystal", DARMSTADTIUM_GEM, DARMSTADTIUM),
 )
 
 

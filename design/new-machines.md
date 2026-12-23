@@ -77,7 +77,12 @@ one of the crystal it makes, so the first of each is found and the rest are grow
 | 1 Lithium Flux Crystal | 2 Nickel Flux Crystals, 2 Lithium Carbonate, 50 mB brine | 40 s | 4M |
 | 1 Scintillator Crystal | 1 Nether Quartz, 1 lead dust, 1 tungsten dust, 50 mB brine | 40 s | 4M |
 
-The Scintillator Crystal is new and only the Collider's detector takes it (lead tungstate, the
+Since 2026-12-23 there are five Flux Crystals and a chamber grows each out of two of the one below:
+Silver out of Nickel and 4 silver dust, Lithium out of Silver and 2 Lithium Carbonate, Darmstadtium
+out of Lithium and 2 Darmstadtium Ingots, 50 mB, 40 s and 4M FE each.
+
+The Scintillator Crystal is new and only the Collider's detector took it until the Darmstadtium
+Flux Crystal did (lead tungstate, the
 crystal the real detectors are made of). Brine is dear, 100,000 FE of tap work a millibucket, the
 largest tap about 810 mB a minute, so a recipe takes little of it. A Flux Crystal still takes two of
 the kind below, his pick of 2026-12-18; what the Autoclave saves is the Polymer and the Circuit
@@ -141,7 +146,8 @@ Nether Star, so the top tier comes through the Collider. That changes seven reci
 it slows down five times as fast, and under a recipe's speed nothing collides until it is back.
 It loses speed, never items. With nothing to collide it coasts down and costs nothing.
 
-Blocks: Beam Magnet (new) = 2 Extreme Temperature Casings, 4 Magnets, 2 constantan coils (shape C has
+Blocks: Beam Magnet (new) = 2 Extreme Temperature Casings, 4 Magnets, 2 constantan coils, since
+2026-12-23 round a Beam Tube (shape C has
 fewer of them and takes 4 casings, 4 constantan coils and a Magnet); Detector (new) = Extreme
 Temperature Casing, 4 Scintillator Crystals, 4 Reactor Glass; the tube is Reactor Glass; the
 controller = Machine Casing, 2 Detectors, 2 Beam Magnets, a Nether Star.
@@ -200,8 +206,15 @@ every upgrade (`BillTests`, the `[ladder]` rows of 2026-12-22).
 |---|---|---|
 | Growth Chamber | 4,847 | 3, beside the Geothermal Tap's 6,491 |
 | Drilling Rig | 16,718 | 4, beside the Annihilation Furnace's 26,041 |
-| Particle Collider | 67,644 | 5, beside the Tesla Array's 140,235 |
+| Particle Collider | 66,583 | 5, beside the Tesla Array's 140,235 |
 
+- 2026-12-23, his words from the showroom: "every multiblock heart/brain block needs to be on the
+  bottommost middle (crystal grower is y +1)" and "the supercollider should have a way smaller
+  "housing"". The controllers of all three sit in the floor now, and the collider's box is 3×3×3
+  where it was 5×5×5: casing with a strip of five Detectors over it. Two calls of the agent's, his to
+  change: which of three small boxes it is (the "belt"), and a Beam Tube in the middle of the Beam
+  Magnet's recipe, because the ring without its big box had become too cheap for its rung (61,830; the
+  rung asks 65,103).
 - The Drill Pipe is 4 steel, 2 tungsten blocks and 2 Extreme Temperature Casings. With the sheet's 6
   steel and 2 blocks the whole rig cost less than two and a half chambers.
 - A craft makes 2 Pressure Casings, 1 Derrick Frame, 1 Beam Magnet, 2 Beam Tubes.

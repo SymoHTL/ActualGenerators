@@ -106,6 +106,15 @@ public final class ModDataComponents {
                     .persistent(ResourceLocation.CODEC.listOf())
                     .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
+    /**
+     * What is left in a Silk Touch or Fortune book out of a Block Shifter, in blocks. A book nobody
+     * has used carries none and is a whole one.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> BLOCKS_LEFT =
+            DATA_COMPONENTS.registerComponentType("blocks_left", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
     private ModDataComponents() {
     }
 

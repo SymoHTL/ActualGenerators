@@ -24,14 +24,15 @@ comes from, the metal of the ultimate [tier](tiers.md).
 ## Building it
 
 One slider with three stops. The beam runs through Beam Tube on a floor of Extreme Temperature
-Casing, under arches of Beam Magnet, round to a box of Detector at the front. The controller sits
-in the front of that box, and the hatches go in its casing or in the floor under the tube.
+Casing, under arches of Beam Magnet, round to a small box of casing at the front with a strip of
+Detector over it. The controller sits under that strip, in the floor, and the hatches go in the box's
+casing or in the floor under the tube.
 
 | Stop | Size | Beam | Collisions at a time |
 |---|---|---|---|
-| 1 | 15×5×16 | 2 TeV | 1 |
-| 2 | 23×5×24 | 7 TeV | 4 |
-| 3 | 31×5×32 | 14 TeV | 9 |
+| 1 | 15×3×15 | 2 TeV | 1 |
+| 2 | 23×3×23 | 7 TeV | 4 |
+| 3 | 31×3×31 | 14 TeV | 9 |
 
 Nothing has to stand inside the ring, and anything may.
 

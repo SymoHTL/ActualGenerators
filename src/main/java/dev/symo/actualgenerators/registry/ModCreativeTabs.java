@@ -53,6 +53,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.THERMAL_BRINE_BUCKET.get());
                         output.accept(ModItems.THERMAL_SLUDGE_BUCKET.get());
                         output.accept(ModItems.DRILLING_MUD_BUCKET.get());
+                        output.accept(ModItems.LIQUID_EXPERIENCE_BUCKET.get());
                         output.accept(ModItems.TESLA_ARRAY.get());
                         output.accept(ModItems.MACHINE_CASING.get());
                         output.accept(ModItems.POLYMER_DECKING.get());
@@ -65,6 +66,10 @@ public final class ModCreativeTabs {
                             output.accept(hatch.get());
                         }
                         output.accept(ModItems.RESONANCE_CRUSHER.get());
+                        output.accept(ModItems.BLOCK_SHIFTER.get());
+                        output.accept(ModItems.HARVESTER.get());
+                        output.accept(ModItems.PUMP.get());
+                        output.accept(ModItems.ARC_PYLON.get());
                         output.accept(ModItems.ENERGY_INJECTOR.get());
                         output.accept(ModItems.SURGE_BANK.get());
                         output.accept(ModItems.CRYSTAL_CHARGER.get());

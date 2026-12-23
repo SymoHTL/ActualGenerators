@@ -70,7 +70,7 @@ public class FluxCouplerItem extends Item {
      * FE/t before upgrades: whatever the crystal it is drawing on can give.
      *
      * <p>The pace belongs to the crystal rather than to the coupler. A better crystal is a faster
-     * one wherever it is used, so a Lithium Flux Crystal moves charge a hundred times as fast as a
+     * one wherever it is used, so a Darmstadtium Flux Crystal moves charge 256 times as fast as a
      * Lead one in a pocket too, and the coupler needs to know nothing about which kinds there are.
      */
     public static int baseRatePerTick(ItemStack coupler) {

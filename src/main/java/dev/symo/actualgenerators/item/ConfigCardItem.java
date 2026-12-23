@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -64,7 +65,7 @@ public class ConfigCardItem extends Item {
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
+        BlockPos pos = MachineBlock.clicked(context);
         Player player = context.getPlayer();
         if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             PadFace face = padBlock.faceFor(context.getClickedFace());

@@ -10,9 +10,11 @@ import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -30,7 +32,7 @@ import java.util.List;
 
 /**
  * The Particle Collider ({@code design/new-machines.md} section 4): a ring of Beam Tube under
- * arches of magnets, round to a box of Detector where the beams meet
+ * arches of magnets, round to a small box with a strip of Detector where the beams meet
  * ({@code actualgenerators:colliding}). One, four or nine collisions at a time.
  *
  * <p>How fast the beam gets is the ring's size, 2, 7 or 14 TeV, and a recipe asks for a beam. A
@@ -48,6 +50,9 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     private static final String KEY_DRIVEN_AT = "DrivenAt";
     private static final String KEY_LOT_BEAM = "LotBeam";
     private static final int[] TOPS = {2, 7, 14};
+    /** What a beam that has just started sounds at, and one at the ring's top: two octaves. */
+    public static final float SLOWEST_PITCH = 0.5F;
+    public static final float FASTEST_PITCH = 2.0F;
 
     /** Ticks of driving that are in the beam, up to the whole climb, as of {@link #drivenAt}. */
     private int beam;
@@ -73,11 +78,6 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     @Override
     public PlantShape shape(int stop) {
         return PlantShape.ring(stop);
-    }
-
-    @Override
-    protected int controllerHeight() {
-        return 1;
     }
 
     @Override
@@ -158,6 +158,17 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     /** How fast the beam is now, in whole TeV. */
     public int beam() {
         return level == null ? 0 : (int) ((long) beamAt(level.getGameTime()) * topAt(stop()) / climb());
+    }
+
+    @Override
+    public WorkSound workSound() {
+        double share = level == null ? 0 : beamAt(level.getGameTime()) / (double) climb();
+        return WorkSound.of(ModSounds.COLLIDER_BEAM, 0.8F).at(share, SLOWEST_PITCH, FASTEST_PITCH);
+    }
+
+    @Override
+    protected void delivered(ServerLevel level) {
+        strike(ModSounds.COLLIDER_STRIKE, 0.8F, 1.0F);
     }
 
     private boolean fastEnough(int beamTicks) {

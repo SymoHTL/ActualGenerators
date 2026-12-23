@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "O": {
+      "item": "minecraft:iron_hoe"
+    }
+  },
+  "pattern": [
+    " O ",
+    "HFH",
+    " O "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:harvester"
+  }
+}

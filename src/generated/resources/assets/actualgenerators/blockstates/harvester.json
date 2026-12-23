@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "actualgenerators:block/harvester",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "actualgenerators:block/harvester"
+    },
+    "facing=south": {
+      "model": "actualgenerators:block/harvester",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "actualgenerators:block/harvester",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,339 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
+import dev.symo.actualgenerators.world.WorkArea;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The Pump: which pools it draws from for ever, which it takes away, and whom it asks. */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class PumpTests {
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final BlockPos FLOOR = new BlockPos(4, 1, 4);
+    private static final BlockPos MACHINE = FLOOR.above();
+    /** Over a hole in the floor's stead: what it drains is two below it. */
+    private static final BlockPos RAISED = MACHINE.above(2);
+    /** Three buckets at a bucket a second, and the look before them. */
+    private static final int THREE = 75;
+
+    private PumpTests() {
+    }
+
+    private static PumpBlockEntity pump(GameTestHelper helper, BlockPos at) {
+        return EnergyBalanceTests.at(helper, at, PumpBlockEntity.class);
+    }
+
+    private static PumpBlockEntity stand(GameTestHelper helper, BlockPos at, String mode, WorkArea area) {
+        PumpBlockEntity pump = WorldMachineRigs.stand(helper, at, ModBlocks.PUMP.get(), PumpBlockEntity.class);
+        WorldMachineRigs.setMode(pump, mode);
+        pump.setArea(area);
+        return pump;
+    }
+
+    /** Three by three on the floor, under a pump two over it. */
+    private static List<BlockPos> puddle() {
+        List<BlockPos> puddle = new ArrayList<>();
+        BlockPos.betweenClosed(MACHINE.offset(-1, 0, -1), MACHINE.offset(1, 0, 1)).forEach(pos -> puddle.add(pos.immutable()));
+        return puddle;
+    }
+
+    private static void assertHolds(GameTestHelper helper, PumpBlockEntity pump, Fluid fluid, int amount) {
+        helper.assertTrue(pump.tank().getFluidAmount() == amount && (amount == 0 || pump.tank().getFluid().is(fluid)),
+                "it holds " + pump.tank().getFluid() + ", and should " + amount + " mB of " + fluid.getFluidType());
+    }
+
+    // ------------------------------------------------------------------ Pump: the pools that come back
+
+    /** Symo, 2026-12-22: "the pumpt however needs to work with a 2x2 or 3x1 infinite waterpool too". */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aTwoByTwoOfWaterNeverRunsDry(GameTestHelper helper) {
+        endless(helper, List.of(MACHINE.north(), MACHINE.north().east(), MACHINE.north(2), MACHINE.north(2).east()));
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void threeWatersInARowNeverRunDry(GameTestHelper helper) {
+        endless(helper, List.of(MACHINE.north().west(), MACHINE.north(), MACHINE.north().east()));
+    }
+
+    /** The pool is there for every tick of it: not a block of it so much as flickers. */
+    private static void endless(GameTestHelper helper, List<BlockPos> pool) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, MACHINE, pool, Blocks.WATER);
+                    stand(helper, MACHINE, "pump", WorldMachineRigs.sheet(0));
+                })
+                .thenExecuteFor(THREE, () -> pool.forEach(pos -> helper.assertTrue(
+                        helper.getBlockState(pos).getFluidState().isSource(), "the source at " + pos + " went")))
+                .thenExecute(() -> assertHolds(helper, pump(helper, MACHINE), Fluids.WATER, 3_000))
+                .thenSucceed();
+    }
+
+    /** Two in a row do not come back, and lava does not in any shape: it leaves them and says why. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aPoolThatWouldRunDryIsLeftAlone(GameTestHelper helper) {
+        List<BlockPos> two = List.of(MACHINE.north(), MACHINE.north().east());
+        List<BlockPos> square = List.of(MACHINE.north(), MACHINE.north().east(), MACHINE.north(2), MACHINE.north(2).east());
+        var steps = helper.startSequence();
+        for (Block fluid : List.of(Blocks.WATER, Blocks.LAVA)) {
+            List<BlockPos> pool = fluid == Blocks.WATER ? two : square;
+            steps.thenExecute(() -> {
+                WorldMachineRigs.pool(helper, MACHINE, pool, fluid);
+                stand(helper, MACHINE, "pump", WorldMachineRigs.sheet(0));
+            }).thenIdle(THREE).thenExecute(() -> {
+                assertHolds(helper, pump(helper, MACHINE), Fluids.EMPTY, 0);
+                WorldMachineRigs.assertHalt(helper, pump(helper, MACHINE), Halt.NOT_ENDLESS, "over a pool of " + pool.size() + " " + fluid);
+                pool.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+            });
+        }
+        steps.thenIdle(10).thenSucceed();
+    }
+
+    /**
+     * Lava of any amount past the config's is a pool nobody sees the end of: 9,792 sources are
+     * not, another layer of them is. The sources go into the chunk's sections as they are, or
+     * ten thousand of them would flow, light up and be told of one another.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aPoolOfTenThousandSourcesNeverRunsDry(GameTestHelper helper) {
+        BlockPos at = new BlockPos(12, 21, 12);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    lake(helper, 2, 18, Blocks.LAVA.defaultBlockState());
+                    stand(helper, at, "pump", new WorkArea(5, 1, 5, 0, -3, 0));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    assertHolds(helper, pump(helper, at), Fluids.EMPTY, 0);
+                    WorldMachineRigs.assertHalt(helper, pump(helper, at), Halt.NOT_ENDLESS, "over 9,792 sources");
+                    lake(helper, 19, 19, Blocks.LAVA.defaultBlockState());
+                    pump(helper, at).setArea(new WorkArea(5, 1, 5, 0, -2, 0));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    int pumped = pump(helper, at).tank().getFluidAmount();
+                    lake(helper, 2, 19, Blocks.AIR.defaultBlockState());
+                    helper.assertTrue(pumped >= 2_000 && pump(helper, at).tank().getFluid().is(Fluids.LAVA),
+                            "over 10,368 sources it pumped " + pumped + " mB");
+                })
+                .thenSucceed();
+    }
+
+    private static void lake(GameTestHelper helper, int from, int to, BlockState block) {
+        ServerLevel level = helper.getLevel();
+        for (BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(0, from, 0)), helper.absolutePos(new BlockPos(23, to, 23)))) {
+            LevelChunk chunk = level.getChunkAt(pos);
+            chunk.getSection(chunk.getSectionIndex(pos.getY())).setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, block, false);
+        }
+    }
+
+    // ------------------------------------------------------------------ Drain: the pool goes
+
+    /**
+     * Every source into the tank, and nothing of the pool runs into its own hole. What ran out of it
+     * beforehand, here through a gap in its edge, is left flowing by nobody.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void drainTakesThePoolAway(GameTestHelper helper) {
+        BlockPos gap = MACHINE.east(2);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, RAISED, puddle(), Blocks.WATER);
+                    helper.setBlock(gap, Blocks.AIR);
+                    helper.setBlock(gap.east(), Blocks.STONE);
+                    stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2));
+                })
+                .thenIdle(15)
+                .thenExecute(() -> helper.assertTrue(!helper.getBlockState(gap).getFluidState().isEmpty(), "the rig: nothing runs into the gap"))
+                .thenIdle(225)
+                .thenExecute(() -> {
+                    helper.assertTrue(helper.getBlockState(gap).isAir(), "what ran out of the pool is still there: " + helper.getBlockState(gap));
+                    puddle().forEach(pos -> helper.assertTrue(helper.getBlockState(pos).isAir(),
+                            "in the hole at " + pos + " there is " + helper.getBlockState(pos)));
+                    assertHolds(helper, pump(helper, RAISED), Fluids.WATER, 9_000);
+                    WorldMachineRigs.assertHalt(helper, pump(helper, RAISED), Halt.NO_SOURCE, "over an empty hole");
+                })
+                .thenSucceed();
+    }
+
+    /** A block out of its slot where each source was, and only as many as there were sources. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void drainFillsTheHoleOutOfItsSlot(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, RAISED, puddle(), Blocks.LAVA);
+                    stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2))
+                            .fillHandler().insertItem(0, new ItemStack(Items.BRICKS, 12), false);
+                })
+                .thenIdle(240)
+                .thenExecute(() -> {
+                    puddle().forEach(pos -> helper.assertBlockPresent(Blocks.BRICKS, pos));
+                    assertHolds(helper, pump(helper, RAISED), Fluids.LAVA, 9_000);
+                    helper.assertValueEqual(pump(helper, RAISED).fillHandler().getStackInSlot(0).getCount(), 3, "the bricks it has left");
+                })
+                .thenSucceed();
+    }
+
+    /** From the top: while there is a source in a layer none goes out of the one below, or the upper would run down. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void drainGoesFromTheTopLayerDown(GameTestHelper helper) {
+        BlockPos at = MACHINE.above(4);
+        List<BlockPos> lower = puddle().subList(0, 3);
+        List<BlockPos> upper = lower.stream().map(BlockPos::above).toList();
+        List<BlockPos> both = new ArrayList<>(lower);
+        both.addAll(upper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, at, both, Blocks.WATER);
+                    stand(helper, at, "drain", new WorkArea(5, 2, 5, 0, -4, 0));
+                })
+                .thenExecuteFor(170, () -> helper.assertTrue(sources(helper, upper) == 0 || sources(helper, lower) == 3,
+                        "with " + sources(helper, upper) + " sources above there are " + sources(helper, lower) + " of 3 below"))
+                .thenExecute(() -> assertHolds(helper, pump(helper, at), Fluids.WATER, 6_000))
+                .thenSucceed();
+    }
+
+    private static long sources(GameTestHelper helper, List<BlockPos> of) {
+        return of.stream().filter(pos -> helper.getBlockState(pos).getFluidState().isSource()).count();
+    }
+
+    /** Water that stands in a block comes out of it, and the block stays. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void drainDriesABlockThatHoldsWater(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(MACHINE, Blocks.STONE_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+                    stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2));
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertBlockState(MACHINE, state -> state.is(Blocks.STONE_SLAB) && !state.getValue(BlockStateProperties.WATERLOGGED),
+                            () -> "a dry slab, not " + helper.getBlockState(MACHINE));
+                    assertHolds(helper, pump(helper, RAISED), Fluids.WATER, 1_000);
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ its tank
+
+    /** A full tank, and one with another fluid in it, stop it before a source is touched; room lets it go on. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void withoutRoomInItsTankTheSourceStays(GameTestHelper helper) {
+        var steps = helper.startSequence();
+        for (Fluid held : List.of(Fluids.WATER, Fluids.LAVA)) {
+            steps.thenExecute(() -> {
+                WorldMachineRigs.pool(helper, RAISED, List.of(MACHINE), Blocks.WATER);
+                PumpBlockEntity pump = stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2));
+                pump.tank().fill(new FluidStack(held, held == Fluids.WATER ? pump.tank().getCapacity() : 1_000), IFluidHandler.FluidAction.EXECUTE);
+            }).thenIdle(50).thenExecute(() -> {
+                helper.assertBlockPresent(Blocks.WATER, MACHINE);
+                WorldMachineRigs.assertHalt(helper, pump(helper, RAISED), Halt.NO_ROOM, "with " + pump(helper, RAISED).tank().getFluid());
+                pump(helper, RAISED).tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
+            }).thenIdle(50).thenExecute(() -> {
+                helper.assertBlockPresent(Blocks.AIR, MACHINE);
+                assertHolds(helper, pump(helper, RAISED), Fluids.WATER, 1_000);
+            });
+        }
+        steps.thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ whom it asks
+
+    /** Drain asks the claim as its placer, once and not every tick. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void drainTakesNothingItsPlacerMayNotTake(GameTestHelper helper) {
+        int[] asked = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = placed(helper, "drain", List.of(MACHINE.north()));
+                    over.add(WorldMachineRigs.onBreak(helper, placer, MACHINE.north(), event -> {
+                        asked[0]++;
+                        event.setCanceled(true);
+                    }));
+                })
+                .thenIdle(THREE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertBlockPresent(Blocks.WATER, MACHINE.north());
+                    helper.assertValueEqual(asked[0], 1, "how often the claim was asked");
+                    assertHolds(helper, pump(helper, MACHINE), Fluids.EMPTY, 0);
+                    WorldMachineRigs.assertHalt(helper, pump(helper, MACHINE), Halt.CLAIMED, "at a source that is claimed");
+                })
+                .thenSucceed();
+    }
+
+    /** Pump changes nothing in the world, so there is nothing to ask. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void pumpAsksNobody(GameTestHelper helper) {
+        List<BlockPos> row = List.of(MACHINE.north().west(), MACHINE.north(), MACHINE.north().east());
+        int[] asked = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = placed(helper, "pump", row);
+                    row.forEach(pos -> over.add(WorldMachineRigs.onBreak(helper, placer, pos, event -> asked[0]++)));
+                })
+                .thenIdle(THREE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertValueEqual(asked[0], 0, "how often a claim was asked");
+                    assertHolds(helper, pump(helper, MACHINE), Fluids.WATER, 3_000);
+                })
+                .thenSucceed();
+    }
+
+    /** A source another mod took while the claim was asked is not in the tank as well. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aSourceSomebodyElseTookMeanwhileIsNotInItsTankToo(GameTestHelper helper) {
+        int[] taken = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = placed(helper, "drain", List.of(MACHINE.north()));
+                    over.add(WorldMachineRigs.onBreak(helper, placer, MACHINE.north(), event -> {
+                        taken[0]++;
+                        helper.setBlock(MACHINE.north(), Blocks.AIR);
+                    }));
+                })
+                .thenIdle(THREE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertValueEqual(taken[0], 1, "the rig: how often the source was taken");
+                    assertHolds(helper, pump(helper, MACHINE), Fluids.EMPTY, 0);
+                })
+                .thenSucceed();
+    }
+
+    private static ServerPlayer placed(GameTestHelper helper, String mode, List<BlockPos> pool) {
+        ServerPlayer placer = LogicPadTests.testPlayer(helper, "pump-" + mode);
+        PumpBlockEntity pump = WorldMachineRigs.placedBy(helper, placer, ModBlocks.PUMP.get(), FLOOR, PumpBlockEntity.class);
+        WorldMachineRigs.setMode(pump, mode);
+        pump.setArea(WorldMachineRigs.sheet(0));
+        WorldMachineRigs.pool(helper, MACHINE, pool, Blocks.WATER);
+        return placer;
+    }
+}

@@ -13,7 +13,7 @@ Every machine in the mod, generators included, is built on one chassis. Learn it
 
 ## Faces
 
-Each of the six faces has a mode per kind of thing (items, energy): Input, Output, Input and output, or Disabled. The
+Each of the six faces has a mode per kind of thing the machine moves (items, fluids, energy): Input, Output, Input and output, or Disabled. The
 face buttons in the window are a cross of six squares; a left click steps a face forward, a right
 click steps it back. A face says what is *allowed* through it. A pipe or a pad on that face may pull
 or push whatever the mode allows, whenever it likes.
@@ -53,10 +53,19 @@ redstone modes: Ignored, Needs a signal and Needs no signal.
 Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
 
+## What you hear
+
+A machine is heard while it works and falls silent when it stops, so a base that goes quiet tells you something ran
+out. The Resonance Crusher rings at the frequency of its material, the Particle Collider climbs with its beam and strikes
+when a batch is through, a larger Tesla Array is deeper, and a multiblock clanks once when it forms. Of each kind the two
+nearest machines are played. The game's Blocks slider sets how loud; `machineVolume` in
+`config/actualgenerators-client.toml` takes the machines down (100 to 0) without touching anything else.
+
 ## The Config Card
 
 The **Config Card** copies a machine's whole configuration: face modes, auto switches, redstone
-mode, and the Resonance Crusher's learned recipes. Crouch and use it on a machine to copy;
+mode, the Resonance Crusher's learned recipes, and the area and the setting of a
+[World Machine](world-machines.md). Crouch and use it on a machine to copy;
 use it on another to paste. The card is cheap on purpose, so copying is what you do rather than
 clicking six faces twice.
 

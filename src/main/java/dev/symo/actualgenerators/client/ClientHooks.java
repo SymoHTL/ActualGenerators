@@ -3,6 +3,9 @@ package dev.symo.actualgenerators.client;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
+import org.joml.Vector3f;
+
+import java.util.List;
 
 /**
  * The few things common code asks the client to do. Common code calls in here only behind an
@@ -25,5 +28,10 @@ public final class ClientHooks {
     /** Exported text lands on the player's clipboard. */
     public static void setClipboard(String text) {
         Minecraft.getInstance().keyboardHandler.setClipboard(text);
+    }
+
+    /** The arcs a pylon in sight just threw. */
+    public static void showArcs(List<List<Vector3f>> arcs) {
+        ArcRenderer.show(arcs);
     }
 }

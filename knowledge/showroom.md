@@ -67,10 +67,17 @@ joins:
   mud (from the ground it drills for about two minutes before the first ore), the Growth Chamber
   growing quartz in the brine the tap sends up (channel 15 of the base's network) and the Particle
   Collider making Darmstadtium. The collider runs on a second Crystal Charger that empties a chest of
-  filled Lithium Flux Crystals: off the base's network it stood at 0 TeV for 7,000 ticks (the base makes
+  filled Darmstadtium Flux Crystals: off the base's network it stood at 0 TeV for 7,000 ticks (the base makes
   about 100,000 FE a tick, and its own charger takes that much). The others' power off the base's network, everything else on a network of their
   own, "Showroom Plants". The chamber stands forty blocks from the rig, which would shake it. The
-  water is poured into two netherite hatches once, as the Tesla Array's is.
+  Refinery's water comes from a Pump over a 2x2 pool, through channel 7 of that network
+  (2026-12-23); the Chemical Reactor's is poured into a netherite hatch once, as the Tesla Array's is.
+- The machines that work in the world (`gametest/ShowroomWorld`, 2026-12-23), two blocks west of the
+  base and on its network: a Block Shifter in front of a cobblestone generator behind glass, whose
+  stone goes to the Annihilation Furnace; a Harvester in the middle of a 5x5 field of ripe crops, water
+  under it; an Arc Pylon with an Iron Tier Upgrade in a dark room with tinted glass and a zombie
+  spawner. What the last two bring in goes into the base's product chest. The fourth, the Pump, is
+  the Refinery's above.
 - The other mods' rigs (`gametest/ShowroomMods`, Symo's "can you also put all these test rigs
   into the one world?", 2026-12-13, his picks and my calls in `design/showroom-mods.md`), two
   blocks south of the base on a floor of smooth stone one block up, a sign at every rig:
@@ -102,6 +109,7 @@ ground and the tap's room had dark patches, its glowstone dark.
 - `/showroom go base`: flying, north of the base, looking at it.
 - `/showroom go tap`: onto the tap's plate, looking at its cap.
 - `/showroom go plants`: flying, south of the five plants, looking north at them.
+- `/showroom go world`: flying, north of the world machines, looking south at them.
 - `/showroom go mods`: flying, south of the other mods' rigs, looking north at them.
 
 The places are written to the level's `actualgenerators-showroom.marker` at the build.
@@ -131,7 +139,9 @@ the light caught up (`[showroom] the light of N chunks worked out ...`).
   every multiblock formed with every hatch kind and its lamp lit, every pad in reach of the
   network, steel, aluminium, exposed copper and a book in the product chest, the charger
   working, the bank holding power, every generator drawn from (the dynamo excepted), the tap's
-  Corium made and its power drawn. Seen red with the injector left off the network (nothing
+  Corium made and its power drawn, new cobblestone where the Block Shifter took some, the
+  Harvester's field sown again and its wheat in the product chest, a zombie's experience in the Arc
+  Pylon's tank. Seen red with the injector left off the network (nothing
   moved: lamps, products and draws not seen).
 - `BenchStationTests.noShowroomStationIsFedByCode`: no station of the three declares `tick`,
   `begin` or `opened`, the bench's upkeep. Seen red with `void tick() {}` added to the base.

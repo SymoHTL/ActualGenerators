@@ -12,12 +12,14 @@ import java.util.stream.Stream;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -49,9 +51,11 @@ import org.jetbrains.annotations.Nullable;
  * and a chunk that rolled no pocket gives nothing at all: relocate.
  *
  * <p>It is a flat multiblock, not a box: a square plate of {@link ModBlocks#GEOTHERMAL_CASING
- * Geothermal Casing}, five to a configured size on a side and always odd, with a 3×3 cap of
- * Machine Casing centred on top of it and this controller in the middle of one of the cap's
- * sides, facing out. The plate is the bore: every plate block is one more share of the
+ * Geothermal Casing}, five to a configured size on a side and always odd, with this controller
+ * let into the middle of its front edge, facing out, and a 3×3 cap of Machine Casing centred on
+ * top of it. The controller stood in the cap until 2026-12-23 (Symo: "every multiblock
+ * heart/brain block needs to be on the bottommost middle"). The plate is the bore: every block of
+ * it, the controller's included, is one more share of the
  * configured FE/t, and the buffer and the hatch rate grow with it. A bigger
  * plate drains the pocket that much faster, which is the trade. No upgrades, no tier; a warm-up
  * ramp, like every generator paid by the world. Hatches go in the cap: energy leaves through
@@ -141,47 +145,28 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         }
         int dx = pos.getX() - (box.min().getX() + box.max().getX()) / 2;
         int dz = pos.getZ() - (box.min().getZ() + box.max().getZ()) / 2;
-        return state.setValue(CoilPiece.COIL, formed ? CoilPiece.at(dx, dz, box.sizeX() / 2) : CoilPiece.NONE);
-    }
-
-    /** The plate centred under the cap, the cap centred behind the controller. */
-    @Override
-    public BlockPos[] bounds(int width, int height, int depth) {
-        Direction facing = facing(getBlockState());
-        Direction right = facing.getClockWise();
-        BlockPos plateCentre = worldPosition.relative(facing.getOpposite()).below();
-        BlockPos near = plateCentre.relative(right.getOpposite(), width / 2).relative(facing, depth / 2);
-        BlockPos far = plateCentre.relative(right, width / 2).relative(facing.getOpposite(), depth / 2).above();
-        return corners(near, far);
+        return state.setValue(CoilPiece.COIL, formed ? CoilPiece.at(dx, dz, box.sizeX() / 2, box.sizeZ() / 2) : CoilPiece.NONE);
     }
 
     /**
-     * Walks the plate from the block under the cap's centre out to its edges. The cap has to be
-     * centred on it, so the runs both ways have to match; an oversized plate is a plate with a
-     * ring nobody counts.
+     * Walks the plate from the controller: along its front edge both ways, which have to match,
+     * and back to the far edge, an odd number of blocks in all, for the cap to sit centred on it.
+     * Of an oversized plate the rows past the largest size are rows nobody counts.
      */
     @Override
     protected Stream<BlockPos[]> locate(ServerLevel level) {
         Direction facing = facing(getBlockState());
         Direction right = facing.getClockWise();
         Block plate = ModBlocks.GEOTHERMAL_CASING.get();
-        BlockPos plateCentre = worldPosition.relative(facing.getOpposite()).below();
-        if (!level.getBlockState(plateCentre).is(plate)) {
-            return Stream.empty();
-        }
         int halfWidth = maxSize(Extent.WIDTH) / 2;
-        int halfDepth = maxSize(Extent.DEPTH) / 2;
-        int rightward = run(level, plateCentre, right, plate, halfWidth);
-        int leftward = run(level, plateCentre, right.getOpposite(), plate, halfWidth);
-        int forward = run(level, plateCentre, facing, plate, halfDepth);
-        int backward = run(level, plateCentre, facing.getOpposite(), plate, halfDepth);
-        if (rightward != leftward || forward != backward
-                || 2 * rightward + 1 < minSize(Extent.WIDTH) || 2 * forward + 1 < minSize(Extent.DEPTH)) {
+        int rightward = run(level, worldPosition, right, plate, halfWidth);
+        int leftward = run(level, worldPosition, right.getOpposite(), plate, halfWidth);
+        int depth = 1 + run(level, worldPosition, facing.getOpposite(), plate, maxSize(Extent.DEPTH) - 1);
+        int width = leftward + 1 + rightward;
+        if (rightward != leftward || depth % 2 == 0 || width < minSize(Extent.WIDTH) || depth < minSize(Extent.DEPTH)) {
             return Stream.empty();
         }
-        BlockPos near = plateCentre.relative(right.getOpposite(), leftward).relative(facing, forward);
-        BlockPos far = plateCentre.relative(right, rightward).relative(facing.getOpposite(), backward).above();
-        return Stream.<BlockPos[]>of(corners(near, far));
+        return Stream.<BlockPos[]>of(bounds(width, HEIGHT, depth));
     }
 
     /** How many of {@code block} run on from {@code from} in {@code direction}, up to {@code max}. */
@@ -278,6 +263,11 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** FE/t it is actually making: the rating, scaled by however warm it has got. */
     public int generatedEnergyPerTick() {
         return warmed(ratedEnergyPerTick());
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.TAP_STEAM, 0.5F);
     }
 
     @Override

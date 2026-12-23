@@ -1,0 +1,396 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.BoneMealItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AttachedStemBlock;
+import net.minecraft.world.level.block.BeetrootBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The Harvester: what is ripe to it, what stands there afterwards, and whom it asks. */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class HarvesterTests {
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final BlockPos FLOOR = new BlockPos(4, 1, 4);
+    private static final BlockPos MACHINE = FLOOR.above();
+    private static final BlockState RIPE = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE);
+    /** One plant, and the look before it. */
+    private static final int ONE = 30;
+
+    private HarvesterTests() {
+    }
+
+    private static HarvesterBlockEntity harvester(GameTestHelper helper, BlockPos at) {
+        return EnergyBalanceTests.at(helper, at, HarvesterBlockEntity.class);
+    }
+
+    private static HarvesterBlockEntity stand(GameTestHelper helper, BlockPos at) {
+        return WorldMachineRigs.stand(helper, at, ModBlocks.HARVESTER.get(), HarvesterBlockEntity.class);
+    }
+
+    private static int held(GameTestHelper helper, Item item) {
+        return WorldMachineRigs.count(harvester(helper, MACHINE).outputHandler(), item);
+    }
+
+    private static void plant(GameTestHelper helper, BlockPos at, Block soil, BlockState plant) {
+        helper.setBlock(at.below(), soil);
+        helper.setBlock(at, plant);
+    }
+
+    // ------------------------------------------------------------------ what is sown
+
+    /**
+     * Symo, 2026-12-22: "the harvester should directly replant the stuff it harvested". The seed
+     * is one of those it cut: three beans of a ripe cocoa are two in the slots. What is not ripe
+     * stays as it is.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void whatIsRipeIsCutAndSownAgainOutOfTheHarvest(GameTestHelper helper) {
+        BlockPos wheat = MACHINE.offset(-2, 0, -2);
+        BlockPos carrots = MACHINE.offset(-1, 0, -2);
+        BlockPos potatoes = MACHINE.offset(0, 0, -2);
+        BlockPos beetroots = MACHINE.offset(1, 0, -2);
+        BlockPos wart = MACHINE.offset(2, 0, -2);
+        BlockPos cocoa = MACHINE.offset(-1, 0, 2);
+        BlockPos green = MACHINE.offset(2, 0, 2);
+        BlockState notYet = RIPE.setValue(CropBlock.AGE, CropBlock.MAX_AGE - 1);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, wheat, Blocks.FARMLAND, RIPE);
+                    plant(helper, carrots, Blocks.FARMLAND, Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
+                    plant(helper, potatoes, Blocks.FARMLAND, Blocks.POTATOES.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
+                    plant(helper, beetroots, Blocks.FARMLAND, Blocks.BEETROOTS.defaultBlockState().setValue(BeetrootBlock.AGE, BeetrootBlock.MAX_AGE));
+                    plant(helper, wart, Blocks.SOUL_SAND, Blocks.NETHER_WART.defaultBlockState().setValue(NetherWartBlock.AGE, NetherWartBlock.MAX_AGE));
+                    helper.setBlock(cocoa.west(), Blocks.JUNGLE_LOG);
+                    helper.setBlock(cocoa, Blocks.COCOA.defaultBlockState().setValue(CocoaBlock.FACING, Direction.WEST)
+                            .setValue(CocoaBlock.AGE, CocoaBlock.MAX_AGE));
+                    plant(helper, green, Blocks.FARMLAND, notYet);
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(90)
+                .thenExecute(() -> {
+                    young(helper, wheat, Blocks.WHEAT.defaultBlockState());
+                    young(helper, carrots, Blocks.CARROTS.defaultBlockState());
+                    young(helper, potatoes, Blocks.POTATOES.defaultBlockState());
+                    young(helper, beetroots, Blocks.BEETROOTS.defaultBlockState());
+                    young(helper, wart, Blocks.NETHER_WART.defaultBlockState());
+                    young(helper, cocoa, Blocks.COCOA.defaultBlockState().setValue(CocoaBlock.FACING, Direction.WEST));
+                    young(helper, green, notYet);
+                    helper.assertValueEqual(held(helper, Items.WHEAT), 1, "the wheat it got");
+                    helper.assertValueEqual(held(helper, Items.BEETROOT), 1, "the beetroots it got");
+                    helper.assertValueEqual(held(helper, Items.COCOA_BEANS), 2, "the cocoa beans it got, one of three sown");
+                    helper.assertTrue(held(helper, Items.NETHER_WART) >= 1 && held(helper, Items.NETHER_WART) <= 3,
+                            "of two to four warts it keeps " + held(helper, Items.NETHER_WART));
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "with one field not ripe yet");
+                    WorldMachineRigs.assertNothingLies(helper, MACHINE, 6, "a harvest");
+                })
+                .thenSucceed();
+    }
+
+    private static void young(GameTestHelper helper, BlockPos at, BlockState expected) {
+        helper.assertTrue(helper.getBlockState(at).equals(expected), "there stands " + helper.getBlockState(at) + ", not " + expected);
+    }
+
+    // ------------------------------------------------------------------ what is picked
+
+    /** A bush and a vine are picked as a hand picks them, and a fruit goes off its stem: the plant stays. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void berriesAndFruitArePickedAndThePlantStays(GameTestHelper helper) {
+        BlockPos bush = MACHINE.offset(-2, 0, -2);
+        BlockPos vine = MACHINE.offset(2, 1, 2);
+        BlockPos stem = MACHINE.offset(-2, 0, 1);
+        BlockPos fruit = stem.east();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, bush, Blocks.GRASS_BLOCK, Blocks.SWEET_BERRY_BUSH.defaultBlockState()
+                            .setValue(SweetBerryBushBlock.AGE, SweetBerryBushBlock.MAX_AGE));
+                    helper.setBlock(vine.above(), Blocks.STONE);
+                    helper.setBlock(vine, Blocks.CAVE_VINES.defaultBlockState().setValue(BlockStateProperties.BERRIES, true));
+                    helper.setBlock(fruit, Blocks.PUMPKIN);
+                    plant(helper, stem, Blocks.FARMLAND, Blocks.ATTACHED_PUMPKIN_STEM.defaultBlockState()
+                            .setValue(AttachedStemBlock.FACING, Direction.EAST));
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    young(helper, bush, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 1));
+                    helper.assertBlockState(vine, state -> state.is(Blocks.CAVE_VINES) && !state.getValue(BlockStateProperties.BERRIES),
+                            () -> "a vine without berries, not " + helper.getBlockState(vine));
+                    helper.assertBlockPresent(Blocks.AIR, fruit);
+                    helper.assertBlockPresent(Blocks.PUMPKIN_STEM, stem);
+                    int berries = held(helper, Items.SWEET_BERRIES);
+                    helper.assertTrue(berries == 2 || berries == 3, "a ripe bush gave " + berries + " berries");
+                    helper.assertValueEqual(held(helper, Items.GLOW_BERRIES), 1, "the glow berries it got");
+                    helper.assertValueEqual(held(helper, Items.PUMPKIN), 1, "the pumpkins it got");
+                })
+                .thenSucceed();
+    }
+
+    /** What grows as a column keeps its lowest block, and goes whole although it is taller than the area. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aColumnIsCutDownToItsLowestBlock(GameTestHelper helper) {
+        BlockPos cane = MACHINE.offset(-2, 0, -1);
+        // Sand falls through the floor's place, so it lies on the floor.
+        BlockPos cactus = MACHINE.offset(2, 1, -1);
+        BlockPos bamboo = MACHINE.offset(0, 0, 2);
+        BlockPos sprout = MACHINE.offset(2, 1, 2);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(cane.below().north(), Blocks.STONE_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+                    column(helper, cane, Blocks.DIRT, Blocks.SUGAR_CANE, 3);
+                    column(helper, cactus, Blocks.SAND, Blocks.CACTUS, 3);
+                    column(helper, bamboo, Blocks.DIRT, Blocks.BAMBOO, 5);
+                    column(helper, sprout, Blocks.SAND, Blocks.CACTUS, 1);
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    for (BlockPos foot : List.of(cane, cactus, bamboo, sprout)) {
+                        helper.assertTrue(!helper.getBlockState(foot).isAir() && helper.getBlockState(foot.above()).isAir(),
+                                "at " + foot + " stand " + helper.getBlockState(foot) + " and " + helper.getBlockState(foot.above()));
+                    }
+                    helper.assertValueEqual(held(helper, Items.SUGAR_CANE), 2, "the sugar cane it got");
+                    helper.assertValueEqual(held(helper, Items.CACTUS), 2, "the cacti it got");
+                    helper.assertValueEqual(held(helper, Items.BAMBOO), 4, "the bamboo it got");
+                    WorldMachineRigs.assertNothingLies(helper, MACHINE, 7, "three columns cut");
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "with one block left of each");
+                })
+                .thenSucceed();
+    }
+
+    private static void column(GameTestHelper helper, BlockPos foot, Block soil, Block plant, int tall) {
+        helper.setBlock(foot.below(), soil);
+        for (int up = 0; up < tall; up++) {
+            helper.setBlock(foot.above(up), plant);
+        }
+    }
+
+    // ------------------------------------------------------------------ trees
+
+    /** Symo: "kinda hard for trees maybe we can make it based on the last stem/log?" One sapling where the trunk stood. */
+    @GameTest(template = FIELD, timeoutTicks = 300)
+    public static void anOakComesDownWholeAndASaplingStandsInItsPlace(GameTestHelper helper) {
+        tree(helper, TreeGrower.OAK, Blocks.OAK_SAPLING, Items.OAK_LOG, List.of(new BlockPos(10, 2, 9)));
+    }
+
+    /** Four where its trunk is two by two, or it would never grow again. */
+    @GameTest(template = FIELD, timeoutTicks = 300)
+    public static void aDarkOakLeavesFourSaplings(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(10, 2, 9);
+        tree(helper, TreeGrower.DARK_OAK, Blocks.DARK_OAK_SAPLING, Items.DARK_OAK_LOG,
+                List.of(foot, foot.east(), foot.south(), foot.south().east()));
+    }
+
+    private static void tree(GameTestHelper helper, TreeGrower grower, Block sapling, Item log, List<BlockPos> feet) {
+        BlockPos at = new BlockPos(12, 2, 11);
+        int[] logs = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    feet.forEach(foot -> plant(helper, foot, Blocks.DIRT, sapling.defaultBlockState()));
+                    BlockPos first = helper.absolutePos(feet.getFirst());
+                    helper.assertTrue(grower.growTree(level, level.getChunkSource().getGenerator(), first, sapling.defaultBlockState(),
+                            RandomSource.create(3)), "the rig: the tree grows");
+                    logs[0] = standing(helper, true);
+                    helper.assertTrue(logs[0] >= 4 && standing(helper, false) >= 20,
+                            "the rig: a tree of " + logs[0] + " logs and " + standing(helper, false) + " leaves");
+                    stand(helper, at);
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertTrue(standing(helper, true) + standing(helper, false) == 0,
+                            "of the tree stand " + standing(helper, true) + " logs and " + standing(helper, false) + " leaves");
+                    feet.forEach(foot -> helper.assertBlockPresent(sapling, foot));
+                    helper.assertValueEqual(WorldMachineRigs.count(harvester(helper, at).outputHandler(), log), logs[0], "the logs it got");
+                    WorldMachineRigs.assertNothingLies(helper, at, 14, "a tree of " + logs[0] + " logs felled");
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, at), Halt.NOTHING_RIPE, "beside a sapling");
+                })
+                .thenSucceed();
+    }
+
+    /** How many logs, or leaves, stand in the field. */
+    private static int standing(GameTestHelper helper, boolean logs) {
+        int count = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))) {
+            count += helper.getBlockState(pos).is(logs ? BlockTags.LOGS : BlockTags.LEAVES) ? 1 : 0;
+        }
+        return count;
+    }
+
+    /** Logs on earth without leaves of their own are somebody's house, and leaves a player set do not make them a tree. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aHouseOfLogsIsNoTree(GameTestHelper helper) {
+        List<BlockPos> posts = List.of(MACHINE.offset(-2, 0, -2), MACHINE.offset(2, 0, 2));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    posts.forEach(post -> column(helper, post, Blocks.DIRT, Blocks.OAK_LOG, 3));
+                    BlockState hedge = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true).setValue(LeavesBlock.DISTANCE, 1);
+                    for (int up = 0; up < 3; up++) {
+                        for (Direction side : Direction.Plane.HORIZONTAL) {
+                            helper.setBlock(posts.getFirst().above(up).relative(side), hedge);
+                        }
+                    }
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    posts.forEach(post -> {
+                        for (int up = 0; up < 3; up++) {
+                            helper.assertBlockPresent(Blocks.OAK_LOG, post.above(up));
+                        }
+                    });
+                    helper.assertValueEqual(WorldMachineRigs.count(harvester(helper, MACHINE).outputHandler()), 0, "what it took");
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "beside a house");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ when it looks
+
+    /** Bone meal and the crop's own growth both ripen it, and it is cut within a second, not at the next round. */
+    @GameTest(template = ARENA, timeoutTicks = 300, skyAccess = true)
+    public static void aCropThatRipensIsCutAtOnce(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        var steps = helper.startSequence().thenExecute(() -> {
+            plant(helper, crop, Blocks.FARMLAND, Blocks.WHEAT.defaultBlockState());
+            helper.setBlock(crop.north().above(), Blocks.GLOWSTONE);
+            stand(helper, MACHINE);
+        }).thenIdle(ONE);
+        for (boolean fed : new boolean[]{true, false}) {
+            steps.thenExecute(() -> {
+                WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "beside young wheat");
+                ServerPlayer player = LogicPadTests.testPlayer(helper);
+                for (int turn = 0; turn < 4_000 && !helper.getBlockState(crop).equals(RIPE); turn++) {
+                    if (fed) {
+                        BoneMealItem.applyBonemeal(new ItemStack(Items.BONE_MEAL), helper.getLevel(), helper.absolutePos(crop), player);
+                    } else {
+                        helper.getBlockState(crop).randomTick(helper.getLevel(), helper.absolutePos(crop), helper.getLevel().random);
+                    }
+                }
+                helper.assertTrue(helper.getBlockState(crop).equals(RIPE), "the rig: the wheat ripened, " + (fed ? "fed" : "by itself")
+                        + ": " + helper.getBlockState(crop));
+            }).thenIdle(20).thenExecute(() -> {
+                young(helper, crop, Blocks.WHEAT.defaultBlockState());
+                helper.assertValueEqual(held(helper, Items.WHEAT), fed ? 1 : 2, "the wheat it got");
+            }).thenIdle(20);
+        }
+        steps.thenSucceed();
+    }
+
+    /** Full slots: the crop stands ripe, nothing of it is lost, and it is cut once there is room. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void withFullSlotsTheCropStaysRipe(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, crop, Blocks.FARMLAND, RIPE);
+                    WorldMachineRigs.fullButForDirt(stand(helper, MACHINE).outputHandler());
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> {
+                    young(helper, crop, RIPE);
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NO_ROOM, "with full slots");
+                    EnergyBalanceTests.empty(harvester(helper, MACHINE).outputHandler());
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> {
+                    young(helper, crop, Blocks.WHEAT.defaultBlockState());
+                    helper.assertValueEqual(held(helper, Items.WHEAT), 1, "the wheat it got");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ whom it asks
+
+    /** A crop and a tree its placer may not break stand as they are; each claim is asked once and not every tick. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itCutsNothingItsPlacerMayNotBreak(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        BlockPos trunk = MACHINE.offset(-2, 0, 0);
+        int[] asked = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, crop, Blocks.FARMLAND, RIPE);
+                    column(helper, trunk, Blocks.DIRT, Blocks.OAK_LOG, 3);
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        helper.setBlock(trunk.above(2).relative(side), Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+                    }
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "harvester-claim");
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.HARVESTER.get(), FLOOR, HarvesterBlockEntity.class);
+                    for (BlockPos pos : List.of(crop, trunk.above(2))) {
+                        over.add(WorldMachineRigs.onBreak(helper, placer, pos, event -> {
+                            asked[0]++;
+                            event.setCanceled(true);
+                        }));
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    young(helper, crop, RIPE);
+                    for (int up = 0; up < 3; up++) {
+                        helper.assertBlockPresent(Blocks.OAK_LOG, trunk.above(up));
+                    }
+                    helper.assertValueEqual(asked[0], 2, "how often the two claims were asked");
+                    helper.assertValueEqual(WorldMachineRigs.count(harvester(helper, MACHINE).outputHandler()), 0, "what it took");
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.CLAIMED, "beside a crop and a tree that are claimed");
+                })
+                .thenSucceed();
+    }
+
+    /** A crop another mod took while the claim was asked is not in the slots as well, and not sown again. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aCropSomebodyElseTookMeanwhileIsNotInItsSlotsToo(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        int[] taken = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, crop, Blocks.FARMLAND, RIPE);
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "harvester-gone");
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.HARVESTER.get(), FLOOR, HarvesterBlockEntity.class);
+                    over.add(WorldMachineRigs.onBreak(helper, placer, crop, event -> {
+                        taken[0]++;
+                        helper.setBlock(crop, Blocks.AIR);
+                    }));
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertValueEqual(taken[0], 1, "the rig: how often the crop was taken");
+                    helper.assertBlockPresent(Blocks.AIR, crop);
+                    helper.assertValueEqual(WorldMachineRigs.count(harvester(helper, MACHINE).outputHandler()), 0, "what it has of it");
+                })
+                .thenSucceed();
+    }
+}

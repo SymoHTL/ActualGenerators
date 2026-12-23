@@ -1256,7 +1256,7 @@ public final class BenchStations {
         }
 
         private GeothermalTapBlockEntity tap() {
-            return EnergyBalanceTests.at(helper(), MultiblockRigs.tapPos(CORNER, plate(), plate()), GeothermalTapBlockEntity.class);
+            return EnergyBalanceTests.at(helper(), MultiblockRigs.tapPos(CORNER, plate()), GeothermalTapBlockEntity.class);
         }
 
         /** Warm from the first tick of the window, as the balance row is: the row is the rating, not the climb to it. */
@@ -1411,7 +1411,7 @@ public final class BenchStations {
 
         @Override
         public Vec3i claim() {
-            return new Vec3i(4 + APART * 9, WATER + 4, 10);
+            return new Vec3i(4 + APART * 13, WATER + 4, 10);
         }
 
         @Override
@@ -1439,6 +1439,10 @@ public final class BenchStations {
             add("enchantment_combustor", EnergyBalanceTests.enchantmentCombustor(helper, plot(4)));
             add("resonance_crusher", EnergyBalanceTests.resonanceCrusher(helper, plot(5)));
             add("crystal_charger", EnergyBalanceTests.crystalCharger(helper, plot(6)));
+            add("block_shifter", WorldMachineRigs.blockShifter(helper, plot(9)));
+            add("harvester", WorldMachineRigs.harvester(helper, plot(10), true));
+            add("pump", WorldMachineRigs.pump(helper, plot(11), true));
+            add("arc_pylon", WorldMachineRigs.arcPylon(helper, plot(12)));
             // The water column stands in a glass tube here; in its test the template's walls hold it.
             for (int y = 1; y <= WATER; y++) {
                 for (Direction side : Direction.Plane.HORIZONTAL) {

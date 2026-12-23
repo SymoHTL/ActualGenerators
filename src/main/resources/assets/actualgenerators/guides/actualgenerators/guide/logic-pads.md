@@ -91,6 +91,13 @@ standing multiblock count as one machine: ours, and those of Modern Industrializ
 Engineering, Oritech, NuclearCraft and Advanced Rocketry. A multiblock of any other mod whose ports
 are separate blocks counts as one machine a port.
 
+An altar with its pedestals is one recipe laid out over many single blocks. Set a **Keep** on every pad of
+it (1 for a block that holds one item), and give the pad on the altar itself the highest priority: a
+pattern no block takes alone is then laid out over all of them at once, while they are all empty, and
+the first item of the pattern goes to the pad with the highest priority. Use one channel for each altar.
+Draconic Evolution's fusion core and its injectors are known: once the core has been clicked, or got its
+first item, they need no Keep.
+
 A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
 items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.
 

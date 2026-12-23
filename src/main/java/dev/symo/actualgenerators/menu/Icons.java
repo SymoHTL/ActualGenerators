@@ -157,6 +157,97 @@ public final class Icons {
             "...##....##...",
             ".....####.....");
 
+    /** A pickaxe: a Block Shifter that breaks. */
+    public static final Icon BREAK = new Icon("a pickaxe",
+            "..#######..",
+            ".##..#..##.",
+            "##...#...##",
+            "#....#....#",
+            ".....#.....",
+            ".....#.....",
+            ".....#.....",
+            ".....#.....",
+            ".....#.....");
+
+    /** An arrow down onto a block: a Block Shifter that places. */
+    public static final Icon PLACE = new Icon("an arrow onto a block",
+            "....#....",
+            "....#....",
+            "..#####..",
+            "...###...",
+            "....#....",
+            ".........",
+            ".#######.",
+            ".#.....#.",
+            ".#.....#.",
+            ".#.....#.",
+            ".#######.");
+
+    /** Two arrows past each other: a Block Shifter that swaps one block for another. */
+    public static final Icon SWAP = new Icon("two arrows past each other",
+            ".......#...",
+            ".......##..",
+            "##########.",
+            ".......##..",
+            "...#...#...",
+            "..##.......",
+            ".##########",
+            "..##.......",
+            "...#.......");
+
+    /** A drop that never ends: a Pump on water that comes back. */
+    public static final Icon ENDLESS = new Icon("a drop over the sign for endless",
+            "....#....",
+            "...###...",
+            "..#####..",
+            "..#####..",
+            "...###...",
+            ".........",
+            ".##...##.",
+            "#..#.#..#",
+            "#...#...#",
+            "#..#.#..#",
+            ".##...##.");
+
+    /** A drop going down: a Pump that takes the pool away. */
+    public static final Icon DRAIN = new Icon("a drop over an arrow down",
+            "....#....",
+            "...###...",
+            "..#####..",
+            "..#####..",
+            "...###...",
+            ".........",
+            "....#....",
+            "....#....",
+            "..#####..",
+            "...###...",
+            "....#....");
+
+    /** A face with a mouth that turns down: an Arc Pylon that strikes what is hostile. */
+    public static final Icon HOSTILE = new Icon("a hostile face",
+            "##########",
+            "##########",
+            "#..####..#",
+            "#..####..#",
+            "####..####",
+            "###....###",
+            "###....###",
+            "###.##.###",
+            "##########");
+
+    /** A paw print: an Arc Pylon that strikes animals as well. */
+    public static final Icon EVERYTHING = new Icon("a paw print",
+            "...#...#...",
+            "..###.###..",
+            "..###.###..",
+            "#..#...#..#",
+            "##.......##",
+            "##..###..##",
+            "...#####...",
+            "..#######..",
+            "..#######..",
+            "...##.##...");
+
     /** A bolt: the Tesla Array's cloud seeding. */
     public static final Icon BOLT = new Icon("a bolt",
             "...##",

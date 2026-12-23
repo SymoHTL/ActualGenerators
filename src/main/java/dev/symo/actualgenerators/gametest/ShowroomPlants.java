@@ -27,6 +27,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -44,15 +45,15 @@ import java.util.UUID;
 /**
  * The showroom's third station: the five plants at their first stop, south of the base beside the
  * other mods' rigs, each at work on what the others and the chests give it. The Refinery boils
- * water down to salt; the Chemical Reactor makes Drilling Mud out of clay and water; the Drilling
+ * the water a Pump brings up down to salt; the Chemical Reactor makes Drilling Mud out of clay and water; the Drilling
  * Rig drills down and brings its chunk's ores up on that mud; the Growth Chamber grows quartz in
  * the brine the Geothermal Tap brings up; the Particle Collider makes Darmstadtium.
  *
  * <p>Power comes off the base's network, but for the collider's: the base makes some 100,000 FE a tick
  * and its Crystal Charger takes as much, so a second charger here empties a chest of filled Lithium
  * Flux Crystals into the collider. Everything else runs on a network of its own, {@link #NETWORK}. The chamber stands at the far end from the rig, which would shake it. Built
- * once and then left alone, as the base is: the two hatches of water are poured in full, as a
- * player pours buckets, and hold a thousand buckets each.
+ * once and then left alone, as the base is: the reactor's hatch of water is poured in full, as a
+ * player pours buckets, and holds a thousand buckets.
  */
 public final class ShowroomPlants extends BenchStations.Station {
     public static final String PLANTS = "showroom_plants";
@@ -69,6 +70,7 @@ public final class ShowroomPlants extends BenchStations.Station {
     private static final int PRODUCTS = 4;
     private static final int CRYSTALS = 5;
     private static final int RING_POWER = 6;
+    private static final int WATER = 7;
 
     private static final int STOP = ChemicalPlantBlockEntity.MIN_STOP;
     private static final Map<Kind, BlockPos> CORNERS = new EnumMap<>(Map.of(
@@ -85,6 +87,7 @@ public final class ShowroomPlants extends BenchStations.Station {
     private static final BlockPos CRYSTAL_CHEST = new BlockPos(36, 2, 2);
     private static final BlockPos DISCHARGER = new BlockPos(39, 2, 2);
     private static final BlockPos BANK = new BlockPos(10, 2, 13);
+    private static final BlockPos PUMP = new BlockPos(11, 2, 2);
     private static final BlockPos INJECTOR = BANK.east();
 
     private final ShowroomStations.Base base;
@@ -126,11 +129,13 @@ public final class ShowroomPlants extends BenchStations.Station {
             manager.setChannelKind(network, channel, TransferKind.ITEM, true);
         }
         manager.setChannelKind(network, MUD, TransferKind.FLUID, true);
+        manager.setChannelKind(network, WATER, TransferKind.FLUID, true);
         manager.setChannelKind(network, RING_POWER, TransferKind.ENERGY, true);
 
         injector(helper, showroom);
         CORNERS.forEach((kind, corner) -> plant(helper, kind, corner, showroom));
         roads(helper, showroom);
+        pump(helper, showroom);
         chests(helper);
         discharger(helper);
         manager.wake(showroom);
@@ -155,9 +160,8 @@ public final class ShowroomPlants extends BenchStations.Station {
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, kind, STOP);
         MultiblockRigs.buildPlant(helper, corner, kind, STOP, pos -> true);
         for (MultiblockRigs.PlantDoor door : hatches.doors()) {
-            // Water is poured in once, so it goes into the grade that holds a thousand buckets.
-            boolean water = door.kind() == HatchKind.FLUID && door.direction() == HatchDirection.INPUT
-                    && (kind == Kind.REFINING || kind == Kind.REACTING);
+            // Poured in once, so it goes into the grade that holds a thousand buckets.
+            boolean water = door.kind() == HatchKind.FLUID && door.direction() == HatchDirection.INPUT && kind == Kind.REACTING;
             helper.setBlock(door.at(), water ? ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get()
                     : ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get());
             if (water) {
@@ -173,10 +177,20 @@ public final class ShowroomPlants extends BenchStations.Station {
                 ring ? network : showroom, true), ring ? RING_POWER : ShowroomStations.POWER, TransferKind.ENERGY, 0);
     }
 
+    /** Over four sources of water in the ground, which never run dry; what the Refinery boils down is theirs. */
+    private void pump(GameTestHelper helper, UUID showroom) {
+        List<BlockPos> pool = new ArrayList<>();
+        BlockPos.betweenClosed(PUMP.offset(1, -1, 0), PUMP.offset(2, -1, 1)).forEach(at -> pool.add(at.immutable()));
+        WorldMachineRigs.pool(helper, PUMP, pool, Blocks.WATER);
+        helper.setBlock(PUMP, ModBlocks.PUMP.get());
+        ShowroomStations.send(pad(helper, PUMP.above(), Direction.DOWN, network, false), WATER, TransferKind.FLUID);
+        ShowroomStations.take(pad(helper, PUMP.west(), Direction.EAST, showroom, false), ShowroomStations.POWER, TransferKind.ENERGY, 0);
+    }
+
     /** A Crystal Charger set to empty what it gets, a pad on top for the crystals both ways and the power out. */
     private void discharger(GameTestHelper helper) {
         ShowroomStations.stock(ShowroomStations.chest(helper, CRYSTAL_CHEST), 0, 54, () -> FluxCrystalItem.withEnergy(
-                ModItems.LITHIUM_FLUX_CRYSTAL.toStack(), 1, ModItems.LITHIUM_FLUX_CRYSTAL.get().capacity()));
+                ModItems.DARMSTADTIUM_FLUX_CRYSTAL.toStack(), 1, ModItems.DARMSTADTIUM_FLUX_CRYSTAL.get().capacity()));
         ShowroomStations.send(pad(helper, CRYSTAL_CHEST.south(), Direction.NORTH, network, false), CRYSTALS, TransferKind.ITEM);
         CrystalChargerBlockEntity charger = ShowroomStations.machine(helper, DISCHARGER, ModBlocks.CRYSTAL_CHARGER.get(),
                 CrystalChargerBlockEntity.class);
@@ -195,7 +209,7 @@ public final class ShowroomPlants extends BenchStations.Station {
         int side = MultiblockRigs.plantSide(kind, STOP);
         return switch (kind) {
             case DRILLING -> corner.offset(1, 0, side - 1);
-            case COLLIDING -> corner.offset(side / 2, MultiblockRigs.plantTall(kind, STOP) - 1, 0);
+            case COLLIDING -> corner.offset(side / 2 + 1, MultiblockRigs.plantTall(kind, STOP) - 1, 0);
             default -> corner.offset(side / 2, MultiblockRigs.plantTall(kind, STOP) - 1, side - 1);
         };
     }
@@ -210,6 +224,7 @@ public final class ShowroomPlants extends BenchStations.Station {
 
         ShowroomStations.take(at(helper, chamber.itemIn(), chamber.inAway(), network), SEEDS, TransferKind.ITEM, ShowroomStations.KEEP);
         ShowroomStations.take(at(helper, chamber.fluidIn(), chamber.inAway(), showroom), BRINE, TransferKind.FLUID, 0);
+        ShowroomStations.take(at(helper, refinery.fluidIn(), refinery.inAway(), network), WATER, TransferKind.FLUID, 0);
         ShowroomStations.take(at(helper, reactor.itemIn(), reactor.inAway(), network), CLAY, TransferKind.ITEM, ShowroomStations.KEEP);
         ShowroomStations.send(at(helper, reactor.fluidOut(), reactor.outAway(), network), MUD, TransferKind.FLUID);
         ShowroomStations.take(at(helper, rig.fluidIn(), rig.inAway(), network), MUD, TransferKind.FLUID, 0);

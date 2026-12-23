@@ -1,7 +1,10 @@
 {
-  "parent": "minecraft:block/cube_column",
+  "loader": "actualgenerators:connected_casing",
   "textures": {
-    "end": "actualgenerators:block/capacitance_cage_top_formed",
-    "side": "actualgenerators:block/capacitance_cage_formed"
+    "end_frame": "actualgenerators:block/capacitance_cage_top_formed",
+    "end_panel": "actualgenerators:block/capacitance_cage_top_panel",
+    "frame": "actualgenerators:block/capacitance_cage_formed",
+    "panel": "actualgenerators:block/capacitance_cage_formed",
+    "particle": "actualgenerators:block/capacitance_cage_formed"
   }
 }

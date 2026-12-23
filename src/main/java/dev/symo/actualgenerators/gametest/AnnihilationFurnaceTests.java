@@ -951,6 +951,65 @@ public final class AnnihilationFurnaceTests {
                 .thenSucceed();
     }
 
+    /**
+     * Corium that spread over the floor is not a full floor: only a source is a bucket somebody
+     * poured. One bucket and a short wait, and the furnace took no second one (the acceptance
+     * judge, 2026-12-23): the click looked for a block of air.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aFloorTheCoriumSpreadOverTakesTheBucketsItLacks(GameTestHelper helper) {
+        int size = 5;
+        BlockPos controller = controllerPos(size);
+        BlockPos middle = CORNER.offset(2, 1, 2);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    buildBox(helper, size, HEIGHT, size, pos -> true);
+                    helper.setBlock(middle, ModBlocks.CORIUM.get());
+                })
+                .thenWaitUntil(() -> BlockPos.betweenClosedStream(middle.offset(-1, 0, -1), middle.offset(1, 0, 1))
+                        .forEach(pos -> helper.assertBlock(pos, block -> block == ModBlocks.CORIUM.get(), "it spreads over the floor")))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(furnace(helper, controller).heatPermille(), 1000 / 9, "one source of nine, in thousandths of the heat");
+                    for (int bucket = 2; bucket <= 9; bucket++) {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.CORIUM_BUCKET.toStack());
+                        clickFront(helper, player, controller);
+                        helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "bucket " + bucket + " of nine went on to the floor: "
+                                + LogicPadTests.heard(player));
+                    }
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of(), "what nine buckets on nine blocks were told");
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.CORIUM_BUCKET.toStack());
+                    clickFront(helper, player, controller);
+                    helper.assertTrue(player.getMainHandItem().is(ModItems.CORIUM_BUCKET.get()), "a tenth bucket stays in the hand");
+                    helper.assertValueEqual(LogicPadTests.heard(player),
+                            List.of("block.actualgenerators.annihilation_furnace.floor_full"), "what the tenth was told");
+                })
+                .thenExecuteAfter(2, () -> helper.assertValueEqual(furnace(helper, controller).heatPermille(), 1000, "the heat of nine buckets"))
+                .thenSucceed();
+    }
+
+    /** One of a stack of buckets is filled, the rest stay in the hand; and a container that breaks its word is still there. */
+    @GameTest(template = ARENA)
+    public static void aClickOnAFurnacesFloorNeverCostsAContainer(GameTestHelper helper) {
+        BlockPos controller = controllerPos(WIDTH);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    helper.setBlock(FLOOR, Blocks.LAVA);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET, 3));
+                    clickFront(helper, player, controller);
+                    helper.assertBlock(FLOOR, block -> block == Blocks.AIR, "the lava is off the floor");
+                    helper.assertValueEqual(player.getInventory().countItem(Items.BUCKET), 2, "empty buckets left of three");
+                    helper.assertValueEqual(player.getInventory().countItem(Items.LAVA_BUCKET), 1, "buckets of lava");
+                    helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the empty ones are the ones in the hand");
+                    clickWithAFlask(helper, player, controller, -1_000, 4_000, Blocks.AIR, Blocks.LAVA, 4_000);
+                    clickWithAFlask(helper, player, controller, -1_000, 0, Blocks.LAVA, Blocks.AIR, 0);
+                })
+                .thenSucceed();
+    }
+
     private static void clickWithAFlask(GameTestHelper helper, ServerPlayer player, BlockPos controller,
                                         int aCall, int held, Block floor, Block floorAfter, int heldAfter) {
         String what = "a container moving " + aCall + " mB a call with " + held + " mB in it, over " + floor;
@@ -958,6 +1017,7 @@ public final class AnnihilationFurnaceTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, Flask.of(aCall, held));
         clickFront(helper, player, controller);
         helper.assertBlock(FLOOR, block -> block == floorAfter, what + ": the floor is not " + floorAfter);
+        helper.assertTrue(Flask.isOne(player.getMainHandItem()), what + ": it is gone");
         helper.assertValueEqual(Flask.held(player.getMainHandItem()), heldAfter, what + ": what it holds");
     }
 

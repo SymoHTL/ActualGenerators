@@ -22,8 +22,8 @@ seed is one of the crystal it makes: find the first, grow the rest.
 ## Building it
 
 One slider with three stops. The vessel is Pressure Casing with a strip of Reactor Glass up the
-middle of every side, and its corners are cut the more the larger it is. The controller sits one
-block above the floor in the middle of the front. Hatches go where the casing is.
+middle of every side, and its corners are cut the more the larger it is. The controller sits in the
+floor, in the middle of the front. Hatches go where the casing is.
 
 | Stop | Size | Batch |
 |---|---|---|
@@ -46,7 +46,9 @@ One operation of each; the batch multiplies it.
 | 1 Amethyst Shard + 4 Nether Quartz + 1 Iron Dust | 20 mB | 4 Amethyst Shards | 20 s | 2,000,000 |
 | 1 Silicon + 3 Nether Quartz | 20 mB | 6 Silicon | 20 s | 2,000,000 |
 | 2 Lead Flux Crystals + 4 Nickel Dust | 50 mB | 1 Nickel Flux Crystal | 40 s | 4,000,000 |
-| 2 Nickel Flux Crystals + 2 Lithium Carbonate | 50 mB | 1 Lithium Flux Crystal | 40 s | 4,000,000 |
+| 2 Nickel Flux Crystals + 4 Silver Dust | 50 mB | 1 Silver Flux Crystal | 40 s | 4,000,000 |
+| 2 Silver Flux Crystals + 2 Lithium Carbonate | 50 mB | 1 Lithium Flux Crystal | 40 s | 4,000,000 |
+| 2 Lithium Flux Crystals + 2 Darmstadtium Ingots | 50 mB | 1 Darmstadtium Flux Crystal | 40 s | 4,000,000 |
 | 1 Nether Quartz + 1 Lead Dust + 1 Tungsten Dust | 50 mB | 1 Scintillator Crystal | 40 s | 4,000,000 |
 
 The **Scintillator Crystal** is what the detector of a [Particle Collider](particle-collider.md)

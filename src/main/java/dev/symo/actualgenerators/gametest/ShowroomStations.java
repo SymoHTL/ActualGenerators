@@ -85,8 +85,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * The showroom's first two stations ({@code bench/Showroom}; the plants are {@link ShowroomPlants}): a base where every machine of the mod
- * stands, fed and emptied by ONE pad network the way a player's base is, and the Geothermal Tap
+ * The showroom's first two stations ({@code bench/Showroom}; the plants are {@link ShowroomPlants}, the machines
+ * that work an area {@link ShowroomWorld}): a base where every other machine of the mod stands, fed and emptied by ONE pad network the way a player's base is, and the Geothermal Tap
  * on a heat pocket, its power on the same network. Built once; from then on nothing of ours
  * feeds, drains, primes or re-lays anything. Neither station declares {@code tick},
  * {@code begin} or {@code opened}, so the bench's upkeep has nothing to run on them
@@ -217,6 +217,11 @@ public final class ShowroomStations {
         /** The network everything stands on, or null before it is built. */
         public @Nullable UUID network() {
             return network;
+        }
+
+        /** The slots of the chest every product goes into, or null while it is not there. */
+        @Nullable IItemHandler products() {
+            return helper().getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper().absolutePos(PRODUCT_CHEST), null);
         }
 
         /** Where a player gets the whole base in view: north of it, a little up. */
@@ -504,7 +509,7 @@ public final class ShowroomStations {
             }
             watch.see("every pad of the base in reach", !pads.isEmpty() && away.isEmpty(), now, String.join(", ", away));
 
-            IItemHandler products = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(PRODUCT_CHEST), null);
+            IItemHandler products = products();
             for (Item product : List.of(ModItems.STEEL_INGOT.get(), ModOres.BAUXITE.ingot().get(), Items.EXPOSED_COPPER, Items.BOOK)) {
                 watch.see(new ItemStack(product).getHoverName().getString() + " in the product chest",
                         products != null && holds(products, product), now);
@@ -596,7 +601,7 @@ public final class ShowroomStations {
         @Nullable String fault() {
             GameTestHelper helper = helper();
             long now = helper.getLevel().getGameTime();
-            GeothermalTapBlockEntity tap = EnergyBalanceTests.at(helper, MultiblockRigs.tapPos(PLATE, PLATE_SIZE, PLATE_SIZE),
+            GeothermalTapBlockEntity tap = EnergyBalanceTests.at(helper, MultiblockRigs.tapPos(PLATE, PLATE_SIZE),
                     GeothermalTapBlockEntity.class);
             watch.stands("Geothermal Tap", tap, now);
             watch.lit("Geothermal Tap", helper, capCentre().south(2), now);
@@ -829,6 +834,7 @@ public final class ShowroomStations {
         Base base = new Base();
         Tap tap = new Tap(base);
         ShowroomPlants plants = new ShowroomPlants(base);
+        ShowroomWorld world = new ShowroomWorld(base);
         ShowroomMods mods = withMods ? new ShowroomMods(base) : null;
         int z = BenchStations.FAR_Z;
         ChunkPos pocket = null;
@@ -848,6 +854,7 @@ public final class ShowroomStations {
         chunks.addAll(BenchStations.chunksOver(tapColumn, tap.claim(), BenchStations.MARGIN));
         chunks.addAll(BenchStations.chunksOver(ShowroomPlants.originBeside(new BlockPos(x, 0, z), base.claim()), plants.claim(),
                 BenchStations.MARGIN));
+        chunks.addAll(BenchStations.chunksOver(ShowroomWorld.originBeside(new BlockPos(x, 0, z)), world.claim(), BenchStations.MARGIN));
         if (mods != null) {
             chunks.addAll(BenchStations.chunksOver(ShowroomMods.originBeside(new BlockPos(x, 0, z), base.claim()), mods.claim(),
                     BenchStations.MARGIN));
@@ -856,6 +863,7 @@ public final class ShowroomStations {
             if (mods != null) {
                 mods.remove();
             }
+            world.remove();
             plants.remove();
             tap.remove();
             base.remove();
@@ -872,8 +880,8 @@ public final class ShowroomStations {
 
             @Override
             public void testFailed(GameTestInfo test, GameTestRunner runner) {
-                LOGGER.info("[showroom] at the failure: base: {}; tap: {}; plants: {}{}", base.did(), tap.did(), plants.did(),
-                        mods == null ? "" : "; mods: " + mods.did());
+                LOGGER.info("[showroom] at the failure: base: {}; tap: {}; plants: {}; world: {}{}", base.did(), tap.did(), plants.did(),
+                        world.did(), mods == null ? "" : "; mods: " + mods.did());
                 end.run();
             }
 
@@ -898,6 +906,7 @@ public final class ShowroomStations {
                         throw new GameTestAssertException("showroom: the base stands nowhere");
                     }
                     plants.build(level, ShowroomPlants.originBeside(baseOrigin, base.claim()));
+                    world.build(level, ShowroomWorld.originBeside(baseOrigin));
                     if (mods != null) {
                         mods.build(level, ShowroomMods.originBeside(baseOrigin, base.claim()));
                     }
@@ -909,11 +918,13 @@ public final class ShowroomStations {
             String baseWrong = base.wrong();
             String tapWrong = tap.wrong();
             String plantsWrong = plants.wrong();
+            String worldWrong = world.wrong();
             String modsWrong = mods == null ? null : mods.wrong();
-            if (baseWrong != null || tapWrong != null || plantsWrong != null || modsWrong != null) {
+            if (baseWrong != null || tapWrong != null || plantsWrong != null || worldWrong != null || modsWrong != null) {
                 throw new GameTestAssertException("showroom: base: " + (baseWrong == null ? "all seen" : baseWrong)
                         + " / tap: " + (tapWrong == null ? "all seen" : tapWrong)
                         + " / plants: " + (plantsWrong == null ? "all seen" : plantsWrong)
+                        + " / world: " + (worldWrong == null ? "all seen" : worldWrong)
                         + (mods == null ? "" : " / mods: " + (modsWrong == null ? "all seen" : modsWrong)));
             }
         });
@@ -931,6 +942,7 @@ public final class ShowroomStations {
                     LOGGER.info("[showroom] base: {}", base.did());
                     LOGGER.info("[showroom] tap: {}", tap.did());
                     LOGGER.info("[showroom] plants: {}", plants.did());
+                    LOGGER.info("[showroom] world: {}", world.did());
                     if (mods != null) {
                         LOGGER.info("[showroom] mods: {}", mods.did());
                     }
@@ -945,7 +957,7 @@ public final class ShowroomStations {
      * of the showroom may declare one.
      */
     static void assertNothingIsFedByCode() {
-        for (Class<?> station : List.of(Base.class, Tap.class, ShowroomPlants.class, ShowroomMods.class)) {
+        for (Class<?> station : List.of(Base.class, Tap.class, ShowroomPlants.class, ShowroomWorld.class, ShowroomMods.class)) {
             for (Method method : station.getDeclaredMethods()) {
                 if (List.of("tick", "begin", "opened").contains(method.getName())) {
                     throw new GameTestAssertException(station.getSimpleName() + " declares " + method.getName()

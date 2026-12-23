@@ -15,6 +15,10 @@ import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtension
 import net.minecraft.resources.ResourceLocation;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadLook;
+import dev.symo.actualgenerators.menu.ArcPylonMenu;
+import dev.symo.actualgenerators.menu.BlockShifterMenu;
+import dev.symo.actualgenerators.menu.HarvesterMenu;
+import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -51,6 +55,10 @@ public final class ModClientEvents {
         event.register(ModMenus.PARTICLE_COLLIDER.get(), ChemicalPlantScreen::new);
         event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
+        event.register(ModMenus.BLOCK_SHIFTER.get(), AreaMachineScreen<BlockShifterMenu>::new);
+        event.register(ModMenus.HARVESTER.get(), AreaMachineScreen<HarvesterMenu>::new);
+        event.register(ModMenus.PUMP.get(), AreaMachineScreen<PumpMenu>::new);
+        event.register(ModMenus.ARC_PYLON.get(), AreaMachineScreen<ArcPylonMenu>::new);
         event.register(ModMenus.SURGE_BANK.get(), SurgeBankScreen::new);
         event.register(ModMenus.CRYSTAL_CHARGER.get(), CrystalChargerScreen::new);
         event.register(ModMenus.FLUX_COUPLER.get(), FluxCouplerScreen::new);

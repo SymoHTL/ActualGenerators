@@ -110,7 +110,8 @@ corners (it moves nothing either); the tool's triangles are dim on a paused pad 
 no network ("would do"); gray is lifted toward white so it does not read as the plate. RETIRED
 2026-12-19: "the item keeps its blue ring" (`design/item-icons.md`). A fixed place a channel (pure B) is one function, `PadLook.wedgeChannel`.
 With his default for a fresh pad (Out "Needs a signal" since 2026-12-19, his word of
-2026-12-18: "pad output redstone should default to needs a signal"; Push "Needs no signal")
+2026-12-18: "pad output redstone should default to needs a signal"; Push "Ignored" since
+2026-12-23, his "passthough sshould be on ignore redstone default not no signal")
 every sending pad wears the bright corners until its mode is set to "Ignored".
 
 ## Only Out is held to an Amount (2026-12-19)
@@ -127,9 +128,9 @@ What stands: a send carries the SENDING pad's Amount; a receiving pad takes all 
 has room for (Keep still stops a receiver of items or of a fluid); a push through a pad's door
 is counted by nobody. The receiver's count over a send was the agent's design and is gone.
 
-The agent's, his to change: an even split still leaves a full receiver's share for the next
-send; a pad that only receives still shows its Amount and Delay, which do nothing until Out is
-on.
+The agent's, his to change: a pad that only receives still shows its Amount and Delay, which do
+nothing until Out is on. (An even split left a full receiver's share for the next send until
+2026-12-23; now the others get it in the same one.)
 
 ## A sender waits for itself (2026-12-20)
 

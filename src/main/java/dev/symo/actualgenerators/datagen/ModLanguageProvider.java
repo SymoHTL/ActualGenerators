@@ -38,6 +38,23 @@ public class ModLanguageProvider extends LanguageProvider {
     @Override
     protected void addTranslations() {
         add("itemGroup." + ActualGenerators.MODID + ".main", "Actual Generators");
+        add("subtitles.actualgenerators.machine.hum", "Machine hums");
+        add("subtitles.actualgenerators.crusher.work", "Resonance Crusher rings");
+        add("subtitles.actualgenerators.furnace.breath", "Coal fire roars");
+        add("subtitles.actualgenerators.annihilation.roar", "Annihilation Furnace roars");
+        add("subtitles.actualgenerators.tap.steam", "Steam rushes");
+        add("subtitles.actualgenerators.electric_furnace.work", "Electric Blast Furnace arcs");
+        add("subtitles.actualgenerators.plant.bubble", "Plant bubbles");
+        add("subtitles.actualgenerators.chamber.work", "Growth Chamber simmers");
+        add("subtitles.actualgenerators.chamber.crack", "Crystal cracks");
+        add("subtitles.actualgenerators.rig.work", "Drilling Rig drills");
+        add("subtitles.actualgenerators.rig.clank", "Drill pipe clanks");
+        add("subtitles.actualgenerators.collider.beam", "Particle beam sings");
+        add("subtitles.actualgenerators.collider.strike", "Particles collide");
+        add("subtitles.actualgenerators.tesla.work", "Tesla Array crackles");
+        add("subtitles.actualgenerators.multiblock.forms", "Multiblock forms");
+        add("subtitles.actualgenerators.tool.link", "Network joined");
+        add("subtitles.actualgenerators.tool.unlink", "Network left");
 
         add(ModBlocks.CORROSION_CELL.get(), "Corrosion Cell");
         add(ModBlocks.HYDROSTATIC_GENERATOR.get(), "Hydrostatic Generator");
@@ -53,6 +70,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.SURGE_BANK.get(), "Surge Bank");
         add(ModBlocks.CRYSTAL_CHARGER.get(), "Crystal Charger");
         add(ModBlocks.RESONANCE_CRUSHER.get(), "Resonance Crusher");
+        add(ModBlocks.BLOCK_SHIFTER.get(), "Block Shifter");
+        add(ModBlocks.HARVESTER.get(), "Harvester");
+        add(ModBlocks.PUMP.get(), "Pump");
+        add(ModBlocks.ARC_PYLON.get(), "Arc Pylon");
         add(ModBlocks.LOGIC_PAD.get(), "Logic Pad");
         add(ModBlocks.MACHINE_CASING.get(), "Machine Casing");
         add(ModBlocks.GEOTHERMAL_CASING.get(), "Geothermal Casing");
@@ -111,6 +132,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.upgrade.full", "That machine already holds all it will count");
         add("item.actualgenerators.upgrade.refused", "That machine has no use for this upgrade");
         add("item.actualgenerators.tier_upgrade.tooltip", "Machine: speed x%s, batch x%s \u00b7 Pad: %s items/t, %s mB/t, %s FE/t");
+        add("item.actualgenerators.tier_upgrade.tooltip.area", "Machine with an area: edges up to %s blocks");
         add("item.actualgenerators.tier_upgrade.hint", "Crouch and use on a machine or pad; a higher tier swaps the fitted one out");
         add("item.actualgenerators.tier_upgrade.installed", "Now %s tier");
         add("item.actualgenerators.tier_upgrade.lower", "Already %s tier or better");
@@ -155,6 +177,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.tuned_to", "Tuned to %s materials");
         add("item.actualgenerators.tuned_to.one", "Tuned to %s material");
+        add("item.actualgenerators.knows_kinds", "Knows %s kinds of block");
+        add("item.actualgenerators.knows_kinds.one", "Knows %s kind of block");
+        add("item.actualgenerators.blocks_left", "Good for %s more blocks in a Block Shifter");
+        add("item.actualgenerators.blocks_left.one", "Good for %s more block in a Block Shifter");
         add("item.actualgenerators.wrench.hint", "Turns a machine · Used crouched, takes it down; its stored FE is lost");
         add("item.actualgenerators.wrench.hint.hatch", "Used crouched on a hatch, switches its auto input or output");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
@@ -173,7 +199,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.CONFIG_CARD.get(), "Config Card");
         add(ModItems.LEAD_FLUX_CRYSTAL.get(), "Lead Flux Crystal");
         add(ModItems.NICKEL_FLUX_CRYSTAL.get(), "Nickel Flux Crystal");
+        add(ModItems.SILVER_FLUX_CRYSTAL.get(), "Silver Flux Crystal");
         add(ModItems.LITHIUM_FLUX_CRYSTAL.get(), "Lithium Flux Crystal");
+        add(ModItems.DARMSTADTIUM_FLUX_CRYSTAL.get(), "Darmstadtium Flux Crystal");
         add(ModItems.FLUX_COUPLER.get(), "Flux Coupler");
         add("item.actualgenerators.flux_coupler.on", "Coupler on");
         add("item.actualgenerators.flux_coupler.off", "Coupler off");
@@ -213,6 +241,14 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_ore", "Nothing to drill here");
         add("gui.actualgenerators.halt.no_mud", "No Drilling Mud");
         add("gui.actualgenerators.halt.ring_too_small", "Needs %s TeV");
+        add("gui.actualgenerators.halt.looking", "Looking around");
+        add("gui.actualgenerators.halt.claimed", "A claim says no");
+        add("gui.actualgenerators.halt.nothing_to_break", "Nothing to break");
+        add("gui.actualgenerators.halt.no_free_spot", "No free spot");
+        add("gui.actualgenerators.halt.no_source", "No fluid here");
+        add("gui.actualgenerators.halt.not_endless", "Pool would run dry");
+        add("gui.actualgenerators.halt.nothing_ripe", "Nothing is ripe");
+        add("gui.actualgenerators.halt.no_target", "Nothing to strike");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
         add("gui.actualgenerators.leaking", "Leaking %s FE/t");
@@ -255,6 +291,36 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.crusher.calibrating", "Calibrating");
         add("gui.actualgenerators.crusher.calibrating.hint", "First run on a material takes longer and pays no bonus");
         add("gui.actualgenerators.crusher.batch", "Crushing %s at a time");
+        // The machines that work in a box of the world: the box, what each does, their slots.
+        add("gui.actualgenerators.area", "Area %s");
+        add("gui.actualgenerators.area.hint", "Click: its size and where it is");
+        add("gui.actualgenerators.area.title", "Area \u00b7 edges up to %s");
+        add("gui.actualgenerators.area.length", "Size");
+        add("gui.actualgenerators.area.offset", "Offset");
+        add("gui.actualgenerators.area.axis.x", "X west-east");
+        add("gui.actualgenerators.area.axis.y", "Y down-up");
+        add("gui.actualgenerators.area.axis.z", "Z north-south");
+        add("gui.actualgenerators.area.show", "Outline in the world");
+        add("gui.actualgenerators.area.shown", "Shown \u00b7 click to hide it");
+        add("gui.actualgenerators.area.hidden", "Hidden \u00b7 click to show it");
+        add("gui.actualgenerators.area.mode", "What it does");
+        add("gui.actualgenerators.area.mode.break", "Break: takes the blocks out");
+        add("gui.actualgenerators.area.mode.place", "Place: sets its blocks into free spots");
+        add("gui.actualgenerators.area.mode.swap", "Swap: sets its blocks in the place of others");
+        add("gui.actualgenerators.area.mode.pump", "Pump: only from a pool that never runs dry");
+        add("gui.actualgenerators.area.mode.drain", "Drain: takes the pool away");
+        add("gui.actualgenerators.area.mode.hostile", "Hostile mobs only");
+        add("gui.actualgenerators.area.mode.all", "All mobs but young, owned and named ones");
+        add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: counts for what it breaks and is slowly used up");
+        add("gui.actualgenerators.block_shifter.blocks", "Blocks to place");
+        add("gui.actualgenerators.block_shifter.learning", "The first of its kind takes longer");
+        add("gui.actualgenerators.block_shifter.batch", "%s blocks at a time");
+        add("gui.actualgenerators.block_shifter.batch.one", "%s block at a time");
+        add("gui.actualgenerators.block_shifter.kinds", "Knows %s kinds of block");
+        add("gui.actualgenerators.block_shifter.kinds.one", "Knows %s kind of block");
+        add("gui.actualgenerators.pump.fill", "Blocks to fill the holes with; empty leaves air");
+        add("gui.actualgenerators.arc_pylon.drink", "Empty hand: drink %s points of experience");
+        add("gui.actualgenerators.arc_pylon.drink.one", "Empty hand: drink %s point of experience");
         add("gui.actualgenerators.multiblock.size_hint", "%s");
         add("gui.actualgenerators.multiblock.size_hint.single", "Size %s");
         add("gui.actualgenerators.multiblock.shell_hint", "Press the eye");
@@ -469,6 +535,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.upgrades.buys.speed", "%sx speed");
         add("gui.actualgenerators.upgrades.buys.peak", "%sx peak speed");
         add("gui.actualgenerators.upgrades.buys.batch", "%sx batch");
+        add("gui.actualgenerators.upgrades.buys.area", "area up to %s");
         add("gui.actualgenerators.upgrades.costs.power", "%sx power");
         add("gui.actualgenerators.upgrades.costs.yield", "%s%% yield");
         add("gui.actualgenerators.tier.none", "No tier");
@@ -480,6 +547,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.slot", "Tier: %s");
         add("gui.actualgenerators.tier.speed", "Speed: x%s");
         add("gui.actualgenerators.tier.batch", "Batch: x%s");
+        add("gui.actualgenerators.tier.area", "Area: edges up to %s blocks");
         add("gui.actualgenerators.tier.hint", "Drop a tier upgrade here, or crouch and use one on the block");
         add("gui.actualgenerators.cycle.hint", "Click: next \u00b7 Right click: previous");
         add("gui.actualgenerators.redstone", "Redstone: %s");

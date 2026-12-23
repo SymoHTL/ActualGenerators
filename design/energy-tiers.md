@@ -37,8 +37,8 @@ upgraded crafted (all base materials + how long for a max size/upgraded machine)
 5. **The charger**: "10 crystals at once". Bare it fills one crystal at a time as now; once its
    rate passes a crystal a tick it takes as many crystals at once as the rate covers, up to ten
    (`crystalsAtOnce`). A crystal still holds 5,000,000 FE; fitted, ten a tick is 50,000,000 FE/t.
-   (Since 2026-12-18 that crystal is the Lead Flux Crystal, the first of three:
-   `design/battery-chemistries.md`.)
+   (Since 2026-12-18 that crystal is the Lead Flux Crystal, and since 2026-12-23 it is the first of
+   five and holds 2,000,000 FE: `design/battery-chemistries.md` section 8.)
    The buffer doubles with it (8M to 16M bare, 144M fitted) so a fitted tick fits in it twice.
 6. **The second table**: "Both columns". Every machine at its largest, every upgrade slot full,
    the best tier and the cheapest hatches it needs, in the materials a player mines; and the time

@@ -114,3 +114,28 @@ Charger, in the Coupler, in every recipe, saved and loaded).
   holds empties of one kind; with another kind there it stops with the spent crystal in hand.
 - Gate: `FluxCrystalTests` (a walk over every crystal the registry holds). Not seen in a
   client; the click list is in `TODO.md`.
+
+## 8. Five of them, four times a step (2026-12-23)
+
+Sections 3 to 7 are the three crystals of 2026-12-18. Symo, 2026-12-22: "i think the current crystals
+also scale too fast/high", then "maybe we need more crytal tiers", and off the options "5, with
+Silver (Recommended)" and "4x" (`design/world-storage-tools.md`, section 7). As built:
+
+| Crystal | Holds | Moves | Made of, at the grid | In a Growth Chamber |
+|---|---|---|---|---|
+| Lead | 2,000,000 FE | 20,000 FE/t | as before | no |
+| Nickel | 8,000,000 FE | 80,000 FE/t | as before | as before |
+| Silver | 32,000,000 FE | 320,000 FE/t | 2 Nickel crystals, 4 silver ingots in the corners, a Silicon between | 2 Nickel crystals, 4 silver dust |
+| Lithium | 128,000,000 FE | 1,280,000 FE/t | as before, out of 2 Silver crystals | 2 Silver crystals, 2 Lithium Carbonate |
+| Darmstadtium | 512,000,000 FE | 5,120,000 FE/t | 2 Lithium crystals, 2 Darmstadtium Ingots above and below, a Scintillator Crystal between | 2 Lithium crystals, 2 Darmstadtium Ingots |
+
+Calls of the agent inside those picks, his to change: the Silicon and the Scintillator Crystal, the
+two chamber recipes, the two gems' colours (amber for Silver, violet for Darmstadtium; the cups are
+the metals'), and the German names (Silber-Fluxkristall, Darmstadtium-Fluxkristall).
+
+A world whose config is older keeps its three numbers: Lead 5M, Nickel 50M, Lithium 500M beside a
+Silver of 32M and a Darmstadtium of 512M. The keys keep their names, their meaning did not change;
+whoever has such a file sets the three by hand.
+
+Gate: `FluxCrystalTests.everyCrystalIsAnFeBatteryOfItsOwnSizeAndRate` (every crystal four times
+the one below as shipped, its rate a hundredth of what it holds).

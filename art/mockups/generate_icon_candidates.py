@@ -465,7 +465,8 @@ def texture(name):
     return Image.open(TEXTURES / f"{name}.png").convert("RGBA").crop((0, 0, N, N))
 
 
-BESIDE = ["item/lead_flux_crystal", "item/nickel_flux_crystal", "item/lithium_flux_crystal",
+BESIDE = ["item/lead_flux_crystal", "item/nickel_flux_crystal", "item/silver_flux_crystal",
+          "item/lithium_flux_crystal", "item/darmstadtium_flux_crystal",
           "item/energy_upgrade", "item/speed_upgrade", "item/overclock_upgrade", "item/stack_upgrade",
           "item/unbound_link_card", "item/config_card", "item/linking_tool", "item/filter",
           "item/netherite_tier_upgrade"]

@@ -166,8 +166,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   hooks. The tap is a PLATE (Symo: "like 5x5 then 3x3 ontop, the controller has to be in the
   top 3x3 on a face, and below the top 3x3, instead of machine casing there is some other
   special casing"): `GEOTHERMAL_CASING` (a second `MultiblockCasingBlock`) 5..15 on a side and
-  odd, a 3×3 machine-casing cap centred on top, the controller in the middle of a cap side
-  facing out; height fixed at 2. `onStructureValidated` runs on EVERY validation, so a box that
+  odd, a 3×3 machine-casing cap centred on top, the controller in the middle of the plate's
+  front edge facing out (in a cap side until 2026-12-23: "every multiblock heart/brain block needs
+  to be on the bottommost middle"); height fixed at 2. `onStructureValidated` runs on EVERY validation, so a box that
   did not change still gets its floor re-read. Interior volume
   is the batch (`AnnihilationFurnaceBlockEntity.maxBatch`), so `workFactor()` scales the buffer
   and hatch rate for free; controllers refuse every upgrade and the tier. The controller's own
@@ -291,7 +292,13 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   extraction), never its duration -- a one-line switch if Symo wants the other. Zero heat:
   `commit()` refuses and nothing is consumed. **The floor is poured through the controller**
   (`AnnihilationFurnaceBlock.useItemOn`, formed only: a heating fluid in hand goes on to the
-  first empty floor block, an empty container takes the first source back; whole buckets only).
+  first floor block without a source, an empty container takes the first source back; whole
+  buckets only). "Without a source" and not "of air": Corium poured in the middle of a 3x3 floor
+  runs over the whole of it in a few seconds, and until 2026-12-23 the second bucket was then told
+  the floor is full with one of nine down (the acceptance judge again; gate
+  `AnnihilationFurnaceTests.aFloorTheCoriumSpreadOverTakesTheBucketsItLacks`). A container that
+  promises a bucket and moves none keeps its place in the hand (gate
+  `AnnihilationFurnaceTests.aClickOnAFurnacesFloorNeverCostsAContainer`).
   The container is asked first whether a whole bucket goes through it in one click
   (`movesAClick`), then the world is asked and changed as the player (`AsPlayer`), then the
   container is worked for real by `FluidUtil` against the private `Bucketful`, one block of floor as

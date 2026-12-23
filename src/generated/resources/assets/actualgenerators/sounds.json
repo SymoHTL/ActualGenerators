@@ -1,0 +1,104 @@
+{
+  "annihilation.roar": {
+    "sounds": [
+      "actualgenerators:annihilation_roar"
+    ],
+    "subtitle": "subtitles.actualgenerators.annihilation.roar"
+  },
+  "chamber.crack": {
+    "sounds": [
+      "actualgenerators:chamber_crack"
+    ],
+    "subtitle": "subtitles.actualgenerators.chamber.crack"
+  },
+  "chamber.work": {
+    "sounds": [
+      "actualgenerators:chamber_work"
+    ],
+    "subtitle": "subtitles.actualgenerators.chamber.work"
+  },
+  "collider.beam": {
+    "sounds": [
+      "actualgenerators:collider_beam"
+    ],
+    "subtitle": "subtitles.actualgenerators.collider.beam"
+  },
+  "collider.strike": {
+    "sounds": [
+      "actualgenerators:collider_strike"
+    ],
+    "subtitle": "subtitles.actualgenerators.collider.strike"
+  },
+  "crusher.work": {
+    "sounds": [
+      "actualgenerators:crusher_work"
+    ],
+    "subtitle": "subtitles.actualgenerators.crusher.work"
+  },
+  "electric_furnace.work": {
+    "sounds": [
+      "actualgenerators:electric_furnace_work"
+    ],
+    "subtitle": "subtitles.actualgenerators.electric_furnace.work"
+  },
+  "furnace.breath": {
+    "sounds": [
+      "actualgenerators:furnace_breath"
+    ],
+    "subtitle": "subtitles.actualgenerators.furnace.breath"
+  },
+  "machine.hum": {
+    "sounds": [
+      "actualgenerators:machine_hum"
+    ],
+    "subtitle": "subtitles.actualgenerators.machine.hum"
+  },
+  "multiblock.forms": {
+    "sounds": [
+      "actualgenerators:multiblock_forms"
+    ],
+    "subtitle": "subtitles.actualgenerators.multiblock.forms"
+  },
+  "plant.bubble": {
+    "sounds": [
+      "actualgenerators:plant_bubble"
+    ],
+    "subtitle": "subtitles.actualgenerators.plant.bubble"
+  },
+  "rig.clank": {
+    "sounds": [
+      "actualgenerators:rig_clank"
+    ],
+    "subtitle": "subtitles.actualgenerators.rig.clank"
+  },
+  "rig.work": {
+    "sounds": [
+      "actualgenerators:rig_work"
+    ],
+    "subtitle": "subtitles.actualgenerators.rig.work"
+  },
+  "tap.steam": {
+    "sounds": [
+      "actualgenerators:tap_steam"
+    ],
+    "subtitle": "subtitles.actualgenerators.tap.steam"
+  },
+  "tesla.work": {
+    "sounds": [
+      "actualgenerators:tesla_work"
+    ],
+    "subtitle": "subtitles.actualgenerators.tesla.work"
+  },
+  "tool.link": {
+    "sounds": [
+      "actualgenerators:tool_link"
+    ],
+    "subtitle": "subtitles.actualgenerators.tool.link"
+  },
+  "tool.unlink": {
+    "sounds": [
+      "actualgenerators:tool_unlink"
+    ],
+    "subtitle": "subtitles.actualgenerators.tool.unlink"
+  }
+}

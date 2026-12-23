@@ -20,7 +20,7 @@ each used when they are there and never required.
   that counts, and it is sent to every client that joins.
 - `config/actualgenerators-client.toml`: what one player sees. `overlay` switches the Linking
   Tool's pads, lines, reach and its drawing through walls; `storm` switches the Tesla Array's
-  cloud, rain and bolts.
+  cloud, rain and bolts; `sounds` sets how loud the machines are.
 
 Every key has its default and its range, and a comment above it, or above the first key of its
 group, gives the unit. The server file's sections:
@@ -43,9 +43,15 @@ group, gives the unit. The server file's sections:
   often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down and `oreShares`, one
   number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV,
   `climbTicks` and `fallFactor`.
+- `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
+  (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`) and the waits.
+  `block_shifter`, `pump`, `harvester` and `arc_pylon`: the ticks of one operation, the energy tier
+  (1, 1, 1 and 2) and what each has of its own, such as `blocksPerBook`, `endlessPoolSources`,
+  `mostLogs`, `damage`, `mobsPerArc` and `experienceMillibuckets`.
 - `surge_bank`, `crystal_charger`, `flux_coupler`: storage. `lead_flux_crystal`,
-  `nickel_flux_crystal` and `lithium_flux_crystal`: what each crystal holds (`capacity`) and how
-  fast it moves it (`transferRate`).
+  `nickel_flux_crystal`, `silver_flux_crystal`, `lithium_flux_crystal` and
+  `darmstadtium_flux_crystal`: what each crystal holds (`capacity`) and how fast it moves it
+  (`transferRate`).
 - `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy
@@ -106,6 +112,14 @@ it carries, and `actualgenerators:filter_copy` copies a filter.
   whatever its hardness; shulker boxes as shipped.
 - `actualgenerators:annihilation_heat/strong` and `/weak` (fluids): what heats the Annihilation
   Furnace's floor fully (Corium) and poorly (lava).
+- `actualgenerators:block_shifter_refused` (blocks): what a Block Shifter neither takes nor sets,
+  `c:relocation_not_supported` in it. A block that holds something is left alone without a tag.
+- `actualgenerators:harvested_at_full_age` (blocks): plants a Harvester cuts at the last value of their
+  `age` and sets back to the first; nether wart and cocoa as shipped. A mod's crop built on the game's
+  crop block needs no tag.
+- `actualgenerators:harvested_as_column` (blocks): plants it cuts down to their lowest block; sugar
+  cane, cactus and bamboo as shipped.
+- `c:experience` (fluids): the Arc Pylon's Liquid Experience is in it, 20 mB a point.
 - `c:ethanol`, `c:ethylene`, `c:brine` (fluids): another mod's ethanol runs the plants, and
   ours runs theirs.
 
@@ -121,7 +135,7 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 
 - Energy is Forge Energy and nothing else. Machines, hatches and pads use NeoForge's block
   capabilities for energy, items and fluids, asked for by face; a
-  [Flux Crystal](energy-storage.md) of any of the three kinds has the item energy capability.
+  [Flux Crystal](energy-storage.md) of any kind has the item energy capability.
 - A [Logic Pad](logic-pads.md) works on any block that offers one of those capabilities on the
   face the pad is on. It trusts a simulated insert for the one slot it asked, so a block that
   takes less than it said loses nothing: what neither end holds is dropped at the sending pad.
@@ -134,9 +148,10 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 - With AE2, the pads on a pattern provider's faces take a whole pattern, items and fluids, for
   one machine or refuse it; one with a chemical in it is refused. The hatches or ports of a standing
   multiblock of Modern Industrialization, Immersive Engineering, Oritech, NuclearCraft or Advanced
-  Rocketry are one machine.
+  Rocketry are one machine. So are Draconic Evolution's fusion core and its injectors, and any other
+  altar whose pads all have a Keep.
 - Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
-  swapped into a wall, the Photovore's grazing) fires the break and place events as that
+  swapped into a wall, the Photovore's grazing, a World Machine's work) fires the break and place events as that
   player, and the Config Card's flood the right-click event for every pad it reaches, so a
   claims mod is asked as it is for a hand.
 - A buffer larger than 2,147,483,647 FE says that as its size through the capability and its

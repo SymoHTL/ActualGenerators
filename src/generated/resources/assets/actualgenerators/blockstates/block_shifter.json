@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "actualgenerators:block/block_shifter",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "actualgenerators:block/block_shifter"
+    },
+    "facing=south": {
+      "model": "actualgenerators:block/block_shifter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "actualgenerators:block/block_shifter",
+      "y": 270
+    }
+  }
+}

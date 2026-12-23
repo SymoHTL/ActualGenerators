@@ -251,6 +251,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                 buys("speed", tier.speedMultiplier()), buys("batch", tier.batchMultiplier()));
     }
 
+    /** What the tier slot's tooltip says a tier buys this machine. */
+    public List<Component> tierEffects(MachineTier tier) {
+        return List.of(Component.translatable("gui.actualgenerators.tier.speed", Numbers.multiplier(tier.speedMultiplier())),
+                Component.translatable("gui.actualgenerators.tier.batch", tier.batchMultiplier()));
+    }
+
     /** An upgrade row's lines with {@code installed} of its type fitted. */
     public List<Component> upgradeLines(UpgradeType type, int installed, int max) {
         List<Component> lines = new ArrayList<>(MachineLayout.UPGRADE_ROW_LINES);
@@ -302,7 +308,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                 : costs("power", Numbers.multiplier(tuning.energyCostMultiplier(speed)));
     }
 
-    private static Component nothingFitted() {
+    protected static Component nothingFitted() {
         return Component.translatable("gui.actualgenerators.upgrades.none").withStyle(style -> style.withColor(MUTED_COLOUR));
     }
 
@@ -509,7 +515,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * True when this machine's window draws the mode button, for a machine that runs two ways.
      *
      * <p>Here for the same reason as {@link #hasGauge()}: the layout test has to know whether
-     * {@link MachineLayout#mode()} is occupied, and it cannot ask a screen.
+     * {@link #modeButton()} is occupied, and it cannot ask a screen.
      */
     public boolean hasModeButton() {
         return false;
@@ -569,10 +575,30 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         if (button.equals(MachineLayout.CONFIG_BUTTON)) {
             return hasSideConfig() ? Icons.SIDES : null;
         }
-        if (button.equals(MachineLayout.MODE_BUTTON)) {
+        if (button.equals(modeButton())) {
             return hasModeButton() ? modeIcon() : null;
         }
         return null;
+    }
+
+    /** Where the mode button stands, in a window that has one: beside the side button, off the ramp. */
+    public MachineLayout.Box modeButton() {
+        return MachineLayout.MODE_BUTTON;
+    }
+
+    /** How many ways the mode button goes through. */
+    public int modeChoices() {
+        return 2;
+    }
+
+    /** The id a click on the mode button presses: with two ways, on and back are the same press. */
+    public int modePress(boolean back) {
+        return BUTTON_TOGGLE_MODE;
+    }
+
+    /** Whether a click on the tank with nothing on the cursor does something right now. */
+    public boolean emptyHandOnTheTank() {
+        return false;
     }
 
     /** The mode button's picture as the machine is set, for a machine that has the button. */

@@ -194,6 +194,10 @@ public final class MachineLayout {
         return new Box(extent.name().toLowerCase(Locale.ROOT) + " stepper", 28 + extent.ordinal() * 35, 77, 33, 18);
     }
     public static final Box MODE_BUTTON = new Box("mode button", 115, 77, 18, 18);
+    /** The mode button of a window that has the ramp beside it: left of the ramp. */
+    public static final Box MODE_BUTTON_BY_THE_RAMP = new Box("mode button", 62, 77, 18, 18);
+    /** Off the right edge, under where the side panel ends: opens the area a world machine works in. */
+    public static final Box AREA_TAB = new Box("area tab", 176, 132, 24, 24);
 
     /**
      * Everything every machine window draws, whatever machine it belongs to; a window with no
@@ -206,11 +210,6 @@ public final class MachineLayout {
     /** The progress arrow, drawn only by machines with an operation to be part way through. */
     public static Box arrow() {
         return PROGRESS_ARROW;
-    }
-
-    /** The mode button, drawn only by machines that have two ways to run. */
-    public static Box mode() {
-        return MODE_BUTTON;
     }
 
     /** The ramp bar, drawn only by machines that have a speed to ramp. */

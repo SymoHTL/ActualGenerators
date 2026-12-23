@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkSound;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -1092,7 +1093,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return true;
         }
         if (id == BUTTON_NETWORK_LEAVE) {
+            UUID before = face.networkId();
             manager(face).ifPresent(manager -> manager.leave(face));
+            if (face.level() instanceof ServerLevel level) {
+                LinkSound.answer(level, padBlock.getBlockPos(), before, face.networkId());
+            }
             return true;
         }
         if (!clickLink(face, id)) {

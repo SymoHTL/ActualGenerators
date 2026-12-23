@@ -192,11 +192,16 @@ public class ModRecipeProvider extends RecipeProvider {
                 SizedIngredient.of(ModTags.Items.DUSTS_IRON, 1));
         grow(output, "silicon", new ItemStack(ModItems.SILICON.get(), 6), 20, 400,
                 SizedIngredient.of(ModTags.Items.SILICON, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 3));
-        // Two of the kind below still, his pick of 2026-12-18; no Polymer and no board.
+        // Two of the kind below still, his pick of 2026-12-18, and the metal; nothing else a table asks for.
         grow(output, "nickel_flux_crystal", new ItemStack(ModItems.NICKEL_FLUX_CRYSTAL.get()), 50, 800,
                 SizedIngredient.of(ModItems.LEAD_FLUX_CRYSTAL.get(), 2), SizedIngredient.of(ModOres.NICKEL.dusts(), 4));
+        grow(output, "silver_flux_crystal", new ItemStack(ModItems.SILVER_FLUX_CRYSTAL.get()), 50, 800,
+                SizedIngredient.of(ModItems.NICKEL_FLUX_CRYSTAL.get(), 2), SizedIngredient.of(ModOres.SILVER.dusts(), 4));
         grow(output, "lithium_flux_crystal", new ItemStack(ModItems.LITHIUM_FLUX_CRYSTAL.get()), 50, 800,
-                SizedIngredient.of(ModItems.NICKEL_FLUX_CRYSTAL.get(), 2), SizedIngredient.of(ModItems.LITHIUM_CARBONATE.get(), 2));
+                SizedIngredient.of(ModItems.SILVER_FLUX_CRYSTAL.get(), 2), SizedIngredient.of(ModItems.LITHIUM_CARBONATE.get(), 2));
+        grow(output, "darmstadtium_flux_crystal", new ItemStack(ModItems.DARMSTADTIUM_FLUX_CRYSTAL.get()), 50, 800,
+                SizedIngredient.of(ModItems.LITHIUM_FLUX_CRYSTAL.get(), 2),
+                SizedIngredient.of(ModTags.Items.INGOTS_DARMSTADTIUM, 2));
         grow(output, "scintillator_crystal", new ItemStack(ModItems.SCINTILLATOR_CRYSTAL.get()), 50, 800,
                 SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 1), SizedIngredient.of(ModOres.LEAD.dusts(), 1),
                 SizedIngredient.of(ModOres.WOLFRAMITE.dusts(), 1));
@@ -621,11 +626,12 @@ public class ModRecipeProvider extends RecipeProvider {
         // and the End-tier part once, in the controller, as on the Tesla Array.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BEAM_MAGNET.get())
                 .pattern("MKM")
-                .pattern("X X")
+                .pattern("XTX")
                 .pattern("MKM")
                 .define('M', ModItems.MAGNET.get())
                 .define('K', ModItems.CONSTANTAN_HEATING_COIL.get())
                 .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('T', ModItems.BEAM_TUBE.get())
                 .unlockedBy("has_extreme_casing", has(ModItems.EXTREME_TEMPERATURE_CASING.get()))
                 .save(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BEAM_TUBE.get(), 2)
@@ -852,6 +858,33 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
+        // The four that work in a box of the world (design/world-storage-tools.md): what each does
+        // with a block, said by the vanilla things that do it.
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.BLOCK_SHIFTER.get())
+                .pattern(" D ")
+                .pattern("PFP")
+                .define('F', ModItems.MACHINE_CASING.get())
+                .define('D', Blocks.DROPPER)
+                .define('P', Blocks.PISTON)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.HARVESTER.get(), " O ", "HFH", " O ")
+                .define('O', Items.IRON_HOE)
+                .define('H', Blocks.HOPPER)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.PUMP.get(), " B ", "CFC", " B ")
+                .define('B', Tags.Items.BUCKETS_EMPTY)
+                .define('C', Tags.Items.STORAGE_BLOCKS_COPPER)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.ARC_PYLON.get(), "GRG", "CFC", "GGG")
+                .define('G', ModItems.GEOTHERMAL_CASING.get())
+                .define('R', Blocks.LIGHTNING_ROD)
+                .define('C', ModItems.COPPER_HEATING_COIL.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+
         // Upgrades are made by the handful, so they stay to a single row.
         row(output, ModItems.ENERGY_UPGRADE.get())
                 .define('O', Tags.Items.DUSTS_REDSTONE)
@@ -920,10 +953,12 @@ public class ModRecipeProvider extends RecipeProvider {
         SpecialRecipeBuilder.special(FilterCopyRecipe::new)
                 .save(output, ActualGenerators.MODID + ":filter_copy");
 
-        // The Flux Crystals are a chain (Symo's picks of 2026-12-18, design/battery-chemistries.md):
-        // the first is amethyst round a redstone block with lead in the corners, and each one above
-        // is two of the one below, its own metal and its rung's product. The crystals that go in
-        // are used up with whatever charge they hold.
+        // The Flux Crystals are a chain (Symo's picks of 2026-12-18, design/battery-chemistries.md,
+        // and of 2026-12-22, five of them, design/world-storage-tools.md section 7): the first is
+        // amethyst round a redstone block with lead in the corners, and each one above is two of the
+        // one below, its own metal and its rung's product. What the Silver and the Darmstadtium one
+        // take besides is not picked: Silicon and a Scintillator Crystal. The crystals that go in are
+        // used up with whatever charge they hold.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LEAD_FLUX_CRYSTAL.get())
                 .pattern("LAL")
                 .pattern("ARA")
@@ -942,14 +977,32 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('P', ModItems.POLYMER.get())
                 .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
                 .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.SILVER_FLUX_CRYSTAL.get())
+                .pattern("A A")
+                .pattern("CSC")
+                .pattern("A A")
+                .define('A', ModOres.SILVER.ingots())
+                .define('C', ModItems.NICKEL_FLUX_CRYSTAL.get())
+                .define('S', ModTags.Items.SILICON)
+                .unlockedBy("has_crystal", has(ModItems.NICKEL_FLUX_CRYSTAL.get()))
+                .save(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LITHIUM_FLUX_CRYSTAL.get())
                 .pattern(" L ")
                 .pattern("CBC")
                 .pattern(" L ")
                 .define('L', ModItems.LITHIUM_CARBONATE.get())
-                .define('C', ModItems.NICKEL_FLUX_CRYSTAL.get())
+                .define('C', ModItems.SILVER_FLUX_CRYSTAL.get())
                 .define('B', ModItems.CIRCUIT_BOARD.get())
-                .unlockedBy("has_crystal", has(ModItems.NICKEL_FLUX_CRYSTAL.get()))
+                .unlockedBy("has_crystal", has(ModItems.SILVER_FLUX_CRYSTAL.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.DARMSTADTIUM_FLUX_CRYSTAL.get())
+                .pattern(" D ")
+                .pattern("CSC")
+                .pattern(" D ")
+                .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
+                .define('C', ModItems.LITHIUM_FLUX_CRYSTAL.get())
+                .define('S', ModItems.SCINTILLATOR_CRYSTAL.get())
+                .unlockedBy("has_crystal", has(ModItems.LITHIUM_FLUX_CRYSTAL.get()))
                 .save(output);
 
         machine(output, ModItems.ENERGY_INJECTOR.get(), "ABA", "RFR", "AEA")

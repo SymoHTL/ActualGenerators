@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.machine;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -11,6 +12,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -28,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -71,6 +75,10 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     @SuppressWarnings("unchecked")
     private final BlockCapabilityCache<IItemHandler, @Nullable Direction>[] itemNeighbours =
+            new BlockCapabilityCache[Direction.values().length];
+
+    @SuppressWarnings("unchecked")
+    private final BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidNeighbours =
             new BlockCapabilityCache[Direction.values().length];
 
     /**
@@ -133,6 +141,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
     /** Faces whose neighbour takes or gives power a tick's worth a tick: served every tick. */
     @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
     private final PerTickDoors perTick = new PerTickDoors();
+    /** The same for a tank: faces whose neighbour is a pipe that takes its rate a tick. */
+    @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
+    private final PerTickDoors perTickFluid = new PerTickDoors();
     @NotSaved("the idle back-off: a load starts awake and looks for work at once")
     private int workCooldown;
     /** What the machine's own work put into its buffer and took out of it, a count a tick. */
@@ -140,6 +151,10 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private final EnergyMeter worked = new EnergyMeter();
     @NotSaved("the game time of this block's newest tick, which says what tick a figure is of: set by the first tick after a load")
     private long tickedAt = -1;
+    @NotSaved("the game time of the next beat of the work sound: a machine at work says so again at once after a load")
+    private long nextBeat;
+    @NotSaved("the game time the next strike may be heard at: a second at most")
+    private long quietUntilStrike;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
                                  BlockPos pos,
@@ -211,6 +226,16 @@ public abstract class MachineBlockEntity extends BlockEntity {
     /** The grade of this block, from the tier item in its slot. */
     public MachineTier tier() {
         return TierUpgradeItem.tierOf(tierSlot.getStackInSlot(0));
+    }
+
+    /**
+     * The tier the machine's speed and batch come from: the one in its slot. A machine that works
+     * an area answers {@link MachineTier#NONE}: its tier buys reach and nothing else (Symo,
+     * 2026-12-22: "every arere is tied with an upgrade tier ... speed is also ties to
+     * upgrade/augments").
+     */
+    protected MachineTier workTier() {
+        return tier();
     }
 
     /**
@@ -361,7 +386,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * to what their inputs and output room actually allow.
      */
     public int maxBatch() {
-        return tuning().maxBatch(stackUpgrades()) * tier().batchMultiplier();
+        return tuning().maxBatch(stackUpgrades()) * workTier().batchMultiplier();
     }
 
     /** Items one operation takes per batch item. A recipe that eats two for one result says two. */
@@ -375,7 +400,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /**
-     * What an input slot holds: a configured number of operations' worth, never less than a stack.
+     * What an input slot holds: a configured number of operations' worth, rounded up to whole stacks.
      *
      * <p>The slot limit is the feed rate. An AE2 pattern provider pushes until insertion is refused,
      * so a slot capped at sixty-four would cap a machine at sixty-four a tick whatever its batch
@@ -383,12 +408,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * the rate; the count is a config so a fitted machine visibly holds more than a bare one.
      */
     public int inputSlotLimit() {
-        return Math.max(64, slotOperations() * maxBatch() * inputsPerBatchItem());
+        return wholeStacks(slotOperations() * maxBatch() * inputsPerBatchItem());
     }
 
     /** What an output slot holds: the same number of operations' worth of results. */
     public int outputSlotLimit() {
-        return Math.max(64, slotOperations() * maxBatch() * outputsPerBatchItem());
+        return wholeStacks(slotOperations() * maxBatch() * outputsPerBatchItem());
+    }
+
+    /** At least so many items, as stacks of sixty-four: a slot that stops at 72 looks like a mistake ("Whole stacks", Symo). */
+    private static int wholeStacks(int items) {
+        return Math.max(1, Math.ceilDiv(items, 64)) * 64;
     }
 
     /** Operations' worth a slot holds. */
@@ -404,7 +434,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     /** Everything that makes an operation shorter: the upgrade queue times the block's own tier. */
     public double totalSpeedMultiplier() {
-        return upgradeSpeedMultiplier() * tier().speedMultiplier();
+        return upgradeSpeedMultiplier() * workTier().speedMultiplier();
     }
 
     /** FE/t at the current multiplier for a batch of one. */
@@ -417,7 +447,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
         // The tier stays outside the superlinear term on purpose: it makes operations shorter at
         // the same FE each, so the bill per tick rises with it linearly, like batch, never like speed.
         double perTick = tuning().energyPerTick(baseEnergyPerTick(), upgradeSpeedMultiplier(), batchSize)
-                * tier().speedMultiplier();
+                * workTier().speedMultiplier();
         return (int) Math.min(Integer.MAX_VALUE, Math.ceil(perTick));
     }
 
@@ -531,7 +561,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
                     workedEnergy = energy.stored() - before;
                 } else {
                     // Nothing to do: back off instead of retrying every tick.
-                    workCooldown = ServerConfig.idleRecheckTicks();
+                    workCooldown = idleTicks();
                 }
             }
         }
@@ -544,6 +574,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
         if (didWork) {
             hurryTransferIfSlotsAreTight();
             hurryTransferIfBufferIsTight(workedEnergy);
+            beat(level, pos);
         }
 
         ticksSinceAutoIo++;
@@ -554,7 +585,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
             // unloaded chunk empties a stale gap at the rated speed rather than in one burst.
             autoIo(level, pos, state, Math.min(ticksSinceAutoIo, autoIoCooldown));
             ticksSinceAutoIo = 0;
-        } else if (perTick.any() || doorsBeyondFacesEveryTick()) {
+        } else if (perTick.any() || perTickFluid.any() || doorsBeyondFacesEveryTick()) {
             // A cable takes a tick's worth a tick: between passes, its door gets its tick (PerTickDoors).
             autoIoEveryTick(level, pos, state);
         }
@@ -590,6 +621,34 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return level != null && level.getGameTime() < saidUntil ? cutShort : Halt.NONE;
     }
 
+    /**
+     * What this machine sounds like while it works, or null for one that makes no noise. Asked once
+     * a beat, so a pitch that follows the work follows it here.
+     */
+    public @Nullable WorkSound workSound() {
+        return WorkSound.of(ModSounds.MACHINE_HUM, 0.12F);
+    }
+
+    /** Says the work sound again, a beat after the last: the one thing a machine at work sends to anybody. */
+    private void beat(ServerLevel level, BlockPos pos) {
+        if (level.getGameTime() < nextBeat) {
+            return;
+        }
+        nextBeat = level.getGameTime() + WorkSound.BEAT_TICKS;
+        WorkSound sound = workSound();
+        if (sound != null) {
+            level.playSound(null, pos, sound.sound().get(), SoundSource.BLOCKS, sound.volume(), sound.pitch());
+        }
+    }
+
+    /** One thing that happened in the work, heard once: a second apart at least, however fast the machine is. */
+    protected final void strike(Supplier<SoundEvent> sound, float volume, float pitch) {
+        if (level instanceof ServerLevel server && server.getGameTime() >= quietUntilStrike) {
+            quietUntilStrike = server.getGameTime() + WorkSound.STRIKE_TICKS;
+            server.playSound(null, worldPosition, sound.get(), SoundSource.BLOCKS, volume, pitch);
+        }
+    }
+
     /** The number the line of {@link #halt()} has in it, for a reason that has one: the beam a collision asks for. */
     public int haltNumber() {
         return 0;
@@ -603,6 +662,14 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected final boolean stop(Halt why) {
         halt = why;
         return false;
+    }
+
+    /**
+     * Ticks a machine that found no work waits before it looks again. A machine in the middle of
+     * a look round, which takes several ticks because each has a budget, waits none.
+     */
+    protected int idleTicks() {
+        return ServerConfig.idleRecheckTicks();
     }
 
     /** Clears the idle back-off. Anything that could give the machine work calls this. */
@@ -752,6 +819,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
         if (sideConfig.hasAny(TransferKind.ITEM) && sideConfig.autoAny(TransferKind.ITEM)) {
             autoIoItems(level, pos, facing);
         }
+        autoIoFluids(level, pos, facing, false);
         autoIoBeyondFaces(level, ticks);
     }
 
@@ -767,6 +835,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
             } else {
                 perTick.clear();
             }
+        }
+        if (perTickFluid.any()) {
+            autoIoFluids(level, pos, facing(state), true);
         }
         if (doorsBeyondFacesEveryTick()) {
             autoIoBeyondFacesEveryTick(level);
@@ -903,6 +974,40 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * The tank through every open face, as much as the other side takes or gives in one go, or with
+     * {@code everyTickOnly} through the faces served every tick alone. A machine without a tank (most
+     * of them) and one that does not go out itself cost two comparisons a pass.
+     */
+    private void autoIoFluids(ServerLevel level, BlockPos pos, Direction facing, boolean everyTickOnly) {
+        IFluidHandler tank = sideConfig.autoAny(TransferKind.FLUID) ? fluidTank() : null;
+        if (tank == null) {
+            perTickFluid.clear();
+            return;
+        }
+        for (Direction side : Direction.values()) {
+            for (boolean push : new boolean[] {true, false}) {
+                if (everyTickOnly && !perTickFluid.has(side, push)) {
+                    continue;
+                }
+                IoMode mode = sideConfig.get(TransferKind.FLUID, facing, side);
+                boolean open = sideConfig.auto(TransferKind.FLUID, push) && (push ? mode.canOutput() : mode.canInput());
+                IFluidHandler neighbour = open ? fluidNeighbour(level, pos, side) : null;
+                if (neighbour == null) {
+                    perTickFluid.drop(side, push);
+                    continue;
+                }
+                boolean moved = push ? Movers.moveFluid(tank, neighbour) : Movers.moveFluid(neighbour, tank);
+                if (moved && !push) {
+                    wake();
+                }
+                FluidStack held = tank.getFluidInTank(0);
+                boolean oursCouldGoOn = push ? !held.isEmpty() : held.getAmount() < tank.getTankCapacity(0);
+                perTickFluid.after(side, push, moved ? 1 : 0, moved && oursCouldGoOn);
+            }
+        }
+    }
+
     private void pushItems(IItemHandler from, IItemHandler to) {
         Movers.pushItems(from, to);
     }
@@ -932,6 +1037,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
             cache = BlockCapabilityCache.create(
                     Capabilities.ItemHandler.BLOCK, level, pos.relative(side), side.getOpposite());
             itemNeighbours[index] = cache;
+        }
+        return cache.getCapability();
+    }
+
+    private @Nullable IFluidHandler fluidNeighbour(ServerLevel level, BlockPos pos, Direction side) {
+        int index = side.ordinal();
+        BlockCapabilityCache<IFluidHandler, @Nullable Direction> cache = fluidNeighbours[index];
+        if (cache == null) {
+            cache = BlockCapabilityCache.create(
+                    Capabilities.FluidHandler.BLOCK, level, pos.relative(side), side.getOpposite());
+            fluidNeighbours[index] = cache;
         }
         return cache.getCapability();
     }
@@ -1021,7 +1137,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     /** How many times a bare machine's FE this one draws at base speed: batch times tier speed. */
     public double workFactor() {
-        return maxBatch() * tier().speedMultiplier();
+        return maxBatch() * workTier().speedMultiplier();
     }
 
     private void onEnergyChanged() {

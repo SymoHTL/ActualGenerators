@@ -53,7 +53,8 @@ item_ids:
 # Multiblocks
 
 The late-game generators are structures you build, not blocks you place. Every one is made of
-a casing with one controller set into it, facing out, and every one has a shape of its own:
+a casing with one controller set into the middle of the front of its lowest course, facing out, and
+every one has a shape of its own:
 the Annihilation Furnace is a hollow box of **Extreme Temperature Casing**, three to seven
 blocks wide and deep and seven to fifteen tall, so 3×7×3 is the smallest furnace, 7×15×7 the largest, and 5×7×5 or
 3×15×3 are furnaces too; the Geothermal Fissure Tap is a flat plate of its own casing with a 3×3 cap of Machine
@@ -275,8 +276,9 @@ nine floor blocks; one bucket in the middle spreads, but only the source block c
 
 Corium comes out of a [Chemical Reactor](refinery-and-reactor.md), made from the brine a
 Geothermal Fissure Tap brings up. You never have to open
-the box: a bucket of corium or lava used on the controller goes on to the floor, and an empty
-bucket used on it takes one back; whole buckets only. Corium placed on the floor stays; it does
+the box: a bucket of corium or lava used on the controller goes on to the floor, on a block
+that is empty or that the fluid has only spread to, and an empty bucket used on it takes one
+back; whole buckets only. Corium placed on the floor stays; it does
 not cool.
 
 ### Efficiency
@@ -313,8 +315,8 @@ the FE bar on an energy hatch.
 </GameScene>
 
 A plate, not a box: a square of **Geothermal Casing** on the ground, five to fifteen on a side
-and always odd, with a 3×3 cap of Machine Casing centred on top of it and the tap in the middle
-of one of the cap's sides, facing out. Hatches go in the cap. The rating grows with the square
+and always odd, with the tap in the middle of its front edge, facing out, and a 3×3 cap of Machine
+Casing centred on top of it. Hatches go in the cap. The rating grows with the square
 of the plate and the plate is what has to lie deep, so dig to bedrock and lay it there. See
 [Generators](generators.md) for what it makes and the heat it draws on.
 

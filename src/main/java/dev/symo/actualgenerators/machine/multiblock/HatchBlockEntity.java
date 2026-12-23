@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
@@ -212,6 +213,11 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     // ------------------------------------------------------------------ the chassis
+
+    @Override
+    public @Nullable WorkSound workSound() {
+        return null;
+    }
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {

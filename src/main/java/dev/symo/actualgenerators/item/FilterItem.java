@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
@@ -109,7 +110,7 @@ public class FilterItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
+        BlockPos pos = MachineBlock.clicked(context);
         if (player == null || !player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }

@@ -6,6 +6,11 @@ paths:
   - "src/main/java/**/storage/**"
   - "src/main/java/**/logistics/EnergyInjector*.java"
   - "src/main/java/**/config/ServerConfig.java"
+  - "src/main/java/**/client/MachineSounds.java"
+  - "src/main/java/**/registry/ModSounds.java"
+  - "src/main/java/**/datagen/ModSoundProvider.java"
+  - "src/main/java/**/gametest/SoundTests.java"
+  - "art/sounds/**"
   - "src/main/java/**/gametest/EnergyBalanceTests.java"
   - "src/main/java/**/gametest/MachineFrameworkTests.java"
   - "src/main/java/**/gametest/BillTests.java"
@@ -24,7 +29,8 @@ Code maps: `knowledge/machine-framework.md`, `knowledge/energy-and-balance.md`,
 
 It gets, in the same commit: a place on the energy and cost ladders in its design note, a balance row, a
 line in `ENERGY_TIER` if it spends, a line in `COST_TIER`, a line in the table of
-`everyMachineThatIsNotWorkingSaysWhy`, German and English text, a guide page. The walkers below are red
+`everyMachineThatIsNotWorkingSaysWhy`, German and English text, a guide page, a work
+sound (`workSound`) or the hum. The walkers below are red
 until it has them.
 
 - **Every machine has a balance row.** Gate: `MachineFrameworkTests.everyMachineHasABalanceRow` over the
@@ -50,7 +56,8 @@ until it has them.
 - **Four upgrade types** (Energy, Speed, Overclock, Stack), one slot per type indexed by
   `UpgradeType.ordinal`, each capped at `maxUpgrades(type)`; no generic slot. A full slot of Energy upgrades
   takes the throughput cap off (`MachineTuning.transferRate`); hatches are never throttled. Tiers
-  (`MachineTier`, one-block processing machines only) multiply speed and batch at a flat FE per operation.
+  (`MachineTier`, one-block processing machines only) multiply speed and batch at a flat FE per operation; on a machine
+  that works in the world a tier buys area instead (`.claude/rules/world-machines.md`).
 - **FE/t is superlinear in speed and overclock and linear in batch**: batching is the efficient path,
   overclock the expensive one. That is intended. Overclock persists across recipes and decays only out of
   work or power.
@@ -63,7 +70,8 @@ until it has them.
 - Breaking a machine spills everything it held, through `MachineBlockEntity.spill` and nothing else.
 - **What a machine LEARNED leaves on its item, as a fluid does**: a Resonance Crusher's calibrations are the
   component `CALIBRATIONS`, sorted so that two crushers that know the same stack. The README said so for two
-  weeks while the block forgot them. Gate: `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`.
+  weeks while the block forgot them. Gates: `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`,
+  `BlockShifterTests.aShifterTakenUpStillKnowsItsBlocks`.
 - **A block set or taken for a player goes through `AsPlayer`** (`place`, `swap`, `breaking`), the only class that
   fires the place or the break event. A block is set quietly, the claim is asked, and only one that may stand is told
   to its neighbours and clients: a refused one fired observers in the claim that had refused it. After the break event
@@ -74,8 +82,9 @@ until it has them.
 ## Work
 
 - **At most one operation a tick, always** (`ticksForOperation` floors at 1): throughput scales by batch,
-  never by looping operations or adding lines or slots. Slots hold `slotOperations` operations' worth and
-  never less than a stack (`MachineItemHandler`); saturation is surfaced (`isSpeedSaturated`).
+  never by looping operations or adding lines or slots. Slots hold `slotOperations` operations' worth, rounded
+  up to whole stacks (`MachineItemHandler`; gate: `everySlotOfAMachineHoldsWholeStacks`); saturation is surfaced
+  (`isSpeedSaturated`).
 - **An operation's size is fixed when it starts.** Gate:
   `ResonanceCrusherTests.anOperationCrushesTheBatchItStartedWith`.
 - **Progress is a SHARE of the whole, never a count of ticks** (`WHOLE_OPERATION`; a tick adds
@@ -97,6 +106,19 @@ until it has them.
   (`setChanged`), never `syncToClients`. Gates:
   `EnergyBalanceTests.aMachineThatStartsAndStopsEveryTickTellsNoClient` and the `edge` reading
   (`Told.queued`).
+
+## Sounds
+
+- **A working machine is heard, and that is the one thing it sends**: one sound every `BEAT_TICKS` while it works
+  (`MachineBlockEntity.workSound`, `beat`), nothing when it starts or stops. Something that happens in the work is a
+  `strike`, at most one a second. A machine that only holds what passes has no work sound; a multiblock has one of its
+  own, never the hum of a one-block machine nor another multiblock's (the Refinery and the Chemical Reactor share one). Pads are silent; linking answers through `LinkSound`.
+- The client makes loops out of the beats (`MachineSounds`) and plays the two nearest of each sound (`HeardMachines`).
+  A sound is registered in `ModSounds`, has a clip of the same name, one channel, and a subtitle in both languages.
+- **A clip is made by `art/sounds/generate_sounds.py`**, never recorded or taken from another mod. Something heard once is a
+  second at most. Gate for the clips, by hand: its `--check` and `--selftest`.
+- Gate: `SoundTests`. HAZARD: the loops, the fading and the volume key (`machineVolume`) are client code no gametest
+  loads. `knowledge/sounds.md`.
 
 ## Energy
 
@@ -123,6 +145,9 @@ until it has them.
 - **A door whose other side takes a tick's worth a TICK is served every tick** (`PerTickDoors`, never
   saved): cable networks refuse a second call in a tick. Gates: `PerTickStoreTests`; `-Pcompat` only
   `CompatTests.aSurgeBankPushesIntoAMekanismCableAndItReachesACube`.
+- **A tank's face that pushes or pulls does so in the machine's own pass** (`autoIoFluids`), every tick where the other
+  side takes a tick's worth. Gates: `PerTickStoreTests.everyTankThatPushesFillsAPipeAtThePipesRate`,
+  `PerTickStoreTests.everyTankThatPullsDrainsAPipeAtThePipesRate`.
 - **A face hands out a stack a call at most** (`SidedItemHandler`). Gate:
   `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall`.
 - Tanks are framework (`fluidTank`, `SidedFluidHandler`): a bucket on the block, or a container clicked on
@@ -149,4 +174,7 @@ until it has them.
 - Crystal Charger: one crystal at a time while its rate is under a crystal a tick, then as many as the rate
   fills, up to `crystalsAtOnce`; a batch is one charge and one kind of crystal; Energy upgrades only. Gate:
   `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`.
+- **The Charger works at the pace its power comes, not in jumps** (`EvenPace`): under three quarters of its
+  buffer (of its room, discharging) it works at the mean of what came in over two seconds, above that at
+  its full rate. Gates: `CrystalChargerTests.fedInJumpsItWorksEvenly`, `.emptiedInJumpsItWorksEvenly`.
 - Surge Bank pulls and pushes from the first tick; its one-way faces keep two banks from trading energy.

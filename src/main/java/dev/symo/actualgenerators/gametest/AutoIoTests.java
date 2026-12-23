@@ -234,7 +234,7 @@ public final class AutoIoTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aPushingEnergyHatchChargesTheMachineBesideIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         BlockPos crusher = hatch.east();
         helper.startSequence()

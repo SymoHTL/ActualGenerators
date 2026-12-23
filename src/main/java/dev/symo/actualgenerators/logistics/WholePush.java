@@ -1,9 +1,10 @@
 package dev.symo.actualgenerators.logistics;
 
-import com.mojang.logging.LogUtils;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.item.ItemStack;
@@ -42,11 +43,22 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * pusher that pushes the same patterns. A route is a door, a channel it pushes on, and one
  * receiver on it; a part goes whole through one route that the door's filter, the receiver's
  * filter and the receiver's Keep all let it through, and two parts through one receiver are
- * planned slot by slot so they do not both count the same empty slot. A fluid part takes a tank
+ * planned slot by slot so they do not both count the same empty slot. A part no one route of the
+ * machine takes whole is shared out over several of them. A fluid part takes a tank
  * of its own, one that holds the fluid or an empty one a pipe may fill. Machines are tried in the order of the first door's spread: nearest first as
  * sorted, round robin and even split from the machine after the last one served (kept on the
  * doors, never saved), random from anywhere. A blocking pusher skips a machine whose receivers'
  * blocks still hold an input of any of its patterns, which is how AE2 reads its own switch.
+ *
+ * <p>An altar is one machine of many blocks: a crafting core with the pedestals or injectors
+ * round it, one item in each. Where its mod is known it is asked for ({@link
+ * ForeignMachines#isAltar}). Any other the player tells with Keep, which says how little of a
+ * pattern each block is to hold: where not one machine takes a pattern whole, the blocks whose
+ * pads all have a Keep take it together, unless they are a machine of ours or a structure of a
+ * mod we know. The first part goes to the receiver of the highest priority, a structure's own
+ * block before its ports. While any block the doors reach holds an item the pattern waits, so a
+ * busy machine never makes an altar of its neighbours, and one recipe is never laid into another
+ * (Symo, 2026-12-23: a fusion crafting core and eighteen injectors, "Ae2 doesnt push into it").
  *
  * <p>Free like every push. What a store promised and then would not take goes back into the
  * pusher, and onto the floor at the door when the pusher will not have it either; a fluid the
@@ -87,15 +99,77 @@ public final class WholePush {
     private record Route(PadFace door, PadFace receiver, PadChannel sending, PadChannel receiving, TransferKind kind) {
     }
 
+    /** A route a part may take, and how much of it the receiver's Keep lets in. */
+    private record Way(Route route, int room) {
+    }
+
+    /** What went of a part through one route: the whole of it, nearly always. Slots for an item, null for a fluid. */
+    private record Piece(Route route, int amount, int @Nullable [] slots) {
+    }
+
     /** A block behind receiving pads, with every route that reaches it, in the order they were found. */
     private static final class Machine {
         private final GlobalPos at;
         private final List<Route> routes = new ArrayList<>();
+        /** One recipe at a time out of all its blocks together, one item in every block but its own. */
+        private final boolean altar;
+        /** A machine of ours or a structure of a mod we know: it is never one block of an unknown altar. */
+        private final boolean known;
         /** The highest priority among the pads that receive for it. */
         private int priority = Integer.MIN_VALUE;
 
-        private Machine(GlobalPos at) {
+        private Machine(GlobalPos at, boolean altar, boolean known) {
             this.at = at;
+            this.altar = altar;
+            this.known = known;
+        }
+
+        /** Whether it goes in with others: an altar whose ports do not know it yet, or a block its pads' Keep makes one of several. */
+        private boolean mayBePartOfOne() {
+            return altar || !known && routes.stream().allMatch(route -> route.receiving.keepsAStock());
+        }
+
+        /** Every block the doors reach, as the one machine they are when none of them is one by itself. */
+        private static Machine ofAll(List<Machine> machines) {
+            Machine all = new Machine(machines.getFirst().at, false, true);
+            machines.forEach(machine -> machine.inOrder().forEach(all::add));
+            return all;
+        }
+
+        /** Its routes, the receiver of the highest priority first, and at one priority the structure's own block before its ports. */
+        private List<Route> inOrder() {
+            List<Route> sorted = new ArrayList<>(routes);
+            sorted.sort(Comparator.comparingInt((Route route) -> route.receiving.priority()).reversed()
+                    .thenComparing(route -> !isItsOwnBlock(route)));
+            return sorted;
+        }
+
+        private boolean isItsOwnBlock(Route route) {
+            return route.receiver.targetPos().equals(at.pos());
+        }
+
+        /** The most of one item a route may bring into this machine, whatever the receiver's Keep says. */
+        private int mostThrough(Route route) {
+            return altar && !isItsOwnBlock(route) ? 1 : Integer.MAX_VALUE;
+        }
+
+        /** Whether every block behind its receivers is empty: of items, and for a pattern with fluids of those too. */
+        private boolean isEmpty(boolean ofFluids) {
+            for (Route route : routes) {
+                IItemHandler items = route.receiver.targetItems();
+                for (int slot = 0; items != null && slot < items.getSlots(); slot++) {
+                    if (!items.getStackInSlot(slot).isEmpty()) {
+                        return false;
+                    }
+                }
+                IFluidHandler fluids = ofFluids ? route.receiver.targetFluids() : null;
+                for (int tank = 0; fluids != null && tank < fluids.getTanks(); tank++) {
+                    if (!fluids.getFluidInTank(tank).isEmpty()) {
+                        return false;
+                    }
+                }
+            }
+            return true;
         }
 
         private void add(Route route) {
@@ -133,7 +207,8 @@ public final class WholePush {
     /**
      * Pushes the pattern through the doors, the asked one first.
      *
-     * @return whether every part went, all into one machine
+     * @return whether every part went, all into one machine or, where no machine takes the pattern
+     *     whole, all into the empty blocks whose Keep makes them one
      */
     static boolean push(LinkNetworkManager manager, List<PadFace> doors, List<ItemStack> items, List<FluidStack> fluids,
                         @Nullable Busy busy) {
@@ -159,7 +234,7 @@ public final class WholePush {
                     for (PadFace receiver : receivers) {
                         GlobalPos at = machineOf(receiver);
                         if (at != null) {
-                            found.computeIfAbsent(at, Machine::new)
+                            found.computeIfAbsent(at, pos -> machineAt(receiver, pos))
                                     .add(new Route(door, receiver, sending, receiver.link(channel, kind), kind));
                         }
                     }
@@ -184,7 +259,7 @@ public final class WholePush {
             for (int step = 0; step < run.size(); step++) {
                 int index = start + step;
                 Machine machine = run.get(index >= run.size() ? index - run.size() : index);
-                if (busy != null && machine.busy(busy)) {
+                if (busy != null && machine.busy(busy) || machine.altar && !machine.isEmpty(!fluids.isEmpty())) {
                     continue;
                 }
                 Plan plan = Plan.of(machine, items, fluids);
@@ -197,7 +272,18 @@ public final class WholePush {
                 }
             }
         }
-        return false;
+        // Not one of them takes it whole, and each is as empty as it gets: none ever will, and the
+        // blocks of an altar take it together. One that holds something may take it yet: then it waits.
+        List<Machine> blocks = machines.stream().filter(Machine::mayBePartOfOne).toList();
+        if (blocks.size() < 2 || !machines.stream().allMatch(machine -> machine.isEmpty(!fluids.isEmpty()))) {
+            return false;
+        }
+        Plan together = Plan.of(Machine.ofAll(blocks), items, fluids);
+        if (together == null) {
+            return false;
+        }
+        together.carryOut();
+        return true;
     }
 
     /** The machine a spread starts at among those of one priority: the first as sorted, after the last one served, or anywhere. */
@@ -239,16 +325,26 @@ public final class WholePush {
         return at;
     }
 
+    private static Machine machineAt(PadFace receiver, GlobalPos at) {
+        Level level = receiver.level();
+        boolean altar = false;
+        boolean known = level.getBlockEntity(receiver.targetPos()) instanceof MachineBlockEntity;
+        for (ForeignMachines foreign : FOREIGN) {
+            altar |= foreign.isAltar(level, at.pos());
+            known |= foreign.structureOf(level, receiver.targetPos()) != null;
+        }
+        return new Machine(at, altar, known);
+    }
+
     // ------------------------------------------------------------------ fitting a pattern into one machine
 
     /** Every part of a pattern on a route of one machine, the item parts down to the slot. */
     private static final class Plan {
         private final List<ItemStack> items;
         private final List<FluidStack> fluids;
-        /** Per part (items first, then fluids): the routes it may take, the one it took, its slots. */
-        private final List<List<Route>> candidates = new ArrayList<>();
-        private final Route[] chosen;
-        private final int[][] slots;
+        /** Per part (items first, then fluids): the routes it may take, and what went through which. */
+        private final List<List<Way>> candidates = new ArrayList<>();
+        private final List<List<Piece>> chosen = new ArrayList<>();
         private final Map<Route, Integer> uses = new IdentityHashMap<>();
         /** What is planned into a store, by every handler a route reached it through. */
         private final Map<IItemHandler, SlotPlan> planned = new IdentityHashMap<>();
@@ -258,43 +354,50 @@ public final class WholePush {
         private Plan(List<ItemStack> items, List<FluidStack> fluids) {
             this.items = items;
             this.fluids = fluids;
-            this.chosen = new Route[items.size() + fluids.size()];
-            this.slots = new int[items.size()][];
+            for (int part = 0; part < items.size() + fluids.size(); part++) {
+                chosen.add(new ArrayList<>());
+            }
         }
 
         /** The plan that puts the whole pattern into this machine, or null when it does not fit. */
         static @Nullable Plan of(Machine machine, List<ItemStack> items, List<FluidStack> fluids) {
             Plan plan = new Plan(items, fluids);
+            List<Route> routes = machine.inOrder();
             for (ItemStack part : items) {
-                List<Route> routes = new ArrayList<>();
-                for (Route route : machine.routes) {
+                List<Way> ways = new ArrayList<>();
+                for (Route route : routes) {
                     IItemHandler handler = route.kind == TransferKind.ITEM ? route.receiver.targetItems() : null;
-                    if (handler != null && route.sending.allowsItem(part, false) && route.receiving.allowsItem(part, true)
-                            && route.receiving.acceptableCount(part, handler) >= part.getCount()) {
-                        routes.add(route);
+                    if (handler != null && route.sending.allowsItem(part, false) && route.receiving.allowsItem(part, true)) {
+                        int room = Math.min(route.receiving.acceptableCount(part, handler), machine.mostThrough(route));
+                        if (room > 0) {
+                            ways.add(new Way(route, room));
+                        }
                     }
                 }
-                plan.candidates.add(routes);
+                plan.candidates.add(ways);
             }
             for (FluidStack part : fluids) {
-                List<Route> routes = new ArrayList<>();
-                for (Route route : machine.routes) {
+                List<Way> ways = new ArrayList<>();
+                for (Route route : routes) {
                     IFluidHandler handler = route.kind == TransferKind.FLUID ? route.receiver.targetFluids() : null;
-                    if (handler != null && route.sending.allowsFluid(part, false) && route.receiving.allowsFluid(part, true)
-                            && route.receiving.acceptableAmount(part, handler) >= part.getAmount()) {
-                        routes.add(route);
+                    if (handler != null && route.sending.allowsFluid(part, false) && route.receiving.allowsFluid(part, true)) {
+                        int room = route.receiving.acceptableAmount(part, handler);
+                        if (room > 0) {
+                            ways.add(new Way(route, room));
+                        }
                     }
                 }
-                plan.candidates.add(routes);
+                plan.candidates.add(ways);
             }
-            Integer[] order = new Integer[plan.chosen.length];
+            Integer[] order = new Integer[plan.chosen.size()];
             for (int part = 0; part < order.length; part++) {
                 if (plan.candidates.get(part).isEmpty()) {
                     return null;
                 }
                 order[part] = part;
             }
-            // the part with the fewest ways to go is placed first
+            // the part with the fewest ways to go is placed first, and of two with as many the one the
+            // pattern names first: an altar's first part is what lies on the altar itself
             Arrays.sort(order, (left, right) ->
                     Integer.compare(plan.candidates.get(left).size(), plan.candidates.get(right).size()));
             return plan.place(order, 0) ? plan : null;
@@ -305,79 +408,132 @@ public final class WholePush {
                 return true;
             }
             int part = order[index];
+            int whole = amountOf(part);
             // a route no other part took yet first: two parts on one face is the case that can still go wrong
             for (int pass = 0; pass < 2; pass++) {
-                for (Route route : candidates.get(part)) {
-                    boolean used = uses.getOrDefault(route, 0) > 0;
-                    if (used != (pass == 1)) {
+                for (Way way : candidates.get(part)) {
+                    if (way.room < whole || isUsed(way) != (pass == 1)) {
                         continue;
                     }
                     if (++tries > TRIES_A_MACHINE) {
                         return false;
                     }
-                    if (!put(part, route)) {
+                    if (put(part, way, whole, true) == 0) {
                         continue;
                     }
-                    uses.merge(route, 1, Integer::sum);
-                    chosen[part] = route;
                     if (place(order, index + 1)) {
                         return true;
                     }
-                    chosen[part] = null;
-                    uses.merge(route, -1, Integer::sum);
-                    take(part, route);
+                    takeBack(part);
                     if (tries > TRIES_A_MACHINE) {
                         return false;
+                    }
+                }
+            }
+            if (shareOut(part, whole) && place(order, index + 1)) {
+                return true;
+            }
+            takeBack(part);
+            return false;
+        }
+
+        /** Shares a part no one route takes whole out over the routes it may go, in their order, those no part took yet first. */
+        private boolean shareOut(int part, int whole) {
+            int left = whole;
+            for (int pass = 0; pass < 2 && candidates.get(part).size() > 1; pass++) {
+                for (Way way : candidates.get(part)) {
+                    if (isUsed(way) != (pass == 1)) {
+                        continue;
+                    }
+                    if (++tries > TRIES_A_MACHINE) {
+                        return false;
+                    }
+                    left -= put(part, way, left, false);
+                    if (left == 0) {
+                        return true;
                     }
                 }
             }
             return false;
         }
 
-        /** Plans a part onto a route; false, with nothing planned, when the whole of it does not fit. */
-        private boolean put(int part, Route route) {
-            if (part < items.size()) {
-                IItemHandler handler = route.receiver.targetItems();
-                if (handler == null) {
-                    return false;
-                }
-                int[] took = slotsBehind(route.receiver, handler).put(handler, items.get(part));
-                slots[part] = took;
-                return took != null;
-            }
-            FluidStack fluid = fluids.get(part - items.size());
-            IFluidHandler handler = route.receiver.targetFluids();
-            if (handler == null) {
-                return false;
-            }
-            if (handler.fill(fluid.copy(), IFluidHandler.FluidAction.SIMULATE) < fluid.getAmount()) {
-                return false;
-            }
-            List<FluidStack> here = tanksBehind(route.receiver, handler).fluids;
-            here.add(fluid);
-            if (here.size() > 1 && !eachHasATank(route.receiver, handler, here)) {
-                here.removeLast();
-                return false;
-            }
-            return true;
+        private boolean isUsed(Way way) {
+            return uses.getOrDefault(way.route, 0) > 0;
         }
 
-        private void take(int part, Route route) {
+        private int amountOf(int part) {
+            return part < items.size() ? items.get(part).getCount() : fluids.get(part - items.size()).getAmount();
+        }
+
+        /**
+         * Plans this much of a part onto a route, or with {@code whole} unset as much of it as goes.
+         *
+         * @return how much was planned; 0, with nothing planned, when it does not fit
+         */
+        private int put(int part, Way way, int amount, boolean whole) {
+            PadFace receiver = way.route.receiver;
+            Piece piece;
             if (part < items.size()) {
-                IItemHandler handler = route.receiver.targetItems();
-                SlotPlan plan = handler == null ? null : planned.get(handler);
-                if (plan != null && slots[part] != null) {
-                    plan.take(slots[part]);
+                IItemHandler handler = receiver.targetItems();
+                if (handler == null) {
+                    return 0;
                 }
-                slots[part] = null;
-                return;
-            }
-            IFluidHandler handler = route.receiver.targetFluids();
-            TankPlan here = handler == null ? null : poured.get(handler);
-            if (here != null) {
+                SlotPlan store = slotsBehind(receiver, handler);
+                ItemStack item = items.get(part);
+                // Keep counts what stands in the block, so what another pad on it was promised comes off
+                int asked = Math.min(amount, way.room - store.planned(item));
+                int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole);
+                if (took == null) {
+                    return 0;
+                }
+                piece = new Piece(way.route, Arrays.stream(took).sum(), took);
+            } else {
+                IFluidHandler handler = receiver.targetFluids();
+                if (handler == null) {
+                    return 0;
+                }
                 FluidStack fluid = fluids.get(part - items.size());
-                here.fluids.removeIf(other -> other == fluid);
+                List<FluidStack> here = tanksBehind(receiver, handler).fluids;
+                if (here.stream().anyMatch(other -> other == fluid)) {
+                    return 0;
+                }
+                int asked = Math.min(amount, way.room);
+                int fills = handler.fill(fluid.copyWithAmount(asked), IFluidHandler.FluidAction.SIMULATE);
+                if (fills <= 0 || whole && fills < amount) {
+                    return 0;
+                }
+                here.add(fluid);
+                if (here.size() > 1 && !eachHasATank(receiver, handler, here)) {
+                    here.removeLast();
+                    return 0;
+                }
+                piece = new Piece(way.route, Math.min(fills, asked), null);
             }
+            chosen.get(part).add(piece);
+            uses.merge(way.route, 1, Integer::sum);
+            return piece.amount;
+        }
+
+        /** Plans a part away again, off every route it took. */
+        private void takeBack(int part) {
+            for (Piece piece : chosen.get(part)) {
+                uses.merge(piece.route, -1, Integer::sum);
+                if (piece.slots != null) {
+                    IItemHandler handler = piece.route.receiver.targetItems();
+                    SlotPlan plan = handler == null ? null : planned.get(handler);
+                    if (plan != null) {
+                        plan.take(piece.slots);
+                    }
+                    continue;
+                }
+                IFluidHandler handler = piece.route.receiver.targetFluids();
+                TankPlan here = handler == null ? null : poured.get(handler);
+                if (here != null) {
+                    FluidStack fluid = fluids.get(part - items.size());
+                    here.fluids.removeIf(other -> other == fluid);
+                }
+            }
+            chosen.get(part).clear();
         }
 
         /**
@@ -439,40 +595,44 @@ public final class WholePush {
 
         /** Puts every part where it was planned; what a store will not take after all goes back. */
         void carryOut() {
-            for (int part = 0; part < items.size(); part++) {
-                Route route = chosen[part];
-                ItemStack whole = items.get(part);
-                IItemHandler handler = route.receiver.targetItems();
-                ItemStack left = ItemStack.EMPTY;
-                if (handler == null) {
-                    left = whole.copy();
-                } else {
-                    for (int slot = 0; slot < slots[part].length; slot++) {
-                        if (slots[part][slot] > 0) {
-                            ItemStack refused = handler.insertItem(slot, whole.copyWithCount(slots[part][slot]), false);
-                            if (!refused.isEmpty()) {
-                                left = left.isEmpty() ? refused.copy() : left.copyWithCount(left.getCount() + refused.getCount());
-                            } else {
-                                route.receiving.setSlotHint(slot);
-                            }
-                        }
+            for (int part = 0; part < chosen.size(); part++) {
+                for (Piece piece : chosen.get(part)) {
+                    if (piece.slots != null) {
+                        carryOut(items.get(part), piece.route, piece.slots, piece.amount);
+                        continue;
                     }
-                    if (!left.isEmpty()) {
-                        left = LinkTransfer.insert(route.receiving, handler, left, false);
+                    FluidStack share = fluids.get(part - items.size()).copyWithAmount(piece.amount);
+                    IFluidHandler handler = piece.route.receiver.targetFluids();
+                    int filled = handler == null ? 0 : handler.fill(share.copy(), IFluidHandler.FluidAction.EXECUTE);
+                    if (filled < piece.amount) {
+                        giveBack(piece.route.door, share.copyWithAmount(piece.amount - filled));
+                    }
+                }
+            }
+        }
+
+        private static void carryOut(ItemStack part, Route route, int[] slots, int amount) {
+            IItemHandler handler = route.receiver.targetItems();
+            ItemStack left = ItemStack.EMPTY;
+            if (handler == null) {
+                left = part.copyWithCount(amount);
+            } else {
+                for (int slot = 0; slot < slots.length; slot++) {
+                    if (slots[slot] > 0) {
+                        ItemStack refused = handler.insertItem(slot, part.copyWithCount(slots[slot]), false);
+                        if (!refused.isEmpty()) {
+                            left = left.isEmpty() ? refused.copy() : left.copyWithCount(left.getCount() + refused.getCount());
+                        } else {
+                            route.receiving.setSlotHint(slot);
+                        }
                     }
                 }
                 if (!left.isEmpty()) {
-                    giveBack(route.door, left);
+                    left = LinkTransfer.insert(route.receiving, handler, left, false);
                 }
             }
-            for (int part = 0; part < fluids.size(); part++) {
-                Route route = chosen[items.size() + part];
-                FluidStack whole = fluids.get(part);
-                IFluidHandler handler = route.receiver.targetFluids();
-                int filled = handler == null ? 0 : handler.fill(whole.copy(), IFluidHandler.FluidAction.EXECUTE);
-                if (filled < whole.getAmount()) {
-                    giveBack(route.door, whole.copyWithAmount(whole.getAmount() - filled));
-                }
+            if (!left.isEmpty()) {
+                giveBack(route.door, left);
             }
         }
     }
@@ -544,11 +704,23 @@ public final class WholePush {
             this.count = new int[slots];
         }
 
-        /** @return how many went into each slot, or null, with nothing planned, when the whole does not fit */
-        private int @Nullable [] put(IItemHandler handler, ItemStack stack) {
+        /** How many of this item are planned into it. */
+        private int planned(ItemStack stack) {
+            int found = 0;
+            for (int slot = 0; slot < item.length; slot++) {
+                found += item[slot] != null && ItemStack.isSameItemSameComponents(item[slot], stack) ? count[slot] : 0;
+            }
+            return found;
+        }
+
+        /**
+         * @return how many went into each slot, or null, with nothing planned, when nothing fits, or
+         *     not all of them where the {@code whole} is asked for
+         */
+        private int @Nullable [] put(IItemHandler handler, ItemStack stack, int amount, boolean whole) {
             int slots = Math.min(item.length, handler.getSlots());
             int[] took = new int[item.length];
-            int remaining = stack.getCount();
+            int remaining = amount;
             // the slots already holding the item first, so the plan tops up as a push does
             for (int pass = 0; pass < 2 && remaining > 0; pass++) {
                 for (int slot = 0; slot < slots && remaining > 0; slot++) {
@@ -568,7 +740,7 @@ public final class WholePush {
                     }
                 }
             }
-            if (remaining > 0) {
+            if (remaining == amount || whole && remaining > 0) {
                 return null;
             }
             for (int slot = 0; slot < took.length; slot++) {

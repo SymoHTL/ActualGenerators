@@ -46,6 +46,10 @@ import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.world.ArcPylonBlock;
+import dev.symo.actualgenerators.world.BlockShifterBlock;
+import dev.symo.actualgenerators.world.HarvesterBlock;
+import dev.symo.actualgenerators.world.PumpBlock;
 
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ActualGenerators.MODID);
@@ -86,6 +90,7 @@ public final class ModBlocks {
     public static final DeferredBlock<LiquidBlock> THERMAL_BRINE = chemical(ModFluids.THERMAL_BRINE, MapColor.TERRACOTTA_BROWN);
     public static final DeferredBlock<LiquidBlock> THERMAL_SLUDGE = chemical(ModFluids.THERMAL_SLUDGE, MapColor.COLOR_BLACK);
     public static final DeferredBlock<LiquidBlock> DRILLING_MUD = chemical(ModFluids.DRILLING_MUD, MapColor.CLAY);
+    public static final DeferredBlock<LiquidBlock> LIQUID_EXPERIENCE = chemical(ModFluids.LIQUID_EXPERIENCE, MapColor.COLOR_LIGHT_GREEN);
 
     private static DeferredBlock<LiquidBlock> chemical(ModFluids.Chemical chemical, MapColor colour) {
         return BLOCKS.registerBlock(chemical.name(),
@@ -180,6 +185,30 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL));
 
+    /** Breaks, sets or changes the blocks of the area in front of it. */
+    public static final DeferredBlock<BlockShifterBlock> BLOCK_SHIFTER = BLOCKS.registerBlock(
+            "block_shifter", BlockShifterBlock::new, worldMachine(MapColor.COLOR_LIGHT_BLUE));
+
+    /** Cuts what is ripe in its area and plants it again. */
+    public static final DeferredBlock<HarvesterBlock> HARVESTER = BLOCKS.registerBlock(
+            "harvester", HarvesterBlock::new, worldMachine(MapColor.COLOR_GREEN));
+
+    /** Draws from a pool that does not run dry, or takes the pool away. */
+    public static final DeferredBlock<PumpBlock> PUMP = BLOCKS.registerBlock(
+            "pump", PumpBlock::new, worldMachine(MapColor.COLOR_BLUE));
+
+    /** Two blocks tall; throws arcs at the mobs in its area. */
+    public static final DeferredBlock<ArcPylonBlock> ARC_PYLON = BLOCKS.registerBlock(
+            "arc_pylon", ArcPylonBlock::new, worldMachine(MapColor.COLOR_ORANGE).noOcclusion().pushReaction(PushReaction.BLOCK));
+
+    private static BlockBehaviour.Properties worldMachine(MapColor colour) {
+        return BlockBehaviour.Properties.of()
+                .mapColor(colour)
+                .strength(3.5F)
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.METAL);
+    }
+
     /** Shakes ore apart at the frequency it rings at, once it has worked out what that is. */
     public static final DeferredBlock<ResonanceCrusherBlock> RESONANCE_CRUSHER = BLOCKS.registerBlock(
             "resonance_crusher",
@@ -216,7 +245,7 @@ public final class ModBlocks {
     /** The wall block of every multiblock. No block entity, no tick. */
     public static final DeferredBlock<MultiblockCasingBlock> MACHINE_CASING = BLOCKS.registerBlock(
             "machine_casing",
-            MultiblockCasingBlock::new,
+            properties -> new MultiblockCasingBlock(properties, "machine_casing"),
             shell());
 
     /** The plate under a Geothermal Fissure Tap: the bore, laid on the ground. Same block, different look. */
@@ -363,11 +392,17 @@ public final class ModBlocks {
             properties -> new MultiblockCasingBlock(properties, "distillation_tray"),
             shell());
 
-    /** The Chemical Reactor's faces: framed panes, solid (Symo's call 3, "not see through"). */
-    public static final DeferredBlock<MultiblockCasingBlock> REACTOR_GLASS = BLOCKS.registerBlock(
+    /**
+     * The windows of the Chemical Reactor and the Growth Chamber: clear panes in one steel frame a
+     * window (Symo, 2026-12-23: "reactor glass should also be see through"; they were solid before).
+     */
+    public static final DeferredBlock<LatticeBlock> REACTOR_GLASS = BLOCKS.registerBlock(
             "reactor_glass",
-            properties -> new MultiblockCasingBlock(properties, "reactor_glass"),
-            shell().sound(SoundType.GLASS));
+            properties -> new LatticeBlock(properties, "reactor_glass"),
+            shell().sound(SoundType.GLASS)
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false));
 
     /** Sugar to ethanol to ethylene, brine to salt and lithium: the controller of a column of casing and trays. */
     public static final DeferredBlock<RefineryBlock> REFINERY = BLOCKS.registerBlock(

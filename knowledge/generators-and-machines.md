@@ -14,18 +14,24 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   (FE⇄Flux Crystal items; craftable-ingredient energy). The Field Projector of the early README
   (holographic farm zones) was never built and came out on 2026-12-12 (Symo: "remove it idk what it
   even supposed to be").
-  - Flux Crystals = THREE items of one class (`FluxCrystalItem`; Symo, 2026-12-18: "battery
-    chemistries i want", his picks in `design/battery-chemistries.md`): the Lead (5,000,000 FE at
-    50,000 FE/t), the Nickel (50,000,000 at 500,000) and the Lithium Flux Crystal (500,000,000 at
-    5,000,000), each crafted out of two of the one before, each with its own config section
-    (`lead_flux_crystal`, `nickel_flux_crystal`, `lithium_flux_crystal`; `ModItems.fluxCrystals()`
-    lists them smallest first). Until that day there was ONE (`flux_crystal`, 5,000,000 FE), and
+  - Flux Crystals = FIVE items of one class (`FluxCrystalItem`; Symo, 2026-12-18: "battery
+    chemistries i want", his picks in `design/battery-chemistries.md`; since 2026-12-23 five, his
+    picks "5, with Silver" and "4x" in `design/world-storage-tools.md` section 7): the Lead
+    (2,000,000 FE at 20,000 FE/t), Nickel (8M), Silver (32M), Lithium (128M) and Darmstadtium Flux
+    Crystal (512M at 5,120,000 FE/t), each four times the one before in size and rate and crafted
+    out of two of it, each with its own config section (named like the item; `ModItems.fluxCrystals()`
+    lists them smallest first). From 2026-12-18 to 2026-12-23 there were three, ten times a step
+    from 5,000,000 FE. A config file of those days keeps its three numbers and gets the two new
+    sections beside them, so its Nickel crystal (50M) holds more than its Silver one (32M) until
+    the old three are set to today's by hand. Until 2026-12-18 there was ONE (`flux_crystal`, 5,000,000 FE), and
     the class answered `capacity()` for all of them: the Charger's need, the Coupler's bar and
     the capability each called it. The static went, so the build would not compile until every
     one of those named a stack (`FluxCrystalItem.capacity(stack)`, `transferRate(stack)`), and
     `setEnergy` clamps to the stack's own top. Gate `FluxCrystalTests`, a walk over the registry.
-    What follows from the sizes, not picked by anyone: a Lithium crystal takes 5,000 ticks in a
-    bare Charger (100,000 FE/t) and ten in a fitted one (50,000,000 FE/t); a Charger's lot is
+    What follows from the sizes, not picked by anyone: a bare Charger (100,000 FE/t) takes 20 /
+    80 / 320 / 1,280 / 5,120 ticks over one of them, smallest first; a fitted one (50,000,000 FE/t)
+    fills ten Lead (its most at once), six Nickel or one Silver crystal a tick, a Lithium one in 3
+    ticks and a Darmstadtium one in 11; a Charger's lot is
     one kind (a finished crystal of another kind in the output slot is `Halt.NO_ROOM`), and the
     Coupler's output slot holds empties of one kind (another kind there leaves the spent crystal
     in the working slot and the coupler stopped).
@@ -46,7 +52,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     gate `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`). A lot is crystals of one
     stack, so one charge and one component; a step is a whole multiple of the lot's count, so each
     crystal's charge is exact. Its buffer went from 8M to 16M FE bare (144M fitted) with it: ten
-    crystals are 50M FE a tick, and 72M fitted held under two ticks of that, so the balance meter
+    crystals were 50M FE a tick then, and 72M fitted held under two ticks of that, so the balance meter
     (pinned at half) read the row as clipped. Each lot comes out as it finishes, so a stack trickles
     out rather than landing in a lump; ENERGY upgrades only — a lossless transfer has no speed
     to buy, only throughput, and a batch upgrade would only delay the output. Mode button

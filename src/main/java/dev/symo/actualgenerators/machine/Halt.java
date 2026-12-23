@@ -58,7 +58,23 @@ public enum Halt {
     /** A Drilling Rig whose input hatches hold none of what the drill is washed with. */
     NO_MUD,
     /** What is in the collider wants a faster beam than its ring can give; the number is that beam's. */
-    RING_TOO_SMALL;
+    RING_TOO_SMALL,
+    /** A machine that works an area is still going through it, a slice a tick. */
+    LOOKING,
+    /** Everything it could work on in its area is in a claim its placer may not touch. */
+    CLAIMED,
+    /** A Block Shifter with nothing in its area it can break. */
+    NOTHING_TO_BREAK,
+    /** A Block Shifter with no free spot in its area for the block it would place next. */
+    NO_FREE_SPOT,
+    /** A Pump with no source of a fluid in its area. */
+    NO_SOURCE,
+    /** A Pump set to leave the pool as it is, over a pool that would run dry. */
+    NOT_ENDLESS,
+    /** A Harvester with nothing ripe in its area. */
+    NOTHING_RIPE,
+    /** An Arc Pylon with nothing in its area it may strike. */
+    NO_TARGET;
 
     private static final Halt[] VALUES = values();
 

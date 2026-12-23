@@ -5,8 +5,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
+import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
@@ -14,7 +16,7 @@ import java.util.function.IntSupplier;
  *
  * <p>The limit is a supplier, so it follows the stack upgrades and the tier as they come and go:
  * an input slot holds a configured number of operations' worth of items, an output slot as many
- * operations' worth of results, and never less than a vanilla stack. That is what makes a machine's throughput the
+ * operations' worth of results, in whole stacks. That is what makes a machine's throughput the
  * batch and only the batch. An AE2 pattern provider pushes until insertion is refused, so the slot
  * limit <em>is</em> the items per tick a machine can be fed, and a slot capped at sixty-four would
  * cap a netherite machine at sixty-four a tick whatever its batch said. More slots would only move
@@ -76,6 +78,50 @@ public class MachineItemHandler extends ItemStackHandler {
             onContentsChanged(slot);
         }
         return existing.copyWithCount(taken);
+    }
+
+    /** Whether all of these go in together, nothing left over: asked before what yields them is gone. */
+    public boolean takesAll(List<ItemStack> incoming) {
+        if (incoming.isEmpty()) {
+            return true;
+        }
+        if (incoming.size() == 1) {
+            return ItemHandlerHelper.insertItemStacked(this, incoming.getFirst(), true).isEmpty();
+        }
+        ItemStack[] kinds = new ItemStack[stacks.size()];
+        int[] counts = new int[stacks.size()];
+        for (int slot = 0; slot < kinds.length; slot++) {
+            kinds[slot] = stacks.get(slot);
+            counts[slot] = stacks.get(slot).getCount();
+        }
+        for (ItemStack stack : incoming) {
+            int left = stack.getCount();
+            for (int slot = 0; slot < kinds.length && left > 0; slot++) {
+                if (counts[slot] > 0 && ItemStack.isSameItemSameComponents(kinds[slot], stack)) {
+                    int more = Math.clamp(limitFor(slot, stack) - counts[slot], 0, left);
+                    counts[slot] += more;
+                    left -= more;
+                }
+            }
+            for (int slot = 0; slot < kinds.length && left > 0; slot++) {
+                if (counts[slot] == 0 && isItemValid(slot, stack)) {
+                    kinds[slot] = stack;
+                    counts[slot] = Math.min(left, limitFor(slot, stack));
+                    left -= counts[slot];
+                }
+            }
+            if (left > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Puts in what {@link #takesAll} said goes in. */
+    public void putAll(List<ItemStack> incoming) {
+        for (ItemStack stack : incoming) {
+            ItemHandlerHelper.insertItemStacked(this, stack, false);
+        }
     }
 
     @Override
